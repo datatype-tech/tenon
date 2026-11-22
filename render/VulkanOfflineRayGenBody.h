@@ -193,8 +193,8 @@ vec3 surfaceRadiance(vec3 rayOrigin, vec3 rayDirection, uint rngSeed,
                                     diffuseColor,
                                     hash32(rngSeed ^ 0x9e3779b9u));
     }
-    radiance += material.baseColor.rgb * transmission *
-                skyRadiance(tenonSky, camera.environment, rayDirection);
+    radiance += refractedLighting(position, normal, rayDirection, material,
+                                  hash32(rngSeed ^ 0xbb67ae85u));
 
     const vec3 f0 = mix(vec3(0.04), material.baseColor.rgb,
                         vec3(metallic));

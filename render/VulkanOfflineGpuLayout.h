@@ -88,8 +88,9 @@ struct VulkanOfflinePushConstants {
     uint32_t random_seed;
     uint32_t light_count;
     uint32_t pad[3];
+    float jitter[2];
 };
-static_assert(sizeof(VulkanOfflinePushConstants) == 96, "push constant size");
+static_assert(sizeof(VulkanOfflinePushConstants) == 104, "push constant size");
 static_assert(offsetof(VulkanOfflinePushConstants, top_left) == 16,
               "camera top-left offset");
 static_assert(offsetof(VulkanOfflinePushConstants, horizontal) == 32,
@@ -100,6 +101,8 @@ static_assert(offsetof(VulkanOfflinePushConstants, environment) == 64,
               "camera environment offset");
 static_assert(offsetof(VulkanOfflinePushConstants, light_count) == 80,
               "camera light count offset");
+static_assert(offsetof(VulkanOfflinePushConstants, jitter) == 96,
+              "camera jitter offset");
 
 /** Padding helper shared by the host-side scene builders. */
 inline uint32_t alignOfflineValue(uint32_t value, uint32_t alignment) noexcept

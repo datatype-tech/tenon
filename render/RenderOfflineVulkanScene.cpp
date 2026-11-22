@@ -117,6 +117,8 @@ VulkanOfflineStatus prepareVulkanOfflineFrameScene(
     out.scene.random_seed = frame.random_seed;
     out.scene.frame_index = static_cast<uint32_t>(frame.frame_index);
     out.scene.reset_temporal_history = frame.reset_temporal_history;
+    out.scene.jitter_x_pixels = frame.jitter_x_pixels;
+    out.scene.jitter_y_pixels = frame.jitter_y_pixels;
     return VulkanOfflineStatus::Ok;
 }
 

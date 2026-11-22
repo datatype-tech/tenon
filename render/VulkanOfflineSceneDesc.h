@@ -63,6 +63,8 @@ struct VulkanOfflineSceneDesc {
     uint32_t random_seed = 0;
     uint32_t frame_index = 0;
     int reset_temporal_history = 0;
+    float jitter_x_pixels = 0.0f;
+    float jitter_y_pixels = 0.0f;
 };
 
 } // namespace tenon::render

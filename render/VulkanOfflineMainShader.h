@@ -23,7 +23,7 @@ void main()
                           (sampleIndex * 0x85ebca6bu);
         const vec2 jitter = vec2(unitRandom(base ^ 0xa511e9b3u),
                                  unitRandom(base ^ 0x63d83595u));
-        const vec2 uv = (pixel + jitter) / launch;
+        const vec2 uv = (pixel + jitter + camera.jitter) / launch;
         vec3 rayOrigin = camera.origin;
         vec3 rayDirection;
         if (orthographic) {

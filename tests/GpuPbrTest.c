@@ -24,7 +24,8 @@ static TenonRenderTransform place(float x, float y, float z, float scale)
 
 static uint32_t add_material(TenonRenderMaterialLibrary* library,
                              TenonRenderVec3 color, TenonRenderVec3 emissive,
-                             float metallic, float roughness)
+                             float metallic, float roughness,
+                             float transmission)
 {
     TenonRenderMaterialDesc desc = {0};
     desc.struct_size = sizeof(TenonRenderMaterialDesc);
@@ -33,6 +34,7 @@ static uint32_t add_material(TenonRenderMaterialLibrary* library,
     desc.metallic = metallic;
     desc.roughness = roughness;
     desc.ior = 1.5f;
+    desc.transmission = transmission;
     uint32_t index = UINT32_MAX;
     if (tenon_render_material_library_add(library, &desc, &index) != TENON_OK) {
         fprintf(stderr, "material: %s\n", tenon_last_error());
@@ -98,14 +100,18 @@ int main(void)
 
     const uint32_t ground = add_material(
         materials, (TenonRenderVec3){0.18f, 0.19f, 0.2f},
-        (TenonRenderVec3){0.0f, 0.0f, 0.0f}, 0.0f, 0.55f);
+        (TenonRenderVec3){0.0f, 0.0f, 0.0f}, 0.0f, 0.55f, 0.0f);
     const uint32_t gold = add_material(
         materials, (TenonRenderVec3){0.95f, 0.62f, 0.18f},
-        (TenonRenderVec3){0.0f, 0.0f, 0.0f}, 1.0f, 0.16f);
+        (TenonRenderVec3){0.0f, 0.0f, 0.0f}, 1.0f, 0.16f, 0.0f);
     const uint32_t emissive = add_material(
         materials, (TenonRenderVec3){0.1f, 0.1f, 0.1f},
-        (TenonRenderVec3){4.0f, 0.8f, 0.25f}, 0.0f, 0.4f);
-    CHECK(ground != UINT32_MAX && gold != UINT32_MAX && emissive != UINT32_MAX);
+        (TenonRenderVec3){4.0f, 0.8f, 0.25f}, 0.0f, 0.4f, 0.0f);
+    const uint32_t glass = add_material(
+        materials, (TenonRenderVec3){0.72f, 0.89f, 0.92f},
+        (TenonRenderVec3){0.0f, 0.0f, 0.0f}, 0.0f, 0.11f, 0.92f);
+    CHECK(ground != UINT32_MAX && gold != UINT32_MAX && emissive != UINT32_MAX &&
+          glass != UINT32_MAX);
 
     add_instance(geometry, plane, place(0.0f, 0.0f, 0.0f, 1.0f), ground,
                  (TenonRenderVec3){0.18f, 0.19f, 0.2f});
@@ -113,6 +119,10 @@ int main(void)
                  (TenonRenderVec3){0.95f, 0.62f, 0.18f});
     add_instance(geometry, cube, place(-1.9f, 0.4f, 1.2f, 1.0f), emissive,
                  (TenonRenderVec3){0.1f, 0.1f, 0.1f});
+    add_instance(geometry, sphere, place(2.5f, 1.0f, 0.1f, 0.7f), glass,
+                 (TenonRenderVec3){0.72f, 0.89f, 0.92f});
+    CHECK(tenon_render_geometry_library_set_instance_visibility(
+              geometry, 3, 0) == TENON_OK);
 
     TenonRenderCameraDesc camera = {0};
     camera.struct_size = sizeof(TenonRenderCameraDesc);
@@ -240,6 +250,20 @@ int main(void)
     }
     printf("pbr multi-light changed bytes=%u\n", changed);
     CHECK(changed > 100);
+
+    CHECK(tenon_render_geometry_library_set_instance_visibility(
+              geometry, 3, 1) == TENON_OK);
+    unsigned char glass_pixels[96 * 64 * 4];
+    CHECK(render_scene(offline, &frame, image, glass_pixels,
+                       sizeof(glass_pixels)) == 0);
+    unsigned glass_changed = 0;
+    for (size_t index = 0; index < sizeof(pixels); ++index) {
+        if (pixels[index] != glass_pixels[index]) {
+            ++glass_changed;
+        }
+    }
+    printf("pbr transmission changed bytes=%u\n", glass_changed);
+    CHECK(glass_changed > 100);
 
     TenonRenderSky physical = sky;
     physical.mode = TENON_RENDER_SKY_PHYSICAL;

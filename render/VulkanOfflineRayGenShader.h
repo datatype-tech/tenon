@@ -65,6 +65,7 @@ layout(push_constant) uniform TenonCamera {
     layout(offset = 84) uint aovFlags;
     layout(offset = 88) uint temporalEnabled;
     layout(offset = 92) uint pad0;
+    layout(offset = 96) vec2 jitter;
 } camera;
 
 layout(location = 0) rayPayloadEXT HitPayload tenonHit;

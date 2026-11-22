@@ -121,7 +121,6 @@ static int game_start(Game* game)
             return 0;
         }
     }
-
     game->camera = game->world.camera;
     game->camera.position = (TenonRenderVec3){2.55f, 1.62f, 8.2f};
     game->camera.vertical_fov_degrees = 58.0f;
@@ -134,7 +133,6 @@ static int game_start(Game* game)
     set_title(game, "click to capture mouse");
     return 1;
 }
-
 int main(int argc, char** argv)
 {
     const int frame_limit = parse_frames(argc, argv);
@@ -154,7 +152,6 @@ int main(int argc, char** argv)
     int key_s = 0;
     int key_d = 0;
     int key_shift = 0;
-
     while (running && !tenon_window_should_close(game.window) &&
            !tenon_engine_should_close(game.engine)) {
         TenonEvent event = {0};
@@ -278,6 +275,9 @@ int main(int argc, char** argv)
                               player_y + sinf(pitch),
                               player_z + cosf(yaw) * cosf(pitch)};
         game.world.frame.frame_index = game.frame_index;
+        game.world.frame.jitter_x_pixels =
+            (game.frame_index & 1u) ? 0.25f : -0.25f;
+        game.world.frame.jitter_y_pixels = -game.world.frame.jitter_x_pixels;
         game.world.frame.previous_camera =
             game.frame_index == 0 ? NULL : &game.world.camera;
         const TenonResult result = tenon_mortis_render_frame(

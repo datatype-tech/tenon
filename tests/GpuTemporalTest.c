@@ -123,6 +123,7 @@ int main(void)
     unsigned char first[96 * 64 * 4];
     unsigned char blended[96 * 64 * 4];
     unsigned char baseline[96 * 64 * 4];
+    unsigned char jittered[96 * 64 * 4];
     CHECK(render(temporal, &frame, image, first, sizeof(first)) == 0);
     frame.camera = &second_camera;
     frame.previous_camera = &first_camera;
@@ -138,6 +139,9 @@ int main(void)
     frame.frame_index = 1;
     frame.reset_temporal_history = 1;
     CHECK(render(reset, &frame, image, baseline, sizeof(baseline)) == 0);
+    frame.jitter_x_pixels = 0.35f;
+    frame.jitter_y_pixels = -0.2f;
+    CHECK(render(reset, &frame, image, jittered, sizeof(jittered)) == 0);
 
     int differing = 0;
     for (size_t index = 0; index < sizeof(blended); ++index) {
@@ -145,8 +149,16 @@ int main(void)
             ++differing;
         }
     }
-    fprintf(stderr, "temporal/reset differing bytes: %d\n", differing);
+    int jitter_differing = 0;
+    for (size_t index = 0; index < sizeof(jittered); ++index) {
+        if (jittered[index] != baseline[index]) {
+            ++jitter_differing;
+        }
+    }
+    fprintf(stderr, "temporal/reset differing=%d, jitter differing=%d\n",
+            differing, jitter_differing);
     CHECK(differing > 20);
+    CHECK(jitter_differing > 20);
     tenon_render_offline_destroy(temporal);
     tenon_render_offline_destroy(reset);
     tenon_render_image_destroy(image);
