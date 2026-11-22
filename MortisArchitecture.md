@@ -145,15 +145,16 @@ ctest --test-dir build-release -R 'tenon_mortis_smoke|tenon_joinery' \
 
 ## 当前边界
 
-Tenon Mortis 已具备窗口/离线共享的 GPU PBR、软阴影、SSAA、AOV、OIDN
-降噪、一次漫反射反弹、一次镜面反射、程序化云层和深度校验的时域重投影。
+Tenon Mortis 已具备窗口/离线共享的 GPU PBR、软阴影、SSAA、AOV、
+一次漫反射反弹、一次镜面反射、程序化云层和深度校验的时域重投影；
+离屏 Vulkan 路径另有设备端联合双边降噪。
 渲染链路为“场景上传 → BLAS/TLAS → RT pipeline/SBT → trace → tone map →
 swapchain”，窗口和离线在相同设置下逐字节一致。
 
 仍未实现或仍属试验性质：
 
 - 时域重建有亚像素 jitter 和深度校验，但没有邻域裁切或光学流，不是 TSR/DLSS 的替代品。
-- 降噪使用主机 OIDN，不是 device-resident 降噪器。
+- 设备端降噪目前只接在离屏 Vulkan 输出上，窗口路径没有降噪开关；CPU 参考仍用主机 OIDN。
 - GPU 仍每帧重建 BLAS/TLAS，没有持久化场景或 Nanite 类虚拟几何。
 - PBR 传输是单段 IOR 折射，没有玻璃厚度、色散、纹理采样、分层材质或体积散射。
 - 基础游戏示例只验证输入、碰撞、交互和窗口呈现，不是完整游戏框架。

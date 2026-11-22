@@ -58,9 +58,9 @@ Rules:
   temporal reprojection pass with subpixel jitter accumulates GPU frames.
   Neighbourhood clamping, optical flow and TSR/DLSS-style reconstruction remain
   later work.
-- **Denoising**: OIDN RT on the CPU reference and on GPU frames after the
-  readback. GPU AOVs (normal/albedo) feed the filter; a device-resident denoiser
-  is still future work.
+- **Denoising**: OIDN RT on the CPU reference; the Vulkan offline path runs a
+  device-resident joint bilateral filter over HDR, depth, normals and albedo.
+  The window path presents the raw HDR frame and has no denoise toggle yet.
 - **Capture**: same frame, higher spp and accumulation, deterministic seeds,
   optional EXR/AOV output. PNG is only one sink.
 
@@ -82,6 +82,7 @@ seed and denoiser so two outputs can be compared byte-for-byte.
 ## Current milestone
 
 - CPU reference: PBR, path tracing, cluster lights, AOV, SSAA, OIDN.
+- Vulkan offline: PBR, AOVs, device-side joint bilateral denoising, SSAA.
 - Vulkan offline: RT shadows, smooth vertex normals, SSAA, shadow flags, PBR
   materials, gradient sky with procedural cloud detail, point/spot lights, soft
   directional shadows, one diffuse GI bounce, one glossy reflection and AOVs.
@@ -94,9 +95,10 @@ seed and denoiser so two outputs can be compared byte-for-byte.
 - The legacy `tenon_mortis_trace` triangle entry remains only as a smoke test.
 - The window path now tone-maps on the GPU in a fullscreen pass and writes the
   swapchain directly. HDR readback occurs only when `tenon_mortis_read_pixels`
-  is requested. GPU AOVs, OIDN denoising, subpixel jitter, refraction and
-  depth-validated temporal reprojection are connected; neighbourhood clamping,
-  optical flow and TSR/DLSS remain future work.
+  is requested. AOVs, device-side denoising on offline captures, subpixel
+  jitter, refraction and depth-validated temporal reprojection are connected;
+  window denoising, neighbourhood clamping, optical flow and TSR/DLSS remain
+  future work.
 - Runtime Mortis still exports the legacy triangle entry as a smoke API. The
   product frame entry is `tenon_mortis_render_frame`, which shares the capture
   scene and shader; the triangle path is not the product renderer.

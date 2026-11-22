@@ -4,7 +4,7 @@ Tenon 是面向现代 3D 游戏引擎的 C++17 工程，使用 CMake 管理窗�
 
 画面方向是**明亮、自然、物理可信的写实**：让天空、日光、材质反射和空间明暗自己形成层次，保留亮部的空气感和颜色，而不是靠电影胶片式调色或后期滤镜统一画面。所有产品画面走同一条 Vulkan 纯光追路径，不提供光栅回退。
 
-当前已实现 SDL3 窗口、Vulkan 交换链、Tenon Mortis 窗口纯光追模块，以及独立的无屏渲染 API。GPU 路径支持 metallic-roughness PBR、方向光/点光/聚光、程序化天空、软阴影、SSAA、六类 AOV、OIDN 降噪、一次漫反射间接光、一次镜面反射和近似折射；窗口路径在 GPU 上完成 PBR Neutral 色调映射并直接写入交换链。运行时侧提供实体组件场景图、glTF 2.0 导入、实例任务系统和帧分配器。Linux x86_64 Release 构建与 CTest 全部通过，当前共 22 项测试。
+当前已实现 SDL3 窗口、Vulkan 交换链、Tenon Mortis 窗口纯光追模块，以及独立的无屏渲染 API。GPU 路径支持 metallic-roughness PBR、方向光/点光/聚光、程序化天空、软阴影、SSAA、六类 AOV、设备端联合双边降噪、一次漫反射间接光、一次镜面反射和近似折射；窗口路径在 GPU 上完成 PBR Neutral 色调映射并直接写入交换链。运行时侧提供实体组件场景图、glTF 2.0 导入、实例任务系统和帧分配器。Linux x86_64 Release 构建与 CTest 全部通过，当前共 23 项测试。
 
 运行时发布 ABI 已提供 `TRuntime`、`TNSCoreRuntime`、可选的 `TNSModRuntime` 和 `TDeps` 四个共享库目标。`TDeps` 使用全归档链接选项，把引擎第三方静态库聚合进单个动态库；Linux 输出 `.so`，Windows 输出 `.dll` 和导入库 `.lib`。当前 API 是稳定的 C ABI 骨架，后续脚本 AOT、GC、对象模型和 Mod VM 可以在不改变加载方式的前提下填充实现。
 
@@ -117,8 +117,8 @@ SDL_VIDEODRIVER=offscreen ./build-release/samples/tenon_mortis_frame_sample --fr
 - 摄影机 look-at、透视/正交投影、FOV、裁剪面；
 - CPU 多弹道路径追踪、光追阴影、视锥集群光照、下一事件估计和俄罗斯轮盘；
 - 内部/输出分辨率分离、box resolve、可选 2x/4x SSAA、六类 AOV（深度、运动矢量、法线、反照率、粗糙度、高光命中距离）；
-- 可选 OIDN RT 降噪，以及 RGBA8/RGBA32F 读回和 PNG 导出；
-- 无窗口 Vulkan RT 后端：BLAS/TLAS、RT pipeline/SBT、PBR 材质、渐变天空、方向/点/聚光、方向光角半径软阴影、SSAA、六类 AOV、OIDN 降噪、一次漫反射间接光、一次镜面反射、带 IOR 的近似折射，以及带亚像素 jitter 的深度校验时域重投影；不回退光栅或 CPU。
+- CPU 参考路径可选 OIDN RT 降噪；Vulkan 离屏路径使用设备端联合双边降噪，并支持 RGBA8/RGBA32F 读回和 PNG 导出；
+- 无窗口 Vulkan RT 后端：BLAS/TLAS、RT pipeline/SBT、PBR 材质、渐变天空、方向/点/聚光、方向光角半径软阴影、SSAA、六类 AOV、设备端联合双边降噪、一次漫反射间接光、一次镜面反射、带 IOR 的近似折射，以及带亚像素 jitter 的深度校验时域重投影；不回退光栅或 CPU。
 - GPU 色调映射：Khronos PBR Neutral；CPU 导出和窗口读回使用同一转换，交换链呈现走 GPU fullscreen pass。
 
 CPU 参考光追用于服务器出图和确定性验证，不需要显示服务。Vulkan 路径在创建时显式初始化无窗口设备，RT 不可用就失败，不会静默切换后端。
@@ -136,7 +136,7 @@ ctest --test-dir build-release -R 'tenon_offline|tenon_gpu|tenon_render_aov|teno
 
 ![Tenon sunlit gallery](artifacts/TenonGallery.png)
 
-`samples/SunlitGallerySample.c` 用纯 GPU 光追渲染一个明亮的户外石廊：日光、天空云层、一次漫反射反弹、软阴影、金属/陶瓷/石材和 SSAA。默认 1280×720、24 spp、2× SSAA，并启用 OIDN 降噪：
+`samples/SunlitGallerySample.c` 用纯 GPU 光追渲染一个明亮的户外石廊：日光、天空云层、一次漫反射反弹、软阴影、金属/陶瓷/石材和 SSAA。默认 1280×720、24 spp、2× SSAA，并启用设备端降噪：
 
 ```sh
 cmake --build build-release --target tenon_sunlit_gallery_sample --parallel 2

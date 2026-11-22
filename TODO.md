@@ -15,7 +15,7 @@ working from the renderer, asset and gameplay work that is still open.
 - [x] JobSystem、FrameArena、日志、错误状态和 TML 读写模块。
 - [x] 实体组件场景图、层级变换、实例收集和场景到渲染桥接。
 - [x] glTF 2.0 网格、节点、材质导入。
-- [x] 22 项链上 CTest：ABI、CPU/GPU 出图、AOV、降噪、时域、场景、glTF、窗口一致性。
+- [x] 23 项链上 CTest：ABI、CPU/GPU 出图、AOV、CPU/GPU 降噪、时域、场景、glTF、窗口一致性。
 - [x] 所有源文件不超过 300 行。
 
 ### 渲染
@@ -30,7 +30,8 @@ working from the renderer, asset and gameplay work that is still open.
 - [x] 带 IOR 的折射光线（TIR 时退化为反射方向）。
 - [x] SSAA：内部/输出分辨率分离，CPU/GPU 共用 box resolve。
 - [x] GPU 六类 AOV：深度、运动矢量、法线、反照率、粗糙度、高光命中距离。
-- [x] OIDN RT 降噪；GPU 帧会内部请求 normal/albedo AOV。
+- [x] CPU 参考路径的 OIDN RT 降噪。
+- [x] Vulkan 离屏路径的设备端联合双边降噪；自动请求 depth/normal/albedo AOV，HDR 不经过主机回读。
 - [x] 深度校验的时域重投影、历史缓冲、亚像素 jitter 和 18% 混合。
 - [x] Khronos PBR Neutral、ACES fitted、Reinhard、none 四种 tone mapper。
 - [x] 窗口 fullscreen GPU tone map，直接写交换链，不经过 CPU 回读。
@@ -50,7 +51,7 @@ working from the renderer, asset and gameplay work that is still open.
 
 ### 画面与重建
 
-- [ ] Device-resident 降噪：当前 OIDN 在 HDR 读回后由主机执行，不是 GPU 常驻滤波器。
+- [ ] 窗口路径的降噪开关和时域降噪；当前设备端滤波器只接在 Vulkan 离屏输出上。
 - [ ] TAA 邻域裁切、方差估计和光学流；当前只有深度校验和固定 18% 混合。
 - [ ] TSR / DLSS / FSR 适配器；当前只保留 `RenderTemporal.h` 契约和自研时域路径。
 - [ ] 多次反弹漫反射 GI 或 radiance cache；当前只有一次反弹。

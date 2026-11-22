@@ -29,7 +29,7 @@ runtime-tested.
 | Output resolution | Independent internal/output extents | Independent; CPU-side box resolve |
 | Supersampling | 1x/2x/4x via internal extent | 1x/2x/4x via internal extent |
 | Soft sun shadows | Angular-radius cone sampling | Angular-radius cone sampling, four deterministic rays |
-| Denoising | Optional OIDN RT filter | OIDN RT filter on the host after GPU render |
+| Denoising | Optional OIDN RT filter | Device-side joint bilateral filter on HDR + depth/normal/albedo |
 | Temporal reconstruction | Contract only | Depth-validated reprojection with 18% history blend |
 | Tone mapping | ACES, Reinhard, none, PBR Neutral | GPU PBR Neutral; CPU path uses PBR Neutral for readback/export |
 
@@ -116,11 +116,13 @@ optical flow, neighbourhood clamp or vendor reconstruction.
 
 ## Denoising
 
-`TenonRenderOfflineDesc.enable_denoising` runs the OIDN RT filter after path
-tracing. On the GPU path the offline layer requests normal and albedo AOVs
-internally, reads the HDR frame back, denoises it on the host, then resolves and
-exports. The denoiser does not change material or camera ownership; a
-device-resident filter remains future work.
+`TenonRenderOfflineDesc.enable_denoising` selects the denoiser for the chosen
+path. The CPU reference runs the OIDN RT filter on the host. The Vulkan path
+requests linear depth, normal and albedo AOVs, then runs an edge-aware joint
+bilateral compute pass over the HDR target on the device before the readback.
+The filter preserves primary depth in the alpha channel for temporal history
+and does not change material or camera ownership. It is spatial only; window
+denoising and a temporal denoiser remain future work.
 
 ## Offline workflow
 
@@ -143,8 +145,7 @@ Scene dimensions, mesh/instance/material capacities, resolution, samples,
 cluster dimensions, path depth and worker count are caller-configurable.
 Input validation, overflow checks and explicit error returns occur at the ABI
 boundary. Remaining scale work is tracked rather than hidden: persistent GPU scene
-uploads, bindless resources, GPU-driven instance updates, device-resident
-denoising, temporal jitter/clamping and DLSS/TSR integration are the next
-milestones. The GPU material path currently adds direct-light GGX, one diffuse
+uploads, bindless resources, GPU-driven instance updates, window denoising,
+temporal clamping and DLSS/TSR integration are the next milestones. The GPU material path currently adds direct-light GGX, one diffuse
 cosine bounce, one glossy reflection and a sky ambient term; CPU path tracing
 remains the multi-bounce reference.

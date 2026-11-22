@@ -42,7 +42,7 @@ single effect: ray-traced visibility/shadows, cluster light lists, bindless
 resources, GPU-driven instances, denoising and temporal reconstruction have
 separate capability bits. The CPU path reports ray-traced shadows, clustered lighting, CPU denoising,
 AOVs and supersampling. The Vulkan path reports ray-traced shadows, AOVs,
-host-side OIDN denoising, supersampling and engine-owned temporal
+device-side denoising, supersampling and engine-owned temporal
 reconstruction. DLSS/TSR bits remain clear until a vendor adapter is integrated
 and runtime-tested.
 
@@ -51,8 +51,8 @@ and runtime-tested.
 DLSS will be integrated through a dedicated adapter module after checking the
 SDK licensing and Vulkan support for the target platforms. The core renderer
 will not include NVIDIA headers, link NVIDIA libraries unconditionally, or
-advertise fake support. Unsupported devices use engine-owned CPU denoising or
-the requested native-resolution output; they do not switch to rasterization.
+advertise fake support. Unsupported devices use engine-owned denoising or the requested
+native-resolution output; they do not switch to rasterization.
 
 The DLSS adapter will translate engine resources and per-frame constants into
 NVIDIA Streamline/NGX conventions, query feature support, select render/output
