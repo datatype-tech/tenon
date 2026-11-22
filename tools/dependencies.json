@@ -1,0 +1,110 @@
+{
+  "sdl3": {
+    "repository": "libsdl-org/SDL",
+    "version": "release-3.4.20",
+    "revision": "f00dc919ca35b9756316e86c4777392de442f9b2",
+    "sha256": "e6a9c4e75de8fe719f922dddc208627f77754a502909f457a1355981f20c21e0"
+  },
+  "vulkan_headers": {
+    "repository": "KhronosGroup/Vulkan-Headers",
+    "version": "vulkan-sdk-1.4.363.0",
+    "revision": "6802bb4733b63ed5efd3adb308a6c885ef180ea1",
+    "sha256": "9044fbb356160e43201dc2094acb44c8a906722a63a35f48fc0f051579db9bb6"
+  },
+  "vulkan_loader": {
+    "repository": "KhronosGroup/Vulkan-Loader",
+    "version": "vulkan-sdk-1.4.363.0",
+    "revision": "fa218055ff4948b159f31d43f800c808a13d51df",
+    "sha256": "ae107edcf183b6fc9d6dbd4f8b78bd3e1c08dbc6168b86e55244e614acdfeb27"
+  },
+  "vma": {
+    "repository": "GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator",
+    "version": "v3.5.0",
+    "revision": "0f1a757da579831283413295cc7f3b47eb521c77",
+    "sha256": "5e72cb8b7f788cb5c9ae8195936fcbb3f4e9a0b14cdf9abb05e472891e9098cf"
+  },
+  "glslang": {
+    "repository": "KhronosGroup/glslang",
+    "version": "16.6.0",
+    "revision": "e1b562a8bed273a02f30b59b66a5d499793cede5",
+    "sha256": "907174a24713c6202c146f164bf81783f1fbc79c8cb821a30f18f159eb980312"
+  },
+  "spirv_reflect": {
+    "repository": "KhronosGroup/SPIRV-Reflect",
+    "version": "vulkan-sdk-1.4.363.0",
+    "revision": "f3e261fda74ca81b44d1941931c6b7b5fe236d0e",
+    "sha256": "86162ff30baa482389f601e1c378fbc085b2a890e6f64f2ff58dc028b4250fca"
+  },
+  "jolt": {
+    "repository": "jrouwe/JoltPhysics",
+    "version": "v5.6.0",
+    "revision": "e77f175595e64cb44218cc9d9d56fc365ad0e36a",
+    "sha256": "1f32328fb763135de10a244568d6ccb2ed9b1e6593fafe6dc6db5b2719d330bd"
+  },
+  "stb": {
+    "repository": "nothings/stb",
+    "version": "2026-11-09",
+    "revision": "4e9b368bfc071e97206ea5c6adba68dd0cbf8897",
+    "sha256": "e60706ab084e0cae35ee7282deb4a7f283e4a28be1896d097437205da01a0683"
+  },
+  "zlib": {
+    "repository": "madler/zlib",
+    "version": "v1.4",
+    "revision": "99623ef7097352da7993ba614161fd6a311e046e",
+    "sha256": "f0d590dd90243a12f551ee13359bf6c634249c55b316fa2b7dbecabe7ae9a904"
+  },
+  "cgltf": {
+    "repository": "jkuhlmann/cgltf",
+    "version": "v1.15",
+    "revision": "360db1a95480fe102ae9c69b27c5d101167ff5ba",
+    "sha256": "445d135cf793232ae6a585ca1404e4ff28d4f4dbca070689034fe780370ac84a"
+  },
+  "lmdb": {
+    "repository": "LMDB/lmdb",
+    "version": "LMDB_1.0.2",
+    "revision": "c279e0477c713076893e8c2b1a6337e421c15867",
+    "sha256": "971e0921e2ce67b73a0ec49aa0a120740b1f8a94bb2671247775e8b39afc7741"
+  },
+  "dr_libs": {
+    "repository": "mackron/dr_libs",
+    "version": "wav-0.14.6",
+    "revision": "35b5c392cc15456736c440a68dbe073178bbffe0",
+    "sha256": "d46fa0a831a65b16fcf2b169e6b739c66536437ee78049893788582eb93e39de"
+  },
+  "glm": {
+    "repository": "g-truc/glm",
+    "version": "1.0.3",
+    "revision": "8d1fd52e5ab5590e2c81768ace50c72bae28f2ed",
+    "sha256": "36eefbae41503e6822e8d9e1b4cc85c6a6621f17676f6258aaf0a64c2de0a09c"
+  },
+  "meshoptimizer": {
+    "repository": "zeux/meshoptimizer",
+    "version": "v1.3",
+    "revision": "9e1f07b159d3cb777f1c67ed31fc11fd117986f4",
+    "sha256": "e753b45fbc410031bd69cb278180ae31fa0d5430d0c3e662e3a3b100467ce0b3"
+  },
+  "basis_universal": {
+    "repository": "BinomialLLC/basis_universal",
+    "version": "v2_50",
+    "revision": "9bebe16726b3a61c8c213eeee3b7cffb462ef34e",
+    "sha256": "8f4397a8d547ab07736c34a8d835e783cd019c3a0bd83d343c1bc4ebe7c570df"
+  },
+  "ixwebsocket": {
+    "repository": "machinezone/IXWebSocket",
+    "version": "v12.1.0",
+    "revision": "bf7ad53c02612643e1cf72e37c8749491798d33d",
+    "sha256": "5a972d462c90a5a8671b9d7114a808bf2353e0b03eb1fc26b9a3094215166ff6"
+  },
+  "imgui": {
+    "repository": "ocornut/imgui",
+    "version": "v1.93.0-docking",
+    "revision": "b916186e66aa3c02b72c6ca17455516512ed8049",
+    "sha256": "a8e9ed7adb544e2d528722e96a229272716fb9e220a4b9e2ceee5469d548f562"
+  },
+  "nativefiledialog": {
+    "repository": "btzy/nativefiledialog-extended",
+    "version": "v1.4.1",
+    "revision": "65b2f070a0fcfee0d453a64e770a217ab0b6ff4f",
+    "sha256": "9a08309a9048b0e10c9adb69cf3b7303d828e00b023a09066467a0aca5a46c7c"
+  }
+}

@@ -1,0 +1,22 @@
+# Local agent instructions and AI tooling state
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+AGENT.md
+.cursorrules
+.cursor/
+.windsurf/
+.claude/
+.codex/
+.aider*
+.github/copilot-instructions.md
+
+# CMake build output and local configuration
+/build/
+/build-*/
+/cmake-build-*/
+/CMakeUserPresets.json
+/build-deps/
+
+# Downloaded upstream trees, tool SDKs and compiled dependency installations
+/third_party/*/
