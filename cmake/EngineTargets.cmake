@@ -55,6 +55,8 @@ function(tenon_configure_engine)
         render/VulkanRenderPass.cpp
         render/VulkanSwapchain.cpp
         render/VulkanOfflineAov.cpp
+        render/VulkanOfflineDenoisePass.cpp
+        render/VulkanOfflineDenoiser.cpp
         render/VulkanOfflineHistory.cpp
         render/VulkanOfflineCamera.cpp
         render/VulkanOfflinePipeline.cpp
@@ -357,6 +359,23 @@ function(tenon_configure_engine)
         set_tests_properties(tenon_gpu_pbr PROPERTIES
             SKIP_RETURN_CODE 77)
 
+        add_executable(tenon_gpu_denoise_test tests/GpuDenoiseTest.c)
+        target_link_libraries(tenon_gpu_denoise_test PRIVATE tenon_engine)
+        if(MSVC)
+            target_compile_options(tenon_gpu_denoise_test PRIVATE /W4)
+        else()
+            target_compile_options(tenon_gpu_denoise_test PRIVATE
+                -Wall -Wextra -Wpedantic)
+            target_link_libraries(tenon_gpu_denoise_test PRIVATE m)
+        endif()
+        set_target_properties(tenon_gpu_denoise_test PROPERTIES
+            C_STANDARD 99
+            C_STANDARD_REQUIRED ON
+            C_EXTENSIONS OFF)
+        add_test(NAME tenon_gpu_denoise COMMAND tenon_gpu_denoise_test)
+        set_tests_properties(tenon_gpu_denoise PROPERTIES
+            SKIP_RETURN_CODE 77)
+
         add_executable(tenon_gpu_temporal_test tests/GpuTemporalTest.c)
         target_link_libraries(tenon_gpu_temporal_test PRIVATE tenon_engine)
         if(MSVC)
@@ -531,6 +550,8 @@ function(tenon_configure_engine)
             tests/VulkanOfflineRenderTest.cpp
             tests/VulkanOfflineShadowTest.cpp
             render/VulkanOfflineAov.cpp
+            render/VulkanOfflineDenoisePass.cpp
+            render/VulkanOfflineDenoiser.cpp
             render/VulkanOfflineHistory.cpp
             render/VulkanOfflineCamera.cpp
             render/VulkanOfflinePipeline.cpp

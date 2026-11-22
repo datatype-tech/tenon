@@ -5,6 +5,7 @@
 #include <limits>
 #include <new>
 
+#include "render/VulkanOfflineDenoisePass.h"
 #include "render/VulkanOfflineScene.h"
 
 namespace tenon::render {
@@ -69,7 +70,8 @@ VulkanOfflineStatus VulkanOfflineRenderer::Impl::ensureReadback(
 
 VulkanOfflineStatus VulkanOfflineRenderer::Impl::render(
     const VulkanOfflineSceneDesc& scene_desc, const TenonRenderImageDesc& image,
-    std::vector<float>& radiance, FrameAovs* aovs, std::string& error)
+    std::vector<float>& radiance, FrameAovs* aovs, std::string& error,
+    bool denoise)
 {
     try {
         radiance.clear();
@@ -84,7 +86,13 @@ VulkanOfflineStatus VulkanOfflineRenderer::Impl::render(
             return VulkanOfflineStatus::Unsupported;
         }
 
-        status = scene.build(context, scene_desc, image, error);
+        TenonRenderImageDesc render_image = image;
+        if (denoise) {
+            render_image.aov_flags |= TENON_RENDER_AOV_LINEAR_DEPTH |
+                                      TENON_RENDER_AOV_NORMALS |
+                                      TENON_RENDER_AOV_ALBEDO;
+        }
+        status = scene.build(context, scene_desc, render_image, error);
         if (status != VulkanOfflineStatus::Ok) {
             return status;
         }
@@ -99,7 +107,7 @@ VulkanOfflineStatus VulkanOfflineRenderer::Impl::render(
         if (status != VulkanOfflineStatus::Ok) {
             return status;
         }
-        status = aov.ensure(context, extent, image.aov_flags, error);
+        status = aov.ensure(context, extent, render_image.aov_flags, error);
         if (status != VulkanOfflineStatus::Ok) {
             return fail(status, error);
         }
@@ -118,6 +126,18 @@ VulkanOfflineStatus VulkanOfflineRenderer::Impl::render(
         status = ensureReadback(image, error);
         if (status != VulkanOfflineStatus::Ok) {
             return fail(status, error);
+        }
+        if (denoise) {
+            status = denoise_target.ensure(context, extent, error);
+            if (status != VulkanOfflineStatus::Ok) {
+                return fail(status, error);
+            }
+            if (!denoiser.ready()) {
+                status = denoiser.initialize(context, error);
+                if (status != VulkanOfflineStatus::Ok) {
+                    return fail(status, error);
+                }
+            }
         }
 
         if (vkResetCommandBuffer(command_buffer, 0) != VK_SUCCESS) {
@@ -161,7 +181,16 @@ VulkanOfflineStatus VulkanOfflineRenderer::Impl::render(
                            VK_ACCESS_SHADER_READ_BIT,
                            VK_PIPELINE_STAGE_TRANSFER_BIT,
                            VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR);
-        target.copyToBuffer(command_buffer, readback.buffer);
+        if (denoise) {
+            status = recordGpuDenoise(context, denoiser, target,
+                                      denoise_target, aov, command_buffer,
+                                      extent, readback.buffer, error);
+            if (status != VulkanOfflineStatus::Ok) {
+                return fail(status, error);
+            }
+        } else {
+            target.copyToBuffer(command_buffer, readback.buffer);
+        }
         if (vkEndCommandBuffer(command_buffer) != VK_SUCCESS) {
             return fail(VulkanOfflineStatus::DeviceError,
                         "vkEndCommandBuffer failed");

@@ -42,7 +42,9 @@ typedef enum TenonRenderFeatureFlags {
     TENON_RENDER_FEATURE_TEMPORAL_RECONSTRUCTION = 1u << 4,
     TENON_RENDER_FEATURE_DENOISING = 1u << 5,
     TENON_RENDER_FEATURE_SUPERSAMPLING = 1u << 6,
-    TENON_RENDER_FEATURE_AOVS = 1u << 7
+    TENON_RENDER_FEATURE_AOVS = 1u << 7,
+    /* Denoising executes on the GPU and keeps the frame device-resident. */
+    TENON_RENDER_FEATURE_GPU_DENOISING = 1u << 8
 } TenonRenderFeatureFlags;
 
 typedef struct TenonRenderFeatureSet {

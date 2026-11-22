@@ -39,6 +39,8 @@ EShLanguage languageFor(VkShaderStageFlagBits stage)
         return EShLangVertex;
     case VK_SHADER_STAGE_FRAGMENT_BIT:
         return EShLangFragment;
+    case VK_SHADER_STAGE_COMPUTE_BIT:
+        return EShLangCompute;
     default:
         return EShLangCount;
     }

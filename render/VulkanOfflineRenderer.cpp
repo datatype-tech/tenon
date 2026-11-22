@@ -64,7 +64,8 @@ bool VulkanOfflineRenderer::initialize(bool enable_validation,
     }
 
     impl_->device_name = impl_->context.properties().deviceName;
-    impl_->feature_flags = TENON_RENDER_FEATURE_RAY_TRACED_SHADOWS;
+    impl_->feature_flags = TENON_RENDER_FEATURE_RAY_TRACED_SHADOWS |
+                           TENON_RENDER_FEATURE_GPU_DENOISING;
     impl_->initialized = true;
     error.clear();
     return true;
@@ -79,12 +80,13 @@ void VulkanOfflineRenderer::shutdown() noexcept
 
 VulkanOfflineStatus VulkanOfflineRenderer::render(
     const VulkanOfflineSceneDesc& scene, const TenonRenderImageDesc& image,
-    std::vector<float>& radiance, std::string& error, FrameAovs* aovs)
+    std::vector<float>& radiance, std::string& error, FrameAovs* aovs,
+    bool denoise)
 {
     if (!impl_->initialized && !initialize(false, error)) {
         return VulkanOfflineStatus::Unsupported;
     }
-    return impl_->render(scene, image, radiance, aovs, error);
+    return impl_->render(scene, image, radiance, aovs, error, denoise);
 }
 
 const char* VulkanOfflineRenderer::deviceName() const noexcept
@@ -113,9 +115,11 @@ void VulkanOfflineRenderer::Impl::shutdown() noexcept
     }
     command_pool = VK_NULL_HANDLE;
     command_buffer = VK_NULL_HANDLE;
+    denoiser.shutdown(device);
     pipeline.shutdown(device);
     aov.shutdown(device);
     history.shutdown(device);
+    denoise_target.shutdown(device);
     target.shutdown(device);
     scene.shutdown(device);
     if (device != VK_NULL_HANDLE) {

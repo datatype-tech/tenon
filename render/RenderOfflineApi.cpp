@@ -145,26 +145,22 @@ extern "C" TenonResult tenon_render_offline_render(
         }
         TenonRenderImageDesc render_desc = image->desc;
         if (offline->denoise) {
-            render_desc.aov_flags |= TENON_RENDER_AOV_NORMALS |
+            render_desc.aov_flags |= TENON_RENDER_AOV_LINEAR_DEPTH |
+                                     TENON_RENDER_AOV_NORMALS |
                                      TENON_RENDER_AOV_ALBEDO;
         }
         std::vector<float> internal;
         tenon::render::FrameAovs aovs;
         const tenon::render::VulkanOfflineStatus status =
             offline->vulkan->render(prepared.scene, render_desc, internal,
-                                    error, &aovs);
+                                    error, &aovs, offline->denoise);
         if (status != tenon::render::VulkanOfflineStatus::Ok) {
             setError(error.c_str());
             return mapVulkanStatus(status);
         }
         if (offline->denoise) {
-            tenon::render::FrameData denoise_frame;
-            denoise_frame.extent = image->desc.extent;
-            denoise_frame.aovFlags = render_desc.aov_flags;
-            if (!tenon::render::denoiseFrame(denoise_frame, internal, aovs,
-                                             error)) {
-                setError(error.c_str());
-                return TENON_ERROR_INTERNAL;
+            if ((image->desc.aov_flags & TENON_RENDER_AOV_LINEAR_DEPTH) == 0) {
+                aovs.depth.clear();
             }
             if ((image->desc.aov_flags & TENON_RENDER_AOV_NORMALS) == 0) {
                 aovs.normals.clear();

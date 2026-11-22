@@ -9,6 +9,7 @@
 #include "render/VulkanContext.h"
 #include "render/VulkanOfflineGpuLayout.h"
 #include "render/VulkanOfflineAov.h"
+#include "render/VulkanOfflineDenoiser.h"
 #include "render/VulkanOfflineHistory.h"
 #include "render/VulkanOfflinePipeline.h"
 #include "render/VulkanOfflineRenderer.h"
@@ -22,9 +23,11 @@ struct VulkanOfflineRenderer::Impl {
     VulkanContext context;
     VulkanOfflineScene scene;
     VulkanOfflineTarget target;
+    VulkanOfflineTarget denoise_target;
     VulkanOfflineAov aov;
     VulkanOfflineHistory history;
     VulkanOfflinePipeline pipeline;
+    VulkanOfflineDenoiser denoiser;
     mortis::MortisBuffer readback;
     VkCommandPool command_pool = VK_NULL_HANDLE;
     VkCommandBuffer command_buffer = VK_NULL_HANDLE;
@@ -35,7 +38,7 @@ struct VulkanOfflineRenderer::Impl {
     VulkanOfflineStatus render(const VulkanOfflineSceneDesc& scene_desc,
                                const TenonRenderImageDesc& image,
                                std::vector<float>& radiance, FrameAovs* aovs,
-                               std::string& error);
+                               std::string& error, bool denoise = false);
     void shutdown() noexcept;
 
 private:

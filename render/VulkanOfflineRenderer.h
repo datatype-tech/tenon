@@ -33,7 +33,8 @@ public:
                                const TenonRenderImageDesc& image,
                                std::vector<float>& radiance,
                                std::string& error,
-                               FrameAovs* aovs = nullptr);
+                               FrameAovs* aovs = nullptr,
+                               bool denoise = false);
 
     const char* deviceName() const noexcept;
     uint32_t featureFlags() const noexcept;
