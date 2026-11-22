@@ -20,7 +20,7 @@ runtime-tested.
 | Geometry / BVH | CPU BVH over flattened triangles | BLAS per mesh, TLAS per instance |
 | Primary visibility | Ray traced | Ray traced |
 | Shadows | Ray traced | Ray traced |
-| PBR materials | Metallic-roughness, transmission, IOR | Metallic-roughness GGX, Fresnel, energy-conserving diffuse; transmission approximated without refraction |
+| PBR materials | Metallic-roughness, transmission, IOR | Metallic-roughness GGX, Fresnel, energy-conserving diffuse; one IOR-refracted ray with back-face culling |
 | Lights | Directional (soft), point, spot; per-light shadow flags | Directional (soft), point, spot; per-light shadow flags |
 | Procedural sky | Gradient + sun disk | Gradient + sun disk; constant environment when sky is null |
 | Environment / specular | Multi-bounce sky and surface reflectance | Sky ambient, one diffuse GI bounce and one glossy reflection |
@@ -108,11 +108,11 @@ specular hit distance 1.
 
 Motion vectors are previous-minus-current pixel displacement and are zero when
 no previous camera exists. They use the unjittered pixel center. The GPU path
-also keeps one RGBA32F history image (RGB radiance, A primary depth), rejects
-history samples outside the screen or with a large depth difference, and blends
-18% of the reprojected previous frame. This is a basic temporal accumulation,
-not TSR: there is no jitter, optical flow, neighbourhood clamp or vendor
-reconstruction.
+also keeps one RGBA32F history image (RGB radiance, A primary depth), applies
+the caller's subpixel jitter to primary rays, rejects history samples outside
+the screen or with a large depth difference, and blends 18% of the reprojected
+previous frame. This is basic temporal accumulation, not TSR: there is no
+optical flow, neighbourhood clamp or vendor reconstruction.
 
 ## Denoising
 

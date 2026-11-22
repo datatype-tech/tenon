@@ -23,9 +23,9 @@ integrated, initialized and runtime support is queried.
   more than the minimum Super Resolution inputs.
 
 The offline frame descriptor carries frame index, previous camera, jitter and
-history reset. The GPU path now uses previous camera, depth and a persistent
-radiance history for a depth-validated temporal accumulation pass. Jitter is
-not yet applied to primary rays, and there is no optical-flow, neighbourhood
+history reset. The GPU path applies subpixel jitter to primary rays and uses the
+previous camera, depth and a persistent radiance history for a depth-validated
+temporal accumulation pass. There is still no optical flow, neighbourhood
 clamp or vendor reconstruction. DLSS remains an unimplemented integration
 contract and is not advertised.
 
