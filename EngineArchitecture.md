@@ -25,6 +25,7 @@ debugging surface and is explicitly rejected while Mortis is attached.
 ```text
 include/tenon/TenonApi.h     base result/export ABI shared by all modules
 include/tenon/TenonEngine.h  engine/window/renderer C ABI; no SDL or Vulkan headers
+include/tenon/TenonInput.h   action mapping and raw keyboard/mouse/gamepad C ABI
 include/tenon/TenonMortis.h  windowed ray tracing C ABI
 render/include/tenon/render/ public render, geometry, camera, image, pipeline and temporal ABI
 render/                      Vulkan instance/device/swapchain, CPU PBR tracer, headless Vulkan RT
@@ -33,7 +34,8 @@ mortis/                      Tenon Mortis RT device, scene, pipeline, SBT, targe
 scene/                       entity/component scene graph and render-instance bridge
 asset/                       glTF 2.0 importer (plain values, cgltf isolated)
 core/                        engine runtime, job system, frame arena, logging, errors
-tests/                       ABI, PBR/AOV, scene, glTF, jobs, offline and RT smoke tests
+input/                       action table, keyboard/mouse state, gamepad polling, queries
+tests/                       ABI, input, PBR/AOV, scene, glTF, jobs, offline and RT smoke tests
 samples/                     C consumers for windowed and headless capture
 ```
 
@@ -44,9 +46,11 @@ scene  -> (render public ABI) -> render -> (Vulkan, SDL surface helper)
 asset  -> (plain glTF values)
 core   -> platform -> (SDL3)
 core   -> render
+input  -> (TenonEvent) + SDL3 gamepad only; no window or Vulkan dependency
 ```
 
-`platform` does not know Vulkan. `render` uses the window's native handle only
+`platform` does not know Vulkan. `input` consumes the public event values and
+does not include window or renderer headers. `render` uses the window's native handle only
 through `platform/WindowHost.h`. The current `tenon_engine` target compiles the
 layers together and a few legacy registry seams are bidirectional; splitting
 them into enforced library boundaries remains follow-up work rather than a
@@ -55,8 +59,8 @@ claim already satisfied by CMake.
 ## File budget
 
 No first-party engine source file may exceed **300 lines**. The rule covers
-`include/`, `core/`, `platform/`, `render/`, `render/include/`, `mortis/`,
-`scene/`, `asset/`, `tests/` and `samples/`.
+`include/`, `core/`, `input/`, `platform/`, `render/`, `render/include/`,
+`mortis/`, `scene/`, `asset/`, `tests/` and `samples/`.
 `tools/CheckSourceLength.py` enforces it and CTest runs it as
 `tenon_source_length`.
 
@@ -76,12 +80,16 @@ responsibility, not by arbitrary line breaks.
 | `TenonRenderCamera` | `tenon_render_camera_create` | `tenon_render_camera_destroy` | validated camera state used by offline frames |
 | `TenonRenderGeometryLibrary` | `tenon_render_geometry_library_create` | `tenon_render_geometry_library_destroy` | copied meshes, instances and primitive generators |
 | `TenonRenderMaterialLibrary` | `tenon_render_material_library_create` | `tenon_render_material_library_destroy` | copied PBR materials |
+| `TenonInput` | `tenon_input_create` | `tenon_input_destroy` | action table, raw keyboard/mouse state, first gamepad and rumble |
 
 Rules:
 
 - Initialize the engine before creating a window.
 - Destroy renderers before their window; `tenon_engine_shutdown` does this in
   the correct order for the caller.
+- Create and destroy `TenonInput` before `tenon_engine_shutdown` when gamepad
+  polling is enabled; keyboard-only contexts have no SDL lifetime dependency.
+  The full input frame contract is in [InputAndGameplay.md](InputAndGameplay.md).
 - All calls must happen on the thread that created the engine.
 - Descriptor structures start with `struct_size`; set it to
   `sizeof(TenonEngineDesc)`, `sizeof(TenonWindowDesc)` or

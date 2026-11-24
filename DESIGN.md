@@ -306,6 +306,11 @@ audio.attach($player, "audio/footstep.wav");
 
 输入后端到脚本的事件和查询接口必须保持平台无关。
 
+当前实现位于独立的 `input/` 模块，公共入口为 `<tenon/TenonInput.h>`：键鼠和单手柄
+绑定到命名动作，支持死区、边沿、焦点丢失清空和震动；`tenon_input_find_action` 为
+脚本层按动作名访问提供稳定入口。配置化重绑定、多手柄、IME 和脚本绑定尚未接入，
+详细帧契约和差距见 [InputAndGameplay.md](InputAndGameplay.md)。
+
 ## 9. 场景与生命周期
 
 ### 9.1 实体生命周期

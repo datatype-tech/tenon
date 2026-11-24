@@ -1,6 +1,6 @@
 # Tenon TODO
 
-Updated 2026-11-22 for API version 3. This file separates what is already
+Updated 2026-11-24 for API version 3. This file separates what is already
 working from the renderer, asset and gameplay work that is still open.
 
 ## 已完成
@@ -15,8 +15,19 @@ working from the renderer, asset and gameplay work that is still open.
 - [x] JobSystem、FrameArena、日志、错误状态和 TML 读写模块。
 - [x] 实体组件场景图、层级变换、实例收集和场景到渲染桥接。
 - [x] glTF 2.0 网格、节点、材质导入。
-- [x] 23 项链上 CTest：ABI、CPU/GPU 出图、AOV、CPU/GPU 降噪、时域、场景、glTF、窗口一致性。
+- [x] 24 项链上 CTest：ABI、输入、CPU/GPU 出图、AOV、CPU/GPU 降噪、时域、场景、glTF、窗口一致性。
 - [x] 所有源文件不超过 300 行。
+
+### 输入与玩法基础
+
+- [x] 独立 `<tenon/TenonInput.h>` C ABI，不依赖窗口、渲染、SDL 类型或 Vulkan。
+- [x] 命名动作、动作 id、按名称查找、每动作 8 个绑定和 0.95 上限死区。
+- [x] 键盘、鼠标键、鼠标增量、手柄键、手柄轴绑定，数字与模拟量组合求值。
+- [x] `begin_frame` / `process_event` / `end_frame` 帧契约，`pressed` / `released` 边沿。
+- [x] 相对鼠标增量、绝对鼠标位置、焦点丢失清空和 `tenon_input_reset`。
+- [x] 单手柄轮询、插拔检测、中性按钮枚举、扳机/摇杆和震动。
+- [x] 无窗口输入测试，覆盖动作、绑定、边沿、焦点和错误路径。
+- [x] 游戏示例拆分为主循环、会话、帧更新和共享世界；WASD/摇杆、奔跑、视角和重置。
 
 ### 渲染
 
@@ -42,9 +53,9 @@ working from the renderer, asset and gameplay work that is still open.
 ### 示例与交付
 
 - [x] 静态石廊出图：`samples/SunlitGallerySample.c`，1280×720，24 spp，2× SSAA。
-- [x] 可玩的第一人称石廊关卡：WASD、Shift、鼠标观察、R 重置、6 个收集物、碰撞。
+- [x] 可玩的第一人称石廊关卡：WASD/左摇杆、Shift/右肩键、鼠标/右摇杆、R/Back 重置、6 个收集物、碰撞。
 - [x] [TenonGallery.png](artifacts/TenonGallery.png) 作为当前画面基线。
-- [x] README、渲染架构、Mortis 架构、Scene/Assets 和 DLSS 预留文档。
+- [x] README、渲染架构、输入与玩法、Mortis 架构、Scene/Assets 和 DLSS 预留文档。
 - [x] 分块提交并推送到 `origin/main`，本地 AI 协作文件不进入版本控制。
 
 ## 下一阶段
@@ -71,7 +82,7 @@ working from the renderer, asset and gameplay work that is still open.
 
 - [ ] 窗口 AOV 读回 API；AOV/降噪目前只通过离线 GPU 路径暴露。
 - [ ] 多窗口和多交换链的完整生命周期验证。
-- [ ] 输入映射、手柄、IME 和可访问性。
+- [ ] 输入配置化重绑定、菜单/游戏动作上下文、IME、多手柄和可访问性。
 - [ ] 全屏/无边框/显示选择与 DPI 变化处理。
 - [ ] 崩溃恢复和 GPU 设备丢失恢复。
 
@@ -101,4 +112,5 @@ SDL_VIDEODRIVER=offscreen ./build-release/samples/tenon_game_sample --frames 3
 ```
 
 当前已知边界：渲染器仍是“直接光 + 一次漫反射 + 一次反射/折射”，时域是
-基础累积而不是 TSR；示例关卡用于验证输入、碰撞和呈现，不是完整游戏框架。
+基础累积而不是 TSR；输入模块已独立但还没有配置化重绑定、IME 或多手柄槽位；
+示例关卡用于验证输入、碰撞和呈现，不是完整游戏框架。

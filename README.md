@@ -4,7 +4,7 @@ Tenon 是面向现代 3D 游戏引擎的 C++17 工程，使用 CMake 管理窗�
 
 画面方向是**明亮、自然、物理可信的写实**：让天空、日光、材质反射和空间明暗自己形成层次，保留亮部的空气感和颜色，而不是靠电影胶片式调色或后期滤镜统一画面。所有产品画面走同一条 Vulkan 纯光追路径，不提供光栅回退。
 
-当前已实现 SDL3 窗口、Vulkan 交换链、Tenon Mortis 窗口纯光追模块，以及独立的无屏渲染 API。GPU 路径支持 metallic-roughness PBR、方向光/点光/聚光、程序化天空、软阴影、SSAA、六类 AOV、设备端联合双边降噪、一次漫反射间接光、一次镜面反射和近似折射；窗口路径在 GPU 上完成 PBR Neutral 色调映射并直接写入交换链。运行时侧提供实体组件场景图、glTF 2.0 导入、实例任务系统和帧分配器。Linux x86_64 Release 构建与 CTest 全部通过，当前共 23 项测试。
+当前已实现 SDL3 窗口、Vulkan 交换链、Tenon Mortis 窗口纯光追模块，以及独立的无屏渲染 API。GPU 路径支持 metallic-roughness PBR、方向光/点光/聚光、程序化天空、软阴影、SSAA、六类 AOV、设备端联合双边降噪、一次漫反射间接光、一次镜面反射和近似折射；窗口路径在 GPU 上完成 PBR Neutral 色调映射并直接写入交换链。运行时侧提供实体组件场景图、glTF 2.0 导入、实例任务系统、帧分配器，以及独立的键鼠/手柄动作映射模块。Linux x86_64 Release 构建与 CTest 全部通过，当前共 24 项测试。
 
 运行时发布 ABI 已提供 `TRuntime`、`TNSCoreRuntime`、可选的 `TNSModRuntime` 和 `TDeps` 四个共享库目标。`TDeps` 使用全归档链接选项，把引擎第三方静态库聚合进单个动态库；Linux 输出 `.so`，Windows 输出 `.dll` 和导入库 `.lib`。当前 API 是稳定的 C ABI 骨架，后续脚本 AOT、GC、对象模型和 Mod VM 可以在不改变加载方式的前提下填充实现。
 
@@ -130,7 +130,7 @@ cmake --build build-release --target tenon_offline_showcase_sample --parallel 2
 ctest --test-dir build-release -R 'tenon_offline|tenon_gpu|tenon_render_aov|tenon_scene|tenon_gltf' --output-on-failure
 ```
 
-纯 C 示例见 `samples/OfflineCubeSample.c`、`samples/OfflineShowcaseSample.c` 与 `samples/SunlitGallerySample.c`。**GPU 是目标产品渲染路径，CPU 参考只用于确定性验证**；GPU 使用直接光 PBR、天空环境项、一次漫反射间接光和一次镜面反射，CPU 走多弹道路径追踪与降噪，因此两者视觉接近但不是逐像素一致。GPU 窗口运行时和离线导出现在使用同一个 `VulkanOfflineScene`/`VulkanOfflinePipeline` 着色核心；`tenon_mortis_render_frame` 把同一帧渲染到窗口并可用 `tenon_mortis_read_pixels` 读回，`tenon_mortis_runtime_parity` 在同一分辨率、采样和 seed 下与离线图像做逐字节比较，当前差异为 0。`tenon_gpu_export_parity` 另外校验同一 HDR 的导出字节一致。产品级统一方案见 [RendererVision.md](RendererVision.md)。渲染架构、后端能力矩阵、集群光照和 DLSS 预留契约见 [RenderingArchitecture.md](RenderingArchitecture.md)、[RendererVision.md](RendererVision.md)、[render/DLSSIntegration.md](render/DLSSIntegration.md) 和 [SceneAndAssets.md](SceneAndAssets.md)。
+纯 C 示例见 `samples/OfflineCubeSample.c`、`samples/OfflineShowcaseSample.c` 与 `samples/SunlitGallerySample.c`。**GPU 是目标产品渲染路径，CPU 参考只用于确定性验证**；GPU 使用直接光 PBR、天空环境项、一次漫反射间接光和一次镜面反射，CPU 走多弹道路径追踪与降噪，因此两者视觉接近但不是逐像素一致。GPU 窗口运行时和离线导出现在使用同一个 `VulkanOfflineScene`/`VulkanOfflinePipeline` 着色核心；`tenon_mortis_render_frame` 把同一帧渲染到窗口并可用 `tenon_mortis_read_pixels` 读回，`tenon_mortis_runtime_parity` 在同一分辨率、采样和 seed 下与离线图像做逐字节比较，当前差异为 0。`tenon_gpu_export_parity` 另外校验同一 HDR 的导出字节一致。产品级统一方案见 [RendererVision.md](RendererVision.md)。渲染架构、输入与玩法、后端能力矩阵、集群光照和 DLSS 预留契约见 [RenderingArchitecture.md](RenderingArchitecture.md)、[InputAndGameplay.md](InputAndGameplay.md)、[RendererVision.md](RendererVision.md)、[render/DLSSIntegration.md](render/DLSSIntegration.md) 和 [SceneAndAssets.md](SceneAndAssets.md)。
 
 ### 示例画面
 
@@ -157,7 +157,9 @@ cmake --build build-release --target tenon_game_sample --parallel 2
 SDL_VIDEODRIVER=offscreen ./build-release/samples/tenon_game_sample --frames 3
 ```
 
-当前窗口输入通过公共 C ABI 的 `TenonEvent` 暴露键盘、鼠标、焦点和 resize；相对鼠标捕获使用 `tenon_window_set_relative_mouse`，不依赖 SDL 头文件。示例在 960×540、2 spp 下运行，实时帧率取决于 GPU 的 RT 性能；真实显卡上可提高 `samples_per_pixel` 或启用时域重投影。
+窗口事件通过公共 C ABI 的 `TenonEvent` 暴露键盘、鼠标、焦点和 resize；相对鼠标捕获使用 `tenon_window_set_relative_mouse`，不依赖 SDL 头文件。独立的输入模块 `<tenon/TenonInput.h>` 把事件归并为命名动作，支持键鼠、手柄、死区、边沿检测和震动；游戏示例用 WASD/左摇杆移动、Shift/右肩键奔跑、鼠标/右摇杆观察、R/Back 重置。
+
+示例已拆为 `GameSample.c`（主循环）、`GameSession.c`（会话和场景）、`GameFrame.c`（输入、移动、碰撞和提交）以及 `GalleryWorld.c`（共享世界），避免把玩法逻辑堆在单个文件里。示例在 960×540、2 spp 下运行，实时帧率取决于 GPU 的 RT 性能；真实显卡上可提高 `samples_per_pixel` 或启用时域重投影。输入模块的契约、每帧调用顺序和剩余差距见 [InputAndGameplay.md](InputAndGameplay.md)。
 
 SSAA 通过“内部渲染分辨率高于输出分辨率”实现，CPU 与 Vulkan 后端共用 box resolve；方向光可用 `angular_radius_degrees` 产生软阴影，`shadow_flags` 可关闭补光投影，只保留主光影子。
 
@@ -176,7 +178,8 @@ SSAA 通过“内部渲染分辨率高于输出分辨率”实现，CPU 与 Vulk
 ```text
 .
 ├── core/           # 核心类型、生命周期、日志、任务等基础设施
-├── platform/       # 窗口、输入、时钟与操作系统适配
+├── input/          # 动作映射、键鼠/手柄状态、边沿、死区和震动
+├── platform/       # 窗口、事件泵与操作系统适配
 ├── render/         # Vulkan 渲染、GPU 资源、着色器与降噪
 ├── mortis/         # Tenon Mortis 纯光追模块：AS、RT pipeline、SBT、帧驱动
 ├── scene/          # 实体组件场景图、层级变换、场景到渲染实例桥接
@@ -188,9 +191,9 @@ SSAA 通过“内部渲染分辨率高于输出分辨率”实现，CPU 与 Vulk
 ├── network/        # 网络通信、WebSocket 与 TLS
 ├── ui/             # ImGui 工具界面与原生文件对话框
 ├── src/            # 保留原始程序入口 main.cpp
-├── include/        # 公共 C ABI 头文件（TenonEngine.h、TenonMortis.h）
+├── include/        # 公共 C ABI 头文件（TenonEngine.h、TenonInput.h、TenonMortis.h）
 ├── tests/          # C ABI、PBR/AOV、场景、glTF、任务与光追测试
-├── samples/        # 纯 C 示例：窗口、Mortis、离屏出图与可玩的光追小关卡
+├── samples/        # 纯 C 示例：窗口、Mortis、离屏出图、共享美术世界与可玩关卡
 ├── cmake/          # Dependencies.cmake、EngineTargets.cmake 等构建配置
 ├── tools/          # 依赖清单、下载／构建脚本与依赖检查程序
 ├── third_party/    # 完整上游源码目录、工具包与本地安装前缀
