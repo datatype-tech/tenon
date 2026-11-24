@@ -20,6 +20,11 @@ function(tenon_configure_engine)
         core/JobSystem.cpp
         core/FrameArena.cpp
         core/Log.cpp
+        input/InputActions.cpp
+        input/InputBindings.cpp
+        input/InputGamepad.cpp
+        input/InputQueries.cpp
+        input/InputSystem.cpp
         platform/Sdl3EventPump.cpp
         platform/WindowHost.cpp
         platform/Sdl3WindowBackend.cpp
@@ -206,7 +211,8 @@ function(tenon_configure_engine)
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/samples")
 
     add_executable(tenon_sunlit_gallery_sample
-        samples/SunlitGallerySample.c)
+        samples/SunlitGallerySample.c
+        samples/GalleryWorld.c)
     target_link_libraries(tenon_sunlit_gallery_sample PRIVATE tenon_engine)
     if(NOT MSVC)
         target_link_libraries(tenon_sunlit_gallery_sample PRIVATE m)
@@ -217,7 +223,11 @@ function(tenon_configure_engine)
         C_EXTENSIONS OFF
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/samples")
 
-    add_executable(tenon_game_sample samples/GameSample.c)
+    add_executable(tenon_game_sample
+        samples/GameSample.c
+        samples/GameSession.c
+        samples/GameFrame.c
+        samples/GalleryWorld.c)
     target_link_libraries(tenon_game_sample PRIVATE tenon_engine)
     if(NOT MSVC)
         target_link_libraries(tenon_game_sample PRIVATE m)
@@ -248,6 +258,21 @@ function(tenon_configure_engine)
             C_STANDARD_REQUIRED ON
             C_EXTENSIONS OFF)
         add_test(NAME tenon_engine_abi COMMAND tenon_engine_abi_test)
+
+        add_executable(tenon_input_test tests/InputSystemTest.c)
+        target_link_libraries(tenon_input_test PRIVATE tenon_engine)
+        if(MSVC)
+            target_compile_options(tenon_input_test PRIVATE /W4)
+        else()
+            target_compile_options(tenon_input_test PRIVATE
+                -Wall -Wextra -Wpedantic)
+            target_link_libraries(tenon_input_test PRIVATE m)
+        endif()
+        set_target_properties(tenon_input_test PROPERTIES
+            C_STANDARD 99
+            C_STANDARD_REQUIRED ON
+            C_EXTENSIONS OFF)
+        add_test(NAME tenon_input COMMAND tenon_input_test)
 
         add_executable(tenon_offline_cube_test tests/OfflineCubeTest.c)
         target_link_libraries(tenon_offline_cube_test PRIVATE tenon_engine)

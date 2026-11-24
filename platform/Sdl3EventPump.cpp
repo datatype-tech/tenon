@@ -97,6 +97,9 @@ bool initialize(std::string& error)
         error = SDL_GetError();
         return false;
     }
+    /* Gamepads are optional: a headless session or a platform without
+     * joystick support must still be able to create windows. */
+    SDL_InitSubSystem(SDL_INIT_GAMEPAD);
     return true;
 }
 
