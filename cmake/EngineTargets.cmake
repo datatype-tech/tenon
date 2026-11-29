@@ -16,6 +16,10 @@ function(tenon_configure_engine)
         scene/SceneWorld.cpp
         scene/SceneHierarchy.cpp
         scene/SceneIteration.cpp
+        scene/SceneBlockName.cpp
+        scene/SceneAttributeValue.cpp
+        scene/SceneAttributeStore.cpp
+        scene/GameWorld.cpp
         scene/SceneRenderBridge.cpp
         core/JobSystem.cpp
         core/FrameArena.cpp
@@ -458,6 +462,22 @@ function(tenon_configure_engine)
                 -Wall -Wextra -Wpedantic)
         endif()
         add_test(NAME tenon_scene_world COMMAND tenon_scene_world_test)
+
+        add_executable(tenon_game_world_test tests/GameWorldTest.cpp
+            scene/SceneBlockName.cpp scene/SceneAttributeValue.cpp
+            scene/SceneAttributeStore.cpp scene/GameWorld.cpp
+            scene/SceneWorld.cpp scene/SceneHierarchy.cpp
+            scene/SceneIteration.cpp)
+        target_include_directories(tenon_game_world_test PRIVATE
+            "${PROJECT_SOURCE_DIR}")
+        target_compile_features(tenon_game_world_test PRIVATE cxx_std_17)
+        if(MSVC)
+            target_compile_options(tenon_game_world_test PRIVATE /W4)
+        else()
+            target_compile_options(tenon_game_world_test PRIVATE
+                -Wall -Wextra -Wpedantic)
+        endif()
+        add_test(NAME tenon_game_world COMMAND tenon_game_world_test)
 
         add_executable(tenon_scene_render_bridge_test
             tests/SceneRenderBridgeTest.cpp scene/SceneRenderBridge.cpp
