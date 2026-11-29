@@ -265,6 +265,24 @@ function(tenon_configure_engine)
         C_EXTENSIONS OFF
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/samples")
 
+    add_executable(tenon_surface_demo_sample
+        samples/SurfaceDemoSample.c)
+    target_link_libraries(tenon_surface_demo_sample PRIVATE tenon_engine)
+    if(NOT MSVC)
+        target_link_libraries(tenon_surface_demo_sample PRIVATE m)
+    endif()
+    if(MSVC)
+        target_compile_options(tenon_surface_demo_sample PRIVATE /W4)
+    else()
+        target_compile_options(tenon_surface_demo_sample PRIVATE
+            -Wall -Wextra -Wpedantic)
+    endif()
+    set_target_properties(tenon_surface_demo_sample PROPERTIES
+        C_STANDARD 99
+        C_STANDARD_REQUIRED ON
+        C_EXTENSIONS OFF
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/samples")
+
     add_executable(tenon_game_sample
         samples/GameSample.c
         samples/GameSession.c

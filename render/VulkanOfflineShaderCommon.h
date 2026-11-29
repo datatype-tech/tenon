@@ -32,6 +32,7 @@ struct Material {
     vec4 baseColor;
     vec4 emissive;
     vec4 params; /* metallic, roughness, ior, transmission. */
+    vec4 detail; /* surface pattern, world scale, pad, pad. */
 };
 
 struct Light {
@@ -188,6 +189,45 @@ float cloudFbm(vec2 value)
         amplitude *= 0.5;
     }
     return sum;
+}
+
+/* Procedural surface detail. There are no texture samples yet, so the pattern
+ * is evaluated in world space from the pattern id and its world-space repeat. */
+vec3 surfaceDetail(vec3 albedo, vec4 detail, vec3 position, vec3 normal)
+{
+    const uint pattern = uint(detail.x + 0.5);
+    if (pattern == 0u) {
+        return albedo;
+    }
+    const float scale = max(detail.y, 1.0e-3);
+    const vec3 axis = abs(normal);
+    const vec2 uv = axis.x > max(axis.y, axis.z)
+                        ? position.zy
+                        : (axis.z > axis.y ? position.xy : position.xz);
+    const float k = 6.2831853f / scale;
+    if (pattern == 1u) {
+        const float fibre = noiseSky(vec2(uv.x * k * 0.12, uv.y * k * 3.0));
+        const float grain = 0.5 + 0.5 * sin(uv.y * k * 0.55 + fibre * 2.0);
+        const float hard = smoothstep(0.18, 0.99, grain);
+        return albedo * mix(0.68, 1.05, hard * 0.82 + fibre * 0.18);
+    }
+    if (pattern == 2u) {
+        const float speck = noiseSky(uv * k * 6.0);
+        const float drift = noiseSky(uv * k * 0.4 + vec2(11.0, 7.0));
+        return albedo * mix(0.78, 1.08, speck * 0.45 + drift * 0.55);
+    }
+    if (pattern == 3u) {
+        const vec2 tileUv = uv / scale;
+        const vec2 cell = floor(tileUv);
+        const vec2 local = fract(tileUv);
+        const float edge = min(min(local.x, 1.0 - local.x),
+                               min(local.y, 1.0 - local.y));
+        const float grout = 1.0 - smoothstep(0.015, 0.055, edge);
+        const float tone = 0.80 + 0.24 * hashSky(cell + vec2(0.17, 0.43));
+        return albedo * tone * (1.0 - 0.55 * grout);
+    }
+    const float brush = noiseSky(vec2(uv.x * k * 14.0, uv.y * k * 0.35));
+    return albedo * mix(0.84, 1.10, brush);
 }
 
 vec3 skyRadiance(Sky sky, vec3 environment, vec3 direction)

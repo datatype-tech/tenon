@@ -21,6 +21,13 @@ typedef struct TenonRenderMaterialDesc {
     float ior;
     float transmission;
     uint32_t double_sided;
+    /* Procedural surface detail. There are no texture samples yet, so the
+     * renderer shapes the surface from a pattern evaluated in world space:
+     * 0 none, 1 wood grain, 2 stone speckle, 3 floor tile, 4 brushed metal.
+     * `surface_scale` is one pattern repeat in world units; 0 selects the
+     * pattern default. */
+    uint32_t surface;
+    float surface_scale;
     const char* debug_name;
 } TenonRenderMaterialDesc;
 

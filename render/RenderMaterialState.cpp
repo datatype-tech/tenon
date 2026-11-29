@@ -29,7 +29,9 @@ bool validateMaterial(const TenonRenderMaterialDesc& desc, Material& material,
         !colorRange(desc.emissive, 1.0e6f) || !unitRange(desc.metallic) ||
         !unitRange(desc.roughness) || !unitRange(desc.transmission) ||
         !std::isfinite(desc.ior) || desc.ior < 1.0f || desc.ior > 4.0f ||
-        (desc.double_sided != 0 && desc.double_sided != 1)) {
+        (desc.double_sided != 0 && desc.double_sided != 1) ||
+        desc.surface > 4 || !std::isfinite(desc.surface_scale) ||
+        desc.surface_scale < 0.0f) {
         error = "invalid PBR material descriptor";
         return false;
     }
@@ -40,6 +42,8 @@ bool validateMaterial(const TenonRenderMaterialDesc& desc, Material& material,
     material.ior = desc.ior;
     material.transmission = desc.transmission;
     material.doubleSided = desc.double_sided != 0;
+    material.surface = desc.surface;
+    material.surfaceScale = desc.surface_scale > 0.0f ? desc.surface_scale : 1.0f;
     material.debugName = desc.debug_name != nullptr ? desc.debug_name : "";
     return true;
 }

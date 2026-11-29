@@ -17,6 +17,8 @@ struct Material {
     float ior = 1.5f;
     float transmission = 0.0f;
     bool doubleSided = false;
+    uint32_t surface = 0;
+    float surfaceScale = 1.0f;
     std::string debugName;
 };
 

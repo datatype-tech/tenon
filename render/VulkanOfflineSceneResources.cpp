@@ -76,6 +76,8 @@ VulkanOfflineStatus VulkanOfflineScene::prepareResources(
         gpu.params[1] = std::max(material.roughness, 0.02f);
         gpu.params[2] = material.ior;
         gpu.params[3] = material.transmission;
+        gpu.detail[0] = static_cast<float>(material.surface);
+        gpu.detail[1] = material.surface != 0 ? material.surface_scale : 0.0f;
         cpu_materials_.push_back(gpu);
     }
     material_count_ = static_cast<uint32_t>(cpu_materials_.size());

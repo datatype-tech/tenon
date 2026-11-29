@@ -147,28 +147,8 @@ vec3 surfaceRadiance(vec3 rayOrigin, vec3 rayDirection, uint rngSeed,
     geometricNormal = normalize(geometricNormal);
     const float hitDistance = tenonHit.normalAndDistance.w;
     const vec3 position = rayOrigin + hitDistance * rayDirection;
-    if (material.params.y > 0.20 && material.params.x < 0.80) {
-        const vec3 axis = abs(normal);
-        const vec2 surfaceUv = axis.x > max(axis.y, axis.z)
-                                   ? position.zy
-                                   : (axis.z > axis.y ? position.xy
-                                                       : position.xz);
-        const float fine = noiseSky(surfaceUv * 7.0 + vec2(3.7, 1.9));
-        const float broad = noiseSky(surfaceUv * 1.3 + vec2(9.1, 4.3));
-        material.baseColor.rgb *= mix(0.90, 1.08, fine * 0.55 + broad * 0.45);
-        if (position.y < 0.05 && normal.y > 0.7) {
-            const vec2 tileUv = position.xz / 1.35;
-            const vec2 tileCell = floor(tileUv);
-            const vec2 tileLocal = fract(tileUv);
-            const float edge = min(min(tileLocal.x, 1.0 - tileLocal.x),
-                                   min(tileLocal.y, 1.0 - tileLocal.y));
-            const float grout = 1.0 - smoothstep(0.012, 0.045, edge);
-            const float tileTone =
-                0.82 + 0.20 * hashSky(tileCell + vec2(0.17, 0.43));
-            material.baseColor.rgb *=
-                tileTone * (1.0 - 0.52 * grout);
-        }
-    }
+material.baseColor.rgb =
+        surfaceDetail(material.baseColor.rgb, material.detail, position, normal);
     aovPosition = position;
     aovNormal = normal;
     aovAlbedo = material.baseColor.rgb;

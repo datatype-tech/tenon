@@ -18,6 +18,8 @@ struct VulkanOfflineMaterial {
     float roughness = 0.65f;
     float ior = 1.5f;
     float transmission = 0.0f;
+    uint32_t surface = 0; /* Procedural pattern id. */
+    float surface_scale = 1.0f;
 };
 
 /** Directional, point or spot light in the stable offline-backend format. */

@@ -38,8 +38,9 @@ struct VulkanOfflineGpuMaterial {
     float base_color[4];
     float emissive[4];
     float params[4]; /* metallic, roughness, ior, transmission. */
+    float detail[4]; /* surface pattern, world scale, pad, pad. */
 };
-static_assert(sizeof(VulkanOfflineGpuMaterial) == 48, "material padding");
+static_assert(sizeof(VulkanOfflineGpuMaterial) == 64, "material padding");
 
 /** Mirrors the std430 Light struct in VulkanOfflineShaderCommon.h. */
 struct VulkanOfflineGpuLight {

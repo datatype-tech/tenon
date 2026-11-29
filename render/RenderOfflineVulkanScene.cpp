@@ -71,6 +71,8 @@ VulkanOfflineStatus mapMaterials(const TenonRenderFrameDesc& frame,
         mapped.roughness = material.roughness;
         mapped.ior = material.ior;
         mapped.transmission = material.transmission;
+        mapped.surface = material.surface;
+        mapped.surface_scale = material.surfaceScale;
         out.materials.push_back(mapped);
     }
     return VulkanOfflineStatus::Ok;
