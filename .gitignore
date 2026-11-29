@@ -10,6 +10,17 @@ AGENT.md
 .codex/
 .aider*
 .github/copilot-instructions.md
+.github/instructions/
+# Any other assistant prompt file, wherever it appears
+*AGENTS*.md
+*CLAUDE*.md
+*GEMINI*.md
+PROMPT*.md
+*prompt*.md
+*.prompt
+.specstory/
+.copilot/
+.continue/
 
 # CMake build output and local configuration
 /build/
