@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Website and release notes
+    url: https://tenonengine.com
+    about: Project status, design writing and announcements live on the official site.
+  - name: Security report
+    url: https://github.com/datatype-tech/tenon/security/advisories/new
+    about: Please report vulnerabilities privately through a security advisory, never in a public issue.
+  - name: Question or idea
+    url: https://github.com/datatype-tech/tenon/discussions
+    about: Use Discussions for open-ended questions before filing a bug or a feature request.

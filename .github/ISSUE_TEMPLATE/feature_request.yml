@@ -1,0 +1,69 @@
+name: Feature request
+description: Propose a capability, a contract change, or a new backend.
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tenon follows a depth-over-breadth rule: a new module, dependency, format
+        or platform has to make one existing path deeper and verifiable, not
+        merely wider. Please describe the path you want to deepen.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is missing or wrong today? Which workflow is blocked?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The behaviour you want, and the contract it would change (C ABI, TML, runtime layout, renderer).
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Rendering / Mortis
+        - Scene, assets, world model
+        - Runtime ABI
+        - Input
+        - TML
+        - TenonScript (separate repository)
+        - Tooling, CLI, editor
+        - Performance
+        - Documentation
+        - Other
+
+  - type: textarea
+    id: verification
+    attributes:
+      label: How it could be verified
+      description: The test, golden image, benchmark, or reference implementation that would prove it works.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other designs, workarounds, or upstream tools that already solve this.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I checked TODO.md and the architecture docs for an existing plan.
+          required: true
+        - label: This is not a request to add a second renderer, a raster fallback, or a second script runtime.
+          required: true

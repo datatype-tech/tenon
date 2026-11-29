@@ -1,0 +1,98 @@
+name: Bug report
+description: Report something that builds wrong, crashes, or renders wrong.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to file this. Tenon is a C++17 / Vulkan engine,
+        so the environment block below is usually the difference between a
+        reproducible report and a guess.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+      description: One or two sentences, plus the command you ran.
+      placeholder: |
+        `./build-release/samples/tenon_sunlit_gallery_sample --spp 8` renders black frames on ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the exact commands, the sample or test name, and any file you added.
+      placeholder: |
+        1. python3 tools/setup_dependencies.py --jobs 2
+        2. cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+        3. cmake --build build-release --parallel 2
+        4. ctest --test-dir build-release -R tenon_gpu_pbr --output-on-failure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Build / CMake / dependencies
+        - Runtime ABI (TRuntime, TNSCoreRuntime, TNSModRuntime, TDeps)
+        - Rendering / Mortis (Vulkan path tracing)
+        - Scene graph, glTF, world model
+        - Input
+        - TML
+        - Tests / CI
+        - Documentation
+        - Other
+
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: "Output of `git rev-parse --short HEAD`."
+      placeholder: 58f0a70
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Paste `vulkaninfo --summary` (or the first 40 lines) and the fields below.
+      value: |
+        - OS / distribution:
+        - Compiler and version:
+        - CMake / Ninja / Python:
+        - GPU and driver:
+        - Ray tracing support (`vkGetPhysicalDeviceFeatures2` or vulkaninfo):
+        - Display: X11 / Wayland / offscreen
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and output
+      description: Build errors, `tenon_last_error()` text, ctest output, or a link to a captured frame.
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for the same symptom.
+          required: true
+        - label: This report contains no credentials, private assets, or customer data.
+          required: true

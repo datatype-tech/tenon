@@ -155,6 +155,12 @@ A Vulkan driver with ray-tracing support is required to run the samples; `SDL_VI
 | [TODO.md](TODO.md) | What works, what is next |
 | [third_party/README.md](third_party/README.md) | Every dependency, version and build switch |
 
+## Contributing
+
+Tenon is built in the open. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request and [SECURITY.md](SECURITY.md) before reporting a vulnerability; participation is covered by the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+This repository ships the **engine only**. TenonScript lives in its own repository, so a pull request that adds a second script runtime, a raster renderer, or a parallel image path is out of scope. CI builds the runtime ABI on Linux, runs the full dependency build and test suite, and cross-compiles the runtime for Windows.
+
 ## Held by shape alone
 
 Mortise-and-tenon joinery has carried Chinese timber halls for more than a thousand years — the bracketing of the East Hall at Foguang Temple on Mount Wutai has stood since 857 CE, and the main hall at Nanchan since 782 CE. Tenon borrows the principle, not the ornament: parts that hold because they fit.
