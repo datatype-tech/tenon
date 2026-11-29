@@ -273,6 +273,16 @@ VM 至少提供：
 
 硬件不支持所需光追能力时，必须明确报错并退出，不选择未声明的降级渲染路径。
 
+当前实现位于 `render/` 与 `mortis/`，公共契约在 `render/include/tenon/render/`：
+Vulkan RT 后端已提供 metallic-roughness PBR、方向/点/聚光与角半径软阴影、程序化
+渐变天空与 shader 内置云层、一次漫反射间接光、一次镜面反射和带 IOR 的近似折射、
+SSAA、六类 AOV、设备端联合双边降噪和深度校验的时域重投影；窗口与离屏共用同一
+GPU 着色核心。Rayleigh/Mie/ozone 大气、体积云、纹理采样和持久化加速结构尚未实现，
+GPU 仍每帧重建 BLAS/TLAS；CPU 多弹道路径追踪只作确定性参考，OIDN 接在 CPU 参考
+路径上。`project.tconf` 的 `rt_spp`、`volumetric_steps`、`denoise` 尚未接入，采样与
+降噪目前由 API 描述符传入。详细边界见 [RenderingArchitecture.md](RenderingArchitecture.md)
+与 [TODO.md](TODO.md)。
+
 ## 8. 物理、音频与输入
 
 ### 8.1 物理
@@ -658,7 +668,11 @@ UTF-8 文本
 
 | 设计区域 | 当前仓库状态 |
 | --- | --- |
-| 引擎后端与第三方依赖 | `tenon/` 已有 CMake、依赖清单和运行时 DLL 骨架；`io/` 已实现 TML，其余职责目录仍为占位 |
+| 引擎后端与第三方依赖 | `tenon/` 已有 CMake 依赖管线、聚合第三方静态库的 `TDeps`、SDL3 窗口和 Vulkan 交换链 |
+| 渲染（第 7 节） | `render/`、`mortis/` 已实现 CPU 参考路径追踪与 Vulkan 纯光追 GPU 路径，窗口与离屏共用同一 GPU 核心；大气散射、体积云、纹理和持久化加速结构待实现 |
+| 场景与资产 | `scene/` 实体组件场景图与渲染桥接、`asset/` glTF 2.0 导入已实现；项目文件到世界树的加载尚未接入 |
+| 输入（第 8.3 节） | `input/` 动作映射、键鼠、单手柄和震动已实现；配置化重绑定、IME、多手柄待实现 |
+| 物理、音频、动画、网络、UI | 仅占位目录 |
 | TenonScript 词法与 VM | `tenonscript-core/` 已有词法器、源位置诊断和 Rust 内存字节码 VM |
 | `.tns` 解析、AST、语义、IR、AOT | 尚未实现 |
 | TML 解析与写出 | 已实现通用解析、基础字段校验和原文写回；完整项目、类型系统和编辑器尚待接入 |

@@ -32,8 +32,8 @@ BuildScene  --tenon(scene)-->  TraceRays  --tenon(radiance)-->  Present
   `VK_KHR_buffer_device_address`，并具备对应 feature。
 - 不提供光栅化回退。能力不足时 `tenon_mortis_create` 失败并给出明确错误。
 - 现有 clear-frame renderer 只用于调试窗口和交换链，不是渲染回退路径。
-- 当前帧是“一个三角形、一个 bounce、一个 RT pipeline”的装配验证，
-  不是完整 path tracer。
+- `tenon_mortis_trace` 的三角形单 bounce 路径只保留为装配冒烟测试；产品帧入口
+  `tenon_mortis_render_frame` 复用离线 GPU PBR 场景与 shader，仍不是完整 path tracer。
 
 ## 模块边界
 
@@ -52,6 +52,8 @@ MortisFrameTracer.*        共享离线场景的窗口帧驱动
 MortisFramePresent.cpp     acquire、fullscreen tone map、present
 MortisFrameReadback.cpp    HDR 按需读回、CPU resolve 与 RGBA8 转换
 MortisPresentPipeline.*    PBR Neutral GPU tone-map graphics pipeline
+MortisPresentPipelineBuild.cpp tone-map pipeline 创建（拆分以保持文件预算）
+MortisPresentShaders.h      fullscreen tone-map shader 源码
 MortisFrameCopy.*          交换链布局转换、copy/blit
 MortisTracer.*             旧三角形路径的帧同步、trace、present
 MortisTracerReadback.cpp   旧三角形路径像素读回
@@ -123,7 +125,8 @@ tenon_mortis_destroy(mortis);
   保持 C99 可编译，不包含 C++/SDL/Vulkan 类型。
 - **宏**：`TENON_` 前缀。
 - **单文件上限 300 行**，按职责拆文件；`tools/CheckSourceLength.py` 检查
-  `include/`、`core/`、`platform/`、`render/`、`mortis/`、`tests/`、`samples/`。
+  `include/`、`core/`、`platform/`、`render/`、`mortis/`、`scene/`、`asset/`、
+  `input/`、`tests/`、`samples/`。
 
 ## 验证
 

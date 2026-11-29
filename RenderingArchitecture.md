@@ -22,7 +22,7 @@ runtime-tested.
 | Shadows | Ray traced | Ray traced |
 | PBR materials | Metallic-roughness, transmission, IOR | Metallic-roughness GGX, Fresnel, energy-conserving diffuse; one IOR-refracted ray with back-face culling |
 | Lights | Directional (soft), point, spot; per-light shadow flags | Directional (soft), point, spot; per-light shadow flags |
-| Procedural sky | Gradient + sun disk | Gradient + sun disk; constant environment when sky is null |
+| Procedural sky | Gradient + sun disk | Gradient + sun disk with shader-internal cloud detail; constant environment when sky is null |
 | Environment / specular | Multi-bounce sky and surface reflectance | Sky ambient, one diffuse GI bounce and one glossy reflection |
 | Clustered light lists | Yes, used by direct lighting | Not yet; all lights are evaluated directly |
 | AOVs | Depth, motion, normals, albedo, roughness, specular hit distance | Depth, motion, normals, albedo, roughness, specular hit distance |

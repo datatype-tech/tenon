@@ -220,8 +220,8 @@ valid Windows inputs.
   keep shoulder/grain checks as the only resource connection.
 - Add bindless resources, GPU-driven instance updates and persistent Vulkan
   scene uploads; do not put scene or asset logic inside `render/`.
-- Add device-resident denoising, persistent GPU scene/AS updates and
-  bindless-style material resources after the current parity tests remain green.
-- Add temporal jitter, neighbourhood clamping and a vendor reconstruction
-  adapter only after the existing depth-validated history and reset semantics
-  are covered by motion tests.
+- Add persistent GPU scene/AS updates and bindless-style material resources
+  after the current parity tests remain green; device-resident denoising is
+  already on the offline path and still needs a window toggle.
+- Add neighbourhood clamping, variance estimation and a vendor reconstruction
+  adapter; subpixel jitter and depth-validated history already exist.
