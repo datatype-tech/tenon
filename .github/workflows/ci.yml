@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  BUILD_DIR: build-release
+
+jobs:
+  runtime-abi:
+    name: Runtime ABI (Linux, no third-party deps)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build python3 perl curl \
+            ca-certificates pkg-config
+
+      - name: Configure
+        run: |
+          cmake -S . -B "$BUILD_DIR" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DTENON_BUILD_DEPENDENCIES=OFF \
+            -DTENON_BUILD_TESTS=ON
+
+      - name: Build runtime libraries
+        run: cmake --build "$BUILD_DIR" --parallel 2
+
+      - name: Run tests
+        run: ctest --test-dir "$BUILD_DIR" --output-on-failure
+
+      - name: Check runtime layout
+        run: |
+          test -f "$BUILD_DIR/runtime/TRuntime.so"
+          test -f "$BUILD_DIR/runtime/TNSCoreRuntime.so"
+          test -f "$BUILD_DIR/runtime/TDeps.so"
+
+  full-build:
+    name: Full build and test (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build python3 perl curl \
+            ca-certificates pkg-config libtext-template-perl \
+            libtbb-dev libdbus-1-dev libudev-dev libx11-dev libxext-dev \
+            libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxss-dev \
+            libxtst-dev libxkbcommon-dev libasound2-dev libpulse-dev \
+            mesa-vulkan-drivers
+
+      - name: Cache dependency archives
+        uses: actions/cache@v4
+        with:
+          path: build-deps/downloads
+          key: deps-${{ hashFiles('tools/dependencies.json', 'tools/build_*.py') }}
+
+      - name: Bootstrap pinned dependencies
+        run: python3 tools/setup_dependencies.py --jobs 2
+
+      - name: Configure
+        run: |
+          cmake -S . -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build "$BUILD_DIR" --parallel 2
+
+      - name: Run tests
+        env:
+          SDL_VIDEODRIVER: offscreen
+        run: ctest --test-dir "$BUILD_DIR" --output-on-failure
+
+  windows-cross:
+    name: Runtime ABI (Windows cross-compile)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build python3 perl curl \
+            ca-certificates pkg-config mingw-w64
+
+      - name: Configure
+        run: |
+          cmake -S . -B build-windows -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DTENON_BUILD_DEPENDENCIES=OFF \
+            -DTENON_BUILD_TESTS=OFF
+
+      - name: Build runtime libraries
+        run: cmake --build build-windows --parallel 2
+
+      - name: Check Windows runtime layout
+        run: |
+          test -f build-windows/runtime/TRuntime.dll
+          test -f build-windows/runtime/TNSCoreRuntime.dll
+          test -f build-windows/runtime/TDeps.dll
