@@ -143,18 +143,7 @@ sudo apt install -y \
 
 ## 文档
 
-| | |
-| --- | --- |
-| [EngineArchitecture.md](EngineArchitecture.md) | C ABI、对象模型、帧契约、错误模型 |
-| [MortisArchitecture.md](MortisArchitecture.md) | 光追模块、榫卯图与干装 |
-| [RenderingArchitecture.md](RenderingArchitecture.md) | 后端矩阵、材质、AOV、降噪、限制 |
-| [RendererVision.md](RendererVision.md) | 为什么运行时与捕获共用一套渲染器 |
-| [SceneAndAssets.md](SceneAndAssets.md) | 实体图、glTF 子集、任务与帧内存 |
-| [InputAndGameplay.md](InputAndGameplay.md) | 动作映射、逐帧契约、示例分层 |
-| [DESIGN.md](DESIGN.md) | 树模型、执行模式、TML、打包 |
-| [io/TML.md](io/TML.md) | TML 的解析、校验与写回 |
-| [TODO.md](TODO.md) | 已经能跑的，和接下来要做的 |
-| [third_party/README.md](third_party/README.md) | 每个依赖、版本与构建开关 |
+设计文字——实体树、Mortis 榫卯图、渲染契约、TML 语法——都在 [tenonengine.com](https://tenonengine.com)。这个仓库发布的是引擎本身：公共头文件就是 ABI 契约，其余部分由示例说明。[third_party/README.md](third_party/README.md) 列出每个依赖、版本与构建开关，因为构建时要用到。
 
 ## 参与贡献
 
@@ -174,7 +163,10 @@ Tenon 自身代码为 [MIT](LICENSE)。第三方库保留各自的上游许可�
 
 **[tenonengine.com](https://tenonengine.com)** · **[github.com/datatype-tech/tenon](https://github.com/datatype-tech/tenon)**
 
-<a href="https://dtio.org"><img src="https://dtio.org/icon.png" alt="datatype-tech" width="40"></a>
+<a href="https://dtio.org">
+  <img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/datatype-logo-light.svg#gh-light-mode-only" alt="datatype" width="44">
+  <img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/datatype-logo-dark.svg#gh-dark-mode-only" alt="datatype" width="44">
+</a>
 
 <sub>由 <a href="https://dtio.org">datatype-tech</a> 团队维护 · 仍在工坊里。</sub>
 

@@ -143,18 +143,7 @@ sudo apt install -y \
 
 ## ドキュメント
 
-| | |
-| --- | --- |
-| [EngineArchitecture.md](EngineArchitecture.md) | C ABI、オブジェクトモデル、フレーム契約、エラーモデル |
-| [MortisArchitecture.md](MortisArchitecture.md) | レイトレーシングモジュール、継手グラフ、乾燥嵌合 |
-| [RenderingArchitecture.md](RenderingArchitecture.md) | バックエンド行列、マテリアル、AOV、デノイズ、制限 |
-| [RendererVision.md](RendererVision.md) | 実行時とキャプチャが一つのレンダラを共有する理由 |
-| [SceneAndAssets.md](SceneAndAssets.md) | エンティティグラフ、glTF サブセット、ジョブ、フレームメモリ |
-| [InputAndGameplay.md](InputAndGameplay.md) | アクションマッピング、フレームごとの契約、サンプル階層 |
-| [DESIGN.md](DESIGN.md) | 木モデル、実行モード、TML、パッケージング |
-| [io/TML.md](io/TML.md) | TML の解析、検証、書き戻し |
-| [TODO.md](TODO.md) | 動くもの、次にやること |
-| [third_party/README.md](third_party/README.md) | 依存ごとのバージョンとビルドスイッチ |
+設計の文章——エンティティツリー、Mortis の継手グラフ、レンダリング契約、TML の文法——は [tenonengine.com](https://tenonengine.com) にあります。このリポジトリが配るのはエンジン本体で、公開ヘッダが ABI 契約、残りはサンプルが示します。ビルドに必要なため、[third_party/README.md](third_party/README.md) に依存ごとのバージョンとビルドスイッチを載せています。
 
 ## コントリビュート
 
@@ -174,7 +163,10 @@ Tenon 自身のコードは [MIT](LICENSE)。サードパーティのライブ�
 
 **[tenonengine.com](https://tenonengine.com)** · **[github.com/datatype-tech/tenon](https://github.com/datatype-tech/tenon)**
 
-<a href="https://dtio.org"><img src="https://dtio.org/icon.png" alt="datatype-tech" width="40"></a>
+<a href="https://dtio.org">
+  <img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/datatype-logo-light.svg#gh-light-mode-only" alt="datatype" width="44">
+  <img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/datatype-logo-dark.svg#gh-dark-mode-only" alt="datatype" width="44">
+</a>
 
 <sub><a href="https://dtio.org">datatype-tech</a> チームが保守 · まだ工房の中。</sub>
 

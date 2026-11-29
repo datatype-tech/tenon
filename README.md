@@ -144,18 +144,7 @@ A Vulkan driver with ray-tracing support is required to run the samples; `SDL_VI
 
 ## Documentation
 
-| | |
-| --- | --- |
-| [EngineArchitecture.md](EngineArchitecture.md) | C ABI, object model, frame contract, error model |
-| [MortisArchitecture.md](MortisArchitecture.md) | The ray-tracing module, joinery graph and dry fit |
-| [RenderingArchitecture.md](RenderingArchitecture.md) | Backend matrix, materials, AOVs, denoising, limits |
-| [RendererVision.md](RendererVision.md) | Why runtime and capture share one renderer |
-| [SceneAndAssets.md](SceneAndAssets.md) | Entity graph, glTF subset, jobs and frame memory |
-| [InputAndGameplay.md](InputAndGameplay.md) | Action mapping, per-frame contract, sample layering |
-| [DESIGN.md](DESIGN.md) | Tree model, execution modes, TML, packaging |
-| [io/TML.md](io/TML.md) | TML parsing, validation and write-back |
-| [TODO.md](TODO.md) | What works, what is next |
-| [third_party/README.md](third_party/README.md) | Every dependency, version and build switch |
+The design writing — the entity tree, the Mortis joinery graph, the rendering contract, the TML grammar — lives on [tenonengine.com](https://tenonengine.com). What ships in this repository is the engine: the public headers are the ABI contract and the samples show the rest. [third_party/README.md](third_party/README.md) lists every dependency, version and build switch, because you need it to build.
 
 ## Contributing
 
@@ -175,7 +164,10 @@ Tenon's own code is [MIT](LICENSE). Third-party libraries keep their upstream li
 
 **[tenonengine.com](https://tenonengine.com)** · **[github.com/datatype-tech/tenon](https://github.com/datatype-tech/tenon)**
 
-<a href="https://dtio.org"><img src="https://dtio.org/icon.png" alt="datatype-tech" width="40"></a>
+<a href="https://dtio.org">
+  <img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/datatype-logo-light.svg#gh-light-mode-only" alt="datatype" width="44">
+  <img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/datatype-logo-dark.svg#gh-dark-mode-only" alt="datatype" width="44">
+</a>
 
 <sub>Maintained by the <a href="https://dtio.org">datatype-tech</a> team · Still in the workshop.</sub>
 

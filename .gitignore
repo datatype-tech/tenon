@@ -31,3 +31,14 @@ PROMPT*.md
 
 # Downloaded upstream trees, tool SDKs and compiled dependency installations
 /third_party/*/
+
+# Design writing and planning stay outside the repository (site and workspace)
+/docs/
+/*Architecture.md
+/*Vision.md
+/DESIGN.md
+/TODO.md
+/SceneAndAssets.md
+/InputAndGameplay.md
+/io/TML.md
+/render/DLSSIntegration.md

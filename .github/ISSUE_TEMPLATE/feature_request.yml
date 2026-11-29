@@ -63,7 +63,7 @@ body:
     attributes:
       label: Before submitting
       options:
-        - label: I checked TODO.md and the architecture docs for an existing plan.
+        - label: I checked the README and tenonengine.com for an existing plan.
           required: true
         - label: This is not a request to add a second renderer, a raster fallback, or a second script runtime.
           required: true

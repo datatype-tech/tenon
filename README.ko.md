@@ -143,18 +143,7 @@ sudo apt install -y \
 
 ## 문서
 
-| | |
-| --- | --- |
-| [EngineArchitecture.md](EngineArchitecture.md) | C ABI, 객체 모델, 프레임 계약, 오류 모델 |
-| [MortisArchitecture.md](MortisArchitecture.md) | 레이트레이싱 모듈, 이음 그래프, 마른 끼맞춤 |
-| [RenderingArchitecture.md](RenderingArchitecture.md) | 백엔드 매트릭스, 머티리얼, AOV, 디노이즈, 한계 |
-| [RendererVision.md](RendererVision.md) | 런타임과 캡처가 한 렌더러를 공유하는 이유 |
-| [SceneAndAssets.md](SceneAndAssets.md) | 엔티티 그래프, glTF 서브셋, 잡과 프레임 메모리 |
-| [InputAndGameplay.md](InputAndGameplay.md) | 액션 매핑, 프레임별 계약, 샘플 계층 |
-| [DESIGN.md](DESIGN.md) | 나무 모델, 실행 모드, TML, 패키징 |
-| [io/TML.md](io/TML.md) | TML 파싱, 검증, 되쓰기 |
-| [TODO.md](TODO.md) | 지금 되는 것, 다음에 할 것 |
-| [third_party/README.md](third_party/README.md) | 의존별 버전과 빌드 스위치 |
+설계 문서 — 엔티티 트리, Mortis 이음 그래프, 렌더링 계약, TML 문법 — 는 [tenonengine.com](https://tenonengine.com)에 있습니다. 이 저장소가 배포하는 것은 엔진 자체이며, 공개 헤더가 ABI 계약이고 나머지는 샘플이 보여 줍니다. 빌드에 필요하므로 [third_party/README.md](third_party/README.md)에 의존별 버전과 빌드 스위치를 두었습니다.
 
 ## 기여하기
 
@@ -174,7 +163,10 @@ Tenon 자체 코드는 [MIT](LICENSE). 서드파티 라이브러리는 각자의
 
 **[tenonengine.com](https://tenonengine.com)** · **[github.com/datatype-tech/tenon](https://github.com/datatype-tech/tenon)**
 
-<a href="https://dtio.org"><img src="https://dtio.org/icon.png" alt="datatype-tech" width="40"></a>
+<a href="https://dtio.org">
+  <img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/datatype-logo-light.svg#gh-light-mode-only" alt="datatype" width="44">
+  <img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/datatype-logo-dark.svg#gh-dark-mode-only" alt="datatype" width="44">
+</a>
 
 <sub><a href="https://dtio.org">datatype-tech</a> 팀이 유지 · 아직 공방 안.</sub>
 

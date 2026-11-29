@@ -7,11 +7,10 @@ with no raster fallback. This repository is the engine only.
 > repository and is not accepted here. Pull requests that add a second script
 > runtime, a raster renderer, or a parallel image path will be closed.
 
-Before writing code, read [README.md](README.md), [TODO.md](TODO.md),
-[EngineArchitecture.md](EngineArchitecture.md) and, for the renderer,
-[MortisArchitecture.md](MortisArchitecture.md) and
-[RenderingArchitecture.md](RenderingArchitecture.md). `TODO.md` is the honest
-split between what ships and what is still on the bench.
+Before writing code, read [README.md](README.md) and the public headers under
+`include/`; those are the ABI contract, and the samples show the rest. The design
+writing (entity tree, Mortis joinery graph, rendering contract, TML grammar) and
+the current status of every area live on [tenonengine.com](https://tenonengine.com).
 
 ## Ways to contribute
 

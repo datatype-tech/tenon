@@ -1,12 +1,16 @@
 # Tenon Runtime ABI
 
-本目录只承载发布包需要的运行时共享库 ABI 骨架，不包含游戏资源或脚本源码。
+This directory carries only the runtime shared-library ABI skeleton that a release
+package needs. No game assets, no script sources.
 
-| 目标 | 作用 | 默认状态 |
+| Target | Role | Default |
 | --- | --- | --- |
-| `TRuntime` | 引擎运行时公共入口 | 始终构建 |
-| `TNSCoreRuntime` | 脚本核心运行时 ABI | 始终构建 |
-| `TNSModRuntime` | Mod 加载运行时 ABI | `TENON_BUILD_MOD_RUNTIME=OFF`；开启 Mod 时设为 `ON` |
-| `TDeps` | 第三方静态库聚合动态库 | 始终构建 |
+| `TRuntime` | Public engine runtime entry | always built |
+| `TNSCoreRuntime` | Script core runtime ABI | always built |
+| `TNSModRuntime` | Mod loading runtime ABI | `TENON_BUILD_MOD_RUNTIME=OFF`; set `ON` with mods |
+| `TDeps` | Aggregated third-party static libraries | always built |
 
-导出函数使用 C ABI，入口定义在 `include/`。Windows 使用 `__declspec(dllexport/dllimport)`，Linux 使用默认可见性。C++ 调用示例位于 `sample/consumer.cpp`。Linux 生成无 `lib` 前缀的 `.so`，Windows 生成 `.dll` 和对应导入库。
+Exported functions use the C ABI and are declared under `include/`. Windows uses
+`__declspec(dllexport/dllimport)`, Linux uses default visibility. A C++ consumer
+example sits in `sample/consumer.cpp`. Linux produces a `.so` without the `lib`
+prefix; Windows produces `.dll` plus its import library.

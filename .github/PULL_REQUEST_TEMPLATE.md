@@ -24,7 +24,7 @@
 - [ ] New source files are added to `CMakeLists.txt` / `cmake/EngineTargets.cmake` and covered by a test.
 - [ ] C ABI changes keep `struct_size`, `TENON_API_VERSION`, and the no-C++-types boundary; breaking changes are called out.
 - [ ] No SDL, Vulkan, STL or C++ type leaked into a public header.
-- [ ] Documentation that states "implemented" still matches the code (`README.md`, `TODO.md`, architecture docs).
+- [ ] Any claim in `README.md` that something is "implemented" still matches the code.
 - [ ] No downloaded dependencies, build output, or AI assistant files are included.
 - [ ] I did not add an AI-generated signature or trailer to the commits.
 

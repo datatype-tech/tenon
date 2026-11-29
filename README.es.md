@@ -144,18 +144,7 @@ Para correr las demos hace falta un driver Vulkan con trazado de rayos; las prue
 
 ## Documentación
 
-| | |
-| --- | --- |
-| [EngineArchitecture.md](EngineArchitecture.md) | ABI de C, modelo de objetos, contrato de frame, modelo de error |
-| [MortisArchitecture.md](MortisArchitecture.md) | El módulo de trazado, el grafo de ensamble y el montaje en seco |
-| [RenderingArchitecture.md](RenderingArchitecture.md) | Matriz de backends, materiales, AOV, denoise, límites |
-| [RendererVision.md](RendererVision.md) | Por qué runtime y captura comparten un solo renderer |
-| [SceneAndAssets.md](SceneAndAssets.md) | Grafo de entidades, subconjunto glTF, jobs y memoria de frame |
-| [InputAndGameplay.md](InputAndGameplay.md) | Mapeo de acciones, contrato por frame, capas de las demos |
-| [DESIGN.md](DESIGN.md) | Modelo de árbol, modos de ejecución, TML, empaquetado |
-| [io/TML.md](io/TML.md) | Parseo, validación y reescritura de TML |
-| [TODO.md](TODO.md) | Lo que funciona y lo que sigue |
-| [third_party/README.md](third_party/README.md) | Cada dependencia, versión y switch de compilación |
+La escritura de diseño — el árbol de entidades, el grafo de ensamble de Mortis, el contrato de render, la gramática de TML — vive en [tenonengine.com](https://tenonengine.com). Este repositorio publica el motor: las cabeceras públicas son el contrato del ABI y las demos muestran el resto. [third_party/README.md](third_party/README.md) lista cada dependencia, versión y switch de compilación, porque lo necesitas para compilar.
 
 ## Contribuir
 
@@ -175,7 +164,10 @@ El código propio de Tenon es [MIT](LICENSE). Las bibliotecas de terceros conser
 
 **[tenonengine.com](https://tenonengine.com)** · **[github.com/datatype-tech/tenon](https://github.com/datatype-tech/tenon)**
 
-<a href="https://dtio.org"><img src="https://dtio.org/icon.png" alt="datatype-tech" width="40"></a>
+<a href="https://dtio.org">
+  <img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/datatype-logo-light.svg#gh-light-mode-only" alt="datatype" width="44">
+  <img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/datatype-logo-dark.svg#gh-dark-mode-only" alt="datatype" width="44">
+</a>
 
 <sub>Mantenido por el equipo <a href="https://dtio.org">datatype-tech</a> · Todavía en el taller.</sub>
 
