@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://tenonengine.com"><img src="artifacts/TenonGallery.png" alt="A sunlit stone gallery rendered by Tenon Mortis, the engine's Vulkan path tracer" width="900"></a>
+<a href="https://tenonengine.com"><img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonGallery.png" alt="A sunlit stone gallery rendered by Tenon Mortis, the engine's Vulkan path tracer" width="900"></a>
 
 # Tenon Engine
 
@@ -15,6 +15,8 @@ Rendering is Vulkan path tracing, with no raster fallback.
 <img alt="Platforms" src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows-4a4a4a?style=flat-square">
 <img alt="License" src="https://img.shields.io/badge/license-MIT-6b7f52?style=flat-square">
 <img alt="Status" src="https://img.shields.io/badge/status-in%20development-c9a227?style=flat-square">
+
+**English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md)
 
 </div>
 
@@ -173,6 +175,8 @@ Tenon's own code is [MIT](LICENSE). Third-party libraries keep their upstream li
 
 **[tenonengine.com](https://tenonengine.com)** · **[github.com/datatype-tech/tenon](https://github.com/datatype-tech/tenon)**
 
-<sub>Still in the workshop.</sub>
+<a href="https://dtio.org"><img src="https://dtio.org/icon.png" alt="datatype-tech" width="40"></a>
+
+<sub>Maintained by the <a href="https://dtio.org">datatype-tech</a> team · Still in the workshop.</sub>
 
 </div>
