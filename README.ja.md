@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://tenonengine.com"><img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonGallery.png" alt="Tenon Mortis がレイトレースした石の回廊" width="900"></a>
+<a href="https://tenonengine.com"><img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonHero.jpg" alt="文殊殿の彩色木造斗拱——このエンジン名の由来となった継手" width="900"></a>
 
 # Tenon エンジン
 
@@ -98,6 +98,12 @@ Tenon Mortis はエンジンのテノンに対するモルティスだ。光線�
 - **再構成** — 決定的なサブピクセルジッター、深度検証付き再投影と 18% の履歴ブレンド、オフラインフレームのデバイス側ジョイントバイラテラルデノイズ。
 
 CPU パストレーサは画風としてではなく、決定的な参照バックエンドとして残る。測光的大気（レイリー/ミー/オゾン）、ボリュメトリッククラウド、テクスチャサンプリング、永続的アクセラレーション構造、ベンダー超解像は計画中。
+
+<div align="center">
+<img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonGallery.png" alt="石の回廊。GPU レイトレーシングによる出力 — tenon_sunlit_gallery_sample、1280×720、24 spp、2× SSAA。" width="900">
+<br>
+<sub>石の回廊。GPU レイトレーシングによる出力 — tenon_sunlit_gallery_sample、1280×720、24 spp、2× SSAA。</sub>
+</div>
 
 ## ビルド
 

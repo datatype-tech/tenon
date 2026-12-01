@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://tenonengine.com"><img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonGallery.png" alt="A sunlit stone gallery rendered by Tenon Mortis, the engine's Vulkan path tracer" width="900"></a>
+<a href="https://tenonengine.com"><img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonHero.jpg" alt="Painted timber bracket sets (dougong) inside the Manjusri Hall, Mount Wutai — the joinery the engine is named after" width="900"></a>
 
 # Tenon Engine
 
@@ -98,6 +98,12 @@ Tenon Mortis is the mortise to the engine's tenon: rays enter the joint, radianc
 - **Reconstruction** — deterministic subpixel jitter, depth-validated reprojection with an 18% history blend, device-side joint bilateral denoise on offline frames.
 
 The CPU path tracer stays as a deterministic reference backend, not as a look. Photometric atmosphere (Rayleigh/Mie/ozone), volumetric clouds, texture sampling, persistent acceleration structures and vendor upscalers remain planned.
+
+<div align="center">
+<img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonGallery.png" alt="The gallery, as the GPU path tracer renders it — tenon_sunlit_gallery_sample, 1280×720, 24 spp, 2× SSAA." width="900">
+<br>
+<sub>The gallery, as the GPU path tracer renders it — tenon_sunlit_gallery_sample, 1280×720, 24 spp, 2× SSAA.</sub>
+</div>
 
 ## Build
 

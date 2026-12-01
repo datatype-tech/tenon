@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://tenonengine.com"><img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonGallery.png" alt="由 Tenon Mortis 光追渲染的石廊" width="900"></a>
+<a href="https://tenonengine.com"><img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonHero.jpg" alt="文殊殿内的彩绘木构斗拱——引擎所命名的榫卵" width="900"></a>
 
 # Tenon 引擎
 
@@ -98,6 +98,12 @@ Tenon Mortis 是引擎榫头对应的卯眼：光线从这一头进去，辐亮�
 - **重建** —— 确定性亚像素抖动、带深度校验的重投影并混合 18% 历史、离线帧在设备端做联合双边降噪。
 
 CPU 路径追踪保留为确定性参考后端，而不是一种画面风格。光度学大气（瑞利/米氏/臭氧）、体积云、纹理采样、持久化加速结构、厂商超分仍在计划中。
+
+<div align="center">
+<img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonGallery.png" alt="石廝，由 GPU 光绥渲染——tenon_sunlit_gallery_sample，1280×720，24 spp，2× SSAA。" width="900">
+<br>
+<sub>石廝，由 GPU 光绥渲染——tenon_sunlit_gallery_sample，1280×720，24 spp，2× SSAA。</sub>
+</div>
 
 ## 构建
 

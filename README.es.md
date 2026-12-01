@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://tenonengine.com"><img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonGallery.png" alt="Una galería de piedra iluminada por el trazador de rayos de Tenon Mortis" width="900"></a>
+<a href="https://tenonengine.com"><img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonHero.jpg" alt="Conjuntos de ménsulas de madera pintada (dougong) en el Salón Manjusri, monte Wutai: la carpintería que da nombre al motor" width="900"></a>
 
 # Motor Tenon
 
@@ -98,6 +98,12 @@ Tenon Mortis es la mortaja de la espiga del motor: los rayos entran por el ensam
 - **Reconstrucción** — jitter subpíxel determinista, reproyección validada por profundidad con 18% de mezcla de historial, denoise bilateral conjunto en dispositivo sobre frames offline.
 
 El trazador de CPU queda como backend de referencia determinista, no como un look. Atmósfera fotométrica (Rayleigh/Mie/ozono), nubes volumétricas, muestreo de texturas, estructuras de aceleración persistentes y upscalers de fabricante siguen planeados.
+
+<div align="center">
+<img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonGallery.png" alt="La galería, tal como la renderiza el trazador de rayos GPU: tenon_sunlit_gallery_sample, 1280×720, 24 spp, 2× SSAA." width="900">
+<br>
+<sub>La galería, tal como la renderiza el trazador de rayos GPU: tenon_sunlit_gallery_sample, 1280×720, 24 spp, 2× SSAA.</sub>
+</div>
 
 ## Compilar
 

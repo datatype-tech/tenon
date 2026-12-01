@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://tenonengine.com"><img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonGallery.png" alt="Tenon Mortis가 레이트레이싱한 석조 회랑" width="900"></a>
+<a href="https://tenonengine.com"><img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonHero.jpg" alt="문수전의 채색 목조 두공 — 이 엔진 이름의 유래가 된 기구" width="900"></a>
 
 # Tenon 엔진
 
@@ -98,6 +98,12 @@ Tenon Mortis는 엔진의 장부에 대응하는 홈이다. 광선이 이쪽으�
 - **재구성** — 결정적 서브픽셀 지터, 깊이 검증 재투영에 18% 히스토리 블렌드, 오프라인 프레임의 디바이스 측 조인트 바이라테럴 디노이즈.
 
 CPU 패스트레이서는 화풍이 아니라 결정적 참조 백엔드로 남는다. 측광 대기(레일리/미/오존), 볼류메트릭 구름, 텍스처 샘플링, 지속 가속 구조, 벤더 업스케일러는 계획 중이다.
+
+<div align="center">
+<img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonGallery.png" alt="석조 회랑. GPU 레이트레이싱 동영상 — tenon_sunlit_gallery_sample, 1280×720, 24 spp, 2× SSAA." width="900">
+<br>
+<sub>석조 회랑. GPU 레이트레이싱 동영상 — tenon_sunlit_gallery_sample, 1280×720, 24 spp, 2× SSAA.</sub>
+</div>
 
 ## 빌드
 
