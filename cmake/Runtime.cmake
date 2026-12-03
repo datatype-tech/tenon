@@ -95,10 +95,29 @@ function(tenon_configure_runtime)
 
     # Keep the runtime package relationship stable even in the no-dependency
     # ABI build: TDeps is then an empty platform-specific shared-library shell.
-    target_link_libraries(TRuntime PRIVATE TDeps)
+    # libdl is the Linux loader for tenon_runtime_symbol; it is empty on Windows.
+    target_link_libraries(TRuntime PRIVATE TDeps ${CMAKE_DL_LIBS})
 
     if(TENON_BUILD_MOD_RUNTIME)
         add_dependencies(TRuntime TNSModRuntime)
+    endif()
+
+    if(TENON_BUILD_TESTS)
+        add_executable(tenon_runtime_abi_test
+            "${PROJECT_SOURCE_DIR}/tests/RuntimeAbiTest.c")
+        target_include_directories(tenon_runtime_abi_test PRIVATE "${runtime_include}")
+        target_link_libraries(tenon_runtime_abi_test PRIVATE TRuntime ${CMAKE_DL_LIBS})
+        if(MSVC)
+            target_compile_options(tenon_runtime_abi_test PRIVATE /W4)
+        else()
+            target_compile_options(tenon_runtime_abi_test PRIVATE
+                -Wall -Wextra -Wpedantic)
+        endif()
+        set_target_properties(tenon_runtime_abi_test PROPERTIES
+            C_STANDARD 99
+            C_STANDARD_REQUIRED ON
+            C_EXTENSIONS OFF)
+        add_test(NAME tenon_runtime_abi COMMAND tenon_runtime_abi_test)
     endif()
 
     if(TENON_BUILD_RUNTIME_SAMPLE)
