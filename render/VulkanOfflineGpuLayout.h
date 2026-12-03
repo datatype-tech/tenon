@@ -5,10 +5,10 @@
 
 namespace tenon::render {
 
-/** Mirrors the std430 Instance struct in VulkanOfflineShaderCommon.h. */
+/** Mirrors the std430 Instance struct in VulkanOfflineShaderLayout.h. */
 struct VulkanOfflineGpuInstance {
     float base_color[4];
-    float transform[3][4]; /* Row-major object-to-world matrix. */
+    float transform[3][4];  /* Row-major object-to-world matrix. */
     float inverse_scale[4]; /* Per-axis 1/scale for inverse-transpose normals. */
     uint32_t mesh_index;
     uint32_t material_index; /* UINT32_MAX selects the fallback material. */
@@ -24,7 +24,7 @@ static_assert(offsetof(VulkanOfflineGpuInstance, mesh_index) == 80,
 static_assert(offsetof(VulkanOfflineGpuInstance, material_index) == 84,
               "instance material offset");
 
-/** Mirrors the std430 Mesh struct in VulkanOfflineShaderCommon.h. */
+/** Mirrors the std430 Mesh struct in VulkanOfflineShaderLayout.h. */
 struct VulkanOfflineGpuMesh {
     uint32_t index_offset;
     uint32_t vertex_offset;
@@ -33,7 +33,7 @@ struct VulkanOfflineGpuMesh {
 };
 static_assert(sizeof(VulkanOfflineGpuMesh) == 16, "mesh padding");
 
-/** Mirrors the std430 Material struct in VulkanOfflineShaderCommon.h. */
+/** Mirrors the std430 Material struct in VulkanOfflineShaderLayout.h. */
 struct VulkanOfflineGpuMaterial {
     float base_color[4];
     float emissive[4];
@@ -42,23 +42,23 @@ struct VulkanOfflineGpuMaterial {
 };
 static_assert(sizeof(VulkanOfflineGpuMaterial) == 64, "material padding");
 
-/** Mirrors the std430 Light struct in VulkanOfflineShaderCommon.h. */
+/** Mirrors the std430 Light struct in VulkanOfflineShaderLayout.h. */
 struct VulkanOfflineGpuLight {
-    float position[4]; /* xyz, range. */
+    float position[4];  /* xyz, range. */
     float direction[4]; /* xyz, light type. */
-    float radiance[4]; /* color times intensity. */
-    float params[4]; /* cos inner, cos outer, casts shadow, angular radius. */
+    float radiance[4];  /* color times intensity. */
+    float params[4];    /* cos inner, cos outer, casts shadow, angular radius. */
 };
 static_assert(sizeof(VulkanOfflineGpuLight) == 64, "light padding");
 
-/** Mirrors the std430 Sky struct in VulkanOfflineShaderCommon.h. */
+/** Mirrors the std430 Sky struct in VulkanOfflineShaderLayout.h. */
 struct VulkanOfflineGpuSky {
     float zenith[4];
     float horizon[4];
     float ground[4];
     float sun_direction[4]; /* xyz, enabled flag. */
-    float sun_color[4]; /* rgb, sun intensity. */
-    float params[4]; /* cos sun radius, horizon exponent, sun radius, pad. */
+    float sun_color[4];     /* rgb, sun intensity. */
+    float params[4];        /* cos sun radius, horizon exponent, sun radius, pad. */
 };
 static_assert(sizeof(VulkanOfflineGpuSky) == 96, "sky padding");
 
@@ -69,8 +69,7 @@ struct VulkanOfflineGpuCameraHistory {
     uint32_t has_previous = 0;
     uint32_t pad[3]{};
 };
-static_assert(sizeof(VulkanOfflineGpuCameraHistory) == 144,
-              "camera history padding");
+static_assert(sizeof(VulkanOfflineGpuCameraHistory) == 144, "camera history padding");
 
 /** Flag bit selecting an orthographic primary camera. */
 inline constexpr uint32_t kVulkanOfflineFlagOrthographic = 1u;
@@ -106,8 +105,7 @@ static_assert(offsetof(VulkanOfflinePushConstants, jitter) == 96,
               "camera jitter offset");
 
 /** Padding helper shared by the host-side scene builders. */
-inline uint32_t alignOfflineValue(uint32_t value, uint32_t alignment) noexcept
-{
+inline uint32_t alignOfflineValue(uint32_t value, uint32_t alignment) noexcept {
     return (value + alignment - 1u) / alignment * alignment;
 }
 
