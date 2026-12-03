@@ -266,7 +266,8 @@ function(tenon_configure_engine)
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/samples")
 
     add_executable(tenon_surface_demo_sample
-        samples/SurfaceDemoSample.c)
+        samples/SurfaceDemoSample.c
+        samples/SurfaceDemoWorld.c)
     target_link_libraries(tenon_surface_demo_sample PRIVATE tenon_engine)
     if(NOT MSVC)
         target_link_libraries(tenon_surface_demo_sample PRIVATE m)
