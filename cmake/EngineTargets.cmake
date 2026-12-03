@@ -536,6 +536,24 @@ function(tenon_configure_engine)
         endif()
         add_test(NAME tenon_game_world COMMAND tenon_game_world_test)
 
+        add_executable(tenon_level_load_test tests/LevelLoadTest.cpp
+            world/LevelLoad.cpp
+            scene/SceneBlockName.cpp scene/SceneAttributeValue.cpp
+            scene/SceneAttributeStore.cpp scene/GameWorld.cpp
+            scene/SceneWorld.cpp scene/SceneHierarchy.cpp
+            scene/SceneIteration.cpp)
+        target_include_directories(tenon_level_load_test PRIVATE
+            "${PROJECT_SOURCE_DIR}")
+        target_compile_features(tenon_level_load_test PRIVATE cxx_std_17)
+        target_link_libraries(tenon_level_load_test PRIVATE tenon::tml)
+        if(MSVC)
+            target_compile_options(tenon_level_load_test PRIVATE /W4)
+        else()
+            target_compile_options(tenon_level_load_test PRIVATE
+                -Wall -Wextra -Wpedantic)
+        endif()
+        add_test(NAME tenon_level_load COMMAND tenon_level_load_test)
+
         add_executable(tenon_scene_render_bridge_test
             tests/SceneRenderBridgeTest.cpp scene/SceneRenderBridge.cpp
             scene/SceneWorld.cpp scene/SceneHierarchy.cpp
