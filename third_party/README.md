@@ -38,7 +38,8 @@ python3 tools/setup_dependencies.py --jobs 2
 cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build-release --parallel 2
 ctest --test-dir build-release --output-on-failure
-./build-release/tenon
+./build-release/samples/tenon_sunlit_gallery_sample \
+  --output artifacts/TenonGallery.png --width 1280 --height 720 --spp 24 --ssaa 2
 ```
 
 普通依赖由 [cmake/Dependencies.cmake](../cmake/Dependencies.cmake) 纳入主构建。默认开启的 `TENON_BUILD_DEPENDENCIES` 创建聚合接口 `tenon::dependencies` 和收集目标 `tenon_dependencies`。`tenon_dependency_check` 注册为 CTest 测试 `tenon_dependencies`，覆盖无窗口的链接与基础调用。完整图形运行还需要 Vulkan ICD／图形驱动、可用桌面；portal 文件对话框需要桌面 D-Bus 会话和 portal 后端。

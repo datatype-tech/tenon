@@ -71,12 +71,12 @@ The root node is the game itself. Everything else is spliced on. The tree says w
 
 | | |
 | --- | --- |
-| **TRuntime** | Engine runtime: tree, entities, backend interfaces |
-| **TNSCoreRuntime** | Script core: types, objects, GC, built-in packages |
-| **TNSModRuntime** | VM, mod loading and hot reload — only when mods are enabled |
+| **TRuntime** | Runtime entry: `tenon_runtime_initialize` calls the TNSCoreRuntime and TDeps stubs, which only set flags |
+| **TNSCoreRuntime** | Shared library whose initialize and shutdown only set a flag |
+| **TNSModRuntime** | Stub shared library, built when `TENON_BUILD_MOD_RUNTIME` is ON (default OFF) |
 | **TDeps** | Every third-party static library aggregated into one shared object |
 
-At most four runtime binaries ship. Scripts are meant to compile ahead of time into the executable; the editor and mods run the VM. The C ABI is the only boundary between them, and it carries no C++ type, no STL container and no exception.
+At most four runtime binaries ship. The engine is `libtenon_engine`. The C ABI is the only boundary, and it carries no C++ type, no STL container and no exception.
 
 ## What is cut and fitted today
 
@@ -87,10 +87,10 @@ At most four runtime binaries ship. Scripts are meant to compile ahead of time i
 | **World model** | `GameWorld`: block-name table, typed attributes, `createStatic` / `spawn` / `destroy` / `setParent`, world versioning. |
 | **Input** | Standalone action mapping: keyboard, mouse, first gamepad, deadzones, edges, rumble — no SDL type above the C ABI. |
 | **TML** | Parser, validator and comment-preserving writer. |
-| **TenonScript** | Lexer, UTF-8 diagnostics, bytecode with control-flow validation, bounded stack VM. |
-| **Not yet** | `.tns` parser/AST/type checking and AOT codegen (Cranelift 0.137.1 is pinned but not wired), `project.tproj` → world loading, physics, audio, animation, network, UI, editor, installer. |
+| **TenonScript** | Separate repository. This tree has no script compiler and no Cranelift pin. |
+| **Not yet** | `project.tproj` → world loading, physics, audio, animation, network, UI, editor, installer. |
 
-25 headless tests cover the ABI, input, CPU and GPU capture, AOVs, denoising, temporal state, scene, glTF, window/offline parity and the 300-line source budget.
+23 headless tests cover the ABI, input, CPU and GPU capture, AOVs, denoising, temporal state, scene, glTF, window/offline parity and the 300-line source budget.
 
 ## Rendering
 
