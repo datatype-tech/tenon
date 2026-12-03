@@ -71,12 +71,12 @@ project MyGame {
 
 | | |
 | --- | --- |
-| **TRuntime** | 엔진 런타임: 나무, 엔티티, 백엔드 인터페이스 |
-| **TNSCoreRuntime** | 스크립트 코어: 타입, 객체, GC, 내장 패키지 |
-| **TNSModRuntime** | VM, Mod 로딩과 핫 리로드 — Mod가 켜졌을 때만 |
+| **TRuntime** | 런타임 진입점. `tenon_runtime_initialize`가 TNSCoreRuntime과 TDeps 스텁을 호출하고, 둘 다 플래그만 세운다 |
+| **TNSCoreRuntime** | 공유 라이브러리. 초기화와 종료는 플래그만 세운다 |
+| **TNSModRuntime** | `TENON_BUILD_MOD_RUNTIME`가 ON일 때만 빌드되는 스텁(기본값 OFF) |
 | **TDeps** | 모든 서드파티 정적 라이브러리를 하나로 합친 공유 라이브러리 |
 
-함께 배포되는 런타임 바이너리는 최대 넷. 스크립트는 실행 파일로 미리 컴파일될 예정이며, 에디터와 Mod는 VM을 쓴다. C ABI가 둘 사이의 유일한 경계이고, C++ 타입도 STL 컨테이너도 예외도 싣지 않는다.
+함께 배포되는 런타임 바이너리는 최대 넷. 엔진은 `libtenon_engine`이다. C ABI가 유일한 경계이고, C++ 타입도 STL 컨테이너도 예외도 싣지 않는다.
 
 ## 오늘 이미 깎아 끼운 부분
 
@@ -87,10 +87,10 @@ project MyGame {
 | **월드 모델** | `GameWorld`: 블록 이름 테이블, 타입 있는 속성, `createStatic` / `spawn` / `destroy` / `setParent`, 월드 버전 관리. |
 | **입력** | 독립 액션 매핑: 키보드, 마우스, 첫 번째 게임패드, 데드존, 에지, 럼블 — C ABI 위로 SDL 타입은 올라오지 않는다. |
 | **TML** | 파서, 검증기, 주석을 보존하는 라이터. |
-| **TenonScript** | 렉서, UTF-8 진단, 제어 흐름 검증이 붙은 바이트코드, 경계가 있는 스택 VM. |
-| **아직 아님** | `.tns` 파서/AST/타입 검사와 AOT 코드 생성(Cranelift 0.137.1은 pin만 되어 있고 미연결), `project.tproj` → 월드 로딩, 물리, 오디오, 애니메이션, 네트워크, UI, 에디터, 인스톨러. |
+| **TenonScript** | 별도 저장소. 이 트리에는 스크립트 컴파일러도 Cranelift pin도 없다. |
+| **아직 아님** | `project.tproj` → 월드 로딩, 물리, 오디오, 애니메이션, 네트워크, UI, 에디터, 인스톨러. |
 
-헤드리스 테스트 25개가 ABI, 입력, CPU와 GPU 캡처, AOV, 디노이즈, 시간 상태, 씬, glTF, 창과 오프라인의 일치, 그리고 300줄 소스 예산을 덮는다.
+헤드리스 테스트 23개가 ABI, 입력, CPU와 GPU 캡처, AOV, 디노이즈, 시간 상태, 씬, glTF, 창과 오프라인의 일치, 그리고 300줄 소스 예산을 덮는다.
 
 ## 렌더링
 
