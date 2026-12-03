@@ -28,8 +28,11 @@ uint32_t gnu_symbol_count(const uint32_t* gnu) {
     const uint32_t nbuckets = gnu[0];
     const uint32_t symoffset = gnu[1];
     const uint32_t bloom_size = gnu[2];
-    const auto* bloom = reinterpret_cast<const uint64_t*>(gnu + 4);
-    const uint32_t* buckets = reinterpret_cast<const uint32_t*>(bloom + bloom_size);
+    // ELF64 bloom words are 8 bytes. Skip them in bytes from the uint32_t
+    // header so the step is not scaled as a 4-byte pointer.
+    const auto buckets_addr = reinterpret_cast<uintptr_t>(gnu) + 4 * sizeof(uint32_t) +
+                              static_cast<uintptr_t>(bloom_size) * sizeof(uint64_t);
+    const auto* buckets = reinterpret_cast<const uint32_t*>(buckets_addr);
     const uint32_t* chain = buckets + nbuckets;
 
     uint32_t count = symoffset;
