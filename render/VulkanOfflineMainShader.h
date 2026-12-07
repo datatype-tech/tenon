@@ -34,6 +34,9 @@ void main()
             rayDirection = normalize(camera.topLeft + uv.x * camera.horizontal +
                                      uv.y * camera.vertical);
         }
+        if (camera.apertureRadius > 0.0) {
+            applyThinLens(rayOrigin, rayDirection, base);
+        }
         tenonHit.normalAndDistance = vec4(0.0, 0.0, 0.0, -1.0);
         tenonHit.geometricAndInstance = vec4(0.0);
         tenonShadow = 0.0;
@@ -63,6 +66,9 @@ void main()
         }
     }
     vec3 filtered = total / float(camera.sampleCount);
+    if (camera.exposureEv != 0.0) {
+        filtered *= exp2(camera.exposureEv);
+    }
     filtered = temporalFilter(filtered, aovCaptured, aovPosition);
     const float primaryDepth =
         aovCaptured ? length(aovPosition - camera.origin) : 0.0;

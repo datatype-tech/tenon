@@ -74,6 +74,9 @@ VulkanOfflineStatus VulkanOfflineScene::prepareGeometry(
     camera_.pad[0] = image.aov_flags;
     camera_.jitter[0] = desc.jitter_x_pixels;
     camera_.jitter[1] = desc.jitter_y_pixels;
+    camera_.aperture_radius = desc.aperture_radius;
+    camera_.focus_distance = desc.focus_distance;
+    camera_.exposure_ev = desc.lens_exposure_ev;
     camera_.pad[1] = desc.frame_index > 0 && desc.previous_camera != nullptr &&
                              desc.reset_temporal_history == 0
                          ? 1u

@@ -89,8 +89,11 @@ struct VulkanOfflinePushConstants {
     uint32_t light_count;
     uint32_t pad[3];
     float jitter[2];
+    float aperture_radius; /* 0 keeps the pinhole primary ray. */
+    float focus_distance;
+    float exposure_ev; /* 0 leaves linear radiance unscaled. */
 };
-static_assert(sizeof(VulkanOfflinePushConstants) == 104, "push constant size");
+static_assert(sizeof(VulkanOfflinePushConstants) == 116, "push constant size");
 static_assert(offsetof(VulkanOfflinePushConstants, top_left) == 16,
               "camera top-left offset");
 static_assert(offsetof(VulkanOfflinePushConstants, horizontal) == 32,
@@ -103,6 +106,12 @@ static_assert(offsetof(VulkanOfflinePushConstants, light_count) == 80,
               "camera light count offset");
 static_assert(offsetof(VulkanOfflinePushConstants, jitter) == 96,
               "camera jitter offset");
+static_assert(offsetof(VulkanOfflinePushConstants, aperture_radius) == 104,
+              "camera aperture offset");
+static_assert(offsetof(VulkanOfflinePushConstants, focus_distance) == 108,
+              "camera focus offset");
+static_assert(offsetof(VulkanOfflinePushConstants, exposure_ev) == 112,
+              "camera exposure offset");
 
 /** Padding helper shared by the host-side scene builders. */
 inline uint32_t alignOfflineValue(uint32_t value, uint32_t alignment) noexcept {

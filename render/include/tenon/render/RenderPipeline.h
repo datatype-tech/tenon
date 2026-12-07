@@ -40,6 +40,7 @@ typedef struct TenonRenderFrameDesc {
     uint32_t cluster_grid_y;
     uint32_t cluster_grid_z;
     uint32_t max_path_depth; /* 0 selects a backend default. */
+    const TenonRenderCameraLensDesc* lens; /* NULL disables the lens. */
 } TenonRenderFrameDesc;
 
 typedef struct TenonRenderOffline TenonRenderOffline;

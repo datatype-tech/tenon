@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/JobSystem.h"
+#include "render/RenderCameraLens.h"
 #include "render/RenderCpuBvh.h"
 #include "render/RenderPathTracer.h"
 
@@ -116,19 +117,32 @@ void renderRows(const FrameData& frame, const CpuTriangleBvh& bvh,
                         add(multiply(frame.camera.horizontal, u),
                             multiply(frame.camera.vertical, v))));
                 }
-                CpuRay primary{origin, primaryDirection(frame, u, v),
-                               frame.camera.nearDistance,
+                Vec3 direction = primaryDirection(frame, u, v);
+                if (frame.lens.apertureRadius > 0.0f) {
+                    applyThinLens(frame.camera.origin, frame.camera.topLeft,
+                                  frame.camera.horizontal, frame.camera.vertical,
+                                  frame.camera.orthographic,
+                                  frame.lens.apertureRadius,
+                                  frame.lens.focusDistance, base, origin,
+                                  direction);
+                }
+                CpuRay primary{origin, direction, frame.camera.nearDistance,
                                frame.camera.farDistance};
                 accumulated = add(
                     accumulated,
                     tracePath(frame, bvh, primary, rng, x, y, aovs,
                               sample == 0));
             }
-            const float inverse_samples = 1.0f / static_cast<float>(frame.samples);
+            const float inverse_samples =
+                1.0f / static_cast<float>(frame.samples);
+            Vec3 color{accumulated.x * inverse_samples,
+                       accumulated.y * inverse_samples,
+                       accumulated.z * inverse_samples};
+            applyCameraExposure(color, frame.lens.exposureEv);
             const size_t offset = static_cast<size_t>(pixel) * 4u;
-            pixels[offset] = accumulated.x * inverse_samples;
-            pixels[offset + 1] = accumulated.y * inverse_samples;
-            pixels[offset + 2] = accumulated.z * inverse_samples;
+            pixels[offset] = color.x;
+            pixels[offset + 1] = color.y;
+            pixels[offset + 2] = color.z;
             pixels[offset + 3] = 1.0f;
         }
         if (row_step > height - 1u - y) {
