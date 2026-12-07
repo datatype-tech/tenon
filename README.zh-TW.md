@@ -71,7 +71,7 @@ project MyGame {
 
 | | |
 | --- | --- |
-| **TRuntime** | 執行時入口：`tenon_runtime_initialize` 呼叫 TNSCoreRuntime 與 TDeps 的樁，二者只設定旗標 |
+| **TRuntime** | 執行時入口：`tenon_runtime_initialize` 呼叫 TNSCoreRuntime 與 TDeps 的樁，二者只設定旗標。`tenon_runtime_symbol` 傳回 TRuntime 模組中所定義函式的位址，否則傳回 NULL。 |
 | **TNSCoreRuntime** | 共享函式庫，初始化與關閉只設定旗標 |
 | **TNSModRuntime** | 樁共享函式庫，僅當 `TENON_BUILD_MOD_RUNTIME` 為 ON 時建置（預設 OFF） |
 | **TDeps** | 所有第三方靜態函式庫聚合成的一個動態函式庫 |
@@ -84,13 +84,13 @@ project MyGame {
 | --- | --- |
 | **算繪** | 經 `render/` 與 `mortis/` 的 GPU 路徑追蹤：金屬度-粗糙度 PBR、平行光/點光/聚光、帶角半徑的軟陰影、程序化天空與雲細節、SSAA、六張 AOV、裝置端聯合雙邊降噪、一次漫反射彈射、一次鏡面反射、IOR 折射、次像素抖動搭配帶深度校驗的時間重投影。視窗與離線擷取共用同一份著色器核心，逐位元組一致。 |
 | **場景** | 實體/組件圖，帶世代校驗的句柄、階層、glTF 2.0 匯入、場景到算繪器的橋接。 |
-| **世界模型** | `GameWorld`：區塊名表、具型別屬性、`createStatic` / `spawn` / `destroy` / `setParent`、世界版本號。 |
+| **世界模型** | `GameWorld`：區塊名表、具型別屬性、`createStatic` / `spawn` / `destroy` / `setParent`、世界版本號。一份通過驗證的 `.tnm` 會載入 `GameWorld`：巢狀的 `entity` 區塊經 `setParent` 成為子節點，`pos` 設定局部平移，其餘都記成屬性。`embed`、`from`、`onto` 與 `mount` 會被略過，不建立實體。 |
 | **輸入** | 獨立動作對映：鍵盤、滑鼠、第一支手把、死區、邊緣觸發、震動——C ABI 之上不出現 SDL 型別。 |
 | **TML** | 剖析器、驗證器，以及保留註解的寫回。 |
 | **TenonScript** | 獨立儲存庫。本樹沒有腳本編譯器，也沒有 Cranelift pin。 |
 | **尚未完成** | `project.tproj` → 世界載入、物理、音訊、動畫、網路、UI、編輯器、安裝器。 |
 
-23 個無頭測試覆蓋 ABI、輸入、CPU 與 GPU 擷取、AOV、降噪、時間狀態、場景、glTF、視窗與離線一致性，以及 300 行原始碼預算。
+25 個無頭測試覆蓋 ABI、輸入、CPU 與 GPU 擷取、AOV、降噪、時間狀態、場景、glTF、視窗與離線一致性、關卡載入、執行時符號查找，以及 300 行原始碼預算。
 
 ## 算繪
 

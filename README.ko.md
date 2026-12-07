@@ -71,7 +71,7 @@ project MyGame {
 
 | | |
 | --- | --- |
-| **TRuntime** | 런타임 진입점. `tenon_runtime_initialize`가 TNSCoreRuntime과 TDeps 스텁을 호출하고, 둘 다 플래그만 세운다 |
+| **TRuntime** | 런타임 진입점. `tenon_runtime_initialize`가 TNSCoreRuntime과 TDeps 스텁을 호출하고, 둘 다 플래그만 세운다. `tenon_runtime_symbol`은 TRuntime 모듈에 정의된 함수의 주소를 반환하고, 없으면 NULL을 반환한다. |
 | **TNSCoreRuntime** | 공유 라이브러리. 초기화와 종료는 플래그만 세운다 |
 | **TNSModRuntime** | `TENON_BUILD_MOD_RUNTIME`가 ON일 때만 빌드되는 스텁(기본값 OFF) |
 | **TDeps** | 모든 서드파티 정적 라이브러리를 하나로 합친 공유 라이브러리 |
@@ -84,13 +84,13 @@ project MyGame {
 | --- | --- |
 | **렌더링** | `render/`와 `mortis/`를 거치는 GPU 패스트레이싱: 메탈릭-러프니스 PBR, 평행/점/스포트 라이트, 각반경을 가진 부드러운 그림자, 구름 디테일이 있는 절차적 하늘, SSAA, 여섯 장의 AOV, 디바이스 측 조인트 바이라테럴 디노이즈, 확산 한 번과 정반사 한 번의 바운스, IOR 굴절, 서브픽셀 지터와 깊이 검증된 시간적 재투영. 창과 오프라인 캡처는 같은 셰이더 코어를 공유하며 바이트 단위로 일치한다. |
 | **씬** | 세대 검증 핸들을 쓰는 엔티티/컴포넌트 그래프, 계층, glTF 2.0 임포트, 씬-렌더러 브리지. |
-| **월드 모델** | `GameWorld`: 블록 이름 테이블, 타입 있는 속성, `createStatic` / `spawn` / `destroy` / `setParent`, 월드 버전 관리. |
+| **월드 모델** | `GameWorld`: 블록 이름 테이블, 타입 있는 속성, `createStatic` / `spawn` / `destroy` / `setParent`, 월드 버전 관리. 검증을 통과한 `.tnm`은 `GameWorld`에 로드된다. 중첩된 `entity` 블록은 `setParent`로 자식이 되고, `pos`는 로컬 평행이동을 설정하며, 나머지 프로퍼티는 모두 속성이 된다. `embed`, `from`, `onto`, `mount`는 건너뛰며 엔티티를 만들지 않는다. |
 | **입력** | 독립 액션 매핑: 키보드, 마우스, 첫 번째 게임패드, 데드존, 에지, 럼블 — C ABI 위로 SDL 타입은 올라오지 않는다. |
 | **TML** | 파서, 검증기, 주석을 보존하는 라이터. |
 | **TenonScript** | 별도 저장소. 이 트리에는 스크립트 컴파일러도 Cranelift pin도 없다. |
 | **아직 아님** | `project.tproj` → 월드 로딩, 물리, 오디오, 애니메이션, 네트워크, UI, 에디터, 인스톨러. |
 
-헤드리스 테스트 23개가 ABI, 입력, CPU와 GPU 캡처, AOV, 디노이즈, 시간 상태, 씬, glTF, 창과 오프라인의 일치, 그리고 300줄 소스 예산을 덮는다.
+헤드리스 테스트 25개가 ABI, 입력, CPU와 GPU 캡처, AOV, 디노이즈, 시간 상태, 씬, glTF, 창과 오프라인의 일치, 레벨 로드, 런타임 심볼 조회, 그리고 300줄 소스 예산을 덮는다.
 
 ## 렌더링
 

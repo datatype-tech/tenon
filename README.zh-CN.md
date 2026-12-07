@@ -71,7 +71,7 @@ project MyGame {
 
 | | |
 | --- | --- |
-| **TRuntime** | 运行时入口：`tenon_runtime_initialize` 调用 TNSCoreRuntime 与 TDeps 的桩，二者只设置标志 |
+| **TRuntime** | 运行时入口：`tenon_runtime_initialize` 调用 TNSCoreRuntime 与 TDeps 的桩，二者只设置标志。`tenon_runtime_symbol` 返回 TRuntime 模块中所定义函数的地址，否则返回 NULL。 |
 | **TNSCoreRuntime** | 共享库，初始化与关闭只设置标志 |
 | **TNSModRuntime** | 桩共享库，仅当 `TENON_BUILD_MOD_RUNTIME` 为 ON 时构建（默认 OFF） |
 | **TDeps** | 所有第三方静态库聚合成的一个动态库 |
@@ -84,13 +84,13 @@ project MyGame {
 | --- | --- |
 | **渲染** | 经 `render/` 与 `mortis/` 的 GPU 路径追踪：金属度-粗糙度 PBR、平行光/点光/聚光、带角半径的软阴影、程序化天空与云细节、SSAA、六张 AOV、设备端联合双边降噪、一次漫反射弹射、一次镜面反射、IOR 折射、亚像素抖动配合带深度校验的时间重投影。窗口与离线捕获共用同一份着色器核心，逐字节一致。 |
 | **场景** | 实体/组件图，带代际校验的句柄、层级、glTF 2.0 导入、场景到渲染器的桥。 |
-| **世界模型** | `GameWorld`：块名表、具类型属性、`createStatic` / `spawn` / `destroy` / `setParent`、世界版本号。 |
+| **世界模型** | `GameWorld`：块名表、具类型属性、`createStatic` / `spawn` / `destroy` / `setParent`、世界版本号。一份通过校验的 `.tnm` 会载入 `GameWorld`：嵌套的 `entity` 块经 `setParent` 成为子节点，`pos` 设置局部平移，其余都记成属性。`embed`、`from`、`onto` 与 `mount` 会被跳过，不创建实体。 |
 | **输入** | 独立动作映射：键盘、鼠标、第一只手柄、死区、边沿触发、震动——C ABI 之上不出现 SDL 类型。 |
 | **TML** | 解析器、校验器，以及保留注释的写回。 |
 | **TenonScript** | 独立仓库。本树没有脚本编译器，也没有 Cranelift pin。 |
 | **尚未完成** | `project.tproj` → 世界加载、物理、音频、动画、网络、UI、编辑器、安装器。 |
 
-23 个无头测试覆盖 ABI、输入、CPU 与 GPU 捕获、AOV、降噪、时间状态、场景、glTF、窗口与离线一致性，以及 300 行源码预算。
+25 个无头测试覆盖 ABI、输入、CPU 与 GPU 捕获、AOV、降噪、时间状态、场景、glTF、窗口与离线一致性、关卡加载、运行时符号查找，以及 300 行源码预算。
 
 ## 渲染
 
