@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "render/RenderPhysicalSky.h"
 #include "render/RenderSampling.h"
 
 namespace tenon::render {
@@ -124,10 +125,6 @@ bool validateSky(const TenonRenderSky* sky, std::string& error)
         error = "invalid procedural sky";
         return false;
     }
-    if (sky->mode == TENON_RENDER_SKY_PHYSICAL) {
-        error = "physical sky scattering is not implemented";
-        return false;
-    }
     if (dot(sky->sun_direction, sky->sun_direction) <= 1.0e-10f) {
         error = "sky sun direction must be non-zero";
         return false;
@@ -139,6 +136,9 @@ Vec3 skyRadiance(const TenonRenderSky* sky, Vec3 environment, Vec3 direction)
 {
     if (sky == nullptr) {
         return environment;
+    }
+    if (sky->mode == TENON_RENDER_SKY_PHYSICAL) {
+        return physicalSkyRadiance(*sky, direction);
     }
     const Vec3 dir = normalize(direction);
     const float height = std::clamp(dir.y, -1.0f, 1.0f);

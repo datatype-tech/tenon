@@ -268,8 +268,17 @@ int main(void)
     TenonRenderSky physical = sky;
     physical.mode = TENON_RENDER_SKY_PHYSICAL;
     frame.sky = &physical;
-    CHECK(tenon_render_offline_render(offline, &frame, image) ==
-          TENON_ERROR_UNSUPPORTED);
+    unsigned char physical_pixels[96 * 64 * 4];
+    CHECK(render_scene(offline, &frame, image, physical_pixels,
+                       sizeof(physical_pixels)) == 0);
+    unsigned sky_changed = 0;
+    for (size_t index = 0; index < sizeof(physical_pixels); ++index) {
+        if (glass_pixels[index] != physical_pixels[index]) {
+            ++sky_changed;
+        }
+    }
+    printf("pbr physical sky changed bytes=%u\n", sky_changed);
+    CHECK(sky_changed > 100);
     frame.sky = &sky;
     frame.materials = NULL;
     CHECK(tenon_render_offline_render(offline, &frame, image) ==

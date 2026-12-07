@@ -8,6 +8,7 @@
 #include "render/VulkanOfflineLensShader.h"
 #include "render/VulkanOfflineMainShader.h"
 #include "render/VulkanOfflineMissShader.h"
+#include "render/VulkanOfflinePhysicalSkyShader.h"
 #include "render/VulkanOfflineRayGenBody.h"
 #include "render/VulkanOfflineRayGenShader.h"
 #include "render/VulkanOfflineShaderLayout.h"
@@ -18,7 +19,8 @@ namespace tenon::render {
 
 /** One copy of the shared records and helpers, in source order. */
 inline std::string vulkanOfflineShaderCommon() {
-    return std::string(kVulkanOfflineShaderLayout) + kVulkanOfflineShaderShading;
+    return std::string(kVulkanOfflineShaderLayout) +
+           kVulkanOfflinePhysicalSkyShader + kVulkanOfflineShaderShading;
 }
 
 /** Builds a complete GLSL stage from the shared declarations and bindings. */

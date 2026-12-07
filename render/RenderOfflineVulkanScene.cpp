@@ -12,14 +12,11 @@ namespace {
 VulkanOfflineStatus mapSky(const TenonRenderSky& source,
                            VulkanOfflineFrameScene& out, std::string& error)
 {
-    if (source.mode == TENON_RENDER_SKY_PHYSICAL) {
-        error = "physical sky scattering is not implemented";
-        return VulkanOfflineStatus::Unsupported;
-    }
     if (!validateSky(&source, error)) {
         return VulkanOfflineStatus::InvalidArgument;
     }
     VulkanOfflineSky& sky = out.sky;
+    sky.mode = static_cast<uint32_t>(source.mode);
     sky.zenith = source.zenith_color;
     sky.horizon = source.horizon_color;
     sky.ground = source.ground_color;
