@@ -54,6 +54,7 @@ function(tenon_configure_engine)
         render/RenderFrameCamera.cpp
         render/RenderFrameGeometry.cpp
         render/RenderLighting.cpp
+        render/RenderPhysicalSky.cpp
         render/RenderLightCluster.cpp
         render/RenderPathTracer.cpp
         render/VulkanContext.cpp
@@ -121,6 +122,7 @@ function(tenon_configure_engine)
             render/RenderCpuTracer.cpp
             render/RenderPathTracer.cpp
             render/RenderLighting.cpp
+            render/RenderPhysicalSky.cpp
             PROPERTIES COMPILE_OPTIONS -fno-math-errno)
     endif()
     set_target_properties(tenon_engine PROPERTIES
@@ -419,6 +421,26 @@ function(tenon_configure_engine)
             C_EXTENSIONS OFF)
         add_test(NAME tenon_render_camera_lens
             COMMAND tenon_render_camera_lens_test)
+
+        add_executable(tenon_render_physical_sky_test
+            tests/RenderPhysicalSkyTest.c)
+        target_link_libraries(tenon_render_physical_sky_test PRIVATE
+            tenon_engine)
+        if(NOT MSVC)
+            target_link_libraries(tenon_render_physical_sky_test PRIVATE m)
+        endif()
+        if(MSVC)
+            target_compile_options(tenon_render_physical_sky_test PRIVATE /W4)
+        else()
+            target_compile_options(tenon_render_physical_sky_test PRIVATE
+                -Wall -Wextra -Wpedantic)
+        endif()
+        set_target_properties(tenon_render_physical_sky_test PROPERTIES
+            C_STANDARD 99
+            C_STANDARD_REQUIRED ON
+            C_EXTENSIONS OFF)
+        add_test(NAME tenon_render_physical_sky
+            COMMAND tenon_render_physical_sky_test)
 
         add_executable(tenon_offline_vulkan_test tests/OfflineVulkanApiTest.c)
         target_link_libraries(tenon_offline_vulkan_test PRIVATE tenon_engine)

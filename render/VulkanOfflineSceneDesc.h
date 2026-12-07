@@ -35,8 +35,9 @@ struct VulkanOfflineLight {
     bool casts_shadow = true;
 };
 
-/** Gradient procedural sky with a sun disk. */
+/** Procedural sky. Mode 2 is the physical Rayleigh-Mie-ozone sky. */
 struct VulkanOfflineSky {
+    uint32_t mode = 1;
     TenonRenderVec3 zenith{};
     TenonRenderVec3 horizon{};
     TenonRenderVec3 ground{};

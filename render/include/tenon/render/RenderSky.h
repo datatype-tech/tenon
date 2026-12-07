@@ -12,9 +12,9 @@ typedef enum TenonRenderSkyMode {
 } TenonRenderSkyMode;
 
 /* Procedural sky. `sun_direction` points from the scene toward the sun.
- * Physical mode is reserved; it is rejected until its scattering model is
- * implemented. Gradient mode evaluates zenith, horizon and ground bands plus a
- * sun disk. */
+ * Gradient mode blends zenith, horizon and ground and adds one sun disk.
+ * Physical mode is single-scattering Rayleigh, Mie and ozone. Its solar
+ * disk is the transmitted sun and replaces that gradient disk. */
 typedef struct TenonRenderSky {
     uint32_t struct_size;
     TenonRenderSkyMode mode;

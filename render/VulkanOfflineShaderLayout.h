@@ -49,7 +49,7 @@ struct Sky {
     vec4 zenith;
     vec4 horizon;
     vec4 ground;
-    vec4 sunDirection; /* xyz, enabled. */
+    vec4 sunDirection; /* xyz, mode: 1 gradient, 2 physical. */
     vec4 sunColor; /* rgb, intensity. */
     vec4 params; /* cos sun radius, horizon exponent, sun radius, pad. */
 };

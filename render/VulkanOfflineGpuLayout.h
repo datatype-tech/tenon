@@ -56,7 +56,7 @@ struct VulkanOfflineGpuSky {
     float zenith[4];
     float horizon[4];
     float ground[4];
-    float sun_direction[4]; /* xyz, enabled flag. */
+    float sun_direction[4]; /* xyz, mode: 1 gradient, 2 physical. */
     float sun_color[4];     /* rgb, sun intensity. */
     float params[4];        /* cos sun radius, horizon exponent, sun radius, pad. */
 };

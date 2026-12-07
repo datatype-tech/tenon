@@ -184,6 +184,9 @@ vec3 skyRadiance(Sky sky, vec3 environment, vec3 direction)
     if (sky.params.w < 0.5) {
         return environment;
     }
+    if (sky.sunDirection.w > 1.5) {
+        return physicalSkyRadiance(sky, direction);
+    }
     const vec3 dir = normalize(direction);
     const float height = clamp(dir.y, -1.0, 1.0);
     vec3 color;

@@ -191,7 +191,8 @@ VulkanOfflineStatus VulkanOfflineScene::prepareResources(
         cpu_sky_.sun_direction[0] = sun.x;
         cpu_sky_.sun_direction[1] = sun.y;
         cpu_sky_.sun_direction[2] = sun.z;
-        cpu_sky_.sun_direction[3] = 1.0f;
+        cpu_sky_.sun_direction[3] =
+            sky.mode == 2u ? 2.0f : 1.0f;
         cpu_sky_.sun_color[0] = sky.sun_color.x;
         cpu_sky_.sun_color[1] = sky.sun_color.y;
         cpu_sky_.sun_color[2] = sky.sun_color.z;
