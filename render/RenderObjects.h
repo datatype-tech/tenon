@@ -9,6 +9,10 @@
 #include "render/VulkanOfflineRenderer.h"
 #include "tenon/render/RenderPipeline.h"
 
+namespace tenon {
+class JobSystem;
+}
+
 struct TenonRenderImage {
     TenonRenderImageDesc desc{};
     std::vector<float> radiance;
@@ -36,4 +40,6 @@ struct TenonRenderOffline {
     bool denoise = false;
     TenonRenderFeatureSet features{};
     std::unique_ptr<tenon::render::VulkanOfflineRenderer> vulkan;
+    std::unique_ptr<tenon::JobSystem> jobs;
+    ~TenonRenderOffline();
 };

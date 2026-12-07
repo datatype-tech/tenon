@@ -116,14 +116,18 @@ Vec3 tracePath(const FrameData& frame, const CpuTriangleBvh& bvh,
                                   multiply(ray.direction, hit.distance));
         Vec3 geometric_normal = triangle.normal;
         Vec3 shading_normal = interpolateNormal(triangle, hit.u, hit.v);
-        const bool front_face =
-            dot(geometric_normal, ray.direction) < 0.0f;
+        const float geometry_facing =
+            dot(geometric_normal, ray.direction);
+        const bool front_face = geometry_facing < 0.0f;
         if (dot(shading_normal, ray.direction) > 0.0f) {
             shading_normal = multiply(shading_normal, -1.0f);
         }
-        if (dot(geometric_normal, ray.direction) > 0.0f) {
+        if (geometry_facing > 0.0f) {
             geometric_normal = multiply(geometric_normal, -1.0f);
         }
+        const float surface_offset = std::max(
+            1.0e-5f, 1.0e-5f *
+                         std::sqrt(std::max(1.0f, dot(position, position))));
         if (bounce == 0) {
             first_normal = shading_normal;
             first_position = position;
@@ -159,13 +163,9 @@ Vec3 tracePath(const FrameData& frame, const CpuTriangleBvh& bvh,
                     if (cosine > 0.0f) {
                         const Vec3 brdf =
                             evalBrdf(material, shading_normal, wo, to_light);
-                        const float offset = std::max(
-                            1.0e-5f, 1.0e-5f *
-                                         std::sqrt(std::max(
-                                             1.0f, dot(position, position))));
-                        const Vec3 shadow_origin =
-                            add(position, multiply(geometric_normal, offset));
-                        CpuRay shadow{shadow_origin, to_light, offset,
+                        const Vec3 shadow_origin = add(
+                            position, multiply(geometric_normal, surface_offset));
+                        CpuRay shadow{shadow_origin, to_light, surface_offset,
                                       light_distance -
                                           std::numeric_limits<float>::epsilon()};
                         CpuHit shadow_hit;
@@ -206,16 +206,13 @@ Vec3 tracePath(const FrameData& frame, const CpuTriangleBvh& bvh,
             }
             throughput = multiply(throughput, 1.0f / survival);
         }
-        const float offset = std::max(
-            1.0e-5f, 1.0e-5f *
-                         std::sqrt(std::max(1.0f, dot(position, position))));
         const Vec3 offset_direction =
             dot(sample.direction, geometric_normal) >= 0.0f
                 ? geometric_normal
                 : multiply(geometric_normal, -1.0f);
-        ray.origin = add(position, multiply(offset_direction, offset));
+        ray.origin = add(position, multiply(offset_direction, surface_offset));
         ray.direction = sample.direction;
-        ray.minimum = offset;
+        ray.minimum = surface_offset;
         ray.maximum = std::numeric_limits<float>::infinity();
 
         if (!frame.camera.hasPrevious) {
