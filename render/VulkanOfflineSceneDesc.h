@@ -27,7 +27,7 @@ struct VulkanOfflineLight {
     uint32_t type = 1; /* TenonRenderLightType numeric value. */
     TenonRenderVec3 position{};
     TenonRenderVec3 direction{}; /* Normalized for directional and spot. */
-    TenonRenderVec3 radiance{}; /* Color times intensity. */
+    TenonRenderVec3 radiance{};  /* Color times intensity. */
     float range = 0.0f;
     float cos_inner = 1.0f;
     float cos_outer = -1.0f;
@@ -67,6 +67,9 @@ struct VulkanOfflineSceneDesc {
     int reset_temporal_history = 0;
     float jitter_x_pixels = 0.0f;
     float jitter_y_pixels = 0.0f;
+    float aperture_radius = 0.0f;
+    float focus_distance = 1.0f;
+    float lens_exposure_ev = 0.0f;
 };
 
 } // namespace tenon::render

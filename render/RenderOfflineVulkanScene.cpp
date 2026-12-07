@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "render/RenderCameraLens.h"
 #include "render/RenderLighting.h"
 #include "render/RenderObjects.h"
 
@@ -92,6 +93,10 @@ VulkanOfflineStatus prepareVulkanOfflineFrameScene(
         error = "invalid Vulkan offline frame descriptor";
         return VulkanOfflineStatus::InvalidArgument;
     }
+    CameraLens lens;
+    if (!readCameraLens(frame.lens, lens, error)) {
+        return VulkanOfflineStatus::InvalidArgument;
+    }
     VulkanOfflineStatus status = mapMaterials(frame, out);
     if (status != VulkanOfflineStatus::Ok) {
         return status;
@@ -121,6 +126,9 @@ VulkanOfflineStatus prepareVulkanOfflineFrameScene(
     out.scene.reset_temporal_history = frame.reset_temporal_history;
     out.scene.jitter_x_pixels = frame.jitter_x_pixels;
     out.scene.jitter_y_pixels = frame.jitter_y_pixels;
+    out.scene.aperture_radius = lens.apertureRadius;
+    out.scene.focus_distance = lens.focusDistance;
+    out.scene.lens_exposure_ev = lens.exposureEv;
     return VulkanOfflineStatus::Ok;
 }
 

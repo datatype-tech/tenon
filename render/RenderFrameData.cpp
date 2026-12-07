@@ -48,6 +48,10 @@ bool prepareFrame(const TenonRenderFrameDesc& desc,
         error = "invalid render frame descriptor";
         return false;
     }
+    CameraLens lens;
+    if (!readCameraLens(desc.lens, lens, error)) {
+        return false;
+    }
     const bool output_partial = (image.output_extent.width == 0) !=
                                 (image.output_extent.height == 0);
     if (output_partial) {
@@ -56,6 +60,7 @@ bool prepareFrame(const TenonRenderFrameDesc& desc,
     }
 
     frame = {};
+    frame.lens = lens;
     frame.extent = image.extent;
     frame.outputExtent = image.output_extent.width == 0
                              ? image.extent

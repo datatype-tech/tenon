@@ -394,6 +394,26 @@ function(tenon_configure_engine)
             C_EXTENSIONS OFF)
         add_test(NAME tenon_render_shadow COMMAND tenon_render_shadow_test)
 
+        add_executable(tenon_render_camera_lens_test
+            tests/RenderCameraLensTest.c)
+        target_link_libraries(tenon_render_camera_lens_test PRIVATE
+            tenon_engine)
+        if(NOT MSVC)
+            target_link_libraries(tenon_render_camera_lens_test PRIVATE m)
+        endif()
+        if(MSVC)
+            target_compile_options(tenon_render_camera_lens_test PRIVATE /W4)
+        else()
+            target_compile_options(tenon_render_camera_lens_test PRIVATE
+                -Wall -Wextra -Wpedantic)
+        endif()
+        set_target_properties(tenon_render_camera_lens_test PROPERTIES
+            C_STANDARD 99
+            C_STANDARD_REQUIRED ON
+            C_EXTENSIONS OFF)
+        add_test(NAME tenon_render_camera_lens
+            COMMAND tenon_render_camera_lens_test)
+
         add_executable(tenon_offline_vulkan_test tests/OfflineVulkanApiTest.c)
         target_link_libraries(tenon_offline_vulkan_test PRIVATE tenon_engine)
         if(MSVC)

@@ -66,6 +66,9 @@ layout(push_constant) uniform TenonCamera {
     layout(offset = 88) uint temporalEnabled;
     layout(offset = 92) uint pad0;
     layout(offset = 96) vec2 jitter;
+    layout(offset = 104) float apertureRadius;
+    layout(offset = 108) float focusDistance;
+    layout(offset = 112) float exposureEv;
 } camera;
 
 layout(location = 0) rayPayloadEXT HitPayload tenonHit;

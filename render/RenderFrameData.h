@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "render/RenderCameraLens.h"
 #include "render/RenderCameraMath.h"
 #include "render/RenderLightCluster.h"
 #include "render/RenderLighting.h"
@@ -71,6 +72,7 @@ struct FrameData {
     uint32_t clusterGridY = 0;
     uint32_t clusterGridZ = 0;
     ClusterGrid cluster;
+    CameraLens lens{};
 };
 
 class GeometryLibraryState;

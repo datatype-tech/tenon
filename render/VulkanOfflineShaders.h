@@ -5,6 +5,7 @@
 #include "render/VulkanOfflineAovShader.h"
 #include "render/VulkanOfflineClosestHitShader.h"
 #include "render/VulkanOfflineGiShader.h"
+#include "render/VulkanOfflineLensShader.h"
 #include "render/VulkanOfflineMainShader.h"
 #include "render/VulkanOfflineMissShader.h"
 #include "render/VulkanOfflineRayGenBody.h"
@@ -31,7 +32,8 @@ inline std::string buildVulkanOfflineRayGenShader() {
     return std::string(kVulkanOfflineStagePrefix) + vulkanOfflineShaderCommon() +
            kVulkanOfflineRayGenBindings + kVulkanOfflineAovShaderBody +
            kVulkanOfflineGiShaderBody + kVulkanOfflineTemporalShaderBody +
-           kVulkanOfflineRayGenBody + kVulkanOfflineMainShaderBody;
+           kVulkanOfflineRayGenBody + kVulkanOfflineLensShaderBody +
+           kVulkanOfflineMainShaderBody;
 }
 
 } // namespace tenon::render
