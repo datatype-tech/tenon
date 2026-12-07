@@ -71,7 +71,7 @@ El nodo raíz es el juego mismo. Todo lo demás se encaja en él. El árbol dice
 
 | | |
 | --- | --- |
-| **TRuntime** | Entrada del runtime: `tenon_runtime_initialize` llama a los stubs de TNSCoreRuntime y TDeps, que solo asignan un booleano |
+| **TRuntime** | Entrada del runtime: `tenon_runtime_initialize` llama a los stubs de TNSCoreRuntime y TDeps, que solo asignan un booleano. `tenon_runtime_symbol` devuelve la dirección de una función definida en el módulo TRuntime, o NULL. |
 | **TNSCoreRuntime** | Biblioteca compartida cuya inicialización y apagado solo asignan un booleano |
 | **TNSModRuntime** | Stub compartido; se construye con `TENON_BUILD_MOD_RUNTIME` en ON (por defecto OFF) |
 | **TDeps** | Todas las bibliotecas estáticas de terceros agregadas en un único objeto compartido |
@@ -84,13 +84,13 @@ Se distribuyen como máximo cuatro binarios de runtime. El motor es `libtenon_en
 | --- | --- |
 | **Render** | Trazado de rayos por GPU vía `render/` y `mortis/`: PBR metal-rugosidad, luces direccionales/puntuales/focales, sombras suaves con radio angular, cielo procedural con detalle de nubes, SSAA, seis AOV, denoise bilateral conjunto en dispositivo, un rebote difuso, una reflexión especular, refracción con IOR, jitter subpíxel con reproyección temporal validada por profundidad. La ventana y la captura offline comparten un solo núcleo de shaders y coinciden byte a byte. |
 | **Escena** | Grafo entidad/componente con handles verificados por generación, jerarquía, importación glTF 2.0, puente escena-renderer. |
-| **Modelo de mundo** | `GameWorld`: tabla de nombres de bloque, atributos tipados, `createStatic` / `spawn` / `destroy` / `setParent`, versionado del mundo. |
+| **Modelo de mundo** | `GameWorld`: tabla de nombres de bloque, atributos tipados, `createStatic` / `spawn` / `destroy` / `setParent`, versionado del mundo. Un `.tnm` validado se carga en `GameWorld`: los bloques `entity` anidados se vuelven hijos mediante `setParent`, `pos` fija la traslación local y cualquier otra propiedad es un atributo. `embed`, `from`, `onto` y `mount` se omiten y no crean entidades. |
 | **Entrada** | Mapeo de acciones independiente: teclado, mouse, primer mando, zonas muertas, flancos, vibración — ningún tipo SDL por encima del ABI de C. |
 | **TML** | Parser, validador y escritor que preserva comentarios. |
 | **TenonScript** | Repositorio aparte. Este árbol no trae compilador de scripts ni un pin de Cranelift. |
 | **Aún no** | Carga de mundo desde `project.tproj`, física, audio, animación, red, UI, editor, instalador. |
 
-23 pruebas headless cubren el ABI, la entrada, la captura CPU y GPU, los AOV, el denoise, el estado temporal, la escena, glTF, la paridad ventana/offline y el presupuesto de 300 líneas por archivo.
+25 pruebas headless cubren el ABI, la entrada, la captura CPU y GPU, los AOV, el denoise, el estado temporal, la escena, glTF, la paridad ventana/offline, la carga de nivel, la búsqueda de símbolos del runtime y el presupuesto de 300 líneas por archivo.
 
 ## Render
 

@@ -71,7 +71,7 @@ The root node is the game itself. Everything else is spliced on. The tree says w
 
 | | |
 | --- | --- |
-| **TRuntime** | Runtime entry: `tenon_runtime_initialize` calls the TNSCoreRuntime and TDeps stubs, which only set flags |
+| **TRuntime** | Runtime entry: `tenon_runtime_initialize` calls the TNSCoreRuntime and TDeps stubs, which only set flags. `tenon_runtime_symbol` returns the address of a function defined in the TRuntime module, or NULL. |
 | **TNSCoreRuntime** | Shared library whose initialize and shutdown only set a flag |
 | **TNSModRuntime** | Stub shared library, built when `TENON_BUILD_MOD_RUNTIME` is ON (default OFF) |
 | **TDeps** | Every third-party static library aggregated into one shared object |
@@ -84,13 +84,13 @@ At most four runtime binaries ship. The engine is `libtenon_engine`. The C ABI i
 | --- | --- |
 | **Rendering** | GPU path tracing through `render/` and `mortis/`: metallic-roughness PBR, directional/point/spot lights, angular-radius soft shadows, procedural sky with cloud detail, SSAA, six AOVs, device-side joint-bilateral denoise, one diffuse bounce, one glossy reflection, IOR refraction, subpixel jitter with depth-validated temporal reprojection. Window and offline capture share one shader core and match byte for byte. |
 | **Scene** | Entity/component graph with generation-checked handles, hierarchy, glTF 2.0 import, scene-to-renderer bridge. |
-| **World model** | `GameWorld`: block-name table, typed attributes, `createStatic` / `spawn` / `destroy` / `setParent`, world versioning. |
+| **World model** | `GameWorld`: block-name table, typed attributes, `createStatic` / `spawn` / `destroy` / `setParent`, world versioning. A validated `.tnm` loads into `GameWorld`: nested `entity` blocks become children via `setParent`, `pos` sets local translation, and every other property is an attribute. `embed`, `from`, `onto`, and `mount` are skipped and do not create entities. |
 | **Input** | Standalone action mapping: keyboard, mouse, first gamepad, deadzones, edges, rumble — no SDL type above the C ABI. |
 | **TML** | Parser, validator and comment-preserving writer. |
 | **TenonScript** | Separate repository. This tree has no script compiler and no Cranelift pin. |
 | **Not yet** | `project.tproj` → world loading, physics, audio, animation, network, UI, editor, installer. |
 
-23 headless tests cover the ABI, input, CPU and GPU capture, AOVs, denoising, temporal state, scene, glTF, window/offline parity and the 300-line source budget.
+25 headless tests cover the ABI, input, CPU and GPU capture, AOVs, denoising, temporal state, scene, glTF, window/offline parity, level load, runtime symbol lookup and the 300-line source budget.
 
 ## Rendering
 
