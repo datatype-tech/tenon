@@ -11,7 +11,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 DIRECTORIES = ("include", "core", "platform", "render", "mortis", "scene",
-               "asset", "input", "tests", "samples")
+               "asset", "input", "world", "tests", "samples")
 SUFFIXES = {".h", ".hpp", ".c", ".cpp"}
 LIMIT = 300
 
