@@ -75,6 +75,7 @@ function(tenon_configure_engine)
         render/VulkanOfflineRenderer.cpp
         render/VulkanOfflineScene.cpp
         render/VulkanOfflineSceneAcceleration.cpp
+        render/VulkanOfflineSceneReuse.cpp
         render/VulkanOfflineSceneGeometry.cpp
         render/VulkanOfflineSceneResources.cpp
         render/VulkanOfflineShaderBindingTable.cpp
