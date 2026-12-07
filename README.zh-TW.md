@@ -71,12 +71,12 @@ project MyGame {
 
 | | |
 | --- | --- |
-| **TRuntime** | 引擎執行時：樹、實體、後端介面 |
-| **TNSCoreRuntime** | 腳本核心：型別、物件、GC、內建套件 |
-| **TNSModRuntime** | VM、Mod 載入與熱重載——只在開啟 Mod 時出現 |
+| **TRuntime** | 執行時入口：`tenon_runtime_initialize` 呼叫 TNSCoreRuntime 與 TDeps 的樁，二者只設定旗標 |
+| **TNSCoreRuntime** | 共享函式庫，初始化與關閉只設定旗標 |
+| **TNSModRuntime** | 樁共享函式庫，僅當 `TENON_BUILD_MOD_RUNTIME` 為 ON 時建置（預設 OFF） |
 | **TDeps** | 所有第三方靜態函式庫聚合成的一個動態函式庫 |
 
-最多隨包發佈四個執行時函式庫。腳本的打算是提前編譯進執行檔；編輯器與 Mod 跑 VM。C ABI 是二者之間唯一的邊界，它不攜帶 C++ 型別、STL 容器與例外。
+最多隨包發佈四個執行時函式庫。引擎是 `libtenon_engine`。C ABI 是唯一的邊界，它不攜帶 C++ 型別、STL 容器與例外。
 
 ## 今天已經下料並裝好的部分
 
@@ -87,10 +87,10 @@ project MyGame {
 | **世界模型** | `GameWorld`：區塊名表、具型別屬性、`createStatic` / `spawn` / `destroy` / `setParent`、世界版本號。 |
 | **輸入** | 獨立動作對映：鍵盤、滑鼠、第一支手把、死區、邊緣觸發、震動——C ABI 之上不出現 SDL 型別。 |
 | **TML** | 剖析器、驗證器，以及保留註解的寫回。 |
-| **TenonScript** | 詞法剖析器、UTF-8 診斷、帶控制流驗證的位元碼、有界堆疊 VM。 |
-| **尚未完成** | `.tns` 的剖析器/AST/型別檢查與 AOT 程式碼產生（Cranelift 0.137.1 已 pin 未接線）、`project.tproj` → 世界載入、物理、音訊、動畫、網路、UI、編輯器、安裝器。 |
+| **TenonScript** | 獨立儲存庫。本樹沒有腳本編譯器，也沒有 Cranelift pin。 |
+| **尚未完成** | `project.tproj` → 世界載入、物理、音訊、動畫、網路、UI、編輯器、安裝器。 |
 
-25 個無頭測試覆蓋 ABI、輸入、CPU 與 GPU 擷取、AOV、降噪、時間狀態、場景、glTF、視窗與離線一致性，以及 300 行原始碼預算。
+23 個無頭測試覆蓋 ABI、輸入、CPU 與 GPU 擷取、AOV、降噪、時間狀態、場景、glTF、視窗與離線一致性，以及 300 行原始碼預算。
 
 ## 算繪
 

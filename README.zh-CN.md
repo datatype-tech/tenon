@@ -71,12 +71,12 @@ project MyGame {
 
 | | |
 | --- | --- |
-| **TRuntime** | 引擎运行时：树、实体、后端接口 |
-| **TNSCoreRuntime** | 脚本核心：类型、对象、GC、内置包 |
-| **TNSModRuntime** | VM、Mod 加载与热重载——只在开启 Mod 时出现 |
+| **TRuntime** | 运行时入口：`tenon_runtime_initialize` 调用 TNSCoreRuntime 与 TDeps 的桩，二者只设置标志 |
+| **TNSCoreRuntime** | 共享库，初始化与关闭只设置标志 |
+| **TNSModRuntime** | 桩共享库，仅当 `TENON_BUILD_MOD_RUNTIME` 为 ON 时构建（默认 OFF） |
 | **TDeps** | 所有第三方静态库聚合成的一个动态库 |
 
-最多随包发布四个运行时库。脚本的打算是提前编译进可执行文件；编辑器与 Mod 跑 VM。C ABI 是二者之间唯一的边界，它不携带 C++ 类型、STL 容器和异常。
+最多随包发布四个运行时库。引擎是 `libtenon_engine`。C ABI 是唯一的边界，它不携带 C++ 类型、STL 容器和异常。
 
 ## 今天已经下料并装好的部分
 
@@ -87,10 +87,10 @@ project MyGame {
 | **世界模型** | `GameWorld`：块名表、具类型属性、`createStatic` / `spawn` / `destroy` / `setParent`、世界版本号。 |
 | **输入** | 独立动作映射：键盘、鼠标、第一只手柄、死区、边沿触发、震动——C ABI 之上不出现 SDL 类型。 |
 | **TML** | 解析器、校验器，以及保留注释的写回。 |
-| **TenonScript** | 词法器、UTF-8 诊断、带控制流校验的字节码、有界栈式 VM。 |
-| **尚未完成** | `.tns` 的解析器/AST/类型检查与 AOT 代码生成（Cranelift 0.137.1 已 pin 未接线）、`project.tproj` → 世界加载、物理、音频、动画、网络、UI、编辑器、安装器。 |
+| **TenonScript** | 独立仓库。本树没有脚本编译器，也没有 Cranelift pin。 |
+| **尚未完成** | `project.tproj` → 世界加载、物理、音频、动画、网络、UI、编辑器、安装器。 |
 
-25 个无头测试覆盖 ABI、输入、CPU 与 GPU 捕获、AOV、降噪、时间状态、场景、glTF、窗口与离线一致性，以及 300 行源码预算。
+23 个无头测试覆盖 ABI、输入、CPU 与 GPU 捕获、AOV、降噪、时间状态、场景、glTF、窗口与离线一致性，以及 300 行源码预算。
 
 ## 渲染
 

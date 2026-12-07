@@ -71,12 +71,12 @@ El nodo raíz es el juego mismo. Todo lo demás se encaja en él. El árbol dice
 
 | | |
 | --- | --- |
-| **TRuntime** | Runtime del motor: árbol, entidades, interfaces de backend |
-| **TNSCoreRuntime** | Núcleo de scripts: tipos, objetos, GC, paquetes integrados |
-| **TNSModRuntime** | VM, carga de mods y recarga en caliente — solo con mods activos |
+| **TRuntime** | Entrada del runtime: `tenon_runtime_initialize` llama a los stubs de TNSCoreRuntime y TDeps, que solo asignan un booleano |
+| **TNSCoreRuntime** | Biblioteca compartida cuya inicialización y apagado solo asignan un booleano |
+| **TNSModRuntime** | Stub compartido; se construye con `TENON_BUILD_MOD_RUNTIME` en ON (por defecto OFF) |
 | **TDeps** | Todas las bibliotecas estáticas de terceros agregadas en un único objeto compartido |
 
-Se distribuyen como máximo cuatro binarios de runtime. Los scripts están pensados para compilarse por adelantado dentro del ejecutable; el editor y los mods corren la VM. El ABI de C es la única frontera entre ambos, y no transporta tipos de C++, contenedores STL ni excepciones.
+Se distribuyen como máximo cuatro binarios de runtime. El motor es `libtenon_engine`. El ABI de C es la única frontera, y no transporta tipos de C++, contenedores STL ni excepciones.
 
 ## Lo que ya está cortado y encajado
 
@@ -87,10 +87,10 @@ Se distribuyen como máximo cuatro binarios de runtime. Los scripts están pensa
 | **Modelo de mundo** | `GameWorld`: tabla de nombres de bloque, atributos tipados, `createStatic` / `spawn` / `destroy` / `setParent`, versionado del mundo. |
 | **Entrada** | Mapeo de acciones independiente: teclado, mouse, primer mando, zonas muertas, flancos, vibración — ningún tipo SDL por encima del ABI de C. |
 | **TML** | Parser, validador y escritor que preserva comentarios. |
-| **TenonScript** | Lexer, diagnósticos UTF-8, bytecode con validación de flujo de control, VM de pila acotada. |
-| **Aún no** | Parser/AST/chequeo de tipos de `.tns` y generación AOT (Cranelift 0.137.1 está fijado pero sin cablear), carga de mundo desde `project.tproj`, física, audio, animación, red, UI, editor, instalador. |
+| **TenonScript** | Repositorio aparte. Este árbol no trae compilador de scripts ni un pin de Cranelift. |
+| **Aún no** | Carga de mundo desde `project.tproj`, física, audio, animación, red, UI, editor, instalador. |
 
-25 pruebas headless cubren el ABI, la entrada, la captura CPU y GPU, los AOV, el denoise, el estado temporal, la escena, glTF, la paridad ventana/offline y el presupuesto de 300 líneas por archivo.
+23 pruebas headless cubren el ABI, la entrada, la captura CPU y GPU, los AOV, el denoise, el estado temporal, la escena, glTF, la paridad ventana/offline y el presupuesto de 300 líneas por archivo.
 
 ## Render
 
