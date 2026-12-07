@@ -25,32 +25,60 @@ namespace tenon::render {
  * records consumed by the ray generation and closest-hit shaders.
  */
 class VulkanOfflineScene {
-public:
+  public:
     VulkanOfflineStatus build(VulkanContext& context,
                               const VulkanOfflineSceneDesc& desc,
-                              const TenonRenderImageDesc& image,
-                              std::string& error);
+                              const TenonRenderImageDesc& image, std::string& error);
     void shutdown(VkDevice device) noexcept;
 
-    bool ready() const noexcept { return tlas_ != VK_NULL_HANDLE; }
-    VkAccelerationStructureKHR topLevel() const noexcept { return tlas_; }
-    uint32_t instanceCount() const noexcept { return instance_count_; }
-    const VulkanOfflinePushConstants& camera() const noexcept { return camera_; }
-    bool temporalEnabled() const noexcept { return camera_.pad[1] != 0; }
-    const mortis::MortisBuffer& instanceRecords() const noexcept { return instances_; }
-    const mortis::MortisBuffer& meshRecords() const noexcept { return meshes_; }
-    const mortis::MortisBuffer& positions() const noexcept { return positions_; }
-    const mortis::MortisBuffer& normals() const noexcept { return normals_; }
-    const mortis::MortisBuffer& indices() const noexcept { return indices_; }
-    const mortis::MortisBuffer& lights() const noexcept { return lights_; }
-    const mortis::MortisBuffer& materials() const noexcept { return materials_; }
-    const mortis::MortisBuffer& sky() const noexcept { return sky_; }
-    const mortis::MortisBuffer& cameraHistory() const noexcept
-    {
+    bool ready() const noexcept {
+        return tlas_ != VK_NULL_HANDLE;
+    }
+    VkAccelerationStructureKHR topLevel() const noexcept {
+        return tlas_;
+    }
+    uint32_t instanceCount() const noexcept {
+        return instance_count_;
+    }
+    const VulkanOfflinePushConstants& camera() const noexcept {
+        return camera_;
+    }
+    bool temporalEnabled() const noexcept {
+        return camera_.pad[1] != 0;
+    }
+    const mortis::MortisBuffer& instanceRecords() const noexcept {
+        return instances_;
+    }
+    const mortis::MortisBuffer& meshRecords() const noexcept {
+        return meshes_;
+    }
+    const mortis::MortisBuffer& positions() const noexcept {
+        return positions_;
+    }
+    const mortis::MortisBuffer& normals() const noexcept {
+        return normals_;
+    }
+    const mortis::MortisBuffer& indices() const noexcept {
+        return indices_;
+    }
+    const mortis::MortisBuffer& lights() const noexcept {
+        return lights_;
+    }
+    const mortis::MortisBuffer& materials() const noexcept {
+        return materials_;
+    }
+    const mortis::MortisBuffer& sky() const noexcept {
+        return sky_;
+    }
+    const mortis::MortisBuffer& cameraHistory() const noexcept {
         return camera_history_;
     }
+    /* Bumps when acceleration structures or uploaded buffers are recreated. */
+    uint64_t uploadGeneration() const noexcept {
+        return upload_generation_;
+    }
 
-private:
+  private:
     VulkanOfflineStatus prepareResources(const VulkanOfflineSceneDesc& desc,
                                          std::string& error);
     VulkanOfflineStatus prepareGeometry(const VulkanContext& context,
@@ -59,6 +87,10 @@ private:
                                         std::string& error);
     bool upload(VulkanContext& context, std::string& error);
     bool buildAccelerations(VulkanContext& context, std::string& error);
+    bool uploadUnchanged();
+    void retainUpload();
+    void clearCpuScratch();
+    void releaseGpu(VkDevice device) noexcept;
 
     RayTracingFunctions functions_{};
     VulkanOfflinePushConstants camera_{};
@@ -93,6 +125,9 @@ private:
     std::vector<mortis::MortisBuffer> blas_scratch_;
     std::vector<VkAccelerationStructureKHR> blas_;
     VkAccelerationStructureKHR tlas_ = VK_NULL_HANDLE;
+    uint64_t upload_generation_ = 0;
+    std::vector<uint8_t> retained_upload_;
+    std::vector<uint8_t> pending_upload_;
 };
 
 } // namespace tenon::render

@@ -9,8 +9,7 @@
 namespace tenon::render {
 
 VulkanOfflineStatus VulkanOfflinePipeline::initialize(VulkanContext& context,
-                                                      std::string& error)
-{
+                                                      std::string& error) {
     if (!context.rayTracingEnabled()) {
         error = "ray tracing is not enabled on the device";
         return VulkanOfflineStatus::Unsupported;
@@ -18,16 +17,14 @@ VulkanOfflineStatus VulkanOfflinePipeline::initialize(VulkanContext& context,
     shutdown(context.device());
     functions_ = context.rayTracingFunctions();
     if (!createDescriptorLayout(context.device(), error) ||
-        !createPipeline(context, error) ||
-        !createShaderBindingTable(context, error)) {
+        !createPipeline(context, error) || !createShaderBindingTable(context, error)) {
         shutdown(context.device());
         return VulkanOfflineStatus::DeviceError;
     }
     return VulkanOfflineStatus::Ok;
 }
 
-void VulkanOfflinePipeline::shutdown(VkDevice device) noexcept
-{
+void VulkanOfflinePipeline::shutdown(VkDevice device) noexcept {
     if (device != VK_NULL_HANDLE) {
         if (descriptor_pool_ != VK_NULL_HANDLE) {
             vkDestroyDescriptorPool(device, descriptor_pool_, nullptr);
@@ -45,6 +42,12 @@ void VulkanOfflinePipeline::shutdown(VkDevice device) noexcept
     }
     descriptor_pool_ = VK_NULL_HANDLE;
     descriptor_set_ = VK_NULL_HANDLE;
+    bound_generation_ = 0;
+    bound_target_ = VK_NULL_HANDLE;
+    bound_history_ = VK_NULL_HANDLE;
+    bound_aov_[0] = VK_NULL_HANDLE;
+    bound_aov_[1] = VK_NULL_HANDLE;
+    bound_aov_[2] = VK_NULL_HANDLE;
     pipeline_ = VK_NULL_HANDLE;
     pipeline_layout_ = VK_NULL_HANDLE;
     descriptor_layout_ = VK_NULL_HANDLE;
@@ -54,19 +57,25 @@ void VulkanOfflinePipeline::shutdown(VkDevice device) noexcept
     functions_ = {};
 }
 
-VulkanOfflineStatus VulkanOfflinePipeline::update(
-    VulkanContext& context, const VulkanOfflineScene& scene,
-    const VulkanOfflineTarget& target, const VulkanOfflineAov& aov,
-    const VulkanOfflineHistory& history, std::string& error)
-{
+VulkanOfflineStatus VulkanOfflinePipeline::update(VulkanContext& context,
+                                                  const VulkanOfflineScene& scene,
+                                                  const VulkanOfflineTarget& target,
+                                                  const VulkanOfflineAov& aov,
+                                                  const VulkanOfflineHistory& history,
+                                                  std::string& error) {
     if (pipeline_ == VK_NULL_HANDLE || descriptor_pool_ == VK_NULL_HANDLE ||
-        scene.topLevel() == VK_NULL_HANDLE ||
-        target.view() == VK_NULL_HANDLE) {
+        scene.topLevel() == VK_NULL_HANDLE || target.view() == VK_NULL_HANDLE) {
         error = "offline ray tracing pipeline is not ready";
         return VulkanOfflineStatus::DeviceError;
     }
-    if (vkResetDescriptorPool(context.device(), descriptor_pool_, 0) !=
-        VK_SUCCESS) {
+    if (descriptor_set_ != VK_NULL_HANDLE &&
+        bound_generation_ == scene.uploadGeneration() &&
+        bound_target_ == target.view() && bound_history_ == history.view() &&
+        bound_aov_[0] == aov.buffer(0) && bound_aov_[1] == aov.buffer(1) &&
+        bound_aov_[2] == aov.buffer(2)) {
+        return VulkanOfflineStatus::Ok;
+    }
+    if (vkResetDescriptorPool(context.device(), descriptor_pool_, 0) != VK_SUCCESS) {
         error = "failed to reset the offline descriptor pool";
         return VulkanOfflineStatus::DeviceError;
     }
@@ -75,8 +84,8 @@ VulkanOfflineStatus VulkanOfflinePipeline::update(
     allocation.descriptorPool = descriptor_pool_;
     allocation.descriptorSetCount = 1;
     allocation.pSetLayouts = &descriptor_layout_;
-    if (vkAllocateDescriptorSets(context.device(), &allocation,
-                                 &descriptor_set_) != VK_SUCCESS) {
+    if (vkAllocateDescriptorSets(context.device(), &allocation, &descriptor_set_) !=
+        VK_SUCCESS) {
         error = "failed to allocate the offline descriptor set";
         return VulkanOfflineStatus::DeviceError;
     }
@@ -97,8 +106,8 @@ VulkanOfflineStatus VulkanOfflinePipeline::update(
 
     const mortis::MortisBuffer* buffers[8] = {
         &scene.instanceRecords(), &scene.meshRecords(), &scene.positions(),
-        &scene.indices(), &scene.lights(), &scene.normals(),
-        &scene.materials(), &scene.sky()};
+        &scene.indices(),         &scene.lights(),      &scene.normals(),
+        &scene.materials(),       &scene.sky()};
     VkDescriptorBufferInfo buffer_infos[8]{};
     for (uint32_t index = 0; index < 8; ++index) {
         buffer_infos[index].buffer = buffers[index]->buffer;
@@ -145,24 +154,26 @@ VulkanOfflineStatus VulkanOfflinePipeline::update(
     writes[14].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
     writes[14].pImageInfo = &history_image;
     vkUpdateDescriptorSets(context.device(), 15, writes, 0, nullptr);
+    bound_generation_ = scene.uploadGeneration();
+    bound_target_ = target.view();
+    bound_history_ = history.view();
+    bound_aov_[0] = aov.buffer(0);
+    bound_aov_[1] = aov.buffer(1);
+    bound_aov_[2] = aov.buffer(2);
     return VulkanOfflineStatus::Ok;
 }
 
 void VulkanOfflinePipeline::trace(
     VkCommandBuffer command, VkExtent2D extent,
-    const VulkanOfflinePushConstants& camera) const noexcept
-{
-    vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR,
-                      pipeline_);
+    const VulkanOfflinePushConstants& camera) const noexcept {
+    vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, pipeline_);
     vkCmdBindDescriptorSets(command, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR,
-                            pipeline_layout_, 0, 1, &descriptor_set_, 0,
-                            nullptr);
-    vkCmdPushConstants(command, pipeline_layout_,
-                       VK_SHADER_STAGE_RAYGEN_BIT_KHR, 0,
+                            pipeline_layout_, 0, 1, &descriptor_set_, 0, nullptr);
+    vkCmdPushConstants(command, pipeline_layout_, VK_SHADER_STAGE_RAYGEN_BIT_KHR, 0,
                        static_cast<uint32_t>(sizeof(camera)), &camera);
     VkStridedDeviceAddressRegionKHR callable{};
-    functions_.cmdTraceRays(command, &raygen_, &miss_, &hit_, &callable,
-                            extent.width, extent.height, 1);
+    functions_.cmdTraceRays(command, &raygen_, &miss_, &hit_, &callable, extent.width,
+                            extent.height, 1);
 }
 
 } // namespace tenon::render
