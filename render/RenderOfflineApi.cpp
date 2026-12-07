@@ -3,8 +3,11 @@
 #include <cstdio>
 #include <new>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
+
+#include "core/JobSystem.h"
 
 #include "core/ErrorState.h"
 #include "render/RenderFrameData.h"
@@ -54,6 +57,8 @@ TenonResult mapVulkanStatus(tenon::render::VulkanOfflineStatus status) noexcept
 }
 
 } // namespace
+
+TenonRenderOffline::~TenonRenderOffline() = default;
 
 extern "C" TenonRenderOffline* tenon_render_offline_create(
     const TenonRenderOfflineDesc* desc)
@@ -192,7 +197,22 @@ extern "C" TenonResult tenon_render_offline_render(
         }
         std::vector<float> pixels;
         tenon::render::FrameAovs aovs;
-        if (!tenon::render::renderCpu(frame, offline->workers, pixels, aovs,
+        if (offline->jobs == nullptr) {
+            uint32_t workers = offline->workers;
+            if (workers == 0) {
+                workers = std::thread::hardware_concurrency();
+            }
+            if (workers == 0) {
+                workers = 1;
+            }
+            offline->jobs = std::make_unique<tenon::JobSystem>(workers);
+            if (!offline->jobs->start(error)) {
+                offline->jobs.reset();
+                setError(error.c_str());
+                return TENON_ERROR_INTERNAL;
+            }
+        }
+        if (!tenon::render::renderCpu(frame, *offline->jobs, pixels, aovs,
                                       error)) {
             setError(error.c_str());
             return TENON_ERROR_INTERNAL;

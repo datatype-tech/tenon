@@ -12,6 +12,10 @@
 #include "tenon/render/RenderPipeline.h"
 #include "tenon/render/RenderTemporal.h"
 
+namespace tenon {
+class JobSystem;
+}
+
 namespace tenon::render {
 
 struct FrameTriangle {
@@ -86,7 +90,7 @@ bool appendGeometry(const GeometryLibraryState& geometry,
 bool prepareFrame(const TenonRenderFrameDesc& desc,
                   const TenonRenderImageDesc& image,
                   FrameData& frame, std::string& error);
-bool renderCpu(const FrameData& frame, uint32_t workers,
+bool renderCpu(const FrameData& frame, tenon::JobSystem& jobs,
                std::vector<float>& pixels, FrameAovs& aovs,
                std::string& error);
 

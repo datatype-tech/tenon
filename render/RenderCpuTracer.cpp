@@ -1,10 +1,11 @@
 #include "render/RenderFrameData.h"
 
-#include <algorithm>
 #include <cmath>
 #include <exception>
 #include <limits>
 #include <vector>
+
+#include "core/JobSystem.h"
 
 #include "core/JobSystem.h"
 #include "render/RenderCameraLens.h"
@@ -154,7 +155,7 @@ void renderRows(const FrameData& frame, const CpuTriangleBvh& bvh,
 
 } // namespace
 
-bool renderCpu(const FrameData& frame, uint32_t workers,
+bool renderCpu(const FrameData& frame, tenon::JobSystem& jobs,
                std::vector<float>& pixels, FrameAovs& aovs,
                std::string& error)
 {
@@ -171,16 +172,6 @@ bool renderCpu(const FrameData& frame, uint32_t workers,
                                    frame.extent.height * 4u;
         pixels.assign(float_count, 0.0f);
         allocateAovs(frame, aovs);
-        if (workers == 0) {
-            workers = std::thread::hardware_concurrency();
-        }
-        workers = std::max(1u, std::min(workers, frame.extent.height));
-        tenon::JobSystem jobs(workers);
-        std::string job_error;
-        if (!jobs.start(job_error)) {
-            error = job_error;
-            return false;
-        }
         jobs.parallelFor(frame.extent.height, 1, [&](uint32_t begin,
                                                      uint32_t end) {
             for (uint32_t row = begin; row < end; ++row) {
@@ -188,7 +179,6 @@ bool renderCpu(const FrameData& frame, uint32_t workers,
                            aovs);
             }
         });
-        jobs.stop();
         return true;
     } catch (const std::exception& exception) {
         error = exception.what();

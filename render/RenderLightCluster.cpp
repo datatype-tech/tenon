@@ -26,6 +26,25 @@ void include(Bounds& bounds, Vec3 point)
     bounds.maximum.z = std::max(bounds.maximum.z, point.z);
 }
 
+/* A single light is chosen either way: an empty cluster falls back to the
+ * full list, and `% 1` does not change the RNG stream. Directional and
+ * unbounded lights are inserted into every cluster in index order, which is
+ * that same list. */
+bool clusterIsRedundant(const std::vector<FrameLight>& lights)
+{
+    if (lights.size() <= 1) {
+        return true;
+    }
+    for (const FrameLight& light : lights) {
+        const bool global = light.type == TENON_RENDER_LIGHT_DIRECTIONAL ||
+                            light.range <= 0.0f;
+        if (!global) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool sphereIntersects(const Bounds& bounds, Vec3 center, float radius)
 {
     const float x = std::clamp(center.x, bounds.minimum.x, bounds.maximum.x);
@@ -37,15 +56,9 @@ bool sphereIntersects(const Bounds& bounds, Vec3 center, float radius)
     return dx * dx + dy * dy + dz * dz <= radius * radius;
 }
 
-Bounds clusterBounds(uint32_t x, uint32_t y, uint32_t z,
-                     const ClusterGrid& grid)
+void sliceDistances(const ClusterGrid& grid, uint32_t z, float& distance0,
+                    float& distance1)
 {
-    const float ndc_x0 = 2.0f * static_cast<float>(x) / grid.x - 1.0f;
-    const float ndc_x1 = 2.0f * static_cast<float>(x + 1) / grid.x - 1.0f;
-    const float ndc_y0 = 2.0f * static_cast<float>(y) / grid.y - 1.0f;
-    const float ndc_y1 = 2.0f * static_cast<float>(y + 1) / grid.y - 1.0f;
-    float distance0 = 0.0f;
-    float distance1 = 0.0f;
     if (grid.orthographic) {
         distance0 = grid.near_distance +
                     (grid.far_distance - grid.near_distance) *
@@ -53,13 +66,22 @@ Bounds clusterBounds(uint32_t x, uint32_t y, uint32_t z,
         distance1 = grid.near_distance +
                     (grid.far_distance - grid.near_distance) *
                         static_cast<float>(z + 1) / grid.z;
-    } else {
-        const float ratio = grid.far_distance / grid.near_distance;
-        distance0 = grid.near_distance *
-                    std::pow(ratio, static_cast<float>(z) / grid.z);
-        distance1 = grid.near_distance *
-                    std::pow(ratio, static_cast<float>(z + 1) / grid.z);
+        return;
     }
+    const float ratio = grid.far_distance / grid.near_distance;
+    distance0 =
+        grid.near_distance * std::pow(ratio, static_cast<float>(z) / grid.z);
+    distance1 = grid.near_distance *
+                std::pow(ratio, static_cast<float>(z + 1) / grid.z);
+}
+
+Bounds clusterBounds(uint32_t x, uint32_t y, const ClusterGrid& grid,
+                     float distance0, float distance1)
+{
+    const float ndc_x0 = 2.0f * static_cast<float>(x) / grid.x - 1.0f;
+    const float ndc_x1 = 2.0f * static_cast<float>(x + 1) / grid.x - 1.0f;
+    const float ndc_y0 = 2.0f * static_cast<float>(y) / grid.y - 1.0f;
+    const float ndc_y1 = 2.0f * static_cast<float>(y + 1) / grid.y - 1.0f;
     Bounds bounds;
     for (uint32_t slice = 0; slice < 2; ++slice) {
         const float distance = slice == 0 ? distance0 : distance1;
@@ -111,6 +133,10 @@ bool buildClusterGrid(TenonRenderExtent extent, const Mat4& view,
         error = "light cluster grid is too large";
         return false;
     }
+    if (clusterIsRedundant(lights)) {
+        grid = {};
+        return true;
+    }
     grid = {};
     grid.x = grid_x;
     grid.y = grid_y;
@@ -125,10 +151,14 @@ bool buildClusterGrid(TenonRenderExtent extent, const Mat4& view,
     std::vector<uint32_t> counts(static_cast<size_t>(cluster_count), 0);
     grid.offsets.resize(static_cast<size_t>(cluster_count) + 1u, 0);
     for (uint32_t z = 0; z < grid.z; ++z) {
+        float distance0 = 0.0f;
+        float distance1 = 0.0f;
+        sliceDistances(grid, z, distance0, distance1);
         for (uint32_t y = 0; y < grid.y; ++y) {
             for (uint32_t x = 0; x < grid.x; ++x) {
                 const uint32_t cluster = (z * grid.y + y) * grid.x + x;
-                const Bounds bounds = clusterBounds(x, y, z, grid);
+                const Bounds bounds =
+                    clusterBounds(x, y, grid, distance0, distance1);
                 for (const FrameLight& light : lights) {
                     if (light.type == TENON_RENDER_LIGHT_DIRECTIONAL) {
                         ++counts[cluster];
@@ -152,10 +182,14 @@ bool buildClusterGrid(TenonRenderExtent extent, const Mat4& view,
     grid.indices.resize(grid.offsets.back());
     std::fill(counts.begin(), counts.end(), 0);
     for (uint32_t z = 0; z < grid.z; ++z) {
+        float distance0 = 0.0f;
+        float distance1 = 0.0f;
+        sliceDistances(grid, z, distance0, distance1);
         for (uint32_t y = 0; y < grid.y; ++y) {
             for (uint32_t x = 0; x < grid.x; ++x) {
                 const uint32_t cluster = (z * grid.y + y) * grid.x + x;
-                const Bounds bounds = clusterBounds(x, y, z, grid);
+                const Bounds bounds =
+                    clusterBounds(x, y, grid, distance0, distance1);
                 for (uint32_t light_index = 0;
                      light_index < static_cast<uint32_t>(lights.size());
                      ++light_index) {

@@ -116,6 +116,12 @@ function(tenon_configure_engine)
         target_compile_options(tenon_engine PRIVATE /W4)
     else()
         target_compile_options(tenon_engine PRIVATE -Wall -Wextra -Wpedantic)
+        # sqrt keeps its IEEE result and no longer calls libm to set errno.
+        set_source_files_properties(
+            render/RenderCpuTracer.cpp
+            render/RenderPathTracer.cpp
+            render/RenderLighting.cpp
+            PROPERTIES COMPILE_OPTIONS -fno-math-errno)
     endif()
     set_target_properties(tenon_engine PROPERTIES
         OUTPUT_NAME tenon_engine

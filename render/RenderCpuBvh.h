@@ -39,6 +39,13 @@ public:
             return false;
         }
         order_.resize(triangles_.size());
+        edges_.resize(triangles_.size());
+        for (size_t index = 0; index < triangles_.size(); ++index) {
+            edges_[index].edge1 =
+                subtract(triangles_[index].b, triangles_[index].a);
+            edges_[index].edge2 =
+                subtract(triangles_[index].c, triangles_[index].a);
+        }
         std::iota(order_.begin(), order_.end(), 0u);
         if (!order_.empty()) {
             nodes_.reserve(order_.size() * 2u);
@@ -68,8 +75,8 @@ public:
                     float distance = 0.0f;
                     float u = 0.0f;
                     float v = 0.0f;
-                    if (hitTriangle(triangles_[index], ray, closest, distance,
-                                    u, v)) {
+                    if (hitTriangle(triangles_[index], edges_[index], ray,
+                                    closest, distance, u, v)) {
                         closest = distance;
                         hit = {index, distance, u, v};
                         found = true;
@@ -102,6 +109,11 @@ private:
         uint32_t count = 0;
         uint32_t left = 0;
         uint32_t right = 0;
+    };
+
+    struct Edges {
+        Vec3 edge1;
+        Vec3 edge2;
     };
 
     static void include(Bounds& bounds, Vec3 point)
@@ -196,12 +208,12 @@ private:
         return true;
     }
 
-    static bool hitTriangle(const FrameTriangle& triangle, const CpuRay& ray,
-                            float maximum, float& distance, float& u,
-                            float& v)
+    static bool hitTriangle(const FrameTriangle& triangle, const Edges& edges,
+                            const CpuRay& ray, float maximum, float& distance,
+                            float& u, float& v)
     {
-        const Vec3 edge1 = subtract(triangle.b, triangle.a);
-        const Vec3 edge2 = subtract(triangle.c, triangle.a);
+        const Vec3 edge1 = edges.edge1;
+        const Vec3 edge2 = edges.edge2;
         const Vec3 p = cross(ray.direction, edge2);
         const float determinant = dot(edge1, p);
         if (std::abs(determinant) < 1.0e-8f) {
@@ -230,6 +242,7 @@ private:
 
     const std::vector<FrameTriangle>& triangles_;
     std::vector<uint32_t> order_;
+    std::vector<Edges> edges_;
     std::vector<Node> nodes_;
 };
 
