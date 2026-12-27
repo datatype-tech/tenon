@@ -103,13 +103,36 @@ const taps=array<vec2f,8>(
     vec2f(0.25,0.375),vec2f(0.75,0.625),vec2f(0.625,0.25),vec2f(0.375,0.75)
 );
 
+// Same permutations as sampling.h. A work item owns its entire tile, so
+// neither the first fill nor subsequent history reads can race a neighbor.
+fn tileSlot(size:vec2u,cycle:u32) -> u32 {
+    let four=array<u32,16>(5,15,3,12,0,10,6,9,2,8,7,13,1,11,4,14);
+    let three=array<u32,9>(4,0,8,2,6,3,5,1,7);
+    if (size.x==size.y) {
+        if (size.x==4u) { return four[cycle%16u]; }
+        if (size.x==3u) { return three[cycle%9u]; }
+        if (size.x==2u) { return (cycle*3u)%4u; }
+        return 0u;
+    }
+    let n=size.x*size.y;
+    let mid=(size-1u)/2u;
+    return (mid.y*size.x+mid.x+n-cycle%n)%n;
+}
+
 @compute @workgroup_size(8,8)
 fn raygen(@builtin(global_invocation_id) id:vec3u) {
     let dims=screen();
-    if (any(id.xy>=dims)) { return; }
-    let n=id.x+dims.x*id.y;
-    let pos=vec2f(id.xy);
-    let frame=u32(f[9].z);
+    let grid=vec2u(f[10].zw);
+    if (any(id.xy>=grid)) { return; }
+    let passIndex=u32(f[9].z);
+    let first=(id.xy*dims)/grid;
+    let end=((id.xy+1u)*dims)/grid;
+    let tile=end-first;
+    let slot=tileSlot(tile,passIndex);
+    let xy=first+vec2u(slot%tile.x,slot/tile.x);
+    let n=xy.x+dims.x*xy.y;
+    let pos=vec2f(xy);
+    let frame=passIndex/(tile.x*tile.y);
     let mode=u32(f[11].x);
     let count=select(select(1u,2u,mode==3u),4u,mode==4u);
     var c=vec4f(0);
@@ -127,5 +150,9 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
             c=vec4f(mix(old.xyz,c.xyz,max(0.125,1./f32(frame+1u))),c.w);
         }
     }
-    film[n]=c;
+    if (passIndex==0u && any(tile>vec2u(1))) {
+        for (var y=first.y;y<end.y;y++) {
+            for (var x=first.x;x<end.x;x++) { film[x+dims.x*y]=c; }
+        }
+    } else { film[n]=c; }
 }

@@ -1,0 +1,125 @@
+export async function pipeline(device,world,code,software,canvas,monitor) {
+    const stage = GPUShaderStage.COMPUTE;
+    const entries = Array.from({length:8},(_,binding)=>({binding,visibility:stage,
+        buffer:{type:binding<6?'read-only-storage':'storage'}}));
+    const group = device.createBindGroupLayout({entries});
+    const layout = device.createPipelineLayout({bindGroupLayouts:[group]});
+    const module = device.createShaderModule({label:'Tenon BVH',code});
+    const errors = (await module.getCompilationInfo()).messages.filter(m=>m.type==='error');
+    if (errors.length) throw new Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'));
+    const programs = await Promise.all(['raygen','resolve'].map(entryPoint=>
+        device.createComputePipelineAsync({layout,compute:{module,entryPoint}})));
+    // Software adapters can compute without an accelerated compositor.
+    // Only those adapters need a staging copy for presentation.
+    const present = presentation(device,world,software);
+    const buffers = [], timers = [];
+    let bind, previous = -1, prevAtlas = -1, prevSize = -1;
+    const {maxBufferSize,maxStorageBufferBindingSize,maxTextureDimension2D} = device.limits;
+    const limit = Math.min(maxBufferSize,maxStorageBufferBindingSize);
+    return (memory,ptr) => {
+        const from = new Uint32Array(memory,ptr,6);
+        const bytes = new Uint32Array(memory,ptr+24,8);
+        const [w,h,pitch,revision,atlas] = new Uint32Array(memory,ptr+56,5);
+        if (w>maxTextureDimension2D || h>maxTextureDimension2D || bytes.some(n=>n>limit))
+            throw new Error('Scene exceeds WebGPU limits');
+        if (world.width!==w || world.height!==h) { world.width=w; world.height=h; }
+        for (let i=0;i<8;i++) {
+            const n = bytes[i];
+            const grow = !buffers[i] || buffers[i].size<n;
+            if (grow) {
+                buffers[i]?.destroy();
+                const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST |
+                              (i===7 ? GPUBufferUsage.COPY_SRC : 0);
+                const size = Math.min(limit,Math.max(64,Math.ceil(n/4096)*4096));
+                buffers[i] = device.createBuffer({size,usage});
+                bind=null;
+            }
+            if (i>=6 || !n) continue;
+            if (!grow && i>0 && i<5 && previous===revision) continue;
+            if (!grow && i===5 && atlas===prevAtlas && prevSize===n) continue;
+            device.queue.writeBuffer(buffers[i],0,memory,from[i],n);
+        }
+        previous = revision;
+        prevAtlas = atlas;
+        prevSize = bytes[5];
+        bind ??= device.createBindGroup({layout:group,entries:buffers.map((buffer,binding)=>
+            ({binding,resource:{buffer}}))});
+        const encoder = device.createCommandEncoder();
+        const [columns,rows] = new Float32Array(memory,from[0]+42*4,2);
+        const [cached,passes] = new Float32Array(memory,from[0]+54*4,2);
+        const phase = new Float32Array(memory,from[0]+38*4,1)[0];
+        Object.assign(canvas.dataset,{film:w,rows:h,passes,coverage:Math.min(passes,phase+1),cached});
+        const timing = monitor?.measuring() && device.features?.has('timestamp-query')
+            ? (timers.pop() || makeTimer(device)) : null;
+        for (const [i,program] of programs.entries()) {
+            if (i===0 && cached) continue;
+            const pass = encoder.beginComputePass(timing?.writes(i));
+            pass.setPipeline(program);
+            pass.setBindGroup(0,bind);
+            pass.dispatchWorkgroups(Math.ceil((i?w:columns)/8),Math.ceil((i?h:rows)/8));
+            pass.end();
+        }
+        if (!timing) return present(encoder,buffers[7],pitch,w,h);
+        const serial = (+canvas.dataset.submitted || 0) + 1;
+        timing.copy(encoder, cached);
+        const done = present(encoder,buffers[7],pitch,w,h);
+        const read = timing.measure(serial, cached, monitor).then(()=>timers.push(timing));
+        return Promise.all([done,read]);
+    };
+}
+
+function presentation(device,world,software) {
+    const context = world.getContext(software ? '2d' : 'webgpu');
+    if (!context) throw new Error('WebGPU canvas unavailable');
+    if (!software) {
+        context.configure({device,format:'rgba8unorm',alphaMode:'opaque',
+            usage:GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT});
+        return (encoder,buffer,pitch,w,h) => {
+            encoder.copyBufferToTexture({buffer,bytesPerRow:pitch*4},
+                {texture:context.getCurrentTexture()},[w,h]);
+            device.queue.submit([encoder.finish()]);
+            return device.queue.onSubmittedWorkDone();
+        };
+    }
+    const pool = [];
+    return async (encoder,buffer,pitch,w,h) => {
+        const size = pitch*h*4;
+        let read = pool.pop();
+        if (read && read.size<size) { read.destroy(); read = null; }
+        read ??= device.createBuffer({size,usage:GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST});
+        encoder.copyBufferToBuffer(buffer,0,read,0,size);
+        device.queue.submit([encoder.finish()]);
+        await read.mapAsync(GPUMapMode.READ);
+        const data = new Uint8ClampedArray(read.getMappedRange(),0,size);
+        context.putImageData(new ImageData(data,pitch,h),0,0,0,0,w,h);
+        read.unmap();
+        pool.push(read);
+    };
+}
+
+// The optional timestamp feature writes nanoseconds on the device timeline.
+// Reuse a slot only after readback. No call synchronously waits for the GPU.
+function makeTimer(device) {
+    const querySet = device.createQuerySet({type:'timestamp',count:4});
+    const resolve = device.createBuffer({size:32,usage:GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC});
+    const read = device.createBuffer({size:32,usage:GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ});
+    return {
+        writes(i) {
+            return {timestampWrites:{querySet,beginningOfPassWriteIndex:i*2,endOfPassWriteIndex:i*2+1}};
+        },
+        copy(encoder,cached) {
+            const n = cached ? 2 : 4;
+            encoder.resolveQuerySet(querySet,4-n,n,resolve,0);
+            encoder.copyBufferToBuffer(resolve,0,read,0,n*8);
+        },
+        async measure(serial,cached,monitor) {
+            await read.mapAsync(GPUMapMode.READ);
+            try {
+                const values = new BigUint64Array(read.getMappedRange());
+                const elapsed = i => Number(values[i+1] - values[i])/1e6;
+                const trace = cached ? 0 : elapsed(0), post = elapsed(cached ? 0 : 2);
+                if (trace>=0 && post>=0) monitor.timing(serial,trace,post);
+            } finally { read.unmap(); }
+        }
+    };
+}

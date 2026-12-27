@@ -2,7 +2,9 @@
 // integration tests separately compile WGSL and inspect rendered pixels.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const source = readFileSync(new URL('../../portable/web/gpu.js',import.meta.url));
+const kernel = readFileSync(new URL('../../portable/web/compute.js',import.meta.url)).toString('base64');
+const source = Buffer.from(readFileSync(new URL('../../portable/web/gpu.js',import.meta.url),'utf8')
+    .replace('./compute.js','data:text/javascript;base64,'+kernel));
 const {graphics} = await import('data:text/javascript;base64,'+source.toString('base64'));
 const memory = {buffer:new ArrayBuffer(1<<20)};
 const writes = [], stages = [], copies = [], destroyed = [];
@@ -20,7 +22,9 @@ const device = {
         beginComputePass:()=>({
             setPipeline(program){stages.push(program);},
             setBindGroup(i,b){assert.equal(i,0);assert.equal(b,bound);},
-            dispatchWorkgroups(x,y){assert.equal(x,21);assert.equal(y,12);},
+            dispatchWorkgroups(x,y){
+                assert.deepEqual([x,y], stages.at(-1)==='raygen'?[12,7]:[21,12]);
+            },
             end(){}
         }),
         copyBufferToTexture({buffer,bytesPerRow},dest,size){
@@ -58,10 +62,14 @@ assert.equal(player.api.graphics(),1);
 const ptr=64;
 const packet = new Uint32Array(memory.buffer,ptr,19);
 packet.set([ptr+76,4096,8192,12288,16384,20000,3072,144,12,32,4,4092,161*90*16,192*90*4,161,90,192,2,4]);
-async function frame(expected) {
+new Float32Array(memory.buffer,ptr+76+42*4,2).set([96,54]);
+const progress = new Float32Array(memory.buffer,ptr+76+54*4,2);
+async function frame(expected,cached=false) {
+    progress.set([+cached,4]);
     assert.equal(player.api.geometry(ptr),1);
     assert.equal(player.busy(true),true);
-    assert.deepEqual(stages.splice(0),['raygen','resolve']);
+    assert.deepEqual(stages.splice(0),cached?['resolve']:['raygen','resolve']);
+    assert.equal(+host.dataset.cached,+cached);
     assert.deepEqual(copies.pop(),[768,161,90]);
     assert.deepEqual(writes.splice(0),expected);
     done();
@@ -72,6 +80,7 @@ async function frame(expected) {
 const params=[[ptr+76,3072]], geometry=[[4096,144],[8192,12],[12288,32],[16384,4]];
 await frame([...params,...geometry,[20000,4092]]);
 await frame(params);
+await frame(params,true);
 packet[17]++;
 await frame([...params,...geometry]);
 packet[18]++;
@@ -86,3 +95,24 @@ await fallback.prepare({tenon_shader:()=>0},()=>{});
 assert.equal(fallback.api.geometry(ptr),0);
 assert.equal(host.dataset.renderer,'wasm-rt');
 assert.ok(host.dataset.gpuMessage.includes('limits'));
+
+// Explicit WebGPU must surface asynchronous device failure. Only auto is
+// allowed to continue the same simulation on the Wasm ray tracer.
+for (const mode of ['webgpu','auto']) {
+    let release;
+    device.lost = new Promise(r=>{release=r;});
+    const canvas = {dataset:{}}, failures = [];
+    const gl = graphics(()=>memory,canvas,mode,null,e=>failures.push(e.message));
+    await gl.prepare({tenon_shader:()=>0},()=>{});
+    assert.equal(canvas.dataset.renderer,'webgpu');
+    release({message:'simulated'});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(gl.api.graphics(),0);
+    if (mode==='auto') {
+        assert.deepEqual(failures,[]);
+        assert.equal(canvas.dataset.renderer,'wasm-rt');
+    } else {
+        assert.deepEqual(failures,['Device lost: simulated']);
+        assert.equal(canvas.dataset.renderer,'webgpu');
+    }
+}

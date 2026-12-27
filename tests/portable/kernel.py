@@ -13,7 +13,7 @@ binary = shader.read_bytes()
 assert (folder / "player.spv.sha256").read_text().split() == [
     hashlib.sha256(x).hexdigest() for x in (source.encode(), binary)]
 assert source.count("@compute") == 2 and "@fragment" not in source and "@vertex" not in source
-assert not any(tag in (runtime / "web/gpu.js").read_text()
+assert not any(tag in path.read_text() for path in (runtime / "web").glob("*.js")
                for tag in ("createRenderPipeline", "beginRenderPass", "webgl", "drawElements"))
 words = struct.unpack("<" + "I" * (len(binary)//4), binary)
 assert words[0] == 0x07230203

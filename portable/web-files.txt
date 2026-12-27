@@ -7,6 +7,7 @@ controls.js
 gamepad.js
 host.js
 gpu.js
+compute.js
 video.js
 replays.js
 pad.js

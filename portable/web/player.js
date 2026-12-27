@@ -39,7 +39,7 @@ const mixer = audio(memory);
 const files = storage(memory, () => document.querySelector('#tenon-title').textContent, saved => menu.notice(saved));
 const menu = library(files, english, canvas);
 const {sample, attach} = controls(canvas, mixer.enable);
-const gpu = graphics(memory, canvas, query.get('renderer') || 'auto');
+const gpu = graphics(memory, canvas, query.get('renderer') || 'auto',monitor,fail);
 const display = video(canvas,gpu,query,limit,()=>engine,english);
 const host = {
     ...editor(memory, canvas, english),
@@ -106,6 +106,7 @@ const host = {
             image = new ImageData(pixels, canvas.width, canvas.height);
         }
         ctx.putImageData(image, 0, 0);
+        gpu.report(engine);
         panel.hidden = true;
         studio.ready(true);
         canvas.dataset.frames = ++frames;
@@ -149,6 +150,7 @@ function run() {
     requestAnimationFrame(frame);
 }
 function frame(now) {
+    if (canvas.dataset.state !== 'running') return;
     if (gpu.busy(limit && ticks >= limit)) return requestAnimationFrame(frame);
     if (document.hidden || studio.active() || monitor.skip()) {
         previous = undefined;
@@ -186,6 +188,7 @@ async function start() {
     const ready = gpu.prepare(engine,display.refresh);
     if (limit || (query.get('renderer') || 'auto') !== 'auto') await ready;
     else ready.catch(fail);
+    if (canvas.dataset.state === 'error') return;
     stack = engine.tenon_stack();
     canvas.dataset.state = 'running';
     canvas.focus({preventScroll: true});

@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+
+export async function refinement({load, result, script, gpu}) {
+    async function render(rays, ticks, demo=false) {
+        await load(932,655,'?width=320&height=180&stride=1&debug=1&no-audio=1&aa=off&rays='+
+            rays+'&ticks='+ticks+'&demo='+(demo?1:0),1);
+        const state = await result();
+        assert.equal(state.renderer,gpu?'webgpu':'wasm-rt');
+        assert.equal(+state.ticks,ticks);
+        assert.equal(+state.film,320);
+        assert.equal(+state.rows,180);
+        assert.equal(+state.passes,rays===160?4:1);
+        assert.equal(+state.cached,demo?0:1);
+        const trace = await script(`(async () => {
+            let file;
+            const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
+            URL.createObjectURL = blob => { file = blob; return make(blob); };
+            HTMLAnchorElement.prototype.click = () => {};
+            document.getElementById('trace').click();
+            URL.createObjectURL = make;
+            HTMLAnchorElement.prototype.click = click;
+            return JSON.parse(await file.text()).samples;
+        })()`);
+        assert.equal(trace.length,ticks);
+        const timings = trace.filter(s=>s.gpu);
+        if (timings.length) {
+            assert.ok(gpu && timings.length===ticks);
+            assert.ok(timings.every(s=>s.gpu.trace>=0 && s.gpu.resolve>=0));
+            assert.ok(timings.filter(s=>s.film.cached).every(s=>s.gpu.trace===0));
+        }
+        if (rays===160) {
+            const expected = demo ? [1,2,3,4,1,1,1] : [1,2,3,4,4,4];
+            assert.deepEqual(trace.map(s=>s.film.coverage), expected);
+        }
+        console.log(state.renderer,rays,ticks,trace.map(s=>s.film.coverage),timings.length);
+        const layer = gpu || rays===160 ? '#world' : '#tenon-game';
+        return script('document.querySelector("'+layer+'").toDataURL()');
+    }
+    const native = await render(320,2);
+    assert.ok(native.length>2000);
+    const refined = await render(160,6);
+    assert.ok(native===refined,'Stationary reconstruction must equal native samples');
+    const edited = await render(160,7,true);
+    assert.ok(edited!==native);
+}

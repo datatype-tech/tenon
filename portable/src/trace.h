@@ -5,7 +5,7 @@
 // World-space ray queries for the current simulation step. The frame owner
 // publishes the BVH before starting any workers and only mutates it at join.
 extern PhotoMesh world;
-extern int trace_quality;
+extern int trace_quality, trace_idle;
 extern bool trace_stationary;
 extern uint32_t geometry_revision;
 V3 trace_lighting(PhotoSurface hit, V3 eye, bool bounce);

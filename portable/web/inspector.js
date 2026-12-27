@@ -1,5 +1,5 @@
-// Inspect the actual Wasm host. Trace timestamps include scheduling and GPU
-// submission, not completion of asynchronous GPU work.
+// CPU time includes submission. When available, query the device timeline
+// separately and match each asynchronous result to its own submission.
 export function inspect(canvas, engine, english, visible) {
     const el = id => document.getElementById(id);
     const panel = el('inspector');
@@ -35,8 +35,18 @@ export function inspect(canvas, engine, english, visible) {
         target.setAttribute('y2',y(1000/60));
         el('history').setAttribute('points', samples.map(({ms}, i) =>
             (180 * i / Math.max(1,samples.length-1)).toFixed(1) + ',' + y(ms)).join(' '));
-        el('backend').textContent = [point.renderer, canvas.width + '×' + canvas.height,
-            point.rays + ' px · ' + point.aa.toUpperCase(), (point.bytes/1048576).toFixed(0) + ' MiB'].join(' · ');
+        el('backend').textContent = [point.renderer==='webgpu' ? 'WebGPU' : 'Wasm RT',
+            canvas.width + '×' + canvas.height,(point.bytes/1048576).toFixed(0) + ' MiB'].join(' · ');
+        el('sampling-mode').textContent = (english ? 'Samples ' : '采样 ') + point.rays + ' px · ' +
+            point.aa.toUpperCase() + (point.filter==='off' ? '' : ' · '+point.filter);
+        const film = point.film;
+        el('sampling-progress').textContent = film ? (english ? 'World ' : '场景 ') +
+            film.width+'×'+film.height+' · '+(film.cached ? (english ? 'cached' : '已缓存') :
+            film.coverage+'/'+film.passes) : '';
+        const gpu = recent.filter(s=>s.gpu).at(-1)?.gpu;
+        el('device-time').textContent = gpu && point.renderer==='webgpu' ?
+            (english ? 'Trace ' : '光追 ')+gpu.trace.toFixed(1)+(english ? ' · Post ' : ' · 后期 ')+
+            gpu.resolve.toFixed(1)+' ms' : '';
         el('counters').textContent = 'Frame ' + point.frame + '   Tick ' + point.tick;
         if (point.pages) {
             const p = point.pages;
@@ -64,6 +74,12 @@ export function inspect(canvas, engine, english, visible) {
     document.addEventListener('visibilitychange', () => { last = undefined; });
     return {
         toggle,
+        measuring() { return !panel.hidden; },
+        timing(serial,trace,resolve) {
+            const sample = history.findLast(s=>s.submitted===serial && s.renderer==='webgpu');
+            if (sample) sample.gpu = {trace,resolve};
+            if (frozen || done) render();
+        },
         skip() { return frozen && !next; },
         stepping() { const step = next; next = false; return step; },
         sample(frame, tick, start) {
@@ -75,7 +91,10 @@ export function inspect(canvas, engine, english, visible) {
             const pages = metric(0) ? {count:metric(0), resident:metric(4), bytes:metric(2),
                 budget:metric(3), reads:metric(5), readBytes:metric(6), evicted:metric(7),
                 pending:metric(8), limited:metric(9)} : undefined;
-            history.push({frame, pages, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
+            const d = canvas.dataset;
+            const film = d.film ? {width:+d.film,height:+d.rows,coverage:+d.coverage,
+                passes:+d.passes,cached:!!+d.cached} : undefined;
+            history.push({frame, film, pages, submitted:+d.submitted||0, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
                 bytes:engine().memory.buffer.byteLength,rays:+canvas.dataset.rays,
                 aa:canvas.dataset.aa, filter:canvas.dataset.filter, completed:+canvas.dataset.completed || 0});
             if (history.length > capacity) history.shift();

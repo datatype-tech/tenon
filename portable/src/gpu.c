@@ -2,6 +2,7 @@
 #include "gpu.h"
 #include "particles.h"
 #include "trace.h"
+#include "sampling.h"
 #include <string.h>
 
 static void put(float* p, V3 v, float w) {
@@ -17,12 +18,12 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     _Static_assert(sizeof(Point) == 48 && sizeof(PhotoNode) == 32, "tracing layout");
     static PortPacket packet;
     static int phase, aa;
-    int desired = tenon_port_option(RAY_WIDTH);
-    int w = desired > 0 ? low(desired, screen.width) : screen.width;
-    int h = high(1, (int)roundf(screen.height * (float)w / screen.width));
+    const TraceGrid grid = trace_grid();
+    int w = grid.width, h = grid.height;
     int pitch = (w + 63) & ~63;
     if (!trace_stationary || aa != tenon_port_option(ANTIALIAS) || packet.width != (unsigned)w ||
-        packet.height != (unsigned)h)
+        packet.height != (unsigned)h || packet.data[10][2] != grid.columns ||
+        packet.data[10][3] != grid.rows)
         phase = 0;
     aa = tenon_port_option(ANTIALIAS);
     int materials = view.materials + view.waters;
@@ -49,11 +50,11 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     put(p[162], vec(pano.offset % 2048, pano.offset / 2048, pano.width), pano.height);
     memcpy(p[163], &view.dome.control, sizeof(Vec4));
     memcpy(p[164], view.dome.diffuse, sizeof(view.dome.diffuse));
-    const Texture grid = view.baked.layout;
+    const Texture baked = view.baked.layout;
     memcpy(p[173], &view.baked.origin, sizeof(Vec4));
     memcpy(p[174], &view.baked.inverse, sizeof(Vec4));
-    p[174][3] = grid.offset / 2048;
-    put(p[175], vec(grid.offset % 2048, grid.width, grid.height), grid.flags);
+    p[174][3] = baked.offset / 2048;
+    put(p[175], vec(baked.offset % 2048, baked.width, baked.height), baked.flags);
     put(p[0], view.eye, view.ortho);
     put(p[1], view.forward, view.focal);
     put(p[2], view.right, screen.width);
@@ -64,8 +65,10 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     put(p[7], view.sun, view.overcast);
     put(p[8], vec(view.time, view.wind, view.lights), view.trails);
     put(p[9], vec(world.nodes_used, count, phase), pitch);
-    phase = 1 + phase % 4096;
-    put(p[10], vec(w, h, 0), 0);
+    int limit = grid.passes * (aa == 2 ? 8 : 1);
+    bool cached = phase >= limit && trace_idle >= limit;
+    phase = 1 + phase % 1048576;
+    put(p[10], vec(w, h, grid.columns), grid.rows);
     put(p[11], vec(aa, tenon_port_option(FILTER), tenon_port_option(FILTER_GAIN) * .01f), 0);
 #ifdef __wasm__
     p[11][3] = 1;
@@ -132,7 +135,7 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     // Each final table row packs up to four visible particles.
     _Static_assert(MAX_MATERIALS + 128 + (MAX_VOLUMES + 3) / 4 <= 512, "particle rows");
     _Static_assert(sizeof(Volume) == 12 * sizeof(float), "particle packing");
-    put(p[13], vec(particle_count, materials, 0), 0);
+    put(p[13], vec(particle_count, materials, cached), grid.passes);
     for (int i = 0; i < particle_count; i++) {
         float(*out)[4] = packet.table[materials + i / 4] + 4 * (i % 4);
         memcpy(out, &particles[i].volume, sizeof(Volume));

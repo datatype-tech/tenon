@@ -2,6 +2,7 @@
 #include "workers.h"
 #include "particles.h"
 #include "reconstruct.h"
+#include "sampling.h"
 
 // The HUD keeps the requested output dimensions. The world can sample a
 // smaller grid while moving. At rest each pass replaces another subpixel
@@ -9,9 +10,15 @@
 static Surface work;
 static uint32_t* cache;
 static float* distance;
-static int pass, step, phase, mode, last_width, last_height;
+static int pass, mode;
+static TraceGrid grid;
+#ifdef __wasm__
+static int status;
+__attribute__((export_name("tenon_refinement"))) int tenon_refinement(void) {
+    return status;
+}
+#endif
 static size_t capacity;
-static const int order[16] = {5, 15, 3, 12, 0, 10, 6, 9, 2, 8, 7, 13, 1, 11, 4, 14};
 
 void trace_release(void) {
     free(work.pixels);
@@ -26,15 +33,17 @@ void trace_release(void) {
     filter_release();
 }
 
-static bool ensure(int w, int h) {
+static bool ensure(int w, int h, bool stage) {
     size_t n = (size_t)w * h;
-    if (n > capacity) {
+    if (n > capacity || (stage && !work.pixels)) {
         trace_release();
-        work.pixels = malloc(n * sizeof(uint32_t));
-        work.depth = malloc(n * sizeof(float));
+        if (stage) {
+            work.pixels = malloc(n * sizeof(uint32_t));
+            work.depth = malloc(n * sizeof(float));
+        }
         cache = malloc(n * sizeof(uint32_t));
         distance = malloc(n * sizeof(float));
-        if (!work.pixels || !work.depth || !cache || !distance) {
+        if ((stage && (!work.pixels || !work.depth)) || !cache || !distance) {
             trace_release();
             return false;
         }
@@ -49,13 +58,13 @@ static bool ensure(int w, int h) {
 
 // Jitter the primary rays before visibility, so silhouettes, highlights
 // and masked foliage all participate in the chosen AA mode.
-static V3 integrate(int x, int y, float* depth) {
+static V3 integrate(int x, int y, int frame, float* depth) {
     static const float taps[8][2] = {{.375f, .125f}, {.625f, .875f}, {.125f, .625f}, {.875f, .375f},
                                      {.25f, .375f},  {.75f, .625f},  {.625f, .25f},  {.375f, .75f}};
     if (mode < 2)
         return trace_pixel(x + .5f, y + .5f, depth);
     if (mode == 2) {
-        int frame = pass / (step * step), tap = frame % 8;
+        int tap = frame % 8;
         V3 c = trace_pixel(x + taps[tap][0], y + taps[tap][1], depth);
         int k = y * screen.width + x;
         if (frame && fabsf(distance[k] - *depth) < .02f * fmaxf(*depth, .001f))
@@ -77,22 +86,21 @@ static V3 integrate(int x, int y, float* depth) {
 static void scan(void* unused, int line) {
     (void)unused;
     int w = screen.width, h = screen.height;
-    int row = line * step;
-    for (int col = 0; col < w; col += step) {
-        int x = low(w - 1, col + phase % step), y = low(h - 1, row + phase / step);
+    int row = line * h / grid.rows, bottom = (line + 1) * h / grid.rows;
+    for (int i = 0; i < grid.columns; i++) {
+        int col = i * w / grid.columns, right = (i + 1) * w / grid.columns;
+        int dx = right - col, dy = bottom - row;
+        int phase = trace_slot(dx, dy, pass);
+        int x = col + phase % dx, y = row + phase / dx;
         float depth;
-        V3 sample = integrate(x, y, &depth);
+        V3 sample = integrate(x, y, pass / (dx * dy), &depth);
         uint32_t pixel = color(add(sample, vec(.5f, .5f, .5f)));
-        if (step == 1) {
+        if (!cache) {
             screen.pixels[y * w + x] = pixel;
             screen.depth[y * w + x] = depth;
-            if (mode == 2) {
-                cache[y * w + x] = pixel;
-                distance[y * w + x] = depth;
-            }
-        } else if (!pass) {
-            for (int b = row; b < low(row + step, h); b++)
-                for (int a = col; a < low(col + step, w); a++) {
+        } else if (!pass && dx * dy > 1) {
+            for (int b = row; b < bottom; b++)
+                for (int a = col; a < right; a++) {
                     cache[b * w + a] = pixel;
                     distance[b * w + a] = depth;
                 }
@@ -106,15 +114,20 @@ static void scan(void* unused, int line) {
 static bool render(void) {
     if (!trace_stationary)
         pass = 0;
-    phase = step == 4 ? order[pass % 16] : step == 2 ? (pass * 3) % 4 : 0;
     port_workers();
-    port_parallel((screen.height + step - 1) / step, scan, NULL);
-    if (step > 1) {
+    int limit = grid.passes * (mode == 2 ? 8 : 1);
+    bool reuse = cache && pass >= limit && trace_idle >= limit;
+#ifdef __wasm__
+    status = grid.passes | (low(grid.passes, pass + 1) << 8) | (reuse << 16);
+#endif
+    if (!reuse)
+        port_parallel(grid.rows, scan, NULL);
+    if (cache) {
         size_t n = (size_t)screen.width * screen.height;
         memcpy(screen.pixels, cache, n * sizeof(uint32_t));
         memcpy(screen.depth, distance, n * sizeof(float));
     }
-    pass = 1 + pass % 4096;
+    pass = 1 + pass % 1048576;
     port_particles_draw();
     port_draw_beams();
     if (view.aperture > 0 && trace_quality == 2 && !port_defocus())
@@ -123,25 +136,25 @@ static bool render(void) {
 }
 
 bool port_trace_cpu(void) {
-    const int width = tenon_port_option(RAY_WIDTH);
+    TraceGrid next = trace_grid();
     int aa = tenon_port_option(ANTIALIAS);
-    if (mode != aa || last_width != width || last_height != screen.height)
+    if (mode != aa || grid.columns != next.columns || grid.rows != next.rows ||
+        grid.width != next.width || grid.height != next.height)
         pass = 0;
     mode = aa;
-    last_width = width;
-    last_height = screen.height;
-    step = 1;
-    if (!width || width >= screen.width)
-        return (mode != 2 || ensure(screen.width, screen.height)) && render();
-    if (width * 2 <= screen.width)
-        step = width * 4 <= screen.width ? 4 : 2;
-    int w = step * width, h = high(1, (int)roundf(screen.height * (float)w / screen.width));
-    if (!ensure(w, h))
+    grid = next;
+    bool stage = grid.width != screen.width;
+#ifdef __wasm__
+    stage = grid.passes > 1;
+#endif
+    if (!ensure(grid.width, grid.height, stage) && (grid.passes > 1 || mode == 2))
         return false;
+    if (!stage)
+        return render();
     Surface output = screen;
     float focal = view.focal;
     screen = work;
-    view.focal *= (float)w / output.width;
+    view.focal *= (float)grid.width / output.width;
     bool ok = render();
     view.focal = focal;
     screen = output;

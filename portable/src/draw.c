@@ -29,9 +29,6 @@ void port_release(void) {
     free(screen.depth);
     screen = (Surface){0};
 }
-int32_t tenon_rt_reset_history(int64_t id) {
-    return id == 1;
-}
 int32_t tenon_port_camera(double ex, double ey, double ez, double tx, double ty, double tz,
                           double ux, double uy, double uz, double fov, double ortho) {
     if (!screen.pixels || !(fov > 0 && fov < 179 && ortho >= 0))

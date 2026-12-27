@@ -1,4 +1,5 @@
 tenon_test(package.archives "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/archives.py")
+tenon_test(preview.gallery "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/preview/check.py")
 tenon_test(package.resources "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/resources.py")
 tenon_test(package.web_assets "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/web_assets.py")
 tenon_test(package.compute "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/kernel.py")
@@ -12,7 +13,7 @@ if(TENON_PORTABLE_TESTS)
         tenon_test(portable.gamepad "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/gamepad.mjs")
         tenon_test(portable.compute "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/compute.mjs")
     endif()
-    foreach(scene paged theme meridian panorama terrain particles surface transparency showcase defocus beams)
+    foreach(scene refine paged theme meridian panorama terrain particles surface transparency showcase defocus beams)
         tenon_test(portable.${scene} "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/${scene}.py" "${app}")
         set_tests_properties(portable.${scene} PROPERTIES TIMEOUT 480 LABELS "portable"

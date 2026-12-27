@@ -2,18 +2,62 @@
 #include "workers.h"
 #include "reconstruct.h"
 #include "gpu.h"
+#include "particles.h"
 
 PhotoMesh world;
 int trace_quality;
 bool trace_stationary;
+int trace_idle;
 uint32_t geometry_revision;
 static Point* vertices;
 static Face* indices;
 static int previous, last_count, refits;
-static V3 eye, right, up;
-static float focal;
-static bool ortho;
-static int atlas;
+static PortView prior;
+static Mapping applied[MAX_MATERIALS][MAP_COUNT];
+static Texture textures[MAX_MATERIALS][MAP_COUNT];
+static bool invalidated = true;
+static bool hardware;
+
+int32_t tenon_rt_reset_history(int64_t id) {
+    if (id != 1)
+        return 0;
+    invalidated = true;
+    return 1;
+}
+
+// Small continuous changes in an emissive lamp can keep sampling. An edit
+// to its base colour, a light jump or an abrupt flash invalidates all tiles.
+// Even a gentle pulse must keep tracing new rays until the scene is still.
+static bool compatible(bool geometry) {
+    bool valid = geometry && !invalidated && hardware == screen.hardware &&
+                 trace_quality == tenon_port_option(EFFECTS);
+    hardware = screen.hardware;
+    invalidated = particle_count > 0;
+    valid = valid && !invalidated;
+    bool moving = (view.mode && view.mode != 8 && view.wind != 0) || view.waters;
+    if (!moving)
+        prior.time = view.time;
+    bool identical = !memcmp(&prior, &view, sizeof(view));
+    for (int i = 0; i < view.materials; i++) {
+        const Paint* m = view.paint + i;
+        V3 a = prior.paint[i].emission, b = m->emission;
+        V3 d = sub(a, b);
+        if (dot(d, d) < .012f * (dot(a, a) + dot(b, b) + .01f))
+            prior.paint[i].emission = b;
+        if (m->mapping && memcmp(applied[i], m->mapping, sizeof(applied[i]))) {
+            memcpy(applied[i], m->mapping, sizeof(applied[i]));
+            valid = false;
+        }
+        if (m->texture && memcmp(textures[i], m->texture, sizeof(textures[i]))) {
+            memcpy(textures[i], m->texture, sizeof(textures[i]));
+            valid = false;
+        }
+    }
+    valid = valid && !memcmp(&prior, &view, sizeof(view));
+    memcpy(&prior, &view, sizeof(view));
+    trace_idle = valid && identical ? low(1024, trace_idle + 1) : 0;
+    return valid;
+}
 
 void port_forget_world(void) {
     port_workers_close();
@@ -26,7 +70,7 @@ void port_forget_world(void) {
     indices = NULL;
     world = (PhotoMesh){0};
     previous = last_count = refits = 0;
-    focal = 0;
+    invalidated = true;
 }
 
 // Never use a hash as proof of equality. This also catches changed UVs,
@@ -35,8 +79,8 @@ static bool unchanged(const Point* p, int used, const Face* f, int count) {
     if (!count)
         return !last_count;
     size_t v = used * sizeof(Point), t = count * sizeof(Face);
-    if (previous == used && last_count == count && vertices && indices &&
-        !memcmp(p, vertices, v) && !memcmp(f, indices, t))
+    if (previous == used && last_count == count && vertices && indices && !memcmp(p, vertices, v) &&
+        !memcmp(f, indices, t))
         return true;
     if (previous != used || last_count != count || !vertices || !indices) {
         free(vertices);
@@ -57,15 +101,7 @@ static bool update(const Point* p, int used, const Face* f, int count) {
     bool same = unchanged(p, used, f, count) && world.count == count;
     if (!count)
         last_count = 0;
-    trace_stationary = same && focal == view.focal && view.ortho == ortho && view.atlas == atlas &&
-                       !memcmp(&eye, &view.eye, sizeof(V3)) && !memcmp(&right, &view.right, sizeof(V3)) &&
-                       !memcmp(&up, &view.up, sizeof(V3));
-    eye = view.eye;
-    right = view.right;
-    up = view.up;
-    focal = view.focal;
-    ortho = view.ortho;
-    atlas = view.atlas;
+    trace_stationary = compatible(same);
     world.points = p;
     world.faces = f;
     if (same)
