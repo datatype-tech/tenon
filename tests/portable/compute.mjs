@@ -156,7 +156,7 @@ device.createCommandEncoder = ()=>({...encode(),copyBufferToBuffer(){}});
 device.lost = new Promise(()=>{});
 device.createBuffer = ({size})=>{
     const data = new ArrayBuffer(size);
-    return {size,unmap(){},getMappedRange:()=>data,
+    return {size,destroy(){},unmap(){},getMappedRange:()=>data,
         mapAsync:()=>new Promise((resolve,reject)=>mapped.push({reject,show(n){
             new Uint8Array(data)[0]=n;
             resolve();

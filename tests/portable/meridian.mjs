@@ -23,7 +23,7 @@ export async function meridian({script,call,load,result,capture,expected,ticks,g
         fs.writeFileSync(path.join(output, 'atrium.png'), Buffer.from(shot.data,'base64'));
         await capture('start');
     }
-    await wall({script,load,result,gpu});
+    await wall({script,call,load,result,gpu});
     // A real-time high-effects game defaults to TAA. Fixed captures above
     // still take the same exact samples independent of the presentation rate.
     await load(720,540,'?width=192&rays=96&renderer=software&no-audio=1&save=0',null);
@@ -47,11 +47,25 @@ export async function meridian({script,call,load,result,capture,expected,ticks,g
 
 // This patch is in the out-of-focus shadow of a stone wall. Gathering
 // unfiltered neighbors for the lens brings back high-frequency dark specks.
-async function wall({script,load,result,gpu}) {
+async function wall({script,call,load,result,gpu}) {
+    const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument',
+        {source:'('+watchResources.toString()+')()'});
     await load(960,640,'?width=768&height=432&rays=192&no-audio=1&save=0&aa=taa&stride=1&ticks=4&debug=1',2);
     const d = await result();
     assert.equal(d.renderer,gpu?'webgpu':'wasm-rt');
     assert.equal(+d.coverage,4);
+    await call('Page.removeScriptToEvaluateOnNewDocument',{identifier});
+    const freed = () => script('window.releasedResources()');
+    let report;
+    for (let n=0;n<4;n++) {
+        await call('HeapProfiler.collectGarbage');
+        report = await freed();
+        if (report.collected) break;
+        await wait(40);
+    }
+    assert.equal(report.collected,true,'A finished game retained Wasm memory');
+    assert.equal(report.count>0,gpu);
+    assert.equal(report.live,0,'Compute buffers outlived the final presentation');
     const [mean,rms] = await script(`(() => {
         const ctx = new OffscreenCanvas(120,75).getContext('2d');
         ctx.drawImage(document.getElementById('world'),-48,-68);
@@ -66,6 +80,35 @@ async function wall({script,load,result,gpu}) {
     })()`);
     console.log(d.renderer,'defocused wall',mean,rms);
     assert.ok(mean>40 && mean<80 && rms>.1 && rms<.82);
+}
+
+// Installed for one navigation only. A completed player still shows its
+// final pixels but should no longer retain the whole game or compute scene.
+function watchResources() {
+    const buffers = new Set();
+    let count = 0, memory;
+    for (const method of ['instantiate','instantiateStreaming']) {
+        const original = WebAssembly[method];
+        WebAssembly[method] = async function(...args) {
+            const wasm = await original.apply(this,args);
+            memory = new WeakRef((wasm.instance || wasm).exports.memory);
+            return wasm;
+        };
+    }
+    if (window.GPUDevice) {
+        const create = GPUDevice.prototype.createBuffer, drop = GPUBuffer.prototype.destroy;
+        GPUDevice.prototype.createBuffer = function(desc) {
+            const buffer = create.call(this,desc);
+            buffers.add(buffer);
+            ++count;
+            return buffer;
+        };
+        GPUBuffer.prototype.destroy = function() {
+            buffers.delete(this);
+            return drop.call(this);
+        };
+    }
+    window.releasedResources = () => ({count,live:buffers.size,collected:!!memory && !memory.deref()});
 }
 
 async function landscape({call,script}) {

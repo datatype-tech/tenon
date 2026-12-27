@@ -33,7 +33,8 @@ async function download(key, signal) {
 }
 
 export function meshStream(memory) {
-    const cache = new Map(), active = new Set(), errors = new Map();
+    const cache = new Map(), active = new Map(), errors = new Map();
+    let closed = false;
     let bytes = 0, requests = 0, received = 0, evicted = 0, failed = 0, reads = 0;
     function admit(key,data) {
         if (cache.size===capacity) {
@@ -49,16 +50,18 @@ export function meshStream(memory) {
         if (active.size>=maxRequests || active.has(key)) return;
         const last = errors.get(key);
         if (last?.retry>performance.now()) return;
-        active.add(key);
         requests++;
         const controller = new AbortController();
+        active.set(key,controller);
         const timer = setTimeout(()=>controller.abort(),10000);
         try {
             const data = await download(key,controller.signal);
+            if (closed) return;
             received += data.length;
             errors.delete(key);
             admit(key,data);
         } catch (error) {
+            if (closed) return;
             if (!last) console.warn('Tenon mesh',key,error.message);
             failed++;
             const delay = Math.min((last?.delay || 500)*2,30000);
@@ -71,6 +74,7 @@ export function meshStream(memory) {
         }
     }
     function meshBlock(ptr,offset,out,length) {
+        if (closed) return -1;
         const key = hex(new Uint8Array(memory().buffer,ptr,32));
         let data = cache.get(key);
         if (!out && !length && data) return 1;
@@ -98,5 +102,12 @@ export function meshStream(memory) {
         if (requests || reads) return {requests,received,reads,evicted,failed,bytes,
             cached:cache.size,pending:active.size,limit:capacity*blockSize};
     }
-    return {meshBlock,stats,busy:()=>active.size>0};
+    function finish() {
+        closed = true;
+        for (const task of active.values()) task.abort();
+        errors.clear();
+        cache.clear();
+        bytes = 0;
+    }
+    return {meshBlock,stats,finish,busy:()=>active.size>0};
 }

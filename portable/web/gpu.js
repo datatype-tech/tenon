@@ -143,9 +143,11 @@ export function graphics(memory, canvas, choice, monitor, fail) {
     }
     // A game can exit inside present without requesting another frame.
     // Wait for presentation and timestamp readback, including both slots.
-    function finish() {
+    async function finish() {
         closing = true;
-        return Promise.all(pending);
+        await Promise.all(pending);
+        trace?.release?.();
+        trace = null;
     }
     return {api, prepare, rays, report, cpu, finish, busy:drain=>!!trace && pending.size>=(drain?1:2)};
 }

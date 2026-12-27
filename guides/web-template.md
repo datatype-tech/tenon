@@ -54,7 +54,7 @@ document.addEventListener('tenon-complete', ({detail}) => {
 });
 ```
 
-`tenon-ready` 表示项目名和画布已挂载。正常结束时，播放器先将 `canvas.dataset.state` 设为 `draining`，等待提交的最后一帧和计时结果。变为 `complete` 后触发一次 `tenon-complete`，可读取游戏名、画布和结果文本。可用 `?demo=1&ticks=840&stride=120` 快速验证《子午庭》。运行失败时状态为 `error`，不会触发完成事件。
+`tenon-ready` 表示项目名和画布已挂载。正常结束时，播放器先将 `canvas.dataset.state` 设为 `draining`，停止请求网格分块，等待最后一帧和计时结果。随后释放计算缓冲区和 Wasm 内存引用，保留最终画面、回放和可导出的调试记录。变为 `complete` 后触发一次 `tenon-complete`，可读取游戏名、画布和结果文本。可用 `?demo=1&ticks=840&stride=120` 快速验证《子午庭》。运行失败时状态为 `error`，不会触发完成事件。
 
 脚本在玩家浏览器中运行。把其他依赖打包进同一个模块即可保留离线能力。页面和脚本由项目作者提供，使用前应确认来源。在线发布用 HTTPS，`game.wasm` 的 MIME 类型为 `application/wasm`。如果使用内容安全策略，需允许当前站点的脚本、样式、Wasm 和用到的数据 URL 类型。
 

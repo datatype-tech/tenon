@@ -16,12 +16,12 @@ export async function pipeline(device,world,code,software,canvas,monitor) {
         device.createComputePipelineAsync({layout:layouts[+(i>=2)],compute:{module,entryPoint}})));
     // Software adapters can compute without an accelerated compositor.
     // Only those adapters need a staging copy for presentation.
-    const present = presentation(device,world,software);
-    const buffers = [], timers = [];
+    const buffers = [], timers = [], staging = [];
+    const present = presentation(device,world,software,staging);
     let bind, final, previous = -1, prevAtlas = -1, prevSize = -1;
     const {maxBufferSize,maxStorageBufferBindingSize,maxTextureDimension2D} = device.limits;
     const limit = Math.min(maxBufferSize,maxStorageBufferBindingSize);
-    return (memory,ptr) => {
+    function launch(memory,ptr) {
         const from = new Uint32Array(memory,ptr,6);
         const bytes = new Uint32Array(memory,ptr+24,8);
         const [w,h,pitch,revision,atlas] = new Uint32Array(memory,ptr+56,5);
@@ -77,10 +77,16 @@ export async function pipeline(device,world,code,software,canvas,monitor) {
         const done = present(encoder,buffers[7],pitch,w,h);
         const read = timing.measure(serial, cached, denoise, monitor).then(()=>timers.push(timing));
         return Promise.all([done,read]);
+    }
+    // Only after the queue and map callbacks finish. Keep the configured
+    // canvas intact so the final pixels remain available to the host page.
+    launch.release = () => {
+        for (const resource of [...buffers,...staging,...timers]) resource.destroy();
     };
+    return launch;
 }
 
-function presentation(device,world,software) {
+function presentation(device,world,software,pool) {
     const context = world.getContext(software ? '2d' : 'webgpu');
     if (!context) throw new Error('WebGPU canvas unavailable');
     if (!software) {
@@ -93,7 +99,6 @@ function presentation(device,world,software) {
             return device.queue.onSubmittedWorkDone();
         };
     }
-    const pool = [];
     let sent = 0, presented = 0;
     return async (encoder,buffer,pitch,w,h) => {
         const serial = ++sent;
@@ -123,6 +128,7 @@ function makeTimer(device) {
     const resolve = device.createBuffer({size:64,usage:GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC});
     const read = device.createBuffer({size:64,usage:GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ});
     return {
+        destroy() { querySet.destroy(); resolve.destroy(); read.destroy(); },
         writes() {
             return {timestampWrites:{querySet,beginningOfPassWriteIndex:count++,endOfPassWriteIndex:count++}};
         },

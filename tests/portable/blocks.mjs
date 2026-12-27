@@ -78,3 +78,21 @@ assert.equal(read(102),1);
 assert.equal(new Uint8Array(mem.buffer)[512],102);
 assert.equal(fetches,before);
 console.log(stream.stats());
+
+// A late response cannot repopulate the cache after the game has ended.
+let resolve, signal;
+globalThis.fetch = (_,opts) => {
+    signal = opts.signal;
+    return new Promise(r=>{ resolve = r; });
+};
+assert.equal(read(150),0);
+const failed=stream.stats().failed;
+assert.equal(stream.busy(),true);
+stream.finish();
+assert.equal(signal.aborted,true);
+resolve(new Response(Buffer.alloc(65536,150)));
+await drain();
+assert.equal(stream.stats().failed,failed);
+assert.equal(stream.stats().cached,0);
+assert.equal(stream.stats().bytes,0);
+assert.equal(read(102),-1);

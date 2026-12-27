@@ -129,7 +129,10 @@ async function finish(code) {
     monitor.finish();
     studio.ready(false);
     canvas.dataset.state = 'draining';
+    blocks.finish();
     await gpu.finish();
+    // The final canvas and recordings no longer depend on Wasm views.
+    image = engine = null;
     if (canvas.dataset.state === 'error') return;
     menu.end(!limit);
     complete(canvas, log[1].trim());
