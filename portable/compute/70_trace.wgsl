@@ -154,7 +154,8 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
     let first=(id.xy*dims)/grid;
     let end=((id.xy+1u)*dims)/grid;
     let tile=end-first;
-    let slot=tileSlot(tile,passIndex);
+    let tracking=u32(f[176].w);
+    let slot=tileSlot(tile,passIndex+tracking);
     let xy=first+vec2u(slot%tile.x,slot/tile.x);
     let n=xy.x+dims.x*xy.y;
     let pos=vec2f(xy);
@@ -165,7 +166,7 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
     for (var i=0u;i<count;i++) {
         var delta=vec2f(0.5);
         if (count>1u) { delta=taps[i]; }
-        if (mode==2u) { delta=taps[frame%8u]; }
+        if (mode==2u) { delta=taps[(frame+tracking)%8u]; }
         let s=evaluate(pos+delta);
         c+=vec4f(s.xyz*s.xyz,s.w)/f32(count);
     }
@@ -176,9 +177,17 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
             c=vec4f(mix(old.xyz,c.xyz,max(0.125,1./f32(frame+1u))),c.w);
         }
     }
-    if (passIndex==0u && any(tile>vec2u(1))) {
+    if (tracking!=0u && all(tile==vec2u(1))) {
+        film[n]=reproject(xy,c,.65);
+    } else if (passIndex==0u && any(tile>vec2u(1))) {
         for (var y=first.y;y<end.y;y++) {
-            for (var x=first.x;x<end.x;x++) { film[x+dims.x*y]=c; }
+            for (var x=first.x;x<end.x;x++) {
+                var value=c;
+                if (tracking!=0u && any(vec2u(x,y)!=xy)) {
+                    value=reproject(vec2u(x,y),c,.82);
+                }
+                film[x+dims.x*y]=value;
+            }
         }
     } else { film[n]=c; }
 }

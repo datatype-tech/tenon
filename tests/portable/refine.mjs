@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 
 export async function refinement({load, result, script, gpu}) {
+    const report = () => script(`(async () => {
+        let file;
+        const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
+        URL.createObjectURL = blob => { file = blob; return make(blob); };
+        HTMLAnchorElement.prototype.click = () => {};
+        document.getElementById('trace').click();
+        URL.createObjectURL = make;
+        HTMLAnchorElement.prototype.click = click;
+        return JSON.parse(await file.text()).samples;
+    })()`);
     async function render(rays, ticks, demo=false) {
         await load(932,655,'?width=320&height=180&stride=1&debug=1&no-audio=1&aa=off&rays='+
             rays+'&ticks='+ticks+'&demo='+(demo?1:0),1);
@@ -11,16 +21,7 @@ export async function refinement({load, result, script, gpu}) {
         assert.equal(+state.rows,180);
         assert.equal(+state.passes,rays===160?4:1);
         assert.equal(+state.cached,demo?0:1);
-        const trace = await script(`(async () => {
-            let file;
-            const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
-            URL.createObjectURL = blob => { file = blob; return make(blob); };
-            HTMLAnchorElement.prototype.click = () => {};
-            document.getElementById('trace').click();
-            URL.createObjectURL = make;
-            HTMLAnchorElement.prototype.click = click;
-            return JSON.parse(await file.text()).samples;
-        })()`);
+        const trace = await report();
         assert.equal(trace.length,ticks);
         const timings = trace.filter(s=>s.gpu);
         if (timings.length) {
@@ -42,4 +43,13 @@ export async function refinement({load, result, script, gpu}) {
     assert.ok(native===refined,'Stationary reconstruction must equal native samples');
     const edited = await render(160,7,true);
     assert.ok(edited!==native);
+
+    await load(932,655,'?demo=1&debug=1&no-audio=1&width=320&aa=taa&rays=160&ticks=17',1);
+    const motion = await result();
+    assert.equal(motion.renderer,gpu?'webgpu':'wasm-rt');
+    const frames=await report();
+    const tracked=frames.filter(s=>s.film.tracking).map(s=>s.tick);
+    assert.deepEqual(tracked,[8,9,10,11,12]);
+    assert.deepEqual(frames.slice(-5).map(s=>s.film.coverage),[1,2,3,4,1]);
+    console.log(motion.renderer,'TAA camera tracking',tracked);
 }

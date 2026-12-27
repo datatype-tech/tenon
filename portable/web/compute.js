@@ -48,7 +48,8 @@ export async function pipeline(device,world,code,software,canvas,monitor) {
         const [columns,rows] = new Float32Array(memory,from[0]+42*4,2);
         const [cached,passes] = new Float32Array(memory,from[0]+54*4,2);
         const phase = new Float32Array(memory,from[0]+38*4,1)[0];
-        Object.assign(canvas.dataset,{film:w,rows:h,passes,coverage:Math.min(passes,phase+1),cached});
+        const tracking = new Float32Array(memory,from[0]+(176*4+3)*4,1)[0];
+        Object.assign(canvas.dataset,{film:w,rows:h,tracking,passes,coverage:Math.min(passes,phase+1),cached});
         const timing = monitor?.measuring() && device.features?.has('timestamp-query')
             ? (timers.pop() || makeTimer(device)) : null;
         for (const [i,program] of programs.entries()) {

@@ -4,6 +4,7 @@
 #include "particles.h"
 #include "trace.h"
 #include "sampling.h"
+#include "temporal.h"
 #include <string.h>
 
 static void put(float* p, V3 v, float w) {
@@ -23,9 +24,11 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     int w = grid.width, h = grid.height;
     int pitch = (w + 63) & ~63;
     int requested = port_channel ? 0 : tenon_port_option(ANTIALIAS);
-    if (!trace_stationary || aa != requested || packet.width != (unsigned)w ||
-        packet.height != (unsigned)h || packet.data[10][2] != grid.columns ||
-        packet.data[10][3] != grid.rows)
+    bool compatible = aa == requested && packet.width == (unsigned)w &&
+                      packet.height == (unsigned)h && packet.data[10][2] == grid.columns &&
+                      packet.data[10][3] == grid.rows;
+    int tracking = compatible && phase && requested == 2 ? previous_view.age : 0;
+    if (!trace_stationary || !compatible)
         phase = 0;
     aa = requested;
     int materials = view.materials + view.waters;
@@ -46,7 +49,9 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     packet.bytes[4] = count * sizeof(int);
     packet.bytes[5] = view.texel_count * sizeof(uint32_t);
     packet.bytes[6] = w * h * sizeof(Vec4);
-    packet.bytes[7] = pitch * h * sizeof(uint32_t);
+    // TAA keeps an unfiltered color and an inverse depth per pixel behind
+    // the presented image. At 3840x2160 this is below the 128 MiB limit.
+    packet.bytes[7] = (pitch + (aa == 2 ? 2 * w : 0)) * h * sizeof(uint32_t);
     float(*p)[4] = packet.data;
     const Texture pano = view.dome.image;
     put(p[162], vec(pano.offset % 2048, pano.offset / 2048, pano.width), pano.height);
@@ -132,6 +137,10 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     }
     p[12][3] = (float)features;
     const TenonGrade* g = &view.grade;
+    put(p[176], previous_view.eye, tracking);
+    put(p[177], previous_view.forward, previous_view.focal);
+    put(p[178], previous_view.right, 0);
+    put(p[179], previous_view.up, 0);
     put(p[160], vec(g->gain, g->slope, g->saturation), g->vignette);
     put(p[161], vec(g->red, g->blue, g->bloom), view.filmic ? 2 : view.graded);
     // Each final table row packs up to four visible particles.

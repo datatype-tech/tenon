@@ -43,6 +43,12 @@ $T run build/Orbit --target web
 
 在命令打印的地址末尾加 `?renderer=gpu&demo=1&ticks=120&stride=10&width=800&rays=400&aa=fxaa&fx=2&debug=1`。浏览器 F3 面板可导出 JSON。`cpu` 是主线程完成本帧计算和命令提交的时间，`ms` 是两次提交之间的时间。硬件支持时间戳查询时，`gpu.trace` 和 `gpu.resolve` 分别是光追与后处理耗时。异步执行可能重叠，不能把这些值全部相加。另用 `renderer=software` 比较 Wasm 光追。
 
+## 检查相机运动的画质
+
+[测试场景](../tests/portable/refine.bid)包含反光球体、细斜杆和地面。第 8 至 12 步缓慢移动透视相机，以第 12 步的原生 `ssaa4` 结果为参照，逐像素计算 8 位 RGB 绝对误差的均值。固定 320 × 180 输出和 `rays=160`，本机 CPU 与 Vulkan 软件设备均测得直接跳至第 12 步时误差为 0.956，连续更新 TAA 时为 0.613。第 16 步停稳后的结果与同位置直接按原生宽度采样的一帧 TAA 相同。第 17 步跳切后，末帧与单独绘制目标机位相同。
+
+这是单一合成场景的对照，不能推断任意场景下的视觉效果。执行 `ctest --test-dir build -R portable.refine --output-on-failure` 可检查相同的运动、停稳和跳切。构建时开启 `TENON_PORTABLE_TESTS`，加 `TENON_TEST_RENDERER=gpu` 可同时验证计算光追。
+
 ## 运动、静止和过载
 
 - **移动相机**时，先检查 `rays` 和 `fx`。几何处理时间过长时，检查 `pages` 记录的页数、字节和待加载量，再调整 `detail-px` 和资源的页预算。

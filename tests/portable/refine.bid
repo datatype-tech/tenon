@@ -26,6 +26,11 @@ var Game() => {
         if (demo && tick>=5) scene.materials.set(2,0.95);
         if (demo && tick>=6 && !scene.lights.energy(0,[0.22,0.6,0.83])) return false;
         if (demo && tick>=7) scene.camera.eye=[1.2,0.75,3.5];
+        if (demo && tick>=8 && tick<17) {
+            const dx=import("std.math").min(5,tick-7)*0.026;
+            scene.camera.eye=[1.2+dx,0.75,3.5];
+        }
+        if (demo && tick>=17) scene.camera.eye=[-1.8,1.9,4.7];
         return capture.render(frame,scene);
     }
     var audio(samples) => true;

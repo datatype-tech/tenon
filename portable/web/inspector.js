@@ -48,7 +48,8 @@ export function inspect(canvas, engine, english, visible) {
             ' · BVH '+point.scene.nodes;
         const film = point.film;
         el('sampling-progress').textContent = film ? (english ? 'World ' : '场景 ') +
-            film.width+'×'+film.height+' · '+(film.cached ? (english ? 'cached' : '已缓存') :
+            film.width+'×'+film.height+' · '+(film.tracking ? (english ? 'reprojecting' : '重投影') :
+            film.cached ? (english ? 'cached' : '已缓存') :
             film.coverage+'/'+film.passes) : '';
         const gpu = recent.filter(s=>s.gpu).at(-1)?.gpu;
         el('device-time').textContent = gpu && point.renderer==='webgpu' ?
@@ -103,7 +104,7 @@ export function inspect(canvas, engine, english, visible) {
                 pending:metric(8), limited:metric(9)} : undefined;
             const d = canvas.dataset;
             const film = d.film ? {width:+d.film,height:+d.rows,coverage:+d.coverage,
-                passes:+d.passes,cached:!!+d.cached} : undefined;
+                passes:+d.passes,cached:!!+d.cached,tracking:!!+d.tracking} : undefined;
             history.push({frame, scene:lens.scene(), film, pages, deferred, submitted:+d.submitted||0, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
                 bytes:engine().memory.buffer.byteLength,rays:+canvas.dataset.rays,
                 aa:canvas.dataset.aa, filter:canvas.dataset.filter, completed:+canvas.dataset.completed || 0});

@@ -115,6 +115,7 @@ fn resolve(@builtin(global_invocation_id) id:vec3u) {
     let ndc=(vec2f(id.xy)+0.5)/f[10].xy*2.-1.;
     var p=vec2f(id.xy);
     var q=filmAt(vec2i(id.xy));
+    if (f[11].x==2.) { storeHistory(id.xy,q); }
     if (style==1u && gain>0.) {
         let k=1.-0.38*gain*sqr(saturate(1.-dot(ndc,ndc)*0.5));
         p=(ndc*k+1.)*0.5*f[10].xy-0.5;

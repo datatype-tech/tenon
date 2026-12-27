@@ -135,7 +135,7 @@ export function graphics(memory, canvas, choice, monitor, fail) {
         const data = engine.tenon_refinement();
         const film = Math.min(canvas.width, Math.max(+canvas.dataset.rays,Math.min(2560,+canvas.dataset.rays*4)));
         Object.assign(canvas.dataset,{film,rows:Math.max(1,Math.round(canvas.height*film/canvas.width)),
-            passes:data&255,coverage:(data>>8)&255,cached:data>>16});
+            passes:data&255,coverage:(data>>8)&255,cached:(data>>16)&1,tracking:(data>>17)&1});
     }
     return {api, prepare, rays, report, cpu, busy:drain=>!!trace && pending>=(drain?1:2)};
 }

@@ -4,14 +4,15 @@
 #include "particles.h"
 #include "reconstruct.h"
 #include "sampling.h"
+#include "temporal.h"
 
 // The HUD keeps the requested output dimensions. The world can sample a
 // smaller grid while moving. At rest each pass replaces another subpixel
-// in every tile. Reprojection never reuses a different camera or mesh.
+// in every tile. During small camera moves TAA reprojects visible surfaces.
 static Surface work;
 static uint32_t* cache;
 static float* distance;
-static int pass, mode;
+static int pass, mode, tracking;
 static TraceGrid grid;
 #ifdef __wasm__
 static int status;
@@ -65,7 +66,7 @@ static V3 integrate(int x, int y, int frame, float* depth) {
     if (mode < 2)
         return trace_pixel(x + .5f, y + .5f, depth);
     if (mode == 2) {
-        int tap = frame % 8;
+        int tap = (frame + tracking) % 8;
         V3 c = trace_pixel(x + taps[tap][0], y + taps[tap][1], depth);
         int k = y * screen.width + x;
         if (frame && fabsf(distance[k] - *depth) < .02f * fmaxf(*depth, .001f))
@@ -91,7 +92,7 @@ static void scan(void* unused, int line) {
     for (int i = 0; i < grid.columns; i++) {
         int col = i * w / grid.columns, right = (i + 1) * w / grid.columns;
         int dx = right - col, dy = bottom - row;
-        int phase = trace_slot(dx, dy, pass);
+        int phase = trace_slot(dx, dy, pass + tracking);
         int x = col + phase % dx, y = row + phase / dx;
         float depth;
         V3 sample = integrate(x, y, pass / (dx * dy), &depth);
@@ -99,6 +100,15 @@ static void scan(void* unused, int line) {
         if (!cache) {
             screen.pixels[y * w + x] = pixel;
             screen.depth[y * w + x] = depth;
+        } else if (tracking) {
+            for (int b = row; b < bottom; b++)
+                for (int a = col; a < right; a++) {
+                    bool exact = x == a && y == b;
+                    float keep = dx * dy == 1 ? .65f : .82f;
+                    cache[b * w + a] =
+                        (exact && dx * dy > 1) ? pixel : trace_history(a, b, depth, sample, keep);
+                    distance[b * w + a] = depth;
+                }
         } else if (!pass && dx * dy > 1) {
             for (int b = row; b < bottom; b++)
                 for (int a = col; a < right; a++) {
@@ -112,22 +122,29 @@ static void scan(void* unused, int line) {
     }
 }
 
+static void copy_history(void) {
+    size_t n = (size_t)screen.width * screen.height;
+    memcpy(screen.pixels, cache, n * sizeof(uint32_t));
+    memcpy(screen.depth, distance, n * sizeof(float));
+}
+
 static bool render(void) {
+    tracking = mode == 2 && pass && cache ? previous_view.age : 0;
+    if (tracking)
+        copy_history();
     if (!trace_stationary)
         pass = 0;
     port_workers();
     int limit = grid.passes * (mode == 2 ? 8 : 1);
     bool reuse = cache && pass >= limit && trace_idle >= limit;
 #ifdef __wasm__
-    status = grid.passes | (low(grid.passes, pass + 1) << 8) | (reuse << 16);
+    status =
+        grid.passes | (low(grid.passes, pass + 1) << 8) | (reuse << 16) | ((tracking != 0) << 17);
 #endif
     if (!reuse)
         port_parallel(grid.rows, scan, NULL);
-    if (cache) {
-        size_t n = (size_t)screen.width * screen.height;
-        memcpy(screen.pixels, cache, n * sizeof(uint32_t));
-        memcpy(screen.depth, distance, n * sizeof(float));
-    }
+    if (cache)
+        copy_history();
     pass = 1 + pass % 1048576;
     if (port_channel)
         return true;
@@ -163,25 +180,3 @@ bool port_trace_cpu(void) {
     screen = output;
     return ok && port_blit(work);
 }
-
-#ifndef __wasm__
-static void scale_row(void* data, int y) {
-    Surface* src = data;
-    int w = src->width, h = src->height;
-    float v = clampf((y + .5f) * h / screen.height - .5f, 0, h - 1);
-    int j = (int)v;
-    const uint32_t* a = src->pixels + j * w;
-    const uint32_t* b = src->pixels + low(j + 1, h - 1) * w;
-    for (int x = 0; x < screen.width; x++) {
-        float u = clampf((x + .5f) * w / screen.width - .5f, 0, w - 1);
-        int i = (int)u, k = low(i + 1, w - 1);
-        V3 p = mix(rgb(a[i]), rgb(a[k]), u - i), q = mix(rgb(b[i]), rgb(b[k]), u - i);
-        screen.pixels[y * screen.width + x] = color(add(mix(p, q, v - j), vec(.5f, .5f, .5f)));
-    }
-}
-
-bool port_blit(Surface src) {
-    port_parallel(screen.height, scale_row, &src);
-    return true;
-}
-#endif

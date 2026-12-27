@@ -1,5 +1,6 @@
 #include "inspect.h"
 #include "trace.h"
+#include "temporal.h"
 #include "workers.h"
 #include "reconstruct.h"
 #include "gpu.h"
@@ -56,7 +57,8 @@ static bool compatible(bool geometry) {
             valid = false;
         }
     }
-    valid = valid && !memcmp(&prior, &view, sizeof(view));
+    bool stable = valid && !memcmp(&prior, &view, sizeof(view));
+    valid = trace_camera_change(&prior, valid && !port_channel, stable);
     memcpy(&prior, &view, sizeof(view));
     trace_idle = valid && identical ? low(1024, trace_idle + 1) : 0;
     return valid;
@@ -136,7 +138,10 @@ int port_resolve(const Point* points, int used, const Face* triangles, int count
 #endif
             return 1;
         }
-        screen.hardware = false;
+        // A synchronous device failure leaves the CPU cache at an older
+        // camera. The next software frame must start without any history.
+        screen.hardware = trace_stationary = false;
+        trace_idle = previous_view.age = 0;
     }
     return port_trace_cpu();
 }

@@ -1,6 +1,7 @@
 """Check the coverage, convergence and rejection of stale primary samples."""
 import os
 from pathlib import Path
+from io import BytesIO
 import shutil
 import subprocess
 import sys
@@ -30,6 +31,11 @@ def frame(w, h, rays, ticks, aa, demo=False, stride=1):
         "--height", str(h), "--rays", str(rays), "--ticks", str(ticks),
         "--stride", str(stride), "--aa", aa, "--capture", "output.png", *args)
     return (tmp / "output.png").read_bytes()
+
+
+def difference(a, b):
+    delta = ImageChops.difference(*[Image.open(BytesIO(png)).convert("RGB") for png in (a,b)])
+    return sum(ImageStat.Stat(delta).mean) / 3
 
 
 with tempfile.TemporaryDirectory(prefix="tenon-refine-") as work:
@@ -85,6 +91,16 @@ with tempfile.TemporaryDirectory(prefix="tenon-refine-") as work:
             previous = frame(320, 180, 160, step, "taa", True)
             cut = frame(320, 180, 160, step, "taa", True, step)
             assert previous == cut, (step, mode)
+        # Compare a slow pan with a cold frame at the same position. The
+        # reference traces four rays for every output pixel. After stopping
+        # or cutting, the two paths must converge exactly.
+        ref = frame(320, 180, 320, 12, "ssaa4", True, 12)
+        for rays in [160, 320]:
+            pan = frame(320, 180, rays, 12, "taa", True)
+            cold = frame(320, 180, rays, 12, "taa", True, 12)
+            assert difference(pan, ref) < difference(cold, ref), (mode, rays)
+        assert frame(320, 180, 160, 16, "taa", True) == cold
+        assert frame(320, 180, 160, 17, "taa", True) == frame(320, 180, 160, 17, "taa", True, 17)
         if shutil.which("node") and shutil.which(os.getenv("CHROME", "google-chrome")):
             print(run("node", source.with_name("browser.mjs"), project / "build/web",
                       "refine", mode=mode))
