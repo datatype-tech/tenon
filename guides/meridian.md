@@ -17,6 +17,8 @@ $T play --game meridian --quality live
 
 先用 `$T init Garden --template meridian` 创建副本，再用 `$T edit Garden/assets/Atrium.tnm` 启动[关卡编辑器](editor.md)。点击雕像可调模型实例，点选 `Brass` 可以统一调整黄铜材质。游戏会控制镜头与瞄准标记，改动它们的位置后还需在游戏中验证。
 
+`Courtyard.tgi` 保存了 20,097 个探针的静态间接光。改变太阳、天空或大型物体后，按[烘焙步骤](irradiance.md)生成新的光照文件，并更新 `Dawn` 的 `irradiance`。完整路径追踪会重新计算光线反弹，不需要这份缓存。
+
 ## 拍摄和调试
 
 ```sh

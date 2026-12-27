@@ -1,0 +1,93 @@
+private var proc=import("std.process");
+private var fs=import("std.fs");
+private var path=import("std.path");
+private var json=import("std.json");
+private var std=import("std");
+private var math=import("std.math");
+private var cli=import("engine.project.sdk");
+private var rt=import("native.render");
+private var rays=import("native.rays");
+
+var help() => {
+    print("       tenon bake FILE.tnm --min X,Y,Z --max X,Y,Z -o FILE.tgi [--grid W,H,D] [--rays 16..1024]\n");
+}
+
+private var Settings() => {
+    var output="";
+    var low=[0.0,0.0,0.0];
+    var high=[0.0,0.0,0.0];
+    var grid=[16.0,8.0,16.0];
+    var samples=128;
+
+    private var set(key,text) => {
+        if (key=="-o") { output=text; return output.ends_with(".tgi"); }
+        if (key=="--rays") {
+            const parsed=std.result(json.parse(text));
+            if (!parsed.ok) return false;
+            const n=std.result(parsed.value.number());
+            if (!n.ok || !(n.value>=16.0 && n.value<=1024.0)) return false;
+            samples=num(n.value);
+            return double(samples)==n.value;
+        }
+        const parsed=std.result(json.parse("["+text+"]"));
+        if (!parsed.ok) return false;
+        var f=import("engine.tml.fields").Fields(json.object().put("v",parsed.value));
+        const v=f.vec("v",low);
+        if (f.error!="") return false;
+        if (key=="--min") low=v;
+        else if (key=="--max") high=v;
+        else if (key=="--grid") grid=v;
+        else return false;
+        return true;
+    }
+
+    var read() => {
+        var seen=import("std.collections").set();
+        for (var i=3;i<proc.argc();i+=2) {
+            const key=proc.arg(i);
+            if (seen.has(key) || i+1>=proc.argc() || !this.set(key,proc.arg(i+1))) return false;
+            seen.add(key);
+        }
+        if (output=="" || !seen.has("--min") || !seen.has("--max")) return false;
+        for (i in 0..3) {
+            if (!(grid[i]>=2.0 && grid[i]<=96.0) || grid[i]!=double(num(grid[i]))) return false;
+            if (!(math.abs(low[i])<=1e6 && math.abs(high[i])<=1e6 &&
+                high[i]-low[i]>=0.001*(grid[i]-1.0))) return false;
+        }
+        return grid[0]*grid[1]*grid[2]<=262144.0;
+    }
+
+    var write(frame,scene) => {
+        // Use full meshes. The irradiance volume is independent of the view,
+        // screen resolution, lens aperture and current camera exposure.
+        var view=scene.camera;
+        if (!view.follow(scene.world) ||
+            !import("engine.render.detail").submit(frame,scene,view,16,16,0.0) ||
+            !import("engine.effects.submit").upload(frame,scene) ||
+            rt.begin(frame,16,16,1,1,0,42,0,0.0)!=1 || rays.prepare(frame)!=1) return false;
+        if (!import("engine.app.output").folder(path.dirname(output))) return false;
+        return rays.bake(frame,output,num(grid[0]),num(grid[1]),num(grid[2]),samples,
+            low[0],low[1],low[2],high[0],high[1],high[2])==1;
+    }
+}
+
+var execute() => {
+    if (proc.argc()<3) { help(); return 2; }
+    const file=proc.arg(2);
+    if (file=="--help" || file=="-h") { help(); return 0; }
+    var settings=Settings();
+    if (!file.ends_with(".tnm") || !settings.read()) { help(); return cli.error("invalid bake settings"); }
+    if (fs.exists(settings.output)) return cli.error("choose a new irradiance file");
+    const text=std.result(fs.read(file));
+    if (!text.ok) return cli.error("cannot read "+file);
+    var selected=import("engine.assets.level").Loader(text.value,file,false);
+    if (selected.error!="") return cli.error(selected.error);
+    const frame=rt.create(0,-1);
+    const success=frame>0 && settings.write(frame,selected.scene);
+    if (frame>0) rt.destroy(frame);
+    selected.scene.release();
+    if (!success) return cli.error("cannot bake irradiance for "+file);
+    const cells=num(settings.grid[0]*settings.grid[1]*settings.grid[2]);
+    print("Tenon | {num} probes | {num} rays/probe | {str}\n",cells,settings.samples,settings.output);
+    return 0;
+}

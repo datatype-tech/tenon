@@ -3,7 +3,7 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 #endif
-uniform vec4 f[173];
+uniform vec4 f[176];
 #define eye f[0].xyz
 #define orthographic (f[0].w>0.5)
 #define forwardDir f[1].xyz

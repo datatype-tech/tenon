@@ -10,11 +10,20 @@ var lookup(frame,d,rough) => {
 
 // Live preview: diffuse convolution and filtered specular radiance. For
 // probe GI the diffuse contribution is supplied separately by the grid.
-var ambient(frame,d,n,base,metal,rough,f0,ao,diffuse) => {
+var ambient(ctx,p,d,n,base,metal,rough,f0,ao,diffuse,fallback) => {
+    const frame=ctx.frame;
     const nv=s.clamp(-m.dot(d,n),0.0,1.0);
     const fresnel=import("engine.render.cpu.bsdf").fresnel(f0,nv);
     const tint=m.mul(s.times(base,m.sub([1.0,1.0,1.0],fresnel)),diffuse*(1.0-metal));
-    const a=s.times(lookup(frame,n,-1.0),tint);
+    var a=ctx.dome ? s.times(lookup(frame,n,-1.0),tint) : m.mul(base,fallback);
+    if (ctx.baked) {
+        const weight=api.irradiance(frame,p[0],p[1],p[2],n[0],n[1],n[2]);
+        if (weight>0.0) {
+            const light=[api.dome(frame,1),api.dome(frame,2),api.dome(frame,3)];
+            a=s.mix(a,s.times(light,tint),weight);
+        }
+    }
+    if (!ctx.dome) return m.mul(a,ao);
     const b=s.times(lookup(frame,s.reflect(d,n),rough),fresnel);
     return m.mul(m.add(a,m.mul(b,1.0-0.48*rough)),ao);
 }

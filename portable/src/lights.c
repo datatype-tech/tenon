@@ -1,5 +1,6 @@
 #include "draw.h"
 #include "panorama.h"
+#include "render/irradiance.h"
 
 static float tone(float t) {
     t = fmaxf(t, 0);
@@ -15,15 +16,26 @@ static V3 photographic(const Paint* paint, V3 pos, V3 n, V3 eye, float ao, float
     float k = (rough + 1) * (rough + 1) * 0.125f;
     V3 f0 = mix(vec(0.045f, 0.045f, 0.045f), base, paint->metal);
     V3 diffuse = scale(base, 1 - paint->metal * 0.68f);
+    V3 f = mix(f0, white, powf(1 - nv, 5));
+    V3 kd = scale(multiply(sub(white, f), base), 1 - paint->metal);
+    Vec4 gi = probe_light(&view.baked, view.texels, (Vec4){pos.x, pos.y, pos.z, 0},
+                          (Vec4){n.x, n.y, n.z, 0});
+    V3 baked = scale(multiply(kd, vec(gi.x, gi.y, gi.z)), ao);
     V3 light;
     if (view.dome.image.width) {
-        V3 f = mix(f0, white, powf(1 - nv, 5));
-        diffuse = scale(multiply(sub(white, f), base), 1 - paint->metal);
-        light = scale(panorama_light(paint, n, eye, f0), ao * (0.72f + 0.28f * visible));
+        diffuse = kd;
+        float shade = ao * (0.72f + 0.28f * visible);
+        light = scale(panorama_light(paint, n, eye, f0), shade);
+        if (gi.w > 0) {
+            Vec4 sky = dome_diffuse(&view.dome, (Vec4){n.x, n.y, n.z, 0});
+            V3 ambient = scale(multiply(kd, vec(sky.x, sky.y, sky.z)), shade);
+            light = add(light, scale(sub(baked, ambient), gi.w));
+        }
     } else {
         V3 ambient = mix(vec(.078f, .078f, .098f), vec(.31f, .36f, .47f), sat(n.y * .5f + .5f));
         light = scale(multiply(ambient, base),
                       view.daylight * view.daylight * ao * (0.68f + 0.32f * visible));
+        light = mix(light, baked, gi.w);
     }
     for (int i = 0; i < view.lights; ++i) {
         const Lamp* lamp = view.light + i;
@@ -38,8 +50,8 @@ static V3 photographic(const Paint* paint, V3 pos, V3 n, V3 eye, float ao, float
             float falloff = 1 - d2 / lamp->range2;
             gain = falloff * falloff / (d2 + lamp->spread * lamp->spread + 0.015f);
             if (lamp->kind == 2) {
-                float t = sat((-dot(lamp->d, l) - lamp->outer) /
-                              fmaxf(1e-6f, lamp->inner - lamp->outer));
+                float t =
+                    sat((-dot(lamp->d, l) - lamp->outer) / fmaxf(1e-6f, lamp->inner - lamp->outer));
                 gain *= t * t * (3 - 2 * t);
             }
             if (lamp->kind == 3)
@@ -66,7 +78,7 @@ static V3 photographic(const Paint* paint, V3 pos, V3 n, V3 eye, float ao, float
 }
 
 V3 port_lit(const Paint* paint, V3 pos, V3 n, V3 eye, float ao, float visible) {
-    if (view.filmic)
+    if (pixel_lighting())
         return photographic(paint, pos, n, eye, ao, visible);
     V3 ambient = mix(vec(0.075f, 0.075f, 0.10f), vec(0.28f, 0.35f, 0.41f), sat(0.5f + n.y * 0.5f));
     V3 illumination = scale(ambient, ao * view.daylight * view.daylight), reflected = vec(0, 0, 0);
@@ -118,7 +130,7 @@ Varying port_project(const Corner* c, int material, int water) {
     float z = dot(delta, view.forward);
     V3 n = c->normal;
     // A mapped surface needs the interpolated normal at its final UV.
-    bool mapped = water ? view.optics : view.filmic || view.paint[material].texture != NULL;
+    bool mapped = water ? view.optics : pixel_lighting() || view.paint[material].texture != NULL;
     V3 light = mapped  ? n
                : water ? port_liquid(c->position, n, eye, water)
                        : port_lit(&view.paint[material], c->position, n, eye, 1, 1);

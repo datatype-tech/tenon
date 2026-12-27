@@ -8,6 +8,7 @@ private var fail(message) => io.write_error("Tenon: "+message+"\n");
 var start() => {
     if (import("std.process").argc()>1) {
         const cmd=import("std.process").arg(1);
+        if (cmd=="bake") return import("engine.project.bake").execute();
         if (cmd=="edit") return import("engine.project.edit").execute();
         if (cmd=="snapshot") return import("engine.project.snapshot").execute();
         if (import("engine.project.commands").handles(cmd)) return import("engine.project.commands").execute(cmd);

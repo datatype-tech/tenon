@@ -15,7 +15,7 @@ private var editable(key,v) => {
     }
     for (field in ["metallic","roughness","transmission","ior","opacity","cutoff","amount","scale",
                    "fov","aperture","focus","ortho","exposure","saturation","contrast","vignette",
-                   "bloom","near","far","temperature","hour","fog",
+                   "bloom","near","far","temperature","hour","fog","indirect",
                    "intensity","range","radius","inner","outer","angle","width","height","yaw"]) {
         if (field==key) return number(v);
     }

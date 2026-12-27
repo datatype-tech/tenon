@@ -6,6 +6,7 @@ var help() => {
     import("engine.project.commands").help();
     import("engine.project.snapshot").help();
     import("engine.project.edit").help();
+    import("engine.project.bake").help();
     print("  --draft FILE.tnm                    Preview a draft relative to --scene FILE.tnm assets\n");
     print("         --settings opens the options panel (F2). Arrows adjust values and Escape returns.\n");
     print("         --intro plays the prologue. Enter skips, P pauses or resumes.\n");

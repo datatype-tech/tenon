@@ -20,6 +20,7 @@ int32_t tenon_texture_alpha(int64_t atlas, int32_t material, int32_t mode, doubl
                             double cutoff);
 /* Append at the first material reserved by this document in a combined scene. */
 int32_t tenon_texture_read_gltf(int64_t atlas, int64_t document, const char* file, int32_t first);
+int32_t tenon_texture_irradiance(int64_t atlas, const char* path, double weight);
 int32_t tenon_texture_attach(int64_t atlas, int64_t frame);
 void tenon_texture_release(int64_t atlas);
 /* Decode queue for Bid mip generation. Fields 0..2 are width, height and sRGB.

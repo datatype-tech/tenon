@@ -46,6 +46,12 @@ vec3 indirect(vec3 p,vec3 albedo) {
     vec3 gain=vec3(1.0-min(0.62,occlusion*1.56*k))+bounce*(1.24*k);
     if(effects>1) {
         vec3 irradiance=fromSun(p,n);
+        if (f[175].y>0.0) {
+            vec3 world=eye+p.x*rightDir+p.y*upDir+p.z*forwardDir;
+            vec3 q=(world-f[173].xyz)*f[174].xyz;
+            vec3 d=min(q,f[175].yzw-1.0-q);
+            irradiance*=1.0-f[173].w*smoothstep(0.0,1.0,min(d.x,min(d.y,d.z)));
+        }
         // Approximate the receiving diffuse albedo from the lit buffer.
         // Fall off toward saturated highlights and distant fog.
         vec3 reflected=irradiance*albedo*albedo*(0.73*exp(-fog*p.z));

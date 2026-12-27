@@ -1,5 +1,6 @@
 #include "intersection.glsl"
 #include "dome.glsl"
+#include "irradiance.glsl"
 #include "camera.glsl"
 #include "volume.glsl"
 #include "lighting.glsl"
@@ -58,10 +59,12 @@ vec3 shadePath(vec3 origin, vec3 dir) {
         origin = h.p + epsilon*ng;
         rng = sequence+(8u+depth*72u)*stepKey;
         radiance += throughput*(m.emission.rgb + directLight(origin,n,-dir,m,color,f0));
-        if (s.dome.y>0u && s.bounces==0u) {
+        if ((s.dome.y>0u || s.bakedLayout.y>0u) && s.bounces==0u) {
+            vec3 sky=s.dome.y>0u ? domeIrradiance(n) : vec3(0.0);
+            vec4 gi=probeLight(h.p,n);
             vec3 diffuse=(s.options&8u)!=0u ? vec3(0.0) :
-                domeIrradiance(n)*color*(1.0-f)*(1.0-metal)*(1.0-transmission);
-            vec3 spec=domeSky(reflect(dir,n),rough)*f*(1.0-0.48*rough);
+                mix(sky,gi.rgb,gi.w)*color*(1.0-f)*(1.0-metal)*(1.0-transmission);
+            vec3 spec=s.dome.y>0u ? domeSky(reflect(dir,n),rough)*f*(1.0-0.48*rough) : vec3(0.0);
             radiance+=(diffuse+spec)*occlusion(h.material,m.maps[4],h.coordinate,h.footprint);
         }
         if (depth==s.bounces) break;

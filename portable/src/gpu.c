@@ -29,6 +29,11 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     put(p[162], vec(pano.offset % 2048, pano.offset / 2048, pano.width), pano.height);
     memcpy(p[163], &view.dome.control, sizeof(Vec4));
     memcpy(p[164], view.dome.diffuse, sizeof(view.dome.diffuse));
+    const Texture grid = view.baked.layout;
+    memcpy(p[173], &view.baked.origin, sizeof(Vec4));
+    memcpy(p[174], &view.baked.inverse, sizeof(Vec4));
+    p[174][3] = grid.offset / 2048;
+    put(p[175], vec(grid.offset % 2048, grid.width, grid.height), grid.flags);
     put(p[0], view.eye, view.ortho);
     put(p[1], view.forward, view.focal);
     put(p[2], view.right, screen.width);

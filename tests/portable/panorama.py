@@ -18,6 +18,14 @@ with tempfile.TemporaryDirectory(prefix="tenon-panorama-") as directory:
     (project / "assets").mkdir()
     (project / "assets/grid.png").write_bytes(checker())
     fixture(project / "assets/dome.hdr", lambda x, y: (144, 64, 18, 129))
+    source = root / "Source.tnm"
+    source.write_text("""level Source {
+        entity Sky {type=sky; zenith=0,0,0; horizon=0,0,0; ground=0,0,0;}
+        entity Wall {type=box; size=6,6,0.04; color=1,1,1;}
+        entity Lamp {type=box; pos=0,0,1.8; size=6,6,0.1; color=0,0,0; emission=2,0,0;}
+    }""")
+    run(sys.argv[1], "bake", source, "--min", "-2,-2,-1", "--max", "2,2,1", "--grid", "8,8,6",
+        "-o", project / "assets/light.tgi")
     run(sys.argv[1], "build", project, "--target", "linux-live", "--release")
     cli = [project / "build/linux-live/game", "--ticks", "1", "--stride", "1",
            "--no-audio", "--width", "320", "--height", "180"]
@@ -31,6 +39,10 @@ with tempfile.TemporaryDirectory(prefix="tenon-panorama-") as directory:
             run(*player, *flags, "--capture", path)
             with Image.open(path) as image:
                 return [image.getpixel(pos)[:3] for pos in ((160, 90), (50, 30))]
+        if index == 0 or player[-1] == "2":
+            # There is no emitter in the running game, only the baked file.
+            for r, g, b in pixels("baked", "--lod", "0", "--fx", "2"):
+                assert r > 170 and max(g, b) < 5, (r, g, b)
         bright = pixels("normal")
         dim = pixels("low", "--demo")
         print(bright, dim)

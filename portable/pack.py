@@ -125,6 +125,7 @@ def shaders(work, sdk):
             if name == "compose.frag":
                 code += (directory / "radiance.glsl").read_text()
             if name == "world.frag":
+                code += (sdk / "shaders/irradiance.glsl").read_text()
                 code += (directory / "reflection.glsl").read_text()
                 code += (directory / "water.glsl").read_text()
             code += (directory / name).read_text()

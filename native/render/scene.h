@@ -48,6 +48,10 @@ typedef struct {
     Vec4 diffuse[9];
 } Dome;
 typedef struct {
+    Vec4 origin, inverse;
+    Texture layout; // atlas offset and X,Y,Z dimensions
+} BakedLight;
+typedef struct {
     Vec4 color, emission, surface, pattern;
     Texture maps[MAP_COUNT];
 } Material;
@@ -64,6 +68,7 @@ typedef struct {
     Vec4 jitter;
     Mapping mapping[MAX_MATERIALS][MAP_COUNT];
     Dome dome;
+    BakedLight baked;
 } Scene;
 typedef struct {
     Vec4 color_depth;

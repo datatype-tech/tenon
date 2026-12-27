@@ -30,7 +30,6 @@ var Scene() => {
     private var submitted=c.numbers();
     private var uploaded=c.doubles();
     private var changed=c.bools();
-
     var images() => {
         if (atlas.length()==0) {
             const handle=texture.create();
@@ -42,6 +41,11 @@ var Scene() => {
     var bind_images(frame) => atlas.length()==0 || texture.attach(atlas.get(0),frame)!=0;
     var environment(path,yaw,exposure) => {
         if (texture.dome(this.images(),path,yaw,exposure)!=1) return false;
+        submitted.clear();
+        return true;
+    }
+    var irradiance(path,weight) => {
+        if (texture.irradiance(this.images(),path,weight)!=1) return false;
         submitted.clear();
         return true;
     }
@@ -102,7 +106,6 @@ var Scene() => {
         }
         materials=local;
     }
-
     var material_count() => materials.length()/16;
     var surface(rgb,metal,rough,transmit,ior,emit,pattern,scale,tint,amount) => {
         const index=this.material_count();
@@ -114,7 +117,6 @@ var Scene() => {
     var material(rgb,metal,rough) => {
         return this.surface(rgb,metal,rough,0.0,1.5,[0.0,0.0,0.0],0,1.0,rgb,0.0);
     }
-
     var light(kind,position,direction,energy,range,radius,inner,outer) => {
         lights.add(-1,kind,position,direction,energy,range,radius,inner,outer);
     }
@@ -148,7 +150,6 @@ var Scene() => {
 
     private var current(frame) => submitted.length()==7 && submitted.get(0)==frame &&
                                    submitted.get(1)==rt.revision(frame);
-
     var sync(frame) => {
         if (!this.current(frame) || submitted.get(2)!=world.version() ||
             submitted.get(3)!=materials.length() || submitted.get(4)!=lights.length() ||

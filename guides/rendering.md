@@ -102,6 +102,8 @@
 
 ## 间接光探针
 
+需要将同一份静态光照带到网页、Windows 和 Linux 时，可以用 [`tenon bake`](irradiance.md) 将多方向漫反射和遮挡距离写到 `.tgi`。零反弹预览可以读取该文件。下面的实时探针会接管间接光，多次反弹路径追踪则直接计算光照。
+
 ```sh
 ./build/bin/tenon --backend cpu --scene gallery --width 288 --height 162 \
   --ssaa 2 --spp 1 --bounces 0 -o build/direct.png

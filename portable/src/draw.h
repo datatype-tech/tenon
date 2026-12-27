@@ -95,8 +95,10 @@ typedef struct {
     const uint32_t* texels;
     int texel_count, atlas;
     Dome dome;
+    BakedLight baked;
 } PortView;
 extern PortView view;
+static inline bool pixel_lighting(void) { return view.filmic || view.baked.layout.width; }
 extern const float port_near;
 void port_begin_geometry(void);
 int port_draw_geometry(void);

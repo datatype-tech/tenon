@@ -55,9 +55,9 @@ private var shade(ctx,origin,direction,sequence,first) => {
         const seed=sequence+(4+depth*72)*s.stride;
         const direct=lighting.direct(ctx,p,n,m.mul(d,-1.0),h,f0,seed+4*s.stride,rough);
         radiance=m.add(radiance,s.times(throughput,m.add(direct,h.emission)));
-        if (ctx.dome && ctx.bounces==0) {
-            const extra=dome.ambient(ctx.frame,d,n,h.color,h.metal,h.rough,f0,h.occlusion,
-                                     ctx.probes ? 0.0 : 1.0-h.transmission);
+        if ((ctx.dome || ctx.baked) && ctx.bounces==0) {
+            const extra=dome.ambient(ctx,h.p,d,n,h.color,h.metal,h.rough,f0,h.occlusion,
+                                     ctx.probes ? 0.0 : 1.0-h.transmission,0.0);
             radiance=m.add(radiance,extra);
         }
         if (depth==ctx.bounces) break;

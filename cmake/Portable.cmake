@@ -7,6 +7,7 @@ else()
 endif()
 file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/tenon.portable"
     CONTENT "${stb_src}\n${cgltf_src}\n${TENON_BID_RUNTIME}\n${sdl_src}\n")
+install(FILES shaders/irradiance.glsl DESTINATION share/tenon/shaders)
 install(FILES cmake/ExportTargets.cmake DESTINATION share/tenon/cmake)
 install(DIRECTORY portable DESTINATION share/tenon PATTERN "__pycache__" EXCLUDE)
 install(FILES native/audio/wave.c DESTINATION share/tenon/native/audio)

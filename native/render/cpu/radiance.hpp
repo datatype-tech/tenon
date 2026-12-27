@@ -38,7 +38,7 @@ struct Cascade {
     double sample(const Lighting& lights, V point, V normal, V& color) const;
 };
 struct Directions {
-    V primary[128], secondary[128];
+    V primary[1024], secondary[1024];
     int count;
     explicit Directions(int samples);
     void fill(const Lighting& lights, V origin, Cell& dst) const;

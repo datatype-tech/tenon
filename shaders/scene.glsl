@@ -28,5 +28,7 @@ layout(std430, set=0, binding=2) readonly buffer Scene {
     Mapping mapping[256][5];
     uvec4 dome;
     vec4 domeControl, diffuseSH[9];
+    vec4 bakedOrigin, bakedInverse;
+    uvec4 bakedLayout;
 } s;
 layout(push_constant) uniform Bounds { uvec2 offset, size; } tile;

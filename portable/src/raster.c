@@ -84,7 +84,7 @@ static void raster(Varying a, Varying b, Varying c, const Paint* paint, int wate
             if (!water && paint->texture) {
                 if (!mapped_pixel(paint, &face, &a, &b, &c, i, j, k, &rgb, &alpha, visible))
                     continue;
-            } else if (!water && view.filmic) {
+            } else if (!water && pixel_lighting()) {
                 V3 p = combine(a.position, b.position, c.position, i, j, k);
                 V3 eye = view.ortho ? scale(view.forward, -1) : unit(sub(view.eye, p));
                 rgb = port_lit(paint, p, unit(rgb), eye, 1, visible);
@@ -95,7 +95,7 @@ static void raster(Varying a, Varying b, Varying c, const Paint* paint, int wate
             }
             if (!translucent)
                 screen.depth[index] = depth;
-            float shadow = !water && view.filmic ? 1 : 1 - .42f * (1 - visible);
+            float shadow = !water && pixel_lighting() ? 1 : 1 - .42f * (1 - visible);
             if (water && view.optics) {
                 V3 p = combine(a.position, b.position, c.position, i, j, k);
                 screen.pixels[index] = color(port_optics(p, unit(rgb), water, index, shadow));

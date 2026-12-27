@@ -17,6 +17,7 @@ typedef struct {
     DecodedImage queue[MAX_MATERIALS * MAP_COUNT];
     uint32_t pending, written;
     Dome dome;
+    BakedLight baked;
     struct FileImage* files;
 } Atlas;
 

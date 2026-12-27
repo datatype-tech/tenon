@@ -8,6 +8,9 @@ extern "C" {
 /* Embree 4 scalar ray queries, packed frame and attachment access.
  * The calling Bid thread owns a frame, including the last hit's attributes.
  * Sources 0/1 read current/previous input, 2/3 read current/previous resolved color. */
+int32_t tenon_rays_bake(int64_t id, const char* path, int32_t w, int32_t h, int32_t d,
+                         int32_t rays, double ax, double ay, double az, double bx, double by, double bz);
+double tenon_rays_irradiance(int64_t id, double x, double y, double z, double nx, double ny, double nz);
 int32_t tenon_rays_prepare(int64_t id);
 int32_t tenon_rays_secondary(int64_t id);
 /* 0 failed, 1 accelerated pass complete, 2 Embree ready for Bid gather. */

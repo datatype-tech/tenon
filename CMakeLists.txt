@@ -47,7 +47,7 @@ add_library(tenon_native SHARED
     native/libraries.c native/font.c native/platform/glyph.c native/render/screen.c native/jolt.cpp native/physics/world.cpp native/physics/body.cpp
     native/platform/window.c native/platform/input.c portable/src/arena.c portable/src/text_events.c portable/linux/text_sdl.c
     native/assets/blit.c native/assets/sprite.c
-    native/assets/atlas.c native/assets/dome.c native/assets/mips.c native/assets/image.c native/assets/maps.c
+    native/assets/atlas.c native/assets/irradiance.c native/assets/dome.c native/assets/mips.c native/assets/image.c native/assets/maps.c
     native/assets/document.c native/assets/motion.c native/assets/layout.c native/assets/primitive.c native/assets/properties.c
     native/audio/device.c native/audio/clip.c
     native/audio/spatial.c native/audio/wave.c
@@ -107,7 +107,7 @@ target_link_libraries(tenon_native PRIVATE SDL3::SDL3-static phonon
     Jolt embree ZLIB::ZLIB Freetype::Freetype PkgConfig::HARFBUZZ Threads::Threads m)
 # DT_RUNPATH is not inherited by Embree. Load the bundled TBB from our own $ORIGIN.
 target_sources(tenon_native PRIVATE native/render/cpu/probes.cpp native/render/cpu/atrous.cpp
-    native/render/cpu/radiance.cpp native/render/cpu/transport.cpp)
+    native/render/cpu/radiance.cpp native/render/cpu/transport.cpp native/render/cpu/bake.cpp)
 if(TENON_NATIVE_PREVIEW)
     target_compile_definitions(tenon_native PRIVATE TENON_NATIVE_PREVIEW=1)
     target_sources(tenon_native PRIVATE native/render/clusters/hierarchy.cpp native/render/clusters/simplify.cpp)

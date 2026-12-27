@@ -157,7 +157,7 @@ function pipeline(gl, code, quality) {
     let atlas = -1, texelCount = -1;
     return (memory, ptr) => {
         const [points, faces, vertices, count, materials, texels, size, id] = new Uint32Array(memory, ptr, 8);
-        const params = new Float32Array(memory, ptr + 32, 173 * 4);
+        const params = new Float32Array(memory, ptr + 32, 176 * 4);
         const [depth, scene] = materialsFor(params[51]);
         gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(memory, points, vertices * 48), gl.STREAM_DRAW);
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(memory, faces, count), gl.STREAM_DRAW);

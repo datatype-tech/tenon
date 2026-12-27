@@ -1,4 +1,5 @@
 #include "dome.h"
+#include "irradiance.h"
 #include "../rays.h"
 
 enum { ONE = 1 << 24 };
@@ -6,16 +7,26 @@ static const double pi = 3.141592653589793;
 
 void tenon_rays_dome_probes(int64_t id) {
     Frame* f = rt_frame(id);
-    if (f && f->scene.dome.image.width)
+    if (f && (f->scene.dome.image.width || f->scene.baked.layout.width))
         f->scene.options |= 8u;
 }
 
 double tenon_rays_dome(int64_t id, int32_t field) {
     Frame* f = rt_frame(id);
-    if (!f || (unsigned)field > 3)
+    if (!f || (unsigned)field > 4)
         return NAN;
+    if (field == 4)
+        return f->scene.baked.layout.width;
     const Vec4 q = f->dome_value;
     return field == 0 ? f->scene.dome.image.width : (field == 1 ? q.x : field == 2 ? q.y : q.z);
+}
+
+double tenon_rays_irradiance(int64_t id, double x, double y, double z, double nx, double ny, double nz) {
+    Frame* f = rt_frame(id);
+    if (!f || !isfinite(x+y+z+nx+ny+nz))
+        return NAN;
+    f->dome_value = probe_light(&f->scene.baked, f->texels, (Vec4){x, y, z, 0}, (Vec4){nx, ny, nz, 0});
+    return f->dome_value.w;
 }
 
 // CPU film calls are serial, just like the frame-local Embree hit record.

@@ -1,6 +1,15 @@
 var Game() => {
     var scene=import("tenon.engine.render.scene").Scene();
     var begin(cfg) => {
+        if (cfg.lod==0) {
+            const folder=import("tenon.engine.assets.library").project();
+            scene.camera.eye=[0.0,0.0,1.0];
+            scene.camera.target=[0.0,0.0,0.0];
+            const material=scene.material([1.0,1.0,1.0],0.0,0.5);
+            const zero=[0.0,0.0,0.0];
+            return scene.irradiance(folder+"/light.tgi",1.0) &&
+                scene.add("Wall",0,"box",material,zero,zero,[6.0,6.0,0.04])>0;
+        }
         if (cfg.game.intro) {
             const zero=[0.0,0.0,0.0];
             scene.camera.eye=[0.0,2.0,0.0];

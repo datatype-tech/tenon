@@ -4,10 +4,10 @@ private var m=import("engine.core.math3");
 private var math=import("std.math");
 private var light=import("engine.render.cpu.preview_light");
 
-private var ambient(ctx,d,n,h) => {
-    if (!ctx.dome) return m.mul(h.base,h.occlusion*(0.092+0.041*n[1]));
-    return import("engine.render.cpu.dome").ambient(ctx.frame,d,n,h.base,h.metal,h.rough,
-        h.specular,h.occlusion,ctx.probes ? 0.0 : 1.0);
+private var ambient(ctx,p,d,n,h) => {
+    if (!ctx.dome && !ctx.baked) return m.mul(h.base,h.occlusion*(0.092+0.041*n[1]));
+    return import("engine.render.cpu.dome").ambient(ctx,p,d,n,h.base,h.metal,h.rough,
+        h.specular,h.occlusion,ctx.probes ? 0.0 : 1.0,0.092+0.041*n[1]);
 }
 
 // Opaque surfaces use one primary hit and key shadow. Alpha layers shade in depth order.
@@ -43,7 +43,7 @@ var reference(ctx) => {
             const rough=h.rough;
             const base=h.base;
             const a=ctx.blended ? api.hit(id,19) : 1.0;
-            var rgb=m.add(h.emit,ambient(ctx,d,n,h));
+            var rgb=m.add(h.emit,ambient(ctx,point,d,n,h));
             rgb=m.add(rgb,key.apply(id,point,d,n,h,true));
             rgb=m.add(rgb,rim.apply(id,point,d,n,h,false));
             rgb=m.add(rgb,fill.apply(id,point,d,n,h,false));
@@ -67,7 +67,7 @@ var reference(ctx) => {
                     point=m.add(p,m.mul(d,previous));
                     const normal=h.resolve(ctx,p,d,previous,point);
                     const opacity=layer==16 ? 1.0 : api.hit(id,19);
-                    var lit=m.add(h.emit,ambient(ctx,d,normal,h));
+                    var lit=m.add(h.emit,ambient(ctx,point,d,normal,h));
                     lit=m.add(lit,key.apply(id,point,d,normal,h,true));
                     lit=m.add(lit,rim.apply(id,point,d,normal,h,false));
                     lit=m.add(lit,fill.apply(id,point,d,normal,h,false));

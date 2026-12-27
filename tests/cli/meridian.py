@@ -11,6 +11,7 @@ def meridian(root):
     run("--scene", "meridian", "--quality", "live", "--width", 160, "--height", 90,
         "--inspect", root / "tree.json", "-o", root / "atrium.png")
     doc = json.loads((root / "tree.json").read_text())
+    assert next(e for e in doc["entities"] if e["name"] == "Dawn")["properties"]["irradiance"] == "Courtyard.tgi"
     assert doc["triangles"] > 100000 and doc["lights"] == 3
     assert doc["materials"] <= 16 and len(doc["entities"]) >= 150
     assert {n["name"] for n in doc["entities"]} >= {"Stamp1", "Edge", "Glass"}

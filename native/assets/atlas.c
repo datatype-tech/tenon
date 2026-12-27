@@ -144,6 +144,7 @@ int32_t tenon_texture_attach(int64_t id, int64_t frame) {
     }
     f->texel_count = a->count;
     f->scene.dome = a->dome;
+    f->scene.baked = a->baked;
     f->masked = f->blended = false;
     for (uint32_t i = 0; i < f->material_count; ++i) {
         memcpy(f->scene.materials[i].maps, a->maps[i], sizeof(a->maps[i]));

@@ -1,5 +1,6 @@
 #include "light.hpp"
 #include "../dome.h"
+#include "../irradiance.h"
 
 using namespace tenon;
 
@@ -8,15 +9,25 @@ static V preview_sky(const Lighting& l, V d) {
     return env.image.width ? xyz(dome_radiance(&env, l.pixels, d.vec(), 0)) : xyz(l.s.horizon);
 }
 
-static V ambient(const Lighting& l, V d, V n, const Surface& mat) {
+static V ambient(const Lighting& l, V p, V d, V n, const Surface& mat) {
     const auto& env = l.s.dome;
-    if (!env.image.width)
+    const auto& volume = l.s.baked;
+    if (!env.image.width && !volume.layout.width)
         return mat.base * (mat.occlusion * (0.092 + 0.041 * n.y));
     const double nv = std::clamp(-dot(n, d), 0.0, 1.0);
     const V f = mix(mat.specular, {1, 1, 1}, std::pow(1 - nv, 5));
-    V diffuse = xyz(dome_diffuse(&env, n.vec())) * mat.base * (V{1, 1, 1} - f) * (1 - mat.metal);
-    if (l.s.options & 8u)
-        diffuse = {};
+    V kd = mat.base * (V{1, 1, 1} - f) * (1 - mat.metal);
+    V diffuse = env.image.width ? xyz(dome_diffuse(&env, n.vec())) * kd
+                                : mat.base * (0.092 + 0.041 * n.y);
+    if (l.s.options & 8u) {
+        if (env.image.width)
+            diffuse = {};
+    } else if (volume.layout.width) {
+        Vec4 gi = probe_light(&volume, l.pixels, p.vec(), n.vec());
+        diffuse = mix(diffuse, xyz(gi) * kd, gi.w);
+    }
+    if (!env.image.width)
+        return diffuse * mat.occlusion;
     const V r = d + n * (2 * nv);
     V spec = xyz(dome_radiance(&env, l.pixels, r.vec(), mat.rough)) * f * (1 - .48 * mat.rough);
     return (diffuse + spec) * mat.occlusion;
@@ -47,7 +58,7 @@ extern "C" int32_t tenon_rays_preview(int64_t id) {
                 continue;
             }
             const Surface m = lighting.surface(h, d);
-            V light = lighting.direct(h, d, m) + ambient(lighting, d, h.n, m);
+            V light = lighting.direct(h, d, m) + ambient(lighting, h.p, d, h.n, m);
             if (f->blended) {
                 // The first visible layer owns depth, normals and object ID.
                 float a = lighting.alpha(h);
@@ -63,7 +74,7 @@ extern "C" int32_t tenon_rays_preview(int64_t id) {
                     }
                     Surface mat = lighting.surface(behind, d);
                     V lit = lighting.direct(behind, d, mat) +
-                            ambient(lighting, d, behind.n, mat);
+                            ambient(lighting, behind.p, d, behind.n, mat);
                     a = layer == 16 ? 1 : lighting.alpha(behind);
                     light = light + lit * (transmission * a);
                     transmission *= 1 - a;

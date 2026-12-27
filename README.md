@@ -94,6 +94,7 @@ Linux 完整版可将最终画面和游戏混音直接送入 FFmpeg。用 `--rep
 
 ## 选择路径
 
+- [离线烘焙间接光](guides/irradiance.md)介绍如何用 `tenon bake` 预计算静态场景的漫反射，给网页、桌面和实时预览共用。
 - [关卡编辑器](guides/editor.md)支持在浏览器中拾取物体、拖动三轴控制柄、修改材质与灯光、光追预览、撤销和保存。
 - [调试与分析](guides/debugging.md)介绍 F3 帧统计、F6 冻结、F7 单步、像素拾取、场景树和性能记录。用 `--inspect frame.html` 生成可点击的离线检查报告。
 - [性能与复现](guides/performance.md)提供实测帧耗时、对照设置和画质开关。

@@ -84,6 +84,8 @@ int32_t tenon_texture_attach(int64_t id, int64_t frame) {
         return 0;
     view.texels = a->pixels;
     view.dome = a->dome;
+    if (tenon_port_option(EFFECTS) == 2)
+        view.baked = a->baked;
     view.texel_count = a->count;
     view.atlas = (int)id;
     for (int i = 0; i < view.materials; ++i) {

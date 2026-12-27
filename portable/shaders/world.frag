@@ -45,12 +45,18 @@ vec3 illuminate(vec3 normal,vec3 v,float visible) {
     vec3 ambient=mix(vec3(0.078,0.078,0.098),vec3(0.31,0.36,0.47),y);
     vec3 light=ambient*dayFactor*dayFactor*base.rgb*mix(0.68,1.0,visible)*ao;
     vec3 f0=mix(vec3(0.045),base.rgb,base.w);
+    vec4 gi=probeLight(world,normal);
     if(hasDome()) {
         vec3 F=mix(f0,vec3(1.0),pow(1.0-sat(dot(v,normal)),5.0));
         vec3 kd=(1.0-F)*base.rgb*(1.0-base.a);
         vec3 mirror=domeRadiance(reflect(-v,normal),rough);
-        light=(kd*domeDiffuse(normal)+F*mirror*(1.0-0.48*rough))*ao*mix(0.72,1.0,visible);
+        float shade=mix(0.72,1.0,visible);
+        vec3 incoming=mix(domeDiffuse(normal)*shade,gi.rgb,gi.w);
+        light=(kd*incoming+F*mirror*(1.0-0.48*rough)*shade)*ao;
         diffuse=kd;
+    } else if(gi.w>0.0) {
+        vec3 F=mix(f0,vec3(1.0),pow(1.0-sat(dot(v,normal)),5.0));
+        light=mix(light,(1.0-F)*base.rgb*(1.0-base.a)*gi.rgb*ao,gi.w);
     }
     for(int i=0;i<lightCount;++i) {
         vec4 p=f[32+i*4],dir=f[33+i*4],energy=f[34+i*4];

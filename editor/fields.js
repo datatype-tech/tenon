@@ -1,5 +1,5 @@
 const labels={
-    pos:'位置',rot:'旋转 °',size:'缩放',target:'目标点',up:'上方向',direction:'方向',color:'颜色',emission:'自发光',
+    indirect:'间接光权重',pos:'位置',rot:'旋转 °',size:'缩放',target:'目标点',up:'上方向',direction:'方向',color:'颜色',emission:'自发光',
     tint:'染色',metallic:'金属度',roughness:'粗糙度',transmission:'透射率',ior:'折射率',opacity:'不透明度',cutoff:'裁切阈值',
     scale:'纹理缩放',amount:'强度',fov:'视角 °',aperture:'光圈半径',focus:'焦平面',ortho:'正交高度',
     exposure:'曝光 EV',contrast:'对比度',saturation:'饱和度',vignette:'暗角',bloom:'辉光',intensity:'强度',
@@ -32,6 +32,7 @@ export function defaults(e,camera) {
     if(type==='spot') Object.assign(fields,{inner:15,outer:30});
     if(['spot','point','light'].includes(type)) Object.assign(fields,{radius:0,range:1000});
     if(lamps.includes(type)) Object.assign(fields,{color:[1,1,1],intensity:1});
+    if(type==='sky' && v.irradiance) fields.indirect=1;
     if(type==='sky' && v.environment) Object.assign(fields,{yaw:0,exposure:0});
     if(!v.material && (type==='material' || shapes.includes(v.mesh||type)))
         Object.assign(fields,{color:[.6,.6,.6],metallic:0,roughness:.5,transmission:0,ior:1.5,emission:[0,0,0]});
@@ -113,8 +114,8 @@ export function controls(doc,container,e,model,patch,change,focus) {
         edit.onclick=()=>focus(select.value);
         line.append(el('span','共享材质'),select,edit);container.append(line);
     }
-    if(v.src||v.environment) {
-        const path=el('p',v.src||v.environment);
+    for(const source of [v.src,v.environment,v.irradiance]) if(source) {
+        const path=el('p',source);
         path.className='source';container.append(path);
     }
 }

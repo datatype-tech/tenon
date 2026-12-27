@@ -7,10 +7,13 @@ private var mesh=import("engine.render.mesh");
 private const zero=[0.0,0.0,0.0];
 private const one=[1.0,1.0,1.0];
 
-var LevelScene() => {
+var LevelScene(text,filename) => Loader(text,filename,true);
+
+var Loader() => {
     var scene=render.Scene();
     var error="";
     private var has_camera=false;
+    private var baked=false;
     private var has_sky=false;
     private var visible=0;
     private var folder="";
@@ -107,6 +110,7 @@ var LevelScene() => {
     private var entity(id) => {
         var f=fields.Fields(scene.world.properties(id));
         const kind=f.text("type","group");
+        if (!baked && !f.flag("bake",true)) scene.world.show(id,false);
         const shape=f.text("mesh",mesh.supported(kind) ? kind : "");
         const pos=m.point(scene.world.local(id),zero);
         const rot=f.vec("rot",zero);
@@ -134,6 +138,12 @@ var LevelScene() => {
             if (f.error!="") return f.error;
             if (path!="" && !scene.environment(import("std.path").join(folder,path),yaw,ev))
                 return "cannot load 2:1 Radiance HDR environment "+path;
+            const data=f.text("irradiance","");
+            const weight=f.number("indirect",1.0);
+            if (data=="" && f.has("indirect")) return "indirect needs an irradiance file";
+            if (!(weight>=0.0 && weight<=1.0)) return "indirect must be between zero and one";
+            if (baked && data!="" && !scene.irradiance(import("std.path").join(folder,data),weight))
+                return "cannot load irradiance volume "+data;
         } else if (kind=="camera") {
             if (has_camera) return "multiple cameras";
             has_camera=true;
@@ -162,7 +172,8 @@ var LevelScene() => {
         return f.error;
     }
 
-    var init(text,filename) => {
+    var init(text,filename,load_baked) => {
+        baked=load_baked;
         var document=level.Level(text,filename);
         error=document.error;
         if (error!="") return;
