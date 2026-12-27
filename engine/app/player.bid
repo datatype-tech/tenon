@@ -11,10 +11,14 @@ var devices() => {
 }
 
 // Standalone Bid games share the same options, renderer, input, replay and shutdown path.
-var launch(entry,title) => {
+var launch(entry,title) => play(entry,title,false);
+var launch_filmic(entry,title) => play(entry,title,true);
+
+private var play(entry,title,filmic) => {
     var options=import("engine.app.options").Options();
     options.play=true;
     options.game.title=title;
+    options.game.filmic=filmic;
     if (!options.parse()) return 2;
     if (options.game.sample!="") {
         io.write_error("Tenon: --game selects a built-in sample in tenon play only\n");

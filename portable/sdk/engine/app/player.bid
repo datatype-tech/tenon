@@ -1,3 +1,5 @@
 // Linked in place of the desktop SDK launcher. The project's main.bid and
 // its Game object are compiled from the original source on every target.
 var launch(entry,title) => import("engine.portable.loop").launch(entry,title);
+// Lightweight players use the host's display profile and resolution.
+var launch_filmic(entry,title) => launch(entry,title);

@@ -25,13 +25,23 @@ private var starter(root,dir) =>
 private var sample(root,dir,template) => {
     const sailing=template=="voyage";
     const showcase=template=="showcase";
-    const module=showcase ? "showcase" : (sailing ? "voyage" : "game");
+    const module=template=="crossing" ? "game" : template;
     if (!fs.mkdir(dir+"/game")) return false;
     const src=root+"/samples/"+module;
     const files=std.result(fs.list(src));
     if (!files.ok) return false;
     for (name in files.value) {
         if (name.ends_with(".bid") && !copy(src+"/"+name,dir+"/game/"+name,module)) return false;
+    }
+    if (template=="meridian") {
+        var args=import("std.collections").strings();
+        for (arg in ["-E","copy_directory",src+"/assets",dir+"/assets"]) args.push(arg);
+        if (cli.call("cmake",args)!=0 || !copy(src+"/tenon.assets",dir+"/tenon.assets","")) return false;
+        return fs.write(dir+"/main.bid",
+            "var main() => {\n"+
+            "    const folder=import(\"tenon.engine.assets.library\").project();\n"+
+            "    const game=import(\"game.meridian\").Meridian(folder);\n"+
+            "    return import(\"tenon.engine.app.player\").launch_filmic(game,\"Meridian\");\n}\n");
     }
     if (showcase) return fs.mkdir(dir+"/assets") &&
         copy(root+"/samples/timelines/Watch.json",dir+"/assets/Watch.json","") &&

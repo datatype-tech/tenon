@@ -9,6 +9,7 @@ var Selection() => {
     var error="";
 
     var init(name,lod) => {
+        if (name=="meridian") name=import("engine.assets.library").root()+"/meridian/assets/Atrium.tnm";
         if (name=="rehearsal" || name=="prologue") name=import("engine.assets.library").root()+"/levels/MoonGate.tnm";
         if (name=="studio") scene=studio.build();
         else if (name=="ridge") {

@@ -2,7 +2,7 @@ var help() => {
     print("Tenon | Bid game engine and renderer\n");
     print("Usage: tenon [render] [--headless | --window] [options]\n");
     print("       tenon verify [--backend NAME] [--device N] [--vendor NAME] [--require-gpu]\n");
-    print("       tenon play [--game crossing|voyage|showcase] [--headless] [--demo] [--intro] [--frames N] [--fps N]\n");
+    print("       tenon play [--game crossing|voyage|showcase|meridian] [--headless] [--demo] [--intro] [--frames N] [--fps N]\n");
     import("engine.project.commands").help();
     import("engine.project.snapshot").help();
     print("         --settings opens the options panel (F2). Arrows adjust values and Escape returns.\n");
@@ -14,9 +14,10 @@ var help() => {
     print("         --resume FILE.tnr [--resume-tick N]  Take control after N ticks or the whole recording\n");
     print("         Enter start, A/D move, Space jump, J fire, K dash, L guard, P pause, R restart\n");
     print("         Voyage   A/D steer, Space boost, J brake, K weather, hold L to pilot, P pause, R restart\n");
+    print("         Meridian A/D orbit, I/S raise or lower, Space lock the bead, P pause, R restart\n");
     print("         Showcase A/D scene, I/S zoom, Space or P play/pause, K weather, R rewind, F2 search, drag to seek\n");
     print("  --window                            SDL3 viewer, Escape to exit or set --frames\n");
-    print("  --scene studio|gallery|ridge|ocean|river|falls|burst|ichor|wind|rehearsal|prologue|FILE    TML level (.tnm) or glTF 2.0 (.gltf/.glb)\n");
+    print("  --scene studio|meridian|gallery|ridge|ocean|river|falls|burst|ichor|wind|rehearsal|prologue|FILE    TML level (.tnm) or glTF 2.0 (.gltf/.glb)\n");
     print("  --list-models --scene builtin:NAME  Built-in models, --lod auto|0|1|2\n");
     print("  --backend auto|vulkan|compute|cpu|nvidia|amd   Auto selects KHR, GPU compute, then CPU\n");
     print("  --vendor any|nvidia|amd  --upscaler off|spatial|temporal|dlss (DLSS requires NGX + RTX, defaults to 2/3 scale)\n");

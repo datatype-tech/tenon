@@ -1,0 +1,76 @@
+private var alignment=import("samples.meridian.alignment");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private const zero=[0.0,0.0,0.0];
+private const unit=[1.0,1.0,1.0];
+private const brass=[0.67,0.37,0.11];
+private const gold=[1.0,0.49,0.125];
+private const names=["East","West","Dusk"];
+private const plates=["Stamp0","Stamp1","Stamp2"];
+
+private var emission(materials,index,color,energy) => {
+    for (k in 0..3) materials.set(index*16+7+k,color[k]*energy);
+}
+
+var Mechanism() => {
+    private var seals=import("std.collections").numbers();
+    private var pendants=import("std.collections").numbers();
+    private var sockets=import("std.collections").numbers();
+    private var lamps=import("std.collections").numbers();
+    private var rim= -1;
+    private var light= -1;
+
+    var install(scene) => {
+        const mat=scene.material(brass,0.91,0.21);
+        const lamp=scene.material([0.99,0.48,0.13],0.22,0.12);
+        const wire=scene.material([0.16,0.098,0.032],0.86,0.39);
+        rim=scene.world.material(scene.world.find("Glass"));
+        light=scene.lights.find(scene.world.find("Edge"));
+        if (rim<0 || light<0 || wire<0) return false;
+        for (i in 0..3) {
+            const name=names[i];
+            const seal=scene.world.material(scene.world.find(plates[i]));
+            const socket=scene.material([0.38,0.194,0.071],0.91,0.26);
+            const glow=scene.material([0.125,0.074,0.048],0.38,0.22);
+            if (seal<0 || glow<0) return false;
+            sockets.push(socket);
+            seals.push(seal);
+            lamps.push(glow);
+            const target=alignment.dial(i);
+            const axis=[90.0,0.0,0.0];
+            if (scene.add(name+"Socket",0,"torus",socket,target,axis,[0.248,0.164,0.248])<0 ||
+                scene.add(name+"Dial",0,"ring",glow,m.add(target,[0.0,0.0,0.026]),axis,[0.196,0.018,0.196])<0)
+                return false;
+            const pos=alignment.bead(i);
+            const id=scene.add(name+"Pendant",0,"group",0,pos,zero,unit);
+            const drop=3.49-pos[1];
+            if (id<0 || scene.add(name+"Line",id,"box",wire,[0.0,drop/2.0,0.0],zero,[0.0048,drop,0.0048])<0 ||
+                scene.add(name+"Crown",id,"cylinder",mat,[0.0,0.046,0.0],zero,[0.038,0.02,0.038])<0 ||
+                scene.add(name+"Amber",id,"sphere",lamp,zero,zero,[0.078,0.082,0.078])<0 ||
+                scene.add(name+"Band",id,"ring",mat,zero,zero,[0.082,0.007,0.082])<0) return false;
+            pendants.push(id);
+        }
+        emission(scene.materials,lamp,gold,3.5);
+        return true;
+    }
+
+    var update(scene,state) => {
+        const pulse=0.5+0.5*math.sin(state.ticks*0.052);
+        const end=state.solved() ? math.min(1.0,state.age/90.0) : 0.0;
+        const ready=state.aligned();
+        const a=scene.materials;
+        for (i in 0..3) {
+            const active=i==state.locks;
+            const passed=i<state.locks;
+            if (!scene.world.show(pendants.get(i),active)) return false;
+            const color=active && ready ? [0.4,1.0,0.78] : gold;
+            const gain=active ? (ready ? 4.0 : 2.1+pulse) : (passed ? 0.76 : 0.0);
+            emission(a,sockets.get(i),color,active ? 0.23*gain : 0.0);
+            emission(a,lamps.get(i),color,gain);
+            emission(a,seals.get(i),gold,passed ? 1.42 : 0.0);
+        }
+        emission(a,rim,gold,0.04*state.locks+end*0.72);
+        const glow=state.locks>0 ? math.max(0.0,1.0-state.age/64.0) : 0.0;
+        return scene.lights.energy(light,m.mul([1.0,0.54,0.28],0.68+end*0.42+glow*1.35));
+    }
+}

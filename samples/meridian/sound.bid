@@ -1,0 +1,41 @@
+private var audio=import("engine.audio.mixer");
+
+var Sound() => {
+    private var mix=audio.Mixer();
+    private var ready=false;
+    private var muted=false;
+    private var recording=false;
+    private var bell= -1;
+    private var click= -1;
+
+    var open(cfg) => {
+        const device=cfg.window && cfg.game.live_audio;
+        muted=cfg.game.muted;
+        recording=cfg.game.audio!="";
+        if (!recording && !device) return true;
+        ready=mix.open(cfg.game.layout,device);
+        if (!ready) return device;
+        const folder=import("engine.assets.library").root()+"/game/audio/";
+        bell=mix.load(folder+"bell.wav");
+        click=mix.load(folder+"step.wav");
+        const air=mix.load(folder+"steam.wav");
+        const loop=mix.play(air,audio.ambience,true,0.085,0.41);
+        return bell>0 && click>0 && loop>0 && (!recording || mix.record(cfg.game.audio));
+    }
+    var update(signal,paused,toggle) => {
+        if (!ready) return;
+        if (toggle) muted=!muted;
+        mix.paused=paused;
+        mix.bus(audio.master,muted ? 0.0 : 0.84);
+        if (signal<0) mix.play(click,audio.effects,false,0.32,0.64);
+        if (signal>0) mix.play(bell,audio.effects,false,signal==3 ? 0.51 : 0.32,signal==3 ? 0.54 : 0.71);
+    }
+    var advance(n) => !ready || mix.advance(n);
+    var pump(seconds) => !ready || mix.pump(seconds);
+    var close(ok) => {
+        if (!ready) return true;
+        const done=!recording || !ok || mix.finish();
+        mix.close(); ready=false;
+        return done;
+    }
+}

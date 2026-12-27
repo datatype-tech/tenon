@@ -1,0 +1,68 @@
+"""Compile a standalone project and compare three OS targets with the full renderer."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from PIL import Image
+
+env = dict(os.environ, WINEDEBUG="-all", VK_DRIVER_FILES="/invalid", SDL_AUDIODRIVER="dummy")
+expected = "Meridian | 840 ticks | 3/3 seals | solved"
+
+
+def run(*args):
+    done = subprocess.run(args, cwd=root, text=True, env=env, timeout=300, capture_output=True)
+    log = done.stdout + done.stderr
+    print(log, flush=True)
+    assert done.returncode == 0, args
+    return log
+
+
+def marble(path):
+    with Image.open(path) as picture:
+        w, h = picture.size
+        sample = [picture.getpixel((x, y))[1] for x in range(int(w*.46), int(w*.50))
+                  for y in range(int(h*.29), int(h*.46))]
+        assert sum(sample) > 50 * len(sample) and max(sample) - min(sample) > 12, path
+
+
+with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
+    root = Path(folder)
+    project = root / "Project 子午庭"
+    app = Path(sys.argv[1]).resolve()
+    run(app, "init", project, "--template", "meridian")
+    run(app, "package", project, "--target", "all", "-o", root / "Release")
+    credits = (project / "assets/CREDITS.txt").read_bytes()
+    shutil.rmtree(project)
+    game = (root / "Release").rename(root / "Moved")
+    samples = game / "linux/share/tenon/samples"
+    assert (samples / "game/fonts/DejaVu-LICENSE").is_file()
+    assert not (samples / "library").exists() and not (samples / "meridian").exists()
+    assert not (samples / "game/audio/lantern.ogg").exists()
+    for platform in ("windows", "web"):
+        assert (game / platform / "licenses/Project.txt").read_bytes() == credits
+    base = ["--headless", "--width", "320", "--height", "180"]
+    log = run(game / "linux/bin/game", *base, "--backend", "cpu", "--demo", "--quality", "live",
+              "--fps", "1", "--record", "full.tnr", "-o", "full.png")
+    assert expected in log
+    live = game / "linux/bin/game-live"
+    opts = [*base, "--ticks", "840", "--stride", "120", "--demo"]
+    assert expected in run(live, *opts, "--record", "live.tnr", "--capture", "live.png")
+    tape = (root / "full.tnr").read_bytes()
+    assert (root / "live.tnr").read_bytes() == tape
+    run(live, *base, "--ticks", "2", "--capture", "start.png")
+    marble(root / "start.png")
+
+    wine = shutil.which("wine") or "/usr/lib/wine/wine64"
+    if Path(wine).is_file() and shutil.which("xvfb-run"):
+        env.setdefault("WINEPREFIX", str(root / "wine"))
+        exe = game / "windows/game.exe"
+        assert expected in run("xvfb-run", "-a", wine, exe, *opts, "--record", "windows.tnr")
+        assert (root / "windows.tnr").read_bytes() == tape
+        assert expected in run("xvfb-run", "-a", wine, exe, *base, "--replay", "full.tnr",
+                               "--ticks", "840", "--stride", "120", "--capture", "windows.png")
+    if shutil.which("node") and shutil.which("google-chrome"):
+        env["TENON_TEST_TAPE"] = str(root / "full.tnr")
+        run("node", Path(__file__).with_name("browser.mjs"), game / "web", "meridian", root)
+        marble(root / "atrium.png")

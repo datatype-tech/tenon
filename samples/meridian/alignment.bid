@@ -1,0 +1,112 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private const turns=[20.0,-23.0,9.0];
+private const levels=[1.36,1.78,1.18];
+private const arc=[60.0,-71.0,111.0];
+private const pace=0.56;
+private const lift=0.0105;
+
+private var clamp(x,a,b) => math.min(b,math.max(a,x));
+private var ease(t) => {
+    const x=clamp(t,0.0,1.0);
+    return x*x*(3.0-2.0*x);
+}
+private var viewpoint(angle,height) => {
+    const t=m.radians(angle);
+    return [3.38*math.sin(t),height,3.38*math.cos(t)];
+}
+var dial(i) => {
+    const theta=m.radians(arc[i]);
+    return [0.801*math.sin(theta),1.66+0.801*math.cos(theta),-0.242];
+}
+var bead(i) => {
+    const target=dial(i);
+    return m.add(target,m.mul(m.sub(viewpoint(turns[i],levels[i]),target),0.2));
+}
+
+var Alignment() => {
+    var yaw= -16.0;
+    var height=1.36;
+    var ticks=0;
+    var age=0;
+    var locks=0;
+    var missed=0;
+    var signal=0;
+    var paused=false;
+
+    var reset() => {
+        yaw= -16.0;
+        height=1.36;
+        ticks=0;
+        age=0;
+        locks=0;
+        missed=0;
+        signal=0;
+        paused=false;
+    }
+    var solved() => locks==3;
+    var eye() => viewpoint(yaw,height);
+    // The lock tests the distance from the suspended bead to the line of
+    // sight through the dial. Screen resolution and frame rate do not enter.
+    var gap() => {
+        if (this.solved()) return 0.0;
+        const target=dial(locks);
+        const axis=m.unit(m.sub(this.eye(),target));
+        const delta=m.cross(m.sub(bead(locks),target),axis);
+        return math.sqrt(m.dot(delta,delta));
+    }
+    var aligned() => this.gap()<=0.044;
+    var guide() => {
+        if (this.solved() || this.aligned()) return 0;
+        if (math.abs(turns[locks]-yaw)*0.059>math.abs(levels[locks]-height))
+            return yaw<turns[locks] ? 1 : 2;
+        return height<levels[locks] ? 3 : 4;
+    }
+
+    var step(cmd) => {
+        signal=0;
+        if (cmd.reset || (this.solved() && (cmd.jump || cmd.start))) { this.reset(); return; }
+        if (cmd.pause) paused=!paused;
+        if (paused) return;
+        ticks++;
+        age++;
+        if (missed>0) missed--;
+        yaw=clamp(yaw+cmd.move*pace,-32.0,32.0);
+        height=clamp(height+cmd.aim*lift,1.04,1.93);
+        if (this.solved() || (!cmd.jump && !cmd.start)) return;
+        if (!this.aligned()) { missed=50; signal= -1; return; }
+        locks++;
+        age=0;
+        missed=0;
+        signal=locks;
+    }
+
+    // A scripted camera operator sends the same quantized commands as the
+    // player. The recording needs no special demo flag to play identically.
+    var pilot() => {
+        var command=import("engine.gameplay.command").Command();
+        if (this.solved()) return command;
+        const previous=math.max(0,locks-1);
+        const from=locks==0 ? -16.0 : turns[previous];
+        const level=locks==0 ? 1.36 : levels[previous];
+        const k=ease((age-17.0)/134.0);
+        command.move=clamp((from+(turns[locks]-from)*k-yaw)/pace,-1.0,1.0);
+        command.aim=clamp((level+(levels[locks]-level)*k-height)/lift,-1.0,1.0);
+        command.jump=age==172;
+        return command;
+    }
+
+    var camera(lens) => {
+        const finish=this.solved() ? ease(age/196.0) : 0.0;
+        const sweep=finish*(1.0-ease((age-217.0)/104.0));
+        const angle=yaw-18.5*sweep;
+        const rise=height+(1.72-height)*sweep;
+        lens.entity= -1;
+        lens.eye=viewpoint(angle,rise);
+        lens.target=[0.11+0.12*sweep,1.51+0.22*sweep,0.0];
+        lens.fov=37.0-17.8*sweep;
+        lens.focus=3.355-0.095*sweep;
+        lens.aperture=0.021+0.041*sweep;
+        return lens;
+    }
+}

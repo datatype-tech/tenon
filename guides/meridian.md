@@ -1,0 +1,55 @@
+# Meridian · 子午庭
+
+穿过庭院的日光照亮了雕像背后的黄铜刻度。移动视角，让悬在眼前的金珠和远处发光的圆环重合。三道刻印点亮后，镜头会移向石像，随后回到庭院。
+
+## 玩一局
+
+```sh
+T=./build/bin/tenon
+$T play --game meridian --quality live
+```
+
+用 **A / D** 环绕，**I / S** 抬高或降低视角，光环转为薄荷绿时按 **空格**。按 **P** 暂停、**R** 重置、**M** 静音。触屏使用两侧的方向按钮和菱形确认键。进度条反映当前视线与目标的距离。失误后或长时间没有对准时会显示方向提示。
+
+## 拍摄和调试
+
+```sh
+$T render --scene meridian --quality photo --backend cpu --spp 48 \
+  --width 1280 --height 720 --exposure 0.31 -o shots/atrium.png
+$T render --scene meridian --quality photo --width 1920 --height 1080 \
+  --fov 22 --focus 3.23 --aperture 0.052 --spp 64 --exposure 0.36 -o shots/portrait.png
+$T play --game meridian --headless --demo --quality live --fps 24 \
+  --record shots/garden.tnr --trace shots/time.json --inspect shots/tree.json -o shots/end.png
+$T play --game meridian --replay shots/garden.tnr --no-hud --quality live \
+  --width 1280 --height 720 --fps 24 -o shots/garden.mp4
+```
+
+`--scene meridian` 只加载庭院。默认采用 `photo` 档，每像素 16 次采样、4 次反弹，适合离线拍摄。`--game meridian` 加入动态机关、音效和提示。演示通过相同的输入接口操控镜头，60 Hz 的 840 个逻辑步共 14 秒。影片导出需要 [FFmpeg](video.md)。回放只记录操作，拍摄时可以更改画质、输出尺寸和帧率。
+
+## 改成自己的游戏
+
+```sh
+$T init build/Garden --template meridian
+$T check build/Garden --target all
+$T package build/Garden --target all -o build/Garden-release
+$T package build/Garden --target web -o build/Garden.html
+$T package build/Garden --target video -o build/Garden.mp4 -- --quality live --fps 24
+```
+
+- [Atrium.tnm](../samples/meridian/assets/Atrium.tnm) 定义相机、HDR 天空、日光、区域灯和场景。墙柱共享一组混凝土贴图，蕨叶使用独立的透明遮罩。
+- [alignment.bid](../samples/meridian/alignment.bid) 用空间中的点到直线距离判定对齐。修改 `turns`、`levels` 和 `arc` 可以设计新的刻印位置。
+- [mechanism.bid](../samples/meridian/mechanism.bid) 控制机关和材质发光。[panel.bid](../samples/meridian/panel.bid) 提供中英文提示和触控布局。[sound.bid](../samples/meridian/sound.bid) 混合环境声、碰撞声和钟声。
+- [tenon.assets](../samples/meridian/tenon.assets) 只保留游戏使用的共享资源。完整版使用 `player.launch_filmic(game,title)`，默认 640 × 360 和胶片色调。显式尺寸与 `--tone` 优先。轻量版由宿主选择显示尺寸，使用实时光栅渲染。
+
+## 美术素材
+
+庭院和机关由 Tenon 实体组合。模型、材质和 HDR 环境来自 [Poly Haven 的 CC0 资源库](https://polyhaven.com/license)，使用 1K 版本。[署名文件](../samples/meridian/assets/CREDITS.txt) 随工程和发布包提供。
+
+| 资源 | 作者 |
+| --- | --- |
+| [Marble Bust 01](https://polyhaven.com/a/marble_bust_01) | Rico Cilliers |
+| [Fern 02](https://polyhaven.com/a/fern_02) | Rico Cilliers、Rob Tuytel |
+| [Forest Slope](https://polyhaven.com/a/forest_slope) | Andreas Mischok |
+| [Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007) | Charlotte Baglioni、Dario Barresi、Rico Cilliers |
+| [Mossy Cobblestone](https://polyhaven.com/a/mossy_cobblestone) | Sơn Nguyễn |
+| [Rusty Metal 02](https://polyhaven.com/a/rusty_metal_02) | Rob Tuytel |

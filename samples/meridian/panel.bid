@@ -1,0 +1,91 @@
+private var math=import("std.math");
+private const ink=0x090f0f;
+private const paper=0xfff7e1;
+private const brass=0xffcc76;
+private const mint=0xa1ffdd;
+private const english=["Lock the light","Orbit right","Orbit left","Raise the view","Lower the view"];
+private const chinese=["确认刻印","向右环绕","向左环绕","抬高视角","降低视角"];
+
+var Panel() => {
+    private var fonts=import("engine.ui.fonts").Fonts();
+    private var zh=true;
+    private var visible=true;
+    private var face=0;
+    var open(cfg) => {
+        zh=cfg.game.chinese;
+        visible=cfg.game.hud;
+        const pad=cfg.game.pad;
+        if (!pad.hint("A D",zh ? "环绕" : "Orbit") || !pad.hint("I S",zh ? "升降" : "Height") ||
+            !pad.hint("Space",zh ? "确认" : "Lock") || !pad.hint("P",zh ? "暂停" : "Pause") ||
+            !pad.hint("R",zh ? "重置" : "Restart") ||
+            !pad.button("left","left","‹",zh ? "向左" : "Orbit left") ||
+            !pad.button("left","right","›",zh ? "向右" : "Orbit right") ||
+            !pad.button("right","aim-up","↑",zh ? "抬高" : "Raise") ||
+            !pad.button("right","aim-down","↓",zh ? "降低" : "Lower") ||
+            !pad.button("primary","jump","◇",zh ? "确认" : "Lock")) return false;
+        if (!visible) return true;
+        if (!fonts.open(import("engine.assets.library").root()+"/game/fonts")) return false;
+        face=zh ? fonts.han : fonts.latin;
+        return true;
+    }
+
+    private var jewel(c,x,y,r,color,filled) => {
+        c.line(x,y-r,x+r,y,0.93,color,244);
+        c.line(x+r,y,x,y+r,0.93,color,244);
+        c.line(x,y+r,x-r,y,0.93,color,244);
+        c.line(x-r,y,x,y-r,0.93,color,244);
+        if (filled) c.disk(x,y,1.7,color,255);
+    }
+
+    private var heading(c,state) => {
+        c.fade(0.0,11.0,124.0,23.0,ink,113,0);
+        this.jewel(c,18.0,22.6,5.4,brass,true);
+        c.line(18.0,14.6,18.0,30.6,0.65,brass,222);
+        c.text(fonts.latin,"M E R I D I A N",30.0,25.0,7.0,0,paper,248);
+        const x=c.center*2.0-20.0;
+        c.fade(x-65.0,11.0,86.0,23.0,ink,0,113);
+        for (i in 0..3) {
+            const locked=i<state.locks;
+            this.jewel(c,x-15.0*(2-i),22.0,i==state.locks ? 5.0 : 3.2,
+                locked || i==state.locks ? brass : paper,locked);
+        }
+    }
+    private var status(c,state) => {
+        const pause=state.paused;
+        const done=state.solved();
+        const help=state.guide();
+        const ready=help==0 && !done && !pause;
+        const keys=["SPACE","D","A","I","S"];
+        var label=zh ? chinese[help] : english[help];
+        var key=keys[help];
+        if (pause) { key="P"; label=zh ? "暂停中，按键继续" : "Paused   /   Resume"; }
+        else if (done) { key="R"; label=zh ? "三道刻印已点亮，重新开始" : "All seals lit   /   Restart"; }
+        else if (!ready && state.age<480 && state.missed==0) {
+            const lift=help>=3;
+            key=lift ? "I  S" : "A  D";
+            if (lift) label=zh ? "调整高度，让金珠落在环心" : "Match the height of the lit ring";
+            else label=zh ? "环绕视角，将金珠对准光环" : "Align the amber bead with the lit ring";
+        }
+        const w=202.0;
+        const bar=c.layer(c.center-w*0.5,c.bottom-37.0,1.0);
+        bar.rounded(0.0,0.0,w,23.0,3.0,ink,196);
+        const tint=ready ? mint : (state.missed>0 ? 0xffa179 : brass);
+        bar.rounded(4.5,4.5,33.5,14.0,2.0,tint,232);
+        bar.text(fonts.latin,key,21.25,14.1,7.0,1,ink,255);
+        bar.fit(face,label,40.0+(w-42.0)*0.5,14.6,zh ? 9.0 : 7.9,w-49.0,1,paper,255);
+        if (!done && !pause) {
+            const fill=math.max(0.04,math.min(1.0,1.0-(state.gap()-0.044)/0.43));
+            bar.rect(2.0,22.0,w-4.0,1.0,paper,56);
+            bar.rect(2.0,22.0,(w-4.0)*fill,1.0,tint,232);
+        }
+    }
+    var draw(id,capture,state) => {
+        if (!visible) return true;
+        if (!capture.display(id,0)) return false;
+        const c=import("engine.ui.canvas").Canvas(id,capture.width,capture.height);
+        this.heading(c,state);
+        this.status(c,state);
+        return true;
+    }
+    var close() => fonts.close();
+}

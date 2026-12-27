@@ -2,6 +2,7 @@ private var math=import("std.math");
 
 var Settings() => {
     var sample="";
+    var filmic=false;
     var title="Tenon  /  Ember Crossing";
     var pad=import("engine.ui.pad").Pad();
     var menu=import("engine.ui.focus").Focus();
@@ -38,6 +39,7 @@ var Settings() => {
     }
     var value(key,text) => {
         if (key=="--game") {
+            if (text=="meridian") { sample=text; title="Meridian"; return true; }
             if (text!="crossing" && text!="voyage" && text!="showcase") return false;
             sample=text;
             title=sample=="showcase" ? "Tenon  /  Showcase" :

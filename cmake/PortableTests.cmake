@@ -6,7 +6,7 @@ if(TENON_PORTABLE_TESTS)
     if(TENON_TEST_NODE)
         tenon_test(portable.atlas "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/atlas.mjs")
     endif()
-    foreach(scene panorama terrain particles surface transparency showcase defocus beams)
+    foreach(scene meridian panorama terrain particles surface transparency showcase defocus beams)
         tenon_test(portable.${scene} "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/${scene}.py" "${app}")
         set_tests_properties(portable.${scene} PROPERTIES TIMEOUT 480 LABELS "portable"

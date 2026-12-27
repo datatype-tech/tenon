@@ -4,6 +4,17 @@ Tenon 是用 [Bid](https://github.com/datatype-tech/bid) 开发的树形游戏�
 
 [main.bid](main.bid) 只有一行启动调用。世界、游戏循环、动画、特效、混音、CPU 着色与重建由 Bid 实现。`native/` 通过 `bid-bind`、`std.native` 和 C ABI 接入底层库。WebAssembly、Windows 和 Linux 轻量播放器共用 Bid 游戏循环，平台适配和资源解码在 `portable/`。Vulkan、OpenGL 和 WebGL 2 管线使用 GLSL。每个项目源码文件最多 200 行，构建时自动检查。
 
+## 子午庭 · 写实光照与视差解谜
+
+[《子午庭》](guides/meridian.md) 将 HDR 林间天光、大理石雕像、黄铜装置和蕨类植物放在同一个可玩的场景中。用 A / D 环绕、I / S 升降，金珠对准光环后按空格。项目包含可编辑的关卡和 Bid 游戏代码。
+
+```sh
+./bin/tenon play --game meridian --quality live
+./bin/tenon render --scene meridian --quality photo -o atrium.png
+./bin/tenon init Garden --template meridian
+./bin/tenon package Garden --target web -o Garden.html
+```
+
 ## 先运行
 
 下载运行包的用户解压后进入包目录。无需安装 Bid 即可运行示例。依赖和目录布局见[独立运行说明](guides/runtime.md)。

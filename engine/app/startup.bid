@@ -18,6 +18,10 @@ var start() => {
     if (options.plan) return import("engine.app.context").plan(options);
     if (options.list_devices) return import("engine.app.player").devices();
     if (options.list_models) { import("engine.assets.library").show(); return 0; }
+    if (options.play && options.game.sample=="meridian") {
+        const assets=import("engine.assets.library").root()+"/meridian/assets";
+        return import("engine.app.game").start(options,import("samples.meridian.meridian").Meridian(assets));
+    }
     if (options.play && options.game.sample=="showcase")
         return import("engine.app.game").start(options,import("samples.showcase.showcase").Showcase());
     if (options.play && options.game.sample=="voyage")

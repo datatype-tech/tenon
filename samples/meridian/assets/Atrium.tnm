@@ -1,0 +1,160 @@
+level Atrium {
+    # Each definition occupies one slot for all of its instances.
+    entity Pavers { type=material; color=0.52,0.57,0.54; roughness=0.35; metallic=0; scale=0.42;
+        albedo_map="mossy_cobblestone/Diffuse.jpg"; normal_map="mossy_cobblestone/nor_gl.jpg";
+        metal_rough_map="mossy_cobblestone/arm.jpg"; occlusion_map="mossy_cobblestone/arm.jpg"; }
+    entity Concrete { type=material; color=0.55,0.61,0.64; roughness=0.78; metallic=0; scale=0.33;
+        albedo_map="concrete_wall_007/Diffuse.jpg"; normal_map="concrete_wall_007/nor_gl.jpg";
+        metal_rough_map="concrete_wall_007/arm.jpg"; occlusion_map="concrete_wall_007/arm.jpg"; }
+    entity Iron { type=material; color=0.8,0.6,0.46; roughness=0.45; metallic=0.87; scale=0.74;
+        albedo_map="rusty_metal_02/Diffuse.jpg"; normal_map="rusty_metal_02/nor_gl.jpg";
+        metal_rough_map="rusty_metal_02/arm.jpg"; occlusion_map="rusty_metal_02/arm.jpg"; }
+    entity Obsidian { type=material; color=0.022,0.026,0.027; roughness=0.24; metallic=0.55; }
+    entity Brass { type=material; color=0.67,0.382,0.118; roughness=0.225; metallic=0.94; }
+    entity Slate { type=material; color=0.036,0.033,0.027; roughness=0.19; metallic=0.12; }
+
+    entity Lens { type=camera; pos=-0.92,1.36,3.25; target=0.25,1.53,0; fov=36; aperture=0.036; focus=3.355;
+        exposure=0.26; contrast=1.1; vignette=0.25; saturation=0.88; bloom=0.14; }
+    entity Dawn { type=sky; environment="forest_slope.hdr"; yaw=205; exposure=-0.92; }
+    entity Sun { type=sun; direction=-0.91,-0.47,-0.28; color=1,0.754,0.48; intensity=6.5; angle=1.34; }
+
+    # Colonnade
+    entity Floor { type=box; pos=0,-0.06,0; size=14,0.12,13; material=Pavers; }
+    entity Wall { type=bevel; pos=-3,2.4,-0.2; size=0.4,4.8,8; material=Concrete; }
+    entity Back { type=bevel; pos=-1.95,2.1,-2.3; size=2.5,4.2,0.3; material=Concrete; }
+    entity Lintel { type=bevel; pos=0,3.66,-2.34; size=7.4,1.3,0.37; material=Concrete; }
+    entity Arch0 { type=bevel; pos=1.45,1.75,-2.35; size=0.33,3.5,0.56; material=Concrete; }
+    entity Arch1 { type=bevel; pos=2.32,1.75,-2.35; size=0.33,3.5,0.56; material=Concrete; }
+    entity Arch2 { type=bevel; pos=3.19,1.75,-2.35; size=0.33,3.5,0.56; material=Concrete; }
+    entity Arch3 { type=bevel; pos=4.06,1.75,-2.35; size=0.33,3.5,0.56; material=Concrete; }
+    entity Arch4 { type=bevel; pos=4.93,1.75,-2.35; size=0.33,3.5,0.56; material=Concrete; }
+    entity Slat0 { type=bevel; pos=-0.68,1.58,-2.14; size=0.028,3.12,0.09; material=Iron; }
+    entity Slat1 { type=bevel; pos=-0.578,1.58,-2.14; size=0.028,3.12,0.09; material=Iron; }
+    entity Slat2 { type=bevel; pos=-0.476,1.58,-2.14; size=0.028,3.12,0.09; material=Iron; }
+    entity Slat3 { type=bevel; pos=-0.374,1.58,-2.14; size=0.028,3.12,0.09; material=Iron; }
+    entity Slat4 { type=bevel; pos=-0.272,1.58,-2.14; size=0.028,3.12,0.09; material=Iron; }
+    entity Slat5 { type=bevel; pos=-0.17,1.58,-2.14; size=0.028,3.12,0.09; material=Iron; }
+    entity Slat6 { type=bevel; pos=-0.068,1.58,-2.14; size=0.028,3.12,0.09; material=Iron; }
+    entity Slat7 { type=bevel; pos=0.034,1.58,-2.14; size=0.028,3.12,0.09; material=Iron; }
+    entity Rafter0 { type=bevel; pos=-2.7,3.46,0.4; size=0.21,0.37,6; material=Iron; }
+    entity Rafter1 { type=bevel; pos=-2.08,3.46,0.4; size=0.21,0.37,6; material=Iron; }
+    entity Rafter2 { type=bevel; pos=-1.46,3.46,0.4; size=0.21,0.37,6; material=Iron; }
+    entity Rafter3 { type=bevel; pos=-0.84,3.46,0.4; size=0.21,0.37,6; material=Iron; }
+    entity Rafter4 { type=bevel; pos=-0.22,3.46,0.4; size=0.21,0.37,6; material=Iron; }
+    entity Rafter5 { type=bevel; pos=0.4,3.46,0.4; size=0.21,0.37,6; material=Iron; }
+    entity Rafter6 { type=bevel; pos=1.02,3.46,0.4; size=0.21,0.37,6; material=Iron; }
+    entity Rafter7 { type=bevel; pos=1.64,3.46,0.4; size=0.21,0.37,6; material=Iron; }
+
+    # Pedestal and timepiece
+    entity Step { type=cylinder; pos=0,0.072,0; size=2.13,0.144,1.86; material=Concrete; }
+    entity Inset { type=cylinder; pos=0,0.17,0; size=1.77,0.074,1.54; material=Obsidian; }
+    entity Foot { type=cylinder; pos=0,0.21,0; size=1.44,0.041,1.44; material=Brass; }
+    entity Base { type=bevel; pos=0,0.56,0; size=0.8,0.69,0.8; material=Concrete; }
+    entity Cap { type=bevel; pos=0,0.905,0; size=0.83,0.072,0.83; material=Obsidian; }
+    entity Metal { type=bevel; pos=0,0.946,0; size=0.82,0.017,0.82; material=Brass; }
+    entity Plinth { type=bevel; pos=0,0.972,0; size=0.79,0.045,0.79; material=Slate; }
+    entity Tag { type=bevel; pos=0,0.768,0.401; size=0.3,0.074,0.012; material=Brass; }
+    entity Statue { type=model; src="marble_bust_01/marble_bust_01.gltf"; pos=0,0.994,0; rot=0,18,0; size=2.12,2.12,2.12; }
+    entity Oculus { type=ring; pos=0,1.66,-0.32; size=1.67,0.075,1.67; rot=90,0,0; material=Iron; }
+    entity Mark0 { type=box; pos=0,2.46,-0.27; size=0.019,0.057,0.016; material=Brass; }
+    entity Mark1 { type=box; pos=0.10442,2.45316,-0.27; size=0.009,0.021,0.016; rot=0,0,-7.5; material=Brass; }
+    entity Mark2 { type=box; pos=0.20706,2.43274,-0.27; size=0.009,0.021,0.016; rot=0,0,-15; material=Brass; }
+    entity Mark3 { type=box; pos=0.30615,2.3991,-0.27; size=0.009,0.021,0.016; rot=0,0,-22.5; material=Brass; }
+    entity Mark4 { type=box; pos=0.4,2.35282,-0.27; size=0.019,0.057,0.016; rot=0,0,-30; material=Brass; }
+    entity Mark5 { type=box; pos=0.48701,2.29468,-0.27; size=0.009,0.021,0.016; rot=0,0,-37.5; material=Brass; }
+    entity Mark6 { type=box; pos=0.56569,2.22569,-0.27; size=0.009,0.021,0.016; rot=0,0,-45; material=Brass; }
+    entity Mark7 { type=box; pos=0.63468,2.14701,-0.27; size=0.009,0.021,0.016; rot=0,0,-52.5; material=Brass; }
+    entity Mark8 { type=box; pos=0.69282,2.06,-0.27; size=0.019,0.057,0.016; rot=0,0,-60; material=Brass; }
+    entity Mark9 { type=box; pos=0.7391,1.96615,-0.27; size=0.009,0.021,0.016; rot=0,0,-67.5; material=Brass; }
+    entity Mark10 { type=box; pos=0.77274,1.86706,-0.27; size=0.009,0.021,0.016; rot=0,0,-75; material=Brass; }
+    entity Mark11 { type=box; pos=0.79316,1.76442,-0.27; size=0.009,0.021,0.016; rot=0,0,-82.5; material=Brass; }
+    entity Mark12 { type=box; pos=0.8,1.66,-0.27; size=0.019,0.057,0.016; rot=0,0,-90; material=Brass; }
+    entity Mark13 { type=box; pos=0.79316,1.55558,-0.27; size=0.009,0.021,0.016; rot=0,0,-97.5; material=Brass; }
+    entity Mark14 { type=box; pos=0.77274,1.45294,-0.27; size=0.009,0.021,0.016; rot=0,0,-105; material=Brass; }
+    entity Mark15 { type=box; pos=0.7391,1.35385,-0.27; size=0.009,0.021,0.016; rot=0,0,-112.5; material=Brass; }
+    entity Mark16 { type=box; pos=0.69282,1.26,-0.27; size=0.019,0.057,0.016; rot=0,0,-120; material=Brass; }
+    entity Mark17 { type=box; pos=0.63468,1.17299,-0.27; size=0.009,0.021,0.016; rot=0,0,-127.5; material=Brass; }
+    entity Mark18 { type=box; pos=0.56569,1.09431,-0.27; size=0.009,0.021,0.016; rot=0,0,-135; material=Brass; }
+    entity Mark19 { type=box; pos=0.48701,1.02532,-0.27; size=0.009,0.021,0.016; rot=0,0,-142.5; material=Brass; }
+    entity Mark20 { type=box; pos=0.4,0.96718,-0.27; size=0.019,0.057,0.016; rot=0,0,-150; material=Brass; }
+    entity Mark21 { type=box; pos=0.30615,0.9209,-0.27; size=0.009,0.021,0.016; rot=0,0,-157.5; material=Brass; }
+    entity Mark22 { type=box; pos=0.20706,0.88726,-0.27; size=0.009,0.021,0.016; rot=0,0,-165; material=Brass; }
+    entity Mark23 { type=box; pos=0.10442,0.86684,-0.27; size=0.009,0.021,0.016; rot=0,0,-172.5; material=Brass; }
+    entity Mark24 { type=box; pos=0,0.86,-0.27; size=0.019,0.057,0.016; rot=0,0,-180; material=Brass; }
+    entity Mark25 { type=box; pos=-0.10442,0.86684,-0.27; size=0.009,0.021,0.016; rot=0,0,-187.5; material=Brass; }
+    entity Mark26 { type=box; pos=-0.20706,0.88726,-0.27; size=0.009,0.021,0.016; rot=0,0,-195; material=Brass; }
+    entity Mark27 { type=box; pos=-0.30615,0.9209,-0.27; size=0.009,0.021,0.016; rot=0,0,-202.5; material=Brass; }
+    entity Mark28 { type=box; pos=-0.4,0.96718,-0.27; size=0.019,0.057,0.016; rot=0,0,-210; material=Brass; }
+    entity Mark29 { type=box; pos=-0.48701,1.02532,-0.27; size=0.009,0.021,0.016; rot=0,0,-217.5; material=Brass; }
+    entity Mark30 { type=box; pos=-0.56569,1.09431,-0.27; size=0.009,0.021,0.016; rot=0,0,-225; material=Brass; }
+    entity Mark31 { type=box; pos=-0.63468,1.17299,-0.27; size=0.009,0.021,0.016; rot=0,0,-232.5; material=Brass; }
+    entity Mark32 { type=box; pos=-0.69282,1.26,-0.27; size=0.019,0.057,0.016; rot=0,0,-240; material=Brass; }
+    entity Mark33 { type=box; pos=-0.7391,1.35385,-0.27; size=0.009,0.021,0.016; rot=0,0,-247.5; material=Brass; }
+    entity Mark34 { type=box; pos=-0.77274,1.45294,-0.27; size=0.009,0.021,0.016; rot=0,0,-255; material=Brass; }
+    entity Mark35 { type=box; pos=-0.79316,1.55558,-0.27; size=0.009,0.021,0.016; rot=0,0,-262.5; material=Brass; }
+    entity Mark36 { type=box; pos=-0.8,1.66,-0.27; size=0.019,0.057,0.016; rot=0,0,-270; material=Brass; }
+    entity Mark37 { type=box; pos=-0.79316,1.76442,-0.27; size=0.009,0.021,0.016; rot=0,0,-277.5; material=Brass; }
+    entity Mark38 { type=box; pos=-0.77274,1.86706,-0.27; size=0.009,0.021,0.016; rot=0,0,-285; material=Brass; }
+    entity Mark39 { type=box; pos=-0.7391,1.96615,-0.27; size=0.009,0.021,0.016; rot=0,0,-292.5; material=Brass; }
+    entity Mark40 { type=box; pos=-0.69282,2.06,-0.27; size=0.019,0.057,0.016; rot=0,0,-300; material=Brass; }
+    entity Mark41 { type=box; pos=-0.63468,2.14701,-0.27; size=0.009,0.021,0.016; rot=0,0,-307.5; material=Brass; }
+    entity Mark42 { type=box; pos=-0.56569,2.22569,-0.27; size=0.009,0.021,0.016; rot=0,0,-315; material=Brass; }
+    entity Mark43 { type=box; pos=-0.48701,2.29468,-0.27; size=0.009,0.021,0.016; rot=0,0,-322.5; material=Brass; }
+    entity Mark44 { type=box; pos=-0.4,2.35282,-0.27; size=0.019,0.057,0.016; rot=0,0,-330; material=Brass; }
+    entity Mark45 { type=box; pos=-0.30615,2.3991,-0.27; size=0.009,0.021,0.016; rot=0,0,-337.5; material=Brass; }
+    entity Mark46 { type=box; pos=-0.20706,2.43274,-0.27; size=0.009,0.021,0.016; rot=0,0,-345; material=Brass; }
+    entity Mark47 { type=box; pos=-0.10442,2.45316,-0.27; size=0.009,0.021,0.016; rot=0,0,-352.5; material=Brass; }
+    entity Rim { type=ring; pos=0,1.66,-0.324; size=1.675,0.024,1.675; rot=90,0,0; material=Obsidian; }
+    entity Glass { type=ring; pos=0,1.66,-0.306; size=1.593,0.024,1.593; rot=90,0,0; color=0.036,0.033,0.027; roughness=0.19; metallic=0.12; }
+    entity Bridge { type=bevel; pos=2.98,0.16,-1.86; size=4,0.32,0.48; material=Concrete; }
+    entity Wing { type=bevel; pos=-1.72,0.38,0.11; size=1.74,0.76,1.52; material=Concrete; }
+    entity Fall { type=bevel; pos=-1.72,0.778,0.11; size=1.78,0.038,1.58; material=Slate; }
+    entity Seat { type=bevel; pos=1.92,0.19,1.13; size=0.89,0.38,4.4; material=Concrete; }
+    entity Coping { type=bevel; pos=1.92,0.398,1.13; size=0.91,0.028,4.42; material=Slate; }
+
+    # Garden
+    entity Fern1 { type=model; src="fern_02/fern_02.gltf"; opacity_map="fern_02/opacity.png"; pos=-1.43,0.79,0.43; size=1.48,1.48,1.48; rot=0,178,0; }
+    entity Fern2 { type=model; src="fern_02/fern_02.gltf"; opacity_map="fern_02/opacity.png"; pos=-1.13,0.79,0.82; size=1.09,1.09,1.09; rot=0,218,0; }
+    entity Fern3 { type=model; src="fern_02/fern_02.gltf"; opacity_map="fern_02/opacity.png"; pos=1.72,0.4,1.12; size=1.52,1.52,1.52; rot=0,31,0; }
+    entity Fern4 { type=model; src="fern_02/fern_02.gltf"; opacity_map="fern_02/opacity.png"; pos=1.59,0.4,2.14; size=1.58,1.58,1.58; rot=0,53,0; }
+    entity Fern5 { type=model; src="fern_02/fern_02.gltf"; opacity_map="fern_02/opacity.png"; pos=1.53,0.34,-1.82; size=1.07,1.07,1.07; rot=0,43,0; }
+    entity Fern6 { type=model; src="fern_02/fern_02.gltf"; opacity_map="fern_02/opacity.png"; pos=3.22,0.34,-1.87; size=1.14,1.14,1.14; rot=0,15,0; }
+    entity Fern7 { type=model; src="fern_02/fern_02.gltf"; opacity_map="fern_02/opacity.png"; pos=-1.32,0.49,1.82; size=1.47,1.47,1.47; rot=0,188,0; }
+    entity Fern8 { type=model; src="fern_02/fern_02.gltf"; opacity_map="fern_02/opacity.png"; pos=-1.72,0.78,-0.41; size=1.12,1.12,1.12; rot=0,-24,0; }
+    entity Fern9 { type=model; src="fern_02/fern_02.gltf"; opacity_map="fern_02/opacity.png"; pos=0.93,0,-1.31; size=0.92,0.92,0.92; rot=0,8,0; }
+    entity Fern10 { type=model; src="fern_02/fern_02.gltf"; opacity_map="fern_02/opacity.png"; pos=1.51,0.4,1.73; size=1.52,1.52,1.52; rot=0,23,0; }
+
+    # Architectural trim
+    entity Neck { type=bevel; pos=-1.57,0.24,1.81; size=0.91,0.48,1.8; material=Iron; }
+    entity Joint00 { type=bevel; pos=1.45,0.44,-2.35; size=0.365,0.04,0.57; material=Iron; }
+    entity Joint01 { type=bevel; pos=1.45,0.53,-2.35; size=0.365,0.014,0.57; material=Brass; }
+    entity Joint02 { type=bevel; pos=1.45,2.87,-2.35; size=0.365,0.04,0.57; material=Iron; }
+    entity Joint10 { type=bevel; pos=2.32,0.44,-2.35; size=0.365,0.04,0.57; material=Iron; }
+    entity Joint11 { type=bevel; pos=2.32,0.53,-2.35; size=0.365,0.014,0.57; material=Brass; }
+    entity Joint12 { type=bevel; pos=2.32,2.87,-2.35; size=0.365,0.04,0.57; material=Iron; }
+    entity Joint20 { type=bevel; pos=3.19,0.44,-2.35; size=0.365,0.04,0.57; material=Iron; }
+    entity Joint21 { type=bevel; pos=3.19,0.53,-2.35; size=0.365,0.014,0.57; material=Brass; }
+    entity Joint22 { type=bevel; pos=3.19,2.87,-2.35; size=0.365,0.04,0.57; material=Iron; }
+    entity Joint30 { type=bevel; pos=4.06,0.44,-2.35; size=0.365,0.04,0.57; material=Iron; }
+    entity Joint31 { type=bevel; pos=4.06,0.53,-2.35; size=0.365,0.014,0.57; material=Brass; }
+    entity Joint32 { type=bevel; pos=4.06,2.87,-2.35; size=0.365,0.04,0.57; material=Iron; }
+    entity Joint40 { type=bevel; pos=4.93,0.44,-2.35; size=0.365,0.04,0.57; material=Iron; }
+    entity Joint41 { type=bevel; pos=4.93,0.53,-2.35; size=0.365,0.014,0.57; material=Brass; }
+    entity Joint42 { type=bevel; pos=4.93,2.87,-2.35; size=0.365,0.04,0.57; material=Iron; }
+    entity Brace { type=bevel; pos=3.36,0.61,-2.12; size=5.25,0.041,0.08; material=Obsidian; }
+    entity BraceThin { type=bevel; pos=3.36,0.64,-2.12; size=5.25,0.012,0.07; material=Brass; }
+    entity Screen { type=bevel; pos=-1.09,1.83,-4.33; size=3.65,4,0.28; material=Concrete; }
+    entity Onyx { type=bevel; pos=-0.66,1.78,-4.13; size=1.34,2.6,0.08; material=Slate; }
+    entity Inscription0 { type=bevel; pos=-1.02,1.92,-4.084; size=0.013,1.6,0.012; material=Brass; }
+    entity Inscription1 { type=bevel; pos=-0.848,1.92,-4.084; size=0.013,1.95,0.012; material=Brass; }
+    entity Inscription2 { type=bevel; pos=-0.676,1.92,-4.084; size=0.013,2.3,0.012; material=Brass; }
+    entity Inscription3 { type=bevel; pos=-0.504,1.92,-4.084; size=0.013,1.95,0.012; material=Brass; }
+    entity Inscription4 { type=bevel; pos=-0.332,1.92,-4.084; size=0.013,1.6,0.012; material=Brass; }
+    entity Stamp0 { type=bevel; pos=-0.077,0.768,0.41; size=0.023,0.023,0.008; rot=0,0,45; color=0.022,0.026,0.027; roughness=0.24; metallic=0.55; }
+    entity Stamp1 { type=bevel; pos=0,0.768,0.41; size=0.023,0.023,0.008; rot=0,0,45; color=0.022,0.026,0.027; roughness=0.24; metallic=0.55; }
+    entity Stamp2 { type=bevel; pos=0.077,0.768,0.41; size=0.023,0.023,0.008; rot=0,0,45; color=0.022,0.026,0.027; roughness=0.24; metallic=0.55; }
+
+    # Fill and rim lights
+    entity Lamp { type=rect; pos=-1.4,2.6,1.45; direction=0.6,-0.4,-1; width=1.6;height=2.2; color=0.44,0.71,1; intensity=3.1; }
+    entity Edge { type=point; pos=-0.35,1.82,-0.41; color=1,0.54,0.28; intensity=0.85; radius=0.117; }
+}

@@ -1,0 +1,27 @@
+Meridian / 子午庭
+
+The following models, textures and HDR panorama are CC0 assets from Poly Haven.
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Marble Bust 01 — Rico Cilliers
+https://polyhaven.com/a/marble_bust_01
+
+Fern 02 — Rico Cilliers and Rob Tuytel
+https://polyhaven.com/a/fern_02
+
+Forest Slope — Andreas Mischok
+https://polyhaven.com/a/forest_slope
+
+Concrete Wall 007 — Charlotte Baglioni, Dario Barresi and Rico Cilliers
+https://polyhaven.com/a/concrete_wall_007
+
+Mossy Cobblestone — Sơn Nguyễn
+https://polyhaven.com/a/mossy_cobblestone
+
+Rusty Metal 02 — Rob Tuytel
+https://polyhaven.com/a/rusty_metal_02
+
+This example uses the 1K variants. The fern glTF document is compacted
+and the opacity texture is supplied separately for cutout rendering.
+The garden, clockwork and puzzle were built for Tenon.

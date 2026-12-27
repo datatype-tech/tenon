@@ -1,0 +1,61 @@
+private var test=import("std.test");
+private var input=import("engine.gameplay.command");
+private var scene=import("samples.meridian.alignment");
+private var camera=import("engine.render.camera");
+
+var main() => {
+    var puzzle=scene.Alignment();
+    var c=input.Command();
+    c.jump=true;
+    puzzle.step(c);
+    test.assert(puzzle.locks==0 && puzzle.signal<0 && puzzle.missed>0,"reject a missed ring");
+    c.jump=false;
+    c.pause=true;
+    puzzle.step(c);
+    c.pause=false;
+    c.aim=1.0;
+    c.move=1.0;
+    for (i in 0..240) puzzle.step(c);
+    test.assert(puzzle.paused && puzzle.height==1.36 && puzzle.yaw== -16.0,"pause");
+    c.pause=true;
+    puzzle.step(c);
+    c.pause=false;
+    for (i in 0..240) puzzle.step(c);
+    test.assert(puzzle.height==1.93 && puzzle.yaw==32.0,"upper stops");
+    c.aim= -1.0;
+    c.move= -1.0;
+    for (i in 0..240) puzzle.step(c);
+    test.assert(puzzle.height==1.04 && puzzle.yaw== -32.0,"lower stops");
+    c.reset=true;
+    puzzle.step(c);
+    test.assert(puzzle.ticks==0 && puzzle.locks==0 && puzzle.guide()==1,"reset");
+    // Solve without relying on the camera operator or floating point equality.
+    for (i in 0..800) {
+        var key=input.Command();
+        const guide=puzzle.guide();
+        if (guide==1) key.move=1.0;
+        if (guide==2) key.move= -1.0;
+        if (guide==3) key.aim=1.0;
+        if (guide==4) key.aim= -1.0;
+        key.jump=guide==0;
+        puzzle.step(key);
+        if (puzzle.solved()) break;
+    }
+    test.assert(puzzle.solved() && puzzle.missed==0,"reachable with digital controls");
+    var restart=input.Command();
+    restart.start=true;
+    puzzle.step(restart);
+    test.assert(!puzzle.solved() && puzzle.ticks==0,"restart after completion");
+    var lens=camera.Camera();
+    for (i in 0..840) {
+        var cmd=input.Command();
+        test.assert(cmd.decode(puzzle.pilot().encode()),"recordable command");
+        puzzle.step(cmd);
+        if (i==172 || i==345 || i==518)
+            test.assert(puzzle.signal==(i+1)/173,"lock on cue");
+        lens=puzzle.camera(lens);
+        if (i==720) test.assert(lens.fov<20.0 && lens.aperture>0.05,"close up");
+    }
+    test.assert(puzzle.solved() && puzzle.ticks==840 && lens.fov==37.0,"end of recording");
+    return test.report();
+}

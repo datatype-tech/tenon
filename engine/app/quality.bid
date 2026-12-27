@@ -32,7 +32,11 @@ var Overrides() => {
     var resolve(o) => {
         var c=o.capture;
         const preview=o.game.quality=="live";
-        if (o.game.quality=="photo") {
+        if (o.play && (o.game.filmic || o.game.sample=="meridian")) {
+            if (!tone) c.tone=3;
+            if (!o.manual && !o.preset) { c.width=640; c.height=360; }
+        }
+        if (o.game.quality=="photo" || (!o.play && o.scene=="meridian" && o.game.quality=="auto")) {
             c.photo=true;
             if (!o.manual && !o.preset) {
                 c.width=o.play ? 640 : 960;
@@ -44,6 +48,7 @@ var Overrides() => {
             if (!filter) c.denoise=true;
             if (!kernel) c.atrous=true;
         }
+        if (!tone && !o.play && o.scene=="meridian") c.tone=3;
         if (!o.play && preview) {
             if (!samples) c.spp=1;
             if (!filter) c.denoise=false;

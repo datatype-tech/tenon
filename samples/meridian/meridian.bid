@@ -1,0 +1,46 @@
+private var level=import("engine.assets.level");
+private var io=import("std.io");
+private var std=import("std");
+
+var Meridian() => {
+    private var file="";
+    private var scene=import("engine.render.scene").Scene();
+    private var state=import("samples.meridian.alignment").Alignment();
+    private var device=import("samples.meridian.mechanism").Mechanism();
+    private var sound=import("samples.meridian.sound").Sound();
+    private var panel=import("samples.meridian.panel").Panel();
+    var init(folder) => { file=folder+"/Atrium.tnm"; }
+
+    var begin(options) => {
+        const data=std.result(import("std.fs").read(file));
+        if (!data.ok) { io.write_error("Meridian: cannot read "+file+"\n"); return false; }
+        const stage=level.LevelScene(data.value,file);
+        if (stage.error!="") { io.write_error("Meridian: "+stage.error+"\n"); return false; }
+        scene=stage.scene;
+        if (!device.install(scene)) { io.write_error("Meridian: incomplete clockwork\n"); return false; }
+        if (!panel.open(options)) { io.write_error("Meridian: cannot load controls or fonts\n"); return false; }
+        if (!sound.open(options)) { io.write_error("Meridian: cannot initialize sound\n"); return false; }
+        return true;
+    }
+    var step(command) => {
+        state.step(command);
+        sound.update(state.signal,state.paused,command.mute);
+        return true;
+    }
+    var pilot() => state.pilot();
+    var audio(samples) => sound.advance(samples);
+    var live(seconds) => sound.pump(seconds);
+    var draw(frame,capture) => {
+        scene.camera=state.camera(scene.camera);
+        return device.update(scene,state) && capture.render(frame,scene) && panel.draw(frame,capture,state);
+    }
+    var stats() => {
+        print("Meridian | {num} ticks | {num}/3 seals | {str}\n",state.ticks,state.locks,
+              state.solved() ? "solved" : (state.paused ? "paused" : "aligning"));
+    }
+    var end(success) => {
+        panel.close();
+        scene.release();
+        return sound.close(success);
+    }
+}

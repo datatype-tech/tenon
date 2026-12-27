@@ -1,3 +1,4 @@
+import {meridian} from './meridian.mjs';
 import {debug} from './debug.mjs';
 import {lens} from './lens.mjs';
 import {book} from './book.mjs';
@@ -19,6 +20,7 @@ const effects = process.env.TENON_TEST_FX || (renderer==='gpu'?'2':'1');
 const gpu = renderer === 'gpu';
 const stride = gpu ? (game === 'starter' ? 60 : 120) : 30;
 const cases = {
+    meridian: [840, 'Meridian | 840 ticks | 3/3 seals | solved'],
     beams: [2, 'Shaft | drawn'],
     defocus: [2, 'DOF | drawn'],
     showcase: [1620, 'Showcase | gallery | 1620 ticks | 9 / 9'],
@@ -114,6 +116,8 @@ try {
     await call('Log.enable');
     if (game==='defocus' || game==='beams') {
         await lens({load,call,result,script,gpu,game});
+    } else if (game==='meridian') {
+        await meridian({script,call,load,result,capture,expected,ticks,gpu,output});
     } else if (game==='showcase') {
         await book({script,call,load,result,capture,expected,ticks,gpu});
     } else if (['terrain','particles','surface','layers'].includes(game)) {

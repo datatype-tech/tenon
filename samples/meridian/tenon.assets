@@ -1,0 +1,6 @@
+# Shared SDK resources used by panel.bid and sound.bid
+game/fonts/DejaVuSans-Bold.ttf
+game/fonts/DroidSansFallbackFull.ttf
+game/audio/step.wav
+game/audio/bell.wav
+game/audio/steam.wav
