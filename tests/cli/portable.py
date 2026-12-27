@@ -102,6 +102,11 @@ var main() => {
         data = (game / target / item).read_bytes()
         assert data.startswith(magic) and b"Tenon probe asset 983179" in data
         assert (game / target / "licenses/BID.txt").is_file()
+    assert (game / "linux/share/tenon/licenses/Tenon/LICENSE").is_file()
+    for player in ("web", "windows"):
+        assert (game / player / "licenses/Tenon.txt").is_file()
+    runtime = (here.parent / "portable/web-files.txt").read_text().splitlines()
+    assert {p.name for p in (game / "web").iterdir()} == set(runtime) | {"game.wasm", "licenses"}
     desktop = game / "windows/game.exe"
     expected = {"voyage": "won | gates 5/5 | race ticks 485", "starter": "First light",
                 "crossing": "won | tick 681 | hp 4 | seals 6/6 | enemies 6/6 | score 1618"}[template]

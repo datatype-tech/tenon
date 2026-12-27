@@ -34,6 +34,7 @@ block()
     # Keep upstream notices beside the binaries. No downloaded dependency is
     # stored in the source tree.
     set(notices share/tenon/licenses)
+    install(FILES LICENSE DESTINATION "${notices}/Tenon")
     install(FILES /usr/share/doc/libembree4-4/copyright DESTINATION "${notices}/Embree" OPTIONAL)
     install(FILES /usr/share/doc/libtbb12/copyright DESTINATION "${notices}/TBB" OPTIONAL)
     find_file(BID_LICENSE LICENSE HINTS "${bid_bin}/.." "${bid_bin}/../share/bid" NO_DEFAULT_PATH)

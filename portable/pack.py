@@ -69,10 +69,12 @@ def pack(work, target, sdk, project, symbols):
 
 
 def notices(sdk, runtime, includes, out, symbols, target, sdl):
-    files = {"BID.txt": [runtime / "LICENSE", runtime.parent / "LICENSE", sdk / "licenses/bid/LICENSE"],
+    files = {"Tenon.txt": [sdk / "LICENSE", sdk / "licenses/Tenon/LICENSE"],
+             "BID.txt": [runtime / "LICENSE", runtime.parent / "LICENSE", sdk / "licenses/bid/LICENSE"],
              "stb.txt": [sdk / "licenses/stb/LICENSE", includes[0] / "LICENSE"],
              "cgltf.txt": [sdk / "licenses/cgltf/LICENSE", includes[1] / "LICENSE"]}
     if "tenon_screen_font" in symbols:
+        files["Apache-2.0.txt"] = [sdk / "samples/game/fonts/Apache-2.0"]
         for item in (sdk / "samples/game/fonts").glob("*-LICENSE"):
             files[item.name + ".txt"] = [item]
     if target == "web":
@@ -87,7 +89,7 @@ def notices(sdk, runtime, includes, out, symbols, target, sdl):
         source = next((s for s in sources if s.is_file()), None)
         if source:
             shutil.copyfile(source, dest / name)
-        elif name in ("BID.txt", "stb.txt", "cgltf.txt", "SDL3.txt"):
+        elif name not in ("WASI.txt", "MinGW.txt"):
             raise ValueError(f"Missing {name} license in the SDK")
 
 

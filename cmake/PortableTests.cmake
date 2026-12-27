@@ -1,3 +1,4 @@
+tenon_test(package.web_assets "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/web_assets.py")
 option(TENON_PORTABLE_TESTS "Test builds for Web, Windows and Linux (needs cross compilers)" OFF)
 if(TENON_PORTABLE_TESTS)
     foreach(scene terrain particles surface transparency showcase defocus beams)

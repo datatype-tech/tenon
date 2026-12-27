@@ -5,12 +5,14 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 
+RUNTIME = set(Path(__file__).with_name("web-files.txt").read_text().splitlines())
+ALLOWED = {"/" + name for name in RUNTIME} | {"/", "/game.wasm"}
+
+
 class Preview(SimpleHTTPRequestHandler):
     def send_head(self):
         name = urlsplit(self.path).path
-        if name not in ("/", "/index.html", "/player.js", "/player.css", "/controls.js",
-                        "/host.js", "/gpu.js", "/layers.js", "/replays.js",
-                        "/pad.js", "/text.js", "/game.wasm"):
+        if name not in ALLOWED:
             return self.send_error(404)
         path = root / (name[1:] if name != "/" else "index.html")
         if path.is_symlink() or not path.is_file():

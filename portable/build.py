@@ -73,9 +73,11 @@ def build_one(args):
         compiler.link(work, out, objects)
         notices(sdk, compiler.runtime, compiler.includes, out, symbols, args.target, compiler.sdl)
         if args.target == "web":
-            for file in (sdk / "portable/web").iterdir():
-                if file.is_file():
-                    shutil.copyfile(file, out / file.name)
+            for name in (sdk / "portable/web-files.txt").read_text().splitlines():
+                source = sdk / "portable/web" / name
+                if Path(name).name != name or not source.is_file() or source.is_symlink():
+                    raise ValueError(f"Missing web runtime file {name}")
+                shutil.copyfile(source, out / name)
         if not args.check:
             destination = output / ("linux-live" if args.target == "linux" else args.target)
             if destination.is_symlink():
