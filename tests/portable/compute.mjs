@@ -123,6 +123,49 @@ for (const mode of ['webgpu','auto']) {
     }
 }
 
+// Simulate reversed staging map callbacks on a software WebGPU adapter.
+// The second frame should stay visible, and completion must wait for both.
+const mapped = [], display = [], failures = [];
+globalThis.GPUMapMode = {READ:1};
+globalThis.ImageData = class { constructor(data) { this.data=data; } };
+target.getContext = name=>{
+    assert.equal(name,'2d');
+    return {putImageData:image=>display.push(image.data[0])};
+};
+const encode = device.createCommandEncoder;
+device.createCommandEncoder = ()=>({...encode(),copyBufferToBuffer(){}});
+device.lost = new Promise(()=>{});
+device.createBuffer = ({size})=>{
+    const data = new ArrayBuffer(size);
+    return {size,unmap(){},getMappedRange:()=>data,
+        mapAsync:()=>new Promise((resolve,reject)=>mapped.push({reject,show(n){
+            new Uint8Array(data)[0]=n;
+            resolve();
+        }}))};
+};
+packet[11]=4100;
+adapter.info.isFallbackAdapter=true;
+for (const lost of [false,true]) {
+    const canvas={dataset:{}};
+    const game=graphics(()=>memory,canvas,'auto',null,e=>failures.push(e.message));
+    await game.prepare({tenon_shader:()=>0},()=>{});
+    assert.equal(game.api.geometry(ptr),1);
+    assert.equal(game.api.geometry(ptr),1);
+    assert.equal(mapped.length,2);
+    let finished=false;
+    const end=game.finish().then(()=>{finished=true;});
+    if (lost) mapped.pop().reject(new Error('Final readback failed'));
+    else mapped.pop().show(2);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(finished,false);
+    mapped.pop().show(1);
+    await end;
+    assert.equal(game.busy(true),false);
+    if (!lost) assert.equal(canvas.dataset.completed,2);
+    assert.deepEqual(display,lost?[2,1]:[2]);
+}
+assert.deepEqual(failures,['Final readback failed']);
+
 const quality = adaptive(2256,'device',true);
 assert.equal(quality.current,960);
 for(const ms of [12,12,238,16,27,28]) assert.equal(quality.sample(ms,true),false);

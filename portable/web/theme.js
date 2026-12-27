@@ -6,3 +6,11 @@ export function mount(canvas, game) {
     document.title = !title || title==='Tenon' ? game + ' · Tenon' : title.split('{{TENON_TITLE}}').join(game);
     document.dispatchEvent(new CustomEvent('tenon-ready',{detail:{game,canvas}}));
 }
+
+// Emitted once after all outstanding compute, display and query work.
+export function complete(canvas, result) {
+    canvas.dataset.result = result;
+    canvas.dataset.state = 'complete';
+    const game = document.getElementById('tenon-title').textContent;
+    document.dispatchEvent(new CustomEvent('tenon-complete',{detail:{game,canvas,result}}));
+}

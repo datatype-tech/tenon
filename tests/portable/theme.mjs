@@ -13,6 +13,12 @@ try {
     });
     await browser(false,async({call,script,errors})=>{
         for (const name of ['Runtime','Page','Log']) await call(name+'.enable');
+        await call('Page.addScriptToEvaluateOnNewDocument',{source:`
+            window.finishes=[];
+            document.addEventListener("tenon-complete",({detail:{game,canvas,result}})=>{
+                finishes.push([game,canvas.id,canvas.dataset.state,result]);
+            });
+        `});
         for (const url of [base,pathToFileURL(process.argv[3]).href]) {
             const target=url+'?width=320&rays=128&renderer=software&ticks=2&no-audio=1';
             await call('Page.navigate',{url:target});
@@ -22,6 +28,8 @@ try {
                 if (await script('location.href==='+JSON.stringify(target)+
                     ' && document.getElementById("tenon-game")?.dataset.state==="complete"')) break;
             }
+            assert.deepEqual(await script('window.finishes'),
+                [['First light','tenon-game','complete','First light | 2 ticks']]);
             const page=await script(`(async()=>{
                 const faces=await document.fonts.load("16px Demo","Atelier");
                 return [document.title,document.querySelector('.imprint').title,faces[0]?.status,

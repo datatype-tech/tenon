@@ -69,7 +69,10 @@ await browser(gpu, async ({call,script,errors}) => {
         for (;;) {
             const d = await script('({...document.querySelector("canvas").dataset})');
             assert.deepEqual(errors, []);
-            if (d.state === 'complete' && +(d.completed||0)>=+(d.submitted||0)) return d;
+            if (d.state === 'complete') {
+                assert.equal(+(d.completed||0),+(d.submitted||0),'GPU work after game completion');
+                return d;
+            }
             const now=Date.now();
             if (latest?.ticks !== d.ticks) {
                 if (process.env.TENON_BROWSER_TIMES)

@@ -2,15 +2,17 @@ import {pipeline} from './compute.js';
 // WebGPU compute only. A work item launches camera rays through the BVH.
 // Reconstruct missing samples, apply the display pass and present by copy.
 export function graphics(memory, canvas, choice, monitor, fail) {
-    let device, trace, submitted = 0, forced = false, pending = 0, software = false;
+    let device, trace, submitted = 0, forced = false, software = false;
+    const pending = new Set();
+    let closing = false;
     let active, policy, failed = false;
     let world = document.getElementById('world');
     const fallback = message => {
-        if (failed) return;
+        if (failed || (closing && !pending.size)) return;
         failed = true;
         trace = null;
         device?.destroy?.();
-        if (forced) {
+        if (forced || closing) {
             fail(new Error(message));
             return;
         }
@@ -36,16 +38,17 @@ export function graphics(memory, canvas, choice, monitor, fail) {
             try {
                 const start = performance.now();
                 const done = trace(memory().buffer, ptr);
-                const depth = ++pending, old = policy, rays = +canvas.dataset.rays;
+                const depth = pending.size + 1, old = policy, rays = +canvas.dataset.rays;
                 const changing = +canvas.dataset.coverage===1 && !+canvas.dataset.cached;
                 const serial = ++submitted;
                 canvas.dataset.submitted = serial;
-                done.then(() => {
+                const completion = done.then(() => {
                     if (!trace) return;
                     canvas.dataset.completed = Math.max(serial,+canvas.dataset.completed||0);
-                    if (old===policy && rays===+canvas.dataset.rays)
+                    if (!closing && old===policy && rays===+canvas.dataset.rays)
                         tune((performance.now()-start)/depth,changing);
-                }).catch(e => fallback(e.message)).finally(()=>pending--);
+                }).catch(e => fallback(e.message)).finally(()=>pending.delete(completion));
+                pending.add(completion);
                 canvas.dataset.renderer = 'webgpu';
                 world.hidden = false;
                 return 1;
@@ -76,6 +79,7 @@ export function graphics(memory, canvas, choice, monitor, fail) {
             software = !!adapter.info?.isFallbackAdapter;
             const features = adapter.features?.has('timestamp-query') ? ['timestamp-query'] : [];
             device = await adapter.requestDevice({requiredFeatures:features});
+            if (closing) return device.destroy();
             device.lost.then(info => fallback('Device lost: ' + info.message));
             device.addEventListener('uncapturederror', e => {
                 e.preventDefault();
@@ -85,7 +89,7 @@ export function graphics(memory, canvas, choice, monitor, fail) {
             const code = new TextDecoder().decode(data.subarray(0, data.indexOf(0)));
             const target = world.cloneNode(false);
             const compute = await pipeline(device,target,code,software,canvas,monitor);
-            if (failed) return;
+            if (failed || closing) return device.destroy();
             trace = compute;
             canvas.dataset.renderer = 'webgpu';
             canvas.dataset.adapter = software ? 'fallback' : 'device';
@@ -137,7 +141,13 @@ export function graphics(memory, canvas, choice, monitor, fail) {
         Object.assign(canvas.dataset,{film,rows:Math.max(1,Math.round(canvas.height*film/canvas.width)),
             passes:data&255,coverage:(data>>8)&255,cached:(data>>16)&1,tracking:(data>>17)&1});
     }
-    return {api, prepare, rays, report, cpu, busy:drain=>!!trace && pending>=(drain?1:2)};
+    // A game can exit inside present without requesting another frame.
+    // Wait for presentation and timestamp readback, including both slots.
+    function finish() {
+        closing = true;
+        return Promise.all(pending);
+    }
+    return {api, prepare, rays, report, cpu, finish, busy:drain=>!!trace && pending.size>=(drain?1:2)};
 }
 
 // Adjust only the automatic, interactive setting. Reject isolated spikes

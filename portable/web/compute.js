@@ -84,7 +84,9 @@ function presentation(device,world,software) {
         };
     }
     const pool = [];
+    let sent = 0, presented = 0;
     return async (encoder,buffer,pitch,w,h) => {
+        const serial = ++sent;
         const size = pitch*h*4;
         let read = pool.pop();
         if (read && read.size<size) { read.destroy(); read = null; }
@@ -92,8 +94,12 @@ function presentation(device,world,software) {
         encoder.copyBufferToBuffer(buffer,0,read,0,size);
         device.queue.submit([encoder.finish()]);
         await read.mapAsync(GPUMapMode.READ);
-        const data = new Uint8ClampedArray(read.getMappedRange(),0,size);
-        context.putImageData(new ImageData(data,pitch,h),0,0,0,0,w,h);
+        // Independent mapAsync callbacks may finish out of submission order.
+        if (serial > presented) {
+            const data = new Uint8ClampedArray(read.getMappedRange(),0,size);
+            context.putImageData(new ImageData(data,pitch,h),0,0,0,0,w,h);
+            presented = serial;
+        }
         read.unmap();
         pool.push(read);
     };

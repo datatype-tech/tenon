@@ -1,4 +1,4 @@
-import {mount} from './theme.js';
+import {mount, complete} from './theme.js';
 import {shell, loadModule} from './shell.js';
 import {photography} from './photo.js';
 import {inspect} from './inspector.js';
@@ -34,7 +34,7 @@ const weather = ['off', 'clear', 'sunset', 'cloudy', 'rain', 'storm', 'snow', 'f
 const log = ['', '', ''];
 let engine, stack, steps, skip, ticks = 0, frames = 0, image;
 
-let restoring = false, deferred = 0;
+let restoring = false, deferred = 0, frameStart = performance.now();
 const memory = () => engine.memory;
 const blocks = meshStream(memory);
 const monitor = inspect(canvas, () => engine, english, enabled('debug'), blocks.stats);
@@ -111,6 +111,9 @@ const host = {
         studio.ready(true);
         canvas.dataset.frames = ++frames;
         canvas.dataset.ticks = ticks;
+        // The runtime releases scene data when the final present returns.
+        monitor.sample(frames, ticks, frameStart, deferred);
+        deferred = 0;
     },
     ...gpu.api,
     fetchSave: files.fetchSave,
@@ -121,13 +124,15 @@ const host = {
     wave: mixer.wave,
 };
 
-function finish(code) {
+async function finish(code) {
     if (code) throw new Error(log[2].trim() || 'Game exit ' + code);
     monitor.finish();
     studio.ready(false);
-    canvas.dataset.result = log[1].trim();
-    canvas.dataset.state = 'complete';
+    canvas.dataset.state = 'draining';
+    await gpu.finish();
+    if (canvas.dataset.state === 'error') return;
     menu.end(!limit);
+    complete(canvas, log[1].trim());
 }
 function fail(err) {
     studio.ready(false);
@@ -145,7 +150,7 @@ function fail(err) {
 // requirement, cross-origin isolation or remote dependency is necessary.
 function run() {
     const code = engine.__main_void(0, 0);
-    if (engine.asyncify_get_state() !== 1) return finish(code);
+    if (engine.asyncify_get_state() !== 1) return finish(code).catch(fail);
     engine.asyncify_stop_unwind();
     requestAnimationFrame(frame);
 }
@@ -159,16 +164,14 @@ function frame(now) {
     ({steps,skip} = action);
     ticks += steps;
     try {
-        const before = frames, start = performance.now();
+        const before = frames;
+        frameStart = performance.now();
         if (resize && !skip) size.apply(now);
         engine.asyncify_start_rewind(stack);
         run();
         if (skip && frames===before) deferred += steps;
-        if (frames > before) {
-            monitor.sample(frames, ticks, start, deferred);
-            deferred = 0;
-            gpu.cpu(performance.now()-start);
-        }
+        if (frames > before && canvas.dataset.state === 'running')
+            gpu.cpu(performance.now()-frameStart);
     } catch (error) { fail(error); }
 }
 
