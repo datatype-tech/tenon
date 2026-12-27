@@ -10,6 +10,9 @@ typedef struct {
 } Box2;
 extern Input input;
 enum { DEBUG_INFO = 1 << 24, DEBUG_HOLD = 1 << 25, DEBUG_STEP = 1 << 26 };
+enum { AA_KEY = 1 << 28, FILTER_KEY = 1 << 29 };
+extern const char* const port_aa[5];
+extern const char* const port_looks[8];
 extern bool headless, port_debug;
 void port_caption(const char* title);
 extern int renderer;
@@ -17,7 +20,6 @@ extern const char *input_file, *record_file, *save_dir, *audio_file;
 extern int config[OPTIONS], limit, stride;
 extern const char* capture;
 bool port_options(void);
-bool port_wants_capture(void);
 void port_button(int code, bool pressed);
 Box2 port_letterbox(int width, int height);
 void port_mouse(int x, int y, Box2 box);

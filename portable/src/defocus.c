@@ -1,7 +1,7 @@
 #include "draw.h"
 #include "workers.h"
 
-// The software rasterizer stores reciprocal forward depth. Thin-lens circle
+// Camera rays report reciprocal forward depth. Thin-lens circle
 // of confusion in screen pixels is aperture * focal * (1/z - 1/focus).
 enum { TAPS = 20 };
 typedef struct {

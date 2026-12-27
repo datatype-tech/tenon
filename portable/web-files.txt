@@ -4,9 +4,7 @@ player.js
 controls.js
 host.js
 gpu.js
-atlas.js
-batches.js
-layers.js
+video.js
 replays.js
 pad.js
 text.js

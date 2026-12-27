@@ -78,9 +78,13 @@ with tempfile.TemporaryDirectory(prefix="tenon-panorama-") as directory:
     assert max(center("blocked", "--photo", "2", "--demo")) < 3
     r, g, b = center("reflection", "--photo", "4")
     assert r > 175 and r > g + 70 and g == b, (r, g, b)
-    # The raster approximation has ambient fill but no red reflection.
-    red, green, blue = center("raster")
-    assert red < r - 50 and red <= max(green, blue) + 8, (red, green, blue)
+    # The panel is behind the camera. Ray tracing must resolve it and
+    # the occluder even during ordinary interactive gameplay.
+    for backend in (["software","gpu"] if len(players)>1 else ["software"]):
+        red, green, blue = center(backend, "--renderer", backend)
+        blocked = center(backend+"-blocked", "--renderer", backend,"--demo")
+        assert red > 165 and red > max(green,blue)+90, (red,green,blue)
+        assert max(blocked)<4, blocked
     previous = root / "reflection.png"
     data = previous.read_bytes()
     for flags in (["--photo", "3", "--capture", previous], ["--photo", "1"],

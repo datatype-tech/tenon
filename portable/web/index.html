@@ -49,6 +49,31 @@
       <button id="fresh" type="button">重新开始</button>
     </div>
     <form id="display" class="panel" hidden>
+      <div class="group"><strong data-en="Picture">画面</strong><span id="sampling"></span></div>
+      <label><span data-en="Ray width">光追采样宽度</span><select name="rays">
+        <option value="auto" data-en="Adaptive">自动</option>
+        <option value="native" data-en="Native">原生</option>
+        <option value="320">320 px</option><option value="640">640 px</option>
+        <option value="960">960 px</option><option value="1280">1280 px</option>
+        <option value="1920">1920 px</option>
+      </select></label>
+      <label><span data-en="Anti-aliasing">抗锯齿</span><select name="aa">
+        <option value="off" data-en="Off">关闭</option>
+        <option value="fxaa">FXAA</option><option value="taa">TAA</option>
+        <option value="ssaa2">SSAA ×2</option><option value="ssaa4">SSAA ×4</option>
+      </select></label>
+      <label><span data-en="Filter">滤镜</span><select name="filter">
+        <option value="off" data-en="Off">关闭</option>
+        <option value="convex" data-en="Convex lens">凸透镜</option>
+        <option value="vignette" data-en="Vignette">暗角</option>
+        <option value="mono" data-en="Monochrome">黑白</option>
+        <option value="cinema" data-en="Cinema">电影</option>
+        <option value="warm" data-en="Warm">暖调</option>
+        <option value="cool" data-en="Cool">冷调</option>
+        <option value="sepia" data-en="Sepia">怀旧</option>
+      </select></label>
+      <label><span data-en="Strength">强度</span><input type="range" min="0" max="100" value="75" name="filter-strength"><span id="strength">75%</span></label>
+      <div class="group restart"><strong data-en="Game">游戏</strong><span data-en="Restart required">以下设置需重启</span></div>
       <label><span data-en="Resolution">分辨率</span><select name="width"></select></label>
       <label><span data-en="Effects">特效</span><select name="fx">
         <option value="0" data-en="Low">流畅</option>
@@ -57,8 +82,8 @@
       </select></label>
       <label><span data-en="Renderer">渲染器</span><select name="renderer">
         <option value="auto" data-en="Automatic">自动</option>
-        <option value="gpu">WebGL 2</option>
-        <option value="software" data-en="Software">软件</option>
+        <option value="gpu">WebGPU</option>
+        <option value="software" data-en="CPU rays">CPU 光追</option>
       </select></label>
       <label><span data-en="Language">语言</span><select name="lang">
         <option value="zh">简体中文</option><option value="en">English</option>

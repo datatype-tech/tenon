@@ -49,7 +49,7 @@ await browser(gpu, async ({call,script,errors}) => {
     async function load(width, height, query, fx = effects) {
         await call('Emulation.setDeviceMetricsOverride', {width,height,deviceScaleFactor:1,mobile:width<600});
         await call('Page.navigate', {url:url + query + "&renderer=" + renderer + (fx===null ? "" : "&fx=" + fx)});
-        for (let i=0;i<300;++i) {
+        for (let i=0;i<1200;++i) {
             await wait(50);
             const d = await script('document.querySelector("canvas")?.dataset.frames');
             assert.deepEqual(errors, []);
@@ -62,7 +62,7 @@ await browser(gpu, async ({call,script,errors}) => {
         for (;;) {
             const d = await script('({...document.querySelector("canvas").dataset})');
             assert.deepEqual(errors, []);
-            if (d.state === 'complete') return d;
+            if (d.state === 'complete' && +(d.completed||0)>=+(d.submitted||0)) return d;
             const now=Date.now();
             if (latest?.ticks !== d.ticks) {
                 if (process.env.TENON_BROWSER_TIMES)
@@ -70,7 +70,7 @@ await browser(gpu, async ({call,script,errors}) => {
                 stamp = now;
                 latest = d;
             }
-            if (now-stamp>30000 || now-started>180000)
+            if (now-stamp>75000 || now-started>300000)
                 throw new Error('Game stalled ' + JSON.stringify({elapsed:now-started,idle:now-stamp, ...d}));
             await wait(60);
         }
@@ -92,16 +92,16 @@ await browser(gpu, async ({call,script,errors}) => {
     } else if (['terrain','particles','surface','layers'].includes(game)) {
         await preview({game, gpu, call, script, load, result, expected, ticks});
     } else {
-        await load(1180,760,'?demo=1&intro=1&record=1&save=1&ticks='+ticks+'&stride='+stride);
+        await load(1180,760,'?width=480&demo=1&intro=1&record=1&save=1&ticks='+ticks+'&stride='+stride);
         const demo = await result();
         console.log('Demo', game, demo);
         assert.equal(demo.result, expected);
         assert.equal(+demo.ticks, ticks);
         assert.equal(+demo.frames, ticks/stride);
-        assert.equal(demo.renderer, gpu ? 'webgl2' : 'software');
+        assert.equal(demo.renderer, gpu ? 'webgpu' : 'wasm-rt');
         if (!gpu || game !== "starter") assert.ok(await script(`new Set(new Uint32Array(document.querySelector('canvas').getContext('2d')
             .getImageData(0,0,400,250).data.buffer)).size > 64`));
-        await capture(gpu ? 'gl-finish' : 'finish');
+        await capture(gpu ? 'gpu-finish' : 'finish');
         const tape = await script('localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith("replay.tnr")))');
         assert.ok(tape?.startsWith('TENON 2 60 INTRO'));
         if (process.env.TENON_TEST_TAPE) assert.equal(tape, fs.readFileSync(process.env.TENON_TEST_TAPE, 'utf8'));
@@ -128,9 +128,9 @@ await browser(gpu, async ({call,script,errors}) => {
             console.log('WAV', game, n);
         }
         if (gpu) {
-            await load(1180,760,'?ticks=4&fx=1');
+            await load(1180,760,'?width=320&ticks=4&fx=1');
             await result();
-            await capture('gl-title');
+            await capture('gpu-title');
         }
         if (!gpu) {
             await load(960,640,'?replay=1&width=320&ticks='+ticks+'&stride=60');

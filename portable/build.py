@@ -66,7 +66,7 @@ def build_one(args):
             host = pool.submit(compiler.host, work)
             symbols = compiler.game(work, root, args.release)
             fonts = pack(work, args.target, sdk, project, symbols)
-            shaders(work, sdk)
+            shaders(work, sdk, args.target)
             objects = host.result()
         out = work / "out"
         out.mkdir()

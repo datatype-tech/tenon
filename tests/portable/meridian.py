@@ -65,6 +65,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
     assert (root / "start.png").read_bytes() == (root / "fx2.png").read_bytes()
     assert (root / "start.png").read_bytes() != (root / "fx1.png").read_bytes()
     if env.get("TENON_TEST_RENDERER") == "gpu" and shutil.which("xvfb-run"):
+        env.pop("VK_DRIVER_FILES")
         video = ["--ticks", "2", "--renderer", "gpu", "--no-audio", "--capture", "gl.png"]
         run("xvfb-run", "-a", "env", "SDL_VIDEODRIVER=x11", "LIBGL_ALWAYS_SOFTWARE=1",
             live, *base[1:], *video)

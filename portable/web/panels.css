@@ -28,7 +28,18 @@
 #seek { width: calc(100% - 24px); margin: 6px 12px; accent-color: var(--accent) }
 #library #continue { background: #ffffff0d; color: #f8eeea }
 #library #continue:hover { background: #ffffff21 }
-#display label { min-height: 43px; padding: 0 10px }
+#display { width: min(286px, 90vw); scrollbar-width: thin; overscroll-behavior: contain }
+#display label { min-height: 40px; padding: 0 10px }
+#display .group { display: flex; align-items: baseline; justify-content: space-between; padding: 9px 10px }
+#display .group span { font-size: 11px; color: #b0b1ba; font-variant-numeric: tabular-nums }
+#display .group strong { color: #faf8f6; font-weight: 600 }
+#display .restart { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 14px }
+#display input { width: 48%; accent-color: var(--accent); margin: 0 0 0 auto; cursor: pointer }
+#strength { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; color: #d9d9e0 }
+#display label:has(input:disabled) { opacity: .45 }
+@media (max-height: 480px) and (orientation: landscape) {
+  #display { width: min(270px, calc(100vw - 70px)) }
+}
 #display select { color: white; max-width: 128px; background: #303136; padding: 6px; font-size: 12px }
 #display #apply { background: #f5f2ee; color: #121316; margin: 8px 0 5px; justify-items: center }
 #display #apply:hover { background: white }

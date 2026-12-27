@@ -110,13 +110,25 @@ class Compiler:
         sources += sorted((self.sdk / "portable/audio").glob("*.c"))
         if self.target != "web":
             sources.append(self.sdk / "native/audio/wave.c")
-        if self.target == "windows":
-            sources += sorted((self.sdk / "portable/gl").glob("*.c"))
+            sources += sorted((self.sdk / "portable/vk").glob("*.c"))
         sources += sorted((self.sdk / "native/assets").glob("*.c"))
         sources += [self.runtime / (name + ".c") for name in ("collections", "math", "text")]
         headers = [self.runtime / "runtime.h", self.runtime / "core.c", self.includes[1] / "cgltf.h"]
         headers += [self.includes[0] / name for name in ("stb_image.h", "stb_truetype.h", "stb_image_write.h", "stb_vorbis.c")]
         headers += sorted(self.src.glob("*.h")) + sorted((self.sdk / "native").rglob("*.h"))
+        if self.target != "web":
+            headers += sorted((self.sdk / "portable/vk").glob("*.h"))
+            include = Path(os.getenv("TENON_VK_INCLUDE", "/usr/include")).resolve()
+            core = include / "vulkan/vulkan_core.h"
+            if core.is_file():
+                # Isolate the target-independent declarations from host stdlib headers.
+                for name in ("vulkan", "vk_video"):
+                    if (include / name).is_dir():
+                        (work / name).symlink_to(include / name, target_is_directory=True)
+                self.common += ["-DTENON_COMPUTE=1", "-isystem", "."]
+                headers += [core, include / "vulkan/vk_platform.h"]
+            else:
+                print("Tenon  Vulkan headers unavailable, exporting CPU ray tracing only")
         signature = hashlib.sha256(repr((self.cc, self.common, output([self.cc[0], "--version"]))).encode())
         for header in headers:
             signature.update(header.read_bytes())
@@ -156,9 +168,9 @@ class Compiler:
                    lambda: check([self.opt, "sync.wasm", *flags, "-o", out / "game.wasm"], work))
         elif self.target == "windows":
             check(self.cc + ["-static", "-s", "-Wl,--gc-sections", "-Wl,--stack,16777216", "-Wl,--no-insert-timestamp",
-                             *inputs, "-lopengl32", "-lgdi32", "-luser32", "-lwinmm", "-lxinput9_1_0", "-limm32",
+                             *inputs, "-lgdi32", "-luser32", "-lwinmm", "-lxinput9_1_0", "-limm32",
                              "-o", out / "game.exe"], work)
         else:
             check(self.cc + ["-s", "-Wl,--gc-sections", *inputs,
                              self.lib / "libtenon_sdl_player.a", self.lib / "libSDL3.a",
-                             "-l:libGL.so.1", "-lm", "-ldl", "-pthread", "-o", out / "game"], work)
+                             "-lm", "-ldl", "-pthread", "-o", out / "game"], work)

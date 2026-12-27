@@ -75,29 +75,4 @@ static inline float sample_material(Paint* target, const MaterialFace* face, Vec
     *target = paint;
     return ao;
 }
-static inline bool mapped_pixel(const Paint* source, const MaterialFace* face, const Varying* a,
-                         const Varying* b, const Varying* c, float i, float j, float k, V3* rgb,
-                         float* alpha, float visible) {
-    Vec4 uv = {a->u * i + b->u * j + c->u * k, a->v * i + b->v * j + c->v * k,
-               a->u1 * i + b->u1 * j + c->u1 * k, a->v1 * i + b->v1 * j + c->v1 * k};
-    const Texture* maps = source->texture;
-    if (maps->flags & MAP_BLEND) {
-        *alpha = opacity(view.texels, maps, source->mapping, uv);
-        if (*alpha <= 0)
-            return false;
-    } else if (!covered(view.texels, maps, source->mapping, uv))
-        return false;
-    Paint paint = *source;
-    V3 n = *rgb;
-    float ao = sample_material(&paint, face, uv, &n);
-    V3 world = combine(a->position, b->position, c->position, i, j, k);
-    V3 eye = view.ortho ? scale(view.forward, -1) : unit(sub(view.eye, world));
-    V3 light = port_lit(&paint, world, n, eye, ao, visible);
-    if (view.fog > 0) {
-        float z = dot(sub(world, view.eye), view.forward);
-        light = mix(light, view.horizon, 1 - expf(-view.fog * fmaxf(0, z - 2.6f)));
-    }
-    *rgb = light;
-    return true;
-}
 #endif

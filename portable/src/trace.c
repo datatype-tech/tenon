@@ -1,0 +1,61 @@
+#include "trace.h"
+#include "optics.h"
+
+bool trace_shadow(PhotoSurface h, V3 dir, float far_t) {
+    PhotoRay ray = {shifted(h), dir, .00002f, far_t - .0002f, .5f, true};
+    return photo_cast(&world, ray, NULL);
+}
+
+bool trace_secondary(V3 origin, V3 dir, V3* light, float* distance) {
+    PhotoRay ray = {origin, dir, .00008f, 1e9f, .5f, true};
+    PhotoHit hit;
+    if (!photo_cast(&world, ray, &hit))
+        return false;
+    *distance = hit.t;
+    PhotoSurface q = photo_surface(&world, ray, hit, (view.ortho ? 1 : hit.t) / view.focal);
+    *light = trace_lighting(q, scale(dir, -1), true);
+    return true;
+}
+
+// Closest-hit visibility for opaque, cutout, translucent and water surfaces.
+// Partial coverage advances along this ray, never by draw or object order.
+V3 trace_pixel(float x, float y, float* depth) {
+    V3 delta = add(scale(view.right, (x - .5f * screen.width) / view.focal),
+                   scale(view.up, (.5f * screen.height - y) / view.focal));
+    V3 start = view.ortho ? add(view.eye, delta) : view.eye;
+    V3 d = view.ortho ? view.forward : unit(add(view.forward, delta));
+    float forward = fmaxf(.00001f, dot(d, view.forward));
+    PhotoRay ray = {start, d, port_near / forward, 1e9f, 0, false};
+    V3 result = black();
+    float throughput = 1;
+    *depth = 0;
+    for (int layer = 0; layer < 16; ++layer) {
+        PhotoHit hit;
+        if (!photo_cast(&world, ray, &hit)) {
+            V3 sky = add(port_background(d), scale(vec(51, 77, 112), view.flash));
+            return add(result, scale(sky, throughput));
+        }
+        float z = hit.t * forward;
+        if (!layer)
+            *depth = 1 / (z + view.ortho);
+        float cone = (view.ortho ? 1 : hit.t) / view.focal;
+        PhotoSurface h = photo_surface(&world, ray, hit, cone);
+        int water = world.points[world.faces[hit.id].a].water;
+        V3 eye = scale(d, -1), c;
+        if (water) {
+            float shadow = view.lights && trace_shadow(h, view.sun, 1e9f) ? .65f : 1;
+            c = trace_quality == 2 ? port_optics(h.p, h.normal, water, shadow)
+                                   : port_liquid(h.p, h.normal, eye, water);
+        } else {
+            c = trace_tone(trace_lighting(h, eye, false));
+            if (view.fog > 0)
+                c = mix(c, view.horizon, 1 - expf(-view.fog * fmaxf(0, z - 2.6f)));
+        }
+        result = add(result, scale(c, throughput * h.opacity));
+        throughput *= 1 - h.opacity;
+        if (throughput < .001f)
+            break;
+        ray.near = hit.t + fmaxf(.00001f, hit.t * .000002f);
+    }
+    return result;
+}

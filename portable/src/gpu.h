@@ -1,37 +1,26 @@
 #ifndef TENON_PORTABLE_GPU_H
 #define TENON_PORTABLE_GPU_H
 #include <stdint.h>
+#include <stdbool.h>
 
-enum { PARAMS = 176, TABLE_WIDTH = 18, VERTEX_SIZE = 48, SHADOW_SIZE = 1024 };
+enum { PARAMS = 176, TABLE_WIDTH = 18, VERTEX_SIZE = 48, GPU_BUFFERS = 8 };
+// First six views are read-only. The device owns the final two buffers
+// (linear history and a row-aligned, display-referred RGBA/BGRA image).
 typedef struct {
-  const void *points;
-  const void *faces;
-  int vertices, indices;
-  int materials;
-  const uint32_t *texels;
-  int texel_count;
-  int atlas;
-  float data[PARAMS][4];
-  float table[512][TABLE_WIDTH][4];
-  int32_t runs[32]; // signed index counts, positive for textured faces
+    const void* input[6];
+    uint32_t bytes[GPU_BUFFERS];
+    uint32_t width, height, pitch, geometry, atlas;
+    float data[PARAMS][4];
+    float table[512][TABLE_WIDTH][4];
 } PortPacket;
-
-enum {
-  SCREEN_VERTEX,
-  SKY_FRAGMENT,
-  DEPTH_VERTEX,
-  DEPTH_FRAGMENT,
-  WORLD_VERTEX,
-  WORLD_FRAGMENT,
-  OVERLAY_FRAGMENT,
-  COMPOSE_FRAGMENT,
-  FINISH_FRAGMENT,
-  PUFF_VERTEX,
-  PUFF_FRAGMENT,
-  PROGRAM_SOURCES
-};
-extern const char *const port_shaders[PROGRAM_SOURCES];
-int port_accelerate(const void *points, int vertices, const void *faces,
-                    int count);
-int port_gpu_frame(const PortPacket *packet);
+#ifdef __wasm__
+extern const char port_kernel[];
+#else
+extern const uint32_t port_kernel[];
+extern const uint32_t port_kernel_bytes;
+bool port_compute_start(bool require);
+void port_compute_stop(void);
+#endif
+int port_accelerate(const void* points, int vertices, const void* faces, int count);
+int port_gpu_frame(const PortPacket* packet);
 #endif

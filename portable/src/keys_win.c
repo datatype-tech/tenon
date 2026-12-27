@@ -46,6 +46,10 @@ static int code(WPARAM k) {
         return NEXT_KEY;
     case VK_F3:
         return DEBUG_INFO;
+    case VK_F4:
+        return AA_KEY;
+    case VK_F5:
+        return FILTER_KEY;
     case VK_F6:
         return DEBUG_HOLD;
     case VK_F8:

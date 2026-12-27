@@ -6,7 +6,7 @@ import path from 'node:path';
 export async function meridian({script,call,load,result,capture,expected,ticks,gpu,output}) {
     await load(1280,800,'?width=640&lang=zh&ticks=2',null);
     const view = await result();
-    assert.equal(view.renderer, gpu ? 'webgl2' : 'software');
+    assert.equal(view.renderer, gpu ? 'webgpu' : 'wasm-rt');
     assert.match(view.result,/0\/3 seals/);
     assert.equal(await script('document.querySelector("canvas").dataset.effects'),'2');
     await script('document.getElementById("options").click()');

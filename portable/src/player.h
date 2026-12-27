@@ -54,6 +54,10 @@ enum {
     RESUME,
     RESUME_TICK,
     DETAIL_PX,
+    RAY_WIDTH,
+    ANTIALIAS,
+    FILTER,
+    FILTER_GAIN,
     OPTIONS
 };
 typedef struct {

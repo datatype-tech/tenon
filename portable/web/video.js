@@ -1,0 +1,73 @@
+// These controls apply to the next world frame. The UI always uses the
+// output pixel size, even if only a fraction of camera rays are requested.
+export function video(canvas, gpu, query, limit, instance, english) {
+    const form = document.getElementById('display');
+    const {aa, filter, rays} = form.elements;
+    const gain = form.elements['filter-strength'];
+    const strength = document.getElementById('strength');
+    const info = document.getElementById('sampling');
+    const pick = (zh, en) => english ? en : zh;
+    const fields = [aa,filter,gain,rays];
+    let key;
+    function update(width) {
+        const budget = rays.value === 'native' ? width : (+rays.value || gpu.rays(width,limit));
+        const samples = Math.min(width,budget);
+        strength.textContent = gain.value + '%';
+        gain.disabled = filter.value === 'off';
+        const label = canvas.dataset.renderer === 'webgpu' ? 'WebGPU' : 'Wasm';
+        info.textContent = label + ' · ' + samples + ' px';
+        Object.assign(canvas.dataset,{rays:samples, aa:aa.value, filter:filter.value, strength:gain.value});
+        return [samples,aa.selectedIndex,filter.selectedIndex,+gain.value];
+    }
+    function init(width,game) {
+        key = 'tenon:video:' + location.pathname + ':' + game;
+        let saved = {};
+        if (!limit) try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
+        const defaults = [limit ? 'off' : 'fxaa','off','75','auto'];
+        const values = fields.map((el,i) => query.get(el.name) ?? saved[el.name] ?? defaults[i]);
+        const n = Number(values[3]);
+        if (Number.isInteger(n) && n >= 96 && n <= 3840 && ![...rays.options].some(o=>o.value===String(n)))
+            rays.add(new Option(n + ' px', n));
+        for (let i=0;i<fields.length;i++) {
+            const el=fields[i], value=String(values[i]);
+            const ok = el===gain ? /^\d{1,3}$/.test(value) && +value<=100 :
+                [...el.options].some(o=>o.value===value);
+            if (!ok && query.has(el.name)) throw new Error('Invalid ' + el.name);
+            el.value = ok ? value : defaults[i];
+        }
+        return update(width);
+    }
+    function refresh() {
+        if (!key || canvas.dataset.state !== 'running') return;
+        if (!instance().tenon_video(...update(canvas.width))) throw new Error('Invalid video options');
+    }
+    function change() {
+        refresh();
+        if (limit) return;
+        const settings = Object.fromEntries(fields.map(el=>[el.name,el.value]));
+        try { localStorage.setItem(key,JSON.stringify(settings)); } catch {}
+        // Explicit link overrides should reflect edits after a reload too.
+        if (location.protocol !== 'file:') {
+            const url = new URL(location.href);
+            for (const [k,v] of Object.entries(settings))
+                if (url.searchParams.has(k)) url.searchParams.set(k,v);
+            if (url.href!==location.href) history.replaceState(null,'',url);
+        }
+    }
+    fields.forEach(el=>el.addEventListener('input',change));
+    document.addEventListener('keydown',e=>{
+        if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing || document.getElementById('studio').open) return;
+        if (!['F4','F5'].includes(e.code)) return;
+        e.preventDefault();
+        if (e.repeat) return;
+        const el = e.code==='F4'?aa:filter;
+        el.selectedIndex = (el.selectedIndex+1)%el.options.length;
+        change();
+        const out = document.querySelector('output');
+        out.textContent = (el===aa ? pick('抗锯齿','AA') : pick('滤镜','Filter')) + ' · ' + el.selectedOptions[0].text;
+        out.hidden = false;
+        const message = out.textContent;
+        setTimeout(()=>{ if (out.textContent===message) out.hidden=true; },1400);
+    });
+    return {init,refresh};
+}

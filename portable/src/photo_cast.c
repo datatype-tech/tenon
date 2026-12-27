@@ -67,25 +67,36 @@ bool photo_cast(const PhotoMesh* mesh, PhotoRay ray, PhotoHit* hit) {
     if (!mesh->count || dot(ray.dir, ray.dir) < 1e-18f)
         return false;
     Basis k = basis(ray.dir);
-    int stack[48] = {0}, used = 1;
+    int stack[48], used = 1;
+    float distances[48];
+    stack[0] = 0;
+    distances[0] = ray.near;
     bool found = false;
     while (used) {
-        const PhotoNode* node = mesh->nodes + stack[--used];
+        if (distances[--used] > ray.far * 1.000001f)
+            continue;
+        const PhotoNode* node = mesh->nodes + stack[used];
         if (!node->count) {
             const PhotoNode* child = mesh->nodes + node->first;
             float a = entry(child, ray.start, k.inverse, ray.near, ray.far);
             float b = entry(child + 1, ray.start, k.inverse, ray.near, ray.far);
             if (a >= 0 && b >= 0) {
+                distances[used] = a < b ? b : a;
                 stack[used++] = node->first + (a < b);
+                distances[used] = a < b ? a : b;
                 stack[used++] = node->first + (a >= b);
-            } else if (a >= 0 || b >= 0)
+            } else if (a >= 0 || b >= 0) {
+                distances[used] = b >= 0 ? b : a;
                 stack[used++] = node->first + (b >= 0);
+            }
             continue;
         }
         for (int i = 0; i < node->count; i++) {
             int id = mesh->ids[node->first + i];
             Face f = mesh->faces[id];
             const Point *a = mesh->points + f.a, *b = mesh->points + f.b, *c = mesh->points + f.c;
+            if (ray.skip_water && a->water)
+                continue;
             V3 x = shear(sub(a->data.position, ray.start), k);
             V3 y = shear(sub(b->data.position, ray.start), k);
             V3 z = shear(sub(c->data.position, ray.start), k);

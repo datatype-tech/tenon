@@ -57,37 +57,6 @@ V3 port_background(V3 d) {
     return add(sky, scale(source, disc));
 }
 
-// Compute procedural clouds in a smaller grid, interpolate directly into
-// the destination. Depth starts at zero (far), increasing towards the eye.
-void port_draw_sky(void) {
-    int w = screen.width, h = screen.height;
-    memset(screen.depth, 0, w * h * sizeof(float));
-    const int step = 3;
-    V3 row[2][1282];
-    for (int y = 0; y < h + step; y += step) {
-        V3* cur = row[(y / step) % 2];
-        V3* prev = row[1 - (y / step) % 2];
-        V3 base = add(view.forward, scale(view.up, (0.5f * h - y) / view.focal));
-        for (int x = 0; x < w + step; x += step) {
-            V3 dir = view.ortho ? view.forward
-                                : unit(add(base, scale(view.right, (x - 0.5f * w) / view.focal)));
-            cur[x / step] = add(port_background(dir), scale(vec(51, 77, 112), view.flash));
-        }
-        if (!y)
-            continue;
-        for (int j = y - step; j < low(y, h); ++j) {
-            float a = (j - y + step) / (float)step;
-            V3 start = mix(prev[0], cur[0], a);
-            for (int x = 0; x < w; x += step) {
-                int i = x / step + 1;
-                V3 end = mix(prev[i], cur[i], a);
-                for (int k = 0; k < step && x + k < w; k++)
-                    screen.pixels[j * w + x + k] = color(mix(start, end, k / (float)step));
-                start = end;
-            }
-        }
-    }
-}
 void port_precipitation(void) {
     bool snow = view.mode == 6;
     if (!snow && view.mode != 4 && view.mode != 5)

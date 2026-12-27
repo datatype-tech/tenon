@@ -103,31 +103,21 @@ def notices(sdk, runtime, includes, out, fonts, target, sdl):
             raise ValueError(f"Missing {name} license in the SDK")
 
 
-def shaders(work, sdk):
+def shaders(work, sdk, target):
     import json
-    directory = sdk / "portable/shaders"
-    common = (directory / "common.glsl").read_text()
-    sources = ["screen.vert", "sky.frag", "shadow.vert", "shadow.frag",
-               "world.vert", "world.frag", "overlay.frag", "compose.frag", "finish.frag",
-               "puff.vert", "puff.frag"]
+    import hashlib
+    directory = sdk / "portable/compute"
+    source = "\n".join(p.read_text() for p in sorted(directory.glob("*.wgsl")))
     with (work / "index.c").open("a") as stream:
-        stream.write('#include "gpu.h"\nconst char* const port_shaders[] = {\n')
-        for name in sources:
-            code = common
-            if name in ("world.frag", "sky.frag", "compose.frag"):
-                code += (directory / "dome.glsl").read_text()
-            if name in ("world.frag", "shadow.frag"):
-                code += (directory / "material.glsl").read_text()
-            if name in ("world.frag", "compose.frag", "puff.frag", "finish.frag"):
-                code += (directory / "depth.glsl").read_text()
-            if name == "finish.frag":
-                code += (directory / "beams.glsl").read_text()
-            if name == "compose.frag":
-                code += (directory / "radiance.glsl").read_text()
-            if name == "world.frag":
-                code += (sdk / "shaders/irradiance.glsl").read_text()
-                code += (directory / "reflection.glsl").read_text()
-                code += (directory / "water.glsl").read_text()
-            code += (directory / name).read_text()
-            stream.write(json.dumps(code) + ",\n")
-        stream.write("};\n")
+        stream.write('#include "gpu.h"\n')
+        if target == "web":
+            stream.write('const char port_kernel[] = ' + json.dumps(source) + ';\n')
+            return
+        binary = (directory / "player.spv").read_bytes()
+        hashes = (directory / "player.spv.sha256").read_text().split()
+        if [hashlib.sha256(b).hexdigest() for b in (source.encode(), binary)] != hashes:
+            raise ValueError("Compute shader is stale. Run node tools/compile-player.mjs")
+        import struct
+        words = (str(v[0]) + "u" for v in struct.iter_unpack("<I", binary))
+        stream.write("const uint32_t port_kernel[] = {" + ",".join(words) + "};\n")
+        stream.write("const uint32_t port_kernel_bytes = sizeof(port_kernel);\n")

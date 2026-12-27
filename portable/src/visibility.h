@@ -10,16 +10,6 @@ typedef struct {
     int material, water;
 } Point;
 
-typedef struct {
-    const Point* points;
-    const Varying* vertices;
-    const Face* faces;
-    int used, count;
-} Pass;
-void port_pass(Pass* pass, int* head, int bins, int* next, bool parallel);
-void port_bands_close(void);
 int port_resolve(const Point* points, int used, const Face* triangles, int count);
-const Face* port_alpha(const Point* points, const Face* faces, int count);
-void port_alpha_close(void);
-void port_clear_order(void);
+void port_forget_world(void);
 #endif

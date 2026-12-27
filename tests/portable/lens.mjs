@@ -1,17 +1,12 @@
 import assert from 'node:assert/strict';
 
 export async function lens({load,call,result,script,gpu,game}) {
-    if (gpu) await call('Page.addScriptToEvaluateOnNewDocument', {source:
-        'const acquire = HTMLCanvasElement.prototype.getContext;' +
-        'HTMLCanvasElement.prototype.getContext = function(kind,opts){return acquire.call(this,kind,' +
-        'kind==="webgl2"?{...opts,preserveDrawingBuffer:true}:opts);};'
-    });
     if (game==='beams') return shaft({load,script,result,gpu});
     for(const far of [false,true]) {
         await load(732,480,'?fx=2&width=320&ticks=2&demo='+Number(far));
         const data = await result();
         assert.equal(data.result,'DOF | drawn');
-        assert.equal(data.renderer,gpu?'webgl2':'software');
+        assert.equal(data.renderer,gpu?'webgpu':'wasm-rt');
         const contrast = await script('('+((hardware) => {
             const src = document.querySelector(hardware?'#world':'canvas');
             const ctx = new OffscreenCanvas(320,180).getContext('2d');
@@ -51,7 +46,7 @@ async function shaft({load,result,script,gpu}) {
         await load(732,480,'?fx=2&width=320&ticks=2&demo='+Number(lit));
         const data = await result();
         assert.equal(data.result,'Shaft | drawn');
-        assert.equal(data.renderer,gpu?'webgl2':'software');
+        assert.equal(data.renderer,gpu?'webgpu':'wasm-rt');
         frames.push(await script('('+((hardware) => {
             const src = document.querySelector(hardware?'#world':'canvas');
             const ctx = new OffscreenCanvas(320,180).getContext('2d');

@@ -1,0 +1,64 @@
+#ifdef TENON_COMPUTE
+#include "context.h"
+#include "reconstruct.h"
+
+static void sync(VkPipelineStageFlags src, VkAccessFlags before, VkPipelineStageFlags dst,
+                 VkAccessFlags after) {
+    VkMemoryBarrier barrier = {
+        .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER, .srcAccessMask = before, .dstAccessMask = after};
+    vk.CmdPipelineBarrier(vk.cmd, src, dst, 0, 1, &barrier, 0, NULL, 0, NULL);
+}
+static bool submit(const PortPacket* p) {
+    VkCommandBufferBeginInfo begin = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+                                      .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+    if (vk.ResetCommandPool(vk.device, vk.commands, 0) != VK_SUCCESS ||
+        vk.ResetFences(vk.device, 1, &vk.done) != VK_SUCCESS ||
+        vk.BeginCommandBuffer(vk.cmd, &begin) != VK_SUCCESS || !compute_buffers(p))
+        return false;
+    const VkPipelineStageFlags cs = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+    const VkAccessFlags write = VK_ACCESS_SHADER_WRITE_BIT, read = VK_ACCESS_SHADER_READ_BIT;
+    sync(VK_PIPELINE_STAGE_TRANSFER_BIT | cs, VK_ACCESS_TRANSFER_WRITE_BIT | write, cs,
+         read | write);
+    vk.CmdBindDescriptorSets(vk.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, vk.layout, 0, 1, &vk.set, 0,
+                             NULL);
+    for (int i = 0; i < 2; i++) {
+        if (i)
+            sync(cs, write, cs, read);
+        vk.CmdBindPipeline(vk.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, vk.pipeline[i]);
+        vk.CmdDispatch(vk.cmd, (p->width + 7) / 8, (p->height + 7) / 8, 1);
+    }
+    sync(cs, write, VK_PIPELINE_STAGE_HOST_BIT, VK_ACCESS_HOST_READ_BIT);
+    VkSubmitInfo work = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+                         .commandBufferCount = 1,
+                         .pCommandBuffers = &vk.cmd};
+    return vk.EndCommandBuffer(vk.cmd) == VK_SUCCESS &&
+           vk.QueueSubmit(vk.queue, 1, &work, vk.done) == VK_SUCCESS &&
+           vk.WaitForFences(vk.device, 1, &vk.done, VK_TRUE, UINT64_MAX) == VK_SUCCESS;
+}
+static bool present(const PortPacket* p) {
+    size_t n = (size_t)p->width * p->height;
+    bool scale = p->width != (unsigned)screen.width || p->height != (unsigned)screen.height;
+    if (scale && n > vk.capacity) {
+        uint32_t* packed = realloc(vk.packed, n * 4);
+        if (!packed)
+            return false;
+        vk.packed = packed;
+        vk.capacity = n;
+    }
+    uint32_t* pixels = scale ? vk.packed : screen.pixels;
+    const uint32_t* data = vk.io[7].mapped;
+    for (unsigned y = 0; y < p->height; y++)
+        memcpy(pixels + y * p->width, data + y * p->pitch, p->width * 4);
+    if (scale)
+        return port_blit((Surface){.width = p->width, .height = p->height, .pixels = pixels});
+    return true;
+}
+int port_gpu_frame(const PortPacket* p) {
+    if (submit(p) && present(p))
+        return 1;
+    bool strict = vk.strict;
+    fprintf(stderr, "Tenon: Vulkan ray tracing failed%s\n", strict ? "" : ", using CPU rays");
+    port_compute_stop();
+    return strict ? -1 : 0;
+}
+#endif

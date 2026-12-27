@@ -36,7 +36,7 @@ export function inspect(canvas, memory, english, visible) {
         el('history').setAttribute('points', samples.map(({ms}, i) =>
             (180 * i / Math.max(1,samples.length-1)).toFixed(1) + ',' + y(ms)).join(' '));
         el('backend').textContent = [point.renderer, canvas.width + '×' + canvas.height,
-            (point.bytes/1048576).toFixed(0) + ' MiB'].join(' · ');
+            point.rays + ' px · ' + point.aa.toUpperCase(), (point.bytes/1048576).toFixed(0) + ' MiB'].join(' · ');
         el('counters').textContent = 'Frame ' + point.frame + '   Tick ' + point.tick;
         el('trace').disabled = false;
     }
@@ -67,7 +67,8 @@ export function inspect(canvas, memory, english, visible) {
             const ms = last === undefined ? cpu : now - last;
             last = now;
             history.push({frame, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
-                bytes:memory().buffer.byteLength});
+                bytes:memory().buffer.byteLength,rays:+canvas.dataset.rays,
+                aa:canvas.dataset.aa, filter:canvas.dataset.filter, completed:+canvas.dataset.completed || 0});
             if (history.length > capacity) history.shift();
             if (!panel.hidden && (now > refresh || frozen || history.length === 1)) {
                 render();

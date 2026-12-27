@@ -3,6 +3,10 @@
 #include <runtime.h>
 #include <stdio.h>
 
+const char* const port_aa[5] = {"off", "fxaa", "taa", "ssaa2", "ssaa4"};
+const char* const port_looks[8] = {"off",    "convex", "vignette", "mono",
+                                   "cinema", "warm",   "cool",     "sepia"};
+
 static bool number(const char* text, int* out, int min, int max) {
     char* end;
     long value = strtol(text, &end, 10);
@@ -30,9 +34,24 @@ static bool option(const char* key, const char* arg) {
         return true;
     }
     if (!strcmp(key, "--renderer")) {
-        renderer = !strcmp(arg, "gpu") ? 2 : !strcmp(arg, "software") ? 1 : 0;
+        renderer = (!strcmp(arg, "gpu") || !strcmp(arg, "vulkan"))     ? 2
+                   : (!strcmp(arg, "software") || !strcmp(arg, "cpu")) ? 1
+                                                                       : 0;
         return renderer || !strcmp(arg, "auto");
     }
+    if (!strcmp(key, "--aa") || !strcmp(key, "--filter")) {
+        bool aa = !strcmp(key, "--aa");
+        for (int i = 0; i < (aa ? 5 : 8); ++i)
+            if (!strcmp(arg, aa ? port_aa[i] : port_looks[i])) {
+                config[aa ? ANTIALIAS : FILTER] = i;
+                return true;
+            }
+        return false;
+    }
+    if (!strcmp(key, "--filter-strength"))
+        return number(arg, config + FILTER_GAIN, 0, 100);
+    if (!strcmp(key, "--rays"))
+        return number(arg, config + RAY_WIDTH, 96, 3840);
     if (!strcmp(key, "--capture") || !strcmp(key, "--out")) {
         size_t n = strlen(arg);
         if (n <= 4 || strcmp(arg + n - 4, ".png"))
@@ -103,7 +122,9 @@ bool port_options(void) {
             puts("Tenon game player\n"
                  "  --demo --intro --settings --lang zh|en --no-hud --fullscreen\n"
                  "  --renderer auto|gpu|software --width W --height H --lod 0..2 --fx 0..2 "
-                 "--detail-px 0..64\n"
+                 "--detail-px 0..64 --rays 96..3840\n"
+                 "  --aa off|fxaa|taa|ssaa2|ssaa4 --filter-strength 0..100\n"
+                 "  --filter off|convex|vignette|mono|cinema|warm|cool|sepia\n"
                  "  --weather auto|off|clear|sunset|cloudy|rain|storm|snow|fog --wind 0..85\n"
                  "  --record FILE.tnr | --replay FILE.tnr --save-dir DIR\n"
                  "  --resume FILE.tnr [--resume-tick N] [--record NEW.tnr]\n"
@@ -111,7 +132,8 @@ bool port_options(void) {
                  "  --no-audio --mute --layout headphones|stereo|5.1|7.1\n"
                  "  --photo SPP (1..64, with --ticks and --capture) or F8 for a ray-traced PNG\n"
                  "  --audio-out FILE.wav (headless, requires a game with audio)\n"
-                 "  --debug   F3 statistics, F6 freeze, F7 step, F11 fullscreen, Esc quit, P pause, Enter confirm, F2 settings");
+                 "  --debug   F3 statistics, F4 AA, F5 filter, F6 freeze, F7 step, F11 fullscreen, "
+                 "Esc quit, P pause, Enter confirm, F2 settings");
             exit(0);
         }
         if (!strcmp(arg, "--window"))
@@ -146,10 +168,6 @@ bool port_options(void) {
     config[OFFLINE] = headless;
     if (audio_file && (!headless || config[NO_AUDIO])) {
         fputs("Tenon: --audio-out requires --headless and audio enabled\n", stderr);
-        return false;
-    }
-    if (headless && renderer == 2) {
-        fputs("Tenon: --renderer gpu requires a window\n", stderr);
         return false;
     }
     if (config[REPLAY] && (config[DEMO] || config[RECORD]))

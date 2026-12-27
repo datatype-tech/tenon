@@ -16,7 +16,7 @@ void port_begin_geometry(void) {
     used = count = 0;
 }
 void port_free_geometry(void) {
-    port_clear_order();
+    port_forget_world();
     free(points);
     free(triangles);
     port_free_models();

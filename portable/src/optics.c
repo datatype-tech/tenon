@@ -67,7 +67,7 @@ static V3 curtain(V3 p, V3 n, const Liquid* water) {
     return scale(tinted, 0.6f + 0.37f * fabsf(dot(n, view.sun)) + 0.16f * spray);
 }
 
-V3 port_optics(V3 p, V3 n, int object, int index, float shadow) {
+V3 port_optics(V3 p, V3 n, int object, float shadow) {
     const Liquid* water = view.water + object - 1;
     V3 delta = sub(view.eye, p);
     float dist = sqrtf(dot(delta, delta));
@@ -102,7 +102,7 @@ V3 port_optics(V3 p, V3 n, int object, int index, float shadow) {
     float eta = 0.75019f;
     float k = 1 - eta * eta * (1 - facing * facing);
     V3 refracted = sub(scale(n, eta * facing - sqrtf(k)), scale(eye, eta));
-    float edge = water_transmission(p, refracted, water->absorption, index, &base);
+    float edge = water_transmission(p, refracted, water->absorption, &base);
     foam = fmaxf(foam, 0.49f * edge);
     float glint = 1 / (1 + 720 * (1 - sat(dot(ray, view.sun))));
     V3 light = view.mode == 2 ? vec(255, 155, 70) : vec(213, 242, 255);

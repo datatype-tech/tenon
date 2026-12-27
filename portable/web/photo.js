@@ -11,7 +11,7 @@ export function photography(game, runtime, english) {
     meter.setAttribute('aria-label', t('渲染进度','Rendering progress'));
     let ptr = 0, handle, focus = 0, started, samples, ready = false;
     let generation = 0, repaint = 0;
-    // Keep tracing independent of the compositor's rate on low-end WebGL.
+    // Keep tracing independent of the frame rate of the live preview.
     // Yield to input between slices and paint only a few times per second.
     const queue = new MessageChannel();
     queue.port1.onmessage = e => { if (e.data === generation) draw(); };

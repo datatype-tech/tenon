@@ -12,7 +12,8 @@ export async function browser(gpu,test) {
     const env = {...process.env};
     for (const key of ['VK_INSTANCE_LAYERS','VK_DRIVER_FILES','VK_ICD_FILENAMES']) delete env[key];
     const child = spawn(process.env.CHROME || 'google-chrome', [
-        '--headless', ...(gpu ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] :
+        '--headless', ...(gpu ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+            '--enable-unsafe-webgpu','--enable-features=Vulkan','--disable-vulkan-surface'] :
             ['--disable-gpu']), '--disable-background-networking', '--no-proxy-server',
         '--remote-debugging-port=0', '--user-data-dir=' + profile, '--disable-dev-shm-usage',
         ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), 'about:blank'
@@ -33,7 +34,7 @@ export async function browser(gpu,test) {
                 pending.get(msg.id)(msg);
                 pending.delete(msg.id);
             } else if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
-            else if (msg.method === 'Log.entryAdded' && msg.params.entry.text.includes('GL_INVALID'))
+            else if (msg.method === 'Log.entryAdded' && /GPUValidationError|GPUInternalError/.test(msg.params.entry.text))
                 errors.push(msg.params.entry.text);
             else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error')
                 errors.push(msg.params.args[0].description || msg.params.args[0].value);

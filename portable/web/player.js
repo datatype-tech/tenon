@@ -4,6 +4,7 @@ import {inspect} from './inspector.js';
 import {editor} from './text.js';
 import {pad} from './pad.js';
 import {graphics} from './gpu.js';
+import {video} from './video.js';
 import {controls} from './controls.js';
 import {library} from './replays.js';
 import {wasi, audio, storage} from './host.js';
@@ -37,6 +38,8 @@ const mixer = audio(memory);
 const files = storage(memory, () => document.querySelector('h1').textContent, saved => menu.notice(saved));
 const menu = library(files, english, canvas);
 const {sample, attach} = controls(canvas, mixer.enable);
+const gpu = graphics(memory, canvas, query.get('renderer') || 'auto');
+const display = video(canvas,gpu,query,limit,()=>engine,english);
 const host = {
     ...editor(memory, canvas, english),
     pad: pad(memory, attach),
@@ -50,7 +53,7 @@ const host = {
         const longSide = Math.max(innerWidth, innerHeight);
         const shortSide = Math.min(innerWidth, innerHeight);
         const fit = Math.min(longSide, shortSide * 16 / 9) * (devicePixelRatio || 1);
-        const width = number('width', 160, 3840, Math.max(800, Math.min(1920, Math.ceil(fit / 16) * 16)));
+        const width = number('width', 160, 3840, Math.max(800, Math.min(2560, Math.ceil(fit / 16) * 16)));
         const height = number('height', 90, 2160, Math.round(width * 9 / 16));
         const replay = enabled('replay'), resume = !replay && enabled('resume');
         const demo = enabled('demo') && !replay, intro = enabled('intro'), hide = enabled('no-hud');
@@ -69,8 +72,9 @@ const host = {
             +(enabled('settings') && !demo && !intro && !hide && !replay && !resume),
             replay ? 0 : (enabled('record') ? 1 : 2), +replay, +persist, number('fx', 0, 2, opts[14] === 2 ? 2 : 1),
             +offline, +offline, layout, +silent, +resume, resume ? number('resume-tick', 1, 21600000, 0) : 0,
-            Math.round(detail*1000000)]);
+            Math.round(detail*1000000), ...display.init(width,game)]);
         canvas.dataset.effects = opts[14];
+        canvas.dataset.rays = opts[22];
         canvas.width = width;
         canvas.height = height;
         document.documentElement.style.setProperty('--ratio', width / height);
@@ -107,7 +111,7 @@ const host = {
         canvas.dataset.frames = ++frames;
         canvas.dataset.ticks = ticks;
     },
-    ...graphics(memory, canvas, query.get('renderer') || 'auto'),
+    ...gpu.api,
     fetchSave: files.fetchSave,
     storeSave: files.storeSave,
     pcm: mixer.pcm,
@@ -145,6 +149,7 @@ function run() {
     requestAnimationFrame(frame);
 }
 function frame(now) {
+    if (gpu.busy(limit && ticks >= limit)) return requestAnimationFrame(frame);
     if (document.hidden || studio.active() || monitor.skip()) {
         previous = undefined;
         return requestAnimationFrame(frame);
@@ -178,6 +183,9 @@ async function start() {
     })};
     const wasm = await loadModule(imports);
     engine = wasm.instance.exports;
+    const ready = gpu.prepare(engine,display.refresh);
+    if (limit || (query.get('renderer') || 'auto') !== 'auto') await ready;
+    else ready.catch(fail);
     stack = engine.tenon_stack();
     canvas.dataset.state = 'running';
     canvas.focus({preventScroll: true});

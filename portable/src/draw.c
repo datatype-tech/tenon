@@ -3,6 +3,7 @@
 #include "render.h"
 #include "mesh.h"
 #include "particles.h"
+#include "reconstruct.h"
 
 PortView view;
 Surface screen;
@@ -91,7 +92,6 @@ int32_t tenon_texture_attach(int64_t id, int64_t frame) {
     for (int i = 0; i < view.materials; ++i) {
         const Texture* map = &a->maps[i][0];
         view.paint[i].mapping = a->mapping[i];
-        view.blended |= (map->flags & MAP_BLEND) != 0;
         for (int k = 0; k < MAP_COUNT; k++)
             if (map[k].width || (map[k].flags & MAP_ALPHA))
                 view.paint[i].texture = map;
@@ -130,14 +130,6 @@ int32_t tenon_port_finish(void) {
     port_particles_prepare();
     if (!port_draw_geometry())
         return 0;
-    if (!screen.overlay) {
-        port_particles_draw();
-        port_draw_beams();
-        if (view.aperture > 0 && tenon_port_option(EFFECTS) == 2 && !port_defocus())
-            return 0;
-        if (!port_grade())
-            return 0;
-    }
     port_precipitation();
     return 1;
 }

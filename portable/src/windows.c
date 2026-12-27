@@ -2,7 +2,7 @@
 #define UNICODE
 #include <windows.h>
 #include <windowsx.h>
-#include "gl_device.h"
+#include "desktop.h"
 #include "text_events.h"
 
 static HWND window;
@@ -51,8 +51,7 @@ static LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM k, LPARAM l) {
     case WM_PAINT: {
         PAINTSTRUCT ps;
         HDC dc = BeginPaint(w, &ps);
-        if (!screen.hardware)
-            paint(dc);
+        paint(dc);
         EndPaint(w, &ps);
         return 0;
     }
@@ -138,10 +137,6 @@ bool port_open_window(const char* title) {
                       box.right - box.left, box.bottom - box.top, NULL, NULL, instance, NULL);
     if (!window)
         return false;
-    if (renderer != 1 && !port_gl_start(window) && renderer == 2) {
-        DestroyWindow(window);
-        return false;
-    }
     ShowWindow(window, SW_SHOWNORMAL);
     if (input.fullscreen)
         resize_window(true);
@@ -150,8 +145,6 @@ bool port_open_window(const char* title) {
 bool port_present(void) {
     if (IsIconic(window))
         return true;
-    if (screen.hardware)
-        return port_gl_present(bounds, port_wants_capture());
     HDC dc = GetDC(window);
     int lines = paint(dc);
     ReleaseDC(window, dc);
@@ -164,7 +157,6 @@ void port_caption(const char* title) {
 }
 void port_close_window(void) {
     tenon_platform_writing(0, 0, 0, 0);
-    port_gl_shutdown();
     DestroyWindow(window);
 }
 double port_seconds(void) {

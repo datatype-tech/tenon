@@ -33,12 +33,13 @@ export function shell(canvas, query, english, inspector) {
         const {width,height} = canvas;
         const resolution = form.elements.width;
         resolution.replaceChildren();
-        for (const w of [...new Set([width,480,640,800,960,1280,1600,1920])].sort((a,b) => a-b)) {
+        for (const w of [...new Set([width,480,640,800,960,1280,1600,1920,2560,3840])].sort((a,b) => a-b)) {
             const h = Math.round(w * height / width);
             if (h < 90 || h > 2160) continue;
             resolution.add(new Option(w + ' × ' + h, w, false, w === width));
         }
-        form.elements.renderer.value = query.get('renderer') || 'auto';
+        form.elements.renderer.value = ({webgpu:'gpu',wasm:'software'})[query.get('renderer')] ||
+            query.get('renderer') || 'auto';
         form.elements.lang.value = english ? 'en' : 'zh';
         form.elements.fx.value = canvas.dataset.effects || '1';
         resolution.focus({preventScroll:true});

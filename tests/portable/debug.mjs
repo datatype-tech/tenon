@@ -33,7 +33,23 @@ export async function debug({load, script, call, capture, result}) {
     assert.ok(report.samples.length >= 3 && report.samples.length <= 240);
     assert.ok(report.samples.every(s => s.bytes>0 && s.ms>=0 && s.cpu>=0 && s.renderer));
     await click('options');
-    assert.equal(await script('document.querySelector("#display select").value'),'320');
+    assert.equal(await script('document.querySelector("#display select[name=width]").value'),'320');
+    const options = await script(`(() => {
+        const f=document.querySelector('#display').elements;
+        for (const [name,value] of Object.entries({aa:'taa',filter:'convex','filter-strength':'63',rays:'native'})) {
+            f[name].value=value;
+            f[name].dispatchEvent(new Event('input'));
+        }
+        return {...document.querySelector('canvas').dataset};
+    })()`);
+    assert.equal(options.aa,'taa');
+    assert.equal(options.filter,'convex');
+    assert.equal(options.strength,'63');
+    assert.equal(options.rays,'320');
+    await key('F4');
+    await key('F5');
+    assert.equal(await script('document.querySelector("canvas").dataset.aa'),'ssaa2');
+    assert.equal(await script('document.querySelector("canvas").dataset.filter'),'vignette');
     await capture('inspector');
     await key('Escape');
     assert.ok(await script('document.querySelector("#display").hidden'));

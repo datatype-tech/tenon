@@ -1,5 +1,4 @@
 portable/src/desktop.h
-portable/src/gl_device.h
 portable/src/gpu.h
 portable/src/player.h
 portable/src/photo.h

@@ -1,0 +1,20 @@
+#ifndef TENON_LIVE_TRACE_H
+#define TENON_LIVE_TRACE_H
+#include "photo_light.h"
+
+// World-space ray queries for the current simulation step. The frame owner
+// publishes the BVH before starting any workers and only mutates it at join.
+extern PhotoMesh world;
+extern int trace_quality;
+extern bool trace_stationary;
+extern uint32_t geometry_revision;
+V3 trace_lighting(PhotoSurface hit, V3 eye, bool bounce);
+bool trace_secondary(V3 origin, V3 dir, V3* light, float* distance);
+bool trace_shadow(PhotoSurface hit, V3 light, float limit);
+V3 trace_pixel(float x, float y, float* depth);
+static inline V3 trace_tone(V3 c) {
+    const float r = fmaxf(c.x, 0), g = fmaxf(c.y, 0), b = fmaxf(c.z, 0);
+    return vec(255 * sqrtf(r / (.81f + r)), 255 * sqrtf(g / (.81f + g)),
+               255 * sqrtf(b / (.81f + b)));
+}
+#endif

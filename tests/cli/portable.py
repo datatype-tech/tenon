@@ -10,7 +10,6 @@ import subprocess
 import sys
 import tempfile
 
-
 cmake, build, bid, template = sys.argv[1:]
 here = Path(__file__).resolve().parent.parent
 env = dict(os.environ, BID=bid, WINEDEBUG="-all", VK_DRIVER_FILES="/invalid")
@@ -131,7 +130,7 @@ var main() => {
     assert '"wind":8.375' in (base / "wind.tnr").read_text()
     log = run(live, *opts, "--debug", "--ticks", ticks, "--record", "live.tnr", "--save-dir", "live-save",
               "--capture", "live.png")
-    assert "Tenon debug | CPU | 160x90" in log and expected in log and (base / "live.png").is_file(), log
+    assert "Tenon debug | CPU RT | 160x90" in log and expected in log and (base / "live.png").is_file(), log
     assert (base / "linux.tnr").read_bytes() == (base / "live.tnr").read_bytes()
     point = str(int(ticks)//2)
     branch = ("--headless", "--demo", "--resume", "linux.tnr", "--resume-tick", point,
@@ -166,18 +165,20 @@ var main() => {
     gpu = env.get("TENON_TEST_RENDERER") == "gpu" and shutil.which("xvfb-run")
     real = ["--renderer", "gpu", "--ticks", "16", "--width", "480", "--height", "270", "--fx", "1"]
     if gpu:
-        env.update(SDL_VIDEODRIVER="x11", SDL_AUDIODRIVER="dummy", LIBGL_ALWAYS_SOFTWARE="1")
-        log = run("xvfb-run", "-a", live, *real, "--capture", "linux-gl.png")
-        assert "OpenGL" in log and (base / "linux-gl.png").stat().st_size > 2048, log
-        run(live, "--headless", "--fx", "3", ok=False)
         run(live, "--headless", "--renderer", "gpu", ok=False)
+        env.pop("VK_DRIVER_FILES")
+        env.update(SDL_VIDEODRIVER="x11", SDL_AUDIODRIVER="dummy")
+        log = run("xvfb-run", "-a", live, *real, "--capture", "linux-vk.png")
+        assert "Vulkan compute RT" in log and (base / "linux-vk.png").stat().st_size > 2048, log
+        run(live, "--headless", "--fx", "3", ok=False)
+        assert "Vulkan compute RT" in run(live, "--headless", *real, "--stride", "16")
     wine = shutil.which("wine") or "/usr/lib/wine/wine64"
     if Path(wine).is_file() and shutil.which("xvfb-run"):
         if "WINEPREFIX" not in env:
             env["WINEPREFIX"] = str(base / "wine")
         if gpu:
-            log = run("xvfb-run", "-a", wine, desktop, *real, "--capture", "win-gl.png")
-            assert "OpenGL" in log and (base / "win-gl.png").stat().st_size > 2048, log
+            log = run("xvfb-run", "-a", wine, desktop, *real, "--capture", "win-vk.png")
+            assert "Vulkan compute RT" in log and (base / "win-vk.png").stat().st_size > 2048, log
         log = run("xvfb-run", "-a", wine, desktop, *opts, "--debug", "--ticks", ticks,
                   "--record", "windows.tnr", "--save-dir", "win-save", "--capture", "windows.png")
         assert (base / "linux.tnr").read_bytes() == (base / "windows.tnr").read_bytes()
@@ -193,7 +194,7 @@ var main() => {
             assert (base / "linux-save" / (template + ".json")).read_bytes() == (
                 base / "win-save" / (template + ".json")).read_bytes() == (
                 base / "win-branch" / (template + ".json")).read_bytes()
-        assert "Tenon debug | CPU | 160x90" in log and expected in log and (base / "windows.png").is_file(), log
+        assert "Tenon debug | CPU RT | 160x90" in log and expected in log and (base / "windows.png").is_file(), log
     if shutil.which("node") and shutil.which("google-chrome"):
         env["TENON_TEST_TAPE"] = str(base / "linux.tnr")
         print(run("node", here / "portable/browser.mjs", game / "web", template))

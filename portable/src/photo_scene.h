@@ -3,8 +3,10 @@
 #include "visibility.h"
 
 typedef struct {
-    V3 lo, hi;
-    int first, count;
+    V3 lo;
+    int first;
+    V3 hi;
+    int count;
 } PhotoNode;
 typedef struct {
     const Point* points;
@@ -12,11 +14,13 @@ typedef struct {
     int count;
     PhotoNode* nodes;
     int* ids;
+    int nodes_used;
 } PhotoMesh;
 
 typedef struct {
     V3 start, dir;
     float near, far, threshold;
+    bool skip_water;
 } PhotoRay;
 typedef struct {
     float t, u, v;
@@ -25,7 +29,7 @@ typedef struct {
 typedef struct {
     Paint paint;
     V3 p, normal, geometric;
-    float ao;
+    float ao, opacity;
 } PhotoSurface;
 typedef struct {
     V3 beauty, normal, base;
@@ -49,6 +53,7 @@ static inline uint32_t photo_hash(uint32_t x) {
 }
 PhotoMesh port_photo_mesh(void);
 bool photo_build(PhotoMesh* mesh);
+bool photo_refit(PhotoMesh* mesh);
 bool photo_cast(const PhotoMesh* mesh, PhotoRay ray, PhotoHit* hit);
 PhotoSurface photo_surface(const PhotoMesh* mesh, PhotoRay ray, PhotoHit hit, float footprint);
 PhotoPixel photo_sample(const Photo* image, int x, int y);

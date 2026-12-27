@@ -84,9 +84,8 @@ typedef struct {
     float aperture, focus, stars, daylight, fog_start;
     V3 solar;
     int mode;
-    bool ortho, optics, blended, graded, filmic;
+    bool ortho, graded, filmic;
     TenonGrade grade;
-    int transparent;
     int lights, waters, trails, materials, beams;
     Trail wake[8];
     Liquid water[128];
@@ -102,20 +101,11 @@ static inline bool pixel_lighting(void) { return view.filmic || view.baked.layou
 extern const float port_near;
 void port_begin_geometry(void);
 int port_draw_geometry(void);
-void port_draw_sky(void);
 V3 port_background(V3 d);
 void port_draw_beams(void);
 bool port_grade(void);
 bool port_defocus(void);
 void port_lens_release(void);
 void port_precipitation(void);
-void port_shadow_begin(void);
-V3 port_shadow_point(V3 p);
-void port_shadow_triangle(const Corner* a, const Corner* b, const Corner* c, const Paint* paint);
-V3 port_lit(const Paint* paint, V3 pos, V3 n, V3 eye, float ao, float visible);
-V3 port_shadow_slope(V3 a, V3 b, V3 c);
-float port_shade(V3 p, V3 slope);
-Varying port_project(const Corner* v, int material, int water);
-void port_triangle(Varying a, Varying b, Varying c, int material, int water, int top, int bottom);
 V3 port_liquid(V3 p, V3 n, V3 ray, int object);
 #endif

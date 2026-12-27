@@ -2,17 +2,10 @@ import assert from 'node:assert/strict';
 
 // Retain the last rendered image for readback only during these pixel tests.
 export async function preview({game, gpu, call, script, load, result, expected, ticks}) {
-    if (gpu) await call('Page.addScriptToEvaluateOnNewDocument', {source:`
-        const acquire = HTMLCanvasElement.prototype.getContext;
-        HTMLCanvasElement.prototype.getContext = function(kind, attrs) {
-            if (kind === 'webgl2') attrs = {...attrs, preserveDrawingBuffer:true};
-            return acquire.call(this, kind, attrs);
-        };
-    `});
     const options = game === 'surface' ? 'demo=1&width=384&height=216' : 'width=192&height=120';
     await load(804, 580, '?'+options+'&detail-px=2.25&ticks='+ticks+'&stride=1');
     const end = await result();
-    assert.equal(end.renderer, gpu ? 'webgl2' : 'software');
+    assert.equal(end.renderer, gpu ? 'webgpu' : 'wasm-rt');
     assert.ok(end.result.endsWith(expected), end);
     assert.equal(+end.frames, ticks);
     const data = await script(`(async () => {

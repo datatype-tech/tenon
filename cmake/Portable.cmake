@@ -7,7 +7,6 @@ else()
 endif()
 file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/tenon.portable"
     CONTENT "${stb_src}\n${cgltf_src}\n${TENON_BID_RUNTIME}\n${sdl_src}\n")
-install(FILES shaders/irradiance.glsl DESTINATION share/tenon/shaders)
 install(FILES cmake/ExportTargets.cmake DESTINATION share/tenon/cmake)
 install(DIRECTORY portable DESTINATION share/tenon PATTERN "__pycache__" EXCLUDE)
 install(FILES native/audio/wave.c DESTINATION share/tenon/native/audio)
@@ -33,8 +32,7 @@ string(SHA256 layout "${layout_hashes}")
 file(CONFIGURE OUTPUT "${generated}/player_layout.c" CONTENT
     "const char tenon_player_layout[] = \"TENON_SDL_@layout@\";\n" @ONLY)
 add_library(tenon_sdl_player STATIC "${generated}/player_layout.c"
-    portable/linux/window.c portable/linux/input.c portable/linux/audio.c portable/linux/text_sdl.c
-    portable/gl/program.c portable/gl/present.c)
+    portable/linux/window.c portable/linux/input.c portable/linux/audio.c portable/linux/text_sdl.c)
 target_include_directories(tenon_sdl_player PRIVATE portable/src native)
 target_link_libraries(tenon_sdl_player PRIVATE SDL3::SDL3-static)
 add_dependencies(tenon tenon_sdl_player)

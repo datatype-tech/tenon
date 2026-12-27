@@ -42,7 +42,7 @@ static void split(Build* tree, int slot, int start, int size, int level) {
         box = join(box, e.bounds);
         centers = join(centers, (Bounds){e.center, e.center});
     }
-    *node = (PhotoNode){box.lo, box.hi, start, size};
+    *node = (PhotoNode){box.lo, start, box.hi, size};
     if (size <= LEAF || level == MAX_LEVELS)
         return;
     V3 extent = sub(centers.hi, centers.lo);
@@ -129,6 +129,37 @@ bool photo_build(PhotoMesh* mesh) {
     }
     Build tree = {mesh, table, 1};
     split(&tree, 0, 0, mesh->count, 0);
+    mesh->nodes_used = tree.used;
     free(table);
+    return true;
+}
+
+// The SAH builder allocates children after the parent. Walking backwards
+// updates a moving mesh without sorting or allocating new nodes. A changed
+// index buffer is valid too: the ids array is a permutation of face slots.
+bool photo_refit(PhotoMesh* mesh) {
+    for (int i = mesh->nodes_used - 1; i >= 0; --i) {
+        PhotoNode* node = mesh->nodes + i;
+        Bounds box = empty;
+        if (node->count) {
+            for (int j = 0; j < node->count; ++j) {
+                Face f = mesh->faces[mesh->ids[node->first + j]];
+                V3 a = mesh->points[f.a].data.position;
+                V3 b = mesh->points[f.b].data.position;
+                V3 c = mesh->points[f.c].data.position;
+                V3 m = add(a, add(b, c));
+                if (!(fabsf(m.x) <= 3e15f && fabsf(m.y) <= 3e15f && fabsf(m.z) <= 3e15f))
+                    return false;
+                box.lo = lower(box.lo, lower(a, lower(b, c)));
+                box.hi = upper(box.hi, upper(a, upper(b, c)));
+            }
+        } else {
+            const PhotoNode* child = mesh->nodes + node->first;
+            box.lo = lower(child[0].lo, child[1].lo);
+            box.hi = upper(child[0].hi, child[1].hi);
+        }
+        node->lo = box.lo;
+        node->hi = box.hi;
+    }
     return true;
 }
