@@ -24,6 +24,35 @@ def noise(root):
     assert capture(root / "plain", width, height, *opts, "--no-denoise") == raw
 
 
+def focus(root):
+    # A focused chart must stay sharp while adjacent out-of-focus stripes
+    # average across material boundaries. Their AOVs remain pinhole samples.
+    scene = root / "Aperture.tnm"
+    level = ["level Aperture {", "entity Lens { type=camera; pos=0,0,0; target=0,0,-3; fov=48; }",
+             "entity Sky { type=sky; horizon=0,0,0; zenith=0,0,0; ground=0,0,0; }"]
+    for side, z in enumerate((3, 9)):
+        for i in range(16):
+            x = ((side * 2 - 1) * 0.39 + (i - 7.5) * 0.036) * z
+            e = i % 2
+            level.append(f"entity Bar{side}_{i} {{ type=box; pos={x},0,-{z}; "
+                         f"size={0.036*z},{0.68*z},{0.001*z}; emission={e},{e},{e}; color=0,0,0; }}")
+    scene.write_text("\n".join(level) + "\n}\n")
+    options = (132, 72, "--scene", scene, "--quality", "photo", "--bounces", 0, "--aperture", .48,
+               "--focus", 3)
+    raw = capture(root / "raw", *options, "--no-denoise", "--spp", 8)
+    smooth = capture(root / "smooth", *options, "--spp", 8)
+    ref = capture(root / "high", *options, "--no-denoise", "--spp", 160)
+    assert all(raw[key] == smooth[key] == ref[key] for key in AOVS)
+
+    def error(image, start):
+        indices = (3 * (y*132+x) for y in range(22, 50) for x in range(start, start+30))
+        return mean(abs(image["color"][i] - ref["color"][i]) for i in indices)
+    for x in (20, 82):
+        print(x, error(raw, x), error(smooth, x))
+    assert error(smooth, 82) < .56 * error(raw, 82)
+    assert error(smooth, 20) < error(raw, 20) + .01
+
+
 def display(root):
     assert "960x540 | 16 samples/pixel" in run("--plan", "--quality", "photo")
     assert "6 samples/pixel" in run("--spp", 6, "--quality", "photo", "--plan")
@@ -54,5 +83,5 @@ def parity(root, api):
     assert error < .004
 
 
-check(dict(photo=noise, filmic=display, photo_vk=lambda p: parity(p, "vulkan"),
+check(dict(photo=noise, photo_focus=focus, filmic=display, photo_vk=lambda p: parity(p, "vulkan"),
            photo_compute=lambda p: parity(p, "compute")))
