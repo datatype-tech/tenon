@@ -105,7 +105,7 @@ async function viewport(onPick, nameOf) {
         b.addEventListener('click',()=>channel(k));
     });
     document.addEventListener('keydown',e=>{
-        if(e.target!==$('filter') && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-7]$/.test(e.key))
+        if(!e.target.matches('input,select,textarea') && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-7]$/.test(e.key))
             channel(Number(e.key)-1);
     });
     readout.textContent=help;

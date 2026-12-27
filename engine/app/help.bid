@@ -5,6 +5,8 @@ var help() => {
     print("       tenon play [--game crossing|voyage|showcase|meridian] [--headless] [--demo] [--intro] [--frames N] [--fps N]\n");
     import("engine.project.commands").help();
     import("engine.project.snapshot").help();
+    import("engine.project.edit").help();
+    print("  --draft FILE.tnm                    Preview a draft relative to --scene FILE.tnm assets\n");
     print("         --settings opens the options panel (F2). Arrows adjust values and Escape returns.\n");
     print("         --intro plays the prologue. Enter skips, P pauses or resumes.\n");
     print("  play   --lang zh|en --no-hud --mute --no-audio --layout headphones|stereo|5.1|7.1\n");

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/layout.css">
+<title>关卡编辑器 · Tenon</title>
+</head>
+<body>
+<header>
+  <svg viewBox="4 4 24 24" width="21" height="21" aria-hidden="true">
+    <path d="M4 4H12.5V13L19.5 9.5V22.5L12.5 19V28H4Z" fill="#f0ece6"/>
+    <path d="M13.7 4H28V28H13.7V20.94L20.7 24.44V7.56L13.7 11.06Z" fill="#ef694d"/>
+  </svg>
+  <b>TENON</b><h1 id="title">关卡编辑器</h1><i id="dirty" hidden></i>
+  <div class="cluster">
+    <button id="undo" title="撤销 Ctrl Z" aria-label="撤销" disabled>↶</button>
+    <button id="redo" title="重做 Ctrl Shift Z" aria-label="重做" disabled>↷</button>
+    <button id="add">＋ 新建</button>
+  </div>
+  <span class="space"></span>
+  <button id="refresh" title="刷新场景中的模型和贴图">刷新</button>
+  <button id="photo" title="每像素 4 次采样，预览当前构图">光追预览</button>
+  <button id="apply" title="Ctrl Enter" disabled>应用变更</button>
+  <button id="save" title="Ctrl S" disabled>保存</button>
+</header>
+<div id="mount"><iframe id="viewer" title="Tenon 场景和属性面板"></iframe></div>
+<footer>
+  <span id="beacon"></span><span role="status" id="status">正在打开场景…</span>
+  <span class="space"></span>
+  <button id="download" title="导出当前草稿，保持原始文件名">下载草稿 ↓</button>
+  <button id="reload">重新载入</button>
+</footer>
+<dialog id="creation">
+  <form id="add-form">
+    <h2>新建实体</h2>
+    <label>形状或组件<select name="kind">
+      <option value="box">立方体</option><option value="bevel">倒角立方体</option>
+      <option value="sphere">球体</option><option value="plane">平面</option>
+      <option value="cylinder">圆柱体</option><option value="torus">圆环体</option>
+      <option value="ring">薄环</option><option value="point">点光源</option>
+      <option value="spot">聚光灯</option><option value="rect">面光源</option>
+      <option value="sun">太阳光</option><option value="camera">相机</option>
+      <option value="material">共享材质</option><option value="group">空节点</option>
+    </select></label>
+    <label>名称<input name="entityName" required pattern="[a-zA-Z_][a-zA-Z_0-9]*" maxlength="100" autocomplete="off"></label>
+    <label>父节点<select name="parent"></select></label>
+    <label id="surface">材质<select name="material"></select></label>
+    <div class="actions"><button type="button" id="cancel">取消</button><button class="primary">创建</button></div>
+  </form>
+</dialog>
+<script type="module" src="/editor.js"></script>
+</body>
+</html>

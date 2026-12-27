@@ -1,0 +1,72 @@
+private var std=import("std");
+private var tml=import("engine.tml.level");
+private var names=import("engine.core.world");
+
+private var number(v) => {
+    if (v.kind()!="number") return false;
+    const n=std.result(v.number());
+    return n.ok && import("std.math").finite(n.value);
+}
+
+private var editable(key,v) => {
+    for (field in ["pos","rot","size","target","direction","up","color","emission","tint","horizon","ground","zenith"]) {
+        if (field==key) return v.kind()=="array" && v.length()==3 &&
+            number(v.at(0)) && number(v.at(1)) && number(v.at(2));
+    }
+    for (field in ["metallic","roughness","transmission","ior","opacity","cutoff","amount","scale",
+                   "fov","aperture","focus","ortho","exposure","saturation","contrast","vignette",
+                   "bloom","near","far","temperature","hour","fog",
+                   "intensity","range","radius","inner","outer","angle","width","height","yaw"]) {
+        if (field==key) return number(v);
+    }
+    return key=="material" && v.kind()=="string" && names.valid_name(v.string());
+}
+
+private var initial(kind,material) => {
+    if (material!="") {
+        if (!names.valid_name(material) || !import("engine.render.mesh").supported(kind)) return "";
+        return " type="+kind+"; pos=0,0.5,0; size=1,1,1; material="+material+"; ";
+    }
+    if (kind=="material") return " type=material; color=0.45,0.45,0.45; roughness=0.4; ";
+    if (kind=="camera") return " type=camera; pos=3,2,4; target=0,0.5,0; fov=42; ";
+    if (kind=="sun") return " type=sun; direction=0.7,-1,0.2; intensity=3; angle=0.5; ";
+    if (kind=="spot") return " type=spot; pos=0,2,0; direction=0,-1,0; intensity=8; ";
+    if (kind=="rect") return " type=rect; pos=0,2,0; direction=0,-1,0; intensity=4; ";
+    if (kind=="point") return " type=point; pos=0,2,0; color=1,0.91,0.8; intensity=4; radius=0.08; ";
+    if (kind=="group") return " type=group; pos=0,0,0; ";
+    if (!import("engine.render.mesh").supported(kind)) return "";
+    return " type="+kind+"; pos=0,0.5,0; size=1,1,1; color=0.45,0.45,0.45; roughness=0.4; ";
+}
+
+// Edits operate on the same Unicode token ranges as the TML loader.
+// Never accept arbitrary source fragments or paths from the editor.
+var apply(text,filename,patch) => {
+    if (patch.kind()!="object") return "";
+    var doc=tml.Level(text,filename);
+    if (doc.error!="") return "";
+    var props=import("engine.tml.fields").Fields(patch);
+    const op=props.text("op","");
+    const target=props.text("entity","");
+    const name=props.text("name","");
+    const kind=props.text("kind","");
+    const material=props.text("material","");
+    if (props.error!="" || !names.valid_name(target)) return "";
+    if (op=="add") return doc.inserted(target,name,initial(kind,material));
+    if (op=="remove") return doc.removed(target);
+    if (op=="copy") return doc.copied(target,name);
+    if (op!="set" || !props.has("fields")) return "";
+    const data=patch.get("fields");
+    if (data.kind()!="object" || data.length()<1 || data.length()>40) return "";
+    var used=import("std.collections").set();
+    var source=text;
+    for (i in 0..data.length()) {
+        const key=data.key(i);
+        const value=data.get(key);
+        if (used.has(key) || !editable(key,value)) return "";
+        used.add(key);
+        if (i>0) doc=tml.Level(source,filename);
+        source=doc.updated(target,key,value);
+        if (source=="") return "";
+    }
+    return source;
+}

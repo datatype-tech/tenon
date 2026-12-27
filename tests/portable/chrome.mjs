@@ -32,7 +32,7 @@ export async function browser(gpu,test) {
             if (msg.id) {
                 pending.get(msg.id)(msg);
                 pending.delete(msg.id);
-            } else if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.text);
+            } else if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
             else if (msg.method === 'Log.entryAdded' && msg.params.entry.text.includes('GL_INVALID'))
                 errors.push(msg.params.entry.text);
             else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error')

@@ -1,7 +1,7 @@
 # Check maintained sources, excluding dependencies and generated build products.
 get_filename_component(root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 file(GLOB_RECURSE sources RELATIVE "${root}"
-    "${root}/portable/*" "${root}/engine/*" "${root}/native/*" "${root}/samples/*"
+    "${root}/editor/*" "${root}/portable/*" "${root}/engine/*" "${root}/native/*" "${root}/samples/*"
     "${root}/templates/*" "${root}/shaders/*" "${root}/tests/*" "${root}/tools/*" "${root}/cmake/*")
 list(APPEND sources main.bid CMakeLists.txt)
 foreach(source IN LISTS sources)

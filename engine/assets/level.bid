@@ -170,6 +170,7 @@ var LevelScene() => {
         folder=import("std.path").dirname(filename);
         // Process only declarations. Model children are populated by the decoder.
         const count=scene.world.capacity();
+        scene.declarations=count;
         for (i in 1..count) {
             const message=this.entity(i);
             if (message!="") {

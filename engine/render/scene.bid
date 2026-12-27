@@ -12,6 +12,7 @@ var Scene() => {
     var rig=import("engine.animation.rig").Rig();
     var effects=import("engine.effects.particles").Particles();
     var world=tree.World();
+    var declarations=0;
     var geometry=import("engine.render.geometry").Geometry();
     var camera=cameras.Camera();
     var climate="off";

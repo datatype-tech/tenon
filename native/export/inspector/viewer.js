@@ -117,11 +117,16 @@ function choose(e,p,scroll) {
     refresh(scroll);
     properties(e,p);
     highlight?.(e?.objectId||p?.objectId,p);
+    document.dispatchEvent(new CustomEvent('tenon-select',{detail:e?.handle??-1}));
 }
+document.addEventListener('tenon-focus',event=>{
+    const e=nodes.get(event.detail);
+    if(e) choose(e,null,true);
+});
 function pick(p) { choose(objects.get(p.objectId),p,true); }
 filter.addEventListener('input',()=>refresh());
 document.addEventListener('keydown',e=>{
-    if(e.key==='/' && e.target!==filter && !e.metaKey && !e.ctrlKey) {e.preventDefault();filter.focus();}
+    if(e.key==='/' && !e.target.matches('input,select,textarea') && !e.metaKey && !e.ctrlKey) {e.preventDefault();filter.focus();}
     if(e.key==='Escape') {filter.value='';filter.blur();choose(null,null,true);}
 });
 $('save').onclick=()=>{

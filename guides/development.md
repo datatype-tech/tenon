@@ -22,6 +22,10 @@
 - `build` 生成工程的 `build/game`，默认使用 `-O0`，`--release` 使用 `-O2`。开发产物直接链接本地 SDK。准备分发时用 `package` 自动构建发布版并复制游戏、原生库、内置资源和上游声明。默认目录是游戏工程下的 `build/package`。已存在的目标不会被覆盖。
 - 自定义数据放在工程的 `assets/`，用 `import("tenon.engine.assets.library").project()` 定位。该目录中的所有文件都会打包，请只放准备分发的内容，去掉符号链接。游戏在打包后可脱离工程目录、SDK 和 Bid 编译器运行。Linux 系统运行库见[运行说明](runtime.md)。
 
+## 可视化编辑
+
+用 `./build/bin/tenon edit Garden/assets/Atrium.tnm` 打开本地[关卡编辑器](editor.md)。保存后用 `run` 运行游戏，或者重新打包。单独输出的 HTML 游戏已嵌入资源，不会自动读取开发目录中的改动。
+
 ## 构建其他平台
 
 主机安装脚本支持 `--portable`，同时支持 `--cpu-only`。Web、Windows 和 Linux 轻量版的独立构建路径以及浏览器调试选项见[发布指南](portable.md)。例如用 `voyage` 初始化《逐潮》后可以直接修改 `game/course.bid` 和 `assets/Intro.json`。

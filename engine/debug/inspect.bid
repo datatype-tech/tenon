@@ -77,6 +77,7 @@ var save(frame,scene,view,control,width,height,x,y) => {
         .put("backend",j.from_string(mode==0 ? "cpu" : (mode==1 ? "vulkan" : "compute")))
         .put("width",j.from_integer(width)).put("height",j.from_integer(height))
         .put("triangles",j.from_integer(import("native.mesh").metric(frame,8)))
+        .put("declarations",j.from_integer(scene.declarations))
         .put("materials",j.from_integer(scene.material_count()))
         .put("lights",j.from_integer(scene.lights.resolved.length()/14))
         .put("camera",camera).put("materialTable",materials(scene)).put("pick",sample).encode();

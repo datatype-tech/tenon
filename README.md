@@ -16,6 +16,7 @@ Tenon 是用 [Bid](https://github.com/datatype-tech/bid) 开发的树形游戏�
 ./bin/tenon play --game meridian --quality live
 ./bin/tenon render --scene meridian --quality photo -o atrium.png
 ./bin/tenon init Garden --template meridian
+./bin/tenon edit Garden/assets/Atrium.tnm
 ./bin/tenon package Garden --target web -o Garden.html
 ```
 
@@ -93,6 +94,7 @@ Linux 完整版可将最终画面和游戏混音直接送入 FFmpeg。用 `--rep
 
 ## 选择路径
 
+- [关卡编辑器](guides/editor.md)支持在浏览器中拾取物体、拖动三轴控制柄、修改材质与灯光、光追预览、撤销和保存。
 - [调试与分析](guides/debugging.md)介绍 F3 帧统计、F6 冻结、F7 单步、像素拾取、场景树和性能记录。用 `--inspect frame.html` 生成可点击的离线检查报告。
 - [性能与复现](guides/performance.md)提供实测帧耗时、对照设置和画质开关。
 - [渲染与捕获](guides/rendering.md)介绍离屏帧、PNG、线性 PFM、七个辅助通道、连续帧、采样、光追与窗口。默认优先物理 GPU 的 Vulkan KHR 光追，其次 Vulkan Compute，最后是 CPU 和 Embree 4。`--backend nvidia` 与 `--backend amd` 严格限定厂商。

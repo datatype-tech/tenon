@@ -23,6 +23,7 @@ var Options() => {
     var fps=30.0;
     var start_time=0.0;
     var scene="studio";
+    var draft="";
     var timeline="";
     var output="tenon.png";
     var movie() => import("engine.app.movie").accepts(output);
@@ -76,6 +77,7 @@ var Options() => {
         if (key=="--clip") { clip=text; return true; }
         if (key=="--lod" && text=="auto") { lod=-1; return true; }
         if (key=="--timeline" && timeline=="") { timeline=text; return text!=""; }
+        if (key=="--draft" && draft=="") { draft=text; return text.ends_with(".tnm"); }
         if (key=="--scene") { scene=text; return true; }
         if (key=="--output" || key=="-o" || key=="--video") {
             if (game.save || (key=="--video" && !import("engine.app.movie").accepts(text))) return false;

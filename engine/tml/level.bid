@@ -81,16 +81,28 @@ var Level() => {
         }
         return scan.expect("}");
     }
+    // Entity and field names occupy disjoint namespaces in the range index.
+    // Record the declaration start, the body start and the closing brace.
+    private var opened(id,start) => {
+        ranges.put(world.name(id),offsets.length());
+        offsets.push(start);
+        offsets.push(scan.end);
+        offsets.push(0);
+        return scan.expect("{");
+    }
     private var parse_tree(filename) => {
         if (!scan.expect("level")) return false;
         name=scan.token;
         if (!tree.valid_name(name) || name+".tnm"!=path.basename(filename))
             return scan.fail("level name must match the .tnm filename");
         scan.next();
-        if (!scan.expect("{")) return false;
+        if (!this.opened(0,0)) return false;
         var current=0;
         while (scan.token!="") {
-            if (scan.accept("}")) {
+            const start=scan.start;
+            if (scan.token=="}") {
+                offsets.set(ranges.get(world.name(current))+2,scan.end);
+                scan.next();
                 if (current==0) {
                     if (scan.token!="") return scan.fail("trailing content after level");
                     return scan.error=="";
@@ -101,7 +113,7 @@ var Level() => {
                 if (id<0) return scan.fail("invalid or duplicate entity '"+scan.token+"'");
                 current=id;
                 scan.next();
-                if (!scan.expect("{")) return false;
+                if (!this.opened(id,start)) return false;
             } else if (scan.token=="embed") {
                 if (!this.embed()) return false;
             } else if (scan.token=="mount" || scan.token=="from" || scan.token=="onto") {
@@ -122,13 +134,62 @@ var Level() => {
         }
     }
 
+    private var splice(first,last,text) =>
+        scan.source.slice(0,first)+text+scan.source.slice(last,scan.source.length());
+
+    var updated(block,key,value) => {
+        if (error!="" || world.find(block)<=0 || !tree.valid_name(key) || value.kind()=="object") return "";
+        if (ranges.has(block+"."+key)) return this.edited(block,key,value);
+        const start=offsets.get(ranges.get(block)+1);
+        return this.splice(start,start," "+key+"="+value.encode()+";");
+    }
+
+    private var indent_start(pos) => {
+        var i=pos;
+        while (i>0 && i>pos-512 && (scan.source.codepoint(i-1)==' ' || scan.source.codepoint(i-1)=='\t')) i--;
+        return i==0 || scan.source.codepoint(i-1)=='\n' ? i : -1;
+    }
+
+    var removed(block) => {
+        if (error!="" || world.find(block)<=0) return "";
+        const i=ranges.get(block);
+        const start=offsets.get(i);
+        const end=offsets.get(i+2);
+        const before=this.indent_start(start);
+        if (before>=0 && end<scan.source.length()) {
+            if (scan.source.codepoint(end)=='\n') return this.splice(before,end+1,"");
+            if (end+1<scan.source.length() && scan.source.slice(end,end+2)=="\r\n")
+                return this.splice(before,end+2,"");
+        }
+        return this.splice(start,end,"");
+    }
+
+    var inserted(parent,block,body) => {
+        const id=world.find(parent);
+        if (error!="" || id<0 || !tree.valid_name(block) || world.find(block)>=0 || body=="") return "";
+        const end=offsets.get(ranges.get(parent)+2)-1;
+        var indent="";
+        for (var i=id;i>0;i=world.parent(i)) indent=indent+"    ";
+        const line=scan.source.contains("\r\n") ? "\r\n" : "\n";
+        const before=this.indent_start(end);
+        const item="    entity "+block+" {"+body+"}"+line;
+        if (before>=0) return this.splice(before,before,scan.source.slice(before,end)+item);
+        return this.splice(end,end,line+indent+item+indent);
+    }
+
+    var copied(block,name) => {
+        const id=world.find(block);
+        if (id<=0 || world.first_child(id)>=0 || error!="") return "";
+        const i=ranges.get(block);
+        const body=scan.source.slice(offsets.get(i+1),offsets.get(i+2)-1);
+        return this.inserted(world.name(world.parent(id)),name,body=="" ? " " : body);
+    }
+
     // Replace one value in the original source without reformatting unrelated text.
     var edited(block,key,value) => {
         const index=block+"."+key;
         if (error!="" || !ranges.has(index) || value.kind()=="object") return "";
         const offset=ranges.get(index);
-        const prefix=scan.source.slice(0,offsets.get(offset));
-        const suffix=scan.source.slice(offsets.get(offset+1),scan.source.length());
-        return prefix+value.encode()+suffix;
+        return this.splice(offsets.get(offset),offsets.get(offset+1),value.encode());
     }
 }

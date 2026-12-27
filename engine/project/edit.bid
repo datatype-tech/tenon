@@ -1,0 +1,41 @@
+private var proc=import("std.process");
+private var fs=import("std.fs");
+private var cli=import("engine.project.sdk");
+private var std=import("std");
+
+var help() => {
+    print("       tenon edit FILE.tnm [--port N] [--width W] [--height H]  Open a local scene editor\n");
+    print("       tenon edit FILE.tnm --apply PATCH.json                  Print edited TML to stdout\n");
+}
+
+private var change(path,patch) => {
+    const source=std.result(fs.read(path));
+    const data=std.result(fs.read(patch));
+    if (!source.ok || !data.ok) return cli.error("cannot read the scene or patch");
+    const parsed=std.result(import("std.json").parse(data.value));
+    if (!parsed.ok) return cli.error("expected a JSON change");
+    const text=import("engine.tml.change").apply(source.value,path,parsed.value);
+    if (text=="") return cli.error("invalid edit for "+path);
+    const check=import("engine.tml.level").Level(text,path);
+    if (check.error!="") return cli.error(check.error);
+    print("{str}",text);
+    return 0;
+}
+
+var execute() => {
+    if (proc.argc()<=2 || proc.arg(2)=="--help" || proc.arg(2)=="-h") {
+        help();
+        return proc.argc()<=2 ? 2 : 0;
+    }
+    const path=proc.arg(2);
+    if (!path.ends_with(".tnm") || !fs.exists(path)) return cli.error("expected a local TML level");
+    if (proc.argc()==5 && proc.arg(3)=="--apply") return change(path,proc.arg(4));
+    var sdk=cli.SDK();
+    if (!sdk.locate()) return cli.error("cannot find the Tenon SDK beside the executable");
+    var args=import("std.collections").strings();
+    args.push("-B");
+    args.push(sdk.root+"/editor/serve.py");
+    args.push(import("std.path").join(import("engine.assets.library").base(),"tenon"));
+    for (var i=2;i<proc.argc();i++) args.push(proc.arg(i));
+    return cli.call("python3",args);
+}

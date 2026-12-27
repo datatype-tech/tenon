@@ -4,11 +4,13 @@ private var studio=import("samples.studio");
 private var fs=import("std.fs");
 private var std=import("std");
 
-var Selection() => {
+var Selection(name,lod) => Source(name,lod,"");
+
+var Source() => {
     var scene=scenes.Scene();
     var error="";
 
-    var init(name,lod) => {
+    var init(name,lod,draft) => {
         if (name=="meridian") name=import("engine.assets.library").root()+"/meridian/assets/Atrium.tnm";
         if (name=="rehearsal" || name=="prologue") name=import("engine.assets.library").root()+"/levels/MoonGate.tnm";
         if (name=="studio") scene=studio.build();
@@ -32,7 +34,9 @@ var Selection() => {
         }
         else if (name=="gallery") scene=import("samples.gallery.scene").build();
         else if (name.ends_with(".tnm")) {
-            const text=std.result(fs.read(name));
+            // A preview draft may be in a temporary directory. Relative assets
+            // and the level declaration continue to refer to the real scene.
+            const text=std.result(fs.read(draft=="" ? name : draft));
             if (!text.ok) { error="cannot read "+name; return; }
             var result=level.LevelScene(text.value,name);
             error=result.error;
