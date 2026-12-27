@@ -1,4 +1,5 @@
 #include "draw.h"
+#include "panorama.h"
 
 static float tone(float t) {
     t = fmaxf(t, 0);
@@ -7,6 +8,8 @@ static float tone(float t) {
 V3 port_lit(const Paint* paint, V3 pos, V3 n, V3 eye, float ao) {
     V3 ambient = mix(vec(0.075f, 0.075f, 0.10f), vec(0.28f, 0.35f, 0.41f), sat(0.5f + n.y * 0.5f));
     V3 illumination = scale(ambient, ao * view.daylight * view.daylight), reflected = vec(0, 0, 0);
+    if (view.dome.image.width)
+        illumination = vec(0, 0, 0);
     float r = paint->rough;
     float exponent = 2 / (0.005f + r * r * r);
     for (int i = 0; i < view.lights; ++i) {
@@ -39,6 +42,8 @@ V3 port_lit(const Paint* paint, V3 pos, V3 n, V3 eye, float ao) {
     V3 result = multiply(illumination, scale(paint->base, 1 - paint->metal * 0.46f));
     V3 fresnel = mix(vec(0.048f, 0.048f, 0.048f), paint->base, paint->metal);
     result = add(result, multiply(fresnel, reflected));
+    if (view.dome.image.width)
+        result = add(result, scale(panorama_light(paint, n, eye, fresnel), ao));
     result = scale(result, 1 + view.flash * 0.74f);
     if (view.overcast > 0)
         result = multiply(result, mix(vec(1, 1, 1), vec(0.54f, 0.71f, 0.94f), view.overcast));

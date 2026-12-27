@@ -26,5 +26,7 @@ layout(std430, set=0, binding=2) readonly buffer Scene {
     Volume volumes[512];
     vec4 jitter;
     Mapping mapping[256][5];
+    uvec4 dome;
+    vec4 domeControl, diffuseSH[9];
 } s;
 layout(push_constant) uniform Bounds { uvec2 offset, size; } tile;

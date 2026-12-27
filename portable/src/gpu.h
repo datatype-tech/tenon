@@ -2,7 +2,7 @@
 #define TENON_PORTABLE_GPU_H
 #include <stdint.h>
 
-enum { PARAMS = 162, TABLE_WIDTH = 18, VERTEX_SIZE = 48, SHADOW_SIZE = 1024 };
+enum { PARAMS = 173, TABLE_WIDTH = 18, VERTEX_SIZE = 48, SHADOW_SIZE = 1024 };
 typedef struct {
   const void *points;
   const void *faces;

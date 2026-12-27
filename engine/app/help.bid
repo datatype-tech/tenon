@@ -22,6 +22,7 @@ var help() => {
     print("  --vendor any|nvidia|amd  --upscaler off|spatial|temporal|dlss (DLSS requires NGX + RTX, defaults to 2/3 scale)\n");
     print("  --gi path|probes|radiance          Path, surface probes or cached world-space GI\n");
     print("  --gi-budget 0..1134                Motion updates per frame with radiance (0 refreshes all)\n");
+    print("  --environment FILE.hdr  --env-yaw DEG  --env-exposure EV   Image-based lighting\n");
     print("  --hour 0..24 [--day-length seconds] [--latitude degrees] [--declination degrees] [--north degrees] (render)\n");
     print("  --weather auto|off|clear|sunset|cloudy|rain|storm|snow|fog    --wind 0..85 m/s\n");
     print("  --detail-px 0..64                  Cluster error in traced pixels, 0 keeps the source mesh\n");

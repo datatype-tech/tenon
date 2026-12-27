@@ -39,6 +39,11 @@ var Scene() => {
         return atlas.get(0);
     }
     var bind_images(frame) => atlas.length()==0 || texture.attach(atlas.get(0),frame)!=0;
+    var environment(path,yaw,exposure) => {
+        if (texture.dome(this.images(),path,yaw,exposure)!=1) return false;
+        submitted.clear();
+        return true;
+    }
     var alpha(material,mode,value,cutoff) => {
         const code=mode=="opaque" ? 0 : (mode=="mask" ? 1 : (mode=="blend" ? 2 : -1));
         if (material<0 || material>=this.material_count() || code<0 ||

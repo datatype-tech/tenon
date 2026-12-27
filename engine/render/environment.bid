@@ -1,0 +1,36 @@
+// A command-line override follows the game across scene and atlas changes.
+// Remember only the last atlas so changing levels does not leave stale handles.
+var Override() => {
+    var path="";
+    private var ev=0.0;
+    private var yaw=0.0;
+    private var configured=false;
+    private var last=import("std.collections").numbers();
+
+    var option(key,text) => {
+        if (key=="--environment" && path=="") { path=text; return true; }
+        if (key!="--env-yaw" && key!="--env-exposure") return false;
+        const std=import("std");
+        const json=std.result(import("std.json").parse(text));
+        if (!json.ok) return false;
+        const n=std.result(json.value.number());
+        if (!n.ok) return false;
+        configured=true;
+        if (key=="--env-yaw") { yaw=n.value; return yaw>=-36000.0 && yaw<=36000.0; }
+        ev=n.value;
+        return ev>=-16.0 && ev<=16.0;
+    }
+    var valid() => !configured || path!="";
+    var apply(scene) => {
+        if (path=="") return true;
+        const atlas=scene.images();
+        if (last.length()>0 && last.get(0)==atlas) return true;
+        if (atlas<=0 || !scene.environment(path,yaw,ev)) {
+            import("std.io").write_error("Tenon: cannot load 2:1 Radiance HDR environment "+path+"\n");
+            return false;
+        }
+        last.clear();
+        last.push(atlas);
+        return true;
+    }
+}

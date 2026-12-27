@@ -104,6 +104,12 @@ var LevelScene() => {
             scene.zenith=f.vec("zenith",scene.zenith);
             scene.horizon=f.vec("horizon",scene.horizon);
             scene.ground=f.vec("ground",scene.ground);
+            const path=f.text("environment","");
+            const yaw=f.number("yaw",0.0);
+            const ev=f.number("exposure",0.0);
+            if (f.error!="") return f.error;
+            if (path!="" && !scene.environment(import("std.path").join(folder,path),yaw,ev))
+                return "cannot load 2:1 Radiance HDR environment "+path;
         } else if (kind=="camera") {
             if (has_camera) return "multiple cameras";
             has_camera=true;

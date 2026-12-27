@@ -1,4 +1,5 @@
 #include "optics.h"
+#include "panorama.h"
 
 // The displaced position and analytic normal come from the same Bid spectrum
 // that the buoyancy solver samples. Add hull foam and the sun reflection here.
@@ -28,6 +29,8 @@ V3 port_liquid(V3 p, V3 n, V3 eye, int object) {
         float distance = p.z - water->impact;
         foam += expf(-0.4f * distance * distance - 0.17f * p.x * p.x) * water->foam;
     }
+    if (view.dome.image.width)
+        mirror = panorama_sky(r, 0.12f);
     float glint = 1 / (1 + 245 * (1 - sat(dot(r, view.sun))));
     V3 light = view.mode == 2 ? vec(255, 143, 57) : vec(213, 242, 255);
     if (view.stars >= 0) light = view.solar;

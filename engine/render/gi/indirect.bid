@@ -10,6 +10,7 @@ private const zero=[0.0,0.0,0.0];
 var trace(ctx,p,d) => {
     const t=s.cast(ctx.frame,p,d,0.0002,ctx.camera.far,1);
     if (t<0.0) {
+        if (ctx.dome) return import("engine.render.cpu.dome").lookup(ctx.frame,d,0.0);
         const a=math.pow(math.min(1.0,math.abs(d[1])),0.55);
         return s.mix(ctx.horizon,d[1]>0.0 ? ctx.zenith : ctx.ground,a);
     }

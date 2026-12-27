@@ -1,4 +1,5 @@
 #include "draw.h"
+#include "panorama.h"
 
 static unsigned hash(unsigned k) {
     k ^= k >> 16;
@@ -20,6 +21,8 @@ static float noise(float x, float y) {
 }
 
 static V3 background(V3 d) {
+    if (!view.mode && view.dome.image.width)
+        return panorama_sky(d, 0);
     float lift = sqrtf(sat(d.y));
     V3 sky = mix(view.horizon, view.top, sat(lift * 1.35f));
     if (!view.mode)

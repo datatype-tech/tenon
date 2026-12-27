@@ -1,6 +1,7 @@
 private var m=import("engine.core.math3");
 private var math=import("std.math");
 private var s=import("engine.render.cpu.sampling");
+private var dome=import("engine.render.cpu.dome");
 private var bsdf=import("engine.render.cpu.bsdf");
 private var lighting=import("engine.render.cpu.lighting");
 private var surfaces=import("engine.render.cpu.surface");
@@ -54,6 +55,11 @@ private var shade(ctx,origin,direction,sequence,first) => {
         const seed=sequence+(4+depth*72)*s.stride;
         const direct=lighting.direct(ctx,p,n,m.mul(d,-1.0),h,f0,seed+4*s.stride,rough);
         radiance=m.add(radiance,s.times(throughput,m.add(direct,h.emission)));
+        if (ctx.dome && ctx.bounces==0) {
+            const extra=dome.ambient(ctx.frame,d,n,h.color,h.metal,h.rough,f0,h.occlusion,
+                                     ctx.probes ? 0.0 : 1.0-h.transmission);
+            radiance=m.add(radiance,extra);
+        }
         if (depth==ctx.bounces) break;
         const f=bsdf.fresnel(f0,-m.dot(n,d));
         throughput=m.mul(throughput,h.occlusion);
@@ -76,8 +82,15 @@ private var shade(ctx,origin,direction,sequence,first) => {
                 }
             } else {
                 min_roughness=0.55;
-                d=s.cosine(n,seed+2*s.stride);
-                if (m.dot(d,ng)<=0.0) d=s.reflect(d,ng);
+                if (ctx.dome) {
+                    const q=dome.diffuse(ctx.frame,n,seed+2*s.stride);
+                    d=[q[0],q[1],q[2]];
+                    if (q[3]<=0.0 || m.dot(d,ng)<=0.0) break;
+                    throughput=m.mul(throughput,q[3]);
+                } else {
+                    d=s.cosine(n,seed+2*s.stride);
+                    if (m.dot(d,ng)<=0.0) d=s.reflect(d,ng);
+                }
                 throughput=s.times(throughput,h.color);
             }
         }

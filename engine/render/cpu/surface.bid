@@ -5,6 +5,7 @@ private var s=import("engine.render.cpu.sampling");
 private var tex=import("engine.render.cpu.texture");
 
 var sky(ctx,d) => {
+    if (ctx.dome) return import("engine.render.cpu.dome").lookup(ctx.frame,d,0.0);
     const t=math.pow(math.abs(d[1]),0.55);
     var color=s.mix(ctx.horizon,d[1]>0.0 ? ctx.zenith : ctx.ground,t);
     const lights=ctx.lights;

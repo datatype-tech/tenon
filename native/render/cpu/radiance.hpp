@@ -56,6 +56,7 @@ struct Radiance {
     Mapping maps[MAX_MATERIALS][MAP_COUNT]{};
     uint32_t materials = 0, triangles = 0;
     int cursor = 0, pending = 0, required = 0;
+    Dome dome{};
     Vec4 sky[3]{};
     int samples = 0, updated = 0;
     double far_clip = 0, pixel = 0;

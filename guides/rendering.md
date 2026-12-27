@@ -150,3 +150,28 @@ A/D、左右方向键或鼠标左键拖动控制环绕，W/S、上下方向键�
 `--supersample 2` 将每个方向的内部分辨率加倍，完成水面、云雾、景深和调色后，在场景线性空间取 2 × 2 均值，再绘制最终尺寸的字幕和 UI。还可选 3 或 4，开销分别约为原像素数的 9 倍和 16 倍。`--ssaa` 控制主射线采样网格，水体等后续通道仍使用内部分辨率。
 
 生成 1920 × 1080 的静帧时，`--supersample 2` 会用 3840 × 2160 的内部画面。辅助通道也保留该尺寸。内部画面每边最多 8192 像素，总像素数不超过 33177600。可以先加 `--plan` 估算显存以外的基础缓冲区。倍率大于 1 时需要关闭放大算法并保持 `--render-scale 1`。
+
+## HDR 环境照明
+
+使用等距柱状投影的 Radiance `.hdr` 文件，宽高比 2∶1，最大 4096×2048。先用小全景验证构图。全景图、材质图和各自的缩小层共用一个图集，完整版还要为全景的亮度分布表留出空间。命令行参数适用于 Linux 完整版场景和游戏。
+
+```sh
+./build/bin/tenon render --scene studio --environment assets/studio.hdr \
+    --env-yaw 35 --env-exposure -1 --spp 32 --bounces 4 -o build/lighting.png
+```
+
+用 Bid 的 `scene.environment(path,yaw,exposure)` 为场景加载环境光，检查布尔返回值，退出时调用 `scene.release()`。也可将全景放进项目的 `assets`，用相对于关卡文件的路径。TML 示例为
+
+```tnm
+entity Sky {
+    type = sky;
+    environment = "garden.hdr";
+    yaw = 35;
+    exposure = -1;
+}
+```
+
+图像中心朝向世界 -Z，顶行为 +Y。正偏航使全景中心转向 +X，曝光 +1 EV 将环境辐亮度加倍，场景中原有的光源不受影响。程序天气可能替换背景，查看原始全景请用 `--weather off`。
+
+- CPU、Vulkan KHR 和 Vulkan Compute 使用同一线性 RGBE 图集。反弹路径在余弦半球和按亮度、立体角构建的全景分布间采样，同时检查实际几何遮挡。镜面路径仍依材质的 GGX 分布采样。
+- 零反弹和轻量播放器用三阶共九项球谐系数近似漫反射，用随粗糙度变化的缩小层近似反射。探针模式的漫反射由探针求解。网页、Windows 和 Linux 轻量版通过场景加载环境贴图，采用实时近似。

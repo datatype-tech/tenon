@@ -1,6 +1,7 @@
 #include "draw.h"
 #include "gpu.h"
 #include "particles.h"
+#include <string.h>
 
 static void put(float* p, V3 v, float w) {
     p[0] = v.x;
@@ -24,6 +25,10 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     packet.texel_count = view.texel_count;
     packet.atlas = view.atlas;
     float(*p)[4] = packet.data;
+    const Texture pano = view.dome.image;
+    put(p[162], vec(pano.offset % 2048, pano.offset / 2048, pano.width), pano.height);
+    memcpy(p[163], &view.dome.control, sizeof(Vec4));
+    memcpy(p[164], view.dome.diffuse, sizeof(view.dome.diffuse));
     put(p[0], view.eye, view.ortho);
     put(p[1], view.forward, view.focal);
     put(p[2], view.right, screen.width);

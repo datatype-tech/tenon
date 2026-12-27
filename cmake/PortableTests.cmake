@@ -1,7 +1,7 @@
 tenon_test(package.web_assets "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/web_assets.py")
 option(TENON_PORTABLE_TESTS "Test builds for Web, Windows and Linux (needs cross compilers)" OFF)
 if(TENON_PORTABLE_TESTS)
-    foreach(scene terrain particles surface transparency showcase defocus beams)
+    foreach(scene panorama terrain particles surface transparency showcase defocus beams)
         tenon_test(portable.${scene} "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/${scene}.py" "${app}")
         set_tests_properties(portable.${scene} PROPERTIES TIMEOUT 480 LABELS "portable"

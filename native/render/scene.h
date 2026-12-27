@@ -42,6 +42,11 @@ typedef struct {
     uint32_t offset, width, height, flags;
 } Texture;
 typedef struct {
+    Texture image; // RGBE mip pyramid. flags points to the marginal and conditional CDFs.
+    Vec4 control;  // cos(yaw), sin(yaw), radiance scale, last mip level
+    Vec4 diffuse[9];
+} Dome;
+typedef struct {
     Vec4 color, emission, surface, pattern;
     Texture maps[MAP_COUNT];
 } Material;
@@ -57,6 +62,7 @@ typedef struct {
     Volume volumes[MAX_VOLUMES];
     Vec4 jitter;
     Mapping mapping[MAX_MATERIALS][MAP_COUNT];
+    Dome dome;
 } Scene;
 typedef struct {
     Vec4 color_depth;
@@ -88,6 +94,7 @@ typedef struct Gpu Gpu;
 typedef struct Bvh Bvh;
 typedef struct {
     Scene scene;
+    Vec4 dome_value;
     Detail detail;
     Climate climate;
     uint32_t* texels;

@@ -1,0 +1,40 @@
+private var api=import("native.rays");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var s=import("engine.render.cpu.sampling");
+
+var lookup(frame,d,rough) => {
+    const r=api.dome_color(frame,d[0],d[1],d[2],rough);
+    return [r,api.dome(frame,2),api.dome(frame,3)];
+}
+
+// Live preview: diffuse convolution and filtered specular radiance. For
+// probe GI the diffuse contribution is supplied separately by the grid.
+var ambient(frame,d,n,base,metal,rough,f0,ao,diffuse) => {
+    const nv=s.clamp(-m.dot(d,n),0.0,1.0);
+    const fresnel=import("engine.render.cpu.bsdf").fresnel(f0,nv);
+    const tint=m.mul(s.times(base,m.sub([1.0,1.0,1.0],fresnel)),diffuse*(1.0-metal));
+    const a=s.times(lookup(frame,n,-1.0),tint);
+    const b=s.times(lookup(frame,s.reflect(d,n),rough),fresnel);
+    return m.mul(m.add(a,m.mul(b,1.0-0.48*rough)),ao);
+}
+
+// Balance heuristic between a cosine hemisphere and the luminance CDF of
+// the full sphere. Both proposals trace the scene, including occluders.
+var diffuse(frame,n,seed) => {
+    const u=s.uniform(seed);
+    const v=s.uniform(seed+s.stride);
+    var d=[0.0,0.0,0.0];
+    var env=0.0;
+    if (u<0.5) {
+        env=api.dome_pdf(frame,0.0,0.0,0.0,u*2.0,v);
+        d=[api.dome(frame,1),api.dome(frame,2),api.dome(frame,3)];
+    } else {
+        const r=math.sqrt(u*2.0-1.0);
+        const phi=2.0*math.pi*v;
+        d=s.local(n,r*math.cos(phi),r*math.sin(phi),math.sqrt(math.max(0.0,1.0-r*r)));
+        env=api.dome_pdf(frame,d[0],d[1],d[2],-1.0,-1.0);
+    }
+    const cosine=math.max(0.0,m.dot(n,d))/math.pi;
+    return [d[0],d[1],d[2],2.0*cosine/math.max(1e-12,cosine+env)];
+}

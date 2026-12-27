@@ -72,6 +72,7 @@ bool Radiance::refresh(const Frame& f, const Lighting& lights, int directions, i
                  far_clip != camera.lens.w || count != s.light_count ||
                  std::memcmp(lamps, s.lights, sizeof(Light) * s.light_count) ||
                  std::memcmp(sky, environment, sizeof(sky)) ||
+                 std::memcmp(&dome, &s.dome, sizeof(dome)) ||
                  (f.texel_count && std::abs(footprint - pixel) > std::abs(pixel) * 1e-6);
     // Quantize scale separately from the world-space origin. Recenter on
     // whole cells only. A one-cell translation retains all but one slab.
@@ -145,6 +146,7 @@ bool Radiance::refresh(const Frame& f, const Lighting& lights, int directions, i
     far_clip = camera.lens.w;
     pixel = footprint;
     std::memcpy(sky, environment, sizeof(sky));
+    dome = s.dome;
     std::memcpy(lamps, s.lights, sizeof(Light) * count);
     return true;
 }

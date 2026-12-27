@@ -94,6 +94,7 @@ typedef struct {
     Paint paint[MAX_MATERIALS];
     const uint32_t* texels;
     int texel_count, atlas;
+    Dome dome;
 } PortView;
 extern PortView view;
 extern const float port_near;

@@ -1,0 +1,37 @@
+"""Exercise asset decoding, directional lighting and gain in both lightweight players."""
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+from PIL import Image
+
+from material import env, run
+from dome import fixture
+
+
+with tempfile.TemporaryDirectory(prefix="tenon-panorama-") as directory:
+    root = Path(directory)
+    project = root / "Panorama"
+    run(sys.argv[1], "init", project)
+    shutil.copyfile(Path(__file__).with_suffix(".bid"), project / "game.bid")
+    (project / "assets").mkdir()
+    fixture(project / "assets/dome.hdr", lambda x, y: (144, 64, 18, 129))
+    run(sys.argv[1], "build", project, "--target", "linux-live", "--release")
+    cli = [project / "build/linux-live/game", "--ticks", "1", "--stride", "1",
+           "--no-audio", "--width", "320", "--height", "180"]
+    players = [[*cli, "--headless"]]
+    if env.get("TENON_TEST_RENDERER") == "gpu" and shutil.which("xvfb-run"):
+        players.append(["xvfb-run", "-a", *cli, "--renderer", "gpu", "--fx", "0"])
+    for index, player in enumerate(players):
+        def pixels(tag, *flags):
+            path = root / f"view-{index}-{tag}.png"
+            run(*player, *flags, "--capture", path)
+            with Image.open(path) as image:
+                return [image.getpixel(pos)[:3] for pos in ((160, 90), (50, 30))]
+        bright = pixels("normal")
+        dim = pixels("low", "--demo")
+        print(bright, dim)
+        assert bright[0] != bright[1]
+        for (r, g, b), (x, y, z) in zip(bright, dim):
+            assert r > g + 18 and g > b + 18 and b > 22
+            assert x < r * .8 and y < g * .8 and z < b * .8

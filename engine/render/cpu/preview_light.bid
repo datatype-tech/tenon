@@ -15,7 +15,7 @@ var Surface() => {
     var occlusion=1.0;
 
     var kind=0;
-    private var metal=0.0;
+    var metal=0.0;
     private var tint=zero;
     private var color=zero;
     private var scale=1.0;

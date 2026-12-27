@@ -2,7 +2,9 @@ in vec4 coord;
 in vec3 world;
 flat in ivec2 surface;
 uniform sampler2D paints;
+#ifndef TENON_DOME
 uniform sampler2D texels;
+#endif
 
 vec4 materialRow(int index) { return texelFetch(paints,ivec2(index,surface.x),0); }
 

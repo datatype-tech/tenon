@@ -26,6 +26,11 @@ double tenon_rays_hit(int64_t id, int32_t component);
 double tenon_rays_vertex(int64_t id, int32_t index, int32_t field);
 double tenon_rays_mapping(int64_t id, int32_t material, int32_t slot, int32_t field);
 int64_t tenon_rays_map_info(int64_t id, int32_t material, int32_t slot, int32_t field);
+/* Field zero is panorama width, 1..3 read the last RGB or sampled direction. */
+void tenon_rays_dome_probes(int64_t id);
+double tenon_rays_dome(int64_t id, int32_t field);
+double tenon_rays_dome_color(int64_t id, double x, double y, double z, double roughness);
+double tenon_rays_dome_pdf(int64_t id, double x, double y, double z, double u, double v);
 int64_t tenon_rays_texel(int64_t id, int32_t index);
 double tenon_rays_camera(int64_t id, int32_t previous, int32_t field);
 int32_t tenon_rays_mode(int64_t id);

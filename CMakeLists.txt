@@ -47,7 +47,7 @@ add_library(tenon_native SHARED
     native/libraries.c native/font.c native/platform/glyph.c native/render/screen.c native/jolt.cpp native/physics/world.cpp native/physics/body.cpp
     native/platform/window.c native/platform/input.c portable/src/arena.c portable/src/text_events.c portable/linux/text_sdl.c
     native/assets/blit.c native/assets/sprite.c
-    native/assets/atlas.c native/assets/mips.c native/assets/image.c native/assets/maps.c
+    native/assets/atlas.c native/assets/dome.c native/assets/mips.c native/assets/image.c native/assets/maps.c
     native/assets/document.c native/assets/motion.c native/assets/layout.c native/assets/primitive.c native/assets/properties.c
     native/audio/device.c native/audio/clip.c
     native/audio/spatial.c native/audio/wave.c
@@ -55,7 +55,7 @@ add_library(tenon_native SHARED
     native/render/environment.c native/render/volumes.c
     native/render/terrain/pages.cpp native/render/terrain/buffer.cpp
     native/render/clusters/state.c
-    native/render/frame.c native/render/dlss.c native/render/mesh.cpp native/render/submit.c native/render/material.c native/render/image.c
+    native/render/frame.c native/render/dome.c native/render/dlss.c native/render/mesh.cpp native/render/submit.c native/render/material.c native/render/image.c
     native/render/embree.c native/render/cutout.cpp native/render/attachments.c native/render/traversal.c)
 if(TENON_VULKAN)
     find_library(VULKAN_LOADER vulkan REQUIRED)

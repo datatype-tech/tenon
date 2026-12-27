@@ -1,4 +1,5 @@
 #include "radiance.hpp"
+#include "../dome.h"
 
 namespace tenon::indirect {
 Directions::Directions(int samples) : count(samples) {
@@ -14,7 +15,10 @@ Directions::Directions(int samples) : count(samples) {
                         std::sqrt(1 - u)};
     }
 }
-static V environment(const Scene& s, V d) {
+static V environment(const Lighting& lights, V d) {
+    const auto& s = lights.s;
+    if (s.dome.image.width)
+        return xyz(dome_radiance(&s.dome, lights.pixels, d.vec(), 0));
     return mix(xyz(s.horizon), d.y > 0 ? xyz(s.zenith) : xyz(s.ground),
                std::pow(std::min(1.0, std::abs(d.y)), 0.55));
 }
@@ -22,7 +26,7 @@ static V transport(const Lighting& lights, V p, V d, V scatter) {
     const Scene& s = lights.s;
     Hit a;
     if (!lights.hit(p, d, 0.0002f, s.current.lens.w, a))
-        return environment(s, d);
+        return environment(lights, d);
     const auto m = lights.surface(a, d);
     V direct = lights.direct(a, d, m);
     // The secondary direction is cosine distributed, so the Lambertian
@@ -36,7 +40,7 @@ static V transport(const Lighting& lights, V p, V d, V scatter) {
     Hit b;
     V second = lights.hit(start, incident, 0.0002f, s.current.lens.w, b)
                    ? lights.direct(b, incident)
-                   : environment(s, incident);
+                   : environment(lights, incident);
     return direct + limit(second, 24.0) * limit(m.base, 1.0) * (0.96 * diffuse);
 }
 void Directions::fill(const Lighting& lights, V origin, Cell& dst) const {

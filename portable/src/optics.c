@@ -1,4 +1,5 @@
 #include "optics.h"
+#include "panorama.h"
 
 static float smooth(float a, float b, float x) {
     float q = sat((x - a) / (b - a));
@@ -85,6 +86,8 @@ V3 port_optics(V3 p, V3 n, int object, int index, float shadow) {
     float fresnel = 0.035f + 0.965f * f * f * f * f * f;
     V3 ray = sub(scale(n, 2 * facing), eye);
     V3 sky = mix(view.horizon, view.top, sat(1.44f * sqrtf(sat(ray.y))));
+    if (view.dome.image.width)
+        sky = panorama_sky(ray, 0.12f);
     V3 mirror = water_reflection(p, ray, sky);
     float crest = p.y - water->level;
     V3 base = scale(water->tint, 410 + 180 * n.x);

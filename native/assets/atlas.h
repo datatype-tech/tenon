@@ -16,8 +16,10 @@ typedef struct {
     Mapping mapping[MAX_MATERIALS][MAP_COUNT];
     DecodedImage queue[MAX_MATERIALS * MAP_COUNT];
     uint32_t pending, written;
+    Dome dome;
 } Atlas;
 
+bool bake_dome(Atlas* atlas, const float* pixels, int w, int h, double yaw, double ev);
 Atlas* get_atlas(int64_t id);
 bool decode_image(Atlas* atlas, Texture* out, const char* path, const uint8_t* bytes, int length,
                   bool srgb);

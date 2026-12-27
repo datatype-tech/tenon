@@ -1,0 +1,20 @@
+var Game() => {
+    var scene=import("tenon.engine.render.scene").Scene();
+    var begin(cfg) => {
+        const path=import("tenon.engine.assets.library").project()+"/dome.hdr";
+        if (!scene.environment(path,0.0,cfg.game.demo ? -3.0 : 0.0)) return false;
+        const zero=[0.0,0.0,0.0];
+        scene.camera.eye=[0.0,0.0,2.0];
+        scene.camera.target=zero;
+        scene.camera.fov=55.0;
+        const m=scene.material([0.55,0.55,0.55],0.0,0.45);
+        return scene.add("Card",0,"box",m,zero,zero,[1.0,1.0,0.25])>0;
+    }
+    var step(command) => true;
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(frame,capture) => capture.render(frame,scene);
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("HDR | drawn\n");
+    var end(ok) => { scene.release(); return true; }
+}

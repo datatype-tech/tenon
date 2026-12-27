@@ -32,7 +32,9 @@ vec3 cosineSample(vec3 n) {
     return localDirection(n, v, sqrt(max(0.0,1.0-dot(v,v))));
 }
 
+vec3 domeSky(vec3 d,float rough);
 vec3 sky(vec3 d) {
+    if (s.dome.y>0u) return domeSky(d,0.0);
     float t = pow(abs(d.y),0.55);
     vec3 result = mix(s.horizon.rgb, d.y>0.0 ? s.zenith.rgb : s.ground.rgb, t);
     if (s.lightCount>0 && s.lights[0].position.w == 0.0) {

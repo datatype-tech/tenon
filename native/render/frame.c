@@ -101,6 +101,7 @@ int32_t tenon_rt_clear(int64_t id) {
     for (unsigned i = 0; i < 8; ++i) f->detail.stats[i] = 0;
     f->material_count = f->scene.light_count = f->triangles = 0;
     f->scene.smoke_count = 0;
+    f->scene.dome = (Dome){0};
     f->masked = f->blended = false;
     f->texel_count = f->scene.transmissive = f->scene.volume_count = 0;
     f->dirty = true;

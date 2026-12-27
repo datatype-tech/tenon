@@ -1,6 +1,26 @@
 #include "light.hpp"
+#include "../dome.h"
 
 using namespace tenon;
+
+static V preview_sky(const Lighting& l, V d) {
+    const auto& env = l.s.dome;
+    return env.image.width ? xyz(dome_radiance(&env, l.pixels, d.vec(), 0)) : xyz(l.s.horizon);
+}
+
+static V ambient(const Lighting& l, V d, V n, const Surface& mat) {
+    const auto& env = l.s.dome;
+    if (!env.image.width)
+        return mat.base * (mat.occlusion * (0.092 + 0.041 * n.y));
+    const double nv = std::clamp(-dot(n, d), 0.0, 1.0);
+    const V f = mix(mat.specular, {1, 1, 1}, std::pow(1 - nv, 5));
+    V diffuse = xyz(dome_diffuse(&env, n.vec())) * mat.base * (V{1, 1, 1} - f) * (1 - mat.metal);
+    if (l.s.options & 8u)
+        diffuse = {};
+    const V r = d + n * (2 * nv);
+    V spec = xyz(dome_radiance(&env, l.pixels, r.vec(), mat.rough)) * f * (1 - .48 * mat.rough);
+    return (diffuse + spec) * mat.occlusion;
+}
 
 // Single-sample preview with alpha compositing. The scene, camera, choreography and
 // particles are owned by Bid. Path tracing with full texture filtering stays in Bid.
@@ -23,11 +43,11 @@ extern "C" int32_t tenon_rays_preview(int64_t id) {
             V d = unit(scan + step * (x + 0.5));
             Hit h;
             if (!lighting.hit(eye, d, c.lens.z, c.lens.w, h)) {
-                pixels[x] = {xyz(scene.horizon).vec(), {}, {}, {}};
+                pixels[x] = {preview_sky(lighting, d).vec(), {}, {}, {}};
                 continue;
             }
             const Surface m = lighting.surface(h, d);
-            V light = lighting.direct(h, d, m) + m.base * (m.occlusion * (0.092 + 0.041 * h.n.y));
+            V light = lighting.direct(h, d, m) + ambient(lighting, d, h.n, m);
             if (f->blended) {
                 // The first visible layer owns depth, normals and object ID.
                 float a = lighting.alpha(h);
@@ -38,12 +58,12 @@ extern "C" int32_t tenon_rays_preview(int64_t id) {
                     Hit behind;
                     t += std::max(.00001f, t * 1e-6f);
                     if (t >= c.lens.w || !lighting.hit(eye, d, t, c.lens.w, behind)) {
-                        light = light + xyz(scene.horizon) * transmission;
+                        light = light + preview_sky(lighting, d) * transmission;
                         break;
                     }
                     Surface mat = lighting.surface(behind, d);
                     V lit = lighting.direct(behind, d, mat) +
-                            mat.base * (mat.occlusion * (0.092 + 0.041 * behind.n.y));
+                            ambient(lighting, d, behind.n, mat);
                     a = layer == 16 ? 1 : lighting.alpha(behind);
                     light = light + lit * (transmission * a);
                     transmission *= 1 - a;

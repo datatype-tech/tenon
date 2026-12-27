@@ -46,6 +46,7 @@ var Capture() => {
     var zoom=1.0;
     var monitor=import("engine.debug.monitor").Monitor();
     var profile=import("engine.render.profile").Profile();
+    var environment=import("engine.render.environment").Override();
     var weather=import("engine.weather.sky").Sky();
 
     var render(frame,scene) => {
@@ -71,12 +72,14 @@ var Capture() => {
         sky.fog_start=scene.fog_start;
         if (sky.style=="") return false;
         scene.daylight(sky);
+        if (!environment.apply(scene)) return false;
         if (!import("engine.render.detail").submit(frame,scene,view,w,h,detail)) return false;
         if (!import("engine.effects.submit").upload(frame,scene)) return false;
         sky.orient(scene.lights.resolved);
         const retain=stage.ngx ? 0.0 : (stage.temporal ? 1.0 : history);
         const mode=rt.begin(frame,w,h,spp,aa,probes ? 0 : bounces,seed,denoise ? 1 : 0,retain);
         if (mode==0 || !stage.prepare(frame)) return false;
+        if (probes) rays.dome_probes(frame);
         var ok=false;
         var config=this;
         if (mode==1 || probes || sky.active || scene.water.enabled()) {

@@ -65,7 +65,7 @@ vec3 liquid(vec3 p,vec3 normal,vec3 toEye,int object,float shadow) {
     float facing=sat(dot(norm,toEye));
     float fresnel=0.035+0.965*pow(1.0-facing,5.0);
     vec3 reflection=reflect(-toEye,norm);
-    vec3 mirror=atmosphere(reflection,false);
+    vec3 mirror=hasDome()?domeDisplay(reflection,0.12):atmosphere(reflection,false);
     float crest=p.y-state.y;
     vec3 deep=sqrt(tint.rgb)*mix(vec3(0.22,0.42,0.57),vec3(0.76,1.44,1.47),
         sat(0.5+crest*0.51+norm.x*0.83));

@@ -80,6 +80,35 @@ bool decode_image(Atlas* atlas, Texture* out, const char* path, const uint8_t* b
     return true;
 }
 
+int32_t tenon_texture_dome(int64_t id, const char* path, double yaw, double ev) {
+    Atlas* a = get_atlas(id);
+    if (!a || !path || !*path || a->pending || !(yaw >= -36000 && yaw <= 36000) ||
+        !(ev >= -16 && ev <= 16))
+        return 0;
+    int w, h, channels;
+#ifdef TENON_PORTABLE
+    int length;
+    const uint8_t* bytes = port_asset(path, &length);
+    if (!bytes || !stbi_is_hdr_from_memory(bytes, length) ||
+        !stbi_info_from_memory(bytes, length, &w, &h, &channels))
+        return 0;
+#else
+    if (!stbi_is_hdr(path) || !stbi_info(path, &w, &h, &channels))
+        return 0;
+#endif
+    if (w < 4 || w > 4096 || h != w / 2 || w % 2 || (int64_t)w * h > MAX_TEXELS - a->count)
+        return 0;
+    int width = w, height = h;
+#ifdef TENON_PORTABLE
+    float* rgb = stbi_loadf_from_memory(bytes, length, &w, &h, &channels, 3);
+#else
+    float* rgb = stbi_loadf(path, &w, &h, &channels, 3);
+#endif
+    bool ok = rgb && w == width && h == height && bake_dome(a, rgb, w, h, yaw, ev);
+    stbi_image_free(rgb);
+    return ok;
+}
+
 #include "sprite.h"
 #include "../screen.h"
 
