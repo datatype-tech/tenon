@@ -2,7 +2,7 @@
 
 在源码根目录执行下列命令。安装包用户将 `./build/bin/` 换为 `./bin/`，将相对路径 `samples/` 换为 `share/tenon/samples/`。不指定子命令时使用 `render`。默认无头渲染 `studio`，输出 `640 × 360` 的 `tenon.png`，无需 X11、Wayland 或音频设备。
 
-本页参数用于完整 Linux 渲染器。轻量播放器的 `--renderer`、`--fx` 与 WebGL 2 配置见[跨平台发布](portable.md)。选择[层次细节](detail.md)、[水体与天气](water-weather.md)或[过场时间线](cinematics.md)时，可沿用下列分辨率与捕获参数。
+本页参数用于完整 Linux 渲染器。轻量播放器的 `--renderer`、`--fx` 与 WebGPU 配置见[跨平台发布](portable.md)。选择[层次细节](detail.md)、[水体与天气](water-weather.md)或[过场时间线](cinematics.md)时，可沿用下列分辨率与捕获参数。
 
 ## 先选后端
 

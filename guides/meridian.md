@@ -20,7 +20,7 @@ $T play --game meridian --quality live
 
 触屏也可以同时按住两侧的方向按钮和菱形键。全屏时点右边的菜单按钮可更改画质或退出全屏。进度条反映当前视线与目标的距离。失误后或长时间没有对准时会显示方向提示。
 
-轻量版和网页版默认选择高画质。较慢的设备可以在网页右上角调整画质或分辨率，桌面可传 `--fx 1 --width 640 --height 360`。
+轻量版和网页版默认选择高画质。较慢的设备可以在网页右上角调整画质或分辨率，桌面可传 `--fx 1 --width 1920 --height 1080 --rays 640`，保留高清界面。镜头停下时继续补齐场景像素。
 
 网页和桌面轻量版按 **F8** 可从当前视角拍一张[光追照片](photography.md)。网页版点击雕像眼睛对焦，把光圈调到 0.05，按「重新拍摄」即可得到背景虚化的人像。
 
@@ -70,7 +70,7 @@ $T package build/Garden --target video -o build/Garden.mp4 -- --quality live --f
 - [Atrium.tnm](../samples/meridian/assets/Atrium.tnm) 定义相机、HDR 天空、日光、区域灯和场景。墙柱共享一组混凝土贴图，蕨叶使用独立的透明遮罩。
 - [alignment.bid](../samples/meridian/alignment.bid) 用空间中的点到直线距离判定对齐。修改 `turns`、`levels` 和 `arc` 可以设计新的刻印位置。
 - [mechanism.bid](../samples/meridian/mechanism.bid) 控制机关和材质发光。[panel.bid](../samples/meridian/panel.bid) 提供中英文提示和触控布局。[sound.bid](../samples/meridian/sound.bid) 混合环境声、碰撞声和钟声。
-- [tenon.assets](../samples/meridian/tenon.assets) 只保留游戏使用的共享资源。完整版使用 `player.launch_filmic(game,title)`，默认 640 × 360 和胶片色调。显式尺寸与 `--tone` 优先。轻量版由宿主选择显示尺寸，使用实时光栅渲染。
+- [tenon.assets](../samples/meridian/tenon.assets) 只保留游戏使用的共享资源。完整版使用 `player.launch_filmic(game,title)`，默认 640 × 360 和胶片色调。显式尺寸与 `--tone` 优先。轻量版由宿主选择显示尺寸，使用[实时光追](live-rays.md)。
 
 ## 美术素材
 

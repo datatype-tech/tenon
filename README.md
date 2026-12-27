@@ -2,7 +2,7 @@
 
 Tenon 是用 [Bid](https://github.com/datatype-tech/bid) 开发的树形游戏引擎。`Game` 是根实体，嵌套的实体组成世界。同一套 Bid 游戏源码可构建成网页游戏、Windows x86-64 和 Linux x86-64 游戏。完整 Linux 运行时还可无头出图、导出过场动画和离线混音。
 
-[main.bid](main.bid) 只有一行启动调用。世界、游戏循环、动画、特效、混音、CPU 着色与重建由 Bid 实现。`native/` 通过 `bid-bind`、`std.native` 和 C ABI 接入底层库。WebAssembly、Windows 和 Linux 轻量播放器共用 Bid 游戏循环，平台适配和资源解码在 `portable/`。Vulkan、OpenGL 和 WebGL 2 管线使用 GLSL。每个项目源码文件最多 200 行，构建时自动检查。
+[main.bid](main.bid) 只有一行启动调用。世界、游戏循环、动画、特效、混音、CPU 着色与重建由 Bid 实现。`native/` 通过 `bid-bind`、`std.native` 和 C ABI 接入底层库。WebAssembly、Windows 和 Linux 轻量播放器共用 Bid 游戏循环，平台适配和资源解码在 `portable/`。网页通过 WebGPU 运行 WGSL 计算着色器，桌面轻量版运行同一份代码编译出的 Vulkan SPIR-V。场景可见性、反射与阴影均由光线求交计算。每个项目源码文件最多 200 行，构建时自动检查。
 
 ## 子午庭 · 写实光照与视差解谜
 
@@ -82,7 +82,7 @@ $T package build/Harbor --target all -o build/Harbor-release
 $T package build/Harbor --target web -o build/Harbor.html
 ```
 
-生成的 `linux/bin/game` 提供完整 Linux 渲染器，`linux/bin/game-live` 和 `windows/game.exe` 提供轻量播放器。`web/` 包含入口页面、Wasm 模块和浏览器宿主。目录版使用 HTTP 部署，单文件 `Harbor.html` 可直接双击离线试玩。网页右上角可调画质和语言，F3 打开帧调试器，F8 进入[光追摄影](guides/photography.md)。Windows 和 Linux 轻量游戏也支持 F8 拍照。各平台依赖、配置、存档和画质选项见[发布指南](guides/portable.md)。
+生成的 `linux/bin/game` 提供完整 Linux 渲染器，`linux/bin/game-live` 和 `windows/game.exe` 提供轻量播放器。`web/` 包含入口页面、Wasm 模块和浏览器宿主。目录版可在本机回环地址预览，公网用 HTTPS 启用 WebGPU。单文件 `Harbor.html` 可直接双击离线试玩。网页右上角可调画质和语言，F3 打开帧调试器，F8 进入[光追摄影](guides/photography.md)。Windows 和 Linux 轻量游戏也支持 F8 拍照。各平台依赖、配置、存档和画质选项见[发布指南](guides/portable.md)。
 
 ## 导出视频
 
@@ -99,6 +99,9 @@ Linux 完整版可将最终画面和游戏混音直接送入 FFmpeg。用 `--rep
 
 - [制作能力与发版检查](guides/production.md)列出当前引擎能力、尚待补齐的功能和真机验收步骤。
 - [离线烘焙间接光](guides/irradiance.md)介绍如何用 `tenon bake` 预计算静态场景的漫反射，给网页、桌面和实时预览共用。
+- [网页模板和字体](guides/web-template.md)说明如何自定义播放器外框和导入 HUD 字体。
+- [实时光追](guides/live-rays.md)包括采样宽度、静止细化、画面滤镜与帧检查。开发者可在 [Graphics](guides/upscaling.md) 设置抗锯齿和 DLSS 权限。
+- [静态模型分页](guides/virtual-mesh.md)用 `tenon cluster` 构建层次网格并限制解码内存。
 - [关卡编辑器](guides/editor.md)支持在浏览器中拾取物体、拖动三轴控制柄、修改材质与灯光、光追预览、撤销和保存。
 - [调试与分析](guides/debugging.md)介绍 F3 帧统计、F6 冻结、F7 单步、像素拾取、场景树和性能记录。用 `--inspect frame.html` 生成可点击的离线检查报告。
 - [性能与复现](guides/performance.md)提供实测帧耗时、对照设置和画质开关。

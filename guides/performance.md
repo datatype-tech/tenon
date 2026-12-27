@@ -25,37 +25,36 @@
 
 用 `--scene wind --clip Salute --lod 2 --backend cpu --quality live --width 384 --height 216 --fps 30 --frames 24 --profile` 做了三轮交替测试。两次构建共用同一发布版渲染库，仅切换月亮、星空、雾和辉光的执行路径。Bid 参考版与并行版的 `atmosphere` 耗时中位数分别为 26.60 和 1.55 毫秒，全帧分别为 49.09 和 24.18 毫秒。末帧 PNG 的 SHA-256 相同。此项不包含窗口交换、编码或播放音频。
 
-## 桌面轻量播放器
+## 同一项目比较 CPU、Vulkan 和 WebGPU
 
-测试《逐潮》的演示输入，关闭音频、无窗口、每个模拟步绘制一帧，每种配置交替 5 次，取进程耗时中位数除以帧数，包含启动成本。结果以毫秒计。1、2、4 和 8 线程在同一场景的参考截帧逐字节一致。
-
-| 软件画质 | 画面 | 帧数 | 单线程 | 四线程 |
-| --- | --- | ---: | ---: | ---: |
-| `--fx 1` | 800 × 450 | 20 | 46.58 | 24.51 |
-| `--fx 1` | 384 × 216 | 30 | 32.09 | 21.89 |
-| `--fx 2` | 800 × 450 | 20 | 132.80 | 46.95 |
-| `--fx 2` | 384 × 216 | 30 | 49.90 | 25.73 |
+先固定工程、回放、窗口尺寸、采样宽度、特效和抗锯齿。下面的命令把 120 个逻辑步分成 12 帧，每帧都绘制，包含初始化和末帧写盘。Vulkan 计算设备也可能是软件实现。测量时先记录设备名、驱动和是否有其它程序占用 GPU。
 
 ```sh
-time env TENON_SOFTWARE_THREADS=4 ./Voyage/linux/bin/game-live \
-  --no-audio --headless --demo --ticks 20 --stride 1 --width 800 --height 450 --fx 2
+T=./build/bin/tenon
+$T init build/Orbit --template meridian
+$T build build/Orbit --target linux-live --release
+for mode in software gpu; do
+  time env TENON_SOFTWARE_THREADS=4 build/Orbit/build/linux-live/game \
+    --renderer "$mode" --no-audio --headless --demo --ticks 120 --stride 10 \
+    --width 800 --height 450 --rays 400 --fx 2 --aa fxaa --capture "build/$mode.png"
+done
+$T run build/Orbit --target web
 ```
 
-## 浏览器
+在命令打印的地址末尾加 `?renderer=gpu&demo=1&ticks=120&stride=10&width=800&rays=400&aa=fxaa&fx=2&debug=1`。浏览器 F3 面板可导出 JSON。`cpu` 是主线程完成本帧计算和命令提交的时间，`ms` 是两次提交之间的时间。硬件支持时间戳查询时，`gpu.trace` 和 `gpu.resolve` 分别是光追与后处理耗时。异步执行可能重叠，不能把这些值全部相加。另用 `renderer=software` 比较 Wasm 光追。
 
-WebGL 2 的基本材质着色器跳过场景中没有使用的贴图和镂空分支，按需要增加变体并限制程序数量。Chrome 的 SwiftShader 软件 WebGL 测试里，《逐潮》标题页从冷启动到完成 12 帧，三次交替测试的中位数从 14.89 秒降至 3.37 秒。两种版本末帧相同。测试参数为 `?renderer=gpu&width=320&ticks=12&stride=1&fx=2`。这项测量包含编译、加载和浏览器调度，不能等同于持续帧率。
+## 运动、静止和过载
 
-建议先用 `--renderer auto` 或默认的网页配置。GPU 时间不足时先降低 `fx` 或内部分辨率，高密度模型可再调大 `detail-px`。软件模式只在最高档执行逐像素水面光学计算。完整 Linux 渲染器需要分别检查 `pose`、`submit`、`trace`、`GI`、`water` 等耗时，避免把模拟或混音耗时算成渲染提速。
+- **移动相机**时，先检查 `rays` 和 `fx`。几何处理时间过长时，检查 `pages` 记录的页数、字节和待加载量，再调整 `detail-px` 和资源的页预算。
+- **镜头停稳**后，按 `film.coverage`、`film.passes` 和 `film.cached` 分组。首次采样、逐帧补齐、复用场景结果的工作量不同。若画面持续出现低分辨率，检查水面、灯光、粒子或物体变换是否一直在更新。
+- **实际交互**时，去掉 `ticks` 和 `stride`。`deferred` 表示两帧间因 GPU 忙碌而跳过绘制的模拟步数。自动采样会改变工作量，比较算法时应显式指定 `rays`。浏览器的后备软件设备和硬件独显应分别测量。
 
-### 同一场景混用贴图和基础材质
-
-《交互展厅》的「风中旗阵」提交 26,300 个三角形，其中 848 个使用贴图。对于这样的混合场景，轻量播放器会把连续的基础材质分配给不读取贴图的着色器，保留原始提交顺序。若超过 32 段，就使用一次完整材质绘制。阴影、普通表面和透明表面使用相同的分段，只改变索引范围。
-
-本地 Chrome SwiftShader，320 × 180、`fx=2`，定向阴影贴图 1024 × 1024。通过展厅的搜索事件切换至风中旗阵，逐次绘制后回读一个像素，测量提交到完成的时间。同一回放的第 3 至第 5 帧，阴影绘制合计耗时的中位数从每帧 1775 毫秒降到 77 毫秒。第 5 帧的浏览器画面 PNG 逐字节相同。测量含同步开销，首次加载还会编译着色器。运行[分段边界测试](../tests/portable/batches.mjs)和带逐帧日志的展厅回归可检查索引及游戏输入。
+检查[分帧采样与历史失效](../tests/portable/refine.py)、[输入与绘制时序](../tests/portable/clock.mjs)和[缓冲上传量](../tests/portable/compute.mjs)。也可以直接观察交互展厅的真实引擎测试。
 
 ```sh
-node tests/portable/batches.mjs
+$T init build/Exhibits --template showcase
+$T build build/Exhibits --target web --release
 TENON_BROWSER_TIMES=1 TENON_TEST_RENDERER=gpu node tests/portable/browser.mjs build/Exhibits/build/web showcase
 ```
 
-准备测试目录时使用 `tenon init build/Exhibits --template showcase` 和 `tenon build build/Exhibits --target web --release`。逐帧日志的四个数字依次为帧号、逻辑步、当前等待阶段的累计毫秒数及距上次观察到进度的毫秒数，日志本身不插入同步回读。
+逐帧日志依次为帧号、逻辑步、当前等待阶段的累计毫秒数和距上次观察到进度的毫秒数。测试使用 Chrome 软件适配器，含脚本、编译和调度开销。面板字段与调参范围见[实时光追](live-rays.md)。

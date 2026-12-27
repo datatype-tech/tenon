@@ -7,11 +7,11 @@
 | 环节 | 已有能力和验证入口 | 尚需补齐的生产能力 |
 | --- | --- | --- |
 | 工程、关卡 | [TML 编辑器](editor.md)支持实体树、视口拾取、移动、材质、相机、撤销、保存冲突检测和光追预览。可运行 [editor 测试](../tests/cli/editor.py) | 编辑器只操作 TML。复杂关卡还需要预制体覆盖、资源引用跟踪、跨场景重构和多人协作 |
-| 资产 | [glTF、GLB、材质和动画](scenes.md)，[细节层级和按页加载地形](detail.md)，可选 `tenon.assets` 精简共享资源 | 大世界仍需通用网格、纹理流送与显存预算管理，自动重导入依赖的测试覆盖不足 |
-| 画面 | Linux 完整版支持 Embree CPU、Vulkan 光追管线与计算路径。可检查 [HDR 环境](../tests/cli/dome.py)、[降噪](../tests/cli/photo.py)、[运动模糊](../tests/cli/shutter.py)、[烘焙光照](../tests/cli/bake.py)和[加载后的照明](../tests/portable/panorama.py) | 需要在目标独显、集显实测性能、显存、驱动和长时间稳定性。WebGL 2、OpenGL 轻量游戏的常规帧使用光栅，[光追拍照](photography.md)和离线渲染不能代表实时帧率 |
+| 资产 | [glTF、GLB、材质和动画](scenes.md)，[细节层级和按页加载地形](detail.md)，[静态模型分层与页缓存](virtual-mesh.md)，可选 `tenon.assets` 精简共享资源 | 大世界仍需网络按需请求、纹理流送与显存预算管理，自动重导入依赖的测试覆盖不足 |
+| 画面 | Linux 完整版支持 Embree CPU、Vulkan 光追管线与计算路径。可检查 [HDR 环境](../tests/cli/dome.py)、[降噪](../tests/cli/photo.py)、[运动模糊](../tests/cli/shutter.py)、[烘焙光照](../tests/cli/bake.py)和[加载后的照明](../tests/portable/panorama.py) | 需要在目标独显、集显实测性能、显存、驱动和长时间稳定性。[轻量版常规帧](live-rays.md)使用 WebGPU、Vulkan 计算光追或 CPU 光追，[光追拍照](photography.md)和离线渲染不能代表实时帧率 |
 | 动画、声音、过场 | [骨骼混合、IK、重定向、口型和多声道空间混音](audio-animation.md)，[时间轴、事件与字幕](cinematics.md) | 缺少一体化动画状态机编辑、可视化时间轴、曲线编辑与录音资产管理 |
 | 模拟 | 完整版使用 Jolt 和引擎的布料、水面模拟。轻量版支持若干碰撞体。导航模块提供[网格寻路](../engine/navigation) | 需要按玩法验证轻量物理的一致性和穿透边界。通用导航网格、群体避让、服务器权威模拟和网络同步都需要额外实现 |
-| 调试 | [在工作台捕获游戏帧](studio.md)、[帧冻结、单步、场景树、像素检查、性能轨迹和离线报告](debugging.md)，固定时钟回放可重现输入 | 当前报告定位到帧、阶段和对象。脚本断点、任意变量热改、GPU 硬件计数器、自动收集符号化崩溃报告仍有缺口 |
+| 调试 | [在工作台捕获游戏帧](studio.md)、[帧冻结、单步、场景树、像素检查、性能轨迹和离线报告](debugging.md)，网页可导出 GPU 时间和几何缓存指标，固定时钟回放可重现输入 | 当前报告定位到帧、阶段和对象。脚本断点、任意变量热改、GPU 硬件计数器、自动收集符号化崩溃报告仍有缺口 |
 | 交付 | [本地发布工作台](studio.md)支持环境检查、取消、版本记录与校验。[Web、Windows、Linux](portable.md)与[MP4、WebM](video.md)。可核对[独立包搬迁和跨端回放](../tests/portable/meridian.py) | 尚需按发行渠道完成原生 Windows 签名、安装器、更新、差分补丁和存档迁移。移动浏览器触控不代表已有 Android、iOS 或主机原生发行包 |
 
 ## 建议的发版检查
@@ -26,5 +26,5 @@
 ## 本轮验证条件
 
 - 本地 Linux x86-64，分别构建开启 Vulkan 和可选原生预览的版本，以及关闭两者的 CPU 版本。CPU 版本仍有负责求交的 Embree 原生库，Bid 编译器和运行时保持原样。
-- 图形测试使用软件 Vulkan、Mesa OpenGL 和 Chrome 的软件 WebGL 2。Windows x86-64 构建通过 Wine 启动。在这些条件下通过的测试只能说明特定后端或代码路径可用。
+- 图形测试含 llvmpipe 软件 Vulkan 和 Chrome 的 SwiftShader WebGPU。Windows x86-64 构建通过 Wine 启动。在这些条件下通过的测试只能说明特定后端或代码路径可用。
 - 仍需在原生 Windows、代表性 GPU、移动端浏览器、实体音频设备和目标商店环境验收。可选 NGX/DLSS 需要相应 SDK 和设备，见[重建接口](upscaling.md)。
