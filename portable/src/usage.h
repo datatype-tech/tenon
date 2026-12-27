@@ -18,6 +18,7 @@ static inline void port_usage(void) {
          "  --no-audio --mute --layout headphones|stereo|5.1|7.1\n"
          "  --photo SPP (1..64, with --ticks and --capture) or F8 for a ray-traced PNG\n"
          "  --audio-out FILE.wav (headless, requires a game with audio)\n"
+         "  F1 graphics (L1 + Options on PlayStation), Enter to apply, Esc to cancel\n"
          "  --debug   F3 statistics, F4 AA, F5 filter, F6 freeze, F7 step, F9 view, F11 "
          "fullscreen, "
          "Esc quit, P pause, Enter confirm, F2 settings");

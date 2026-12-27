@@ -69,7 +69,7 @@ static inline bool sony_decode(SonyPad* out, int family, const uint8_t* bytes, s
     if (top & 16)
         k |= SETTINGS;
     if (top & 32)
-        k |= ACCEPT;
+        k |= (top & 1) ? PICTURE_KEY : ACCEPT;
     const int move = p[0] * 257 - 32768;
     const int aim = 32767 - p[3] * 257;
     if (move < -15000)

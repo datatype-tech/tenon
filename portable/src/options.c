@@ -1,4 +1,5 @@
 #include "usage.h"
+#include "panel.h"
 #include "inspect.h"
 #include "desktop.h"
 #include "photo.h"
@@ -18,6 +19,7 @@ static bool number(const char* text, int* out, int min, int max) {
     return true;
 }
 static bool option(const char* key, const char* arg) {
+    panel_override(key);
     if (!strcmp(key, "--record") || !strcmp(key, "--replay") || !strcmp(key, "--resume")) {
         size_t n = strlen(arg);
         int mode = !strcmp(key, "--record") ? RECORD : !strcmp(key, "--resume") ? RESUME : REPLAY;

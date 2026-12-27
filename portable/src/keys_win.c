@@ -23,7 +23,7 @@ static int code(WPARAM k) {
     case VK_BACK:
         return BACK_KEY;
     case 'W':
-        return input.orbit ? AIM_UP : JUMP;
+        return (input.orbit || input.menu) ? AIM_UP : JUMP;
     case VK_SPACE:
         return JUMP;
     case 'J':
@@ -59,6 +59,8 @@ static int code(WPARAM k) {
         return PHOTO_KEY;
     case VK_F7:
         return DEBUG_STEP;
+    case VK_F1:
+        return PICTURE_KEY;
     case VK_F2:
         return SETTINGS;
     default:
@@ -122,7 +124,7 @@ static int xbox(XINPUT_GAMEPAD p) {
     if (k & XINPUT_GAMEPAD_Y)
         bits |= PAUSE_KEY;
     if (k & XINPUT_GAMEPAD_START)
-        bits |= ACCEPT;
+        bits |= (k & XINPUT_GAMEPAD_LEFT_SHOULDER) ? PICTURE_KEY : ACCEPT;
     if (k & XINPUT_GAMEPAD_BACK)
         bits |= SETTINGS;
     return bits;

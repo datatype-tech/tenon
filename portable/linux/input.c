@@ -24,6 +24,7 @@ static const int keys[SDL_SCANCODE_COUNT] = {[SDL_SCANCODE_LEFT] = LEFT_KEY,
                                              [SDL_SCANCODE_M] = MUTE_KEY,
                                              [SDL_SCANCODE_ESCAPE] = BACK_KEY | EXIT_KEY,
                                              [SDL_SCANCODE_TAB] = NEXT_KEY,
+                                             [SDL_SCANCODE_F1] = PICTURE_KEY,
                                              [SDL_SCANCODE_F2] = SETTINGS,
                                              [SDL_SCANCODE_F3] = DEBUG_INFO,
                                              [SDL_SCANCODE_F4] = AA_KEY,
@@ -34,7 +35,7 @@ static const int keys[SDL_SCANCODE_COUNT] = {[SDL_SCANCODE_LEFT] = LEFT_KEY,
                                              [SDL_SCANCODE_F9] = VIEW_KEY,
                                              [SDL_SCANCODE_BACKSPACE] = BACK_KEY};
 static int key(int scancode) {
-    if (input.orbit) {
+    if (input.orbit || input.menu) {
         if (scancode == SDL_SCANCODE_W)
             return AIM_UP;
         if (scancode == SDL_SCANCODE_UP)
@@ -92,7 +93,7 @@ static int controller(void) {
     if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_NORTH))
         mask |= PAUSE_KEY;
     if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_START))
-        mask |= ACCEPT;
+        mask |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) ? PICTURE_KEY : ACCEPT;
     if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK))
         mask |= SETTINGS;
     if (mask || abs(input.move) > 5242 || abs(input.aim) > 5570) {

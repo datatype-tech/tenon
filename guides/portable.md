@@ -118,7 +118,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory build/Harbor-release/we
   --replay run.tnr --fps 60 --width 480 --height 270 -o full.png
 ```
 
-Windows 的 `game.exe` 与 `game-live` 使用相同选项。F11 切换全屏。轻量版 `--headless` 默认使用 CPU 光追，指定 `--renderer gpu` 时使用 Vulkan 计算光追。运行 Vulkan 版本需要对应的驱动和加载器，Linux 使用 `libvulkan.so.1`，Windows 使用 `vulkan-1.dll`。`--capture` 输出最后一帧 PNG。完整 Linux 版还可导出连续帧、PFM 和辅助通道，参数见[渲染](rendering.md)。
+Windows 的 `game.exe` 与 `game-live` 使用相同选项。按 F1 打开[画面设置](live-rays.md#桌面画面设置)，F11 切换全屏。轻量版 `--headless` 默认使用 CPU 光追，指定 `--renderer gpu` 时使用 Vulkan 计算光追。运行 Vulkan 版本需要对应的驱动和加载器，Linux 使用 `libvulkan.so.1`，Windows 使用 `vulkan-1.dll`。`--capture` 输出最后一帧 PNG。完整 Linux 版还可导出连续帧、PFM 和辅助通道，参数见[渲染](rendering.md)。
 
 ## 从一段输入记录继续游戏
 

@@ -1,0 +1,7 @@
+Tenon Panel Latin and Tenon Panel Han are small, renamed subsets of
+DejaVu Sans Bold and Droid Sans Fallback Full, respectively. Glyphs not
+used by the settings panel, hints and unnecessary tables were removed.
+
+See DejaVu-LICENSE.txt, Droid-LICENSE.txt and Apache-2.0.txt in the
+game's licenses directory. Original fonts and notices are included
+under samples/game/fonts in the SDK. Regenerate with tools/panel-fonts.py.

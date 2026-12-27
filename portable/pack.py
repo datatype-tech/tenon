@@ -39,6 +39,13 @@ def selections(sdk, project, symbols):
             yield item.relative_to(sdk), item
 
 
+def assets(target, sdk, project, symbols):
+    yield from selections(sdk, project, symbols)
+    if target != "web":
+        for name in ("Latin.ttf", "Han.ttf"):
+            yield Path("tenon/panel") / name, sdk / "portable/panel" / name
+
+
 def pack(work, target, sdk, project, symbols):
     # Compiler receives a fixed relative .incbin directive. User-supplied
     # filenames enter the C table only as UTF-8 byte escapes.
@@ -46,7 +53,7 @@ def pack(work, target, sdk, project, symbols):
     streamed = chunks.requested(project)
     fonts = False
     with (work / "assets.bin").open("wb") as data:
-        for name, path in selections(sdk, project, symbols):
+        for name, path in assets(target, sdk, project, symbols):
             fonts |= name.parts[0] == "samples" and name.suffix == ".ttf"
             name = name.as_posix()
             if "\\" in name or len(name.encode()) > 4095:
@@ -93,7 +100,9 @@ def notices(sdk, runtime, includes, out, fonts, target, sdl, vk):
              "BID.txt": [runtime / "LICENSE", runtime.parent / "LICENSE", sdk / "licenses/bid/LICENSE"],
              "stb.txt": [sdk / "licenses/stb/LICENSE", includes[0] / "LICENSE"],
              "cgltf.txt": [sdk / "licenses/cgltf/LICENSE", includes[1] / "LICENSE"]}
-    if fonts:
+    if target != "web":
+        files["Panel.txt"] = [sdk / "portable/panel/Panel.txt"]
+    if fonts or target != "web":
         files["Apache-2.0.txt"] = [sdk / "samples/game/fonts/Apache-2.0"]
         for item in (sdk / "samples/game/fonts").glob("*-LICENSE"):
             files[item.name + ".txt"] = [item]

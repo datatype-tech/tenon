@@ -1,5 +1,6 @@
 #ifndef __wasm__
 #include "desktop.h"
+#include "panel.h"
 #include "budget.h"
 #include "trace.h"
 #include "inspect.h"
@@ -28,6 +29,10 @@ Box2 port_window_size(int w, int h) {
     // once the window has been created, including fullscreen transitions.
     int width = low(1600, high(320, low(w, h * 16 / 9) * 4 / 5 / 16 * 16));
     return (Box2){0, 0, width, width * 9 / 16};
+}
+
+int port_ray_setting(void) {
+    return adaptive ? 0 : native ? -1 : config[RAY_WIDTH];
 }
 
 void port_video_defaults(void) {
@@ -105,11 +110,12 @@ void port_stats(const char* caption, int frames, bool hold, bool force) {
     if (port_debug || hold || force) {
         const double fps = baseline && elapsed > 0 ? (frames - last_frame) / elapsed : 0;
         char text[480];
-        snprintf(
-            text, sizeof text, "%s  |  %s  %dx%d  %d rays  |  %.1f FPS  |  #%d%s  |  %s  %s  %s",
-            caption, screen.hardware ? "Vulkan RT" : "CPU RT", screen.width, screen.height,
-            low(screen.width, config[RAY_WIDTH]), fps, frames, hold ? "  HOLD" : "",
-            port_aa[config[ANTIALIAS]], port_looks[config[FILTER]], port_channels[port_channel]);
+        snprintf(text, sizeof text,
+                 "%s  |  %s  %dx%d  %d rays  |  %.1f FPS  |  #%d%s  |  %s  %s  %s AF%dx FX%d",
+                 caption, screen.hardware ? "Vulkan RT" : "CPU RT", screen.width, screen.height,
+                 low(screen.width, config[RAY_WIDTH]), fps, frames, hold ? "  HOLD" : "",
+                 port_aa[config[ANTIALIAS]], port_looks[config[FILTER]],
+                 port_channels[port_channel], config[ANISOTROPY], config[EFFECTS]);
         int pages = (int)tenon_pages_total(0);
         if (pages) {
             size_t n = strlen(text);

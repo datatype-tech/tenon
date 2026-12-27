@@ -36,6 +36,9 @@ int main(void) {
         CHECK(out.move == -32768 && out.aim == -32768);
         CHECK(out.keys ==
               (JUMP | AIM_UP | RIGHT_KEY | UP_KEY | SLIDE_LEFT | ACCEPT | DASH | GUARD));
+        p[face + 1] = 0x21; // L1 and Options
+        CHECK(sony_decode(&out, family, data, size, true));
+        CHECK((out.keys & (PICTURE_KEY | ACCEPT)) == PICTURE_KEY);
         p[face] = 0xc8;
         p[face + 1] = 0x10;
         p[full ? 5 : 8] = 255;

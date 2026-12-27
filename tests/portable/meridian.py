@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageStat, features
 
 env = dict(os.environ, WINEDEBUG="-all", VK_DRIVER_FILES="/invalid", SDL_AUDIODRIVER="dummy")
 expected = "Meridian | 840 ticks | 3/3 seals | solved"
@@ -42,6 +42,9 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
     assert not (samples / "game/audio/lantern.ogg").exists()
     for platform in ("windows", "web"):
         assert (game / platform / "licenses/Project.txt").read_bytes() == credits
+    for platform in ("windows", "linux"):
+        assert list((game / platform).rglob("Panel.txt")), platform
+    assert not list((game / "web").rglob("Panel.txt"))
     base = ["--headless", "--width", "320", "--height", "180"]
     log = run(game / "linux/bin/game", *base, "--backend", "cpu", "--demo", "--quality", "live",
               "--fps", "1", "--record", "full.tnr", "-o", "full.png")
@@ -86,6 +89,12 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
         assert (root / "windows.tnr").read_bytes() == tape
         assert expected in run("xvfb-run", "-a", wine, exe, *base, "--replay", "full.tnr",
                                "--ticks", "840", "--stride", "120", "--capture", "windows.png")
+    if shutil.which("xvfb-run") and features.check_feature("xcb"):
+        panel = ["env", "TENON_PRIVATE_XVFB=1", "xvfb-run", "-a", "-s", "-screen 0 1280x720x24",
+                 sys.executable, "-B", Path(__file__).with_name("panel.py").resolve()]
+        run(*panel, live)
+        if Path(wine).is_file():
+            run(*panel, wine, exe)
     if shutil.which("node") and shutil.which("google-chrome"):
         env["TENON_TEST_TAPE"] = str(root / "full.tnr")
         run("node", Path(__file__).with_name("browser.mjs"), game / "web", "meridian", root)

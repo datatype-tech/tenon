@@ -4,7 +4,7 @@
 typedef struct {
     int held, edge, x, y, controller, mouse, move, aim;
     int device, wheel, origin_x, origin_y;
-    bool running, fullscreen, orbit;
+    bool running, fullscreen, orbit, menu;
 } Input;
 typedef struct {
     int x, y, w, h;

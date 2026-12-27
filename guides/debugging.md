@@ -16,7 +16,7 @@
 
 ## 观察光追材质与几何
 
-网页、Windows 和 Linux 轻量播放器按 F9 切换视图。网页的 F3 面板提供相同的菜单，可直接用触屏选择。冻结时用 F7 单步显示所选视图。也可用 `?debug=1&view=normal` 启动，或将参数传给桌面游戏。
+网页、Windows 和 Linux 轻量播放器按 F9 切换视图。桌面轻量版按 F1 可选调试视图。网页的 F3 面板提供相同的菜单，可直接用触屏选择。冻结时用 F7 单步显示所选视图。也可用 `?debug=1&view=normal` 启动，或将参数传给桌面游戏。
 
 ```sh
 ./game-live --headless --ticks 2 --width 800 --height 450 --no-hud \

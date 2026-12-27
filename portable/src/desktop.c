@@ -1,5 +1,6 @@
 #include "inspect.h"
 #include "desktop.h"
+#include "panel.h"
 #include "photo.h"
 #include "gpu.h"
 #include <runtime.h>
@@ -25,6 +26,7 @@ int32_t tenon_port_open(const char* title) {
     port_defaults(config);
     if (!port_options() || !port_surface(config[WIDTH], config[HEIGHT]))
         return 0;
+    panel_restore();
     if (renderer == 2 || (!renderer && !headless))
         screen.hardware = port_compute_start(renderer == 2);
     if (renderer == 2 && !screen.hardware) {
@@ -64,10 +66,24 @@ int32_t tenon_port_progress(int32_t completed, int32_t total) {
 }
 // Consume host shortcuts here so debug actions never enter a replay.
 static bool poll_debug(void) {
+    static bool picture;
     for (;;) {
         port_poll();
         if (!input.running)
             return false;
+        if (input.edge & PICTURE_KEY) {
+            picture = true;
+            input.edge &= ~PICTURE_KEY;
+        }
+        if (picture && frames) {
+            picture = false;
+            if (!port_panel())
+                return false;
+            clock_time = lag = 0;
+            if (port_debug || hold)
+                port_stats(caption, frames, hold, true);
+            continue;
+        }
         if (input.edge & PHOTO_KEY) {
             input.edge &= ~PHOTO_KEY;
             if (frames) {
