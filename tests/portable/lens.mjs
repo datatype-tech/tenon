@@ -66,24 +66,30 @@ async function shaft({load,result,script,gpu}) {
 }
 
 async function penumbra({load,script,result,gpu}) {
-    for (const aa of ['off','ssaa4','taa']) {
-        const ticks=aa==='taa'?8:2;
-        await load(732,480,'?width=320&height=180&rays=320&stride=1&no-audio=1&aa='+aa+
+    for (const [aa,rays,ticks] of [['off',320,2],['ssaa4',320,2],['taa',320,8],['taa',96,4]]) {
+        await load(732,480,'?width=320&height=180&rays='+rays+'&stride=1&no-audio=1&aa='+aa+
             '&ticks='+ticks,2);
         const data=await result();
         assert.equal(data.result,'Emitter | ready');
         assert.equal(data.renderer,gpu?'webgpu':'wasm-rt');
-        const columns=await script('('+((hardware) => {
-            const src=document.querySelector(hardware?'#world':'#tenon-game');
+        const [columns,noise]=await script('('+((separate) => {
+            const src=document.querySelector(separate?'#world':'#tenon-game');
             const ctx=new OffscreenCanvas(320,180).getContext('2d');
             ctx.drawImage(src,0,0);
             const pixels=ctx.getImageData(91,32,172,116).data;
             const values=Array(172).fill(0);
             for (let i=0; i<pixels.length; i+=4) values[(i/4)%172]+=pixels[i]/116;
-            return values;
-        }).toString()+')('+gpu+')');
+            let noise=0;
+            for(let x=14;x<55;++x) {
+                let variance=0;
+                for(let y=0;y<116;++y) variance+=(pixels[4*(y*172+x)]-values[x])**2;
+                noise+=Math.sqrt(variance/116)/41;
+            }
+            return [values,noise];
+        }).toString()+')('+(gpu||rays<320)+')');
         const jump=Math.max(...columns.slice(1).map((v,i)=>Math.abs(v-columns[i])));
-        console.log(data.renderer,aa,'largest penumbra step',jump);
+        console.log(data.renderer,aa,rays,'largest penumbra step',jump,'noise',noise);
+        if (aa==='taa') assert.ok(noise<(rays<320?10:3.5),noise);
         assert.ok(Math.max(...columns)-Math.min(...columns)>60);
         assert.ok(aa==='off'?jump>60:jump<10,jump);
     }

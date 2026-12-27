@@ -9,8 +9,8 @@ fn diffuse(h:Surface,spec:vec3f) -> vec3f {
 // Disk and rectangular offsets match trace_emitter in lights.c.
 fn emitterSample(q:vec2u,tap:u32) -> vec4f {
     if (tap>=8u || fx()!=2u) { return vec4f(0); }
-    let a=(q.x*49471u+q.y*37345u)&65535u;
-    let b=(q.y*40787u-q.x*22783u)&65535u;
+    let a=(q.x*47375u+q.y*38237u)&65535u;
+    let b=(q.x*29198u+q.y*43899u)&65535u;
     let turn=(tap&2u)!=0u;
     let shift=select(0u,32768u,turn)+select(0u,16384u,(tap&4u)!=0u);
     let angle=f32(b+shift/2u)*(2.*PI/65536.);

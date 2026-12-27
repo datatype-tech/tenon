@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-enum { PARAMS = 184, TABLE_WIDTH = 18, VERTEX_SIZE = 48, GPU_BUFFERS = 8 };
+enum { PARAMS = 185, TABLE_WIDTH = 18, VERTEX_SIZE = 48, GPU_BUFFERS = 8 };
 // First six views are read-only. The device owns the final two buffers
 // (linear history and a row-aligned, display-referred RGBA/BGRA image).
 typedef struct {

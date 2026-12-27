@@ -6,8 +6,10 @@
 // gives every backend the same starting point, even with sparse ray tiles.
 // Antithetic pairs keep the centroid fixed at 2, 4 and 8 taps.
 EmitterSample trace_emitter(uint32_t x, uint32_t y, int tap) {
-    uint32_t a = (x * 49471u + y * 37345u) & 65535u;
-    uint32_t b = (y * 40787u - x * 22783u) & 65535u;
+    // The two increments reduce low-frequency variation of a partially
+    // blocked emitter after the local resolve, at spacings from 1 to 4.
+    uint32_t a = (x * 47375u + y * 38237u) & 65535u;
+    uint32_t b = (x * 29198u + y * 43899u) & 65535u;
     uint32_t step = (tap & 2 ? 32768u : 0u) + (tap & 4 ? 16384u : 0u);
     float side = tap & 1 ? -1.f : 1.f;
     float angle = (b + step / 2) * (6.28318530718f / 65536.f);

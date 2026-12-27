@@ -71,6 +71,28 @@ static inline unsigned trace_mask(int w, int h, int pass, int age) {
         mask |= 1u << trace_slot(w, h, i);
     return mask;
 }
+// In the first TAA sweep, neighboring output pixels often interpolate
+// the same visibility sample. Gather across the actual spacing of useful
+// rays until enough distinct hits exist for a compact neighborhood.
+typedef struct {
+    int step, neighbors;
+    float center;
+} ShadowKernel;
+
+static inline ShadowKernel shadow_kernel(TraceGrid grid, int phase, int aa) {
+    int extent = grid.width / grid.columns;
+    int step = phase ? 1 : extent;
+    if (aa != 2 || phase + 1 >= 2 * grid.passes)
+        return (ShadowKernel){step, 8, 2.f};
+    const int samples = phase + 1;
+    if (samples * 8 <= grid.passes)
+        step = extent;
+    else if (samples * 2 <= grid.passes)
+        step = low(2, extent);
+    return (ShadowKernel){step, step == 1 ? 12 : 8, 1.125f};
+}
+void trace_shadows(const uint32_t* source, const uint32_t* loss, ShadowKernel kernel);
+
 void trace_estimate(TraceGrid grid, int pass, int age, uint32_t* pixels, const float* depth,
                     uint32_t* loss);
 #endif

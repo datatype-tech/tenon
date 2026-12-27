@@ -32,6 +32,14 @@ def capture(light, aa, mode, ticks, rays=320, fx=2):
         return im.convert("RGB")
 
 
+def stipple(image):
+    # Every column of the upright shadow has fixed visibility. Estimate
+    # noise from the variation across rows, away from the receiver edges.
+    noise = [ImageStat.Stat(image.crop((x, 32, x+1, 148))).stddev[0]
+             for x in range(105, 146)]
+    return sum(noise)/len(noise)
+
+
 def measure(image, soft):
     # Integrate over columns on a flat wall. Hard shadows have an abrupt
     # step. The penumbra widens, but the center and fully lit wall remain.
@@ -61,11 +69,13 @@ with tempfile.TemporaryDirectory(prefix="tenon-emitter-") as work:
                 image = capture(light, aa, mode, 8 if aa == "taa" else 1)
                 print(mode, light, aa, measure(image, aa != "off"), flush=True)
                 if light == "sun" and aa == "taa":
-                    # Every column of the upright shadow has a fixed visibility.
-                    # Varying light taps must not leave stipple across its height.
-                    noise = [ImageStat.Stat(image.crop((x, 32, x+1, 148))).stddev[0]
-                             for x in range(105, 146)]
-                    assert sum(noise)/len(noise) < 3.5, noise
+                    assert stipple(image) < 3.5
+                    for steps, width, limit in [(1, 320, 6), (4, 96, 10), (8, 96, 10)]:
+                        partial = capture("sun", aa, mode, steps, width)
+                        measure(partial, True)
+                        noise = stipple(partial)
+                        print(mode, "sweep", steps, width, noise, flush=True)
+                        assert noise < limit, noise
                 if mode == "software":
                     samples[light, aa] = image
                 else:

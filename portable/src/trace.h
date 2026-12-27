@@ -23,7 +23,6 @@ typedef struct {
 V3 trace_pixel(float x, float y, int tap, float* depth, ShadowLoss* loss);
 V3 trace_integrate(int x, int y, int frame, int tracking, int mode, float* depth, uint32_t* loss);
 bool trace_spread(int mode);
-void trace_shadows(const uint32_t* source, const uint32_t* loss, int step);
 static inline V3 trace_tone(V3 c) {
     const float r = fmaxf(c.x, 0), g = fmaxf(c.y, 0), b = fmaxf(c.z, 0);
     return vec(255 * sqrtf(r / (.81f + r)), 255 * sqrtf(g / (.81f + g)),

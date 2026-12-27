@@ -13,19 +13,23 @@ fn saveLoss(index:u32,loss:vec4f) {
     outputPixels[shadowIndex(index)]=select(0u,pack4x8unorm(loss),loss.w>=.99999);
 }
 
+const shadowOffsets=array<vec2i,12>(
+    vec2i(-1,0),vec2i(1,0),vec2i(0,-1),vec2i(0,1),
+    vec2i(-1,-1),vec2i(-1,1),vec2i(1,-1),vec2i(1,1),
+    vec2i(-2,0),vec2i(2,0),vec2i(0,-2),vec2i(0,2)
+);
+
 fn resolveShadow(p:vec2i,c:vec4f) -> vec3f {
     if (c.w<=0.) { return c.xyz; }
     let w=screen().x;
     let center=lossAt(u32(p.y)*w+u32(p.x));
     if (center.w==0.) { return c.xyz; }
     let reference=c.xyz+center.xyz;
-    let stride=select(1,i32(w/u32(f[10].z)),f[9].z==0.);
-    var sum=center.xyz*2.;
-    var mass=2.;
-    for (var k=0;k<9;k++) {
-        if (k==4) { continue; }
-        let offset=vec2i(k%3-1,k/3-1);
-        let q=vec2u(p+stride*offset);
+    let kernel=f[184];
+    var mass=kernel.z;
+    var sum=center.xyz*mass;
+    for (var k=0;k<i32(kernel.y);k++) {
+        let q=vec2u(p+i32(kernel.x)*shadowOffsets[k]);
         if (any(q>=screen())) { continue; }
         let i=q.y*w+q.x;
         let other=film[i];
@@ -35,7 +39,7 @@ fn resolveShadow(p:vec2i,c:vec4f) -> vec3f {
         if (loss.w==0.) { continue; }
         let delta=reference-(other.xyz+loss.xyz);
         let confidence=saturate(1.-dot(delta,delta)/sqr(44./255.));
-        let weight=select(1.,.75,all(offset!=vec2i(0)))*spatial*confidence;
+        let weight=select(1.,.75,k>=4)*spatial*confidence;
         sum+=loss.xyz*weight;
         mass+=weight;
     }

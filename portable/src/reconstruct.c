@@ -146,8 +146,7 @@ static bool render(void) {
         trace_estimate(grid, pass, tracking, cache, distance, shadow);
     if (shadow) {
         memcpy(screen.depth, distance, (size_t)screen.width * screen.height * sizeof(float));
-        int stride = pass == 0 ? high(1, grid.width / grid.columns) : 1;
-        trace_shadows(cache, shadow, stride);
+        trace_shadows(cache, shadow, shadow_kernel(grid, pass, mode));
     } else if (cache)
         copy_history();
     pass = 1 + pass % 1048576;
