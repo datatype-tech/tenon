@@ -70,7 +70,7 @@ $T package build/Garden --target video -o build/Garden.mp4 -- --quality live --f
 - [Atrium.tnm](../samples/meridian/assets/Atrium.tnm) 定义相机、HDR 天空、日光、区域灯和场景。墙柱共享一组混凝土贴图，蕨叶使用独立的透明遮罩。
 - [alignment.bid](../samples/meridian/alignment.bid) 用空间中的点到直线距离判定对齐。修改 `turns`、`levels` 和 `arc` 可以设计新的刻印位置。
 - [mechanism.bid](../samples/meridian/mechanism.bid) 控制机关和材质发光。[panel.bid](../samples/meridian/panel.bid) 提供中英文提示和触控布局。[sound.bid](../samples/meridian/sound.bid) 混合环境声、碰撞声和钟声。
-- [tenon.assets](../samples/meridian/tenon.assets) 只保留游戏使用的共享资源。完整版使用 `player.launch_filmic(game,title)`，默认 640 × 360 和胶片色调。显式尺寸与 `--tone` 优先。轻量版由宿主选择显示尺寸，使用[实时光追](live-rays.md)。
+- [tenon.assets](../samples/meridian/tenon.assets) 只保留游戏使用的共享资源。新建项目通过 `player.launch_configured` 开启胶片色调和 4 倍各向异性过滤。完整版默认 640 × 360。显式尺寸与 `--tone` 优先。轻量版由宿主选择显示尺寸，使用[实时光追](live-rays.md)。
 
 ## 美术素材
 

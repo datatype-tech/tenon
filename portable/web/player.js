@@ -69,12 +69,13 @@ const host = {
                 : '音频导出需要开启音频并指定 ticks，上限为 96 MiB。');
         document.querySelector('#audio').disabled = silent || offline;
         menu.start(replay);
+        const effects = number('fx', 0, 2, opts[14] === 2 ? 2 : 1);
         opts.set([width, height, +demo, query.has('lang') ? +english : -1, +hide, +intro, wind,
             weather.indexOf(query.get('weather')), number('lod', 0, 2, 2), +enabled('mute'),
             +(enabled('settings') && !demo && !intro && !hide && !replay && !resume),
-            replay ? 0 : (enabled('record') ? 1 : 2), +replay, +persist, number('fx', 0, 2, opts[14] === 2 ? 2 : 1),
+            replay ? 0 : (enabled('record') ? 1 : 2), +replay, +persist, effects,
             +offline, +offline, layout, +silent, +resume, resume ? number('resume-tick', 1, 21600000, 0) : 0,
-            query.has('detail-px') ? Math.round(detail*1000000) : opts[21], ...display.init(width,game,opts)]);
+            query.has('detail-px') ? Math.round(detail*1000000) : opts[21], ...display.init(width,game,opts,effects)]);
         canvas.dataset.effects = opts[14];
         canvas.dataset.rays = opts[22];
         return 1;

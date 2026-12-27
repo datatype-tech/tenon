@@ -33,7 +33,7 @@ int32_t tenon_port_open(const char* title) {
         return 0;
     }
     if (config[ANTIALIAS] < 0)
-        config[ANTIALIAS] = (limit || headless) ? 0 : 1;
+        config[ANTIALIAS] = (limit || headless) ? 0 : config[EFFECTS] == 2 ? 2 : 1;
     port_video_defaults();
     snprintf(caption, sizeof caption, "%s", title);
     if (!headless && !port_open_window(title)) {

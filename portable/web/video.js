@@ -21,11 +21,11 @@ export function video(canvas, gpu, query, limit, instance, english) {
             anisotropy:anisotropy.value});
         return [samples,aa.selectedIndex,filter.selectedIndex,+gain.value,+anisotropy.value];
     }
-    function init(width,game,options) {
+    function init(width,game,options,effects) {
         key = 'tenon:video:' + location.pathname + ':' + game;
         let saved = {};
         if (!limit) try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
-        const mode = aa.options[options[23]]?.value || (limit ? 'off' : 'fxaa');
+        const mode = aa.options[options[23]]?.value || (limit ? 'off' : effects===2 ? 'taa' : 'fxaa');
         const defaults = [mode,filter.options[options[24]].value,String(options[25]),'auto',String(options[26])];
         const values = fields.map((el,i) => query.get(el.name) ?? saved[el.name] ?? defaults[i]);
         const n = Number(values[3]);

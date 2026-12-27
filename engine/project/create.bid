@@ -41,7 +41,10 @@ private var sample(root,dir,template) => {
             "var main() => {\n"+
             "    const folder=import(\"tenon.engine.assets.library\").project();\n"+
             "    const game=import(\"game.meridian\").Meridian(folder);\n"+
-            "    return import(\"tenon.engine.app.player\").launch_filmic(game,\"Meridian\");\n}\n");
+            "    var image=import(\"tenon.engine.app.graphics\").Graphics();\n"+
+            "    image.filmic=true;\n"+
+            "    image.anisotropy=4;\n"+
+            "    return import(\"tenon.engine.app.player\").launch_configured(game,\"Meridian\",image);\n}\n");
     }
     if (showcase) return fs.mkdir(dir+"/assets") &&
         copy(root+"/samples/timelines/Watch.json",dir+"/assets/Watch.json","") &&

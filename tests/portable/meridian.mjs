@@ -8,6 +8,8 @@ export async function meridian({script,call,load,result,capture,expected,ticks,g
     const view = await result();
     assert.equal(view.renderer, gpu ? 'webgpu' : 'wasm-rt');
     assert.match(view.result,/0\/3 seals/);
+    assert.equal(view.anisotropy,'4');
+    assert.equal(view.aa,'off');
     assert.equal(await script('document.querySelector("canvas").dataset.effects'),'2');
     await script('document.getElementById("options").click()');
     assert.equal(await script('document.getElementById("display").elements.fx.value'),'2');
@@ -21,6 +23,10 @@ export async function meridian({script,call,load,result,capture,expected,ticks,g
         fs.writeFileSync(path.join(output, 'atrium.png'), Buffer.from(shot.data,'base64'));
         await capture('start');
     }
+    // A real-time high-effects game defaults to TAA. Fixed captures above
+    // still take the same exact samples independent of the presentation rate.
+    await load(720,540,'?width=192&rays=96&renderer=software&no-audio=1&save=0',null);
+    assert.equal(await script('document.querySelector("canvas").dataset.aa'),'taa');
     await load(1024,720,'?width=480&rays=240&demo=1&record=1&stride=120&ticks='+ticks);
     const finish = await result();
     assert.equal(+finish.ticks,ticks);
