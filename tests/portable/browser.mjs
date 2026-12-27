@@ -1,3 +1,4 @@
+import {checkDevices} from './qualify.mjs';
 import {browser} from './chrome.mjs';
 import {gestures} from './orbit.mjs';
 import {meridian} from './meridian.mjs';
@@ -192,6 +193,7 @@ await browser(gpu, async ({call,script,errors}) => {
             await exercise({load,call,script,result,game});
         }
         if (game === 'starter') await debug({load,script,call,capture,result});
+        if (!gpu && game==='starter') await checkDevices({call,script,load});
         if (game === "voyage") await radio({load,script,call,result,capture});
     }
 });

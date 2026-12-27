@@ -23,6 +23,22 @@
 5. 用真机采样首帧等待、连续游玩时的帧时间分布、内存峰值与功耗。根据具体游戏设定预算。以[阶段计时](performance.md)定位瓶颈，保留前后相同分辨率、输入和场景下的轨迹。
 6. 复核自己的游戏素材授权，把署名、依赖许可证和游戏一起分发。交付前记录每个文件的 SHA-256，将调试报告、录制输入和开发日志与玩家下载内容分开。
 
+## 设备验收记录
+
+用 `tenon qualify run` 启动硬件检查。默认运行本机完整客户端，加 `--client` 可同时检查指定轻量版游戏的录制、回放、截图、离线混音与 GPU 帧记录。每次指定新的输出路径，`--build` 可选用本次构建的版本号。各端需使用相同标识，正式验收时保留每份二进制和报告的校验值。
+
+```sh
+tenon qualify run --build demo-1 --client ./linux/bin/game-live -o Linux.json
+tenon qualify run --device 0 --require rtx --require dlss --build demo-1 -o Nvidia.json
+tenon qualify kit -o Tenon-Check.zip
+tenon qualify report Linux.json Nvidia.json Windows.json Android.json -o Matrix.html
+```
+
+- `--require` 可多次使用。任一检查失败会令命令返回 1。未覆盖必测项目时返回 77。未指定任何必测项时，可查看记录中的待验项目。借助 `--require windows --require windows-gpu` 可单独检查 Windows 桌面出包。发布检查只接受同一版本号的汇总，报告只读本地记录，依赖可信的测试流程。
+- NVIDIA 测试显式要求支持 KHR 光追的物理 GPU 和厂商 ID，通过 3 帧 CPU 基准对照后，再在启用 NGX 的构建上执行 DLSS 测试。NGX 适配器在评估和输出回读完成后才记录本帧成功。需完成一次重置和两次连续重建，并验证 1920 × 1080 PNG。没有兼容设备的结果保留为待验。
+- `kit` 打包了 Python 3.9+ 采集脚本、离线矩阵、[使用说明](../editor/qualification/README.md)。Windows 可以直接用 `py -3 qualify.py run --client .\windows\game.exe --build demo-1 -o Windows.json`。实际检查在本机临时目录中执行，输出记录包含设备信息和测试程序摘要。关闭游戏后再进行测试。Windows 经 Wine 运行时会单列。
+- 网页在 HTTPS 地址加 `?qualify=1&build=demo-1`。完成触控拖动、旋转、手柄输入与重连，试听时先降低音量，确认游戏声音及左右声道。只有实体设备操作员确认后才记录通过。浏览器自动化与软件适配器可提供复现资料。浏览器无法独立鉴别所有模拟环境，人工验收时请记录设备型号和浏览器版本。普通网页不显示验收入口。
+
 ## 本轮验证条件
 
 - 本地 Linux x86-64，分别构建开启 Vulkan 和可选原生预览的版本，以及关闭两者的 CPU 版本。CPU 版本仍有负责求交的 Embree 原生库，Bid 编译器和运行时保持原样。

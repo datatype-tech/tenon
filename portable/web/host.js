@@ -41,6 +41,7 @@ export function wasi(memory, log) {
 export function audio(memory) {
     let context, master, muted = false, time = 0, frames = 0;
     const pcm = new Float32Array(4096);
+    let probe=false, heard=false;
     const button = document.querySelector('#audio');
     function set() {
         if (master) master.gain.value = muted ? 0 : 1;
@@ -78,12 +79,18 @@ export function audio(memory) {
         source.buffer = out;
         source.connect(master);
         time = Math.max(time, context.currentTime + .006);
+        if (probe && !heard && !muted && pcm.subarray(0,frames*2).some(sample=>Math.abs(sample)>.001))
+            source.onended=()=>{ if (context.state==='running' && !muted) heard=true; };
         source.start(time);
         time += out.duration;
         frames = 0;
     }
     return {
         enable, drain,
+        observe() {
+            probe=true;
+            return {context:()=>context, active:()=>heard && !muted && context?.state==='running'};
+        },
         queued() {
             if (!context || context.state !== 'running' || document.hidden) return 48000;
             return Math.max(0, Math.round((time - context.currentTime) * 48000)) + frames;

@@ -12,7 +12,7 @@ import {clock} from './clock.js';
 import {controls} from './controls.js';
 import {library} from './replays.js';
 import {wasi, audio, storage} from './host.js';
-
+import {qualify} from './qualify.js';
 const canvas = document.querySelector('#tenon-game');
 const panel = document.querySelector('#status');
 const status = panel.querySelector('span');
@@ -27,7 +27,6 @@ function number(key, min, max, fallback) {
 const speed = Number.parseFloat(query.get('wind'));
 const wind = speed>=0 && speed<=85 && speed===Number(query.get('wind')) ? Math.round(speed*1000000) : -1;
 const detail = Number(query.get('detail-px'));
-
 const limit = number('ticks', 1, 1296000, 0);
 const stride = limit ? number('stride', 1, 120, 1) : 0;
 const weather = ['off', 'clear', 'sunset', 'cloudy', 'rain', 'storm', 'snow', 'fog'];
@@ -40,6 +39,7 @@ const blocks = meshStream(memory);
 const monitor = inspect(canvas, () => engine, english, enabled('debug'), blocks.stats);
 const studio = photography(canvas, () => engine, english);
 const mixer = audio(memory);
+if (query.get('qualify')==='1') qualify(canvas,mixer,query);
 const files = storage(memory, () => document.querySelector('#tenon-title').textContent, saved => menu.notice(saved));
 const menu = library(files, english, canvas);
 const {sample, attach, keep, remap} = controls(canvas, mixer.enable);

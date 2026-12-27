@@ -97,6 +97,7 @@ Linux 完整版可将最终画面和游戏混音直接送入 FFmpeg。用 `--rep
 
 ## 选择路径
 
+- [设备验收](guides/production.md#设备验收记录)可用 `tenon qualify` 采集原生客户端和显卡检查结果，导入浏览器记录，导出离线矩阵。
 - [制作能力与发版检查](guides/production.md)列出当前引擎能力、尚待补齐的功能和真机验收步骤。
 - [离线烘焙间接光](guides/irradiance.md)介绍如何用 `tenon bake` 预计算静态场景的漫反射，给网页、桌面和实时预览共用。
 - [网页模板和字体](guides/web-template.md)说明如何自定义播放器外框和导入 HUD 字体。

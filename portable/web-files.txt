@@ -22,3 +22,6 @@ probe.js
 shell.js
 photo.js
 photo.css
+qualify.js
+device-checks.js
+qualify.css
