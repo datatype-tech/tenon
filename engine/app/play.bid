@@ -46,7 +46,7 @@ var Settings() => {
         }
         if (key=="--quality") {
             quality=text;
-            return text=="auto" || text=="live" || text=="trace";
+            return text=="auto" || text=="live" || text=="trace" || text=="photo";
         }
         if (key=="--save-dir" && text!="") { save_dir=text; return true; }
         if (key=="--record") { record=text; return text.ends_with(".tnr"); }

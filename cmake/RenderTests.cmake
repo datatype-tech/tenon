@@ -1,3 +1,5 @@
+tenon_cli_test(photo photo filmic photo_vk photo_compute)
+set_tests_properties(cli.photo_vk cli.photo_compute PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
 tenon_cli_test(dome dome dome_vk dome_compute)
 set_tests_properties(cli.dome_vk cli.dome_compute PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
 

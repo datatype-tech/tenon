@@ -187,7 +187,7 @@ int32_t tenon_rt_save(int64_t id, const char* path, int32_t channel, double expo
                       int32_t tone) {
     Frame* f = rt_frame(id);
     if (!f || !f->completed || !path || !path[0] || channel < 0 || channel > 7 ||
-        !(exposure >= -30 && exposure <= 30) || tone < 0 || tone > 2)
+        !(exposure >= -30 && exposure <= 30) || tone < 0 || tone > 3)
         return 0;
     return image_write(f, path, channel, exposure, tone);
 }

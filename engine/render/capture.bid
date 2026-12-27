@@ -19,6 +19,8 @@ var Capture() => {
     var bounces=3;
     var seed=42;
     var denoise=true;
+    var atrous=false;
+    var photo=false;
     var live=false;
     var probes=false;
     var radiance=false;
@@ -39,6 +41,7 @@ var Capture() => {
         if (text=="linear") tone=0;
         else if (text=="aces") tone=1;
         else if (text=="reinhard") tone=2;
+        else if (text=="filmic") tone=3;
         else return false;
         return true;
     }
@@ -77,8 +80,10 @@ var Capture() => {
         if (!import("engine.effects.submit").upload(frame,scene)) return false;
         sky.orient(scene.lights.resolved);
         const retain=stage.ngx ? 0.0 : (stage.temporal ? 1.0 : history);
-        const mode=rt.begin(frame,w,h,spp,aa,probes ? 0 : bounces,seed,denoise ? 1 : 0,retain);
+        const spatial=denoise && !atrous;
+        const mode=rt.begin(frame,w,h,spp,aa,probes ? 0 : bounces,seed,spatial ? 1 : 0,retain);
         if (mode==0 || !stage.prepare(frame)) return false;
+        if (photo) rays.photo(frame);
         if (probes) rays.dome_probes(frame);
         var ok=false;
         var config=this;
@@ -92,11 +97,12 @@ var Capture() => {
         profile.mark(2);
         if (mode==1) {
             ok=import("engine.render.cpu.film").trace(frame,processor,config);
-            if (ok && denoise) ok=filter.spatial(frame,w,h,spp*aa*aa);
+            if (ok && spatial) ok=filter.spatial(frame,w,h,spp*aa*aa);
         } else {
             ok=mode==2 || import("engine.render.compute.tree").build(frame,boxes,order);
-            if (ok) ok=rt.dispatch(frame,denoise ? 1 : 0)==1;
+            if (ok) ok=rt.dispatch(frame,spatial ? 1 : 0)==1;
         }
+        if (ok && denoise && atrous) ok=rays.atrous(frame)==1;
         profile.mark(3);
         if (ok && probes) {
             const shift=stage.ngx ? stage.jitter : [0.0,0.0];

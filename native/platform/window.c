@@ -155,7 +155,7 @@ int32_t tenon_platform_present(int64_t id, int32_t channel, double exposure, int
     if (!window || !source || !f || !f->completed ||
         image_width(f, channel) != (uint32_t)source->w ||
         image_height(f, channel) != (uint32_t)source->h || channel < 0 || channel > 7 ||
-        !(exposure >= -30 && exposure <= 30) || tone < 0 || tone > 2)
+        !(exposure >= -30 && exposure <= 30) || tone < 0 || tone > 3)
         return 0;
     if (!screen_ready(f, channel, exposure, tone))
         return 0;

@@ -8,7 +8,7 @@ var help() => {
     print("         --settings opens the options panel (F2). Arrows adjust values and Escape returns.\n");
     print("         --intro plays the prologue. Enter skips, P pauses or resumes.\n");
     print("  play   --lang zh|en --no-hud --mute --no-audio --layout headphones|stereo|5.1|7.1\n");
-    print("  --quality auto|trace|live           Low-latency preview for rendering and play\n");
+    print("  --quality auto|trace|live|photo     Photo uses HDR filmic response, 16 spp and four bounces\n");
     print("         --save-dir DIR               Store local game saves and personal bests\n");
     print("         --record FILE.tnr | --replay FILE.tnr    --audio-out FILE.wav (headless)\n");
     print("         --resume FILE.tnr [--resume-tick N]  Take control after N ticks or the whole recording\n");
@@ -45,7 +45,7 @@ var help() => {
     print("  --plan                              Estimate film memory without starting a device\n");
     print("  --sampling stable|progressive       Fixed or changing noise across frames\n");
     print("  --spp N  --ssaa N  --bounces N      4 samples, 1 x 1 grid, 3 bounces\n");
-    print("  --seed N  --denoise | --no-denoise  Default seed 42, denoising on\n");
+    print("  --seed N  --denoise | --no-denoise  --denoiser spatial|atrous|off\n");
     print("  --frames N  --history W  --orbit D  Frame count, history weight, degrees per frame\n");
     print("  --spin BLOCK D                      Rotate a subtree around local Y, degrees/frame\n");
     print("  --from-frame INDEX                  Start a headless sequence at this frame, end before --frames\n");
@@ -53,5 +53,5 @@ var help() => {
     print("  --fov D  --ortho HEIGHT             Vertical field of view or orthographic span\n");
     print("  --aperture R  --focus Z             Lens radius and focus plane distance\n");
     print("  --contrast 0.25..2  --saturation 0..3  --temperature -1..1  --vignette 0..1  --bloom 0..2  --fog 0..1 (render)\n");
-    print("  --exposure EV  --tone aces|reinhard|linear   PNG display transform\n");
+    print("  --exposure EV  --tone aces|filmic|reinhard|linear   PNG display transform\n");
 }

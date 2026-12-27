@@ -15,6 +15,14 @@ var hash(x) => {
     return n;
 }
 var uniform(seed) => double(hash(seed)/256)/16777216.0;
+// Fixed-point rotation keeps the stratified camera samples identical to
+// the shader, including the last stratum on a long exposure.
+var rotated(seed,i,increment) => double((hash(seed)/256+i*increment)%16777216)/16777216.0;
+var aperture(seed,i,count) => {
+    const r=math.sqrt((i+uniform(seed))/count);
+    const theta=2.0*math.pi*rotated(seed+stride,i,10368890);
+    return [r*math.cos(theta),r*math.sin(theta)];
+}
 var disk(seed) => {
     const r=math.sqrt(uniform(seed));
     const a=math.pi*2.0*uniform(seed+stride);

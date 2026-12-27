@@ -11,7 +11,16 @@ vec4 motion(Contact h, vec2 pixel) {
     return vec4(previous-pixel,h.id,z);
 }
 
-void cameraRay(vec2 pixel, bool jitter, out vec3 origin, out vec3 dir) {
+float rotated(uint seed,uint i,uint stride) {
+    return float(((hashBits(seed)>>8u)+i*stride)&16777215u)/16777216.0;
+}
+vec2 aperturePoint(uint seed,uint i) {
+    if ((s.options&16u)==0u) return disk();
+    float r=sqrt((float(i)+rotated(seed,i,0u))/float(s.samples*s.aa*s.aa));
+    float phi=2.0*PI*rotated(seed+stepKey,i,10368890u);
+    return r*vec2(cos(phi),sin(phi));
+}
+void cameraRay(vec2 pixel, bool jitter, uint rotation, uint index, out vec3 origin, out vec3 dir) {
     Camera c = s.camera;
     if (jitter) pixel += s.jitter.xy;
     vec2 uv = pixel/vec2(s.width,s.height)*2.0-1.0;
@@ -21,7 +30,7 @@ void cameraRay(vec2 pixel, bool jitter, out vec3 origin, out vec3 dir) {
     if (c.origin.w>0.0) origin += offset;
     else dir = normalize(dir+offset);
     if (c.lens.x>0.0 && jitter) {
-        vec2 aperture = disk()*c.lens.x;
+        vec2 aperture = aperturePoint(rotation+2u*stepKey,index)*c.lens.x;
         vec3 focus = origin + dir*(c.lens.y/dot(dir,c.forward.xyz));
         origin += normalize(c.right.xyz)*aperture.x+normalize(c.up.xyz)*aperture.y;
         dir = normalize(focus-origin);

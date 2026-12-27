@@ -4,6 +4,8 @@ var Overrides() => {
     var samples=false;
     var filter=false;
     var depth=false;
+    var tone=false;
+    var kernel=false;
     var backend=3;
     var vendor="any";
     var upscaler="off";
@@ -30,6 +32,18 @@ var Overrides() => {
     var resolve(o) => {
         var c=o.capture;
         const preview=o.game.quality=="live";
+        if (o.game.quality=="photo") {
+            c.photo=true;
+            if (!o.manual && !o.preset) {
+                c.width=o.play ? 640 : 960;
+                c.height=o.play ? 360 : 540;
+            }
+            if (!tone) c.tone=3;
+            if (!samples) c.spp=16;
+            if (!depth) c.bounces=4;
+            if (!filter) c.denoise=true;
+            if (!kernel) c.atrous=true;
+        }
         if (!o.play && preview) {
             if (!samples) c.spp=1;
             if (!filter) c.denoise=false;

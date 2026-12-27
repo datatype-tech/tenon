@@ -14,6 +14,10 @@ private var encode(v,tone) => {
 private var rgb(id,i,pass,gain,tone) => {
     if (pass==0 || pass==4) {
         const k=pass==4 ? 8 : 0;
+        if (tone==3) {
+            const rgb=import("engine.render.filmic").map(gain*r.read(id,i,0,2),gain*r.read(id,i,1,2),gain*r.read(id,i,2,2));
+            return encode(rgb[0],0)*65536+encode(rgb[1],0)*256+encode(rgb[2],0);
+        }
         const a=encode(gain*r.read(id,i,k,pass==0 ? 2 : 0),tone);
         const b=encode(gain*r.read(id,i,k+1,pass==0 ? 2 : 0),tone);
         const c=encode(gain*r.read(id,i,k+2,pass==0 ? 2 : 0),tone);

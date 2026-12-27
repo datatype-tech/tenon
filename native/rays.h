@@ -40,6 +40,8 @@ int32_t tenon_rays_pixel(int64_t id, int32_t index, double r, double g, double b
                          double previous);
 double tenon_rays_read(int64_t id, int32_t index, int32_t component, int32_t source);
 int32_t tenon_rays_rgb(int64_t id, int32_t index, int32_t buffer, double r, double g, double b);
+void tenon_rays_photo(int64_t id);
+int32_t tenon_rays_atrous(int64_t id);
 int32_t tenon_rays_lens(int64_t id, double power, double inverse);
 int32_t tenon_rays_resolve(int64_t id);
 /* Optional, separate linear RGB output. Row-major writes must cover every pixel. */

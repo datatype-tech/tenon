@@ -12,7 +12,7 @@ int32_t tenon_screen_begin(int64_t id, int32_t width, int32_t height, int32_t pa
     Frame* f = rt_frame(id);
     if (!f || !f->completed || image_width(f, pass) != (unsigned)width ||
         image_height(f, pass) != (unsigned)height || pass < 0 || pass > 7 ||
-        !(exposure >= -30 && exposure <= 30) || tone < 0 || tone > 2)
+        !(exposure >= -30 && exposure <= 30) || tone < 0 || tone > 3)
         return 0;
     if (screen_ready(f, pass, exposure, tone))
         return 2;

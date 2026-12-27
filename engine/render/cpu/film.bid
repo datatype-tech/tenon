@@ -6,7 +6,7 @@ private var surfaces=import("engine.render.cpu.surface");
 private var integrator=import("engine.render.cpu.integrator");
 private const zero=[0.0,0.0,0.0];
 
-var ray(ctx,x,y,seed,lens) => {
+private var camera(ctx,x,y,seed,lens,rotation,i) => {
     const c=ctx.camera;
     const delta=m.sub(m.mul(c.right,x/ctx.width*2.0-1.0),m.mul(c.up,y/ctx.height*2.0-1.0));
     var origin=c.eye;
@@ -14,7 +14,7 @@ var ray(ctx,x,y,seed,lens) => {
     if (c.ortho) origin=m.add(origin,delta);
     else d=m.unit(m.add(d,delta));
     if (lens && c.aperture>0.0) {
-        const xy=s.disk(seed);
+        const xy=ctx.photo ? s.aperture(rotation+2*s.stride,i,ctx.samples) : s.disk(seed);
         const focus=m.add(origin,m.mul(d,c.focus/m.dot(d,c.forward)));
         const shift=m.add(m.mul(m.unit(c.right),xy[0]*c.aperture),m.mul(m.unit(c.up),xy[1]*c.aperture));
         origin=m.add(origin,shift);
@@ -22,6 +22,8 @@ var ray(ctx,x,y,seed,lens) => {
     }
     return [origin[0],origin[1],origin[2],d[0],d[1],d[2]];
 }
+
+var ray(ctx,x,y,seed,lens) => camera(ctx,x,y,seed,lens,0,0);
 
 private var motion(ctx,point,x,y) => {
     if (ctx.history==0) return zero;
@@ -69,11 +71,16 @@ var trace(frame,ctx,options) => {
     for (y in 0..ctx.height) {
         for (x in 0..ctx.width) {
             var sum=zero;
+            const rotation=ctx.photo ? s.hash(x+y*ctx.width+s.hash(ctx.seed+5131*s.stride)) : 0;
             for (i in 0..ctx.samples) {
                 const seq=s.hash(x+y*ctx.width+s.hash(ctx.seed+i*s.stride));
-                const u=ctx.samples==1 ? 0.5 : (i%aa+s.uniform(seq))/aa;
-                const v=ctx.samples==1 ? 0.5 : (i/aa%aa+s.uniform(seq+s.stride))/aa;
-                const r=ray(ctx,x+u+ctx.jitter[0],y+v+ctx.jitter[1],seq+2*s.stride,true);
+                const cell=rotation+(i%(aa*aa))*4*s.stride;
+                const group=i/(aa*aa);
+                const jx=ctx.photo ? s.rotated(cell,group,12664746) : s.uniform(seq);
+                const jy=ctx.photo ? s.rotated(cell+s.stride,group,9560334) : s.uniform(seq+s.stride);
+                const u=ctx.samples==1 ? 0.5 : (i%aa+jx)/aa;
+                const v=ctx.samples==1 ? 0.5 : (i/aa%aa+jy)/aa;
+                const r=camera(ctx,x+u+ctx.jitter[0],y+v+ctx.jitter[1],seq+2*s.stride,true,rotation,i);
                 const color=integrator.path(ctx,[r[0],r[1],r[2]],[r[3],r[4],r[5]],seq);
                 sum=m.add(sum,color);
             }

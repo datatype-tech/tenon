@@ -30,7 +30,7 @@ var plan(c,frames,backend) => {
         ((!c.stage.ngx && w==c.width && h==c.height) ? 0 : c.width*c.height*16);
     const samples=c.spp*c.aa*c.aa;
     const history=(temporal || (c.history>0.0 && !c.stage.ngx)) && frames>1 ? 64 : 0;
-    const filter=(backend==0 || backend==3) && c.denoise ? 16 : 0;
+    const filter=(backend==0 || backend==3 || c.atrous) && c.denoise ? 16 : 0;
     const mib=double(pixels*(64+history+filter)+target)/1048576.0;
     print("Tenon | plan | {num}x{num} | {num} samples/pixel | {num} frame(s)\n",
         c.width,c.height,samples*c.supersample*c.supersample,frames);

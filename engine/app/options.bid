@@ -87,7 +87,13 @@ var Options() => {
             aov_format=text;
             return text=="png" || text=="pfm";
         }
-        if (key=="--tone") return capture.display_tone(text);
+        if (key=="--tone") { flags.tone=true; return capture.display_tone(text); }
+        if (key=="--denoiser") {
+            if (text!="atrous" && text!="spatial" && text!="off") return false;
+            flags.filter=true; flags.kernel=true;
+            capture.atrous=text=="atrous"; capture.denoise=text!="off";
+            return true;
+        }
         if (flags.device_option(key,text)) {
             backend=flags.backend;
             vendor=flags.vendor;

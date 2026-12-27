@@ -1,0 +1,43 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var s=import("engine.render.cpu.sampling");
+private var api=import("native.rays");
+private var bsdf=import("engine.render.cpu.bsdf");
+private var dome=import("engine.render.cpu.dome");
+private const black=[0.0,0.0,0.0,0.0,0.0,0.0];
+
+// A direction drawn from either lobe can carry both contributions. Use
+// the mixture density, including the environment proposal. This avoids
+// dividing rare rough reflections by a tiny Fresnel probability.
+var scatter(ctx,d,n,ng,h,f0,rough,seed,pick,chance) => {
+    var l=[0.0,0.0,0.0];
+    var diffuse_pdf=0.0;
+    if (pick<chance) {
+        const r=bsdf.specular(d,n,rough,f0,seed+s.stride);
+        l=[r[0],r[1],r[2]];
+        diffuse_pdf=math.max(0.0,m.dot(l,n))/math.pi;
+        if (ctx.dome) diffuse_pdf=0.5*(diffuse_pdf+api.dome_pdf(ctx.frame,l[0],l[1],l[2],-1.0,-1.0));
+    } else if (ctx.dome) {
+        const r=dome.diffuse(ctx.frame,n,seed+2*s.stride);
+        if (r[3]<=0.0) return black;
+        l=[r[0],r[1],r[2]];
+        diffuse_pdf=m.dot(l,n)/(math.pi*r[3]);
+    } else {
+        l=s.cosine(n,seed+2*s.stride);
+        diffuse_pdf=m.dot(l,n)/math.pi;
+    }
+    const nl=m.dot(l,n);
+    if (nl<=0.0 || m.dot(l,ng)<=0.0) return black;
+    const v=m.mul(d,-1.0);
+    const half=m.unit(m.add(l,v));
+    const nh=s.clamp(m.dot(n,half),0.0,1.0);
+    const nv=math.max(m.dot(n,v),0.0001);
+    const a2=rough*rough*rough*rough;
+    const b=nh*nh*(a2-1.0)+1.0;
+    const dist=a2/(math.pi*b*b);
+    const gv=math.sqrt(nv*nv*(1.0-a2)+a2);
+    const spec_pdf=dist/(2.0*(nv+gv));
+    const density=(1.0-chance)*diffuse_pdf+chance*spec_pdf;
+    const weight=m.mul(bsdf.evaluate(n,v,l,h,f0,0.0,rough),1.0/math.max(1e-12,density));
+    return [l[0],l[1],l[2],weight[0],weight[1],weight[2]];
+}

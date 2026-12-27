@@ -1,0 +1,23 @@
+private var math=import("std.math");
+
+// Fit a shoulder to luminance, then compress only the chroma that would
+// overflow the display gamut. Keep the neutral axis and skin tones stable.
+var map(red,green,blue) => {
+    const r=math.max(red,0.0);
+    const g=math.max(green,0.0);
+    const b=math.max(blue,0.0);
+    const y=0.2126*r+0.7152*g+0.0722*b;
+    const gain=(1.92*y+0.10)/(y*(1.92*y+1.10)+0.175);
+    const value=y*gain;
+    const headroom=1.0-value;
+    const delta=math.max(r,math.max(g,b))*gain-value;
+    var sat=1.0;
+    if (delta>0.55*headroom) {
+        const excess=delta-0.55*headroom;
+        const span=0.45*headroom;
+        sat=(0.55*headroom+span*excess/(span+excess))/delta;
+    }
+    const s=gain*sat;
+    const gray=value*(1.0-sat);
+    return [gray+r*s,gray+g*s,gray+b*s];
+}

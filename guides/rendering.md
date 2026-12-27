@@ -72,16 +72,33 @@
 | --- | --- | --- |
 | `--spp`、`--ssaa` | 4、1 | 每像素共 spp × ssaa² 个样本，总数最多 4096。ssaa 为每边 1 到 4 格 |
 | `--bounces` | 3 | 反弹上限 0 到 12，0 仍计算直接光和自发光 |
-| `--quality` | auto | trace 使用完整渲染路径，live 请求低采样预览，显式指定采样、反弹或滤波时以指定值为准 |
+| `--quality` | auto | trace 使用完整渲染路径，live 请求低采样预览，photo 适合高质量截图和离线成片 |
 | `--gi` | path | probes 为表面探针，radiance 为世界空间两级光照缓存。两种探针模式都要求反弹次数为零或省略 `--bounces` |
 | `--sampling`、`--seed` | stable、42 | stable 固定每个像素的随机序列，减少背景闪烁。progressive 每帧变换种子，适合累积采样 |
 | `--denoise` / `--no-denoise` | 开 | 用深度、法线、反照率和 ID 引导的空间滤波 |
+| `--denoiser` | spatial | 可选 atrous 多尺度滤波、spatial 单轮滤波或 off。photo 默认 atrous |
 | `--history` | 0 | 历史颜色权重 0 到 1。时域超分采用专用历史权重，见[超分接口](upscaling.md) |
 | `--fov` / `--ortho` | 场景相机 | 透视垂直视场角或正交垂直跨度，两者互斥 |
 | `--aperture`、`--focus` | 场景相机 | 光圈半径和沿视线的焦平面距离。半径 0 关闭景深 |
-| `--exposure`、`--tone` | 0、aces | 曝光补偿 -30 到 30 EV 和 aces、reinhard、linear 显示变换 |
+| `--exposure`、`--tone` | 0、aces | 曝光补偿 -30 到 30 EV 和 aces、filmic、reinhard、linear 显示变换 |
 
 静止背景像有颗粒在跳动时，优先用 `stable`。远处纹理闪烁时检查 UV、mip 层级和采样数。用无损 PNG 判断渲染效果，再检查视频编码。高压缩视频仍可能带来块状噪声。景深造成的虚化可用 `--aperture 0` 对比。
+
+### 写实摄影
+
+```sh
+./build/bin/tenon render --scene gallery --quality photo -o build/print.png
+./build/bin/tenon render --scene gallery --quality photo --resolution 1080p \
+  --spp 64 --backend cpu --aov-dir build/plates -o build/print.pfm
+```
+
+`--quality photo` 在完整播放器和渲染器中启用 16 次采样、4 次反弹、`atrous` 降噪和 `filmic` 色调映射。渲染分辨率默认 960 × 540，游戏默认 640 × 360。显式指定采样数、反弹次数、滤波、尺寸和显示变换时，参数顺序不影响结果。高采样会延长每帧耗时。交互调试可用 `--quality live`，再用同一份回放渲染高质量视频。
+
+像素内采用带随机旋转的低差异序列，光圈按面积分层取样。对有粗糙度的不透光表面，漫反射、可见 GGX 微表面和 HDR 天空方向按混合概率估计同一束光的贡献。镜面与透射保留专门的路径。
+
+`atrous` 在 CPU 上处理整幅线性画面，包括 Vulkan 回读的分块图像。先限制同一表面的孤立亮点，再按深度、法线、亮度和对象 ID，在 1、2、4 像素间隔上逐轮滤波，最后恢复反照率纹理。极细高光、透明边缘和焦外轮廓可能变软。评估材质时可加 `--no-denoise` 对照。深度、ID 等七个辅助通道保持中心射线的原值。
+
+`--tone filmic` 按亮度压缩高光，在接近显示上限时逐渐降低色度。曝光和色调映射影响屏幕、PNG 和视频。PFM 保留滤波后的线性颜色。如需线性原始采样值，请同时关闭降噪、后期和历史混合。
 
 ## 间接光探针
 

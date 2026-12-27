@@ -53,7 +53,7 @@ Contact contact(vec3 origin, vec3 direction) {
     h.material = int(a.position.w);
     h.id = a.normal.w;
     h.footprint = vec2(0.0);
-    if (s.options!=0u) surfaceDetail(h,a,b,c,direction);
+    if ((s.options&7u)!=0u) surfaceDetail(h,a,b,c,direction);
     return h;
 }
 

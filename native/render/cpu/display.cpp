@@ -1,5 +1,6 @@
 #include "../../screen.h"
 #include "parallel.hpp"
+#include "filmic.hpp"
 #include <algorithm>
 #include <cmath>
 extern "C" {
@@ -36,9 +37,12 @@ extern "C" int32_t tenon_screen_color(int64_t id) {
             Vec4 p = albedo              ? f->pixels[i].albedo_distance
                      : f->resolved_width ? f->resolved[i]
                                          : f->pixels[i].color_depth;
-            *out++ = encode(p.x * gain, tone);
-            *out++ = encode(p.y * gain, tone);
-            *out++ = encode(p.z * gain, tone);
+            double r = p.x * gain, g = p.y * gain, b = p.z * gain;
+            if (tone == 3)
+                tenon::filmic(r, g, b);
+            *out++ = encode(r, tone);
+            *out++ = encode(g, tone);
+            *out++ = encode(b, tone);
         }
     });
     if (ok)
