@@ -115,4 +115,4 @@ Linux 完整版可将最终画面和游戏混音直接送入 FFmpeg。用 `--rep
 - [水体与天气](guides/water-weather.md)介绍海洋、浮力、河流、瀑布、爆浆、昼夜、体积光、风雨雪及航海游戏《逐潮》。
 - [《烬渡》](guides/game.md)列出操作、回放和视频导出方法。
 
-旧版本保存在[归档分支](https://github.com/datatype-tech/tenon/tree/archive/main-2026-12-26)。当前分支独立实现，未链接旧引擎源码。旧 ABI、完整项目格式和 TenonScript 运行时尚未兼容。设计资料见 [Tenon 官网](https://tenonengine.com/)。
+旧版本保存在[归档分支](https://github.com/datatype-tech/tenon/tree/archive/main-2026-12-26)。当前引擎独立实现。需要加载旧版生命周期库的程序可单独构建 [ABI v1 兼容层](guides/compatibility.md)。完整旧工程和 TenonScript 运行时仍需归档版本。设计资料见 [Tenon 官网](https://tenonengine.com/)。

@@ -1,5 +1,19 @@
 cmake_minimum_required(VERSION 3.28)
-project(Tenon LANGUAGES C CXX)
+project(Tenon LANGUAGES C)
+
+option(TENON_BUILD_DEPENDENCIES "Build the Bid engine with its pinned native dependencies" ON)
+option(TENON_LEGACY_ABI "Also build the standalone Tenon runtime ABI v1" OFF)
+if(DEFINED TENON_BUILD_TESTS)
+    set(BUILD_TESTING "${TENON_BUILD_TESTS}")
+endif()
+include(CTest)
+if(TENON_LEGACY_ABI OR NOT TENON_BUILD_DEPENDENCIES)
+    include(cmake/Compatibility.cmake)
+    if(NOT TENON_BUILD_DEPENDENCIES)
+        return()
+    endif()
+endif()
+enable_language(CXX)
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64)$")
     message(FATAL_ERROR "The selected Steam Audio SDK library requires Linux x86-64.")
@@ -147,7 +161,6 @@ add_custom_command(OUTPUT "${game_launcher}"
 add_custom_target(tenon ALL DEPENDS "${app}" "${game_launcher}")
 
 include(cmake/Install.cmake)
-include(CTest)
 if(BUILD_TESTING)
     include(cmake/Tests.cmake)
 endif()

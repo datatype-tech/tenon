@@ -21,7 +21,7 @@ install(DIRECTORY portable DESTINATION share/tenon PATTERN "__pycache__" EXCLUDE
 install(FILES native/audio/wave.c DESTINATION share/tenon/native/audio)
 install(DIRECTORY native/assets DESTINATION share/tenon/native)
 install(DIRECTORY native/ DESTINATION share/tenon/native FILES_MATCHING
-    PATTERN "*.h" PATTERN "assets" EXCLUDE)
+    PATTERN "*.h" PATTERN "assets" EXCLUDE PATTERN "compat" EXCLUDE)
 install(FILES "${stb_src}/stb_image.h" "${stb_src}/stb_image_write.h"
     "${stb_src}/stb_truetype.h" "${stb_src}/stb_vorbis.c" "${cgltf_src}/cgltf.h" DESTINATION share/tenon/portable/include)
 
