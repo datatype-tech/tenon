@@ -18,6 +18,7 @@ export async function browser(gpu,test) {
         '--remote-debugging-port=0', '--user-data-dir=' + profile, '--disable-dev-shm-usage',
         ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), 'about:blank'
     ], {stdio: 'ignore', env});
+    const closed = new Promise(resolve => child.once('close', resolve));
     let socket;
     try {
         const port = path.join(profile, 'DevToolsActivePort');
@@ -51,9 +52,16 @@ export async function browser(gpu,test) {
         await test({call,script,errors});
         assert.deepEqual(errors, []);
     } finally {
+        // Let Chrome flush its profile and stop its utility processes before
+        // removing Default/. Killing only the parent can race their final writes.
+        if (socket?.readyState === WebSocket.OPEN) {
+            socket.onmessage = null;
+            socket.send(JSON.stringify({id:1, method:'Browser.close'}));
+        } else child.kill('SIGTERM');
+        const timer = setTimeout(() => child.kill('SIGKILL'), 5000);
+        await closed;
+        clearTimeout(timer);
         socket?.close();
-        child.kill('SIGTERM');
-        if (child.exitCode === null && child.signalCode === null) await new Promise(r => child.once('exit',r));
-        fs.rmSync(profile, {force:true, recursive:true, maxRetries:3});
+        await fs.promises.rm(profile, {force:true, recursive:true, maxRetries:10, retryDelay:150});
     }
 }
