@@ -23,7 +23,8 @@ var Capture() => {
     var weather=import("engine.weather.sky").Sky();
 
     private var environment(scene) => {
-        const view=scene.camera;
+        var view=scene.camera;
+        if (!view.follow(scene.world)) return false;
         const p=view.eye;
         const q=view.target;
         const up=view.up;

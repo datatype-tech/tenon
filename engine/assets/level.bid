@@ -14,9 +14,25 @@ var LevelScene() => {
     private var has_sky=false;
     private var visible=0;
     private var folder="";
+    private var materials=import("engine.core.name_index").Index();
     private var models=import("engine.assets.instances").Instances();
 
     private var geometry(f,id,kind) => {
+        if (kind!="material" && !mesh.supported(kind)) return "unknown mesh "+kind;
+        if (f.has("material")) {
+            const name=f.text("material","");
+            if (f.error!="") return f.error;
+            const index=materials.get(name);
+            if (index<0) return "unknown material "+name+" (declare it before use)";
+            if (kind=="material") return "material definitions cannot inherit";
+            for (key in ["color","metallic","roughness","transmission","ior","emission","pattern",
+                         "scale","tint","amount","albedo_map","metal_rough_map","emissive_map",
+                         "normal_map","occlusion_map","opacity_map","opacity","alpha","cutoff"])
+                if (f.has(key)) return key+" would override shared material "+name;
+            if (!scene.world.set_geometry(id,kind,index)) return "invalid geometry";
+            visible++;
+            return "";
+        }
         const rgb=f.vec("color",[0.6,0.6,0.6]);
         const metal=f.number("metallic",0.0);
         const rough=f.number("roughness",0.5);
@@ -28,7 +44,6 @@ var LevelScene() => {
         const tint=f.vec("tint",rgb);
         const amount=f.number("amount",1.0);
         if (f.error!="") return f.error;
-        if (!mesh.supported(kind)) return "unknown mesh "+kind;
         var code=0;
         if (pattern=="tile") code=1;
         else if (pattern=="wood") code=2;
@@ -55,6 +70,10 @@ var LevelScene() => {
             const cutoff=f.number("cutoff",0.5);
             if (f.error!="") return f.error;
             if (!scene.alpha(mat,mode,opacity,cutoff)) return "invalid alpha mode, opacity or cutoff";
+        }
+        if (kind=="material") {
+            materials.put(scene.world.name(id),mat);
+            return "";
         }
         if (!scene.world.set_geometry(id,kind,mat)) return "invalid geometry";
         visible++;
@@ -95,6 +114,7 @@ var LevelScene() => {
         if (f.error!="") return f.error;
         if (size[0]==0.0 || size[1]==0.0 || size[2]==0.0) return "zero scale";
         if (!scene.world.set_local(id,m.transform(pos,rot,size))) return "invalid transform";
+        if (kind=="material") return this.geometry(f,id,kind);
         if (kind=="model" || shape=="model") {
             const src=f.text("src","");
             if (f.error!="") return f.error;
@@ -129,6 +149,13 @@ var LevelScene() => {
             scene.camera.aperture=f.number("aperture",0.0);
             scene.camera.near_clip=f.number("near",scene.camera.near_clip);
             scene.camera.far_clip=f.number("far",scene.camera.far_clip);
+            for (key in ["exposure","contrast","saturation","temperature","vignette","bloom","hour","fog"]) {
+                if (!f.has(key)) continue;
+                const value=f.number(key,0.0);
+                if (f.error!="") return f.error;
+                const channel=import("engine.render.grade").channel(key);
+                if (!scene.camera.grade.set(channel,value)) return "invalid camera "+key;
+            }
         } else if (kind=="light" || kind=="point" || kind=="sun" || kind=="spot" || kind=="rect") {
             return this.light(f,kind,id);
         } else if (shape!="") return this.geometry(f,id,shape);

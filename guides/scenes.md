@@ -67,6 +67,21 @@ level Desk {
 
 每个关卡至多一个相机和一片天空，需有可见几何体。几何体、相机、灯光继承父实体的位姿。显式指定的相机 `target` 和 `up` 使用世界空间。使用 Bid 手动控制已绑定的相机时，可设置 `scene.camera.entity=-1` 解除绑定。
 
+### 复用材质和相机调色
+
+```text
+level Clock {
+    entity Brass { type=material; color=0.68,0.38,0.12; metallic=0.93; roughness=0.25; }
+    entity Rim { type=ring; size=2,0.08,2; material=Brass; }
+    entity Pin { type=cylinder; size=0.06,0.21,0.06; material=Brass; }
+    entity Lens { type=camera; pos=0,3,1.6; target=0,0,0; exposure=0.2; vignette=0.3; }
+}
+```
+
+在几何体之前用 `type=material` 声明材质，后面可以直接通过实体名引用。引用者共享一个材质槽和全部贴图，改动材质会影响每个引用者。需要不同参数时创建另一份材质。定义本身没有几何体，不能继承其他材质。glTF 实例仍从文件中读取自己的材质。
+
+相机接受 `exposure`、`contrast`、`saturation`、`temperature`、`vignette`、`bloom`、`hour` 和 `fog`。天气参数需配合相应天气。时间线和命令行可覆盖同名调色通道。相机 `exposure` 在调色阶段作用于线性画面，包括 PFM。命令行 `--exposure` 是独立的显示补偿。
+
 ## 在关卡里摆放多个模型
 
 [Courtyard.tnm](../samples/levels/Courtyard.tnm) 使用三个不同的父实体摆放同一盏[八角灯笼](../samples/models/Lantern.gltf)。在关卡中加入模型的最小写法如下。
