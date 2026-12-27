@@ -148,8 +148,11 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
     let xy=first+vec2u(slot%tile.x,slot/tile.x);
     let n=xy.x+dims.x*xy.y;
     let pos=vec2f(xy);
-    let frame=passIndex/(tile.x*tile.y);
+    let sweep=u32(f[13].w);
+    let frame=passIndex/sweep;
     let mode=u32(f[11].x);
+    // Keep fractional edge tiles on the same AA phase as full tiles.
+    if (mode==2u && passIndex%sweep>=tile.x*tile.y) { return; }
     let count=select(select(1u,2u,mode==3u),4u,mode==4u);
     var c=vec4f(0);
     for (var i=0u;i<count;i++) {
@@ -159,13 +162,14 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
         let s=evaluate(pos+delta);
         c+=vec4f(s.xyz*s.xyz,s.w)/f32(count);
     }
-    c=vec4f(sqrt(c.xyz),c.w);
+    // A static silhouette straddles different depths. Integrate *all*
+    // subpixel hits in the same light space as SSAA. Depth rejection
+    // belongs to motion reprojection, which starts a fresh sweep.
     if (mode==2u && frame>0u) {
         let old=film[n];
-        if (abs(old.w-c.w)<0.02*max(c.w,0.001)) {
-            c=vec4f(mix(old.xyz,c.xyz,max(0.125,1./f32(frame+1u))),c.w);
-        }
+        c=mix(vec4f(old.xyz*old.xyz,old.w),c,max(0.125,1./f32(frame+1u)));
     }
+    c=vec4f(sqrt(c.xyz),c.w);
     if (tracking!=0u && f[13].w==1.) {
         film[n]=reproject(xy,c,.65);
     } else if (passIndex==0u && any(tile>vec2u(1))) {

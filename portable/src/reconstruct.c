@@ -70,8 +70,16 @@ static V3 integrate(int x, int y, int frame, float* depth) {
         int tap = (frame + tracking) % 8;
         V3 c = trace_pixel(x + taps[tap][0], y + taps[tap][1], depth);
         int k = y * screen.width + x;
-        if (frame && fabsf(distance[k] - *depth) < .02f * fmaxf(*depth, .001f))
-            c = mix(rgb(cache[k]), c, fmaxf(.125f, 1.f / (frame + 1)));
+        // Stable subpixel taps can fall on different surfaces at a silhouette.
+        // They all contribute to coverage, just as with simultaneous SSAA.
+        // Only the separate moving-camera reprojection rejects depth changes.
+        if (frame) {
+            float a = fmaxf(.125f, 1.f / (frame + 1));
+            V3 old = rgb(cache[k]);
+            V3 mean = mix(multiply(old, old), multiply(c, c), a);
+            c = vec(sqrtf(mean.x), sqrtf(mean.y), sqrtf(mean.z));
+            *depth = distance[k] * (1 - a) + *depth * a;
+        }
         return c;
     }
     int n = mode == 3 ? 2 : 4;
@@ -93,10 +101,13 @@ static void scan(void* unused, int line) {
     for (int i = 0; i < grid.columns; i++) {
         int col = i * w / grid.columns, right = (i + 1) * w / grid.columns;
         int dx = right - col, dy = bottom - row;
+        // Unequal edge tiles must take each jitter position once per sweep.
+        if (mode == 2 && pass % grid.passes >= dx * dy)
+            continue;
         int phase = tracking ? moving_slot(dx, dy, tracking) : trace_slot(dx, dy, pass);
         int x = col + phase % dx, y = row + phase / dx;
         float depth;
-        V3 sample = integrate(x, y, pass / (dx * dy), &depth);
+        V3 sample = integrate(x, y, pass / grid.passes, &depth);
         uint32_t pixel = color(add(sample, vec(.5f, .5f, .5f)));
         if (!cache) {
             screen.pixels[y * w + x] = pixel;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 export async function refinement({load, result, script, gpu, call}) {
     await resize({load,script,gpu,call});
+    await silhouette({load,result,script,gpu});
     const report = () => script(`(async () => {
         let file;
         const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
@@ -81,4 +82,36 @@ async function resize({load,script,gpu,call}) {
         assert.deepEqual(frame.slice(4),[gpu?'webgpu':'wasm-rt','running']);
         console.log('resize',frame);
     }
+}
+
+async function silhouette({load,result,script,gpu}) {
+    async function rgba(aa,rays,ticks) {
+        const args = `?width=320&height=180&stride=1&no-audio=1&aa=`+aa+'&rays='+rays+'&ticks='+ticks;
+        await load(932,655,args,1);
+        const d = await result();
+        assert.equal(+d.ticks,ticks);
+        assert.equal(d.renderer,gpu?'webgpu':'wasm-rt');
+        const layer = gpu || rays<320 ? '#world' : '#tenon-game';
+        const data = await script(`(() => {
+            const image = document.querySelector("${layer}");
+            const canvas = document.createElement("canvas");
+            canvas.width=320; canvas.height=180;
+            const ctx=canvas.getContext('2d');
+            ctx.drawImage(image,0,0);
+            const pixels=ctx.getImageData(0,0,320,180).data;
+            let raw='';
+            for(let i=0;i<pixels.length;i+=8192)
+                raw+=String.fromCharCode(...pixels.subarray(i,i+8192));
+            return btoa(raw);
+        })()`);
+        return Buffer.from(data,'base64');
+    }
+    const reference=await rgba("ssaa4",320,2);
+    const taa=await rgba("taa",320,4);
+    assert.ok(new Set(reference).size>32,"Expected a nonuniform lit image");
+    let max=0;
+    for(let i=0;i<taa.length;i++) max=Math.max(max,Math.abs(taa[i]-reference[i]));
+    assert.ok(max<=2, "TAA silhouette error "+max);
+    assert.ok(taa.equals(await rgba("taa",127,36)), "Unequal tiles changed AA coverage");
+    console.log(gpu?"WebGPU":"Wasm","TAA vs 4x SSAA, peak",max);
 }

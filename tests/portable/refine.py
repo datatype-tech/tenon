@@ -110,6 +110,14 @@ with tempfile.TemporaryDirectory(prefix="tenon-refine-") as work:
                 failures = sum(n for i,n in enumerate(delta.histogram()) if i%256>3)
                 assert failures<100, (count,failures)
 
+        # A static foreground edge can cross the jittered ray between
+        # samples. Temporal integration must still match simultaneous SSAA.
+        reference = frame(320, 180, 320, 1, "ssaa4")
+        accumulated = frame(320, 180, 320, 4, "taa")
+        delta = ImageChops.difference(*[Image.open(BytesIO(x)).convert("RGB")
+                                        for x in (reference, accumulated)])
+        assert max(peak for _, peak in delta.getextrema()) <= 2, delta.getextrema()
+        assert frame(320, 180, 127, 36, "taa") == accumulated, mode
         for w, h, n, passes, count, aa in [
             (320, 180, 160, 4, 1, "off"),
             (321, 179, 120, 9, 1, "fxaa"),
