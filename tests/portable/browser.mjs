@@ -29,6 +29,7 @@ const cases = {
     showcase: [1620, 'Showcase | gallery | 1620 ticks | 9 / 9'],
     surface: [12, 'Pool | 12 ticks'],
     layers: [2, 'Layers | drawn'],
+    transforms: [2, 'Layers | drawn'],
     particles: [2, 'Puffs | 2 frames'],
     terrain: [6, 'Paged hill | 6 frames'],
     starter: [120, 'First light | 120 ticks'],
@@ -102,7 +103,7 @@ await browser(gpu, async ({call,script,errors}) => {
     } else if (game==='paged') {
         const {paged} = await import('./paged.mjs');
         await paged({load,result,script,expected,gpu,ticks});
-    } else if (['terrain','particles','surface','layers'].includes(game)) {
+    } else if (['terrain','particles','surface','layers','transforms'].includes(game)) {
         await preview({game, gpu, call, script, load, result, expected, ticks});
     } else {
         await load(1180,760,'?width=480&rays=240&demo=1&intro=1&record=1&save=1&ticks='+ticks+'&stride='+stride);

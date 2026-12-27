@@ -2,12 +2,32 @@ import assert from 'node:assert/strict';
 
 // Retain the last rendered image for readback only during these pixel tests.
 export async function preview({game, gpu, call, script, load, result, expected, ticks}) {
-    const options = game === 'surface' ? 'demo=1&width=384&height=216' : 'width=192&height=120';
+    const options = game === 'transforms' ? 'width=256&height=256&view=albedo' :
+        game === 'surface' ? 'demo=1&width=384&height=216' : 'width=192&height=120';
     await load(804, 580, '?'+options+'&detail-px=2.25&ticks='+ticks+'&stride=1');
     const end = await result();
     assert.equal(end.renderer, gpu ? 'webgpu' : 'wasm-rt');
     assert.ok(end.result.endsWith(expected), end);
     assert.equal(+end.frames, ticks);
+    if (game === 'transforms') {
+        const [detail,average] = await script(`(async () => {
+            const c = document.querySelector('${gpu ? "#world" : "#tenon-game"}');
+            const image = new Image();
+            image.src = c.toDataURL();
+            await image.decode();
+            const ctx = new OffscreenCanvas(256,256).getContext('2d');
+            ctx.drawImage(image,0,0);
+            return [68,132].map(x => {
+                const data = ctx.getImageData(x,100,56,56).data;
+                const red = Array.from(data).filter((v,i)=>i%4===0);
+                return [Math.min(...red),Math.max(...red)];
+            });
+        })()`);
+        assert.ok(detail[1]-detail[0]>120);
+        assert.ok(average[0]>176 && average[1]<184 && average[1]-average[0]<2);
+        console.log(game,end.renderer,detail,average);
+        return;
+    }
     const data = await script(`(async () => {
         const canvas = document.querySelector('${gpu && game!=='surface' ? "#world" : "canvas"}');
         const image = new Image();

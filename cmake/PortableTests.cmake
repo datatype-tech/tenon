@@ -27,7 +27,7 @@ if(TENON_PORTABLE_TESTS)
     endforeach()
     tenon_test(portable.material "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/material.py" "${app}")
-    set_tests_properties(portable.material PROPERTIES TIMEOUT 300 LABELS "portable")
+    set_tests_properties(portable.material PROPERTIES TIMEOUT 300 LABELS "portable" RESOURCE_LOCK tenon_wine)
     tenon_test(portable.radiance "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/radiance.py" "${app}")
     set_tests_properties(portable.radiance PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77 LABELS "portable")

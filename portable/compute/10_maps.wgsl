@@ -4,6 +4,7 @@ struct Map {
     flags: u32,
     st: vec2f,
     strength: f32,
+    texels: f32,
 }
 fn materialMap(mat:u32,slot:u32,coord:vec4f) -> Map {
     let k=2u+slot*3u;
@@ -11,11 +12,13 @@ fn materialMap(mat:u32,slot:u32,coord:vec4f) -> Map {
     let prop=row(mat,k+1u);
     let flags=u32(prop.x);
     var st=select(coord.xy,coord.zw,(flags & 256u)!=0u);
+    var area=f32(data.z)*f32(data.w);
     if ((flags & 128u)!=0u) {
         let t=row(mat,k+2u);
+        area*=abs(t.z*t.w);
         st=t.xy+mat2x2f(prop.z,prop.w,-prop.w,prop.z)*(t.zw*st);
     }
-    return Map(data.zw,data.x+8192u*data.y,flags,st,prop.y);
+    return Map(data.zw,data.x+8192u*data.y,flags,st,prop.y,sqrt(area));
 }
 fn wrap(x:f32,mode:u32) -> f32 {
     if ((mode & 3u)==1u) { return saturate(x); }
@@ -43,14 +46,14 @@ fn layer(m:Map,srgb:bool) -> vec4f {
                mix(texel(m,i+vec2i(0,1),srgb),texel(m,i+vec2i(1),srgb),s.x),s.y);
 }
 fn coarser(m:Map) -> Map {
-    return Map((m.dims+1u)/2u,m.start+m.dims.x*m.dims.y,m.flags,m.st,m.strength);
+    return Map((m.dims+1u)/2u,m.start+m.dims.x*m.dims.y,m.flags,m.st,m.strength,m.texels);
 }
 // Ray differentials use the area of a projected pixel footprint. Compute
 // mips in the original UV set so wrapping cannot produce spurious seams.
 fn mapped(m:Map,footprint:vec2f,srgb:bool) -> vec4f {
-    var span=max(f32(m.dims.x),f32(m.dims.y))*select(footprint.x,footprint.y,(m.flags&256u)!=0u);
+    var span=m.texels*select(footprint.x,footprint.y,(m.flags&256u)!=0u);
     var t=m;
-    if (fx()==0u || (m.flags&16u)!=0u) { span=1.; }
+    if ((m.flags&16u)!=0u) { span=1.; }
     for (var i=0;i<20;i++) {
         if (span<2.0 || all(t.dims==vec2u(1))) { break; }
         t=coarser(t);

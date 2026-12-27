@@ -1,4 +1,6 @@
 """Verify texCoord override and mask visibility in both portable renderers."""
+import copy
+from io import BytesIO
 import os
 from pathlib import Path
 import shutil
@@ -8,7 +10,8 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"cli"))
 from cutout import glb, layers
-from PIL import Image
+from textures import textured
+from PIL import Image, ImageChops, ImageStat
 
 
 def run(*args):
@@ -26,6 +29,59 @@ def check(path):
         assert b[1]>105 and b[0]<10 and b[2]<10, b
         for value in (c,d):
             assert value[0]>60 and value[1]<10 and value[2]>60, value
+
+
+def transforms():
+    """Observe two mip levels of one rectangular sRGB texture in the same shot."""
+    doc, data = textured(nearest=False)
+    doc["extensionsUsed"].append("KHR_texture_transform")
+    image = Image.new("RGB",(128,16))
+    image.putdata([(255,0,0) if x%2 else (0,0,255) for x in range(128*16)])
+    png = BytesIO()
+    image.save(png,"PNG")
+    doc["bufferViews"].append({"buffer":0,"byteOffset":len(data),"byteLength":png.tell()})
+    doc["images"] = [{"bufferView":3,"mimeType":"image/png"}]
+    data += png.getvalue()
+    doc["buffers"][0]["byteLength"] = len(data)
+    doc["meshes"].append(copy.deepcopy(doc["meshes"][0]))
+    doc["meshes"][1]["primitives"][0]["material"] = 1
+    doc["nodes"][1].update(mesh=1, translation=[-.5,0,0])
+    doc["scenes"][0]["nodes"].append(1)
+    doc["materials"] = []
+    for scale in [[6.1,-6.4],[.25,2]]:
+        transform = {"offset":[.13,-.2],"rotation":.31,"scale":scale}
+        texture = {"index":0,"extensions":{"KHR_texture_transform":transform}}
+        doc["materials"].append({"pbrMetallicRoughness":{"baseColorTexture":texture}})
+    return glb(doc,data)
+
+
+def filtering(project, root, cli):
+    (project/"assets/layers.glb").write_bytes(transforms())
+    run(cli, "build", project, "--target", "linux-live", "--release")
+    game = project/"build/linux-live/game"
+    modes = ["software", "gpu"] if env.get("TENON_TEST_RENDERER")=="gpu" else ["software"]
+    for mode in modes:
+        for fx in ("0","2"):
+            path = root/f"filter-{mode}-{fx}.png"
+            run(game,"--ticks","1","--width","256","--height","256","--headless","--no-audio",
+                "--renderer", mode, "--view","albedo","--fx",fx,"--capture",path)
+            with Image.open(path) as src:
+                image = src.convert("RGB")
+            details = ImageStat.Stat(image.crop((68,100,124,156)))
+            fine = ImageStat.Stat(image.crop((132,100,188,156)))
+            print(mode,fx,details.stddev,fine.stddev,fine.mean,flush=True)
+            assert details.stddev[0]>30 and fine.stddev[0]<1
+            assert 176<fine.mean[0]<184 and 176<fine.mean[2]<184
+            if mode=="software":
+                reference = image
+            else:
+                diff = ImageChops.difference(image,reference)
+                assert max(ImageStat.Stat(diff).mean)<.2
+    if shutil.which("node") and shutil.which(os.getenv("CHROME", "google-chrome")):
+        run(cli,"build",project,"--target","web","--release")
+        for mode in modes:
+            env["TENON_TEST_RENDERER"] = mode
+            run("node",Path(__file__).with_name("browser.mjs"),project/"build/web","transforms")
 
 
 def create(folder, player):
@@ -52,3 +108,4 @@ if __name__ == "__main__":
                 path = root/f"gl{fx}.png"
                 run("xvfb-run","-a",*args,"--renderer","gpu","--fx",fx,"--capture",path)
                 check(path)
+        filtering(project,root,sys.argv[1])
