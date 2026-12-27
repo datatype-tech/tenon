@@ -1,0 +1,43 @@
+// The tail of the output buffer follows optional two-word TAA history.
+// Raygen owns the measured locations, estimate fills the remaining pixels,
+// and resolve only reads. No display filtering feeds back into the film.
+fn shadowGuide() -> bool { return (u32(f[12].w)&64u)!=0u; }
+fn shadowIndex(index:u32) -> u32 {
+    return (u32(f[9].w)+select(0u,2u*screen().x,f[11].x==2.))*screen().y+index;
+}
+fn lossAt(index:u32) -> vec4f {
+    return unpack4x8unorm(outputPixels[shadowIndex(index)]);
+}
+fn saveLoss(index:u32,loss:vec4f) {
+    // The high byte marks an opaque receiver. Mixed edges are excluded.
+    outputPixels[shadowIndex(index)]=select(0u,pack4x8unorm(loss),loss.w>=.99999);
+}
+
+fn resolveShadow(p:vec2i,c:vec4f) -> vec3f {
+    if (c.w<=0.) { return c.xyz; }
+    let w=screen().x;
+    let center=lossAt(u32(p.y)*w+u32(p.x));
+    if (center.w==0.) { return c.xyz; }
+    let reference=c.xyz+center.xyz;
+    let stride=select(1,i32(w/u32(f[10].z)),f[9].z==0.);
+    var sum=center.xyz*2.;
+    var mass=2.;
+    for (var k=0;k<9;k++) {
+        if (k==4) { continue; }
+        let offset=vec2i(k%3-1,k/3-1);
+        let q=vec2u(p+stride*offset);
+        if (any(q>=screen())) { continue; }
+        let i=q.y*w+q.x;
+        let other=film[i];
+        let spatial=saturate(1.-abs(c.w-other.w)/(.026*c.w));
+        if (spatial<=0.) { continue; }
+        let loss=lossAt(i);
+        if (loss.w==0.) { continue; }
+        let delta=reference-(other.xyz+loss.xyz);
+        let confidence=saturate(1.-dot(delta,delta)/sqr(44./255.));
+        let weight=select(1.,.75,all(offset!=vec2i(0)))*spatial*confidence;
+        sum+=loss.xyz*weight;
+        mass+=weight;
+    }
+    return saturate(reference-sum/mass);
+}

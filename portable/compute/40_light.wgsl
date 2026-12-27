@@ -34,7 +34,7 @@ fn emitterRay(h:Surface,l:vec3f,far:f32,slot:u32,sample:vec4f) -> Ray {
     return Ray(offset(h),safe(delta),0.00002,lengthToLight-0.0002);
 }
 
-fn direct(h:Surface,eye:vec3f,secondary:bool,sample:vec4f) -> vec3f {
+fn direct(h:Surface,eye:vec3f,secondary:bool,sample:vec4f,blocked:ptr<function,vec3f>) -> vec3f {
     let n=h.normal;
     let nv=max(0.001,dot(n,eye));
     var sum=vec3f(0);
@@ -62,9 +62,11 @@ fn direct(h:Surface,eye:vec3f,secondary:bool,sample:vec4f) -> vec3f {
         }
         let nl=dot(n,l);
         if (nl<=0. || gain<=0. || dot(h.geometric,l)<=0.) { continue; }
+        var hidden=false;
         if (lamp.w==0. || (fx()>0u && !secondary)) {
-            let shadow=emitterRay(h,l,far,slot,select(sample,vec4f(0),secondary));
-            if (dot(h.geometric,shadow.dir)<=0. || trace(shadow,true,true).id!=MISS) { continue; }
+            let shadow=emitterRay(h,l,far,slot,sample);
+            hidden=dot(h.geometric,shadow.dir)<=0. || trace(shadow,true,true).id!=MISS;
+            if (hidden && (all(sample==vec4f(0)) || (lamp.w!=3. && power.w<=0.))) { continue; }
         }
         let halfDir=safe(l+eye);
         let nh=saturate(dot(n,halfDir));
@@ -73,7 +75,9 @@ fn direct(h:Surface,eye:vec3f,secondary:bool,sample:vec4f) -> vec3f {
         let g=0.5/max(1e-6,nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2));
         let spec=fresnel(h,dot(eye,halfDir));
         let brdf=diffuse(h,spec)+spec*(g*a2/(b*b));
-        sum+=power.xyz*(gain*nl/PI)*brdf;
+        let light=power.xyz*(gain*nl/PI)*brdf;
+        if (hidden) { *blocked+=light; }
+        else { sum+=light; }
     }
     return sum;
 }

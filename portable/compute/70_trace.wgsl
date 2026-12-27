@@ -19,7 +19,7 @@ fn attributeColor(h:Surface,face:u32,z:f32) -> vec3f {
 
 // Keep all closest-hit paths in one loop. GPU drivers inline functions,
 // so material decoding and BVH traversal must not be cloned per bounce.
-fn evaluate(q:vec2f,tap:u32) -> vec4f {
+fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>) -> vec4f {
     let emitter=emitterSample(vec2u(q),tap);
     var r=camera(q);
     var result=vec3f(0);
@@ -28,6 +28,7 @@ fn evaluate(q:vec2f,tap:u32) -> vec4f {
     for (var i=0u;i<16u;i++) {
         var ray=r;
         var primary:Surface;
+        var blocked=vec3f(0);
         var first:Hit;
         var spec=vec3f(0);
         var incoming=vec3f(0);
@@ -76,7 +77,9 @@ fn evaluate(q:vec2f,tap:u32) -> vec4f {
             let k=f0*(1.-0.48*h.rough)*h.ao*lightTint();
             let d=reflect(ray.dir,h.normal);
             let env=specSky(d,h.rough);
-            let base=(environment(h,v)*h.ao+direct(h,v,secondary,emitter))*lightTint()+h.emission;
+            let primarySample=select(vec4f(0),emitter,i==0u && !secondary && info.alpha>=.999);
+            let sun=direct(h,v,secondary,primarySample,&blocked);
+            let base=(environment(h,v)*h.ao+sun)*lightTint()+h.emission;
             if (secondary) {
                 let c=base+env*k;
                 if (scatter) {
@@ -116,6 +119,9 @@ fn evaluate(q:vec2f,tap:u32) -> vec4f {
             c=tone(lit);
         }
         let fog=1.-exp(-f[5].w*max(0.,z-2.6));
+        if (i==0u && primary.water==0u && first.alpha>=.999) {
+            *loss=vec4f(select(vec3f(0),tone(lit+blocked*lightTint())-c,top(blocked)>0.)*(1.-fog),1.);
+        }
         result+=mix(c,f[5].xyz,fog)*(first.alpha*weight);
         weight*=1.-first.alpha;
         if (weight<0.001) { break; }
@@ -156,10 +162,13 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
     if (mode==2u && passIndex%sweep>=tile.x*tile.y) { return; }
     let count=select(select(1u,2u,mode==3u),4u,mode==4u);
     var c=vec4f(0);
+    var loss=vec4f(0);
     for (var i=0u;i<count;i++) {
         let tap=select(i,(frame+tracking)%8u,mode==2u);
         let delta=select(vec2f(0.5),taps[tap],mode>=2u);
-        let s=evaluate(pos+delta,select(8u,tap,mode>=2u));
+        var hidden=vec4f(0);
+        let s=evaluate(pos+delta,select(8u,tap,shadowGuide()),&hidden);
+        loss+=hidden/f32(count);
         c+=vec4f(s.xyz*s.xyz,s.w)/f32(count);
     }
     // A static silhouette straddles different depths. Integrate *all*
@@ -167,8 +176,11 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
     // belongs to motion reprojection, which starts a fresh sweep.
     if (mode==2u && frame>0u) {
         let old=film[n];
-        c=mix(vec4f(old.xyz*old.xyz,old.w),c,max(0.125,1./f32(frame+1u)));
+        let a=max(0.125,1./f32(frame+1u));
+        c=mix(vec4f(old.xyz*old.xyz,old.w),c,a);
+        if (shadowGuide()) { loss=mix(lossAt(n),loss,a); }
     }
+    if (shadowGuide()) { saveLoss(n,loss); }
     c=vec4f(sqrt(c.xyz),c.w);
     if (tracking!=0u && f[13].w==1.) {
         film[n]=reproject(xy,c,.65);
@@ -176,6 +188,7 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
         for (var y=first.y;y<end.y;y++) {
             for (var x=first.x;x<end.x;x++) {
                 film[x+dims.x*y]=c;
+                if (shadowGuide()) { saveLoss(x+dims.x*y,loss); }
             }
         }
     } else { film[n]=c; }

@@ -60,6 +60,12 @@ with tempfile.TemporaryDirectory(prefix="tenon-emitter-") as work:
             for aa in ["off", "ssaa2", "ssaa4", "taa"]:
                 image = capture(light, aa, mode, 8 if aa == "taa" else 1)
                 print(mode, light, aa, measure(image, aa != "off"), flush=True)
+                if light == "sun" and aa == "taa":
+                    # Every column of the upright shadow has a fixed visibility.
+                    # Varying light taps must not leave stipple across its height.
+                    noise = [ImageStat.Stat(image.crop((x, 32, x+1, 148))).stddev[0]
+                             for x in range(105, 146)]
+                    assert sum(noise)/len(noise) < 3.5, noise
                 if mode == "software":
                     samples[light, aa] = image
                 else:

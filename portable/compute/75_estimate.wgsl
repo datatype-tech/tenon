@@ -18,27 +18,28 @@ fn anchor(cell:vec2u) -> vec2u {
     let a=cell*extent/count;
     return a+shift((cell+1u)*extent/count-a);
 }
-fn neighbor(p:vec2u,weight:f32,z:f32) -> vec4f {
+fn neighbor(p:vec2u,weight:f32,z:f32,loss:ptr<function,vec4f>) -> vec4f {
     let q=film[p.y*screen().x+p.x];
     let confidence=select(1.,.68,abs(q.w-z)>.05*max(.001,z));
+    if (shadowGuide()) { *loss+=lossAt(p.y*screen().x+p.x)*(confidence*weight); }
     return vec4f(q.xyz,1.)*(confidence*weight);
 }
-fn firstEstimate(p:vec2u,z:f32) -> vec4f {
+fn firstEstimate(p:vec2u,z:f32,loss:ptr<function,vec4f>) -> vec4f {
     let cell=cellAt(p);
     let center=anchor(cell);
     let left=anchor(select(cell,max(cell,vec2u(1))-1u,p<center));
     let right=anchor(select(min(cell+1u,vec2u(f[10].zw)-1u),cell,p<center));
     let uv=vec2f(clamp(p,left,right)-left)/vec2f(max(right-left,vec2u(1)));
-    return neighbor(left,(1.-uv.x)*(1.-uv.y),z)
-        +neighbor(vec2u(right.x,left.y),uv.x*(1.-uv.y),z)
-        +neighbor(vec2u(left.x,right.y),(1.-uv.x)*uv.y,z)
-        +neighbor(right,uv.x*uv.y,z);
+    return neighbor(left,(1.-uv.x)*(1.-uv.y),z,loss)
+        +neighbor(vec2u(right.x,left.y),uv.x*(1.-uv.y),z,loss)
+        +neighbor(vec2u(left.x,right.y),(1.-uv.x)*uv.y,z,loss)
+        +neighbor(right,uv.x*uv.y,z,loss);
 }
 
 // At 2/16 coverage, adjacent samples form a square grid with basis
 // vectors (2,2) and (2,-2). Bilinear weights in that basis keep each
 // measured highlight from turning into a disconnected point.
-fn diagonalEstimate(p:vec2u,z:f32) -> vec4f {
+fn diagonalEstimate(p:vec2u,z:f32,loss:ptr<function,vec4f>) -> vec4f {
     let u=(p.x+p.y+2u)&3u;
     let v=(p.x-p.y)&3u;
     let base=vec2i(p)-vec2i(i32(u+v),i32(u)-i32(v))/2;
@@ -49,7 +50,7 @@ fn diagonalEstimate(p:vec2u,z:f32) -> vec4f {
         let pos=vec2u(base+2*vec2i(a+b,a-b));
         if (all(pos<screen())) {
             let weight=select(4u-u,u,a!=0)*select(4u-v,v,b!=0);
-            c+=neighbor(pos,f32(weight),z);
+            c+=neighbor(pos,f32(weight),z,loss);
         }
     }
     return c;
@@ -61,11 +62,12 @@ fn estimate(@builtin(global_invocation_id) id:vec3u) {
     if (any(p>=screen()) || measured(p)) { return; }
     let index=p.y*screen().x+p.x;
     let seed=film[index];
+    var loss=vec4f(0);
     var c=vec4f(0);
     if (f[9].z==0.) {
-        c=firstEstimate(p,seed.w);
+        c=firstEstimate(p,seed.w,&loss);
     } else if (f[9].z==1. && all(screen()==4u*vec2u(f[10].zw))) {
-        c=diagonalEstimate(p,seed.w);
+        c=diagonalEstimate(p,seed.w,&loss);
     } else {
         let wide=(f[9].z==1. && f[13].w>4.) || (f[9].z==2. && f[13].w>9.);
         let radius=select(1u,2u,wide);
@@ -78,7 +80,7 @@ fn estimate(@builtin(global_invocation_id) id:vec3u) {
                 let weight=select(select(1,2,any(coord==p)),
                     (3-abs(d.x+d.y))*(3-abs(d.x-d.y)),wide);
                 if (weight>0 && measured(coord)) {
-                    c+=neighbor(coord,f32(weight),seed.w);
+                    c+=neighbor(coord,f32(weight),seed.w,&loss);
                 }
             }
         }
@@ -86,5 +88,6 @@ fn estimate(@builtin(global_invocation_id) id:vec3u) {
     if (c.w==0.) { return; }
     var result=vec4f(c.xyz/c.w,seed.w);
     if (f[176].w!=0.) { result=reproject(p,result,.82); }
+    if (shadowGuide()) { saveLoss(index,loss/c.w); }
     film[index]=result;
 }

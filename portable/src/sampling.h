@@ -71,5 +71,6 @@ static inline unsigned trace_mask(int w, int h, int pass, int age) {
         mask |= 1u << trace_slot(w, h, i);
     return mask;
 }
-void trace_estimate(TraceGrid grid, int pass, int age, uint32_t* pixels, const float* depth);
+void trace_estimate(TraceGrid grid, int pass, int age, uint32_t* pixels, const float* depth,
+                    uint32_t* loss);
 #endif

@@ -29,9 +29,11 @@ PhotoRay port_camera_ray(float x, float y, float* forward) {
     return (PhotoRay){start, d, port_near / *forward, 1e9f, 0, false};
 }
 
-V3 trace_pixel(float x, float y, int tap, float* depth) {
+V3 trace_pixel(float x, float y, int tap, float* depth, ShadowLoss* loss) {
     EmitterSample sample;
-    bool soft = tap >= 0 && trace_quality == 2;
+    bool soft = tap >= 0 && loss;
+    if (loss)
+        *loss = (ShadowLoss){0};
     if (soft)
         sample = trace_emitter((uint32_t)x, (uint32_t)y, tap);
     float forward;
@@ -62,9 +64,19 @@ V3 trace_pixel(float x, float y, int tap, float* depth) {
             c = trace_quality == 2 ? port_optics(h.p, h.normal, water, shadow)
                                    : port_liquid(h.p, h.normal, eye, water);
         } else {
-            c = trace_tone(trace_lighting(h, eye, false, soft ? &sample : NULL));
+            // Only the first opaque receiver contributes to the spatial
+            // guide. Reflections and translucent layers stay independent.
+            bool guide = soft && !layer && h.opacity >= .999f;
+            V3 lit = trace_lighting(h, eye, false, guide ? &sample : NULL);
+            c = trace_tone(lit);
+            float clear = view.fog > 0 ? expf(-view.fog * fmaxf(0, z - 2.6f)) : 1;
+            if (guide) {
+                loss->valid = true;
+                if (peak(sample.blocked) > 0)
+                    loss->amount = scale(sub(trace_tone(add(lit, sample.blocked)), c), clear);
+            }
             if (view.fog > 0)
-                c = mix(c, view.horizon, 1 - expf(-view.fog * fmaxf(0, z - 2.6f)));
+                c = mix(c, view.horizon, 1 - clear);
         }
         result = add(result, scale(c, throughput * h.opacity));
         throughput *= 1 - h.opacity;

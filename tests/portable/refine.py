@@ -26,8 +26,8 @@ def run(*args, mode=None):
     return log
 
 
-def frame(w, h, rays, ticks, aa, demo=False, stride=1):
-    args = ["--demo"] if demo else []
+def frame(w, h, rays, ticks, aa, demo=False, stride=1, fx=1):
+    args = ["--fx", str(fx)] + (["--demo"] if demo else [])
     run(game, "--renderer", mode, "--headless", "--no-audio", "--width", str(w),
         "--height", str(h), "--rays", str(rays), "--ticks", str(ticks),
         "--stride", str(stride), "--aa", aa, "--capture", "output.png", *args)
@@ -130,19 +130,19 @@ with tempfile.TemporaryDirectory(prefix="tenon-refine-") as work:
         for step in [5, 6, 7]:
             # One frame at the destination, after changing a material, a light,
             # then the camera. No previous colour should survive that edit.
-            previous = frame(320, 180, 160, step, "taa", True)
-            cut = frame(320, 180, 160, step, "taa", True, step)
+            previous = frame(320, 180, 160, step, "taa", True, fx=2)
+            cut = frame(320, 180, 160, step, "taa", True, step, fx=2)
             assert previous == cut, (step, mode)
         # Compare a slow pan with a cold frame at the same position. The
         # reference traces four rays for every output pixel. After stopping
         # or cutting, the two paths must converge exactly.
-        ref = frame(320, 180, 320, 12, "ssaa4", True, 12)
+        ref = frame(320, 180, 320, 12, "ssaa4", True, 12, fx=2)
         for rays in [160, 320]:
-            pan = frame(320, 180, rays, 12, "taa", True)
-            cold = frame(320, 180, rays, 12, "taa", True, 12)
+            pan = frame(320, 180, rays, 12, "taa", True, fx=2)
+            cold = frame(320, 180, rays, 12, "taa", True, 12, fx=2)
             assert difference(pan, ref) < difference(cold, ref), (mode, rays)
-        assert frame(320, 180, 160, 16, "taa", True) == cold
-        assert frame(320, 180, 160, 17, "taa", True) == frame(320, 180, 160, 17, "taa", True, 17)
+        assert frame(320, 180, 160, 16, "taa", True, fx=2) == cold
+        assert frame(320, 180, 160, 17, "taa", True, fx=2) == frame(320, 180, 160, 17, "taa", True, 17, fx=2)
         if shutil.which("node") and shutil.which(os.getenv("CHROME", "google-chrome")):
             print(run("node", source.with_name("browser.mjs"), project / "build/web",
                       "refine", mode=mode))

@@ -122,6 +122,7 @@ fn resolve(@builtin(global_invocation_id) id:vec3u) {
         q=bilinear(p);
     }
     var c=q.xyz;
+    if (shadowGuide()) { c=resolveShadow(vec2i(round(p)),q); }
     if (f[11].x==1.) { c=smoothEdge(p,c); }
     if (fx()==2u && f[9].y==0.) {
         if (f[14].x>0.) { c=defocus(p,c,q.w); }

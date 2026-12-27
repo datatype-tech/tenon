@@ -16,7 +16,7 @@ typedef struct {
     int width, height, pass, age, radius;
     bool diamond;
     unsigned mask[4][4];
-    uint32_t* pixels;
+    uint32_t *pixels, *loss;
     const float* depth;
 } Estimate;
 
@@ -46,18 +46,28 @@ static inline bool measured(const Estimate* f, int x, int y) {
     return bits & (1u << (v->offset * u->size + u->offset));
 }
 
-static inline void include(const Estimate* f, int at, float weight, float z, V3* sum, float* mass) {
+typedef struct {
+    V3 sum, loss;
+    float mass;
+    bool excluded;
+} Gather;
+
+static inline void include(const Estimate* f, int at, float weight, float z, Gather* g) {
     float delta = fabsf(f->depth[at] - z);
     if (delta > .05f * fmaxf(.001f, z))
         weight *= .68f;
-    *sum = add(*sum, scale(rgb(f->pixels[at]), weight));
-    *mass += weight;
+    g->sum = add(g->sum, scale(rgb(f->pixels[at]), weight));
+    if (f->loss && weight > 0) {
+        g->loss = add(g->loss, scale(rgb(f->loss[at]), weight));
+        g->excluded |= !f->loss[at];
+    }
+    g->mass += weight;
 }
 
 // After two passes, offsets (1,1) and (3,3) of a 4x4 tile form a
 // square grid rotated by 45 degrees. Interpolate in that basis. Reading
 // only the immediate 3x3 neighborhood would leave isolated bright dots.
-static void diagonal(const Estimate* f, int x, int y, float z, V3* sum, float* mass) {
+static void diagonal(const Estimate* f, int x, int y, float z, Gather* g) {
     int u = (x + y + 2) & 3, v = (x - y) & 3;
     int left = x - (u + v) / 2, top = y - (u - v) / 2;
     for (int i = 0; i < 4; i++) {
@@ -66,7 +76,7 @@ static void diagonal(const Estimate* f, int x, int y, float z, V3* sum, float* m
         if ((unsigned)px >= (unsigned)f->width || (unsigned)py >= (unsigned)f->height)
             continue;
         float weight = (a ? u : 4 - u) * (b ? v : 4 - v);
-        include(f, py * f->width + px, weight, z, sum, mass);
+        include(f, py * f->width + px, weight, z, g);
     }
 }
 
@@ -79,19 +89,18 @@ static void row(void* data, int y) {
             continue;
         int at = y * w + x;
         float z = f->depth[at];
-        float mass = 0;
-        V3 c = vec(0, 0, 0);
+        Gather g = {0};
         if (!f->pass) {
             // First hits form a rectilinear lattice, including at fractional
             // scales. Use their actual centers rather than nominal spacing.
             const Axis* u = f->x + x;
             float a = u->weight, b = v->weight;
-            include(f, v->left * w + u->left, (1 - a) * (1 - b), z, &c, &mass);
-            include(f, v->left * w + u->right, a * (1 - b), z, &c, &mass);
-            include(f, v->right * w + u->left, (1 - a) * b, z, &c, &mass);
-            include(f, v->right * w + u->right, a * b, z, &c, &mass);
+            include(f, v->left * w + u->left, (1 - a) * (1 - b), z, &g);
+            include(f, v->left * w + u->right, a * (1 - b), z, &g);
+            include(f, v->right * w + u->left, (1 - a) * b, z, &g);
+            include(f, v->right * w + u->right, a * b, z, &g);
         } else if (f->diamond) {
-            diagonal(f, x, y, z, &c, &mass);
+            diagonal(f, x, y, z, &g);
         } else {
             // Sparse mixed-size tiles can have holes with no real sample
             // one pixel away. Widen the kernel only for those early passes.
@@ -102,18 +111,22 @@ static void row(void* data, int y) {
                     int weight =
                         r == 1 ? (dx && dy ? 1 : 2) : (3 - abs(dx + dy)) * (3 - abs(dx - dy));
                     if (weight > 0 && measured(f, i, j))
-                        include(f, j * w + i, weight, z, &c, &mass);
+                        include(f, j * w + i, weight, z, &g);
                 }
         }
-        if (mass == 0)
+        if (g.mass == 0)
             continue;
-        c = scale(c, 1.f / mass);
+        if (f->loss)
+            f->loss[at] =
+                g.excluded ? 0 : color(add(scale(g.loss, 1.f / g.mass), vec(.5f, .5f, .5f)));
+        V3 c = scale(g.sum, 1.f / g.mass);
         f->pixels[at] =
             f->age ? trace_history(x, y, z, c, .82f) : color(add(c, vec(.5f, .5f, .5f)));
     }
 }
 
-void trace_estimate(TraceGrid grid, int pass, int age, uint32_t* pixels, const float* depth) {
+void trace_estimate(TraceGrid grid, int pass, int age, uint32_t* pixels, const float* depth,
+                    uint32_t* loss) {
     static Estimate f;
     f.width = grid.width;
     f.height = grid.height;
@@ -123,6 +136,7 @@ void trace_estimate(TraceGrid grid, int pass, int age, uint32_t* pixels, const f
     f.radius = ((pass == 1 && grid.passes > 4) || (pass == 2 && grid.passes > 9)) ? 2 : 1;
     TraceOffset s = trace_shift(age);
     f.pixels = pixels;
+    f.loss = loss;
     f.depth = depth;
     for (int j = 1; j <= 4; j++)
         for (int i = 1; i <= 4; i++)

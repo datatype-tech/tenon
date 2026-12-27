@@ -17,7 +17,7 @@ EmitterSample trace_emitter(uint32_t x, uint32_t y, int tap) {
     float u = ((a ^ (tap & 4 ? 32768u : 0u)) + .5f) / 32768.f - 1;
     float v = ((b ^ (tap & 4 ? 32768u : 0u)) + .5f) / 32768.f - 1;
     return (EmitterSample){side * r * cosf(angle), side * r * sinf(angle),
-                           side * (tap & 2 ? -v : u), side * (tap & 2 ? u : v)};
+                           side * (tap & 2 ? -v : u), side * (tap & 2 ? u : v), black()};
 }
 
 // Keep the smooth GGX lobe evaluated at the center. Distribute visibility
@@ -39,7 +39,7 @@ static bool occluded(PhotoSurface h, Lamp a, V3 l, float far_t, const EmitterSam
 
 // GGX with a finite emitter width. A shadow segment stops at its source,
 // including for point, spot and rectangular lights.
-static V3 direct(PhotoSurface h, V3 eye, bool secondary, const EmitterSample* sample) {
+static V3 direct(PhotoSurface h, V3 eye, bool secondary, EmitterSample* sample) {
     Paint p = h.paint;
     V3 n = h.normal, sum = black();
     float nv = fmaxf(.001f, dot(n, eye));
@@ -68,7 +68,9 @@ static V3 direct(PhotoSurface h, V3 eye, bool secondary, const EmitterSample* sa
         float nl = dot(n, l);
         if (nl <= 0 || gain <= 0 || dot(h.geometric, l) <= 0)
             continue;
-        if ((!a.kind || (trace_quality > 0 && !secondary)) && occluded(h, a, l, far_t, sample))
+        bool hidden =
+            (!a.kind || (trace_quality > 0 && !secondary)) && occluded(h, a, l, far_t, sample);
+        if (hidden && (!sample || (a.kind != 3 && a.spread <= 0)))
             continue;
         V3 half = unit(add(l, eye));
         float nh = sat(dot(n, half));
@@ -78,7 +80,11 @@ static V3 direct(PhotoSurface h, V3 eye, bool secondary, const EmitterSample* sa
                                          nv * sqrtf(nl * nl * (1 - a2) + a2));
         V3 f = fresnel(p, dot(eye, half));
         V3 brdf = add(diffuse(p, f), scale(f, g * a2 / (b * b)));
-        sum = add(sum, multiply(scale(a.energy, gain * nl * .318309886f), brdf));
+        V3 light = multiply(scale(a.energy, gain * nl * .318309886f), brdf);
+        if (hidden)
+            sample->blocked = add(sample->blocked, light);
+        else
+            sum = add(sum, light);
     }
     return sum;
 }
@@ -99,7 +105,7 @@ static V3 indirect(PhotoSurface h) {
     return ambient;
 }
 
-V3 trace_lighting(PhotoSurface h, V3 eye, bool bounce, const EmitterSample* sample) {
+V3 trace_lighting(PhotoSurface h, V3 eye, bool bounce, EmitterSample* sample) {
     Paint m = h.paint;
     float nv = sat(dot(h.normal, eye));
     V3 f = fresnel(m, nv);
@@ -142,5 +148,7 @@ V3 trace_lighting(PhotoSurface h, V3 eye, bool bounce, const EmitterSample* samp
     lit = add(scale(lit, h.ao), direct(h, eye, bounce, sample));
     V3 tint = add(mix(white(), vec(.56f, .73f, .96f), view.overcast),
                   scale(vec(.51f, .69f, .9f), view.flash));
+    if (sample)
+        sample->blocked = multiply(sample->blocked, tint);
     return add(multiply(lit, tint), m.emission);
 }

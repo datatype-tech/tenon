@@ -11,7 +11,7 @@
 // smaller grid while moving. At rest each pass replaces another subpixel
 // in every tile. During small camera moves TAA reprojects visible surfaces.
 static Surface work;
-static uint32_t* cache;
+static uint32_t *cache, *shadow;
 static float* distance;
 static int pass, mode, tracking;
 static TraceGrid grid;
@@ -27,6 +27,8 @@ void trace_release(void) {
     free(work.pixels);
     free(work.depth);
     free(cache);
+    free(shadow);
+    shadow = NULL;
     free(distance);
     work = (Surface){0};
     cache = NULL;
@@ -52,46 +54,21 @@ static bool ensure(int w, int h, bool stage) {
         }
         capacity = n;
     }
+    bool spread = trace_spread(mode);
+    if (spread && !shadow) {
+        shadow = malloc(capacity * sizeof(uint32_t));
+        if (!shadow)
+            return false;
+        pass = 0;
+    } else if (shadow && !spread) {
+        free(shadow);
+        shadow = NULL;
+    }
     if (w != work.width || h != work.height)
         pass = 0;
     work.width = w;
     work.height = h;
     return true;
-}
-
-// Jitter the primary rays before visibility, so silhouettes, highlights
-// and masked foliage all participate in the chosen AA mode.
-static V3 integrate(int x, int y, int frame, float* depth) {
-    static const float taps[8][2] = {{.375f, .125f}, {.625f, .875f}, {.125f, .625f}, {.875f, .375f},
-                                     {.25f, .375f},  {.75f, .625f},  {.625f, .25f},  {.375f, .75f}};
-    if (mode < 2)
-        return trace_pixel(x + .5f, y + .5f, -1, depth);
-    if (mode == 2) {
-        int tap = (frame + tracking) % 8;
-        V3 c = trace_pixel(x + taps[tap][0], y + taps[tap][1], tap, depth);
-        int k = y * screen.width + x;
-        // Stable subpixel taps can fall on different surfaces at a silhouette.
-        // They all contribute to coverage, just as with simultaneous SSAA.
-        // Only the separate moving-camera reprojection rejects depth changes.
-        if (frame) {
-            float a = fmaxf(.125f, 1.f / (frame + 1));
-            V3 old = rgb(cache[k]);
-            V3 mean = mix(multiply(old, old), multiply(c, c), a);
-            c = vec(sqrtf(mean.x), sqrtf(mean.y), sqrtf(mean.z));
-            *depth = distance[k] * (1 - a) + *depth * a;
-        }
-        return c;
-    }
-    int n = mode == 3 ? 2 : 4;
-    V3 sum = black();
-    *depth = 0;
-    for (int i = 0; i < n; i++) {
-        float d;
-        V3 c = trace_pixel(x + taps[i][0], y + taps[i][1], i, &d);
-        sum = add(sum, multiply(c, c));
-        *depth += d / n;
-    }
-    return vec(sqrtf(sum.x / n), sqrtf(sum.y / n), sqrtf(sum.z / n));
 }
 
 static void scan(void* unused, int line) {
@@ -107,7 +84,19 @@ static void scan(void* unused, int line) {
         int phase = tracking ? moving_slot(dx, dy, tracking) : trace_slot(dx, dy, pass);
         int x = col + phase % dx, y = row + phase / dx;
         float depth;
-        V3 sample = integrate(x, y, pass / grid.passes, &depth);
+        int index = y * w + x;
+        int frame = pass / grid.passes;
+        V3 sample =
+            trace_integrate(x, y, frame, tracking, mode, &depth, shadow ? shadow + index : NULL);
+        // Static subpixel hits may straddle a silhouette. Mix their light
+        // exactly as in SSAA. Only moving reprojection rejects depth jumps.
+        if (mode == 2 && frame) {
+            float a = fmaxf(.125f, 1.f / (frame + 1));
+            V3 old = rgb(cache[index]);
+            V3 mean = mix(multiply(old, old), multiply(sample, sample), a);
+            sample = vec(sqrtf(mean.x), sqrtf(mean.y), sqrtf(mean.z));
+            depth = distance[index] * (1 - a) + depth * a;
+        }
         uint32_t pixel = color(add(sample, vec(.5f, .5f, .5f)));
         if (!cache) {
             screen.pixels[y * w + x] = pixel;
@@ -119,6 +108,8 @@ static void scan(void* unused, int line) {
             for (int b = row; b < bottom; b++)
                 for (int a = col; a < right; a++) {
                     cache[b * w + a] = pixel;
+                    if (shadow)
+                        shadow[b * w + a] = shadow[index];
                     distance[b * w + a] = depth;
                 }
         } else {
@@ -152,8 +143,12 @@ static bool render(void) {
     if (!reuse)
         port_parallel(grid.rows, scan, NULL);
     if (!reuse && !port_channel && pass + 1 < grid.passes)
-        trace_estimate(grid, pass, tracking, cache, distance);
-    if (cache)
+        trace_estimate(grid, pass, tracking, cache, distance, shadow);
+    if (shadow) {
+        memcpy(screen.depth, distance, (size_t)screen.width * screen.height * sizeof(float));
+        int stride = pass == 0 ? high(1, grid.width / grid.columns) : 1;
+        trace_shadows(cache, shadow, stride);
+    } else if (cache)
         copy_history();
     pass = 1 + pass % 1048576;
     if (port_channel)
@@ -177,7 +172,8 @@ bool port_trace_cpu(void) {
 #ifdef __wasm__
     stage = grid.passes > 1;
 #endif
-    if (!ensure(grid.width, grid.height, stage) && (grid.passes > 1 || mode == 2))
+    if (!ensure(grid.width, grid.height, stage) &&
+        (grid.passes > 1 || mode == 2 || trace_spread(mode)))
         return false;
     if (!stage)
         return render();
