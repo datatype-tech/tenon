@@ -48,6 +48,13 @@ var main() => {
     test.assert(fb.fill(id,0,0,40,40,0x123456,-3)==0,"reject invalid alpha");
     var fonts=import("engine.ui.fonts").Fonts();
     test.assert(fonts.open(import("std.process").arg(1)),"open font pair");
+    const folder=import("std.process").arg(1);
+    const regular=folder+"/DejaVuSans-Bold.ttf";
+    const fallback=folder+"/DroidSansFallbackFull.ttf";
+    test.assert(fonts.open_files(regular,fallback),"custom font pair");
+    const saved=fonts.latin;
+    test.assert(!fonts.open_files(regular,folder+"/missing.ttf") && fonts.latin==saved,"preserve old pair");
+    test.assert(!fonts.open_project("../system.ttf","") && fonts.latin==saved,"asset boundary");
     const width=c.measure(fonts.latin,"AAAA",11.0);
     const lines=import("engine.ui.widgets").wrap(c,fonts.latin,"AAA AAA\nAAA",11.0,width);
     test.assert(width>10.0 && lines.length()==3 && lines.get(1)=="AAA","measured break");

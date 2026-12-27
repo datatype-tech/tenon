@@ -45,7 +45,7 @@ export function inspect(canvas, memory, english, visible) {
     el('dismiss').onclick = () => toggle(false);
     el('trace').disabled = true;
     el('trace').onclick = () => {
-        const data = {version:1, game:document.querySelector('h1').textContent,
+        const data = {version:1, game:document.querySelector('#tenon-title').textContent,
             width:canvas.width, height:canvas.height, samples:history};
         const url = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
         const link = document.createElement('a');

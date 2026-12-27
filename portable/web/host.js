@@ -65,7 +65,7 @@ export function audio(memory) {
         enable();
         muted = !muted;
         set();
-        document.querySelector('canvas').focus({preventScroll: true});
+        document.querySelector('#tenon-game').focus({preventScroll: true});
     };
     function drain() {
         if (!frames || !context) return;

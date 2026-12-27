@@ -1,6 +1,8 @@
 index.html
 player.css
 player.js
+theme.css
+theme.js
 controls.js
 gamepad.js
 host.js

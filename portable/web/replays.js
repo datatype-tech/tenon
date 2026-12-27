@@ -28,7 +28,7 @@ function duration(text) {
 
 export function library(files, english, canvas) {
     const el = name => document.getElementById(name);
-    const toggle = el('tapes'), panel = el('library'), toast = document.querySelector('output');
+    const toggle = el('tapes'), panel = el('library'), toast = document.querySelector('#tenon-toast');
     const pick = (zh, en) => english ? en : zh;
     let clear;
     function show(text) {

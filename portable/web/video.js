@@ -64,7 +64,7 @@ export function video(canvas, gpu, query, limit, instance, english) {
         const el = e.code==='F4'?aa:filter;
         el.selectedIndex = (el.selectedIndex+1)%el.options.length;
         change();
-        const out = document.querySelector('output');
+        const out = document.querySelector('#tenon-toast');
         out.textContent = (el===aa ? pick('抗锯齿','AA') : pick('滤镜','Filter')) + ' · ' + el.selectedOptions[0].text;
         out.hidden = false;
         const message = out.textContent;

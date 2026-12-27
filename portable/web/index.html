@@ -10,13 +10,14 @@
   <link rel="stylesheet" href="player.css">
   <link rel="stylesheet" href="panels.css">
   <link rel="stylesheet" href="photo.css">
+  <link rel="stylesheet" href="theme.css">
   <script type="module" src="player.js"></script>
 </head>
 <body>
-<main>
+<main id="tenon-player">
   <header>
     <div class="brand"><img src="mark.svg" alt="" width="24" height="24">TENON</div>
-    <h1></h1>
+    <h1 id="tenon-title" data-tenon-name></h1>
     <button id="tools" type="button" aria-label="游戏菜单" aria-expanded="false" aria-controls="controls">
       <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
@@ -97,9 +98,9 @@
     </form>
   </header>
   <section class="viewport">
-    <canvas width="800" height="450" tabindex="0" aria-label="游戏画面"></canvas>
+    <canvas id="tenon-game" width="800" height="450" tabindex="0" aria-label="游戏画面"></canvas>
     <canvas id="world" hidden aria-hidden="true"></canvas>
-    <output hidden aria-live="polite"></output>
+    <output id="tenon-toast" hidden aria-live="polite"></output>
     <aside id="inspector" hidden>
       <div><strong id="fps"></strong><span id="cost"></span></div>
       <svg viewBox="0 0 180 32" preserveAspectRatio="none" aria-hidden="true">

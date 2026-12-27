@@ -1,6 +1,6 @@
 export function pad(memory, attach) {
-    const hints = document.querySelector('.hints');
-    const sides = document.querySelectorAll('.touch div');
+    const hints = document.querySelector('#tenon-player .hints');
+    const sides = document.querySelectorAll('#tenon-player .touch div');
     const decode = new TextDecoder();
     function read(ptr) {
         const src = new Uint8Array(memory().buffer, ptr);
@@ -10,7 +10,7 @@ export function pad(memory, attach) {
     }
     return (kind,mask,icon,label) => {
         if (kind===-2) {
-            document.querySelector('canvas').dataset.orbit = String(mask);
+            document.querySelector('#tenon-game').dataset.orbit = String(mask);
         } else if (kind===-1) {
             if (mask&1) hints.replaceChildren();
             if (mask&2) for (const side of sides) side.replaceChildren();

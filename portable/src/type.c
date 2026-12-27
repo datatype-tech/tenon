@@ -1,4 +1,5 @@
 #include "player.h"
+#include "font_data.h"
 #include "screen.h"
 #include <math.h>
 
@@ -35,7 +36,7 @@ int64_t tenon_screen_font(const char* path) {
         Font* f = fonts + i;
         if (f->handle)
             continue;
-        int offset = stbtt_GetFontOffsetForIndex(data, 0);
+        int offset = font_offset(data, n);
         if (offset < 0 || offset > n - 12 || !stbtt_InitFont(&f->info, data, offset))
             return 0;
         f->handle = generation++ * FONTS + i;

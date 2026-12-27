@@ -28,6 +28,7 @@ export function controls(canvas, enableAudio) {
         if (document.querySelector('#tenon-input:not([hidden])')) return;
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         enableAudio();
+        if (event.target.closest?.('input,select,textarea,[contenteditable]')) return;
         if (event.code === 'F11' || event.target.closest?.('#library,#display,#inspector,#studio')) return;
         if (event.target.closest?.('button,a') && ['Space', 'Enter', 'Tab'].includes(event.code)) return;
         if (keys[event.code] && (event.code !== 'Tab' || document.activeElement === canvas)) {
@@ -48,7 +49,7 @@ export function controls(canvas, enableAudio) {
         pointer = null;
         wheel = 0;
         pads(null);
-        for (const btn of document.querySelectorAll('.pressed')) btn.classList.remove('pressed');
+        for (const btn of document.querySelectorAll('#tenon-player .pressed')) btn.classList.remove('pressed');
     }
     window.addEventListener('blur', clear);
     document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
@@ -121,7 +122,7 @@ export function controls(canvas, enableAudio) {
             canvas.focus({preventScroll: true});
         });
     }
-    for (const button of document.querySelectorAll('button[data-key]')) attach(button);
+    for (const button of document.querySelectorAll('#tenon-player button[data-key]')) attach(button);
     const full = document.querySelector('#fullscreen');
     // Some embedded and mobile browsers deny fullscreen even during a
     // user gesture. Keep the player usable at the full viewport size.

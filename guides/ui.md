@@ -18,6 +18,10 @@
 
 支持左右方向键、Home、End、Shift 扩展选区、Ctrl 加方向键或删除键按词操作、Ctrl+A/C/X/V/Z/Y 以及 Ctrl+Shift+Z。可以连续撤销 31 步。纯编辑测试用例见 [editor.bid](../tests/bid/editor.bid)，交互实例见 [search.bid](../samples/showcase/search.bid)。网页通过当前页面内的文本控件接收输入法和用户触发的剪贴板事件，不主动读取系统剪贴板。移动浏览器可能要求再点一次字段才能唤起软键盘。
 
+## 导入字体
+
+用 `Fonts().open_project(拉丁字体,中文字体)` 直接加载项目中的字体。参数相对 `assets`，留空表示内置字体。用法和发布清单见[项目网页与字体](web-template.md)。
+
 ## 网页操作提示和触屏按钮
 
 在游戏的 `begin(options)` 中声明控件。下面的例子在网页底栏放入移动、跳跃提示，并替换默认的触屏按钮。自定义控件仍然生成与键盘和手柄一样的模拟命令。Windows 和 Linux 桌面播放器无需创建网页控件。

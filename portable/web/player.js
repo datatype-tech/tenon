@@ -1,3 +1,4 @@
+import {mount} from './theme.js';
 import {shell, loadModule} from './shell.js';
 import {photography} from './photo.js';
 import {inspect} from './inspector.js';
@@ -9,7 +10,7 @@ import {controls} from './controls.js';
 import {library} from './replays.js';
 import {wasi, audio, storage} from './host.js';
 
-const canvas = document.querySelector('canvas');
+const canvas = document.querySelector('#tenon-game');
 const panel = document.querySelector('#status');
 const status = panel.querySelector('span');
 const ctx = canvas.getContext('2d', {alpha: true});
@@ -35,7 +36,7 @@ const memory = () => engine.memory;
 const monitor = inspect(canvas, memory, english, enabled('debug'));
 const studio = photography(canvas, () => engine, english);
 const mixer = audio(memory);
-const files = storage(memory, () => document.querySelector('h1').textContent, saved => menu.notice(saved));
+const files = storage(memory, () => document.querySelector('#tenon-title').textContent, saved => menu.notice(saved));
 const menu = library(files, english, canvas);
 const {sample, attach} = controls(canvas, mixer.enable);
 const gpu = graphics(memory, canvas, query.get('renderer') || 'auto');
@@ -46,8 +47,7 @@ const host = {
     open(title, ptr, count) {
         const bytes = new Uint8Array(memory().buffer, title);
         const game = new TextDecoder().decode(bytes.subarray(0, bytes.indexOf(0)));
-        document.querySelector('h1').textContent = game;
-        document.title = game + ' · Tenon';
+        mount(canvas,game);
         const opts = new Int32Array(memory().buffer, ptr, count);
         // Size the HUD for fullscreen, even when the phone starts in portrait.
         const longSide = Math.max(innerWidth, innerHeight);

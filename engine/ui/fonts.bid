@@ -1,15 +1,33 @@
 private var api=import("native.screen");
+private var assets=import("engine.assets.library");
+
+private var resolve(file,fallback) => {
+    if (file=="") return assets.root()+"/game/fonts/"+fallback;
+    if (file.starts_with("/") || file.contains("\\") || file.contains(":") ||
+        ("/"+file+"/").contains("/../") || file.contains("//")) return "";
+    return assets.project()+"/"+file;
+}
 
 var Fonts() => {
     var latin=0;
     var han=0;
-    var open(folder) => {
+    var open(folder) => this.open_files(folder+"/DejaVuSans-Bold.ttf",folder+"/DroidSansFallbackFull.ttf");
+    // Paths are relative to the game's assets directory on every platform.
+    // Leave either side empty to retain that script's built-in face.
+    var open_project(latin_name,han_name) =>
+        this.open_files(resolve(latin_name,"DejaVuSans-Bold.ttf"),resolve(han_name,"DroidSansFallbackFull.ttf"));
+
+    // Replace a pair atomically. A failed reload must leave the HUD usable.
+    var open_files(latin_file,han_file) => {
+        if (latin_file=="" || han_file=="") return false;
+        const a=api.font(latin_file);
+        if (a<=0) return false;
+        const b=api.font(han_file);
+        if (b<=0) { api.release(a); return false; }
         this.close();
-        latin=api.font(folder+"/DejaVuSans-Bold.ttf");
-        han=api.font(folder+"/DroidSansFallbackFull.ttf");
-        if (latin>0 && han>0) return true;
-        this.close();
-        return false;
+        latin=a;
+        han=b;
+        return true;
     }
     var close() => {
         api.release(latin);

@@ -35,12 +35,12 @@ export function shell(canvas, query, english, inspector) {
     if (english) {
         document.documentElement.lang = 'en';
         canvas.setAttribute('aria-label','Game');
-        document.querySelector('nav').setAttribute('aria-label','Game options');
-        document.querySelector('.touch').setAttribute('aria-label','Touch controls');
+        document.querySelector('#controls').setAttribute('aria-label','Game options');
+        document.querySelector('#tenon-player .touch').setAttribute('aria-label','Touch controls');
         document.querySelector('#status span').textContent = 'Loading game…';
-        document.querySelector('progress').setAttribute('aria-label','Loading progress');
+        document.querySelector('#status progress').setAttribute('aria-label','Loading progress');
         document.querySelectorAll('[data-en]').forEach(el => { el.textContent = el.dataset.en; });
-        document.querySelectorAll('.hints span').forEach((el, i) => {
+        document.querySelectorAll('#tenon-player .hints span').forEach((el, i) => {
             el.textContent = ['Move', 'Actions', 'Confirm', 'Settings'][i];
         });
         const titles = {tools:'Game menu', tapes:'Replays', pause:'Pause or resume (P)', audio:'Mute',
@@ -118,7 +118,7 @@ export async function loadModule(imports) {
     }
     const response = await fetch(new URL('./game.wasm', import.meta.url));
     if (!response.ok) throw new Error('game.wasm · HTTP ' + response.status);
-    const bar = document.querySelector('progress');
+    const bar = document.querySelector('#status progress');
     const size = Number(response.headers.get('Content-Length'));
     const streaming = response.headers.get('Content-Type')?.startsWith('application/wasm');
     let stream = response, total = 0;

@@ -6,6 +6,8 @@
 
 运行 `tenon studio 工程目录` 可打开[发布工作台](studio.md)，自动压缩、计算校验值并保留发布记录。
 
+项目可通过[自定义 HTML 模板、样式和字体](web-template.md)给网页播放器换肤，也可以直接沿用内置页面。
+
 ## 准备构建主机
 
 本次验证使用 [Bid 0.5.0 的 e3975ce 版本](https://github.com/datatype-tech/bid/blob/e3975ce475c93dc01b88645ce2457bebaa565bdb/docs/targets.md) 和 LLVM 18。仅看版本号无法确认编译器是否带有 WebAssembly 后端。以下探测会建立临时工程，编译并链接每种目标格式，结束时清理探测文件。它不验证显卡驱动。

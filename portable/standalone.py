@@ -22,6 +22,8 @@ def bundle(root):
     # The SDK host uses only relative static imports. Rewrite those specifiers
     # to self-contained ES modules. The linker never parses game or user code.
     def module(name, stack=()):
+        if name not in assets:
+            raise ValueError(f"Web modules must be self-contained, missing {name}")
         if name in stack:
             raise ValueError("Circular web runtime import")
         if name not in modules:
@@ -40,7 +42,11 @@ def bundle(root):
         if name.endswith((".css", ".svg")):
             mime = "text/css" if name.endswith(".css") else "image/svg+xml"
             html = html.replace('"' + name + '"', '"' + url(mime, data) + '"')
-    head, end = html.split("</body>")
+    closing = list(re.finditer(r"</body\s*>", html, re.I))
+    if not closing:
+        raise ValueError("Web template missing </body>")
+    closing = closing[-1]
+    head, end = html[:closing.start()], html[closing.end():]
     with (root / "offline.html").open("x", encoding="utf8") as out:
         out.write(head)
         out.write('<script type="application/octet-stream" id="tenon-wasm">')

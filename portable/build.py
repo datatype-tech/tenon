@@ -10,6 +10,7 @@ import tempfile
 
 from pack import pack, notices, shaders
 from toolchain import Compiler
+import webpage
 
 
 def mirror(source, dest, project=False):
@@ -73,11 +74,7 @@ def build_one(args):
         compiler.link(work, out, objects)
         notices(sdk, compiler.runtime, compiler.includes, out, fonts, args.target, compiler.sdl, compiler.vk)
         if args.target == "web":
-            for name in (sdk / "portable/web-files.txt").read_text().splitlines():
-                source = sdk / "portable/web" / name
-                if Path(name).name != name or not source.is_file() or source.is_symlink():
-                    raise ValueError(f"Missing web runtime file {name}")
-                shutil.copyfile(source, out / name)
+            webpage.stage(sdk, project, out)
         if not args.check:
             destination = output / ("linux-live" if args.target == "linux" else args.target)
             if destination.is_symlink():
