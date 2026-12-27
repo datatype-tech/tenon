@@ -8,7 +8,7 @@ vec3 domeLocal(vec3 d) {
 vec3 domeFetch(ivec3 t,ivec2 p) {
     int x=p.x<0 ? t.y-1 : (p.x>=t.y ? 0 : p.x);
     int i=t.x+t.y*clamp(p.y,0,t.z-1)+x;
-    vec4 v=texelFetch(texels,ivec2(i%2048,i/2048),0)*255.0;
+    vec4 v=texelFetch(texels,atlasAddress(i,textureSize(texels,0).x),0)*255.0;
     return v.a<0.5 ? vec3(0.0) : (v.rgb+0.5)*exp2(round(v.a)-136.0);
 }
 vec3 domeLevel(ivec3 t,vec2 uv) {
@@ -35,6 +35,10 @@ vec3 domeRadiance(vec3 d,float rough) {
 vec3 domeDisplay(vec3 d,float rough) {
     vec3 c=domeRadiance(d,rough);
     return sqrt(c/(0.81+c));
+}
+vec3 skyDisplay(vec3 ray) {
+    if (hasDome() && climate==0) return domeDisplay(ray,0.0);
+    return atmosphere(ray,true);
 }
 vec3 domeDiffuse(vec3 n) {
     vec3 p=domeLocal(n);

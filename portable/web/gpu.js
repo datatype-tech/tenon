@@ -1,5 +1,6 @@
 // Thin WebGL host for the same meshes and shaders as both desktop players.
 import {layers, translucent} from './layers.js';
+import {uploadAtlas} from './atlas.js';
 
 export function graphics(memory, canvas, choice) {
     const world = document.querySelector('#world');
@@ -39,7 +40,13 @@ export function graphics(memory, canvas, choice) {
         },
         geometry(ptr) {
             if (!draw) return 0;
-            draw(memory().buffer, ptr);
+            if (draw(memory().buffer, ptr) === false) {
+                if (choice === 'gpu') throw new Error('WebGL texture atlas exceeds device capacity');
+                world.hidden = true;
+                canvas.dataset.renderer = 'software';
+                draw = null;
+                return 0;
+            }
             world.hidden = false;
             canvas.dataset.renderer = 'webgl2';
             return 1;
@@ -158,11 +165,7 @@ function pipeline(gl, code, quality) {
         if (materials) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 18, materials, gl.RGBA, gl.FLOAT,
             new Float32Array(memory, ptr + 32 + params.byteLength, materials * 72));
         if (size && (atlas !== id || texelCount !== size)) {
-            gl.activeTexture(gl.TEXTURE1);
-            const rows = Math.ceil(size / 2048);
-            const data = new Uint8Array(rows * 8192);
-            data.set(new Uint8Array(memory, texels, size * 4));
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 2048, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+            if (!uploadAtlas(gl, memory, texels, size)) return false;
             atlas = id;
             texelCount = size;
         }

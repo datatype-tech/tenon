@@ -44,7 +44,7 @@ int edge(int v,int size,int mode) {
 }
 vec4 lookup(ivec2 p,Map t,bool srgb) {
     int i=t.base+edge(p.x,t.size.x,t.flags)+t.size.x*edge(p.y,t.size.y,t.flags>>2);
-    vec4 value=texelFetch(texels,ivec2(i%2048,i/2048),0);
+    vec4 value=texelFetch(texels,atlasAddress(i,textureSize(texels,0).x),0);
     if(srgb) value.rgb=mix(pow((value.rgb+0.055)/1.055,vec3(2.4)),value.rgb/12.92,
                             lessThanEqual(value.rgb,vec3(0.04045)));
     return value;

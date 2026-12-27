@@ -6,7 +6,7 @@ static void bind(int stage, const PortPacket* p) {
         glUniform4fv(graphics.uniforms[stage], PARAMS, &p->data[0][0]);
 }
 
-static void upload(const PortPacket* p) {
+static bool upload(const PortPacket* p) {
     glBufferData(GL_ARRAY_BUFFER, p->vertices * VERTEX_SIZE, p->points, GL_STREAM_DRAW);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, p->indices * 4, p->faces, GL_STREAM_DRAW);
     glActiveTexture(GL_TEXTURE0);
@@ -14,19 +14,28 @@ static void upload(const PortPacket* p) {
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, TABLE_WIDTH, p->materials, GL_RGBA, GL_FLOAT,
                         p->table);
     if (!p->texel_count || (p->atlas == graphics.atlas && p->texel_count == graphics.texels))
-        return;
-    graphics.atlas = p->atlas;
-    graphics.texels = p->texel_count;
+        return true;
     glActiveTexture(GL_TEXTURE1);
     int n = p->texel_count;
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 2048, (n + 2047) / 2048, 0, GL_RGBA, GL_UNSIGNED_BYTE,
-                 NULL);
-    if (n >= 2048)
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 2048, n / 2048, GL_RGBA, GL_UNSIGNED_BYTE,
-                        p->texels);
-    if (n % 2048)
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, n / 2048, n % 2048, 1, GL_RGBA, GL_UNSIGNED_BYTE,
-                        p->texels + n - n % 2048);
+    GLint limit = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &limit);
+    int w = n > 2048 * limit ? 4096 : 2048;
+    int h = (n + w - 1) / w;
+    if (w > limit || h > limit)
+        return false;
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    if (glGetError() != GL_NO_ERROR)
+        return false;
+    if (n >= w)
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, n / w, GL_RGBA, GL_UNSIGNED_BYTE, p->texels);
+    if (n % w)
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, n / w, n % w, 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                        p->texels + n - n % w);
+    if (glGetError() != GL_NO_ERROR)
+        return false;
+    graphics.atlas = p->atlas;
+    graphics.texels = n;
+    return true;
 }
 static void scene(const PortPacket* p, int phase) {
     glEnable(GL_DEPTH_TEST);
@@ -48,7 +57,7 @@ int port_gpu_frame(const PortPacket* p) {
     const int puffs = (int)p->data[13][0];
     if ((puffs && !port_gl_particles()) || !port_gl_materials((unsigned)p->data[12][3]))
         return 0;
-    upload(p);
+    if (!upload(p)) return 0;
     if (p->data[9][3]) {
         glEnable(GL_DEPTH_TEST);
         glBindFramebuffer(GL_FRAMEBUFFER, graphics.shadow);

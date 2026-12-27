@@ -23,7 +23,8 @@ with tempfile.TemporaryDirectory(prefix="tenon-panorama-") as directory:
            "--no-audio", "--width", "320", "--height", "180"]
     players = [[*cli, "--headless"]]
     if env.get("TENON_TEST_RENDERER") == "gpu" and shutil.which("xvfb-run"):
-        players.append(["xvfb-run", "-a", *cli, "--renderer", "gpu", "--fx", "0"])
+        for fx in ("0", "1", "2"):
+            players.append(["xvfb-run", "-a", *cli, "--renderer", "gpu", "--fx", fx])
     for index, player in enumerate(players):
         def pixels(tag, *flags):
             path = root / f"view-{index}-{tag}.png"

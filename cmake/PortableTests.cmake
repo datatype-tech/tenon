@@ -1,6 +1,10 @@
 tenon_test(package.web_assets "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/web_assets.py")
 option(TENON_PORTABLE_TESTS "Test builds for Web, Windows and Linux (needs cross compilers)" OFF)
 if(TENON_PORTABLE_TESTS)
+    find_program(TENON_TEST_NODE node)
+    if(TENON_TEST_NODE)
+        tenon_test(portable.atlas "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/atlas.mjs")
+    endif()
     foreach(scene panorama terrain particles surface transparency showcase defocus beams)
         tenon_test(portable.${scene} "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/${scene}.py" "${app}")

@@ -4,6 +4,7 @@ player.js
 controls.js
 host.js
 gpu.js
+atlas.js
 layers.js
 replays.js
 pad.js

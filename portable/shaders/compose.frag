@@ -61,7 +61,7 @@ void main() {
     if(depth>=1.0) {
         vec2 p=(tex-0.5)*resolution/focal;
         vec3 ray=orthographic?forwardDir:normalize(forwardDir+rightDir*p.x+upDir*p.y);
-        result=vec4(atmosphere(ray,true),1.0);
+        result=vec4(skyDisplay(ray),1.0);
     } else {
         vec3 p=positionAt(tex,linearDepth(depth));
         vec3 color=texture(sceneColor,tex).rgb;

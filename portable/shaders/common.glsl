@@ -23,6 +23,10 @@ uniform vec4 f[173];
 #define wind f[8].y
 #define lightCount int(f[8].z)
 #define wakeCount int(f[8].w)
+// Packed offsets are linear. The host selects 2048 or 4096 columns.
+ivec2 atlasAddress(int i,int width) {
+    return width==4096 ? ivec2(i&4095,i>>12) : ivec2(i&2047,i>>11);
+}
 float sat(float x) { return clamp(x,0.0,1.0); }
 
 vec3 lightProjection(vec3 p) {

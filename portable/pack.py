@@ -104,7 +104,7 @@ def shaders(work, sdk):
         stream.write('#include "gpu.h"\nconst char* const port_shaders[] = {\n')
         for name in sources:
             code = common
-            if name in ("world.frag", "sky.frag"):
+            if name in ("world.frag", "sky.frag", "compose.frag"):
                 code += (directory / "dome.glsl").read_text()
             if name in ("world.frag", "shadow.frag"):
                 code += (directory / "material.glsl").read_text()
