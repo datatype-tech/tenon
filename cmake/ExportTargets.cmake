@@ -53,7 +53,7 @@ file(MAKE_DIRECTORY "${stage}")
 if(TENON_TARGET STREQUAL "all")
     execute_process(COMMAND "${CMAKE_COMMAND}" "-DTENON_PROJECT=${TENON_PROJECT}"
         "-DTENON_OUTPUT=${stage}/linux" "-DTENON_SDK=${TENON_SDK}" "-DTENON_LIB=${TENON_LIB}"
-        -P "${TENON_SDK}/cmake/Bundle.cmake" RESULT_VARIABLE rc)
+        "-DTENON_BID=${TENON_BID}" -P "${TENON_SDK}/cmake/Bundle.cmake" RESULT_VARIABLE rc)
     if(NOT rc EQUAL 0)
         file(REMOVE_RECURSE "${stage}")
         message(FATAL_ERROR "Linux package failed")

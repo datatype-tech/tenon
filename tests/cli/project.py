@@ -72,6 +72,9 @@ def package(root):
     marker.unlink()
     cli(root, "package", project, "-o", target)
     cli(root, "package", project, "-o", target, expect=2)
+    assert not (target / "game.o").exists() and not (target / "development").exists()
+    cli(root, "--demo", "--headless", "--backend", "cpu", "--frames", 2, "--width", 96,
+        "--height", 54, "-o", "local.png", exe=project / "build/game")
     shutil.rmtree(project)
     moved = target.rename(root / "play here")
     assert not list(moved.rglob("*.bid"))
@@ -86,6 +89,7 @@ def package(root):
     cli(root, "--demo", "--headless", "--backend", "cpu", "--frames", 2, "--width", 96,
         "--height", 54, "-o", "play.png", exe=binary)
     png(root / "play.png", 96, 54)
+    assert (root / "local.png").read_bytes() == (root / "play.png").read_bytes()
 
 
 def voyage(root):

@@ -35,6 +35,7 @@ var package(sdk,dir,dest,target) => {
     if (target=="linux") return import("engine.project.bundle").export_game(sdk,dir,dest);
     var args=import("std.collections").strings();
     args.push("-DTENON_PROJECT="+dir);
+    args.push("-DTENON_BID="+sdk.compiler);
     args.push("-DTENON_OUTPUT="+dest);
     args.push("-DTENON_SDK="+sdk.root);
     args.push("-DTENON_LIB="+path.join(base(),"../lib"));

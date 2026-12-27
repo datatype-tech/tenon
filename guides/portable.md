@@ -29,6 +29,8 @@ cmake --build build --parallel 3
 | `web` | clang-18、wasm-ld-18、llvm-nm-18、WASI libc、wasm32 builtins、Binaryen wasm-opt | `index.html` 和同目录文件 |
 | `all` | 上述依赖的并集 | `linux/bin/game`、`linux/bin/game-live`、`windows/game.exe`、`web/index.html` |
 
+打包完整 Linux 游戏时，若 Bid 编译器旁或标准安装的 `lib/` 下存在配套的 `libbidrt.a`，引擎只生成一次目标文件。开发副本 `build/game` 使用当前 SDK，发行版 `bin/game` 直接链接为 `$ORIGIN/../lib`。固定工具链、源码和依赖后，SDK 所在目录的长短不会再改变发行版的链接结果。只有单文件编译器时仍能使用其内置运行库，此时发行版的构建编号和 ELF 布局可能因编译目录而异。
+
 工具搜索路径可以用 `BID`、`CC`、`TENON_WIN_CC`、`TENON_WASM_CC`、`TENON_WASM_LD`、`TENON_WASM_OPT`、`TENON_NM` 和 `TENON_WASI_SYSROOT` 覆盖。交叉编译和打包用 Python 3.9+ 与 CMake 3.28+。Windows 本机启动时使用系统 OpenGL、Win32、XInput 与 waveOut。Linux 主机上的 `run --target windows` 使用 Wine，可配置 `TENON_WINE`。
 
 ## 从模板到发布包

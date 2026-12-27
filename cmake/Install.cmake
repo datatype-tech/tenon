@@ -21,7 +21,7 @@ file(GLOB bid_bindings CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/native/*.b
 install(FILES ${bid_bindings} DESTINATION share/tenon/native)
 install(FILES guides/runtime.md DESTINATION . RENAME README.md)
 
-install(FILES cmake/Bundle.cmake DESTINATION share/tenon/cmake)
+install(FILES cmake/Bundle.cmake cmake/LinkGame.cmake DESTINATION share/tenon/cmake)
 
 # A game needs just these shared libraries and third-party notices.
 block()

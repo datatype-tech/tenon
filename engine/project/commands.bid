@@ -18,7 +18,8 @@ var help() => {
     print("  web                   --port 8000   (local preview)\n");
 }
 
-private var build(sdk,dir,check,release) => {
+private var build(sdk,dir,cmd,release) => {
+    const check=cmd=="check";
     if (!fs.exists(dir+"/main.bid") || !fs.exists(dir+"/bid.mod"))
         return cli.error("no Bid project at "+dir+" (use tenon init)");
     if (!sdk.bind(dir)) return cli.error("cannot update "+dir+"/.tenon/sdk");
@@ -33,6 +34,8 @@ private var build(sdk,dir,check,release) => {
     if (!check) {
         const out=dir+"/build";
         if (!fs.is_dir(out) && !fs.mkdir(out)) return cli.error("cannot create "+out);
+        // Bundle.cmake links the local copy and the relocatable game together.
+        if (cmd=="package") return 0;
         args.push(release ? "-O2" : "-O0");
         args.push("--link"); args.push(sdk.library);
         args.push("-o"); args.push(out+"/game");
@@ -101,7 +104,7 @@ var execute(cmd) => {
         if (fs.exists(dest)) return cli.error("choose a new package path: "+dest);
     }
     if (target=="video") {
-        const status=build(sdk,dir,false,true);
+        const status=build(sdk,dir,"build",true);
         if (status!=0) return status;
         return import("engine.project.video").export_game(dir,dest,pass);
     }
@@ -109,7 +112,7 @@ var execute(cmd) => {
     for (platform in ["linux","linux-live","windows","web"]) {
         if (target!=platform && target!="all") continue;
         if (target=="all") print("Tenon  {str}  {str}\n",cmd,platform);
-        const status=platform=="linux" ? build(sdk,dir,cmd=="check",release) :
+        const status=platform=="linux" ? build(sdk,dir,cmd,release) :
             targets.compile(sdk,dir,platform,cmd=="check",release);
         if (status!=0) return status;
     }

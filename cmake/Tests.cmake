@@ -27,6 +27,8 @@ foreach(mode cpu vulkan compute)
 endforeach()
 set_tests_properties(device.cpu PROPERTIES ENVIRONMENT "VK_DRIVER_FILES=/invalid-icd")
 set_tests_properties(device.vulkan device.compute PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
+tenon_test(package.linux_link "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/linux_link.py" "${CMAKE_COMMAND}" "${BID}")
 tenon_test(package.relocate "${Python3_EXECUTABLE}" -B
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/install.py" "${CMAKE_COMMAND}" "${CMAKE_BINARY_DIR}" "${BID}")
 tenon_bid_test(core.world world)
