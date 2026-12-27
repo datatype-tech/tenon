@@ -125,11 +125,19 @@ kbd {
   :fullscreen .touch button { pointer-events: auto }
 }
 @media (max-height: 480px) and (orientation: landscape) {
-  main { width: min(100%, calc((100svh - var(--top) - var(--bottom)) * var(--ratio))) }
+  /* Leave the score and status HUD at the top of the canvas unobstructed. */
+  main { min-width: 0; width: min(calc(100% - 100px), calc((100svh - var(--top) - var(--bottom)) * var(--ratio))) }
   .viewport { border-radius: 0 }
-  header { position: fixed; top: max(4px, var(--top)); right: max(6px, env(safe-area-inset-right)); min-height: 0 }
-  nav { background: #101113ab; border-radius: 8px }
-  nav button { height: 32px; width: 34px }
+  header {
+    position: fixed; top: max(4px, var(--top)); right: max(6px, env(safe-area-inset-right));
+    bottom: calc(70px + var(--bottom)); min-height: 0; pointer-events: none;
+  }
+  nav {
+    flex-direction: column; gap: 0; background: #101113ab; border-radius: 10px;
+    max-height: 100%; overflow-y: auto; pointer-events: auto; scrollbar-width: none;
+  }
+  nav button { height: clamp(32px, calc((100svh - 88px - var(--top) - var(--bottom)) / 5), 42px); width: 40px; flex: none }
+  #fullscreen { margin-left: 0 }
   nav button svg { width: 17px; height: 17px }
   .brand, h1, .hints { display: none }
   footer { position: fixed; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: var(--bottom); opacity: .82; min-height: 0 }

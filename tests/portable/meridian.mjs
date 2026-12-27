@@ -34,7 +34,29 @@ export async function meridian({script,call,load,result,capture,expected,ticks,g
     assert.equal(await script('document.querySelector("canvas").dataset.effects'),'1');
     assert.equal(await script('document.documentElement.scrollWidth'),390);
     await capture('phone');
+    await landscape({call,script});
     await photograph({script,call,load,output});
+}
+
+async function landscape({call,script}) {
+    // The game owns the score and health display at the top of the canvas.
+    // Both the button strip and its popovers must fit on a short screen.
+    for (const [width,height] of [[844,390],[640,360],[568,320]]) {
+        await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
+        assert.ok(await script(`(() => {
+            const rect = q => document.querySelector(q).getBoundingClientRect();
+            const nav = rect("nav"), world = rect("canvas"), pad = rect(".touch .primary");
+            return world.width >= innerWidth * .72 && world.right <= nav.left &&
+                nav.right <= innerWidth && nav.top >= 0 && nav.bottom <= pad.top;
+        })()`));
+        for (const [trigger,name] of [['tapes','library'],['options','display']]) {
+            const click = () => script('document.getElementById("'+trigger+'").click()');
+            await click();
+            assert.ok(await script('(()=>{const r=document.getElementById("'+name+'").getBoundingClientRect();' +
+                'return r.width>0 && r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight;})()'));
+            await click();
+        }
+    }
 }
 
 async function photograph({script,call,load,output}) {
