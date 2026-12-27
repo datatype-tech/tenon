@@ -12,7 +12,7 @@ static void release(Storage* s) {
 }
 
 void compute_free_buffers(void) {
-    for (int i = 0; i < GPU_BUFFERS; i++)
+    for (int i = 0; i <= GPU_BUFFERS; i++)
         release(&vk.io[i]);
     for (int i = 0; i < 6; i++)
         release(&vk.upload[i]);
@@ -79,12 +79,17 @@ static bool grow(int i, uint32_t n) {
         return false;
     VkDescriptorBufferInfo buffer = {s->object, 0, bytes};
     VkWriteDescriptorSet write = {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-                                  .dstSet = vk.set,
+                                  .dstSet = vk.set[0],
                                   .dstBinding = i,
                                   .descriptorCount = 1,
                                   .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
                                   .pBufferInfo = &buffer};
-    vk.UpdateDescriptorSets(vk.device, 1, &write, 0, NULL);
+    if (i < GPU_BUFFERS)
+        vk.UpdateDescriptorSets(vk.device, 1, &write, 0, NULL);
+    if (i == 0 || i >= 6) {
+        write.dstSet = vk.set[1];
+        vk.UpdateDescriptorSets(vk.device, 1, &write, 0, NULL);
+    }
     return true;
 }
 
@@ -111,6 +116,9 @@ bool compute_buffers(const PortPacket* p) {
             vk.CmdCopyBuffer(vk.cmd, vk.upload[i].object, s->object, 1, &region);
         }
     }
+    const uint32_t scratch = p->data[184][3] ? p->width * p->height * 4 : 64;
+    if (scratch > vk.io[GPU_BUFFERS].size && !grow(GPU_BUFFERS, scratch))
+        return false;
     vk.geometry = p->geometry;
     vk.atlas = p->atlas;
     vk.texels = p->bytes[5];

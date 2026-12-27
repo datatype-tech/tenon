@@ -45,6 +45,9 @@ struct Surface {
 @group(0) @binding(5) var<storage, read> atlas: array<u32>;
 @group(0) @binding(6) var<storage, read_write> film: array<vec4f>;
 @group(0) @binding(7) var<storage, read_write> outputPixels: array<u32>;
+// The two post passes only bind 0, 6, 7 and 8. Trace and estimate still
+// use at most eight storage bindings on the base WebGPU profile.
+@group(0) @binding(8) var<storage, read_write> filtered: array<u32>;
 const MISS = 0xffffffffu;
 const PI = 3.14159265359;
 

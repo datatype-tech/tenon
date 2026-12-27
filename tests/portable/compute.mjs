@@ -8,20 +8,33 @@ const source = Buffer.from(readFileSync(new URL('../../portable/web/gpu.js',impo
 const {graphics,adaptive} = await import('data:text/javascript;base64,'+source.toString('base64'));
 const memory = {buffer:new ArrayBuffer(1<<20)};
 const writes = [], stages = [], copies = [], destroyed = [];
-let bound, done;
+let bound, post, done;
 const device = {
     limits:{maxBufferSize:1<<20,maxStorageBufferBindingSize:1<<19,maxTextureDimension2D:2048},
     lost:new Promise(()=>{}),addEventListener(){},
-    createBindGroupLayout:({entries})=>{assert.equal(entries.length,8);return entries;},
+    createBindGroupLayout:({entries})=>{
+        assert.deepEqual(entries.map(e=>e.binding),entries.length===8?[0,1,2,3,4,5,6,7]:[0,6,7,8]);
+        return entries;
+    },
     createPipelineLayout:x=>x,
     createShaderModule:()=>({getCompilationInfo:async()=>({messages:[]})}),
     createComputePipelineAsync:async({compute})=>compute.entryPoint,
     createBuffer:({size})=>({size,destroy(){destroyed.push(this);}}),
-    createBindGroup:({entries})=>{bound=entries;return entries;},
+    createBindGroup:({entries})=>{
+        if(entries.length===8) bound=entries;
+        else {
+            post=entries;
+            for(const e of post.slice(0,3)) assert.equal(e.resource.buffer,bound[e.binding].resource.buffer);
+        }
+        return entries;
+    },
     createCommandEncoder:()=>({
         beginComputePass:()=>({
             setPipeline(program){stages.push(program);},
-            setBindGroup(i,b){assert.equal(i,0);assert.equal(b,bound);},
+            setBindGroup(i,b){
+                assert.equal(i,0);
+                assert.equal(b,['denoise','resolve'].includes(stages.at(-1))?post:bound);
+            },
             dispatchWorkgroups(x,y){
                 assert.deepEqual([x,y], stages.at(-1)==='raygen'?[12,7]:[21,12]);
             },
@@ -70,8 +83,9 @@ async function frame(expected,cached=false,phase=0,channel=0,moving=0) {
     progress.set([+cached,4]);
     assert.equal(player.api.geometry(ptr),1);
     assert.equal(player.busy(true),true);
-    assert.deepEqual(stages.splice(0),cached?['resolve']:
-        phase>=3||channel?['raygen','resolve']:['raygen','estimate','resolve']);
+    const start=cached?[]:phase>=3||channel?['raygen']:['raygen','estimate'];
+    assert.deepEqual(stages.splice(0),[...start,...(lens[0]?['denoise']:[]),'resolve']);
+    if(lens[0]) assert.ok(post[3].resource.buffer.size>=161*90*4);
     assert.equal(+host.dataset.cached,+cached);
     assert.deepEqual(copies.pop(),[768,161,90]);
     assert.deepEqual(writes.splice(0),expected);
@@ -80,6 +94,7 @@ async function frame(expected,cached=false,phase=0,channel=0,moving=0) {
     assert.equal(player.busy(true),false);
     assert.equal(host.dataset.completed,host.dataset.submitted);
 }
+const lens=new Float32Array(memory.buffer,ptr+76+(184*4+3)*4,1);
 const params=[[ptr+76,3072]], geometry=[[4096,144],[8192,12],[12288,32],[16384,4]];
 await frame([...params,...geometry,[20000,4092]]);
 await frame(params);
@@ -94,6 +109,10 @@ await frame([...params,[20000,4092]]);
 packet[11]=4100;
 await frame([...params,[20000,4100]]);
 assert.equal(destroyed.length,1);
+lens[0]=1;
+await frame(params);
+await frame(params,true);
+lens[0]=0;
 packet[11]=1<<20;
 assert.throws(()=>player.api.geometry(ptr),/limits/);
 const fallback = graphics(()=>memory,host,'auto');

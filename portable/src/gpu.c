@@ -88,7 +88,11 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
             p[179 + j][i - 1] = (slot << 16) | trace_mask(i, j, phase, tracking);
         }
     const ShadowKernel kernel = shadow_kernel(grid, phase, aa);
-    put(p[184], vec(kernel.step, kernel.neighbors, kernel.center), 0);
+    // A lens, bloom or warped sampling reads other pixels. Filter visibility
+    // once before any cross-pixel lookups, leaving raw TAA history untouched.
+    bool lens = view.aperture > 0 || ((view.filmic || view.graded) && view.grade.bloom > 0);
+    bool warp = tenon_port_option(FILTER) == 1 && tenon_port_option(FILTER_GAIN) > 0;
+    put(p[184], vec(kernel.step, kernel.neighbors, kernel.center), shadows && (lens || warp));
     phase = 1 + phase % 1048576;
     put(p[10], vec(w, h, grid.columns), grid.rows);
     put(p[11], vec(aa, tenon_port_option(FILTER), tenon_port_option(FILTER_GAIN) * .01f), 0);

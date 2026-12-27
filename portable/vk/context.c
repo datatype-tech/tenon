@@ -130,15 +130,17 @@ void port_compute_stop(void) {
         vk.DestroyFence(d, vk.done, NULL);
     if (vk.commands)
         vk.DestroyCommandPool(d, vk.commands, NULL);
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < 4; i++)
         if (vk.pipeline[i])
             vk.DestroyPipeline(d, vk.pipeline[i], NULL);
-    if (vk.layout)
-        vk.DestroyPipelineLayout(d, vk.layout, NULL);
     if (vk.pool)
         vk.DestroyDescriptorPool(d, vk.pool, NULL);
-    if (vk.bindings)
-        vk.DestroyDescriptorSetLayout(d, vk.bindings, NULL);
+    for (int i = 0; i < 2; i++) {
+        if (vk.layout[i])
+            vk.DestroyPipelineLayout(d, vk.layout[i], NULL);
+        if (vk.bindings[i])
+            vk.DestroyDescriptorSetLayout(d, vk.bindings[i], NULL);
+    }
     if (d && vk.DestroyDevice)
         vk.DestroyDevice(d, NULL);
     if (vk.instance && vk.DestroyInstance)

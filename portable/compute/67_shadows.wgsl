@@ -45,3 +45,14 @@ fn resolveShadow(p:vec2i,c:vec4f) -> vec3f {
     }
     return saturate(reference-sum/mass);
 }
+
+// A single packed display sample per pixel keeps the lens gather independent
+// of the cost of shadow filtering. Never feed this plane into the next frame.
+fn prefiltered() -> bool { return f[184].w!=0.; }
+@compute @workgroup_size(8,8)
+fn denoise(@builtin(global_invocation_id) id:vec3u) {
+    if (any(id.xy>=screen())) { return; }
+    let index=id.y*screen().x+id.x;
+    let c=resolveShadow(vec2i(id.xy),film[index]);
+    filtered[index]=pack4x8unorm(vec4f(c,1));
+}

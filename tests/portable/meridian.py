@@ -27,6 +27,22 @@ def marble(path):
         assert sum(sample) > 50 * len(sample) and max(sample) - min(sample) > 12, path
 
 
+def wall(renderer):
+    # Same out-of-focus receiver and four sparse passes as meridian.mjs.
+    path = root / f"wall-{renderer}.png"
+    run(live, "--headless", "--renderer", renderer, "--no-audio", "--width", "768",
+        "--height", "432", "--rays", "192", "--fx", "2", "--aa", "taa", "--stride", "1",
+        "--ticks", "4", "--capture", path)
+    with Image.open(path) as image:
+        region = image.crop((48, 68, 168, 143)).getchannel("G")
+        green = region.load()
+        residual = [(green[x, y] - (green[x-1, y] + green[x+1, y] +
+                                    green[x, y-1] + green[x, y+1]) / 4) ** 2
+                    for y in range(1, 74) for x in range(1, 119)]
+        rms = (sum(residual) / len(residual)) ** .5
+        assert 40 < ImageStat.Stat(region).mean[0] < 80 and .1 < rms < .82, (renderer, rms)
+
+
 with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
     root = Path(folder)
     project = root / "Project 子午庭"
@@ -56,6 +72,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
     assert (root / "live.tnr").read_bytes() == tape
     run(live, *base, "--ticks", "2", "--capture", "start.png")
     marble(root / "start.png")
+    wall("software")
     photo = [*base, "--ticks", "2", "--photo", "2", "--no-audio", "--capture"]
     for n in (1, 4):
         env["TENON_SOFTWARE_THREADS"] = str(n)
@@ -69,6 +86,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
     assert (root / "start.png").read_bytes() != (root / "fx1.png").read_bytes()
     if env.get("TENON_TEST_RENDERER") == "gpu" and shutil.which("xvfb-run"):
         env.pop("VK_DRIVER_FILES")
+        wall("gpu")
         video = ["--ticks", "2", "--renderer", "gpu", "--no-audio", "--capture", "gl.png"]
         run("xvfb-run", "-a", "env", "SDL_VIDEODRIVER=x11", "LIBGL_ALWAYS_SOFTWARE=1",
             live, *base[1:], *video)

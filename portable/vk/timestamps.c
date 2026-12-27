@@ -41,7 +41,7 @@ void compute_clock_stamp(unsigned stage, bool end) {
     if (!vk.timing)
         return;
     // Pair timestamps only for dispatched kernels. A cached frame may
-    // run just the third (resolve) kernel, with no primary or fill pass.
+    // run only the post passes, with no primary or fill pass.
     unsigned id = vk.measured * 2 + end;
     vk.CmdWriteTimestamp(
         vk.cmd, end ? VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT : VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,

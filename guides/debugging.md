@@ -31,7 +31,7 @@ Windows 的 `game.exe` 和 Linux 的 `game-live` 可在全屏模式使用 F3。�
 
 ### 查看 Vulkan 设备时间
 
-打开 F3、`--profile` 或 `--trace` 时，轻量版还会尝试在所选计算队列上记录[设备时间戳](https://docs.vulkan.org/samples/latest/samples/api/timestamp_queries/README.html)。F3 的 `GPU ms` 一行按毫秒列出发射与着色、缺失像素重建和最终显示处理。缓存命中可以跳过前两项。缺少时间戳或查询分配失败时仍可正常游戏和记录主机时间。
+打开 F3、`--profile` 或 `--trace` 时，轻量版还会尝试在所选计算队列上记录[设备时间戳](https://docs.vulkan.org/samples/latest/samples/api/timestamp_queries/README.html)。F3 的 `GPU ms` 一行按毫秒列出发射与着色、缺失像素重建和最终显示处理。开启[阴影降噪与镜头效果](live-rays.md)时，最后一项包含降噪时间。缓存命中可以跳过前两项。缺少时间戳或查询分配失败时仍可正常游戏和记录主机时间。
 
 `trace` 事件的 `args.gpuUs` 使用整数微秒，字段为 `trace`、`fill`、`resolve`。跳过的阶段不写对应字段，整帧没有设备时间时省略 `gpuUs`。`--profile` 按成功读取设备计时的帧数计算平均值，该帧跳过的阶段记为零。设备区间可能重叠，不能直接相加计算 FPS。使用软件 Vulkan 驱动时读到的是该驱动的时间戳。
 

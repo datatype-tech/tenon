@@ -23,6 +23,7 @@ export async function meridian({script,call,load,result,capture,expected,ticks,g
         fs.writeFileSync(path.join(output, 'atrium.png'), Buffer.from(shot.data,'base64'));
         await capture('start');
     }
+    await wall({script,load,result,gpu});
     // A real-time high-effects game defaults to TAA. Fixed captures above
     // still take the same exact samples independent of the presentation rate.
     await load(720,540,'?width=192&rays=96&renderer=software&no-audio=1&save=0',null);
@@ -42,6 +43,29 @@ export async function meridian({script,call,load,result,capture,expected,ticks,g
     await capture('phone');
     await landscape({call,script});
     await photograph({script,call,load,output});
+}
+
+// This patch is in the out-of-focus shadow of a stone wall. Gathering
+// unfiltered neighbors for the lens brings back high-frequency dark specks.
+async function wall({script,load,result,gpu}) {
+    await load(960,640,'?width=768&height=432&rays=192&no-audio=1&save=0&aa=taa&stride=1&ticks=4&debug=1',2);
+    const d = await result();
+    assert.equal(d.renderer,gpu?'webgpu':'wasm-rt');
+    assert.equal(+d.coverage,4);
+    const [mean,rms] = await script(`(() => {
+        const ctx = new OffscreenCanvas(120,75).getContext('2d');
+        ctx.drawImage(document.getElementById('world'),-48,-68);
+        const p = ctx.getImageData(0,0,120,75).data;
+        let s=0, e=0;
+        for (let y=1;y<74;y++) for (let x=1;x<119;x++) {
+            const i = (y*120+x)*4+1;
+            s+=p[i];
+            e+=(p[i]-(p[i-4]+p[i+4]+p[i-480]+p[i+480])*.25)**2;
+        }
+        return [s/(118*73),Math.sqrt(e/(118*73))];
+    })()`);
+    console.log(d.renderer,'defocused wall',mean,rms);
+    assert.ok(mean>40 && mean<80 && rms>.1 && rms<.82);
 }
 
 async function landscape({call,script}) {

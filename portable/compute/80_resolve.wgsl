@@ -3,7 +3,10 @@
 fn filmAt(p:vec2i) -> vec4f {
     let s=screen();
     let xy=vec2u(clamp(p,vec2i(0),vec2i(s)-1));
-    return film[xy.y*s.x+xy.x];
+    let index=xy.y*s.x+xy.x;
+    let raw=film[index];
+    if (prefiltered()) { return vec4f(unpack4x8unorm(filtered[index]).xyz,raw.w); }
+    return raw;
 }
 fn bilinear(p:vec2f) -> vec4f {
     let i=vec2i(floor(p));
@@ -31,20 +34,23 @@ fn smoothEdge(p:vec2f,c:vec3f) -> vec3f {
 fn defocus(p:vec2f,c:vec3f,z:f32) -> vec3f {
     let aperture=f[14].x*f[10].x/f[2].w;
     let coc=(z-f[14].y)*aperture;
-    let radius=min(abs(coc),min(24.0,0.04*f[10].y));
+    let radius=min(abs(coc),min(14.0,0.022*f[10].y));
     if (radius<=0.65) { return c; }
     var sum=c*c;
     var amount=1.;
     var dir=vec2f(1,0);
-    for (var i=0;i<16;i++) {
-        let r=sqrt((f32(i)+0.5)/16.)*radius;
-        let q=filmAt(vec2i(round(p+dir*r)));
+    // Match the CPU lens disk and omit taps outside the image.
+    for (var i=0;i<20;i++) {
+        let r=sqrt((f32(i)+0.5)/20.)*radius;
+        let at=vec2u(vec2i(floor(p+dir*r+.5)));
+        dir=mat2x2f(-0.73736888,0.67549029,-0.67549029,-0.73736888)*dir;
+        if (any(at>=screen())) { continue; }
+        let q=filmAt(vec2i(at));
         let other=(q.w-f[14].y)*aperture;
         let reach=select(abs(other),radius,coc>0. && other<coc);
         let w=saturate(reach-r+0.65);
         sum+=q.xyz*q.xyz*w;
         amount+=w;
-        dir=mat2x2f(-0.737369,-0.67549,0.67549,-0.737369)*dir;
     }
     return mix(c,sqrt(sum/amount),saturate(2.*(radius-0.65)));
 }
@@ -115,14 +121,14 @@ fn resolve(@builtin(global_invocation_id) id:vec3u) {
     let ndc=(vec2f(id.xy)+0.5)/f[10].xy*2.-1.;
     var p=vec2f(id.xy);
     var q=filmAt(vec2i(id.xy));
-    if (f[11].x==2.) { storeHistory(id.xy,q); }
+    if (f[11].x==2.) { storeHistory(id.xy,film[id.y*screen().x+id.x]); }
     if (style==1u && gain>0.) {
         let k=1.-0.38*gain*sqr(saturate(1.-dot(ndc,ndc)*0.5));
         p=(ndc*k+1.)*0.5*f[10].xy-0.5;
         q=bilinear(p);
     }
     var c=q.xyz;
-    if (shadowGuide()) { c=resolveShadow(vec2i(round(p)),q); }
+    if (shadowGuide() && !prefiltered()) { c=resolveShadow(vec2i(id.xy),q); }
     if (f[11].x==1.) { c=smoothEdge(p,c); }
     if (fx()==2u && f[9].y==0.) {
         if (f[14].x>0.) { c=defocus(p,c,q.w); }

@@ -57,11 +57,11 @@ typedef struct {
     VkCommandBuffer cmd;
     VkFence done;
     VkDescriptorPool pool;
-    VkDescriptorSetLayout bindings;
-    VkDescriptorSet set;
-    VkPipelineLayout layout;
-    VkPipeline pipeline[3];
-    Storage io[GPU_BUFFERS], upload[6];
+    VkDescriptorSetLayout bindings[2];
+    VkDescriptorSet set[2];
+    VkPipelineLayout layout[2];
+    VkPipeline pipeline[4];
+    Storage io[GPU_BUFFERS + 1], upload[6];
     uint32_t geometry, atlas, texels;
     uint32_t* packed;
     size_t capacity;

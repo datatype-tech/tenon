@@ -19,21 +19,30 @@ static bool submit(const PortPacket* p) {
     const VkAccessFlags write = VK_ACCESS_SHADER_WRITE_BIT, read = VK_ACCESS_SHADER_READ_BIT;
     sync(VK_PIPELINE_STAGE_TRANSFER_BIT | cs, VK_ACCESS_TRANSFER_WRITE_BIT | write, cs,
          read | write);
-    vk.CmdBindDescriptorSets(vk.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, vk.layout, 0, 1, &vk.set, 0,
-                             NULL);
     compute_clock_begin();
     bool estimate = !p->data[9][1] && p->data[9][2] + 1 < p->data[13][3];
-    for (int i = p->data[13][2] > 0 ? 2 : 0; i < 3; i++) {
-        if (i == 1 && !estimate)
+    bool denoise = p->data[184][3] != 0;
+    int bound = -1;
+    for (int i = p->data[13][2] > 0 ? 2 : 0; i < 4; i++) {
+        if ((i == 1 && !estimate) || (i == 2 && !denoise))
             continue;
+        int group = i >= 2;
+        if (group != bound) {
+            vk.CmdBindDescriptorSets(vk.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, vk.layout[group], 0, 1,
+                                     &vk.set[group], 0, NULL);
+            bound = group;
+        }
         if (i)
             sync(cs, write, cs, read | write);
         vk.CmdBindPipeline(vk.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, vk.pipeline[i]);
         unsigned w = i ? p->width : (unsigned)p->data[10][2];
         unsigned h = i ? p->height : (unsigned)p->data[10][3];
-        compute_clock_stamp(i, false);
+        // Include a separate visibility dispatch in the same post interval.
+        if (i < 3 || !denoise)
+            compute_clock_stamp(i >= 2 ? 2 : i, false);
         vk.CmdDispatch(vk.cmd, (w + 7) / 8, (h + 7) / 8, 1);
-        compute_clock_stamp(i, true);
+        if (i != 2)
+            compute_clock_stamp(i == 3 ? 2 : i, true);
     }
     sync(cs, write, VK_PIPELINE_STAGE_HOST_BIT, VK_ACCESS_HOST_READ_BIT);
     VkSubmitInfo work = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
