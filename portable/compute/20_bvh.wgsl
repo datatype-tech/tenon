@@ -49,7 +49,7 @@ fn trace(r:Ray,shadow:bool,secondary:bool) -> Hit {
         for (var j=0u;j<node.count;j++) {
             let id=order[node.first+j];
             let a=verts[faces[3u*id]];
-            if (secondary && a.water!=0u) { continue; }
+            if (secondary && (a.tag>>24u)!=0u) { continue; }
             let b=verts[faces[3u*id+1u]];
             let c=verts[faces[3u*id+2u]];
             let x=shear(a.posNx.xyz-r.org,ax,k);

@@ -70,6 +70,19 @@ def run(*args):
     print(result.stdout)
 
 
+def inspect_front(game, renderer):
+    # Only the front-most 25% red pane supplies these attributes. Its
+    # emission is shown with the live tone curve before any compositing.
+    for view, rgb in [("opacity", (64, 64, 64)), ("emission", (190, 0, 0))]:
+        path = root / f"{renderer}-{view}.png"
+        run(game, "--headless", "--renderer", renderer, "--ticks", "1", "--width", "256",
+            "--height", "256", "--rays", "native", "--view", view, "--no-audio",
+            "--capture", path)
+        with Image.open(path) as frame:
+            value = frame.convert("RGB").getpixel((160, 128))
+        assert all(abs(a-b) <= 1 for a, b in zip(rgb, value)), (view, value)
+
+
 def verify(name, *args, effects=2):
     path = root / (name + ".png")
     run(*args, "--ticks", "2", "--stride", "1", "--width", "256", "--height", "256",
@@ -102,8 +115,10 @@ with tempfile.TemporaryDirectory(prefix="tenon-alpha-") as tmp:
     game = project / "build/linux-live/game"
     env["TENON_SOFTWARE_THREADS"] = "1"
     single = verify("serial", game, "--headless")
+    inspect_front(game, "software")
     verify_shadows("cpu", game, "--headless", "--renderer", "software")
     if gpu:
+        inspect_front(game, "gpu")
         verify_shadows("compute", game, "--headless", "--renderer", "gpu")
     env["TENON_SOFTWARE_THREADS"] = "4"
     assert single == verify("parallel", game, "--headless")

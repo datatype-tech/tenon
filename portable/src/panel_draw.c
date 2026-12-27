@@ -1,5 +1,6 @@
 #ifndef __wasm__
 #include "panel.h"
+#include "inspect.h"
 #include "screen.h"
 #include <math.h>
 #include <stdio.h>
@@ -20,10 +21,15 @@ static const char* label(const GraphicsPanel* p, int row) {
     const char* quality[] = {off, localized(p, "Medium", "标准"), localized(p, "High", "高")};
     const char* looks[] = {off, "Convex", "Vignette", "Mono", "Cinema", "Warm", "Cool", "Sepia"};
     const char* styles[] = {off, "凸透镜", "暗角", "黑白", "胶片", "暖色", "冷色", "怀旧"};
-    const char* views[] = {"Beauty",    "Albedo",   "Normals", "Depth",
-                           "Roughness", "Metallic", "AO",      "Triangles"};
-    const char* layers[] = {"最终画面", "反照率", "法线",     "深度",
-                            "粗糙度",   "金属度", "环境遮蔽", "三角形"};
+    const char* views[] = {"Beauty",   "Albedo", "Normals",   "Depth",   "Roughness",
+                           "Metallic", "AO",     "Triangles", "Objects", "Materials",
+                           "UV 0",     "UV 1",   "Emission",  "Opacity"};
+    const char* layers[] = {"最终画面",   "反照率",     "法线",   "深度",     "粗糙度",
+                            "金属度",     "环境遮蔽",   "三角形", "物体编号", "材质编号",
+                            "纹理坐标 0", "纹理坐标 1", "自发光", "不透明度"};
+    _Static_assert(sizeof views / sizeof *views == VIEW_COUNT &&
+                       sizeof layers / sizeof *layers == VIEW_COUNT,
+                   "Missing view labels");
     static char number[32];
     int n = p->value[row];
     switch (row) {

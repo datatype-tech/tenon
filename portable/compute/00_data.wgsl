@@ -5,7 +5,7 @@ struct Vertex {
     nUv: vec4f,
     uv1: vec2f,
     material: u32,
-    water: u32,
+    tag: u32, // Mesh.object_id in bits 0..23, water slot in bits 24..31
 }
 struct Node {
     lo: vec3f,

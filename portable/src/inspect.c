@@ -31,40 +31,11 @@ EXPOSE("tenon_nodes") int port_nodes(void) {
 }
 #endif
 
-// The attribute views use the closest visible surface before applying
-// lighting, defocus, display transforms or any screen-space filters.
-V3 port_attribute(PhotoSurface h, int face, float z) {
-    float v;
-    switch (port_channel) {
-    case VIEW_ALBEDO: {
-        V3 c = h.paint.base;
-        return scale(vec(sqrtf(sat(c.x)), sqrtf(sat(c.y)), sqrtf(sat(c.z))), 255);
-    }
-    case VIEW_NORMAL:
-        return scale(add(h.normal, vec(1, 1, 1)), 127.5f);
-    case VIEW_DEPTH:
-        v = 8 / (8 + z);
-        break;
-    case VIEW_ROUGHNESS:
-        v = h.paint.rough;
-        break;
-    case VIEW_METALLIC:
-        v = h.paint.metal;
-        break;
-    case VIEW_AO:
-        v = h.ao;
-        break;
-    default:
-        return rgb(photo_hash((uint32_t)face + 1));
-    }
-    return scale(vec(255, 255, 255), v);
-}
-
 // Between frames the CPU owns the same triangles and BVH sent to the GPU.
 // Trace the centre of a requested output pixel, with no jitter and no GPU
 // readback. All callers get a value copy before the next simulation step.
 EXPOSE("tenon_probe") const float* port_probe(int x, int y) {
-    static float out[16];
+    static float out[PROBE_VALUES];
     if ((unsigned)x >= (unsigned)screen.width || (unsigned)y >= (unsigned)screen.height)
         return NULL;
     // A game can unload an atlas while simulation advances without drawing.
@@ -104,13 +75,26 @@ EXPOSE("tenon_probe") const float* port_probe(int x, int y) {
     out[11] = h.paint.base.z;
     out[12] = h.paint.rough;
     out[13] = h.paint.metal;
+    // Preserve the original sixteen values for existing Wasm consumers.
+    out[16] = world.points[world.faces[hit.id].a].tag & 0xffffffu;
+    out[17] = h.opacity;
+    V3 uv = port_uv(hit, false), uv1 = port_uv(hit, true);
+    out[18] = uv.x;
+    out[19] = uv.y;
+    out[20] = uv1.x;
+    out[21] = uv1.y;
+    out[22] = h.paint.emission.x;
+    out[23] = h.paint.emission.y;
+    out[24] = h.paint.emission.z;
+    out[25] = h.ao;
     return out;
 }
 
 #ifndef __wasm__
 static int px = -1, py = -1;
-const char* const port_channels[VIEW_COUNT] = {"beauty",    "albedo",   "normal", "depth",
-                                               "roughness", "metallic", "ao",     "triangles"};
+const char* const port_channels[VIEW_COUNT] = {
+    "beauty",    "albedo",  "normal",    "depth", "roughness", "metallic", "ao",
+    "triangles", "objects", "materials", "uv0",   "uv1",       "emission", "opacity"};
 
 bool port_view_option(const char* key, const char* value) {
     if (!strcmp(key, "--trace")) {
@@ -142,7 +126,7 @@ bool port_probe_valid(int width, int height) {
     return px < width && py < height;
 }
 // The game may release its scene and textures before the window closes.
-static float last_probe[16];
+static float last_probe[PROBE_VALUES];
 static bool sampled;
 void port_sample_probe(void) {
     // Store a copy. The interactive pointer can issue more queries between
@@ -162,7 +146,10 @@ void port_report_probe(void) {
         return;
     }
     printf(" | triangle %.0f | material %.0f | depth %.6g | position %.6g %.6g %.6g"
-           " | normal %.6g %.6g %.6g | albedo %.6g %.6g %.6g | roughness %.6g | metallic %.6g\n",
+           " | normal %.6g %.6g %.6g | albedo %.6g %.6g %.6g | roughness %.6g | metallic %.6g",
            p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13]);
+    printf(" | object %.0f | opacity %.6g | uv0 %.6g %.6g | uv1 %.6g %.6g"
+           " | emission %.6g %.6g %.6g | ao %.6g\n",
+           p[16], p[17], p[18], p[19], p[20], p[21], p[22], p[23], p[24], p[25]);
 }
 #endif

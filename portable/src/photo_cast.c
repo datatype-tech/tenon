@@ -95,7 +95,7 @@ bool photo_cast(const PhotoMesh* mesh, PhotoRay ray, PhotoHit* hit) {
             int id = mesh->ids[node->first + i];
             Face f = mesh->faces[id];
             const Point *a = mesh->points + f.a, *b = mesh->points + f.b, *c = mesh->points + f.c;
-            if (ray.skip_water && a->water)
+            if (ray.skip_water && (a->tag >> 24))
                 continue;
             V3 x = shear(sub(a->data.position, ray.start), k);
             V3 y = shear(sub(b->data.position, ray.start), k);

@@ -53,7 +53,8 @@ with tempfile.TemporaryDirectory(prefix="tenon-refine-") as work:
     probes = {}
     reconstruction = {}
     for mode in modes:
-        for view in ["beauty", "albedo", "normal", "depth", "roughness", "metallic", "ao", "triangles"]:
+        for view in ["beauty", "albedo", "normal", "depth", "roughness", "metallic", "ao",
+                     "triangles", "objects", "materials", "uv0", "uv1", "emission", "opacity"]:
             path = tmp / f"{mode}-{view}.png"
             args = [game, "--renderer", mode, "--headless", "--no-audio", "--width", "320",
                     "--height", "180", "--ticks", "1", "--view", view, "--probe", "160,90",
@@ -61,6 +62,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-refine-") as work:
             log = run(*args)
             assert "Tenon probe | 160,90 | triangles " in log and " | material " in log, log
             assert " | position " in log and " | normal " in log and " | metallic " in log, log
+            assert " | object 3 | opacity 1 | uv0 -" in log and " | uv1 0 0 | emission 0 0 0" in log
             if view == "beauty":
                 continue
             pixels = Image.open(path).convert("RGB")
@@ -74,7 +76,14 @@ with tempfile.TemporaryDirectory(prefix="tenon-refine-") as work:
             else:
                 delta = ImageChops.difference(probes[view], pixels)
                 assert max(ImageStat.Stat(delta).mean) < 0.3, view
-        assert len({a.tobytes() for a in probes.values()}) == 7
+        assert len({probes[k].tobytes() for k in ("albedo", "normal", "depth", "roughness",
+                                               "metallic", "ao", "triangles")}) == 7
+        # Two brass objects share a material. UV0 includes negative coordinates.
+        for k, count in [("objects", 4), ("materials", 3), ("opacity", 2)]:
+            assert len(probes[k].getcolors()) == count
+        assert probes["objects"].getpixel((160, 90)) == (241, 233, 221)
+        assert probes["uv0"].getpixel((160, 90)) == (220, 240, 0)
+        assert not probes["uv1"].getbbox() and not probes["emission"].getbbox()
         for key,value in [("--probe","320,0"), ("--probe","3,"), ("--probe","0,-1"),
                           ("--view","unknown")]:
             invalid = subprocess.run([game,"--headless","--width","320",key,value],cwd=tmp,

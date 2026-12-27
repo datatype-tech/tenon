@@ -49,7 +49,7 @@ export function probe(canvas,engine,english,reveal) {
         mark.style.left = (x+.5)*100/canvas.width+'%';
         mark.style.top = (y+.5)*100/canvas.height+'%';
         mark.hidden = false;
-        const read = Array.from(new Float32Array(engine().memory.buffer,ptr,16));
+        const read = Array.from(new Float32Array(engine().memory.buffer,ptr,26));
         const [triangle,material,depth] = read;
         const point = {frame:+canvas.dataset.frames,tick:+canvas.dataset.ticks,view:submitted,x,y};
         const prefix = '#'+point.frame+' · '+x+', '+y+' · ';
@@ -60,11 +60,16 @@ export function probe(canvas,engine,english,reveal) {
             return;
         }
         latest = {...point,hit:true,triangle,material,depth,position:read.slice(3,6),
-            normal:read.slice(6,9),albedo:read.slice(9,12),roughness:read[12],metallic:read[13]};
+            normal:read.slice(6,9),albedo:read.slice(9,12),roughness:read[12],metallic:read[13],
+            object:read[16],opacity:read[17],uv0:read.slice(18,20),uv1:read.slice(20,22),
+            emission:read.slice(22,25),ao:read[25]};
         const triple = v => v.map(x=>x.toFixed(3)).join(' ');
         out.textContent = prefix+(english?'Tri ':'面 ')+triangle+(english?' · Mat ':' · 材质 ')+material+
             '\nZ '+depth.toFixed(4)+'   R '+read[12].toFixed(2)+'   M '+read[13].toFixed(2)+
-            '\nP '+triple(latest.position)+'\nN '+triple(latest.normal)+'\nRGB '+triple(latest.albedo);
+            '\n'+(english?'Object ':'物体 ')+latest.object+'   AO '+latest.ao.toFixed(2)+
+            '   α '+latest.opacity.toFixed(2)+'\nP '+triple(latest.position)+'\nN '+triple(latest.normal)+
+            '\nRGB '+triple(latest.albedo)+'\n'+(english?'Emission ':'自发光 ')+triple(latest.emission)+
+            '\nUV 0  '+triple(latest.uv0)+'\nUV 1  '+triple(latest.uv1);
     },true);
     return {
         init(view) {

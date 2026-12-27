@@ -16,7 +16,8 @@ static float transforms[2][12];
 static int vertex_count, face_count;
 static unsigned serial;
 static int64_t token;
-static int selected, current_material, current_water;
+static int selected, current_material;
+static uint32_t current_tag;
 
 void port_free_models(void) {
     free(sources);
@@ -90,7 +91,7 @@ Corner port_transform(Corner v) {
 static int transform(int i) {
     Source* src = sources + i;
     if (src->epoch != serial) {
-        src->vertex = port_emit(port_transform(src->local), current_material, current_water);
+        src->vertex = port_emit(port_transform(src->local), current_material, current_tag);
         src->epoch = serial;
     }
     return src->vertex;
@@ -105,7 +106,7 @@ static bool prepare(int material, int object, int total) {
         ++serial;
     }
     current_material = material;
-    current_water = port_liquid_id(object);
+    current_tag = port_surface_tag(object);
     selected = 0;
     return true;
 }

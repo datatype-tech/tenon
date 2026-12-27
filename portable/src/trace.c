@@ -70,8 +70,8 @@ V3 trace_pixel(float x, float y, int tap, float* depth, ShadowLoss* loss) {
         float cone = (view.ortho ? 1 : hit.t) / view.focal;
         PhotoSurface h = photo_surface(&world, ray, hit, cone);
         if (port_channel)
-            return port_attribute(h, hit.id, z);
-        int water = world.points[world.faces[hit.id].a].water;
+            return port_attribute(h, hit, z);
+        int water = world.points[world.faces[hit.id].a].tag >> 24;
         V3 eye = scale(d, -1), c;
         if (water) {
             float shadow = view.lights ? .65f + .35f * trace_visibility(h, view.sun, 1e9f) : 1;

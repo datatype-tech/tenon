@@ -17,7 +17,7 @@ static int midpoint(int edges[4][2], int side, int k) {
         return -1;
     return base + (2 * (k % 4) + 1) * (side % 2 ? 1 : 9);
 }
-static int cell(Page* p, int edges[4][2], int material, int water, int x, int z) {
+static int cell(Page* p, int edges[4][2], int material, uint32_t tag, int x, int z) {
     const int offset = z * 9 + x;
     const int start = p->vertex + offset;
     int mid[] = {x == 0 ? midpoint(edges, 0, z) : -1, z == 7 ? midpoint(edges, 1, x) : -1,
@@ -34,7 +34,7 @@ static int cell(Page* p, int edges[4][2], int material, int water, int x, int z)
                      .5f * (a.v + b.v),
                      0,
                      0};
-    const int c = port_emit(port_transform(center), material, water);
+    const int c = port_emit(port_transform(center), material, tag);
     int corners[] = {0, 9, 10, 1, 0};
     int count = 0;
     for (int i = 0; i < 4; ++i) {
@@ -54,11 +54,12 @@ int32_t tenon_terrain_draw(int64_t frame, int32_t material, int32_t object) {
         (unsigned)material >= view.materials || !port_reserve(land.requested * 224))
         return 0;
     land.pending = false;
-    int before = port_count(), water = port_liquid_id(object);
+    int before = port_count();
+    uint32_t tag = port_surface_tag(object);
     for (int i = 0; i < land.requested; i++) {
         Page* p = land.active[i];
         for (int j = 0; j < SAMPLES; j++) {
-            int k = port_emit(port_transform(p->grid[j]), material, water);
+            int k = port_emit(port_transform(p->grid[j]), material, tag);
             if (!j)
                 p->vertex = k;
         }
@@ -72,7 +73,7 @@ int32_t tenon_terrain_draw(int64_t frame, int32_t material, int32_t object) {
                 edges[k][h] = neighbor(p->tile, k, h);
         for (int z = 0; z < 8; z++)
             for (int x = 0; x < 8; x++)
-                seams += cell(p, edges, material, water, x, z);
+                seams += cell(p, edges, material, tag, x, z);
     }
     land.triangles = port_count() - before;
     return seams == land.seams;

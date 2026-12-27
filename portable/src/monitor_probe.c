@@ -35,6 +35,17 @@ void panel_probe(const GraphicsPanel* p, int y) {
     triple(p, y + 77, "World", hit + 3);
     triple(p, y + 98, "Normal", hit + 6);
     triple(p, y + 119, "Albedo", hit + 9);
+    triple(p, y + 140, "Emission", hit + 22);
+    for (int i = 0; i < 2; i++) {
+        snprintf(line, sizeof line, "UV %d", i);
+        panel_text(p, 18, y + 160 + 19 * i, 12, MUTED, line, 0);
+        snprintf(line, sizeof line, "%.5g     %.5g", hit[18 + 2 * i], hit[19 + 2 * i]);
+        panel_text(p, 288, y + 160 + 19 * i, 12, WHITE, line, 2);
+    }
+    snprintf(line, sizeof line, "Object %.0f", hit[16]);
+    panel_text(p, 18, y + 199, 12, GOLD, line, 0);
+    snprintf(line, sizeof line, "AO %.2f   A %.2f", hit[25], hit[17]);
+    panel_text(p, 288, y + 199, 12, MUTED, line, 2);
 }
 
 static void crosshair(int radius, int half, int color) {

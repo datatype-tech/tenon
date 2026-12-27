@@ -39,6 +39,12 @@ export async function inspection({load,call,script,capture}) {
     assert.ok(scene.triangles>0 && scene.nodes>0 && scene.view==='normal');
     assert.deepEqual([hit.x,hit.y,hit.view,hit.frame,hit.tick],[160,90,'normal',+before.frames,+before.ticks]);
     assert.ok(hit.hit && hit.material>=0 && hit.triangle>=0 && hit.triangle<scene.triangles);
+    assert.equal(hit.object,3);
+    assert.equal(hit.opacity,1);
+    assert.equal(hit.ao,1);
+    assert.deepEqual(hit.emission,[0,0,0]);
+    assert.deepEqual(hit.uv1,[0,0]);
+    assert.ok(Math.abs(hit.uv0[0]+.136922)<.001 && Math.abs(hit.uv0[1]+.058703)<.001);
     assert.ok(hit.depth>0 && Math.abs(Math.hypot(...hit.normal)-1)<.0001);
     assert.ok([...hit.position,...hit.albedo,hit.roughness,hit.metallic].every(Number.isFinite));
     const settled = async frames=>{
@@ -63,4 +69,18 @@ export async function inspection({load,call,script,capture}) {
     assert.deepEqual(changed.probe,hit);
     console.log('Frozen pixel',hit,'scene',scene);
     if (capture) await capture('probe-depth');
+    await script(`(() => {
+        const menu = document.getElementById('tenon-channel');
+        menu.value = 'objects';
+        menu.dispatchEvent(new Event('change'));
+    })()`);
+    await key('F7');
+    const objects=await settled(+after.frames+1);
+    assert.equal(objects.view,'objects');
+    const color=await script(`(() => {
+        const ctx=new OffscreenCanvas(320,180).getContext('2d');
+        ctx.drawImage(document.getElementById('world'),0,0);
+        return Array.from(ctx.getImageData(160,90,1,1).data);
+    })()`);
+    assert.deepEqual(color,[241,233,221,255]);
 }

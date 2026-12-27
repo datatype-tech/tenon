@@ -57,17 +57,18 @@ bool port_reserve(int n) {
     return true;
 }
 
-int port_liquid_id(int object) {
+uint32_t port_surface_tag(int object) {
+    uint32_t tag = (uint32_t)object & 0xffffffu;
     for (int i = 0; i < view.waters; ++i)
         if (view.water[i].object == object)
-            return i + 1;
-    return 0;
+            return tag | ((i + 1u) << 24);
+    return tag;
 }
-int port_emit(Corner v, int material, int water) {
+int port_emit(Corner v, int material, uint32_t tag) {
     Point* dest = points + used;
     dest->data = v;
     dest->material = material;
-    dest->water = water;
+    dest->tag = tag;
     return used++;
 }
 int32_t tenon_rt_triangle(int64_t id, int32_t material, int32_t object, double ax, double ay,
@@ -78,11 +79,11 @@ int32_t tenon_rt_triangle(int64_t id, int32_t material, int32_t object, double a
                           double pcz) {
     if (id != 1 || material < 0 || material >= view.materials || !port_reserve(1))
         return 0;
-    int water = port_liquid_id(object);
+    uint32_t tag = port_surface_tag(object);
     triangles[count++] = (Face){used, used + 1, used + 2};
-    port_emit((Corner){vec(ax, ay, az), vec(anx, any, anz), ax, ay, 0, 0}, material, water);
-    port_emit((Corner){vec(bx, by, bz), vec(bnx, bny, bnz), bx, by, 0, 0}, material, water);
-    port_emit((Corner){vec(cx, cy, cz), vec(cnx, cny, cnz), cx, cy, 0, 0}, material, water);
+    port_emit((Corner){vec(ax, ay, az), vec(anx, any, anz), ax, ay, 0, 0}, material, tag);
+    port_emit((Corner){vec(bx, by, bz), vec(bnx, bny, bnz), bx, by, 0, 0}, material, tag);
+    port_emit((Corner){vec(cx, cy, cz), vec(cnx, cny, cnz), cx, cy, 0, 0}, material, tag);
     return 1;
 }
 int32_t tenon_rt_coordinates2(int64_t id, double ax, double ay, double az, double aw, double bx,
@@ -105,9 +106,10 @@ int32_t tenon_rt_coordinates(int64_t id, double ax, double ay, double az, double
     if (id != 1 || used < 3)
         return 0;
     const Paint* paint = &view.paint[points[used - 1].material];
-    Vec4 uv[3] = {{ax,ay,az,0}, {bx,by,bz,0}, {cx,cy,cz,0}};
+    Vec4 uv[3] = {{ax, ay, az, 0}, {bx, by, bz, 0}, {cx, cy, cz, 0}};
     project_primitive(uv, paint->texture, paint->scale);
-    return tenon_rt_coordinates2(id,uv[0].x,uv[0].y,0,0,uv[1].x,uv[1].y,0,0,uv[2].x,uv[2].y,0,0);
+    return tenon_rt_coordinates2(id, uv[0].x, uv[0].y, 0, 0, uv[1].x, uv[1].y, 0, 0, uv[2].x,
+                                 uv[2].y, 0, 0);
 }
 
 int port_draw_geometry(void) {

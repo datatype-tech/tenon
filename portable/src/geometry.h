@@ -4,8 +4,8 @@
 
 bool port_reserve(int n);
 int port_count(void);
-int port_emit(Corner vertex, int material, int water);
-int port_liquid_id(int object);
+int port_emit(Corner vertex, int material, uint32_t tag);
+uint32_t port_surface_tag(int object);
 void port_face(int a, int b, int c);
 Corner port_transform(Corner vertex);
 void port_free_models(void);
