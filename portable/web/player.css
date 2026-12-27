@@ -11,6 +11,15 @@
   --bottom: env(safe-area-inset-bottom, 0px);
 }
 * { box-sizing: border-box }
+html, body { overscroll-behavior: none; scrollbar-width: none }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none }
+html:fullscreen, html:fullscreen body {
+  width: 100%; height: 100dvh; min-height: 0; overflow: clip; background: #0e0f11;
+}
+html:fullscreen { touch-action: none }
+html:fullscreen::backdrop { background: #0e0f11 }
+progress { appearance: none; -webkit-appearance: none }
+dialog:not([open]), #status[hidden] progress { display: none !important }
 [hidden], .off, [aria-pressed=true] .on { display: none !important }
 [aria-pressed=true] .off { display: initial !important }
 body {
@@ -76,6 +85,8 @@ button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke
   box-shadow: 0 20px 64px #0006, 0 2px 6px #0004, 0 0 0 1px #ffffff1c;
 }
 canvas { width: 100%; height: auto; display: block; outline: none; touch-action: none }
+.viewport canvas:focus-visible { outline: 0 }
+:fullscreen main { min-width: 0 }
 #world { position: absolute; inset: 0; pointer-events: none; z-index: -1 }
 footer { min-height: 70px; padding: 12px 0; color: #a9abb2; font-size: 12px }
 .hints { column-gap: 5px; row-gap: 7px; flex-wrap: wrap }

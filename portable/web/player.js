@@ -46,7 +46,11 @@ const host = {
         document.querySelector('h1').textContent = game;
         document.title = game + ' · Tenon';
         const opts = new Int32Array(memory().buffer, ptr, count);
-        const width = number('width', 160, 3840, matchMedia('(pointer: coarse)').matches ? 640 : 800);
+        // Size the HUD for fullscreen, even when the phone starts in portrait.
+        const longSide = Math.max(innerWidth, innerHeight);
+        const shortSide = Math.min(innerWidth, innerHeight);
+        const fit = Math.min(longSide, shortSide * 16 / 9) * (devicePixelRatio || 1);
+        const width = number('width', 160, 3840, Math.max(800, Math.min(1920, Math.ceil(fit / 16) * 16)));
         const height = number('height', 90, 2160, Math.round(width * 9 / 16));
         const replay = enabled('replay'), resume = !replay && enabled('resume');
         const demo = enabled('demo') && !replay, intro = enabled('intro'), hide = enabled('no-hud');
