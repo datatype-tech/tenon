@@ -35,6 +35,7 @@ private var play(id,options,scene,block,take,fonts) => {
     var controller=viewer.Viewer();
     if (options.window) controller.bind();
     var last=start;
+    var clock=0.0;
     var i=options.first;
     if (i>0 && options.aov_dir!="") i--;
     while (interactive || i<options.frames) {
@@ -46,14 +47,21 @@ private var play(id,options,scene,block,take,fonts) => {
                 if (controller.failed) return fail("window refresh failed");
                 break;
             }
+            const delta=now-last;
             last=now;
-            if (interactive && capture.weather.day.hour<0.0 && capture.weather.style=="auto" && scene.climate=="off" && !take.animated && !take.custom.ready && i>0 && options.orbit==0.0 && options.spin==0.0 && capture.history==0.0 && !capture.stage.temporal &&
+            if (!capture.monitor.poll(i)) {
+                time.sleep(0.008); continue;
+            }
+            if (capture.monitor.visible) capture.profile.enabled=true;
+            clock+=capture.monitor.stepping ? 1.0/options.fps : delta;
+            if (!capture.monitor.changed && !capture.monitor.visible && !capture.monitor.stepping && interactive && capture.weather.day.hour<0.0 && capture.weather.style=="auto" && scene.climate=="off" && !take.animated && !take.custom.ready && i>0 && options.orbit==0.0 && options.spin==0.0 && capture.history==0.0 && !capture.stage.temporal &&
                 angle==controller.angle && distance==controller.distance) {
                 time.sleep(0.016);
                 continue;
             }
         }
-        const t=options.start_time+(interactive ? time.elapsed(start) : double(i)/options.fps);
+        const t=options.start_time+(interactive ? clock : double(i)/options.fps);
+        capture.monitor.final=i+1==options.frames;
         capture.profile.start();
         if (!take.sample(scene,id,t,options)) return fail("cannot evaluate animation");
         scene.camera=take.view;
@@ -70,10 +78,12 @@ private var play(id,options,scene,block,take,fonts) => {
             return fail("cannot draw cinematic overlay");
         if (cinematic && options.game.hud && !take.film.overlay(id,capture,fonts,options.game.chinese,false))
             return fail("cannot draw subtitles");
+        if (!capture.monitor.draw(id,capture,i)) return false;
         if (options.movie() && !import("engine.app.movie").send(id,capture)) return false;
         if (i>=options.first && options.sequence!="" && !output.frame(id,options,i)) return false;
         if (options.window && !capture.present(id,0,false))
             return fail("display failed");
+        capture.monitor.presented(i+1);
         i++;
     }
     if (i==0) return true;

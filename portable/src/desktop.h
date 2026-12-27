@@ -9,7 +9,9 @@ typedef struct {
     int x, y, w, h;
 } Box2;
 extern Input input;
-extern bool headless;
+enum { DEBUG_INFO = 1 << 24, DEBUG_HOLD = 1 << 25, DEBUG_STEP = 1 << 26 };
+extern bool headless, port_debug;
+void port_caption(const char* title);
 extern int renderer;
 extern const char *input_file, *record_file, *save_dir, *audio_file;
 extern int config[OPTIONS], limit, stride;

@@ -78,6 +78,7 @@ Linux 完整版可将最终画面和游戏混音直接送入 FFmpeg。用 `--rep
 
 ## 选择路径
 
+- [调试与分析](guides/debugging.md)介绍 F3 帧统计、F6 冻结、F7 单步、像素拾取、场景树和性能记录。
 - [性能与复现](guides/performance.md)提供实测帧耗时、对照设置和画质开关。
 - [渲染与捕获](guides/rendering.md)介绍离屏帧、PNG、线性 PFM、七个辅助通道、连续帧、采样、光追与窗口。默认优先物理 GPU 的 Vulkan KHR 光追，其次 Vulkan Compute，最后是 CPU 和 Embree 4。`--backend nvidia` 与 `--backend amd` 严格限定厂商。
 - [重建与 DLSS](guides/upscaling.md)介绍 1K 到 8K 预设、内部比例、空间重建、时域抗锯齿与运动向量。源码提供可选的 NVIDIA NGX 适配器，默认包不含 SDK，选择 DLSS 时返回 77。

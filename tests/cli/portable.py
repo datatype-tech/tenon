@@ -126,9 +126,9 @@ var main() => {
     run(live, "--headless", "--wind", "85.01", ok=False)
     run(live, "--headless", "--wind", "8.375", "--record", "wind.tnr")
     assert '"wind":8.375' in (base / "wind.tnr").read_text()
-    log = run(live, *opts, "--ticks", ticks, "--record", "live.tnr", "--save-dir", "live-save",
+    log = run(live, *opts, "--debug", "--ticks", ticks, "--record", "live.tnr", "--save-dir", "live-save",
               "--capture", "live.png")
-    assert expected in log and (base / "live.png").is_file(), log
+    assert "Tenon debug | CPU | 160x90" in log and expected in log and (base / "live.png").is_file(), log
     assert (base / "linux.tnr").read_bytes() == (base / "live.tnr").read_bytes()
     point = str(int(ticks)//2)
     branch = ("--headless", "--demo", "--resume", "linux.tnr", "--resume-tick", point,
@@ -175,7 +175,7 @@ var main() => {
         if gpu:
             log = run("xvfb-run", "-a", wine, desktop, *real, "--capture", "win-gl.png")
             assert "OpenGL" in log and (base / "win-gl.png").stat().st_size > 2048, log
-        log = run("xvfb-run", "-a", wine, desktop, *opts, "--ticks", ticks,
+        log = run("xvfb-run", "-a", wine, desktop, *opts, "--debug", "--ticks", ticks,
                   "--record", "windows.tnr", "--save-dir", "win-save", "--capture", "windows.png")
         assert (base / "linux.tnr").read_bytes() == (base / "windows.tnr").read_bytes()
         (base / "branch.tnr").unlink()
@@ -190,7 +190,7 @@ var main() => {
             assert (base / "linux-save" / (template + ".json")).read_bytes() == (
                 base / "win-save" / (template + ".json")).read_bytes() == (
                 base / "win-branch" / (template + ".json")).read_bytes()
-        assert expected in log and (base / "windows.png").is_file(), log
+        assert "Tenon debug | CPU | 160x90" in log and expected in log and (base / "windows.png").is_file(), log
     if shutil.which("node") and shutil.which("google-chrome"):
         env["TENON_TEST_TAPE"] = str(base / "linux.tnr")
         print(run("node", here / "portable/browser.mjs", game / "web", template))

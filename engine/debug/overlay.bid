@@ -1,0 +1,33 @@
+private var json=import("std.json");
+private var math=import("std.math");
+private var digits(n) => json.from_integer(n).encode();
+private var ms(n) => {
+    const tenths=num(math.round(n*10.0));
+    return digits(tenths/10)+"."+digits(tenths%10);
+}
+
+private var paint(frame,capture,index,font,data,paused) => {
+    const ui=import("engine.ui.canvas").Canvas(frame,capture.width,capture.height);
+    const profile=capture.profile;
+    const mode=import("native.render").device_info(frame,0);
+    const backend=mode==0 ? "CPU" : (mode==1 ? "VULKAN RT" : "COMPUTE");
+    const count=import("native.mesh").metric(frame,8);
+    const title=backend+"    "+digits(capture.internal(capture.width))+" x "+
+        digits(capture.internal(capture.height))+"    #"+digits(index)+(paused ? "    HOLD" : "");
+    ui.rounded(7,7,202,67,5,0x0d1116,230);
+    ui.rect(7,14,2,11,0xf67759,255);
+    ui.fit(font,title,15,23,10,184,0,0xffffff,255);
+    ui.fit(font,ms(profile.recent(9))+" ms    trace "+ms(profile.recent(3))+"    GI "+ms(profile.recent(4)),
+           15,38,9,184,0,0xeeb65e,255);
+    ui.fit(font,digits(data.get(0))+" nodes    "+digits(count)+" tris",15,52,9,184,0,0xe7ebef,255);
+    ui.fit(font,"ID "+digits(data.get(1))+"    Z "+ms(double(data.get(2))/100.0),
+           15,66,9,184,0,0x9cdfda,255);
+}
+
+var draw(frame,capture,index,font,data,paused) => {
+    // Keep temporary UI strings out of the long-lived gameplay arena.
+    var scratch=import("engine.core.domain").Domain();
+    if (!scratch.begin()) return false;
+    paint(frame,capture,index,font,data,paused);
+    return scratch.leave() && scratch.close();
+}

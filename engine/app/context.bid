@@ -24,6 +24,10 @@ var Context() => {
                                     "Tenon: renderer initialization failed\n");
             return id==0 ? 77 : 1;
         }
+        if (!options.capture.monitor.open(id,options.window)) return 1;
+        if (options.capture.monitor.trace!="") options.capture.profile.trace=id;
+        if (options.capture.monitor.visible || options.capture.profile.trace>0)
+            options.capture.profile.enabled=true;
         if (options.movie()) {
             if (!movie.open(id,options)) return 1;
             options.game.audio=movie.wave;
@@ -39,7 +43,8 @@ var Context() => {
     }
 
     var close(success) => {
-        const ok=movie.close(success);
+        const report=options.capture.monitor.close(id,success);
+        const ok=movie.close(success && report) && report;
         options.capture.stage.close();
         if (window) platform.close();
         window=false;

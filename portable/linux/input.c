@@ -24,6 +24,9 @@ static const int keys[SDL_SCANCODE_COUNT] = {[SDL_SCANCODE_LEFT] = LEFT_KEY,
                                              [SDL_SCANCODE_ESCAPE] = BACK_KEY | EXIT_KEY,
                                              [SDL_SCANCODE_TAB] = NEXT_KEY,
                                              [SDL_SCANCODE_F2] = SETTINGS,
+                                             [SDL_SCANCODE_F3] = DEBUG_INFO,
+                                             [SDL_SCANCODE_F6] = DEBUG_HOLD,
+                                             [SDL_SCANCODE_F7] = DEBUG_STEP,
                                              [SDL_SCANCODE_BACKSPACE] = BACK_KEY};
 SDL_Window* port_window(void);
 void port_close_pad(void) {

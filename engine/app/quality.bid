@@ -4,6 +4,29 @@ var Overrides() => {
     var samples=false;
     var filter=false;
     var depth=false;
+    var backend=3;
+    var vendor="any";
+    var upscaler="off";
+    var device_option(key,text) => {
+        if (key=="--backend") {
+            if (text=="auto") { backend=3; return true; }
+            if (text=="compute") { backend=4; return true; }
+            if (text=="nvidia" || text=="amd") {
+                if (vendor!="any" && vendor!=text) return false;
+                vendor=text; backend=3; return true;
+            }
+            if (text!="vulkan" && text!="cpu") return false;
+            backend=text=="cpu" ? 0 : 1;
+            return true;
+        }
+        if (key=="--vendor") {
+            if (vendor!="any" && vendor!=text) return false;
+            vendor=text;
+            return text=="any" || text=="nvidia" || text=="amd";
+        }
+        if (key=="--upscaler") { upscaler=text; return text=="off" || text=="dlss" || text=="spatial" || text=="temporal"; }
+        return false;
+    }
     var resolve(o) => {
         var c=o.capture;
         const preview=o.game.quality=="live";

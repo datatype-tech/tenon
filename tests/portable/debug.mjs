@@ -10,11 +10,11 @@ export async function debug({load, script, call, capture, result}) {
     const frames = () => script('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     const ticks = () => script('+document.querySelector("canvas").dataset.ticks');
     await load(980,670,'?debug=1&lang=en&ticks=160&width=320&record=1');
-    await click('freeze');
+    await key('F6');
     const tick = await ticks();
     await frames();
     assert.equal(await ticks(), tick);
-    await click('frame');
+    await key('F7');
     await frames();
     assert.equal(await ticks(), tick+1);
     assert.match(await script('document.querySelector("#backend").textContent'),/320×180.*MiB/);

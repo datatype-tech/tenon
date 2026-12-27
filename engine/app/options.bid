@@ -57,6 +57,7 @@ var Options() => {
     var focus=-1.0;
     var set_option(key,text) => {
         if (text=="") return false;
+        if (capture.monitor.value(key,text)) return true;
         if (key=="--weather") { game.weather_set=true; capture.weather.style=text; return import("engine.weather.sky").valid(text); }
         if (key=="--gi") return capture.gi(text);
         if ((play || key=="--lang" || key=="--quality") && game.value(key,text)) return true;
@@ -85,24 +86,13 @@ var Options() => {
             aov_format=text;
             return text=="png" || text=="pfm";
         }
-        if (key=="--backend") {
-            if (text=="auto") { backend=3; return true; }
-            if (text=="compute") { backend=4; return true; }
-            if (text=="nvidia" || text=="amd") {
-                if (vendor!="any" && vendor!=text) return false;
-                vendor=text; backend=3; return true;
-            }
-            if (text!="vulkan" && text!="cpu") return false;
-            backend=text=="cpu" ? 0 : 1;
+        if (key=="--tone") return capture.display_tone(text);
+        if (flags.device_option(key,text)) {
+            backend=flags.backend;
+            vendor=flags.vendor;
+            upscaler=flags.upscaler;
             return true;
         }
-        if (key=="--vendor") {
-            if (vendor!="any" && vendor!=text) return false;
-            vendor=text;
-            return text=="any" || text=="nvidia" || text=="amd";
-        }
-        if (key=="--upscaler") { upscaler=text; return text=="off" || text=="dlss" || text=="spatial" || text=="temporal"; }
-        if (key=="--tone") return capture.display_tone(text);
         const parsed=std.result(json.parse(text));
         if (!parsed.ok || parsed.value.kind()!="number") return false;
         const real=std.result(parsed.value.number());
@@ -162,6 +152,7 @@ var Options() => {
             if (key=="--list-clips") { list_clips=true; continue; }
             if (key=="--list-models") { list_models=true; continue; }
             if (key=="--once") { once=true; continue; }
+            if (key=="--debug") { capture.monitor.visible=true; continue; }
             if (key=="--profile") { capture.profile.enabled=true; continue; }
             if (key=="--plan") { plan=true; continue; }
             if (key=="--headless") { headless=true; continue; }

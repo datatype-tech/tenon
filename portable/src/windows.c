@@ -157,6 +157,11 @@ bool port_present(void) {
     ReleaseDC(window, dc);
     return lines != 0 && lines != -1;
 }
+void port_caption(const char* title) {
+    WCHAR caption[512];
+    if (MultiByteToWideChar(CP_UTF8, 0, title, -1, caption, 512))
+        SetWindowTextW(window, caption);
+}
 void port_close_window(void) {
     tenon_platform_writing(0, 0, 0, 0);
     port_gl_shutdown();

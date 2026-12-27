@@ -36,6 +36,9 @@ var folder(dir) => {
 }
 
 var prepare(options) => {
+    const monitor=options.capture.monitor;
+    for (file in [monitor.trace,monitor.inspect])
+        if (file!="" && !folder(path.dirname(file))) return false;
     if (options.play) {
         if (!folder(options.game.save_dir)) return false;
         for (extra in [options.game.audio,options.game.record])

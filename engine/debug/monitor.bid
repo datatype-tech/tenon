@@ -1,0 +1,109 @@
+private var out=import("native.report");
+private var io=import("std.io");
+private var rt=import("native.render");
+private var platform=import("native.platform");
+private var screen=import("native.screen");
+private var json=import("std.json");
+
+var Monitor() => {
+    var visible=false;
+    var trace="";
+    var inspect="";
+    var picked=false;
+    var x= -1;
+    var y= -1;
+    var final=false;
+    var font=0;
+    var frozen=false;
+    var stepping=false;
+    var changed=false;
+    private var toggle=0;
+    private var hold=0;
+    private var step=0;
+    private var data=import("std.collections").numbers();
+
+    var value(key,text) => {
+        if (key=="--trace" && trace=="" && text.ends_with(".json")) { trace=text; return true; }
+        if (key=="--inspect" && inspect=="" && text.ends_with(".json")) { inspect=text; return true; }
+        if (key!="--pick" || picked || text.bytes()>32) return false;
+        const pair=import("std").result(json.parse("["+text+"]"));
+        if (!pair.ok || pair.value.length()!=2) return false;
+        const a=import("std").result(pair.value.at(0).integer());
+        const b=import("std").result(pair.value.at(1).integer());
+        if (!a.ok || !b.ok || a.value<0 || b.value<0) return false;
+        x=a.value; y=b.value; picked=true;
+        return true;
+    }
+
+    var check(window,w,h) => {
+        if (trace!="" && trace==inspect) return "choose separate --trace and --inspect files";
+        if (window && (inspect!="" || picked)) return "--inspect and --pick use a headless final frame";
+        if (x>=w || y>=h) return "--pick is outside the output image";
+        return "";
+    }
+
+    private var file(frame,kind,name) => {
+        if (name=="") return true;
+        if (out.open(frame,kind,name)==1) return true;
+        io.write_error("Tenon: choose a new writable diagnostic path "+name+"\n");
+        return false;
+    }
+    var open(frame,window) => {
+        if (!this.file(frame,0,trace) || !this.file(frame,1,inspect)) return false;
+        if (window || visible) {
+            for (i in 0..3) data.push(0);
+            font=screen.font(import("engine.assets.library").root()+"/game/fonts/DejaVuSans-Bold.ttf");
+            if (font<=0 && visible) return false;
+        }
+        if (window) {
+            toggle=platform.scancode("F3");
+            hold=platform.scancode("F6");
+            step=platform.scancode("F7");
+        }
+        return true;
+    }
+    var close(frame,success) => {
+        if (font>0) screen.release(font);
+        font=0;
+        return frame<=0 || out.close(frame,success ? 1 : 0)==1;
+    }
+
+    private var pressed(code) => code>0 && platform.button(0,code)/2%2==1;
+    var poll(frames) => {
+        const before=frozen;
+        changed=this.pressed(toggle) && font>0;
+        if (changed) visible=!visible;
+        if (this.pressed(hold)) frozen=!frozen;
+        stepping=this.pressed(step);
+        if (stepping) frozen=true;
+        if (before!=frozen) platform.hold(frozen ? frames : -1);
+        if (visible) {
+            x=num(platform.pointer(0));
+            y=num(platform.pointer(1));
+        }
+        return !frozen || stepping;
+    }
+
+    var presented(frames) => {
+        if (stepping) platform.hold(frames);
+    }
+    var observe(frame,scene,view,w,h,iw,ih) => {
+        const save=final && (inspect!="" || picked);
+        if (!visible && !save) return true;
+        const px=x<0 || x>=w ? w/2 : x;
+        const py=y<0 || y>=h ? h/2 : y;
+        const a=(2*px+1)*iw/(2*w);
+        const b=(2*py+1)*ih/(2*h);
+        if (visible) {
+            data.set(0,scene.world.count());
+            data.set(1,num(rt.sample(frame,a,b,7,0)));
+            data.set(2,num(rt.sample(frame,a,b,1,0)*100.0));
+        }
+        return !save || import("engine.debug.inspect").save(frame,scene,view,this,iw,ih,a,b);
+    }
+    var draw(frame,capture,index) => {
+        if (!visible) return true;
+        if (!capture.display(frame,0) || font<=0) return false;
+        return import("engine.debug.overlay").draw(frame,capture,index,font,data,frozen);
+    }
+}

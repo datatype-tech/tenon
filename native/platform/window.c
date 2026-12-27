@@ -8,6 +8,7 @@
 #include <string.h>
 
 static SDL_Window* window;
+static char* caption;
 static SDL_Surface* source;
 static uint8_t* pixels;
 static bool initialized, has_image;
@@ -27,12 +28,33 @@ int32_t tenon_platform_resize(int32_t width, int32_t height) {
     return window && width > 0 && height > 0 && SDL_SetWindowSize(window, width, height);
 }
 
+void tenon_platform_hold(int64_t frames) {
+    if (!window)
+        return;
+    if (frames < 0) {
+        if (caption)
+            SDL_SetWindowTitle(window, caption);
+        SDL_free(caption);
+        caption = NULL;
+        return;
+    }
+    if (!caption)
+        caption = SDL_strdup(SDL_GetWindowTitle(window));
+    char* text = NULL;
+    if (caption && SDL_asprintf(&text, "%s  |  #%lld  HOLD", caption, (long long)frames) >= 0) {
+        SDL_SetWindowTitle(window, text);
+        SDL_free(text);
+    }
+}
+
 void tenon_platform_close(void) {
     if (!initialized)
         return;
     tenon_platform_writing(0, 0, 0, 0);
     input_reset();
     SDL_DestroySurface(source);
+    SDL_free(caption);
+    caption = NULL;
     SDL_DestroyWindow(window);
     free(pixels);
     pixels = NULL;

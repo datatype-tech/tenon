@@ -18,6 +18,8 @@ var check(o,headless) => {
     } else if (!o.output.ends_with(".png") && !o.output.ends_with(".pfm"))
         return "output filename must end in .png, .pfm, .mp4 or .webm";
     const c=o.capture;
+    const diag=c.monitor.check(o.window,c.width,c.height);
+    if (diag!="") return diag;
     if (!c.weather.day.valid()) return "solar settings require --hour 0..24";
     if (c.weather.day.hour>=0.0 && c.weather.style=="off") return "--hour requires active weather";
     if (c.gi_budget!=0 && !c.radiance) return "--gi-budget needs --gi radiance";

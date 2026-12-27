@@ -107,13 +107,15 @@ bool port_options(void) {
                  "  [--headless] --ticks N [--stride 1..120] --capture FILE.png\n"
                  "  --no-audio --mute --layout headphones|stereo|5.1|7.1\n"
                  "  --audio-out FILE.wav (headless, requires a game with audio)\n"
-                 "  F11 fullscreen, Esc quit, P pause, Enter confirm, F2 settings");
+                 "  --debug   F3 statistics, F6 freeze, F7 step, F11 fullscreen, Esc quit, P pause, Enter confirm, F2 settings");
             exit(0);
         }
         if (!strcmp(arg, "--window"))
             headless = false;
         else if (!strcmp(arg, "--headless"))
             headless = true;
+        else if (!strcmp(arg, "--debug"))
+            port_debug = true;
         else if (!strcmp(arg, "--fullscreen"))
             input.fullscreen = true;
         else if (!strcmp(arg, "--demo"))

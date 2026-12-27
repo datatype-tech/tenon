@@ -76,6 +76,9 @@ bool port_present(void) {
            SDL_UpdateWindowSurface(window);
 }
 void port_close_pad(void);
+void port_caption(const char* title) {
+    SDL_SetWindowTitle(window, title);
+}
 void port_close_window(void) {
     tenon_platform_writing(0, 0, 0, 0);
     port_close_pad();

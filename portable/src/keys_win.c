@@ -43,6 +43,12 @@ static int code(WPARAM k) {
         return BACK_KEY | EXIT_KEY;
     case VK_TAB:
         return NEXT_KEY;
+    case VK_F3:
+        return DEBUG_INFO;
+    case VK_F6:
+        return DEBUG_HOLD;
+    case VK_F7:
+        return DEBUG_STEP;
     case VK_F2:
         return SETTINGS;
     default:

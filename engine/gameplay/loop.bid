@@ -63,6 +63,7 @@ var Loop() => {
         if (options.window) controls.bind();
         const start=time.monotonic();
         var last=start;
+        var schedule=start;
         var clock=0.0;
         while (interactive || frames<options.frames) {
             var target=num(math.round((frames+1)*48000.0/options.fps));
@@ -75,17 +76,22 @@ var Loop() => {
                 if (state<0) return false;
                 if (state==0) break;
                 const now=time.monotonic();
-                const stride=math.min(0.35,now-last);
+                if (!capture.monitor.poll(frames)) {
+                    schedule+=now-last;
+                    last=now; clock=0.0; time.sleep(0.008); continue;
+                }
+                if (capture.monitor.visible) capture.profile.enabled=true;
+                const stride=capture.monitor.stepping ? 1.0/60.0 : math.min(0.35,now-last);
                 last=now;
                 if (interactive) {
-                    clock+=stride;
+                    clock=capture.monitor.stepping ? stride : clock+stride;
                     if (frames>0 && clock<1.0/60.0) { time.sleep(0.001); continue; }
                     const ticks=math.max(1,num(clock*60.0));
                     clock=math.max(0.0,clock-ticks/60.0);
                     target=samples+ticks*800;
                 }
                 if (frames>0 && !interactive) {
-                    const delay=frames/options.fps-time.elapsed(start);
+                    const delay=frames/options.fps-time.elapsed(schedule);
                     if (delay>0.0) time.sleep(delay);
                 }
             }
@@ -93,17 +99,20 @@ var Loop() => {
             if (options.window && !game.live(0.24)) return false;
             const final=frames+1==options.frames ||
                 (cfg.replay!="" && samples==cfg.tape.ticks*800);
-            if (options.movie() || options.window || (options.sequence!="" && frames>=options.first) || final ||
+            if (capture.monitor.visible || capture.profile.trace>0 || options.movie() || options.window || (options.sequence!="" && frames>=options.first) || final ||
                 ((capture.history>0.0 || capture.stage.temporal) && frames>=options.first) ||
                 (options.aov_dir!="" && frames+2==options.frames)) {
                 if (!options.stable) capture.seed=(options.capture.seed+frames)%2147483648;
                 capture.weather.time=double(samples+cfg.resume_tick*800)/48000.0;
                 capture.stage.seconds=1.0/options.fps;
+                capture.monitor.final=final;
                 capture.profile.start();
                 if (!game.draw(id,capture)) return false;
+                if (!capture.monitor.draw(id,capture,frames)) return false;
                 if (options.movie() && !import("engine.app.movie").send(id,capture)) return false;
                 if (frames>=options.first && options.sequence!="" && !output.frame(id,options,frames)) return false;
                 if (options.window && !capture.present(id,0,false)) return false;
+                capture.monitor.presented(frames+1);
                 rendered++;
             }
             frames++;

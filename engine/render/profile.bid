@@ -6,24 +6,31 @@ private var math=import("std.math");
 var Profile() => {
     private var bins=import("std.collections").doubles();
     var enabled=false;
+    var trace=0;
+    var recent(index) => bins.length()>0 && index>=0 && index<13 ? bins.get(13+index) : 0.0;
 
     var reset() => {
         bins.clear();
-        for (i in 0..13) bins.push(0.0);
+        for (i in 0..26) bins.push(0.0);
     }
     var start() => {
         if (!enabled) return;
         if (bins.length()==0) this.reset();
+        bins.set(22,0.0);
         bins.set(0,time.monotonic());
     }
     var mark(index) => {
         if (!enabled) return;
         if (bins.length()>0 && bins.get(0)>0.0) {
             const duration=time.elapsed(bins.get(0))*1000.0;
+            if (trace>0)
+                import("native.report").event(trace,index,num(bins.get(10)),bins.get(0),duration);
+            bins.set(index+13,duration);
+            bins.set(22,bins.get(22)+duration);
             bins.set(index,bins.get(index)+duration);
             bins.set(9,bins.get(9)+duration);
         }
-        this.start();
+        if (bins.length()>0) bins.set(0,time.monotonic());
     }
     var complete() => {
         if (!enabled) return;

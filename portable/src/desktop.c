@@ -11,7 +11,11 @@ bool headless = false;
 int renderer;
 int config[OPTIONS] = {800, 450, 0, -1, 0, 0, -1, -1, 2, [EFFECTS] = 1};
 int limit, stride;
-static int ticks;
+bool port_debug;
+static bool hold;
+static int ticks, frames, last_frame;
+static char caption[300];
+static double baseline;
 static double clock_time, lag;
 const char* capture;
 const char *input_file, *record_file, *save_dir, *audio_file;
@@ -37,6 +41,7 @@ void port_mouse(int x, int y, Box2 b) {
 int32_t tenon_port_open(const char* title) {
     if (!port_options() || !port_surface(config[WIDTH], config[HEIGHT]))
         return 0;
+    snprintf(caption, sizeof caption, "%s", title);
     if (!headless && !port_open_window(title)) {
         port_release();
         fputs("Tenon: cannot open the game window\n", stderr);
@@ -56,7 +61,8 @@ int32_t tenon_port_option(int32_t index) {
     return (unsigned)index < OPTIONS ? config[index] : 0;
 }
 int32_t tenon_port_input(int32_t index) {
-    int state[] = {input.held | input.controller | input.mouse,
+    int state[] = {(input.held | input.controller | input.mouse) &
+                       ~(DEBUG_INFO | DEBUG_HOLD | DEBUG_STEP),
                    input.edge,
                    input.x,
                    input.y,
@@ -71,6 +77,51 @@ int32_t tenon_port_progress(int32_t completed, int32_t total) {
         port_poll();
     return input.running ? 1 : 0;
 }
+static void stats(bool force) {
+    if (headless)
+        return;
+    double now = port_seconds(), elapsed = now - baseline;
+    if (!force && elapsed < 0.4)
+        return;
+    if (port_debug || hold) {
+        const double fps = baseline && elapsed > 0 ? (frames - last_frame) / elapsed : 0;
+        char text[480];
+        snprintf(text, sizeof text, "%s  |  %s  %dx%d  |  %.1f FPS  |  #%d%s", caption,
+                 screen.hardware ? "OpenGL" : "CPU", screen.width, screen.height, fps, frames,
+                 hold ? "  HOLD" : "");
+        port_caption(text);
+    } else if (force)
+        port_caption(caption);
+    baseline = now;
+    last_frame = frames;
+}
+
+// Consume host shortcuts here so debug actions never enter a replay.
+static bool poll_debug(void) {
+    for (;;) {
+        port_poll();
+        if (!input.running)
+            return false;
+        int keys = input.edge & (DEBUG_INFO | DEBUG_HOLD | DEBUG_STEP);
+        input.edge &= ~keys;
+        if (keys & DEBUG_INFO)
+            port_debug = !port_debug;
+        if (keys & DEBUG_HOLD)
+            hold = !hold;
+        if (keys & DEBUG_STEP)
+            hold = true;
+        if (keys)
+            stats(true);
+        if (hold || (keys & DEBUG_HOLD)) {
+            clock_time = 0;
+            lag = 0;
+        }
+        if (!hold || (keys & DEBUG_STEP) || (input.edge & EXIT_KEY))
+            return true;
+        port_idle();
+    }
+}
+
 int32_t tenon_port_pump(void) {
     if (limit && ticks >= limit)
         return 0;
@@ -79,14 +130,14 @@ int32_t tenon_port_pump(void) {
         // Explicit stride makes an offline GL capture reproducible, even
         // when shader compilation takes longer than a simulation tick.
         input.edge = 0;
-        port_poll();
-        if (!input.running)
+        if (!poll_debug())
             return 0;
+        if (hold)
+            steps = 1;
     } else if (!headless) {
         input.edge = 0;
         do {
-            port_poll();
-            if (!input.running)
+            if (!poll_debug())
                 return 0;
             double now = port_seconds();
             lag += clock_time ? fmin((now - clock_time) * 60, 8) : 1;
@@ -103,6 +154,9 @@ int32_t tenon_port_pump(void) {
     return steps;
 }
 int32_t tenon_port_show(void) {
+    ++frames;
+    if (port_debug || hold)
+        stats(hold);
     return headless || port_present();
 }
 
@@ -118,6 +172,9 @@ static int write_png(void) {
     return stbi_write_png(capture, screen.width, screen.height, 4, screen.pixels, screen.width * 4);
 }
 int32_t tenon_port_close(void) {
+    if (port_debug)
+        printf("Tenon debug | %s | %dx%d | %d frames\n", screen.hardware ? "OpenGL" : "CPU",
+               screen.width, screen.height, frames);
     if (!headless)
         port_close_window();
     int ok = !capture || write_png();

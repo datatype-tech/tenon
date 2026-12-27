@@ -59,6 +59,11 @@ export function shell(canvas, query, english, inspector) {
         if (event.code === 'F3') {
             event.preventDefault();
             if (!event.repeat) el('stats').click();
+        } else if (event.code === 'F6' || event.code === 'F7') {
+            event.preventDefault();
+            if (event.repeat) return;
+            if (el('inspector').hidden) el('stats').click();
+            el(event.code === 'F7' ? 'frame' : 'freeze').click();
         } else if (event.code === 'Escape' && !form.hidden) {
             event.stopImmediatePropagation();
             close();

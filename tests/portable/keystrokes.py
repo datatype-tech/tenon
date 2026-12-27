@@ -1,6 +1,7 @@
 """Run inside a private Xvfb server. Exercise keyboard routing in a real player window."""
 import ctypes as c
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -50,6 +51,38 @@ def tap(code):
     x.XFlush(d)
 
 
+def paused_count(w):
+    for _ in range(80):
+        title = c.c_char_p()
+        if x.XFetchName(d, w, c.byref(title)) and title.value:
+            value = title.value
+            x.XFree(title)
+            if match := re.search(rb"#(\d+) +HOLD", value):
+                return int(match.group(1))
+        time.sleep(.05)
+    raise AssertionError("player did not freeze")
+
+
+def debug_keys(w):
+    tap(0xffc0)  # F3
+    time.sleep(.15)
+    tap(0xffc3)  # F6
+    before = paused_count(w)
+    time.sleep(.20)
+    assert paused_count(w) == before
+    tap(0xffc4)  # F7
+    for _ in range(80):
+        if paused_count(w) != before:
+            break
+        time.sleep(.05)
+    time.sleep(.15)
+    assert paused_count(w) == before + 1
+    tap(0xffc3)
+    time.sleep(.15)
+    tap(0xffc0)
+    time.sleep(.10)
+
+
 if __name__ == "__main__":
     assert os.environ.get("TENON_PRIVATE_XVFB") == "1"
     d = x.XOpenDisplay(None)
@@ -66,6 +99,7 @@ if __name__ == "__main__":
         assert w, "window did not open"
         time.sleep(.4)
         x.XSetInputFocus(d,w,2,0)
+        debug_keys(w)
         tap(0xffbf)  # F2
         time.sleep(.35)
         for ch in "wind":

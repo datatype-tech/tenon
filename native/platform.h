@@ -13,6 +13,8 @@ int32_t tenon_platform_open(int32_t width, int32_t height, const char* title);
 void tenon_platform_close(void);
 int32_t tenon_platform_present(int64_t frame, int32_t channel, double exposure, int32_t tone,
                                int32_t verify);
+/* Show a paused frame count in the caption. A negative count restores the title. */
+void tenon_platform_hold(int64_t frames);
 int32_t tenon_platform_poll(void);
 int32_t tenon_platform_scancode(const char* name);
 int32_t tenon_platform_button(int32_t device, int32_t code);

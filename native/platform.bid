@@ -4,6 +4,7 @@ private var _native = import("std.native");
 var open(a0, a1, a2) => _native.call("tenon_platform_open", "i32(i32,i32,str)", a0, a1, a2);
 var close() => _native.call("tenon_platform_close", "void()");
 var present(a0, a1, a2, a3, a4) => _native.call("tenon_platform_present", "i32(i64,i32,f64,i32,i32)", a0, a1, a2, a3, a4);
+var hold(a0) => _native.call("tenon_platform_hold", "void(i64)", a0);
 var poll() => _native.call("tenon_platform_poll", "i32()");
 var scancode(a0) => _native.call("tenon_platform_scancode", "i32(str)", a0);
 var button(a0, a1) => _native.call("tenon_platform_button", "i32(i32,i32)", a0, a1);
