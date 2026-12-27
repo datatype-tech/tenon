@@ -73,11 +73,11 @@ var Scene() => {
         return true;
     }
     var release() => {
+        geometry.pages.close();
         if (atlas.length()>0) texture.release(atlas.get(0));
         atlas.clear();
         submitted.clear();
     }
-
     // Painted bounce light may follow the sun, while true emitters (lamps,
     // windows, fire) keep their authored radiance at night. Never scale the
     // source table in place, it can be shared by several cameras and shots.

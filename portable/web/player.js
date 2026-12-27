@@ -33,7 +33,7 @@ let engine, stack, steps, lag = 0, previous, ticks = 0, frames = 0, image;
 
 let restoring = false;
 const memory = () => engine.memory;
-const monitor = inspect(canvas, memory, english, enabled('debug'));
+const monitor = inspect(canvas, () => engine, english, enabled('debug'));
 const studio = photography(canvas, () => engine, english);
 const mixer = audio(memory);
 const files = storage(memory, () => document.querySelector('#tenon-title').textContent, saved => menu.notice(saved));

@@ -1,6 +1,6 @@
 // Inspect the actual Wasm host. Trace timestamps include scheduling and GPU
 // submission, not completion of asynchronous GPU work.
-export function inspect(canvas, memory, english, visible) {
+export function inspect(canvas, engine, english, visible) {
     const el = id => document.getElementById(id);
     const panel = el('inspector');
     const history = [], capacity = 240;
@@ -38,6 +38,11 @@ export function inspect(canvas, memory, english, visible) {
         el('backend').textContent = [point.renderer, canvas.width + '×' + canvas.height,
             point.rays + ' px · ' + point.aa.toUpperCase(), (point.bytes/1048576).toFixed(0) + ' MiB'].join(' · ');
         el('counters').textContent = 'Frame ' + point.frame + '   Tick ' + point.tick;
+        if (point.pages) {
+            const p = point.pages;
+            el('counters').textContent += ' · Pages ' + p.resident + '/' + p.count +
+                ' · ' + Math.ceil(p.bytes / 1024) + ' KiB · ' + p.pending + ' pending';
+        }
         el('trace').disabled = false;
     }
     el('freeze').onclick = () => freeze(!frozen);
@@ -66,8 +71,12 @@ export function inspect(canvas, memory, english, visible) {
             const now = performance.now(), cpu = now - start;
             const ms = last === undefined ? cpu : now - last;
             last = now;
-            history.push({frame, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
-                bytes:memory().buffer.byteLength,rays:+canvas.dataset.rays,
+            const metric = engine().tenon_page_metric;
+            const pages = metric(0) ? {count:metric(0), resident:metric(4), bytes:metric(2),
+                budget:metric(3), reads:metric(5), readBytes:metric(6), evicted:metric(7),
+                pending:metric(8), limited:metric(9)} : undefined;
+            history.push({frame, pages, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
+                bytes:engine().memory.buffer.byteLength,rays:+canvas.dataset.rays,
                 aa:canvas.dataset.aa, filter:canvas.dataset.filter, completed:+canvas.dataset.completed || 0});
             if (history.length > capacity) history.shift();
             if (!panel.hidden && (now > refresh || frozen || history.length === 1)) {

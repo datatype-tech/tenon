@@ -1,0 +1,75 @@
+private var io=import("native.pages");
+private var mesh=import("native.mesh");
+private var metric=import("engine.render.clusters.select");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+
+private var matrix(book,slot,t) => io.matrix(book,slot,t[0],t[1],t[2],t[3],t[4],t[5],t[6],t[7],
+    t[8],t[9],t[10],t[11])==1;
+
+// Negative projected error turns the collapse min-heap into a refinement
+// queue. Equal scores keep the same deterministic cut on desktop and Wasm.
+var Cut() => {
+    private var queue=import("engine.render.clusters.queue").Queue();
+    private var stream=0;
+    private var scale=1.0;
+    private var pixels=0.0;
+    private var threshold=0.0;
+
+    private var push(index,transform,lens) => {
+        const left=num(io.node(stream,index,5));
+        if (left<0) { queue.push(index,-1,0.0); return; }
+        const center=[io.node(stream,index,0),io.node(stream,index,1),io.node(stream,index,2)];
+        const p=m.sub(m.point(transform,center),lens.eye);
+        const radius=io.node(stream,index,3)*scale;
+        const z=m.dot(p,lens.forward);
+        const hidden=z+radius<lens.near || z-radius>lens.far ||
+            metric.outside(lens,p,z,radius,lens.right) || metric.outside(lens,p,z,radius,lens.up);
+        const depth=lens.ortho ? 1.0 : math.max(1e-6,math.max(lens.near,z-radius));
+        const error=io.node(stream,index,4)*scale*pixels/depth;
+        if (hidden && threshold>0.0) queue.push(index,-2,0.0);
+        else queue.push(index,left,-error);
+    }
+
+    var draw(handle,instance,detail) => {
+        stream=handle;
+        const frame=instance.frame;
+        const t=instance.world;
+        if (!matrix(stream,0,t) || !matrix(stream,1,instance.normals) ||
+            !matrix(stream,2,instance.previous)) return false;
+        const lens=import("engine.render.cpu.context").Lens(frame,0);
+        scale=metric.stretch(t);
+        pixels=0.5*mesh.budget(frame,1)/math.sqrt(m.dot(lens.up,lens.up));
+        const override=mesh.budget(frame,0);
+        threshold=override>0.0 ? override : detail;
+        const root=io.metric(stream,0)-1;
+        const total=io.metric(stream,1);
+        var drawn=0;
+        var selected=0;
+        var simplified=0;
+        var outside=0;
+        queue.clear();
+        this.push(root,t,lens);
+        while (queue.count>0) {
+            const index=queue.first();
+            const left=queue.last();
+            const error= -queue.loss();
+            queue.pop();
+            if (left>=0 && (threshold==0.0 || error>threshold)) {
+                const ready=io.request(stream,index);
+                if (ready<0) return false;
+                if (ready==1) {
+                    this.push(left,t,lens);
+                    this.push(num(io.node(stream,index,6)),t,lens);
+                    continue;
+                }
+            }
+            if (io.draw(stream,index,frame,instance.material,instance.object)!=1) return false;
+            if (left== -2) outside++;
+            if (left!= -1) simplified++;
+            drawn+=num(io.node(stream,index,7));
+            selected++;
+        }
+        return mesh.record(frame,total,root/2+1,selected,simplified,0,0,total-drawn,outside)==1;
+    }
+}

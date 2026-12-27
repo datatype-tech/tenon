@@ -12,7 +12,7 @@ if(TENON_PORTABLE_TESTS)
         tenon_test(portable.gamepad "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/gamepad.mjs")
         tenon_test(portable.compute "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/compute.mjs")
     endif()
-    foreach(scene theme meridian panorama terrain particles surface transparency showcase defocus beams)
+    foreach(scene paged theme meridian panorama terrain particles surface transparency showcase defocus beams)
         tenon_test(portable.${scene} "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/${scene}.py" "${app}")
         set_tests_properties(portable.${scene} PROPERTIES TIMEOUT 480 LABELS "portable"

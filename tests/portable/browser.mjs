@@ -21,6 +21,7 @@ const effects = process.env.TENON_TEST_FX || (renderer==='gpu'?'2':'1');
 const gpu = renderer === 'gpu';
 const stride = gpu ? (game === 'starter' ? 60 : 120) : 30;
 const cases = {
+    paged: [6, 'Marble | 6 frames'],
     meridian: [840, 'Meridian | 840 ticks | 3/3 seals | solved'],
     beams: [2, 'Shaft | drawn'],
     defocus: [2, 'DOF | drawn'],
@@ -92,6 +93,9 @@ await browser(gpu, async ({call,script,errors}) => {
         await gestures({call,script,load,result,capture});
     } else if (game==='showcase') {
         await book({script,call,load,result,capture,expected,ticks,gpu});
+    } else if (game==='paged') {
+        const {paged} = await import('./paged.mjs');
+        await paged({load,result,script,expected,gpu,ticks});
     } else if (['terrain','particles','surface','layers'].includes(game)) {
         await preview({game, gpu, call, script, load, result, expected, ticks});
     } else {

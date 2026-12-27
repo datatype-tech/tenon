@@ -14,7 +14,8 @@ private var paint(frame,capture,index,font,data,paused) => {
     const count=import("native.mesh").metric(frame,8);
     const title=backend+"    "+digits(capture.internal(capture.width))+" x "+
         digits(capture.internal(capture.height))+"    #"+digits(index)+(paused ? "    HOLD" : "");
-    ui.rounded(7,7,202,67,5,0x0d1116,230);
+    const pages=import("native.pages").total(0);
+    ui.rounded(7,7,202,pages>0 ? 81 : 67,5,0x0d1116,230);
     ui.rect(7,14,2,11,0xf67759,255);
     ui.fit(font,title,15,23,10,184,0,0xffffff,255);
     ui.fit(font,ms(profile.recent(9))+" ms    trace "+ms(profile.recent(3))+"    GI "+ms(profile.recent(4)),
@@ -22,6 +23,12 @@ private var paint(frame,capture,index,font,data,paused) => {
     ui.fit(font,digits(data.get(0))+" nodes    "+digits(count)+" tris",15,52,9,184,0,0xe7ebef,255);
     ui.fit(font,"ID "+digits(data.get(1))+"    Z "+ms(double(data.get(2))/100.0),
            15,66,9,184,0,0x9cdfda,255);
+    if (pages>0) {
+        const cache=import("native.pages");
+        const line="Pages "+digits(cache.total(4))+"/"+digits(pages)+"    "+
+            digits(cache.total(2)/1024)+" KiB    pending "+digits(cache.total(8));
+        ui.fit(font,line,15,80,9,184,0,0xa4cafa,255);
+    }
 }
 
 var draw(frame,capture,index,font,data,paused) => {

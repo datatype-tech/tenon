@@ -1,0 +1,66 @@
+private var proc=import("std.process");
+private var fs=import("std.fs");
+private var std=import("std");
+
+var help() => {
+    print("       tenon cluster FILE.glb|FILE.gltf --list\n");
+    print("       tenon cluster FILE.glb|FILE.gltf [--part N] -o FILE.tvg\n");
+}
+
+private var fail(text,code) => {
+    import("std.io").write_error("Tenon: "+text+"\n");
+    return code;
+}
+
+private var run(scene,index,path) => {
+    const geometry=scene.geometry;
+    if (path=="") {
+        const w=scene.world;
+        for (i in 1..w.capacity()) {
+            const id=w.handle(i);
+            if (id>0 && w.kind(id)=="model") {
+                const part=w.part(id);
+                print("{num} | {str} | {num} triangles\n",part,w.name(id),geometry.size(part));
+            }
+        }
+        return 0;
+    }
+    if (scene.rig.clips.count()>0 || scene.rig.binding.vertices.length()>0)
+        return fail("cluster requires a static mesh without animation, morphs or skinning",2);
+    if (index<0 && geometry.parts()!=1) return fail("choose --part N from --list",2);
+    const part=index<0 ? 0 : index;
+    if (part>=geometry.parts()) return fail("mesh part out of range",2);
+    const error=geometry.bake_pages(part,path);
+    return error=="" ? 0 : fail(error,1);
+}
+
+var execute() => {
+    if (proc.argc()==3 && proc.arg(2)=="--help") { help(); return 0; }
+    if (proc.argc()<4) { help(); return 2; }
+    const src=proc.arg(2);
+    if (!src.ends_with(".glb") && !src.ends_with(".gltf")) return fail("expected glTF 2.0",2);
+    var index= -1;
+    var path="";
+    const list=proc.argc()==4 && proc.arg(3)=="--list";
+    if (!list) {
+        for (var i=3;i<proc.argc();i+=2) {
+            const key=proc.arg(i);
+            if (i+1>=proc.argc()) return fail("missing value for "+key,2);
+            const value=proc.arg(i+1);
+            if (key=="--part" && index<0) {
+                const arg=std.result(import("std.json").parse(value));
+                if (!arg.ok) return fail("invalid part",2);
+                const n=std.result(arg.value.integer());
+                if (!n.ok || n.value<0) return fail("invalid part",2);
+                index=n.value;
+            } else if (key=="-o" && path=="") path=value;
+            else return fail("unexpected option "+key,2);
+        }
+        if (!path.ends_with(".tvg") || fs.exists(path)) return fail("expected a new .tvg file",2);
+    }
+    var model=import("engine.assets.gltf").Import(src);
+    if (model.error!="") return fail(model.error,1);
+    const result=run(model.scene,index,path);
+    model.scene.release();
+    return result;
+}

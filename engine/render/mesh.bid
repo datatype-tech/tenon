@@ -103,6 +103,7 @@ var submit(frame,world,geometry,id) => {
     const kind=world.kind(id);
     if (kind=="group") return true;
     var mesh=Mesh(frame,id,world.material(id),world.transform(id),world.last_transform(id));
+    if (kind=="paged") return geometry.pages.draw(mesh,world.part(id));
     if (kind=="model") return geometry.submit(mesh,world.part(id));
     if (kind=="transient") return geometry.transient.draw(mesh,world.part(id));
     return primitive(mesh,kind);

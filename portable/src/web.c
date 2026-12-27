@@ -1,4 +1,5 @@
 #include "gpu.h"
+#include "../../native/pages.h"
 #include "player.h"
 #include "sound.h"
 #include <stddef.h>
@@ -12,6 +13,9 @@ HOST(graphics)
 extern int browser_graphics(void);
 __attribute__((export_name("tenon_shader"))) const char* port_shader(void) {
     return port_kernel;
+}
+__attribute__((export_name("tenon_page_metric"))) double port_page_metric(int32_t key) {
+    return (double)tenon_pages_total(key);
 }
 HOST(geometry) extern int browser_geometry(const PortPacket* packet);
 HOST(next) extern int browser_next(int32_t* state);

@@ -130,7 +130,11 @@ var Loop() => {
         elapsed=time.elapsed(start);
         game.stats();
         capture.profile.report();
-        if (capture.detail>0.0 && rendered>0) import("engine.render.detail").report(id);
+        const cache=import("native.pages");
+        if ((capture.detail>0.0 || cache.total(0)>0) && rendered>0) import("engine.render.detail").report(id);
+        if (cache.total(0)>0)
+            print("Tenon | pages {num}/{num} | resident {num} bytes | reads {num} | evicted {num} | pending {num}\n",
+                cache.total(4),cache.total(0),cache.total(2),cache.total(5),cache.total(7),cache.total(8));
         print("Tenon | {num} ticks | {num} frames drawn | {num}x{num} | {double} s | {str}\n",
               steps,rendered,capture.width,capture.height,elapsed,export_file ? options.output : "window");
         return true;

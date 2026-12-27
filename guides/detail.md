@@ -38,6 +38,15 @@
 3. [视图选择](../engine/render/clusters/select.bid)对透视和正交镜头分别计算投影误差。视野外物体保留简化几何，供阴影、反射和间接光查询使用。
 4. [三角形提交](../engine/render/clusters/stream.bid)对选中的顶点应用当前和上一帧变换。CPU 与两个 Vulkan 后端使用同一批结果。
 
+## 离线构建静态模型分页
+
+普通模型可以在内存中选择层级。大型静态模型还可以预先烘焙成 [TVG 分页网格](virtual-mesh.md)，限制每帧读入的页数和解码后的常驻字节数。模型细化时，摄像机、阴影和反射使用同一组几何。
+
+```sh
+./build/bin/tenon cluster samples/meridian/assets/marble_bust_01/marble_bust_01.gltf -o build/Marble.tvg
+./build/bin/tenon render --scene build/Marble.tvg --width 512 --height 384 --spp 4 -o build/Marble.png
+```
+
 ## 创建高度场
 
 高度场的 `sample(x,z)` 返回局部空间中的高度和三维法线。下例展示场景构造时所需的调用。在工程树内可直接参考 [山地函数](../samples/ridge/field.bid) 和 [渲染测试](../tests/bid/terrain.bid)。
@@ -63,6 +72,6 @@ var attach(scene,material) => {
 
 ## 跨平台检查细节
 
-`game-live` 与 `game.exe` 使用 `--detail-px 2.25`，网页在查询参数中添加 `detail-px=2.25`。它们和完整 Linux 版共用 Bid 的模型簇选择和地形分块。轻量播放器把选中索引直接交给软件光栅器或 GPU，把重复访问的高度页存在内存。用 `tenon.native.terrain.metric` 读取命中与重载计数，`tenon.native.mesh.metric` 提供模型三角形计数。
+`game-live` 与 `game.exe` 使用 `--detail-px 2.25`，网页在查询参数中添加 `detail-px=2.25`。它们和完整 Linux 版共用 Bid 的模型簇选择和地形分块。轻量播放器用选中的三角形构建光追加速结构，并缓存重复访问的高度页。用 `tenon.native.terrain.metric` 读取命中与重载计数，`tenon.native.mesh.metric` 提供模型三角形计数。
 
 [测试场景](../tests/portable/terrain.bid)把一个 8192 × 8192 单元的高度场限制在 100 页以内。摄像机不动时第二帧应全部命中。远距离移动、显式失效和提高简化阈值会依次触发替换、重载和减少驻留需求。测试中把背景设为红色，在 Linux、Windows 和浏览器中检查绿色地表是否出现透出背景的裂缝。虚拟高度场的 134,217,728 个三角形表示源分辨率，实际绘制量由当前分块决定。

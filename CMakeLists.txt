@@ -46,6 +46,7 @@ add_custom_target(tenon_source_limits
 add_library(tenon_native SHARED
     native/libraries.c native/font.c native/platform/glyph.c native/render/screen.c native/jolt.cpp native/physics/world.cpp native/physics/body.cpp
     native/platform/window.c native/platform/input.c portable/src/arena.c portable/src/text_events.c portable/linux/text_sdl.c
+    native/page_writer.c native/assets/pages.c native/assets/page_cache.c native/assets/page_draw.c
     native/assets/blit.c native/assets/sprite.c
     native/assets/atlas.c native/assets/irradiance.c native/assets/dome.c native/assets/mips.c native/assets/image.c native/assets/maps.c
     native/assets/document.c native/assets/motion.c native/assets/layout.c native/assets/primitive.c native/assets/properties.c
@@ -79,7 +80,7 @@ add_dependencies(tenon_native tenon_source_limits)
 include(cmake/Inspector.cmake)
 add_custom_target(tenon_update_bindings)
 include(cmake/DLSS.cmake)
-foreach(module report movie api arena dlss mesh environment portable terrain render gltf platform texture effects audio rays motion physics screen traversal)
+foreach(module report movie api arena dlss mesh pages environment portable terrain render gltf platform texture effects audio rays motion physics screen traversal)
     add_custom_command(TARGET tenon_update_bindings POST_BUILD
         COMMAND "${BID_BIND}" "native/${module}.bind" -o "native/${module}.bid"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"

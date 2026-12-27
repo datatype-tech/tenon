@@ -19,9 +19,8 @@ var Loader() => {
     private var folder="";
     private var materials=import("engine.core.name_index").Index();
     private var models=import("engine.assets.instances").Instances();
-
     private var geometry(f,id,kind) => {
-        if (kind!="material" && !mesh.supported(kind)) return "unknown mesh "+kind;
+        if (kind!="material" && kind!="paged" && !mesh.supported(kind)) return "unknown mesh "+kind;
         if (f.has("material")) {
             const name=f.text("material","");
             if (f.error!="") return f.error;
@@ -119,6 +118,10 @@ var Loader() => {
         if (size[0]==0.0 || size[1]==0.0 || size[2]==0.0) return "zero scale";
         if (!scene.world.set_local(id,m.transform(pos,rot,size))) return "invalid transform";
         if (kind=="material") return this.geometry(f,id,kind);
+        if (kind=="paged" || shape=="paged") {
+            const error=this.geometry(f,id,"paged");
+            return error!="" ? error : scene.geometry.pages.place(scene.world,id,folder,f);
+        }
         if (kind=="model" || shape=="model") {
             const src=f.text("src","");
             if (f.error!="") return f.error;

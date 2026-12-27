@@ -55,7 +55,7 @@ private var play(id,options,scene,block,take,fonts) => {
             if (capture.monitor.visible) capture.profile.enabled=true;
             clock+=capture.monitor.stepping ? 1.0/options.fps : delta;
             if (!capture.monitor.changed && !capture.monitor.visible && !capture.monitor.stepping && interactive && capture.weather.day.hour<0.0 && capture.weather.style=="auto" && scene.climate=="off" && !take.animated && !take.custom.ready && i>0 && options.orbit==0.0 && options.spin==0.0 && capture.history==0.0 && !capture.stage.temporal &&
-                angle==controller.angle && distance==controller.distance) {
+                angle==controller.angle && distance==controller.distance && !scene.geometry.pages.pending()) {
                 time.sleep(0.016);
                 continue;
             }
@@ -91,7 +91,8 @@ private var play(id,options,scene,block,take,fonts) => {
     capture.profile.report();
     if (capture.profile.enabled && capture.radiance) import("engine.render.gi.grid").report(id);
     if (scene.terrain.enabled()) import("engine.render.terrain").report(id);
-    if (capture.detail>0.0) import("engine.render.detail").report(id);
+    if (capture.detail>0.0 || scene.geometry.pages.count()>0) import("engine.render.detail").report(id);
+    scene.geometry.pages.report();
     print("Tenon | {num}x{num} | {num} samples/pixel | {num} frame(s) | {double} s | {str}\n",
         capture.width,capture.height,capture.spp*capture.aa*capture.aa*capture.supersample*capture.supersample,
         i,time.elapsed(start),options.output);

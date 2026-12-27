@@ -70,7 +70,8 @@ var Capture() => {
             const pose=world.transform(id);
             const b=mesh.Mesh(frame,id,world.material(id),pose,pose);
             var ok=false;
-            if (kind=="model") ok=g.submit_cut(b,world.part(id),subset);
+            if (kind=="paged") ok=g.pages.draw(b,world.part(id));
+            else if (kind=="model") ok=g.submit_cut(b,world.part(id),subset);
             else if (kind=="transient") ok=g.transient.draw(b,world.part(id));
             else ok=mesh.primitive(b,kind);
             if (!ok) return false;

@@ -4,7 +4,7 @@ private var cost=import("engine.render.clusters.cost");
 private var api=import("native.mesh");
 
 // Bound the spectral norm of a possibly sheared model matrix.
-private var stretch(t) => {
+var stretch(t) => {
     var col=0.0;
     var row=0.0;
     for (i in 0..3) {
@@ -15,7 +15,7 @@ private var stretch(t) => {
     return math.sqrt(row*col);
 }
 
-private var outside(c,p,z,radius,axis) => {
+var outside(c,p,z,radius,axis) => {
     const length=math.sqrt(m.dot(axis,axis));
     const distance=math.abs(m.dot(p,axis))/length;
     const limit=c.ortho ? length+radius : z*length+radius*math.sqrt(1.0+length*length);

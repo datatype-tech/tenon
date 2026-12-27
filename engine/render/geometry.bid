@@ -5,6 +5,7 @@ private var indexed=import("native.mesh");
 // A scene owns the decoded geometry. Uploading a new transform does not
 // require the original asset file or a live native decoder.
 var Geometry() => {
+    var pages=import("engine.render.clusters.pages").Pages();
     var transient=import("engine.render.transient").Batch();
     private var data=c.doubles();
     private var history=c.doubles();
@@ -17,6 +18,14 @@ var Geometry() => {
     private var lod=import("engine.render.clusters.hierarchy").Tree();
     var version() => transient.version()+(edits.length()==0 ? 0 : edits.get(0));
 
+    var parts() => ranges.length();
+    var size(part) => part<0 || part>=ranges.length() ? 0 :
+        (ranges.get(part)-(part==0 ? 0 : ranges.get(part-1)))/3;
+    var bake_pages(part,path) => {
+        if (this.size(part)==0) return "invalid mesh part";
+        return import("engine.render.clusters.encode").bake(path,data,indices,animated,
+            part==0 ? 0 : ranges.get(part-1),ranges.get(part));
+    }
     var vertices() => data.length()/cost.stride;
     var triangles() => indices.length()/3;
     var vertex(p,n) => this.vertex_uv(p,n,0.0,0.0);
@@ -83,6 +92,7 @@ var Geometry() => {
     // A frame can switch scenes. Compare the native token as well as the
     // handle and topology before reusing its immutable vertex and index data.
     var upload(frame) => {
+        if (!pages.begin(frame)) return false;
         if (indices.length()==0 || indexed.accelerated()==0) return true;
         if (cache.length()==4 && cache.get(0)==frame && cache.get(1)==indexed.token(frame) &&
             cache.get(2)==data.length() && cache.get(3)==indices.length()) {

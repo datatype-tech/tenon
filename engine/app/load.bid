@@ -41,6 +41,10 @@ var Source() => {
             var result=level.LevelScene(text.value,name);
             error=result.error;
             if (error=="") scene=result.scene;
+        } else if (name.ends_with(".tvg")) {
+            var model=import("engine.assets.paged").Preview(name);
+            error=model.error;
+            if (error=="") scene=model.scene;
         } else if (name.ends_with(".gltf") || name.ends_with(".glb")) {
             var model=import("engine.assets.gltf").Import(name);
             error=model.error;

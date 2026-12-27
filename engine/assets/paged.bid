@@ -1,0 +1,31 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+
+// Standalone file previews have no level material or placement. Frame the
+// local-space bounding sphere and request all visible detail in one pass.
+var Preview() => {
+    var scene=import("engine.render.scene").Scene();
+    var error="";
+    var init(file) => {
+        const face=scene.material([0.77,0.72,0.65],0.04,0.36);
+        const id=scene.world.spawn("Mesh",0);
+        const pages=scene.geometry.pages;
+        if (!pages.attach(scene.world,id,file,face,32768,65535,0.75)) {
+            error="cannot open virtual mesh "+file;
+            return;
+        }
+        const bounds=pages.bounds(0);
+        const center=[bounds[0],bounds[1],bounds[2]];
+        const r=math.max(1e-5,bounds[3]);
+        scene.camera.fov=38.0;
+        scene.camera.eye=m.add(center,[r*0.48,r*0.36,r*3.1]);
+        scene.camera.target=center;
+        scene.camera.near_clip=math.max(1e-6,r*0.0001);
+        scene.camera.far_clip=math.min(1e7,math.max(1.0,r*12.0));
+        scene.zenith=[0.04,0.064,0.11];
+        scene.horizon=[0.14,0.19,0.245];
+        scene.ground=[0.11,0.095,0.08];
+        scene.sun([-0.8,-1.0,-0.6],[1.9,1.68,1.45],5.0);
+        scene.sun([0.6,-0.24,0.74],[0.42,0.57,0.85],7.0);
+    }
+}

@@ -1,6 +1,7 @@
 #include "desktop.h"
 #include "photo.h"
 #include "gpu.h"
+#include "../../native/pages.h"
 #include <runtime.h>
 #include <stdio.h>
 #include <math.h>
@@ -56,20 +57,6 @@ int32_t tenon_port_pad(int32_t kind, int32_t mask, const char* mark, const char*
 int32_t tenon_port_option(int32_t index) {
     return (unsigned)index < OPTIONS ? config[index] : 0;
 }
-int32_t tenon_port_input(int32_t index) {
-    int state[] = {(input.held | input.controller | input.mouse) &
-                       ~(DEBUG_INFO | DEBUG_HOLD | DEBUG_STEP | PHOTO_KEY | AA_KEY | FILTER_KEY),
-                   input.edge,
-                   input.x,
-                   input.y,
-                   input.move,
-                   input.aim,
-                   input.device,
-                   input.wheel,
-                   input.origin_x,
-                   input.origin_y};
-    return (unsigned)index < sizeof(state) / sizeof(*state) ? state[index] : 0;
-}
 int32_t tenon_port_progress(int32_t completed, int32_t total) {
     (void)completed;
     (void)total;
@@ -89,6 +76,13 @@ static void stats(bool force) {
         snprintf(text, sizeof text, "%s  |  %s  %dx%d  |  %.1f FPS  |  #%d%s  |  %s  %s", caption,
                  screen.hardware ? "Vulkan RT" : "CPU RT", screen.width, screen.height, fps, frames,
                  hold ? "  HOLD" : "", port_aa[config[ANTIALIAS]], port_looks[config[FILTER]]);
+        int pages = (int)tenon_pages_total(0);
+        if (pages) {
+            size_t n = strlen(text);
+            snprintf(text + n, sizeof text - n, "  |  Pages %d/%d  %d KiB  pending %d",
+                     (int)tenon_pages_total(4), pages, (int)(tenon_pages_total(2) / 1024),
+                     (int)tenon_pages_total(8));
+        }
         port_caption(text);
     }
     baseline = now;

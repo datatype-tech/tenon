@@ -1,0 +1,89 @@
+private var io=import("native.pages");
+private var c=import("std.collections");
+private var json=import("std.json");
+
+// Instances of the same asset share the directory, LRU and per-frame loads.
+// An asset's root is resident before it can be attached to the world.
+var Pages() => {
+    private var paths=c.strings();
+    private var books=c.numbers();
+    private var rates=c.numbers();
+    private var errors=c.doubles();
+    private var view=c.doubles();
+    private var cut=import("engine.render.clusters.cut").Cut();
+    var count() => books.length();
+    var metric(part,key) => part<0 || part>=books.length() ? -1 : io.metric(books.get(part),key);
+    var close() => {
+        for (book in books) io.close(book);
+        books.clear(); view.clear(); paths.clear(); errors.clear(); rates.clear();
+    }
+    private var open(file,kib,rate,pixels) => {
+        for (i in 0..books.length()) {
+            if (paths.get(i)!=file) continue;
+            if (this.metric(i,3)!=kib*1024 || errors.get(i)!=pixels || rates.get(i)!=rate) return -1;
+            return i;
+        }
+        const book=io.open(file,kib,rate);
+        if (book<=0) return -1;
+        books.push(book);
+        paths.push(file);
+        rates.push(rate);
+        errors.push(pixels);
+        return books.length()-1;
+    }
+    var attach(world,id,file,material,kib,rate,pixels) => {
+        if (id<=0 || !world.valid(id) || material<0 || !file.ends_with(".tvg") ||
+            kib<1 || kib>524288 || rate<1 || rate>65535 || !(pixels>=0.0 && pixels<=64.0)) return false;
+        const part=this.open(file,kib,rate,pixels);
+        return part>=0 && world.set_geometry(id,"paged",material) &&
+            world.set_property(id,"part",json.from_integer(part));
+    }
+    var place(world,id,folder,f) => {
+        const file=f.text("src","");
+        const kib=f.number("cache_kib",8192.0);
+        const rate=f.number("load_pages",16.0);
+        const error=f.number("error_px",0.75);
+        if (f.error!="") return f.error;
+        if (!(kib>=1.0 && kib<=524288.0 && rate>=1.0 && rate<=65535.0) ||
+            double(num(kib))!=kib || double(num(rate))!=rate) return "invalid geometry page budget";
+        const path=import("std.path").join(folder,file);
+        if (!this.attach(world,id,path,world.material(id),num(kib),num(rate),error))
+            return "cannot open virtual mesh "+file+" (check format, resident budget and shared settings)";
+        return "";
+    }
+    var bounds(part) => {
+        const b=books.get(part);
+        const root=io.metric(b,0)-1;
+        return [io.node(b,root,0),io.node(b,root,1),io.node(b,root,2),io.node(b,root,3)];
+    }
+    // A stationary camera can reuse the uploaded ray scene after the last
+    // pending pair was resolved. A memory-limited cut is already stable.
+    var pending() => {
+        for (book in books) if (io.metric(book,8)>0) return true;
+        return false;
+    }
+    var refresh(frame) => {
+        if (books.length()==0) return false;
+        if (view.length()!=21 || view.get(20)!=import("native.mesh").budget(frame,1)) return true;
+        if (this.pending()) return true;
+        for (i in 0..20) if (view.get(i)!=import("native.rays").camera(frame,0,i)) return true;
+        return false;
+    }
+    var begin(frame) => {
+        if (books.length()==0) return true;
+        view.clear();
+        for (i in 0..20) view.push(import("native.rays").camera(frame,0,i));
+        view.push(import("native.mesh").budget(frame,1));
+        for (book in books) if (io.begin(book)!=1) return false;
+        return true;
+    }
+    var draw(instance,part) => part>=0 && part<books.length() &&
+        cut.draw(books.get(part),instance,errors.get(part));
+
+    var report() => {
+        for (b in books)
+            print("Tenon | pages {num}/{num} | resident {num}/{num} bytes | reads {num} ({num} bytes) | evicted {num} | pending {num} | limited {num}\n",
+                io.metric(b,4),io.metric(b,0),io.metric(b,2),io.metric(b,3),io.metric(b,5),
+                io.metric(b,6),io.metric(b,7),io.metric(b,8),io.metric(b,9));
+    }
+}

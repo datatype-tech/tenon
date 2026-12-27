@@ -6,7 +6,7 @@ var submit(frame,scene,view,width,height,pixels) => {
     if (!view.apply(frame,width,height)) return false;
     const selection=api.view(frame,width,height,pixels);
     if (selection==0) return false;
-    if (selection==2) return scene.upload(frame);
+    if (selection==2 || scene.geometry.pages.refresh(frame)) return scene.upload(frame);
     return scene.sync(frame);
 }
 

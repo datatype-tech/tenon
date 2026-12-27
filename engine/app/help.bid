@@ -7,6 +7,7 @@ var help() => {
     import("engine.project.snapshot").help();
     import("engine.project.edit").help();
     import("engine.project.bake").help();
+    import("engine.project.cluster").help();
     print("  --draft FILE.tnm                    Preview a draft relative to --scene FILE.tnm assets\n");
     print("         --settings opens the options panel (F2). Arrows adjust values and Escape returns.\n");
     print("         --intro plays the prologue. Enter skips, P pauses or resumes.\n");
@@ -17,10 +18,10 @@ var help() => {
     print("         --resume FILE.tnr [--resume-tick N]  Take control after N ticks or the whole recording\n");
     print("         Enter start, A/D move, Space jump, J fire, K dash, L guard, P pause, R restart\n");
     print("         Voyage   A/D steer, Space boost, J brake, K weather, hold L to pilot, P pause, R restart\n");
-    print("         Meridian A/D orbit, I/S raise or lower, Space lock the bead, P pause, R restart\n");
+    print("         Meridian A/D orbit, W/S raise or lower, Space lock the bead, P pause, R restart\n");
     print("         Showcase A/D scene, I/S zoom, Space or P play/pause, K weather, R rewind, F2 search, drag to seek\n");
     print("  --window                            SDL3 viewer, Escape to exit or set --frames\n");
-    print("  --scene studio|meridian|gallery|ridge|ocean|river|falls|burst|ichor|wind|rehearsal|prologue|FILE    TML level (.tnm) or glTF 2.0 (.gltf/.glb)\n");
+    print("  --scene studio|meridian|gallery|ridge|ocean|river|falls|burst|ichor|wind|rehearsal|prologue|FILE    TML level (.tnm), glTF 2.0 (.gltf/.glb) or virtual mesh (.tvg)\n");
     print("  --list-models --scene builtin:NAME  Built-in models, --lod auto|0|1|2\n");
     print("  --backend auto|vulkan|compute|cpu|nvidia|amd   Auto selects KHR, GPU compute, then CPU\n");
     print("  --aa off|fxaa|taa|ssaa2|ssaa4  --dlss on|off  --filter-strength 0..100\n");

@@ -1,0 +1,43 @@
+private var zero=[0.0,0.0,0.0];
+private var one=[1.0,1.0,1.0];
+private var stats=import("tenon.native.mesh");
+
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    private var frame=0;
+    private var coarse=0;
+    var begin(options) => {
+        const face=scene.material([0.75,0.65,0.53],0.11,0.28);
+        const id=scene.add("Statue",0,"group",face,zero,zero,one);
+        const file=import("tenon.engine.assets.library").project()+"/Marble.tvg";
+        scene.camera.eye=[0.0,0.24,0.92];
+        scene.camera.target=[0.0,0.22,0.0];
+        scene.camera.fov=37.0;
+        scene.sun([-0.57,-0.76,-0.69],[2.4,2.0,1.7],2.0);
+        return scene.geometry.pages.attach(scene.world,id,file,face,4096,1,0.4);
+    }
+    var step(cmd) => true;
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(id,capture) => {
+        frame++;
+        if (frame==4) scene.camera.target=[0.0,0.22,2.0];
+        if (frame==5) scene.camera.target=[0.0,0.22,0.0];
+        if (!capture.render(id,scene)) return false;
+        const pages=scene.geometry.pages;
+        const drawn=stats.metric(id,0)-stats.metric(id,6);
+        if (drawn<=0 || pages.metric(0,2)>pages.metric(0,3) || pages.metric(0,10)>1) return false;
+        if (frame==1) {
+            coarse=drawn;
+            if (pages.metric(0,5)!=2 || pages.metric(0,8)==0) return false;
+        }
+        if (frame==2 && (drawn<=coarse || pages.metric(0,5)!=3)) return false;
+        if (frame==4 && (drawn!=coarse || stats.metric(id,7)!=1 || pages.metric(0,10)!=0)) return false;
+        if (frame==5 && drawn<=coarse) return false;
+        pages.report();
+        return true;
+    }
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Marble | {num} frames\n",frame);
+    var end(ok) => { scene.release(); return true; }
+}
