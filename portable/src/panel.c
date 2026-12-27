@@ -146,6 +146,8 @@ bool port_panel(void) {
     GraphicsPanel p = {0};
     read_current(&p);
     p.scale = fminf(screen.width / 462.f, screen.height / 594.f);
+    p.w = panel_px(&p, PANEL_W);
+    p.h = panel_px(&p, PANEL_H);
     p.x = screen.width - (int)roundf((PANEL_W + 26) * p.scale);
     p.y = (screen.height - (int)roundf(PANEL_H * p.scale)) / 2;
     size_t bytes = (size_t)screen.width * screen.height * sizeof(uint32_t);
@@ -159,8 +161,6 @@ bool port_panel(void) {
         ok = modal(&p, original, bytes);
         input.menu = false;
         memcpy(screen.pixels, original, bytes);
-        if (ok)
-            ok = port_present();
     } else
         fputs("Tenon: cannot allocate graphics panel\n", stderr);
     tenon_screen_release(p.latin);

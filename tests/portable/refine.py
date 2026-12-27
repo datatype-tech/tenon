@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import timing
 
 from PIL import Image, ImageChops, ImageStat
 
@@ -84,6 +85,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-refine-") as work:
         # sample has hard seams. New passes must preserve exact samples
         # and agree across CPU/compute even before the film converges.
         native = frame(384, 216, 384, 1, "off")
+        timing.check(game, mode, tmp, run, native)
         exact = Image.open(BytesIO(native)).convert("RGB")
         nearest = Image.new("RGB", (96,54))
         for y in range(54):

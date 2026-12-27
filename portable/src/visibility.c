@@ -1,3 +1,4 @@
+#include "monitor.h"
 #include "inspect.h"
 #include "trace.h"
 #include "temporal.h"
@@ -122,8 +123,14 @@ static bool update(const Point* p, int used, const Face* f, int count) {
 }
 
 int port_resolve(const Point* points, int used, const Face* triangles, int count) {
+#ifndef __wasm__
+    port_mark(SCENE_END);
+#endif
     if (!update(points, used, triangles, count))
         return 0;
+#ifndef __wasm__
+    port_mark(BVH_END);
+#endif
     port_probe_lens();
     trace_quality = tenon_port_option(EFFECTS);
     screen.overlay = false;

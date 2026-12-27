@@ -1,3 +1,4 @@
+#include "monitor.h"
 #include "inspect.h"
 #include "desktop.h"
 #include "panel.h"
@@ -16,7 +17,7 @@ int config[OPTIONS] = {
 int limit, stride;
 bool port_debug;
 static bool hold;
-static int ticks, frames;
+static int ticks, frames, step_budget;
 static char caption[300];
 static double clock_time, lag;
 const char* capture;
@@ -26,6 +27,10 @@ int32_t tenon_port_open(const char* title) {
     port_defaults(config);
     if (!port_options() || !port_surface(config[WIDTH], config[HEIGHT]))
         return 0;
+    if (!port_times_open()) {
+        port_release();
+        return 0;
+    }
     panel_restore();
     if (renderer == 2 || (!renderer && !headless))
         screen.hardware = port_compute_start(renderer == 2);
@@ -46,24 +51,6 @@ int32_t tenon_port_open(const char* title) {
     }
     return 1;
 }
-// Desktop windows have no host page or on-screen touch controls.
-int32_t tenon_port_pad(int32_t kind, int32_t mask, const char* mark, const char* label) {
-    if (kind == -2)
-        input.orbit = mask != 0;
-    (void)mark;
-    (void)label;
-    return 1;
-}
-int32_t tenon_port_option(int32_t index) {
-    return (unsigned)index < OPTIONS ? config[index] : 0;
-}
-int32_t tenon_port_progress(int32_t completed, int32_t total) {
-    (void)completed;
-    (void)total;
-    if (!headless)
-        port_poll();
-    return input.running ? 1 : 0;
-}
 // Consume host shortcuts here so debug actions never enter a replay.
 static bool poll_debug(void) {
     static bool picture;
@@ -77,8 +64,9 @@ static bool poll_debug(void) {
         }
         if (picture && frames) {
             picture = false;
-            if (!port_panel())
+            if (!port_panel() || !port_display(hold))
                 return false;
+            port_metrics_pause();
             clock_time = lag = 0;
             if (port_debug || hold)
                 port_stats(caption, frames, hold, true);
@@ -88,6 +76,7 @@ static bool poll_debug(void) {
             input.edge &= ~PHOTO_KEY;
             if (frames) {
                 port_shoot(8, NULL);
+                port_metrics_pause();
                 if (!input.running)
                     return false;
                 clock_time = lag = 0;
@@ -115,6 +104,10 @@ static bool poll_debug(void) {
             port_stats(caption, frames, hold, true);
         else if (keys)
             port_caption(caption);
+        if (keys & (DEBUG_INFO | DEBUG_HOLD | DEBUG_STEP))
+            port_metrics_pause();
+        if (hold && keys && frames && !port_display(hold))
+            return false;
         if (hold || (keys & DEBUG_HOLD)) {
             clock_time = 0;
             lag = 0;
@@ -156,10 +149,13 @@ int32_t tenon_port_pump(void) {
         steps = low(steps, limit - ticks);
     port_video_begin(!frames);
     ticks += steps;
+    step_budget = steps;
+    port_metrics_begin();
     return steps;
 }
 int32_t tenon_port_show(void) {
     port_video_end(hold);
+    port_metrics_end(frames, step_budget, hold);
     ++frames;
     port_sample_probe();
     if (photo_samples && ticks == limit) {
@@ -169,7 +165,7 @@ int32_t tenon_port_show(void) {
     }
     if (port_debug || hold)
         port_stats(caption, frames, hold, hold);
-    return headless || port_present();
+    return headless || port_display(hold);
 }
 
 int32_t tenon_port_close(void) {
@@ -178,6 +174,9 @@ int32_t tenon_port_close(void) {
     if (port_debug)
         printf("Tenon debug | %s | %dx%d | %d frames\n", screen.hardware ? "Vulkan RT" : "CPU RT",
                screen.width, screen.height, frames);
+    // DestroyWindow sends WM_KILLFOCUS and clears the Escape edge.
+    // Finalize host timings before releasing input for a clean user exit.
+    bool timings = port_metrics_close();
     if (!headless)
         port_close_window();
     int ok = !capture || (photo_samples ? photo_saved : port_frame_png(capture));
@@ -185,5 +184,5 @@ int32_t tenon_port_close(void) {
         fprintf(stderr, "Tenon: cannot write %s\n", capture);
     port_compute_stop();
     port_release();
-    return ok;
+    return ok && timings;
 }

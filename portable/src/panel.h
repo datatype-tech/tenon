@@ -10,9 +10,16 @@ typedef struct {
     int value[ROWS], row;
     bool en;
     int64_t latin, han;
-    int x, y;
+    int x, y, w, h;
     float scale;
 } GraphicsPanel;
+
+enum { WHITE = 0xf6f4f0, MUTED = 0xaeb3bd, GOLD = 0xf3c882, INK = 0x151619 };
+int panel_px(const GraphicsPanel* p, int x);
+void panel_box(const GraphicsPanel* p, int x, int y, int w, int h, int c, int a);
+void panel_round(const GraphicsPanel* p, int x, int y, int w, int h, int r, int color, int alpha);
+void panel_text(const GraphicsPanel* p, int x, int y, int size, int color, const char* s,
+                int align);
 
 int port_ray_setting(void);
 void panel_override(const char* key);

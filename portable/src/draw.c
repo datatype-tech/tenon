@@ -1,3 +1,4 @@
+#include "monitor.h"
 #include "draw.h"
 #include "environment.h"
 #include "render.h"
@@ -148,6 +149,9 @@ int32_t tenon_port_finish(void) {
     port_particles_prepare();
     if (!port_draw_geometry())
         return 0;
+#ifndef __wasm__
+    port_mark(TRACE_END);
+#endif
     port_precipitation();
     return 1;
 }

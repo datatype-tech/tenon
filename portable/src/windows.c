@@ -184,6 +184,8 @@ void port_close_window(void) {
 }
 double port_seconds(void) {
     LARGE_INTEGER now;
+    if (!frequency.QuadPart)
+        QueryPerformanceFrequency(&frequency);
     QueryPerformanceCounter(&now);
     return (double)now.QuadPart / frequency.QuadPart;
 }

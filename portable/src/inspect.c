@@ -1,5 +1,6 @@
 #include "inspect.h"
 #include "trace.h"
+#include "monitor.h"
 #include <stdio.h>
 
 int port_channel;
@@ -112,6 +113,13 @@ const char* const port_channels[VIEW_COUNT] = {"beauty",    "albedo",   "normal"
                                                "roughness", "metallic", "ao",     "triangles"};
 
 bool port_view_option(const char* key, const char* value) {
+    if (!strcmp(key, "--trace")) {
+        size_t n = strlen(value);
+        if (port_trace_path || n <= 5 || strcmp(value + n - 5, ".json"))
+            return false;
+        port_trace_path = value;
+        return true;
+    }
     if (!strcmp(key, "--view")) {
         for (int i = 0; i < VIEW_COUNT; i++)
             if (!strcmp(value, port_channels[i]))

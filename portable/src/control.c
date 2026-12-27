@@ -3,6 +3,24 @@
 #include "photo.h"
 #include <math.h>
 
+// Desktop windows have no host page or on-screen touch controls.
+int32_t tenon_port_pad(int32_t kind, int32_t mask, const char* mark, const char* label) {
+    if (kind == -2)
+        input.orbit = mask != 0;
+    (void)mark;
+    (void)label;
+    return 1;
+}
+int32_t tenon_port_option(int32_t index) {
+    return (unsigned)index < OPTIONS ? config[index] : 0;
+}
+int32_t tenon_port_progress(int32_t completed, int32_t total) {
+    (void)completed;
+    (void)total;
+    if (!headless)
+        port_poll();
+    return input.running ? 1 : 0;
+}
 int32_t tenon_port_input(int32_t index) {
     int state[] = {(input.held | input.controller | input.mouse) &
                        ~(PICTURE_KEY | DEBUG_INFO | DEBUG_HOLD | DEBUG_STEP | PHOTO_KEY | AA_KEY |

@@ -7,7 +7,13 @@
 #define STBTT_STATIC
 #include <stb_truetype.h>
 
-enum { FONTS = 12, GLYPHS = 4096, MASKS = 512 };
+#ifdef __wasm__
+enum { FONTS = 12 };
+#else
+// The F1 and F3 faces never consume the game's twelve font handles.
+enum { FONTS = 15 };
+#endif
+enum { GLYPHS = 4096, MASKS = 512 };
 typedef struct {
     int glyph, size, w, h, x, y;
     unsigned char* pixels;
@@ -32,7 +38,14 @@ int64_t tenon_screen_font(const char* path) {
     const unsigned char* data = port_asset(path, &n);
     if (!data || n < 64)
         return 0;
-    for (int i = 0; i < FONTS; ++i) {
+    int first = 0, end = 12;
+#ifndef __wasm__
+    if (!strncmp(path, "tenon/panel/", 12)) {
+        first = end;
+        end = FONTS;
+    }
+#endif
+    for (int i = first; i < end; ++i) {
         Font* f = fonts + i;
         if (f->handle)
             continue;

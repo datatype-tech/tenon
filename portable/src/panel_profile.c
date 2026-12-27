@@ -3,6 +3,10 @@
 #include "storage.h"
 #include <stdio.h>
 
+const char* const port_aa[5] = {"off", "fxaa", "taa", "ssaa2", "ssaa4"};
+const char* const port_looks[8] = {"off",    "convex", "vignette", "mono",
+                                   "cinema", "warm",   "cool",     "sepia"};
+
 // Desktop preferences share the user's explicit save directory. The extension
 // is reserved for the player and cannot collide with a game-owned JSON slot.
 static const char path[] = "saves/tenon-graphics.v1";

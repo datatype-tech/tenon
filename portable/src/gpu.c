@@ -1,3 +1,4 @@
+#include "monitor.h"
 #include "inspect.h"
 #include "draw.h"
 #include "gpu.h"
@@ -74,6 +75,9 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     put(p[9], vec(world.nodes_used, port_channel, phase), pitch);
     int limit = grid.passes * (aa == 2 ? 8 : 1);
     bool cached = phase >= limit && trace_idle >= limit;
+#ifndef __wasm__
+    port_metrics_grid(phase, grid.passes, cached, tracking != 0);
+#endif
     // Share one permutation with the CPU. Bits 16..19 give the active
     // pixel, the low 16 describe coverage. Binary32 holds both exactly.
     for (int j = 1; j <= 4; j++)

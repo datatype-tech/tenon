@@ -1,0 +1,132 @@
+#ifndef __wasm__
+#include "monitor.h"
+#include "inspect.h"
+#include "trace.h"
+#include "sampling.h"
+#include "../../native/pages.h"
+#include <math.h>
+#include <stdio.h>
+#include <fcntl.h>
+#include <errno.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <io.h>
+#include <process.h>
+#define getpid _getpid
+#else
+#include <unistd.h>
+#endif
+
+const char* port_trace_path;
+static FILE* out;
+static double origin;
+static bool started;
+static char temp[4140];
+
+// Stream complete events to a sibling file, then publish without replacing
+// any existing report. A failure cannot leave partial JSON at the final path.
+static void discard(void) {
+    if (out)
+        fclose(out);
+    out = NULL;
+    if (*temp)
+        remove(temp);
+    temp[0] = 0;
+}
+
+static bool create(void) {
+    const char* path = port_trace_path;
+    if (strlen(path) >= 4096)
+        return false;
+    char copy[4096];
+    strcpy(copy, path);
+    if (!port_make_parents(copy) || access(path, 0) == 0 || errno != ENOENT)
+        return false;
+    snprintf(temp, sizeof temp, "%s.new-%lu", path, (unsigned long)getpid());
+#ifdef _WIN32
+    int fd = _open(temp, _O_CREAT | _O_EXCL | _O_WRONLY | _O_BINARY, 0600);
+#else
+    int fd = open(temp, O_CREAT | O_EXCL | O_WRONLY, 0644);
+#endif
+    if (fd < 0)
+        return false;
+    out = fdopen(fd, "wb");
+    if (!out || atexit(discard)) {
+        if (!out)
+            close(fd);
+        discard();
+        return false;
+    }
+    fputs("{\"displayTimeUnit\":\"ms\",\"traceEvents\":[\n", out);
+    return true;
+}
+
+bool port_times_open(void) {
+    if (!port_trace_path || create())
+        return true;
+    fprintf(stderr, "Tenon: cannot create new trace %s\n", port_trace_path);
+    return false;
+}
+
+static void metadata(void) {
+    TraceGrid grid = trace_grid();
+    fprintf(out,
+            ",\"backend\":\"%s\",\"width\":%d,\"height\":%d,\"triangles\":%d,"
+            "\"nodes\":%d,\"materials\":%d,\"lights\":%d,\"view\":\"%s\","
+            "\"rays\":%d,\"rows\":%d,\"filmWidth\":%d,\"filmHeight\":%d,"
+            "\"pass\":%d,\"passes\":%d,\"cached\":%s,\"tracking\":%s,"
+            "\"aa\":\"%s\",\"fx\":%d,\"anisotropy\":%d,\"filter\":\"%s\","
+            "\"pages\":%lld,\"resident\":%lld,\"pending\":%lld,\"pageBytes\":%lld",
+            screen.hardware ? "compute" : "cpu", screen.width, screen.height, world.count,
+            world.nodes_used, view.materials, view.lights, port_channels[port_channel],
+            grid.columns, grid.rows, grid.width, grid.height, metrics.pass, metrics.passes,
+            metrics.cached ? "true" : "false", metrics.tracking ? "true" : "false",
+            port_aa[config[ANTIALIAS]], config[EFFECTS], config[ANISOTROPY],
+            port_looks[config[FILTER]], (long long)tenon_pages_total(0),
+            (long long)tenon_pages_total(4), (long long)tenon_pages_total(8),
+            (long long)tenon_pages_total(2));
+}
+
+void port_times_write(void) {
+    if (!out)
+        return;
+    static const char* const names[STAGES] = {"scene", "bvh", "trace", "hud"};
+    if (!started)
+        origin = metrics.stamp[0];
+    for (int i = 0; i < STAGES; ++i) {
+        long long start = llround((metrics.stamp[i] - origin) * 1e6);
+        long long end = llround((metrics.stamp[i + 1] - origin) * 1e6);
+        fprintf(out,
+                "%s{\"ph\":\"X\",\"cat\":\"tenon\",\"name\":\"%s\",\"pid\":1,\"tid\":1,"
+                "\"ts\":%lld,\"dur\":%lld,\"args\":{\"frame\":%d,\"stepBudget\":%d",
+                started ? ",\n" : "", names[i], start, end - start, metrics.frame, metrics.budget);
+        if (i == TRACE_END - 1)
+            metadata();
+        fputs("}}", out);
+        started = true;
+    }
+}
+
+bool port_times_close(bool commit) {
+    if (!out)
+        return true;
+    bool ok = commit && started && fputs("\n]}\n", out) >= 0 && !ferror(out);
+    if (fclose(out))
+        ok = false;
+    out = NULL;
+#ifdef _WIN32
+    if (ok)
+        ok = MoveFileA(temp, port_trace_path) != 0;
+    if (ok)
+        temp[0] = 0;
+#else
+    if (ok)
+        ok = link(temp, port_trace_path) == 0;
+#endif
+    discard();
+    if (!ok)
+        fprintf(stderr, "Tenon: cannot publish trace %s\n", port_trace_path);
+    return ok;
+}
+#endif

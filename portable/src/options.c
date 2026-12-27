@@ -1,3 +1,4 @@
+#include "monitor.h"
 #include "usage.h"
 #include "panel.h"
 #include "inspect.h"
@@ -5,10 +6,6 @@
 #include "photo.h"
 #include <runtime.h>
 #include <stdio.h>
-
-const char* const port_aa[5] = {"off", "fxaa", "taa", "ssaa2", "ssaa4"};
-const char* const port_looks[8] = {"off",    "convex", "vignette", "mono",
-                                   "cinema", "warm",   "cool",     "sepia"};
 
 static bool number(const char* text, int* out, int min, int max) {
     char* end;
@@ -37,7 +34,7 @@ static bool option(const char* key, const char* arg) {
         config[SAVES] = 1;
         return true;
     }
-    if (!strcmp(key, "--view") || !strcmp(key, "--probe"))
+    if (!strcmp(key, "--view") || !strcmp(key, "--probe") || !strcmp(key, "--trace"))
         return port_view_option(key, arg);
     if (!strcmp(key, "--renderer")) {
         renderer = (!strcmp(arg, "gpu") || !strcmp(arg, "vulkan"))     ? 2
@@ -153,6 +150,8 @@ bool port_options(void) {
             headless = false;
         else if (!strcmp(arg, "--headless"))
             headless = true;
+        else if (!strcmp(arg, "--profile"))
+            port_profile = true;
         else if (!strcmp(arg, "--debug"))
             port_debug = true;
         else if (!strcmp(arg, "--fullscreen"))

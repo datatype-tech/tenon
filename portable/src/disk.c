@@ -1,3 +1,4 @@
+#include "monitor.h"
 #include "desktop.h"
 #include "storage.h"
 #include <stdio.h>
@@ -48,7 +49,7 @@ int port_fetch(const char* key, char* out, int capacity) {
     fclose(file);
     return (int)n;
 }
-static int parents(char* path) {
+int port_make_parents(char* path) {
     for (char* p = path + 1; *p; ++p) {
         if (*p != '/' && *p != '\\')
             continue;
@@ -65,7 +66,7 @@ static int parents(char* path) {
 }
 int port_store(const char* key, const char* data, int size) {
     char path[4096], temp[4140];
-    if (!location(path, sizeof(path), key) || !parents(path))
+    if (!location(path, sizeof(path), key) || !port_make_parents(path))
         return 0;
     snprintf(temp, sizeof(temp), "%s.new-%lu", path, (unsigned long)pid());
     FILE* file = fopen(temp, "wb");

@@ -1,3 +1,4 @@
+#include "monitor.h"
 #include "inspect.h"
 #include "trace.h"
 #include "workers.h"
@@ -134,6 +135,8 @@ static bool render(void) {
 #ifdef __wasm__
     status =
         grid.passes | (low(grid.passes, pass + 1) << 8) | (reuse << 16) | ((tracking != 0) << 17);
+#else
+    port_metrics_grid(pass, grid.passes, reuse, tracking != 0);
 #endif
     if (!reuse)
         port_parallel(grid.rows, scan, NULL);

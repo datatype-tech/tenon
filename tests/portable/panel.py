@@ -1,12 +1,13 @@
 """Interact with a full-screen desktop graphics panel in an isolated X server."""
 import ctypes as c
 import os
+import json
 from pathlib import Path
 import subprocess
 import sys
 import time
 import tempfile
-from PIL import ImageGrab
+from PIL import Image, ImageGrab
 import keystrokes as keys
 
 assert os.environ.get("TENON_PRIVATE_XVFB") == "1"
@@ -43,6 +44,11 @@ def visible():
     return frame.getcolors(1) == [(16 * 14, (243, 200, 130))]
 
 
+def indicator(hold=False):
+    frame = ImageGrab.grab(bbox=(42, 122, 46, 126), xdisplay=os.environ["DISPLAY"])
+    return frame.getcolors(1) == [(16, (243, 200, 130) if hold else (116, 218, 195))]
+
+
 def record(name):
     output = os.environ.get("TENON_PANEL_CAPTURE")
     if output:
@@ -64,12 +70,16 @@ def tap(code):
 
 folder = tempfile.TemporaryDirectory(prefix="tenon-prefs-")
 saved = Path(folder.name) / "tenon-graphics.v1"
-args = ["--save-dir", folder.name, "--renderer", "software", "--fullscreen", "--debug", "--width", "1280",
+report = Path(folder.name) / "panel.json"
+capture = Path(folder.name) / "panel.png"
+args = ["--save-dir", folder.name, "--capture", capture, "--trace", report,
+        "--renderer", "software", "--fullscreen", "--debug", "--width", "1280",
         "--height", "720", "--rays", "160", "--no-audio", "--aa", "taa", "--fx", "2",
         "--anisotropy", "4", "--lang", "en" if WIN else "zh"]
 with subprocess.Popen([*sys.argv[1:], *args]) as proc:
     try:
         until(lambda: "taa  off  beauty AF4x FX2" in title(), "startup")
+        until(indicator, "F3 graph")
         x.XSetInputFocus(d, keys.find(b"CPU RT"), 2, 0)
         print(title(), flush=True)
         tap(0xffbe)  # F1
@@ -98,6 +108,17 @@ with subprocess.Popen([*sys.argv[1:], *args]) as proc:
         until(lambda: not visible(), "apply")
         until(lambda: "96 rays" in title() and "fxaa  convex  beauty AF8x FX2" in title(), "settings")
         print(title(), flush=True)
+        tap(0xffc3)  # F6
+        until(lambda: indicator(True), "F6 hold")
+        record("win-hold" if WIN else "hold")
+        paused_frame = keys.paused_count(keys.find(b"CPU RT"))
+        tap(0xffc4)  # F7
+        until(lambda: keys.paused_count(keys.find(b"CPU RT")) == paused_frame + 1, "single step")
+        tap(0xffc0)  # F3 hides the graph on the frozen frame
+        until(lambda: not indicator(True), "hide")
+        clear = ImageGrab.grab(xdisplay=os.environ["DISPLAY"])
+        tap(0xffc0)
+        until(lambda: indicator(True), "show")
         tap(0xff1b)
         assert proc.wait(timeout=20) == 0
     finally:
@@ -105,6 +126,14 @@ with subprocess.Popen([*sys.argv[1:], *args]) as proc:
             proc.kill()
 
 
+with Image.open(capture) as png:
+    assert clear.tobytes() == png.convert("RGB").tobytes(), "debug HUD leaked into the capture"
+events = json.loads(Path(report).read_bytes())["traceEvents"]
+trace = [event["args"] for event in events if event["name"] == "trace"]
+assert len(trace) == paused_frame + 1
+assert trace[0]["aa"] == "taa" and trace[0]["anisotropy"] == 4 and trace[0]["rays"] == 160
+assert trace[-1]["filter"] == "convex" and trace[-1]["anisotropy"] == 8 and trace[-1]["rays"] == 96
+assert trace[-1]["stepBudget"] == 1 and trace[-1]["backend"] == "cpu"
 assert saved.read_bytes() == b"96 1 8 2 1 75\n"
 
 

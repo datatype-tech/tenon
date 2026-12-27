@@ -69,6 +69,6 @@
 
 F9 可切换[材质、深度和几何视图](debugging.md#观察光追材质与几何)。用“拾取像素”可以了解画面中某一点的对焦距离参考值与着色法线。
 
-使用“导出”得到最近 240 帧的 JSON，`film` 记录采样进度，`pages` 记录分页，`gpu.trace` 和 `gpu.resolve` 记录毫秒数。不支持查询或该帧未启用面板时会缺少 `gpu`。`submitted` 与 `completed` 可帮助判断设备队列是否积压。实时运行时两帧都在排队，游戏会继续处理输入、模拟和混音。`deferred` 统计本次绘制前跳过绘制的逻辑步。限定 `ticks` 或单步调试会等待设备有空位。原生桌面在窗口标题显示当前后端和帧率。完整 Linux 运行时还提供[离线场景报告、对象和像素检查](debugging.md)。
+使用“导出”得到最近 240 帧的 JSON，`film` 记录采样进度，`pages` 记录分页，`gpu.trace` 和 `gpu.resolve` 记录毫秒数。不支持查询或该帧未启用面板时会缺少 `gpu`。`submitted` 与 `completed` 可帮助判断设备队列是否积压。实时运行时两帧都在排队，游戏会继续处理输入、模拟和混音。`deferred` 统计本次绘制前跳过绘制的逻辑步。限定 `ticks` 或单步调试会等待设备有空位。桌面轻量版还可按 F3 查看[帧时间和采样统计](debugging.md#桌面轻量版的帧时间)，或用 `--trace 文件.json` 记录各帧的主机时间。完整 Linux 运行时还提供[离线场景报告、对象和像素检查](debugging.md)。
 
 [回归测试](../tests/portable/refine.py)按像素对照原生采样和分帧采样，并在测试中改变材质、灯光和相机。[浏览器测试](../tests/portable/refine.mjs)检查实际导出后的图像、时间戳和采样进度。开发者可通过 [Graphics](upscaling.md) 选择项目默认设置和 NGX 策略，并用[网页模板](web-template.md)配置品牌与字体。
