@@ -8,10 +8,12 @@ import sys
 from urllib.parse import urlsplit
 
 from workspace import Workspace, Conflict
+from assets import Graph, report
 
 web = Path(__file__).resolve().parent
 files = {"/": ("index.html", "text/html"), "/layout.css": ("layout.css", "text/css"),
          "/editor.js": ("editor.js", "text/javascript"), "/fields.js": ("fields.js", "text/javascript"),
+         "/prefab.js": ("prefab.js", "text/javascript"),
          "/axes.js": ("axes.js", "text/javascript"),
          "/tools.js": ("tools.js", "text/javascript"), "/panel.css": ("panel.css", "text/css")}
 
@@ -47,6 +49,19 @@ class Handler(BaseHTTPRequestHandler):
         with ws.lock:
             if path == "/state":
                 payload, mime = ws.state(), "application/json"
+            elif path == "/assets":
+                try:
+                    graph = Graph(ws.app, ws.library.root, ws.library.assets)
+                    payload = report(graph.scan((ws.level, ws.history[ws.cursor])))
+                    mime = "text/html"
+                except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                    return self.reply({"error": str(error)}, status=400)
+            elif path == "/library":
+                try:
+                    catalog = ws.library.catalog(ws.history[ws.cursor])
+                    payload, mime = dict(catalog, revision=ws.revision), "application/json"
+                except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                    return self.reply({"error": str(error)}, status=400)
             elif path == "/preview":
                 payload, mime = ws.view, "text/html"
             elif path == "/draft":

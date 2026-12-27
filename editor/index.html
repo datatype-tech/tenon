@@ -17,6 +17,8 @@
     <button id="undo" title="撤销 Ctrl Z" aria-label="撤销" disabled>↶</button>
     <button id="redo" title="重做 Ctrl Shift Z" aria-label="重做" disabled>↷</button>
     <button id="add">＋ 新建</button>
+    <button id="prefabs" title="预制体库 · 请先应用属性修改">预制体</button>
+    <button id="assets" title="在新标签页查看资源引用">资源 ↗</button>
   </div>
   <span class="space"></span>
   <button id="refresh" title="刷新场景中的模型和贴图">刷新</button>
@@ -31,6 +33,29 @@
   <button id="download" title="导出当前草稿，保持原始文件名">下载草稿 ↓</button>
   <button id="reload">重新载入</button>
 </footer>
+<dialog id="library" aria-labelledby="lib-title">
+  <div class="bar"><div><small>TENON · PREFABS</small><h2 id="lib-title">预制体库</h2></div>
+    <button id="lib-close">关闭</button></div>
+  <div class="shelves">
+    <form id="lib-spawn">
+      <h3>创建实例</h3>
+      <label>预制体<select name="prefab" required></select></label>
+      <label>父级<select name="parent" required></select></label>
+      <label>实例名<input name="instance" required maxlength="96" pattern="[A-Za-z_][A-Za-z_0-9]*"></label>
+      <button class="primary">添加到草稿</button>
+    </form>
+    <form id="lib-create">
+      <h3>保存实体树</h3>
+      <label>源实体<select name="source" required></select></label>
+      <label>预制体名<input name="key" required maxlength="96" pattern="[A-Za-z_][A-Za-z_0-9]*"></label>
+      <p>直接写入项目 prefabs 目录。更新后可在各个关卡中同步。</p>
+      <button>保存到库</button>
+    </form>
+  </div>
+  <p id="lib-alert" role="alert"></p>
+  <div class="bar"><h3 id="lib-count">当前关卡</h3><button id="lib-all">同步全部</button></div>
+  <div id="lib-items"></div>
+</dialog>
 <dialog id="creation">
   <form id="add-form">
     <h2>新建实体</h2>

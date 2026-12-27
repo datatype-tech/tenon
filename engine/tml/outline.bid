@@ -1,0 +1,42 @@
+// Editor tools use the same syntax, names and Unicode offsets as the loader.
+// Stream one object at a time to avoid repeatedly copying a large JSON array.
+private var j=import("std.json");
+private var cli=import("engine.project.sdk");
+
+private var span(level,key) => j.array().append(j.from_integer(level.offset(key,0)))
+    .append(j.from_integer(level.offset(key,1)));
+
+private var describe(doc,id) => {
+    const world=doc.world;
+    const name=world.name(id);
+    var values=world.properties(id);
+    if (doc.offset(name+".pos",0)>=0) {
+        var point=j.array();
+        for (n in import("engine.core.math3").point(world.local(id),[0.0,0.0,0.0]))
+            point=point.append(j.from_number(n));
+        values=values.put("pos",point);
+    }
+    var ranges=j.object();
+    for (i in 0..values.length()) {
+        const key=values.key(i);
+        ranges=ranges.put(key,span(doc,name+"."+key));
+    }
+    return j.object().put("name",j.from_string(name)).put("parent",j.from_string(world.name(world.parent(id))))
+        .put("start",j.from_integer(doc.offset(name,0))).put("body",j.from_integer(doc.offset(name,1)))
+        .put("end",j.from_integer(doc.offset(name,2))).put("identifier",j.from_integer(doc.offset(name,3)))
+        .put("spans",ranges).put("values",values);
+}
+
+var write(path) => {
+    const text=import("std").result(import("std.fs").read(path));
+    if (!text.ok) return cli.error("cannot read "+path);
+    const doc=import("engine.tml.level").Level(text.value,path);
+    if (doc.error!="") return cli.error(doc.error);
+    print("[");
+    for (i in 0..doc.world.capacity()) {
+        if (i>0) print(",");
+        print("{str}",describe(doc,i).encode());
+    }
+    print("]\n");
+    return 0;
+}

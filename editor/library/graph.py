@@ -1,0 +1,163 @@
+"""Static dependency graph. One node per file, with source sites on the edges."""
+from bisect import bisect_right
+from collections import defaultdict
+import os
+import subprocess
+
+from .dependencies import SDK, TOKEN, builtin, gltf, literals, read
+from .document import Document, FILES, local
+from .store import checked_item, digest, entity
+
+SKIP = {".git", ".tenon", "build", "out", "dist", "release", "node_modules", "__pycache__", ".history"}
+ERRORS = (ValueError, OSError, RecursionError, subprocess.SubprocessError)
+
+
+def files(root):
+    if root.is_symlink():
+        raise ValueError("资源目录不能为符号链接。")
+    for base, dirs, names in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP and not d.startswith("build-"))
+        for n in sorted(names):
+            path = root / os.path.relpath(base, root) / n
+            if not n.startswith(".") and not path.is_symlink() and path.is_file():
+                yield path
+
+
+class Graph:
+    def __init__(self, app, root, assets):
+        self.app, self.root, self.assets = app, root, assets
+        self.nodes, self.edges, self.issues = {}, [], []
+        self.paths = defaultdict(list)
+        self.provided = set()
+        self.heads = {}
+
+    def key(self, path):
+        if self.root in path.parents:
+            return path.relative_to(self.root).as_posix()
+        return "sdk/" + path.relative_to(SDK).as_posix()
+
+    def node(self, path):
+        key = self.key(path)
+        if key not in self.nodes:
+            ok = not path.is_symlink() and path.is_file()
+            self.nodes[key] = {"id": key, "kind": path.suffix.lower()[1:] or "file", "missing": not ok,
+                               "size": path.stat().st_size if ok else 0}
+        return key
+
+    def problem(self, file, detail, line=0, level="error"):
+        self.issues.append({"file": self.key(file), "line": line, "level": level, "detail": str(detail)[:480]})
+
+    def link(self, file, path, field, line=0, name="", **extra):
+        src, dest = self.node(file), self.node(path)
+        self.edges.append({"from": src, "to": dest, "field": field, "line": line, "entity": name, **extra})
+        if self.nodes[dest]["missing"]:
+            self.problem(file, f"{name} {field} → {dest} 缺失", line)
+        elif (dest.startswith("sdk/") and self.has_list and path not in self.provided and
+              file.name != "tenon.assets"):
+            self.problem(file, f"{dest} 不在 tenon.assets 中", line)
+
+    def scene(self, file, doc, base, shift=0):
+        lines = [i for i, char in enumerate(doc.text) if char == "\n"]
+        for name, node in doc.nodes.items():
+            for field, value in node["values"].items():
+                if not isinstance(value, str) or not value:
+                    continue
+                line = bisect_right(lines, node["spans"][field][0]) + 1 - shift
+                if field in FILES:
+                    try:
+                        if field == "src" and value.startswith("builtin:"):
+                            path = local(SDK, SDK, builtin(value, node["values"].get("lod", 0)))
+                        else:
+                            path = local(self.assets, base, value)
+                        self.link(file, path, field, line, name)
+                    except ERRORS as error:
+                        self.problem(file, error, line)
+                elif field == "material" or value.startswith("$") and value[1:] in doc.nodes:
+                    target = value if field == "material" else value[1:]
+                    if target not in doc.nodes and file.suffix == ".tnm":
+                        self.problem(file, f"{name}.{field} → {target} 缺失", line)
+                    self.link(file, file, field, line, name, target=target)
+        for name, tag in doc.links.items():
+            path = local(self.root, self.root, "prefabs/"+tag[1]+".tnpf")
+            line = bisect_right(lines, tag.start())+1
+            self.link(file, path, "prefab", line, name, version=tag[2])
+            if path in self.heads and self.heads[path] != tag[2]:
+                self.problem(file, f"{name} 有新版本 {tag[1]}", line, "warning")
+
+    def index(self, file, draft):
+        suffix = file.suffix.lower()
+        if suffix == ".tnpf":
+            data, raw = checked_item(file)
+            self.heads[file] = digest(raw)
+            origin = local(self.assets, self.assets, data["origin"])
+            self.scene(file, entity(self.app, data["entity"])[0], origin.parent, 1)
+        elif suffix == ".tnm":
+            text = draft[1].decode() if draft and draft[0] == file else read(file)
+            self.scene(file, Document(self.app, file, text), file.parent)
+        elif suffix in (".glb", ".gltf"):
+            for field, uri in gltf(file):
+                try:
+                    self.link(file, local(self.assets, file.parent, uri), field)
+                except ERRORS as error:
+                    self.problem(file, error)
+        elif suffix == ".bid":
+            for literal, line in literals(file):
+                candidates = self.paths[literal]
+                if len(candidates) == 1:
+                    self.link(file, candidates[0], "literal", line)
+                elif not candidates and literal.endswith(".tnm"):
+                    self.problem(file, f"未解析到关卡字面量 {literal}", line, "warning")
+        elif file.name == "tenon.assets":
+            for line, value in enumerate(read(file).splitlines(), 1):
+                value = value.strip()
+                if value and not value.startswith("#"):
+                    path = local(SDK, SDK, value)
+                    self.provided.add(path)
+                    self.paths[path.name].append(path)
+                    self.link(file, path, "sdk", line)
+        elif file.name.startswith("tenon.web."):
+            text = read(file)
+            for token in TOKEN.finditer(text):
+                path = local(self.assets, self.assets, token[1])
+                self.link(file, path, "TENON_ASSET", text.count("\n", 0, token.start())+1)
+
+    def scan(self, draft=None):
+        standalone = self.root == self.assets
+        library = local(self.root, self.root, "prefabs")
+        # A single file can live in a home or temporary directory. Limit that
+        # view to the selected level, its linked templates and referenced models.
+        paths = [draft[0]] if standalone and draft else list(files(self.assets))
+        for file in paths:
+            self.paths[file.relative_to(self.assets).as_posix()].append(file)
+            if file.parent != self.assets:
+                self.paths[file.name].append(file)
+        sources = [] if standalone else [p for p in files(self.root) if self.assets not in p.parents and
+                  library not in p.parents and (p.suffix == ".bid" or p.name.startswith("tenon.web."))]
+        self.has_list = not standalone and (self.root / "tenon.assets").is_file()
+        if self.has_list:
+            sources.insert(0, local(self.root, self.root, "tenon.assets"))
+        heads = [p for p in files(library) if p.suffix == ".tnpf" and p.parent == library]
+        if standalone and draft:
+            heads = [p for p in heads if ("# @tenon-prefab "+p.stem+" ").encode() in draft[1]]
+        for file in heads + paths + sources:
+            self.node(file)
+            try:
+                self.index(file, draft)
+            except ERRORS as error:
+                self.problem(file, error)
+        if standalone and draft:
+            for key, item in list(self.nodes.items()):
+                if item["kind"] in ("gltf", "glb") and not item["missing"] and not key.startswith("sdk/"):
+                    try:
+                        path = local(self.root, self.root, key)
+                        self.index(path, None)
+                    except ERRORS as error:
+                        self.problem(self.root / key, error)
+        referenced = {e["to"] for e in self.edges if e["to"] != e["from"]}
+        for file in paths:
+            key = self.key(file)
+            if file.suffix not in (".tnm", ".txt", ".md") and key not in referenced:
+                self.nodes[key]["unreferenced"] = True
+        return {"schema": 1, "project": self.root.name, "draft": self.key(draft[0]) if draft else "",
+                "nodes": sorted(self.nodes.values(), key=lambda n: n["id"]), "edges": self.edges,
+                "issues": self.issues}

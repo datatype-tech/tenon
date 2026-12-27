@@ -1,0 +1,75 @@
+"""Offline reference queries, shared by tenon assets, the editor and Studio."""
+import argparse
+from base64 import b64encode
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+from library.graph import Graph
+
+WEB = Path(__file__).resolve().parent / "library"
+
+
+def report(graph):
+    markup = (WEB / "graph.html").read_text("utf-8")
+    script = (WEB / "graph.js").read_text("utf-8")
+    digest = b64encode(sha256(script.encode()).digest()).decode("ascii")
+    style = (WEB / "graph.css").read_text("utf-8")
+    data = json.dumps(graph, ensure_ascii=True, separators=(",", ":")).replace("<", "\\u003c")
+    return markup.replace("{{HASH}}", digest).replace("{{CSS}}", style).replace(
+        "{{JS}}", script).replace("{{DATA}}", data).encode()
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="tenon assets", description="Audit static references in a Tenon project")
+    parser.add_argument("app", help=argparse.SUPPRESS)
+    parser.add_argument("project", type=Path)
+    parser.add_argument("-o", "--output", type=Path, help="save a .json or self-contained .html report")
+    parser.add_argument("--json", action="store_true", help="write graph JSON to stdout")
+    parser.add_argument("--strict", action="store_true", help="fail on missing or invalid references")
+    parser.add_argument("--why", help="list all direct and indirect referrers to a project-relative path")
+    args = parser.parse_args()
+    root = args.project.resolve(strict=True)
+    if not all((root / name).is_file() for name in ("main.bid", "bid.mod")):
+        parser.error("expected a Bid project with main.bid and bid.mod")
+    if args.output and (args.output.suffix not in (".html", ".json") or args.output.is_symlink()):
+        parser.error("expected a .json or .html output file")
+    data = Graph(args.app, root, root / "assets").scan()
+    if args.why:
+        if args.why not in {item["id"] for item in data["nodes"]}:
+            parser.error("unknown asset (use a project-relative path)")
+        seen, work, found = set(), [args.why], []
+        inbound = {}
+        for edge in data["edges"]:
+            inbound.setdefault(edge["to"], []).append(edge)
+        while work:
+            item = work.pop()
+            if item not in seen:
+                seen.add(item)
+                for e in inbound.get(item, []):
+                    if e["from"] != item:
+                        found.append(e)
+                        work.append(e["from"])
+        data["why"] = found
+    raw = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    if args.output:
+        args.output.write_bytes(report(data) if args.output.suffix == ".html" else raw.encode())
+    errors = sum(item["level"] == "error" for item in data["issues"])
+    if args.json:
+        print(raw, end="")
+    else:
+        for edge in data.get("why", []):
+            print(f"{edge['from']}:{edge['line']} {edge['entity']} {edge['field']} -> {edge['to']}")
+        for issue in data["issues"]:
+            print(f"{issue['level']} {issue['file']}:{issue['line']} {issue['detail']}")
+        print(f"Tenon | {len(data['nodes'])} files | {len(data['edges'])} references | {errors} errors")
+    return 1 if args.strict and errors else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, RecursionError, subprocess.SubprocessError) as error:
+        sys.exit(f"Tenon: {error}")

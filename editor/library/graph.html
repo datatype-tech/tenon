@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{{HASH}}'; base-uri 'none'; form-action 'none'">
+<title>资源引用 · Tenon</title>
+<style>{{CSS}}</style>
+</head>
+<body>
+<header>
+<svg viewBox="4 4 24 24" width="25" height="25" aria-hidden="true">
+  <path d="M4 4H12.5V13L19.5 9.5V22.5L12.5 19V28H4Z" fill="#f0ece6"/>
+  <path d="M13.7 4H28V28H13.7V20.94L20.7 24.44V7.56L13.7 11.06Z" fill="#ef694d"/>
+</svg>
+<b>TENON</b><span>资源引用</span><span id="project"></span><small id="total"></small>
+</header>
+<main>
+<aside>
+  <input type="search" aria-label="查找资源" id="q" placeholder="查找文件、实体、字段" autocomplete="off">
+  <nav><button id="all">全部</button><button id="problems">异常</button><button id="unused">未见引用</button></nav>
+  <div id="list"></div>
+</aside>
+<section>
+  <div class="line"><button id="back" aria-label="后退">←</button><button id="next" aria-label="前进">→</button>
+     <span id="folder"></span></div>
+  <div class="line"><span id="kind"></span><h1 id="file"></h1></div>
+  <p id="meta"></p><div id="issues"></div>
+  <div class="columns">
+    <article><h2>谁在使用 <span id="inCount"></span></h2><div id="in"></div></article>
+    <article><h2>依赖哪些资源 <span id="outCount"></span></h2><div id="out"></div></article>
+  </div>
+  <details id="local"><summary>场景内引用</summary><div></div></details>
+  <p class="note">扫描关卡、预制体、模型、网页模板和可识别的字符串。运行时组合的路径可能没有记录，请勿据此直接删除文件。</p>
+</section>
+</main>
+<script type="application/json" id="graph">{{DATA}}</script>
+<script>{{JS}}</script>
+</body>
+</html>

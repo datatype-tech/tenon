@@ -108,6 +108,8 @@ def live(level):
                 response = conn.getresponse()
                 return response.status, response.read()
 
+        status, html = request("/assets")
+        assert status == 200 and b'"draft":"Desk.tnm"' in html
         assert request("/draft") == (200, level.read_bytes())
         assert request("/action", {"action": "save", "revision": -1})[0] == 409
         assert request("/action", {"action": "unknown", "revision": 0})[0] == 400

@@ -83,20 +83,23 @@ var Level() => {
     }
     // Entity and field names occupy disjoint namespaces in the range index.
     // Record the declaration start, the body start and the closing brace.
-    private var opened(id,start) => {
+    var offset(key,i) => ranges.has(key) && i>=0 && i<(key.contains(".") ? 2 : 4) ? offsets.get(ranges.get(key)+i) : -1;
+    private var opened(id,start,identifier) => {
         ranges.put(world.name(id),offsets.length());
         offsets.push(start);
         offsets.push(scan.end);
         offsets.push(0);
+        offsets.push(identifier);
         return scan.expect("{");
     }
     private var parse_tree(filename) => {
         if (!scan.expect("level")) return false;
         name=scan.token;
+        const level_start=scan.start;
         if (!tree.valid_name(name) || name+".tnm"!=path.basename(filename))
             return scan.fail("level name must match the .tnm filename");
         scan.next();
-        if (!this.opened(0,0)) return false;
+        if (!this.opened(0,0,level_start)) return false;
         var current=0;
         while (scan.token!="") {
             const start=scan.start;
@@ -112,8 +115,9 @@ var Level() => {
                 const id=world.spawn(scan.token,current);
                 if (id<0) return scan.fail("invalid or duplicate entity '"+scan.token+"'");
                 current=id;
+                const identifier=scan.start;
                 scan.next();
-                if (!this.opened(id,start)) return false;
+                if (!this.opened(id,start,identifier)) return false;
             } else if (scan.token=="embed") {
                 if (!this.embed()) return false;
             } else if (scan.token=="mount" || scan.token=="from" || scan.token=="onto") {

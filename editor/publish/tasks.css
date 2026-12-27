@@ -64,8 +64,8 @@
   .wordmark { font-size: 12px; gap: 7px }
   .heading { padding-left: 9px; margin-left: 2px; font-size: 13px }
   #version { display: none }
-  #doctor, #frames { padding-inline: 9px; font-size: 12px }
-  #frames svg { display: none }
+  #doctor, #graph, #frames { padding-inline: 9px; font-size: 12px }
+  #graph svg, #frames svg { display: none }
   #banner { height: 238px; padding: 18px; flex-direction: column; align-items: start; justify-content: end; gap: 14px }
   #scenes, .project { max-width: 100%; flex: none }
   #scenes { width: 100% }
@@ -81,10 +81,12 @@
   fieldset { gap: 10px }
   #movie select { text-overflow: ellipsis }
 }
-@media (max-width: 420px) {
+@media (max-width: 490px) {
   .heading { display: none }
 }
-@media (max-width: 360px) {
+@media (max-width: 375px) {
+  header {flex-wrap:wrap;height:auto;padding-block:12px;gap:4px}
+  #doctor svg {display:none}
   .choices label { gap: 5px; font-size: 11px }
   #build, #library, #process { padding: 12px }
   #history { max-width: 55% }

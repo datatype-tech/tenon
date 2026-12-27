@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 import threading
 
+from library.prefab import Library, OPS
+
 
 class Conflict(ValueError):
     """A stale browser tab or external file change."""
@@ -23,7 +25,8 @@ def engine(*args):
 class Workspace:
     def __init__(self, app, level, width, height):
         self.app = app
-        self.level = level.absolute()
+        self.level = level.parent.resolve() / level.name
+        self.library = Library(app, self.level)
         self.size = ["--width", str(width), "--height", str(height)]
         self.lock = threading.Lock()
         self.revision = self.cursor = 0
@@ -66,9 +69,12 @@ class Workspace:
             draft = folder / self.level.name
             request = folder / "change.json"
             for change in changes:
-                draft.write_bytes(result)
-                request.write_text(json.dumps(change, allow_nan=False), encoding="utf-8")
-                result = engine(self.app, "edit", draft, "--apply", request)
+                if isinstance(change, dict) and change.get("op") in OPS:
+                    result = self.library.patch(result, change)
+                else:
+                    draft.write_bytes(result)
+                    request.write_text(json.dumps(change, allow_nan=False), encoding="utf-8")
+                    result = engine(self.app, "edit", draft, "--apply", request)
                 if not result or len(result) > 8 * 1024 * 1024:
                     raise ValueError("Invalid or oversized edit")
         return result
@@ -105,6 +111,9 @@ class Workspace:
         action = request.get("action")
         if action == "save":
             self.save()
+        elif action == "publish":
+            self.require_current()
+            self.library.publish(self.library.document(self.history[self.cursor]), request.get("changes"))
         elif action == "apply":
             draft = self.patch(request.get("changes"))
             if draft == self.history[self.cursor]:

@@ -81,6 +81,25 @@ await browser(false,async({call,script,errors})=>{
     await click('undo');await revision(7);
     assert.equal(await script(field('pos.0')+'.valueAsNumber'),start);
     await click('save');await revision(8);
+    if(!shots) {
+        const open=async()=>{
+            await click('prefabs');
+            await until('document.querySelector("#library").open');
+        };
+        await focus('Rack');await open();
+        await script('document.getElementById("lib-create").requestSubmit()');
+        await revision(9);
+        await open();
+        assert.equal(await script('document.querySelector("#lib-spawn [name=prefab]").value'),'Rack');
+        await script('document.getElementById("lib-spawn").requestSubmit()');
+        await revision(10);
+        await open();
+        assert.ok((await script('document.querySelector("#lib-items").textContent')).includes('Rack_1'));
+        await click('lib-close');
+        await click('undo');await revision(11);
+        await size(390,844);await wait(130);
+        assert.equal(await script('document.documentElement.scrollWidth'),390);
+    }
     if(shots) {
         await focus('Arch0'); await shot('material');
         await focus(name);await shot('statue');

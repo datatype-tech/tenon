@@ -14,6 +14,9 @@ from jobs import Busy
 from project import Project
 
 WEB = Path(__file__).resolve().parent
+sys.path.insert(0, str(WEB.parent))
+from assets import Graph, report  # noqa: E402
+
 FILES = {"/": WEB / "index.html", "/studio.css": WEB / "studio.css", "/tasks.css": WEB / "tasks.css",
          "/mark.svg": WEB.parents[1] / "portable/web/mark.svg",
          "/studio.js": WEB / "studio.js", "/results.js": WEB / "results.js"}
@@ -90,6 +93,9 @@ class Handler(BaseHTTPRequestHandler):
             if path in FILES:
                 file = FILES[path]
                 return self.reply(file.read_bytes(), mimetypes.guess_type(file.name)[0])
+            if path == "/assets":
+                graph = Graph(project.app, project.root, project.root / "assets")
+                return self.reply(report(graph.scan()), "text/html; charset=utf-8")
             if path == "/project":
                 return self.reply(project.about())
             if path == "/state":

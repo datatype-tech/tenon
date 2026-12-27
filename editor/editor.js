@@ -1,3 +1,4 @@
+import {catalog} from './prefab.js';
 import {attach} from './tools.js';
 
 const $=id=>document.getElementById(id);
@@ -13,6 +14,7 @@ function sync() {
     $('dirty').hidden=!state.dirty && !pending.size;
     document.body.classList.toggle('busy',busy);
     for(const b of document.querySelectorAll('header button,footer button')) b.disabled=busy;
+    $('prefabs').disabled=busy || !!pending.size;
     $('undo').disabled=busy || (!pending.size && !state.undo);
     $('redo').disabled=busy || !!pending.size || !state.redo;
     $('save').disabled=busy || $('dirty').hidden || invalid();
@@ -72,7 +74,7 @@ async function perform(action,extra,name) {
             pending.clear();tools.focus(last);refresh=true;
         } else {
             const changes=[...pending].map(([entity,fields])=>({op:'set',entity,fields}));
-            if(extra) changes.push(extra);
+            if(extra && action!=='publish') changes.push(extra);
             if(changes.length && action!=='reload') {
                 if(invalid()) throw new Error('请补全数值');
                 await post('apply',changes);
@@ -83,12 +85,12 @@ async function perform(action,extra,name) {
                 const a=document.createElement('a');
                 a.href='/draft';a.download=state.level;a.click();
             } else if(action!=='apply' && !(action==='refresh' && refresh)) {
-                await post(action);
+                await post(action,action==='publish'?[extra]:undefined);
                 if(action==='reload') pending.clear();
-                if(action!=='save') refresh=true;
+                if(action!=='save' && action!=='publish') refresh=true;
             }
         }
-        message=action==='photo'?'路径追踪预览 · 每像素 4 次采样':'';
+        message=action==='publish'?'已写入预制体库':action==='photo'?'路径追踪预览 · 每像素 4 次采样':'';
     } catch(error) {failed(error);}
     finally {
         // An apply may have succeeded before a save hit an external edit.
@@ -99,6 +101,7 @@ async function perform(action,extra,name) {
 function preview() {if(pending.size && !invalid()) perform('apply');}
 function act(patch,name) {return perform('apply',patch,name);}
 function key(e) {
+    if($('library').open) return;
     if(!e.ctrlKey && !e.metaKey) return;
     const k=e.key.toLowerCase();
     if(k==='z' && e.target.tagName==='INPUT')return;
@@ -142,6 +145,8 @@ form.onsubmit=e=>{
 };
 $('cancel').onclick=()=>$('creation').close();
 $('add').onclick=()=>add();
+$('prefabs').onclick=()=>catalog({tools,last,perform,state}).catch(failed);
+$('assets').onclick=()=>window.open('/assets','_blank','noopener');
 for(const name of ['undo','redo','refresh','photo','save','apply','reload','download'])
     $(name).onclick=()=>perform(name);
 document.addEventListener('keydown',key);

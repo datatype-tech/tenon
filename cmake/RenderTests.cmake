@@ -19,6 +19,8 @@ set_tests_properties(gi.vulkan gi.compute PROPERTIES LABELS "vulkan" SKIP_RETURN
 tenon_cli_test(debug debug)
 tenon_cli_test(inspector inspector velocity)
 tenon_cli_test(editor editor)
+tenon_cli_test(prefab prefab)
+tenon_cli_test(asset_graph asset_graph)
 tenon_cli_test(studio studio)
 tenon_cli_test(frames frames)
 tenon_cli_test(qualify qualify)
