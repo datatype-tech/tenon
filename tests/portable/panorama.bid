@@ -7,6 +7,14 @@ var Game() => {
             scene.camera.up=[0.0,0.0,-1.0];
             scene.camera.target=zero;
             scene.camera.ortho_height=2.0;
+            if (cfg.game.demo) {
+                // At this slope a fixed shadow bias produces dark vertical
+                // stripes on a perfectly flat receiver.
+                scene.sun([-1.0,-0.13,0.0],[5.0,5.0,5.0],0.01);
+                const matte=scene.material([0.5,0.5,0.5],0.0,1.0);
+                return scene.add("Receiver",0,"plane",matte,zero,zero,[6.0,1.0,6.0])>0 &&
+                    scene.add("Post",0,"box",matte,[-1.19,0.05,0.0],zero,[0.2,0.1,0.53])>0;
+            }
             const tile=scene.surface(zero,0.0,0.9,0.0,1.5,[1.0,1.0,1.0],0,0.5,zero,0.0);
             return scene.map(tile,2,import("tenon.engine.assets.library").project()+"/grid.png") &&
                 scene.add("Tile",0,"plane",tile,zero,zero,[4.0,1.0,4.0])>0;

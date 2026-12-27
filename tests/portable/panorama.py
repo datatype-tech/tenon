@@ -47,3 +47,10 @@ with tempfile.TemporaryDirectory(prefix="tenon-panorama-") as directory:
             assert rgb[1][1] > 90 and rgb[1][0] < 40, rgb
             assert rgb[2][2] > 135 and rgb[2][1] < 40, rgb
             assert rgb[3][0] > 90 and rgb[3][2] < 40, rgb
+        if index == 0:
+            run(*player, "--intro", "--demo", "--capture", path)
+            with Image.open(path) as plane:
+                lit = [plane.getpixel((x, 40))[0] for x in range(40, 280)]
+                shaded = plane.getpixel((30, 90))[0]
+                assert min(lit) > 50 and max(lit) - min(lit) < 4, (min(lit), max(lit))
+                assert shaded < .9 * min(lit), (shaded, min(lit))

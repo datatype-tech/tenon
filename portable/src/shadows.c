@@ -84,14 +84,39 @@ void port_shadow_triangle(const Corner* p, const Corner* q, const Corner* r, con
         }
     }
 }
-float port_shade(V3 p) {
-    if (!enabled || p.x < 1 || p.x >= RESOLUTION - 1 || p.y < 1 || p.y >= RESOLUTION - 1)
+// Receiver-plane depth in units of distance per shadow texel. Use the
+// geometric face, not a perturbed shading normal. Nearly parallel faces
+// have no well-defined footprint, so bound extrapolation at grazing angles.
+V3 port_shadow_slope(V3 a, V3 b, V3 c) {
+    if (!enabled)
+        return vec(0, 0, 0);
+    V3 normal = cross(sub(b, a), sub(c, a));
+    if (fabsf(normal.z) < 1e-8f)
+        return vec(0, 0, 0);
+    float limit = 42 * texel;
+    return vec(clampf(-normal.x / normal.z, -limit, limit),
+               clampf(-normal.y / normal.z, -limit, limit), 0);
+}
+
+// Match the continuous 3x3 filter in world.frag. Here integer coordinates
+// denote sample centers and larger depth is closer to the sun.
+static V3 spline(float u) {
+    return vec(.5f * (.5f - u) * (.5f - u), .75f - u * u, .5f * (.5f + u) * (.5f + u));
+}
+float port_shade(V3 p, V3 slope) {
+    if (!enabled || p.x < 1 || p.x >= RESOLUTION - 1.5f || p.y < 1 || p.y >= RESOLUTION - 1.5f)
         return 1;
-    int x = p.x, y = p.y;
+    int x = (int)(p.x + .5f), y = (int)(p.y + .5f);
     float u = p.x - x, v = p.y - y;
-    float z = p.z + texel * 1.25f;
-    const float* d = depth + y * RESOLUTION + x;
-    float s = ((d[0] > z) * (1 - u) + (d[1] > z) * u) * (1 - v) +
-              ((d[RESOLUTION] > z) * (1 - u) + (d[RESOLUTION + 1] > z) * u) * v;
-    return 1 - s * 0.42f * (1 - view.overcast);
+    V3 wx = spline(u), wy = spline(v);
+    float z = p.z - u * slope.x - v * slope.y + texel * .32f;
+    float values[3];
+    for (int j = -1; j <= 1; ++j) {
+        const float* d = depth + (y + j) * RESOLUTION + x;
+        float q = z + slope.y * j;
+        values[j + 1] =
+            wx.x * (d[-1] > q - slope.x) + wx.y * (d[0] > q) + wx.z * (d[1] > q + slope.x);
+    }
+    V3 rows = vec(values[0], values[1], values[2]);
+    return 1 - dot(wy, rows) * .42f * (1 - view.overcast);
 }

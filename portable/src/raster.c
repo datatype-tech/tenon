@@ -45,6 +45,7 @@ static void raster(Varying a, Varying b, Varying c, const Paint* paint, int wate
         face = face_basis(paint, &a, &b, &c, area);
     float du = ey / area, dv = -dy / area;
     Slopes s = slopes(du, dv);
+    V3 slope = port_shadow_slope(a.shadow, b.shadow, c.shadow);
     float dzb = b.z - a.z, dzc = c.z - a.z;
     for (int y = y0; y <= y1; ++y) {
         float u = (x0 - a.x) * du - (y - a.y) * ex / area;
@@ -84,7 +85,7 @@ static void raster(Varying a, Varying b, Varying c, const Paint* paint, int wate
             if (!translucent)
                 screen.depth[index] = depth;
             V3 light = combine(a.shadow, b.shadow, c.shadow, i, j, k);
-            float shadow = port_shade(light);
+            float shadow = port_shade(light, slope);
             if (water && view.optics) {
                 V3 p = combine(a.position, b.position, c.position, i, j, k);
                 screen.pixels[index] = color(port_optics(p, unit(rgb), water, index, shadow));
