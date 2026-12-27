@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src STYLE_HASH; script-src VIEWER_HASH">
+<title>Tenon · 设备验收</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <strong><svg width="22" height="24" viewBox="0 0 22 24" aria-hidden="true"><path d="M0 0h9v10H6v6H0zm11 0h11v16h-6v8H6v-6h6V8h-1z"/></svg>TENON</strong>
+  <span>硬件测试</span>
+  <div class="actions">
+    <input hidden id="files" type="file" multiple accept=".json">
+    <button id="save">导出报告</button>
+    <button id="add">＋ 载入记录</button>
+  </div>
+</header>
+<main>
+  <div class="line"><h1>设备验收</h1><select id="release" aria-label="版本"></select></div>
+  <p id="intro">拖入桌面或网页的 JSON 记录，在本机对照运行结果。</p>
+  <p id="error" role="alert" hidden></p>
+  <div id="summary" aria-label="筛选结果"></div>
+  <div id="sheet">
+    <section><div class="scroll"><table><thead id="heads"></thead><tbody id="body"></tbody></table></div></section>
+    <aside aria-live="polite">
+      <small id="index"></small>
+      <h2 id="title"></h2>
+      <div id="badge"></div>
+      <p id="result"></p>
+      <dl id="metrics"></dl>
+      <h3>验收条件</h3>
+      <p id="hint"></p>
+    </aside>
+  </div>
+  <footer>点击单元格查看证据。记录由各端本地生成，包含用户确认的信息。汇总按版本显示，任何失败都会保留。没有记录的项目计入待验。</footer>
+</main>
+<script id="records" type="application/json">/*RECORDS*/</script>
+<script>/*VIEWER*/</script>
+</body>
+</html>

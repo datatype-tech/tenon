@@ -50,6 +50,10 @@ var main() => {
 - `detail` 对应 `--detail-px`，范围 0 到 64。详见[几何细节](detail.md)。
 - 在网页、Windows 和 Linux Live 上，F4 和 F5 分别循环选择抗锯齿及滤镜。网页的画面菜单会按页面路径和游戏名保存选择。地址中的 `?aa=taa&filter=convex&filter-strength=60&rays=960` 优先于已保存的偏好。固定帧数的网页回归不会读写这些偏好。
 
+## 验收 DLSS
+
+可运行 `tenon qualify run --require rtx --require dlss --build candidate -o GPU.json`，见[设备验收](production.md)。只有 NGX 调用与 Vulkan 输出回读均成功，启用了 `TENON_NGX_TRACE=1` 的进程才会输出该帧的输入尺寸、输出尺寸和历史重置信息。普通运行不输出逐帧记录。
+
 ## 接入提供器
 
 实现 `Provider` 的 `supported()`、`evaluate(packet)`、`release()`，再调用 `capture.stage.attach(instance)`。更换提供器时会释放旧实例。`Stage` 通过共享的集合记录帧号，兼容 Bid 按值传递的游戏绘制回调。只有在成功写满整个目标后才发布该帧。

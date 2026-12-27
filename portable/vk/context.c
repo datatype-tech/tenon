@@ -116,6 +116,8 @@ bool port_compute_start(bool require) {
     VkPhysicalDeviceProperties p;
     vk.GetPhysicalDeviceProperties(vk.gpu, &p);
     printf("Tenon | Vulkan compute RT | %s\n", p.deviceName);
+    printf("Tenon | Vulkan adapter | type=%u vendor=0x%04x device=0x%04x driver=%u\n",
+           (unsigned)p.deviceType, p.vendorID, p.deviceID, p.driverVersion);
     return true;
 }
 

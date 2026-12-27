@@ -4,6 +4,7 @@ private var cli=import("engine.project.sdk");
 private var std=import("std");
 
 var help() => {
+    print("       tenon qualify run|report|kit [OPTIONS]                  Check target hardware and collect reports\n");
     print("       tenon frames [TRACE.json [OTHER.json]] -o REPORT.html   Export the offline frame viewer\n");
     print("       tenon studio PROJECT [--port N]                        Open the local release panel\n");
     print("       tenon edit FILE.tnm [--port N] [--width W] [--height H]  Open a local scene editor\n");
@@ -46,6 +47,7 @@ var studio() => {
     return serve("publish/serve.py");
 }
 
+var qualify() => run_tool("qualification/qualify.py",true);
 var frames() => run_tool("frames/pack.py",false);
 
 private var serve(script) => run_tool(script,true);

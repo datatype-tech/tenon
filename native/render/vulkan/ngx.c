@@ -187,7 +187,11 @@ int32_t tenon_dlss_evaluate(int64_t id, double seconds, int32_t reset) {
         .InPreExposure = 1,
         .InExposureScale = 1,
         .InFrameTimeDeltaInMsec = seconds * 1000};
-    return ok(NGX_VULKAN_EVALUATE_DLSS_EXT(g->cmd, n->feature, n->parameters, &params),
-              "EvaluateFeature") &&
-           reconstruction_end(g, &n->bridge, f);
+    if (!ok(NGX_VULKAN_EVALUATE_DLSS_EXT(g->cmd, n->feature, n->parameters, &params),
+            "EvaluateFeature") || !reconstruction_end(g, &n->bridge, f))
+        return 0;
+    if (getenv("TENON_NGX_TRACE"))
+        fprintf(stderr, "Tenon NGX: evaluated %ux%u -> %ux%u reset=%d\n", f->scene.width,
+                f->scene.height, f->resolved_width, f->resolved_height, reset);
+    return 1;
 }
