@@ -8,3 +8,7 @@ layers.js
 replays.js
 pad.js
 text.js
+mark.svg
+panels.css
+inspector.js
+shell.js

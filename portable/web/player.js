@@ -1,3 +1,5 @@
+import {shell, loadModule} from './shell.js';
+import {inspect} from './inspector.js';
 import {editor} from './text.js';
 import {pad} from './pad.js';
 import {graphics} from './gpu.js';
@@ -19,7 +21,7 @@ function number(key, min, max, fallback) {
 const speed = Number.parseFloat(query.get('wind'));
 const wind = speed>=0 && speed<=85 && speed===Number(query.get('wind')) ? Math.round(speed*1000000) : -1;
 const detail = Number(query.get('detail-px'));
-if (!(detail >= 0 && detail <= 64)) throw new Error('Invalid detail-px (0 to 64)');
+
 const limit = number('ticks', 1, 1296000, 0);
 const stride = limit ? number('stride', 1, 120, 1) : 0;
 const weather = ['off', 'clear', 'sunset', 'cloudy', 'rain', 'storm', 'snow', 'fog'];
@@ -28,6 +30,7 @@ let engine, stack, steps, lag = 0, previous, ticks = 0, frames = 0, image;
 
 let restoring = false;
 const memory = () => engine.memory;
+const monitor = inspect(canvas, memory, english, enabled('debug'));
 const mixer = audio(memory);
 const files = storage(memory, () => document.querySelector('h1').textContent, saved => menu.notice(saved));
 const menu = library(files, english, canvas);
@@ -107,6 +110,7 @@ const host = {
 
 function finish(code) {
     if (code) throw new Error(log[2].trim() || 'Game exit ' + code);
+    monitor.finish();
     canvas.dataset.result = log[1].trim();
     canvas.dataset.state = 'complete';
     menu.end(!limit);
@@ -115,7 +119,8 @@ function fail(err) {
     console.error(err);
     canvas.dataset.state = 'error';
     panel.hidden = false;
-    panel.querySelector('i').hidden = true;
+    panel.querySelector('progress').hidden = true;
+    document.querySelector('#retry').hidden = false;
     status.textContent = location.protocol === 'file:' ?
         (english ? 'Open this game through an HTTP server.' : '请通过本地 HTTP 服务打开游戏。') :
         (english ? 'Could not start game. ' : '游戏运行失败。') + err.message;
@@ -130,11 +135,12 @@ function run() {
     requestAnimationFrame(frame);
 }
 function frame(now) {
-    if (document.hidden) {
+    if (document.hidden || monitor.skip()) {
         previous = undefined;
         return requestAnimationFrame(frame);
     }
     if (restoring) steps = 0;
+    else if (monitor.stepping() && (!limit || ticks < limit)) { steps = 1; lag = 0; previous = undefined; }
     else if (limit) steps = Math.min(stride, limit - ticks);
     else {
         lag += previous === undefined ? 1 : Math.min(8, Math.max(0, now - previous) * .06);
@@ -145,36 +151,22 @@ function frame(now) {
     }
     ticks += steps;
     try {
+        const before = frames, start = performance.now();
         engine.asyncify_start_rewind(stack);
         run();
+        if (frames > before) monitor.sample(frames, ticks, start);
     } catch (error) { fail(error); }
 }
 document.addEventListener('visibilitychange', () => { previous = undefined; lag = 0; });
 
 async function start() {
-    if (english) {
-        document.documentElement.lang = 'en';
-        canvas.setAttribute('aria-label','Game');
-        document.querySelector('nav').setAttribute('aria-label','Game options');
-        document.querySelector('.touch').setAttribute('aria-label','Touch controls');
-        status.textContent = 'Loading game…';
-        document.querySelectorAll('.hints span').forEach((el, i) => {
-            el.textContent = ['Move', 'Actions', 'Confirm', 'Settings'][i];
-        });
-        document.querySelectorAll('nav button').forEach((el, i) => {
-            el.title = ['Replays', 'Pause or resume (P)', 'Mute', 'Fullscreen'][i];
-            el.setAttribute('aria-label', el.title);
-        });
-    }
-    const response = await fetch(new URL('./game.wasm', import.meta.url));
-    if (!response.ok) throw new Error('game.wasm · HTTP ' + response.status);
+    shell(canvas, query, english, monitor);
+    if (!(detail >= 0 && detail <= 64)) throw new Error('Invalid detail-px (0 to 64)');
     const imports = {tenon: host, wasi_snapshot_preview1: wasi(memory, (fd, text) => {
         log[fd] = (log[fd] + text).slice(-4096);
         if (text.trim()) (fd === 2 ? console.error : console.log)(text.trimEnd());
     })};
-    const wasm = response.headers.get('Content-Type')?.startsWith('application/wasm')
-        ? await WebAssembly.instantiateStreaming(response, imports)
-        : await WebAssembly.instantiate(await response.arrayBuffer(), imports);
+    const wasm = await loadModule(imports);
     engine = wasm.instance.exports;
     stack = engine.tenon_stack();
     canvas.dataset.state = 'running';

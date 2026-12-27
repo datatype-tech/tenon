@@ -1,0 +1,83 @@
+// Inspect the actual Wasm host. Trace timestamps include scheduling and GPU
+// submission, not completion of asynchronous GPU work.
+export function inspect(canvas, memory, english, visible) {
+    const el = id => document.getElementById(id);
+    const panel = el('inspector');
+    const history = [], capacity = 240;
+    let frozen = false, next = false, last, refresh = 0, done = false;
+    function freeze(on) {
+        frozen = on;
+        next = false;
+        last = undefined;
+        el('freeze').textContent = on ? (english ? 'Resume' : '继续') : (english ? 'Freeze' : '冻结');
+        el('freeze').setAttribute('aria-pressed', String(on));
+    }
+    function toggle(on = panel.hidden) {
+        panel.hidden = !on;
+        el('stats').setAttribute('aria-pressed', String(on));
+        if (!on) freeze(false);
+        else render();
+        canvas.focus({preventScroll:true});
+    }
+    function render() {
+        if (panel.hidden || !history.length) return;
+        const samples = history.slice(-90);
+        const recent = samples.slice(-30);
+        const duration = recent.reduce((acc,s) => acc + s.ms, 0);
+        const cost = recent.reduce((acc,s) => acc + s.cpu, 0) / recent.length;
+        const point = samples.at(-1);
+        el('fps').textContent = (duration ? Math.min(999,Math.round(1000 * recent.length / duration)) : '–') + ' FPS';
+        el('cost').textContent = 'CPU ' + cost.toFixed(1) + ' ms';
+        const peak = Math.max(46, ...samples.map(s => s.ms));
+        const y = ms => (31 - 30 * ms / peak).toFixed(1);
+        const target = panel.querySelector('line');
+        target.setAttribute('y1',y(1000/60));
+        target.setAttribute('y2',y(1000/60));
+        el('history').setAttribute('points', samples.map(({ms}, i) =>
+            (180 * i / Math.max(1,samples.length-1)).toFixed(1) + ',' + y(ms)).join(' '));
+        el('backend').textContent = [point.renderer, canvas.width + '×' + canvas.height,
+            (point.bytes/1048576).toFixed(0) + ' MiB'].join(' · ');
+        el('counters').textContent = 'Frame ' + point.frame + '   Tick ' + point.tick;
+        el('trace').disabled = false;
+    }
+    el('freeze').onclick = () => freeze(!frozen);
+    el('frame').onclick = () => { freeze(true); next = true; };
+    el('dismiss').onclick = () => toggle(false);
+    el('trace').disabled = true;
+    el('trace').onclick = () => {
+        const data = {version:1, game:document.querySelector('h1').textContent,
+            width:canvas.width, height:canvas.height, samples:history};
+        const url = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'tenon-frames.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url),5000);
+    };
+    panel.hidden = !visible;
+    el('stats').setAttribute('aria-pressed', String(visible));
+    document.addEventListener('visibilitychange', () => { last = undefined; });
+    return {
+        toggle,
+        skip() { return frozen && !next; },
+        stepping() { const step = next; next = false; return step; },
+        sample(frame, tick, start) {
+            if (done) return;
+            const now = performance.now(), cpu = now - start;
+            const ms = last === undefined ? cpu : now - last;
+            last = now;
+            history.push({frame, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
+                bytes:memory().buffer.byteLength});
+            if (history.length > capacity) history.shift();
+            if (!panel.hidden && (now > refresh || frozen || history.length === 1)) {
+                render();
+                refresh = now + 180;
+            }
+        },
+        finish() {
+            done = true;
+            el('frame').disabled = el('freeze').disabled = true;
+            render();
+        }
+    };
+}

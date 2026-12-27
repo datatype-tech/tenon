@@ -1,3 +1,4 @@
+import {debug} from './debug.mjs';
 import {lens} from './lens.mjs';
 import {book} from './book.mjs';
 import {restore} from './restore.mjs';
@@ -182,6 +183,7 @@ try {
             await capture('playing');
             await exercise({load,call,script,result,game});
         }
+        if (game === 'starter') await debug({load,script,call,capture,result});
         if (game === "voyage") await radio({load,script,call,result,capture});
     }
     assert.deepEqual(errors, []);

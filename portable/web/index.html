@@ -3,21 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#07151c">
+  <meta name="theme-color" content="#101113">
   <meta name="color-scheme" content="dark">
   <title>Tenon</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23ffcd7b' fill-rule='evenodd' d='M20 1L39 20L20 39L1 20ZM20 12L12 20L20 28L28 20Z'/%3E%3C/svg%3E">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="player.css">
+  <link rel="stylesheet" href="panels.css">
   <script type="module" src="player.js"></script>
 </head>
 <body>
 <main>
   <header>
-    <div class="brand"><span aria-hidden="true"></span>TENON</div>
+    <div class="brand"><img src="mark.svg" alt="" width="24" height="24">TENON</div>
     <h1></h1>
     <nav aria-label="游戏选项">
       <button id="tapes" type="button" title="回放" aria-label="回放" aria-expanded="false" aria-controls="library">
-        <svg viewBox="0 0 24 24"><path d="M4 8l2-4h12l2 4v11H4ZM4 9h16M10 12l4 2-4 2Z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M3 5v5h5M3.5 10a8.5 8.5 0 1 1 .8 6"/><path d="M11 8.5l5 3.5-5 3.5Z"/></svg>
       </button>
       <button id="pause" type="button" data-key="512" aria-label="暂停或继续" title="暂停或继续 (P)">
         <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
@@ -25,11 +26,14 @@
       <button id="audio" type="button" aria-label="静音" title="静音" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="on" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg>
       </button>
+      <button id="options" type="button" aria-controls="display" aria-expanded="false" aria-label="画面选项" title="画面选项">
+        <svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+      </button>
       <button id="fullscreen" type="button" aria-label="全屏" title="全屏">
         <svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>
       </button>
     </nav>
-    <div id="library" hidden>
+    <div id="library" class="panel" hidden>
       <button id="save" data-key="262144" type="button">保存本局回放</button>
       <button id="play" type="button">播放上次回放</button>
       <div id="takeover" hidden>
@@ -43,12 +47,48 @@
       <a id="wave" hidden download="tenon.wav">下载本局音频 .wav</a>
       <button id="fresh" type="button">重新开始</button>
     </div>
+    <form id="display" class="panel" hidden>
+      <label><span data-en="Resolution">分辨率</span><select name="width"></select></label>
+      <label><span data-en="Effects">特效</span><select name="fx">
+        <option value="0" data-en="Low">流畅</option>
+        <option value="1" data-en="Balanced">均衡</option>
+        <option value="2" data-en="High">高画质</option>
+      </select></label>
+      <label><span data-en="Renderer">渲染器</span><select name="renderer">
+        <option value="auto" data-en="Automatic">自动</option>
+        <option value="gpu">WebGL 2</option>
+        <option value="software" data-en="Software">软件</option>
+      </select></label>
+      <label><span data-en="Language">语言</span><select name="lang">
+        <option value="zh">简体中文</option><option value="en">English</option>
+      </select></label>
+      <button id="apply" type="submit" data-en="Apply and restart">应用并重新启动</button>
+      <button type="button" id="stats" aria-pressed="false"><span data-en="Frame inspector">帧调试器</span><kbd>F3</kbd></button>
+    </form>
   </header>
   <section class="viewport">
     <canvas width="800" height="450" tabindex="0" aria-label="游戏画面"></canvas>
     <canvas id="world" hidden aria-hidden="true"></canvas>
     <output hidden aria-live="polite"></output>
-    <div id="status" role="status"><i></i><span>正在载入游戏…</span></div>
+    <aside id="inspector" hidden>
+      <div><strong id="fps"></strong><span id="cost"></span></div>
+      <svg viewBox="0 0 180 32" preserveAspectRatio="none" aria-hidden="true">
+        <line x1="0" y1="20" x2="180" y2="20"></line><polyline id="history"></polyline>
+      </svg>
+      <p id="backend"></p><p id="counters"></p>
+      <div class="actions">
+        <button id="freeze" data-en="Freeze">冻结</button>
+        <button id="frame" data-en="Step">单步</button>
+        <button id="trace" data-en="Export">导出</button>
+        <button id="dismiss" data-en="Close">关闭</button>
+      </div>
+    </aside>
+    <div id="status" role="status">
+      <img width="44" height="44" src="mark.svg" alt="">
+      <span>正在载入游戏…</span>
+      <progress max="1" aria-label="加载进度"></progress>
+      <button type="button" id="retry" data-en="Retry" hidden>重试</button>
+    </div>
   </section>
   <footer>
     <div class="hints"><kbd>A</kbd><kbd>D</kbd><span>移动</span>

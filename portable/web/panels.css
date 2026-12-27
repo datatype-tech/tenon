@@ -1,0 +1,58 @@
+#status {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  text-align: center; gap: 20px; padding: 16px; overflow-wrap: anywhere; overflow: auto;
+  background: #101114; color: #c3c4c8; font-size: 13px;
+}
+#status progress { height: 3px; width: min(180px, 62%); border: none; accent-color: var(--accent); border-radius: 4px; overflow: hidden }
+#status progress::-webkit-progress-bar { background: #313338 }
+#status progress::-webkit-progress-value { background: var(--accent) }
+#retry { width: auto; height: 34px; padding: 0 24px; color: white; background: #ffffff16 }
+#status:has(#retry:not([hidden])) img { display: none }
+.panel, #inspector {
+  position: absolute; background: #1b1c20f7; color: #d9dadf;
+  border-radius: 13px; font-size: 13px; border: 1px solid #ffffff20;
+  box-shadow: 0 12px 42px #0008; backdrop-filter: blur(16px);
+}
+.panel {
+  z-index: 5; right: 0; top: calc(100% - 7px); width: min(250px, 92vw);
+  padding: 7px; max-height: calc(100svh - 98px - var(--top) - var(--bottom)); overflow: auto;
+}
+.panel button { font-weight: 450; width: 100%; justify-items: start; padding: 0 12px; text-align: left }
+#library #fresh { border-top: 1px solid var(--line); color: var(--accent) }
+#wave:not([hidden]) { display: block; padding: 11px 12px; color: var(--accent) }
+#takeover { border-block: 1px solid var(--line); padding-block: 12px 5px }
+#takeover label, #display label, #stats { display: flex; justify-content: space-between; align-items: center }
+#takeover label { margin-inline: 12px; font-size: 12px }
+#clock { color: #cccdd2; font-variant-numeric: tabular-nums }
+#seek { width: calc(100% - 24px); margin: 6px 12px; accent-color: var(--accent) }
+#library #continue { background: #ffffff0d; color: #f8eeea }
+#library #continue:hover { background: #ffffff21 }
+#display label { min-height: 43px; padding: 0 10px }
+#display select { color: white; max-width: 128px; background: #303136; padding: 6px; font-size: 12px }
+#display #apply { background: #f5f2ee; color: #121316; margin: 8px 0 5px; justify-items: center }
+#display #apply:hover { background: white }
+#stats[aria-pressed=true] { color: var(--accent) }
+#inspector { left: 12px; top: 12px; width: 224px; padding: 13px; font: 12px/1.6 ui-monospace, monospace; z-index: 1 }
+#inspector p { margin: 0; color: #c7c9cf }
+#inspector div { display: flex; justify-content: space-between; align-items: center; gap: 4px }
+#inspector strong { font-size: 16px; color: white }
+#inspector svg { width: 100%; margin: 6px 0; display: block; height: 34px; background: #0003 }
+#inspector line { stroke: #fff3; stroke-dasharray: 2 3 }
+#history { fill: none; stroke: var(--accent); stroke-width: 1.4 }
+.actions { margin-top: 10px }
+.actions button { height: 28px; width: auto; flex: 1; background: #ffffff0f; font: 11px system-ui }
+.actions button:hover { background: #ffffff25 }
+output {
+  position: absolute; top: 5%; left: 50%; transform: translateX(-50%); max-width: 80%;
+  text-align: center; z-index: 3; border-radius: 8px; padding: 9px 15px; font-size: 13px;
+  background: #18191dee; border: 1px solid var(--line); pointer-events: none;
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .panel { top: calc(100% + 4px); max-height: calc(100svh - 55px - var(--top) - var(--bottom)) }
+}
+@media (max-width: 440px), (max-height: 360px) {
+  #inspector { left: 6px; top: 6px; padding: 7px; font-size: 11px; max-height: calc(100% - 12px); overflow-y: auto }
+  #inspector svg { margin: 2px 0; height: 18px }
+  .actions { margin-top: 4px }
+}

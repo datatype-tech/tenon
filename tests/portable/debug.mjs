@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+
+// Use the real Asyncify pump, including a paused recording and a single step.
+export async function debug({load, script, call, capture, result}) {
+    const key = async code => {
+        for (const type of ['keyDown','keyUp']) await call('Input.dispatchKeyEvent',{type,code});
+    };
+    const click = name => script('document.querySelector("#' + name + '").click()');
+    const frames = () => script('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+    const ticks = () => script('+document.querySelector("canvas").dataset.ticks');
+    await load(980,670,'?debug=1&lang=en&ticks=160&width=320&record=1');
+    await click('freeze');
+    const tick = await ticks();
+    await frames();
+    assert.equal(await ticks(), tick);
+    await click('frame');
+    await frames();
+    assert.equal(await ticks(), tick+1);
+    assert.match(await script('document.querySelector("#backend").textContent'),/320×180.*MiB/);
+    const report = await script(`(async () => {
+        let blob;
+        const create = URL.createObjectURL;
+        URL.createObjectURL = data => { blob = data; return create(data); };
+        const click = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = () => {};
+        document.querySelector('#trace').click();
+        HTMLAnchorElement.prototype.click = click;
+        URL.createObjectURL = create;
+        return JSON.parse(await blob.text());
+    })()`);
+    assert.equal(report.samples.at(-1).tick, tick+1);
+    assert.ok(report.samples.length >= 3 && report.samples.length <= 240);
+    assert.ok(report.samples.every(s => s.bytes>0 && s.ms>=0 && s.cpu>=0 && s.renderer));
+    await click('options');
+    assert.equal(await script('document.querySelector("#display select").value'),'320');
+    await capture('inspector');
+    await key('Escape');
+    assert.ok(await script('document.querySelector("#display").hidden'));
+    await key('F3');
+    assert.ok(await script('document.querySelector("#inspector").hidden'));
+    const d = await result();
+    assert.equal(+d.ticks,160);
+    assert.equal(+d.frames,160);
+    for (const [w,h] of [[320,560],[844,390]]) {
+        await load(w,h,'?width=256&ticks=4&lang=zh');
+        await result();
+        await click('options');
+        assert.ok(await script(`(() => {
+            const panel=document.querySelector('#display').getBoundingClientRect();
+            const viewport=document.documentElement;
+            return panel.left>=0 && panel.top>=0 && panel.right<=innerWidth &&
+                panel.bottom<=innerHeight && viewport.scrollWidth===innerWidth &&
+                viewport.scrollHeight===innerHeight;
+        })()`));
+    }
+}

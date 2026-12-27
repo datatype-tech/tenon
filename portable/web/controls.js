@@ -21,7 +21,7 @@ export function controls(canvas, enableAudio) {
         if (document.querySelector('#tenon-input:not([hidden])')) return;
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         enableAudio();
-        if (event.code === 'F11' || event.target.closest?.('#library')) return;
+        if (event.code === 'F11' || event.target.closest?.('#library,#display,#inspector')) return;
         if (event.target.closest?.('button,a') && ['Space', 'Enter', 'Tab'].includes(event.code)) return;
         if (keys[event.code] && (event.code !== 'Tab' || document.activeElement === canvas)) {
             event.preventDefault();
@@ -94,8 +94,10 @@ export function controls(canvas, enableAudio) {
     const full = document.querySelector('#fullscreen');
     full.hidden = !document.fullscreenEnabled;
     full.onclick = async () => {
-        if (document.fullscreenElement) await document.exitFullscreen();
-        else await document.documentElement.requestFullscreen();
+        try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else await document.documentElement.requestFullscreen();
+        } catch { full.hidden = true; }
         canvas.focus({preventScroll: true});
     };
     const sample = (memory, ptr) => {
