@@ -47,5 +47,18 @@ def debug(root):
     run(*args, "--inspect", tree, "--trace", root / "unpublished.json", expect=1, directory=root)
     assert not list(root.glob("unpublished*")) and info == json.loads(tree.read_text())
 
+    # A centered planar quad covers the whole film. Rays exactly on the
+    # shared diagonal used to fall through at (93, 6) and (34, 65).
+    plane = root / "Room.tnm"
+    plane.write_text("""level Room {
+        entity Lens {type=camera; pos=0,0,1; target=0,0,0; fov=45;}
+        entity White {type=box; size=6,6,0.04; color=1,1,1;}
+    }""")
+    for mode in (("--quality", "live"), ("--spp", 1, "--bounces", 0)):
+        run("--scene", plane, "--width", 128, "--height", 72, *mode, "--aov-dir", root / "wall",
+            "-o", root / "edge.png")
+        assert set(pfm(root / "wall/id.pfm", 128, 72, 1)) == {3}
+        assert max(abs(z-.98) for z in pfm(root / "wall/depth.pfm", 128, 72, 1)) < 1e-5
+
 
 check({"debug": debug})

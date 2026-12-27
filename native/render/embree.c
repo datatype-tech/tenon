@@ -82,7 +82,8 @@ int cpu_prepare_scene(Frame* f) {
     b->mesh = rtcNewGeometry(b->device, RTC_GEOMETRY_TYPE_TRIANGLE);
     if (!b->scene || !b->mesh)
         return 0;
-    rtcSetSceneFlags(b->scene, RTC_SCENE_FLAG_DYNAMIC);
+    // Adjacent faces must agree on shared edges, including the diagonal of a planar quad.
+    rtcSetSceneFlags(b->scene, RTC_SCENE_FLAG_DYNAMIC | RTC_SCENE_FLAG_ROBUST);
     rtcSetSceneBuildQuality(b->scene, RTC_BUILD_QUALITY_LOW);
     rtcSetGeometryBuildQuality(b->mesh, RTC_BUILD_QUALITY_REFIT);
     b->masked = f->masked;
