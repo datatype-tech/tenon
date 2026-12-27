@@ -51,15 +51,15 @@ static inline V3 shear(V3 point, Basis k) {
 static inline float det(V3 a, V3 b) {
     return (float)((double)a.x * b.y - (double)a.y * b.x);
 }
-static inline bool accepts(const Paint* p, const Corner* a, const Corner* b, const Corner* c,
-                           float u, float v, float threshold) {
+static inline float hit_alpha(const Paint* p, const Corner* a, const Corner* b, const Corner* c,
+                              float u, float v) {
     if (!p->texture || !(p->texture->flags & MAP_ALPHA))
-        return true;
+        return 1;
     float w = 1 - u - v;
     Vec4 uv = {w * a->u + u * b->u + v * c->u, w * a->v + u * b->v + v * c->v,
                w * a->u1 + u * b->u1 + v * c->u1, w * a->v1 + u * b->v1 + v * c->v1};
     if (p->texture->flags & MAP_BLEND)
-        return opacity(view.texels, p->texture, p->mapping, uv) > threshold;
+        return opacity(view.texels, p->texture, p->mapping, uv);
     return covered(view.texels, p->texture, p->mapping, uv);
 }
 
@@ -107,15 +107,17 @@ bool photo_cast(const PhotoMesh* mesh, PhotoRay ray, PhotoHit* hit) {
             if (sum == 0)
                 continue;
             const float t = (w * x.z + u * y.z + v * z.z) / sum;
-            if (!(t >= ray.near && t < ray.far) ||
-                !accepts(&view.paint[a->material], &a->data, &b->data, &c->data, u / sum, v / sum,
-                         ray.threshold))
+            if (!(t >= ray.near && t < ray.far))
+                continue;
+            float alpha =
+                hit_alpha(&view.paint[a->material], &a->data, &b->data, &c->data, u / sum, v / sum);
+            if (!(alpha > ray.threshold))
                 continue;
             if (!hit)
                 return true;
             found = true;
             ray.far = t;
-            *hit = (PhotoHit){t, u / sum, v / sum, id};
+            *hit = (PhotoHit){t, u / sum, v / sum, id, alpha};
         }
     }
     return found;

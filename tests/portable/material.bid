@@ -1,7 +1,7 @@
 var Game() => {
     var scene=import("tenon.engine.render.scene").Scene();
     var begin(cfg) => {
-        const path=import("tenon.engine.assets.library").project()+"/layers.glb";
+        const path=import("tenon.engine.assets.library").project()+(cfg.game.intro ? "/shadows.glb" : "/layers.glb");
         var decoded=import("tenon.engine.assets.gltf").Import(path);
         if (decoded.error!="") {
             import("std.io").write_error(decoded.error+"\n");

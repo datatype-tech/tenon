@@ -25,6 +25,7 @@ typedef struct {
 typedef struct {
     float t, u, v;
     int id;
+    float alpha;
 } PhotoHit;
 typedef struct {
     Paint paint;

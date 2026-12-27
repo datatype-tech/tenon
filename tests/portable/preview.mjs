@@ -59,4 +59,25 @@ export async function preview({game, gpu, call, script, load, result, expected, 
         assert.ok(Math.max(...wall,...empty)<16, JSON.stringify(data));
     }
     console.log(game,end.renderer,end.frames,data);
+    if (game === 'layers') await transmission({load,result,script,gpu});
+}
+
+async function transmission({load,result,script,gpu}) {
+    await load(804,580,'?intro=1&no-audio=1&width=256&height=256&rays=256&aa=off&ticks=2&stride=1',2);
+    const state=await result();
+    assert.equal(state.renderer,gpu?'webgpu':'wasm-rt');
+    const values=await script(`(() => {
+        const ctx = new OffscreenCanvas(256,256).getContext('2d');
+        ctx.drawImage(document.querySelector('${gpu ? "#world" : "#tenon-game"}'),0,0);
+        return Array.from({length:7},(_,i)=>{
+            const red=ctx.getImageData(51,Math.round(128+(i-3)*28.8),1,1).data[0]/255;
+            return red**2/(1-red**2);
+        });
+    })()`);
+    const range=values[0]-values[6];
+    assert.ok(range>.2,values);
+    const ratios=values.map(x=>(x-values[6])/range);
+    const expected=[1,.75,.51,.49,.25,.375,0];
+    assert.ok(ratios.every((x,i)=>Math.abs(x-expected[i])<.025),JSON.stringify(ratios));
+    console.log(state.renderer,'transmission',ratios);
 }

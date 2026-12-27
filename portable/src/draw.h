@@ -84,7 +84,7 @@ typedef struct {
     float aperture, focus, stars, daylight, fog_start;
     V3 solar;
     int mode;
-    bool ortho, graded, filmic;
+    bool ortho, graded, filmic, blended;
     TenonGrade grade;
     int lights, waters, trails, materials, beams;
     Trail wake[8];

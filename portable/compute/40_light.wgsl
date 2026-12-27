@@ -62,11 +62,13 @@ fn direct(h:Surface,eye:vec3f,secondary:bool,sample:vec4f,blocked:ptr<function,v
         }
         let nl=dot(n,l);
         if (nl<=0. || gain<=0. || dot(h.geometric,l)<=0.) { continue; }
-        var hidden=false;
+        var visibility=1.;
+        let guide=any(sample!=vec4f(0)) && (lamp.w==3. || power.w>0.);
         if (lamp.w==0. || (fx()>0u && !secondary)) {
             let shadow=emitterRay(h,l,far,slot,sample);
-            hidden=dot(h.geometric,shadow.dir)<=0. || trace(shadow,true,true).id!=MISS;
-            if (hidden && (all(sample==vec4f(0)) || (lamp.w!=3. && power.w<=0.))) { continue; }
+            if (dot(h.geometric,shadow.dir)<=0.) { visibility=0.; }
+            else { visibility=transmittance(shadow); }
+            if (visibility==0. && !guide) { continue; }
         }
         let halfDir=safe(l+eye);
         let nh=saturate(dot(n,halfDir));
@@ -76,8 +78,8 @@ fn direct(h:Surface,eye:vec3f,secondary:bool,sample:vec4f,blocked:ptr<function,v
         let spec=fresnel(h,dot(eye,halfDir));
         let brdf=diffuse(h,spec)+spec*(g*a2/(b*b));
         let light=power.xyz*(gain*nl/PI)*brdf;
-        if (hidden) { *blocked+=light; }
-        else { sum+=light; }
+        if (guide && visibility<1.) { *blocked+=light*(1.-visibility); }
+        sum+=light*visibility;
     }
     return sum;
 }

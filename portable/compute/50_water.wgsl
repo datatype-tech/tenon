@@ -67,7 +67,9 @@ fn liquid(h:Surface,eye:vec3f,reflected:vec4f,bed:vec4f) -> vec3f {
             base=mix(base,tone(bed.xyz)*caustic,trans);
             foam=max(foam,0.49*saturate(1.-4.*bed.w));
         }
-        if (f[8].z>0. && trace(Ray(offset(h),f[7].xyz,0.00002,1e9),true,true).id!=MISS) { shadow=0.65; }
+        if (f[8].z>0.) {
+            shadow=.65+.35*transmittance(Ray(offset(h),f[7].xyz,0.00002,1e9));
+        }
     }
     let glint=1./(1.+720.*(1.-saturate(dot(dir,f[7].xyz))));
     var c=mix(base*f[14].z,mirror,fr)+vec3f(0.83,0.95,1)*(0.85*glint+5.*glint*glint)*shadow*(1.-f[7].w);

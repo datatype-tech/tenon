@@ -135,7 +135,7 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
         }
         bool masked = t && (t->flags & MAP_ALPHA);
         bool blended = t && (t->flags & MAP_BLEND);
-        features |= maps | (masked ? 32 : 0);
+        features |= maps | (masked ? 32 : 0) | (blended ? 128 : 0);
         put(packet.table[i][17],
             vec(masked ? m->mapping->rotation_mask.z : 0, masked ? m->mapping->rotation_mask.w : 1,
                 maps),

@@ -106,6 +106,7 @@ int32_t tenon_texture_attach(int64_t id, int64_t frame) {
     for (int i = 0; i < view.materials; ++i) {
         const Texture* map = &a->maps[i][0];
         view.paint[i].mapping = a->mapping[i];
+        view.blended |= (map->flags & MAP_BLEND) != 0;
         for (int k = 0; k < MAP_COUNT; k++)
             if (map[k].width || (map[k].flags & MAP_ALPHA))
                 view.paint[i].texture = map;

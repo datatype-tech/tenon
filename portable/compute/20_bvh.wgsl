@@ -15,7 +15,7 @@ fn shear(p:vec3f,ax:vec3u,basis:vec3f) -> vec3f {
 
 // The CPU builder limits the tree to 40 levels. Siblings are contiguous.
 // Near-first traversal shortens the interval as soon as we see a surface.
-fn trace(r:Ray,anyHit:bool,secondary:bool) -> Hit {
+fn trace(r:Ray,shadow:bool,secondary:bool) -> Hit {
     var result=Hit(r.far,vec2f(0),MISS,1.0);
     if (f[9].x==0.0) { return result; }
     let ad=abs(r.dir);
@@ -63,10 +63,25 @@ fn trace(r:Ray,anyHit:bool,secondary:bool) -> Hit {
             if (t<r.near || t>=result.t) { continue; }
             let bc=bary.yz/sum;
             let alpha=coverage(a,b,c,bc);
-            if (alpha<=select(0.0,0.5,secondary)) { continue; }
+            if (alpha<=select(0.0,0.5,secondary && !shadow)) { continue; }
             result=Hit(t,bc,id,alpha);
-            if (anyHit) { return result; }
+            if (shadow && (u32(f[12].w)&128u)==0u) { return result; }
         }
     }
     return result;
+}
+
+// Keep the early any-hit path for opaque/cutout-only scenes. Blended
+// layers need depth ordering to skip coplanar triangles at a shared edge.
+fn transmittance(segment:Ray) -> f32 {
+    var ray=segment;
+    var value=1.;
+    for (var layer=0u;layer<16u;layer++) {
+        let hit=trace(ray,true,true);
+        if (hit.id==MISS) { break; }
+        value*=1.-hit.alpha;
+        if (value<.001) { return 0.; }
+        ray.near=hit.t+max(.00001,hit.t*.000002);
+    }
+    return value;
 }
