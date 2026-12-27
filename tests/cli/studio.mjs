@@ -29,6 +29,13 @@ await browser(false, async ({call, script, errors}) => {
     assert.equal(await script('document.querySelector("#build").checkValidity()'), false);
     await size(350, 820);
     assert.equal(await script("document.documentElement.scrollWidth"), 350);
+    await click("input[value=debug]");
+    assert.equal(await script('document.querySelector("[name=frames]").value'), "6");
+    assert.equal(await script('document.querySelector("[name=format]").disabled'), true);
+    assert.equal(await script("document.documentElement.scrollWidth"), 350);
+    await click("input[value=video]");
+    assert.equal(await script('document.querySelector("[name=frames]").value'), "0");
+    assert.equal(await script('document.querySelector("[name=format]").disabled'), false);
     await click("input[value=linux]");
     assert.equal(await script('document.querySelector("#build").checkValidity()'), true);
     assert.equal(await script('document.querySelector("[name=linux]").value'), "linux");

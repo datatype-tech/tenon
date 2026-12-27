@@ -48,6 +48,17 @@ def archives(root):
     assert history(output.parent) == []
     meta.write_text("{}")
     assert history(output.parent) == []
+    # Same-second builds must reopen in publication order, including
+    # when the limit cuts through a group of identical timestamps.
+    newest = []
+    for i in range(22):
+        dest = output.parent / ("20260101-131723-%08x" % (40 - i))
+        dest.mkdir()
+        (dest / "run.tnr").write_text(str(i))
+        item = dict(row, target="debug", files=artifacts(dest, lambda: None), id=dest.name, created_us=400 + i)
+        (dest / "release.json").write_text(json.dumps(item))
+        newest.insert(0, item)
+    assert history(output.parent) == newest[:20]
 
 
 @contextmanager
@@ -90,6 +101,28 @@ def finish(request, expected="done"):
     raise AssertionError("Publishing operation timed out")
 
 
+def diagnose(request, replay):
+    debug = dict(MOVIE, target="debug")
+    del debug["format"]
+
+    def capture(data):
+        request("/run", data)
+        row = finish(request)["releases"][0]
+        assert row["target"] == "debug"
+        base = "/files/" + row["id"] + "/"
+        return {Path(f["name"]).suffix: request(base + quote(f["name"]), raw=True) for f in row["files"]}
+
+    original = capture(debug)
+    assert set(original) == {".html", ".png", ".json", ".tnr"}
+    assert b'id="channels"' in original[".html"] and original[".tnr"].startswith(b"TENON ")
+    events = json.loads(original[".json"])["traceEvents"]
+    assert [e["args"]["frame"] for e in events if e["name"] == "trace"] == list(range(debug["frames"]))
+    replay.write_bytes(original[".tnr"])
+    again = capture(dict(debug, tape=0))
+    assert set(again) == {".html", ".png", ".json"}
+    assert again[".png"] == original[".png"]
+
+
 def studio(root):
     archives(root)
     project = root / "午后 Game"
@@ -126,19 +159,22 @@ def studio(root):
         if shutil.which(os.environ.get("CHROME", "google-chrome")) and shutil.which("node") and subprocess.run(
                 ["node", "-e", "process.exit(typeof WebSocket==='function'?0:1)"]).returncode == 0:
             subprocess.run(["node", Path(__file__).with_suffix(".mjs"), url], check=True, timeout=75)
+        diagnose(request, replay)
         if not (os.environ.get("TENON_FFMPEG") or shutil.which("ffmpeg")):
             return
         request("/run", MOVIE)
         status = finish(request)
         assert status["job"]["current"] == status["job"]["total"] == 6
-        row, = status["releases"]
+        row = status["releases"][0]
+        assert len(status["releases"]) == 3 and row["target"] == "video"
         item, = row["files"]
         assert item["name"].endswith(".webm")
         (project / "main.bid").write_text("broken")
         request("/run", MOVIE)
-        assert finish(request, "error")["releases"] == [row]
+        assert finish(request, "error")["releases"] == status["releases"]
     with live(project.rename(root / "Moved")) as (_, request):
-        assert request("/state")["releases"] == [row]
+        moved = request("/state")["releases"]
+        assert moved == status["releases"], (moved, status["releases"])
         base = "/files/" + row["id"] + "/"
         assert request(base + "release.json") == row
         assert item["sha256"] in request(base + "SHA256SUMS.txt", raw=True).decode()

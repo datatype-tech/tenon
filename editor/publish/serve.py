@@ -66,7 +66,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", mime)
             if preview and file.suffix == ".html":
                 self.send_header("Content-Security-Policy", "sandbox allow-scripts allow-downloads")
-            elif not (preview and movie):
+            elif not (preview and (movie or file.suffix == '.png')):
                 self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(file.name))
             remaining = end - start + 1
             self.send_header("Content-Length", str(remaining))

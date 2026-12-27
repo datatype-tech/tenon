@@ -1,11 +1,11 @@
 export const $ = selector => document.querySelector(selector);
 export const targets = {
     all: "全平台", web: "Web", windows: "Windows", linux: "Linux", "linux-live": "Linux 轻量版",
-    video: "视频", check: "项目检查", doctor: "环境检查"
+    debug: "帧调试", video: "视频", check: "项目检查", doctor: "环境检查"
 };
 const stages = {
     prepare: "准备", all: "检查编译器", video: "检查编码器", check: "检查源码",
-    compile: "编译", render: "编译与渲染", pack: "封装", hash: "计算校验值", cancel: "正在取消"
+    diagnose: "编译与帧捕获", compile: "编译", render: "编译与渲染", pack: "封装", hash: "计算校验值", cancel: "正在取消"
 };
 const outcomes = {done: "已完成", error: "失败", cancelled: "已取消"};
 let releases = [];
@@ -25,7 +25,13 @@ function element(tag, text, className) {
     return node;
 }
 
-function describe(name) {
+function describe(name, target) {
+    if (target === "debug") {
+        if (name.endsWith(".html")) return ["帧检查器", "交互报告 · HTML", "检查"];
+        if (name.endsWith(".png")) return ["最终画面", "截帧 · PNG", "查看"];
+        if (name.endsWith(".tnr")) return ["演示输入", "回放 · TNR"];
+        if (name.endsWith(".json")) return ["性能轨迹", "Perfetto · JSON"];
+    }
     if (name.endsWith(".html")) return ["单文件网页", "离线 HTML", "试玩"];
     if (name.endsWith("-web.zip")) return ["Web", "静态站点 · ZIP"];
     if (name.endsWith(".zip")) return ["Windows", "x86-64 · ZIP"];
@@ -35,9 +41,9 @@ function describe(name) {
     return name.endsWith(".mp4") ? ["MP4", "H.264 · AAC", "播放"] : ["WebM", "VP9 · Opus", "播放"];
 }
 
-function product(folder, file) {
+function product(folder, file, target) {
     const url = folder + encodeURIComponent(file.name);
-    const [title, detail, preview] = describe(file.name);
+    const [title, detail, preview] = describe(file.name, target);
     const row = element("div", "", "artifact row");
     const description = element("div", "", "description");
     description.title = file.name + "\nSHA-256 " + file.sha256;
@@ -60,10 +66,10 @@ function files() {
     const record = releases[$("#history").selectedIndex];
     if (!record) return;
     const folder = `/files/${record.id}/`;
-    const order = [".html", "-web.zip", ".zip", ".tar.gz"];
+    const order = [".html", ".png", ".json", ".tnr", "-web.zip", ".zip", ".tar.gz"];
     const index = item => order.findIndex(ext => item.name.endsWith(ext));
     const list = [...record.files].sort((a, b) => index(a) - index(b));
-    $("#files").replaceChildren(...list.map(file => product(folder, file)));
+    $("#files").replaceChildren(...list.map(file => product(folder, file, record.target)));
     $("#checksum").href = folder + "SHA256SUMS.txt";
     $("#manifest").href = folder + "release.json";
 }

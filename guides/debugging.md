@@ -16,6 +16,8 @@
 
 ## 双击查看一份离线报告
 
+自建项目可运行 `tenon studio 工程目录`，在[工作台](studio.md)的「帧调试」中选择输入和帧数，点「捕获帧报告」后直接检查游戏的最后一帧。以下命令适用于独立场景。
+
 ```sh
 ./build/bin/tenon render --scene meridian --quality live --width 832 --height 468 \
   --frames 6 --pick 361,188 --inspect build/courtyard.html -o build/courtyard.png

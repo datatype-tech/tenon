@@ -6,6 +6,7 @@ const descriptions = {
     windows: "生成 Windows x86-64 免安装 ZIP，解压后运行 game.exe。",
     linux: "生成带有光追渲染器的 Linux x86-64 压缩包。解压后运行 bin/game。",
     "linux-live": "生成使用 SDL3 和 OpenGL 的 Linux x86-64 压缩包，解压后运行 game。",
+    debug: "运行已保存的游戏，捕获末帧、场景树和整段性能轨迹。调试结果含内部信息，请单独保留。",
     video: "使用固定步长录制演示或输入回放，有游戏混音时输出立体声音轨。需要 FFmpeg。"
 };
 const build = $("#build");
@@ -50,20 +51,32 @@ async function update(path = "/state", data) {
 function settings() {
     const values = Object.fromEntries(new FormData(build));
     const target = values.target;
-    if (target !== "video") return {target: target === "linux" ? values.linux : target};
+    if (target !== "video" && target !== "debug") return {target: target === "linux" ? values.linux : target};
     for (const key of ["frames", "width", "fps", "tape"]) values[key] = Number(values[key]);
     values.hud = "hud" in values;
     return values;
 }
 
+const frames = {video: "150", debug: "6"};
+let mode;
 function configure() {
     const selected = build.elements.namedItem("target").value;
-    for (const [id, key] of [["#movie", "video"], ["#linux", "linux"]])
-        $(id).disabled = $(id).hidden = selected !== key;
+    if (selected !== mode) {
+        if (Object.hasOwn(frames, mode)) frames[mode] = build.elements.frames.value;
+        if (Object.hasOwn(frames, selected)) build.elements.frames.value = frames[selected];
+        mode = selected;
+    }
+    $("#linux").disabled = $("#linux").hidden = selected !== "linux";
+    $("#movie").disabled = $("#movie").hidden = !Object.hasOwn(frames, selected);
+    $("#container").hidden = build.elements.format.disabled = selected === "debug";
     const options = settings();
     $("#summary").textContent = descriptions[options.target];
-    $("#build-now span").textContent = selected === "video" ? "渲染视频" : "开始构建";
-    if (options.target === "video") {
+    const actions = {video: "渲染视频", debug: "捕获帧报告"};
+    $("#build-now span").textContent = actions[selected] || "开始构建";
+    if (selected === "debug") {
+        const input = options.tape < 0 ? " · 录制演示输入" : "";
+        $("#duration").textContent = "最后一帧的交互报告 · PNG · 性能轨迹" + input;
+    } else if (selected === "video") {
         const time = (options.frames / options.fps).toFixed(2);
         const hint = options.quality === "photo" ? "。逐帧光追耗时较长，建议先试渲染少量帧。" : "";
         $("#duration").textContent = `时长 ${time} 秒 · 48 kHz 立体声${hint}`;
@@ -128,7 +141,7 @@ build.onsubmit = event => {
 };
 $("#check").onclick = () => {
     const {target} = settings();
-    update("/run", {target: "check", platform: target === "video" ? "linux" : target});
+    update("/run", {target: "check", platform: Object.hasOwn(frames, target) ? "linux" : target});
 };
 $("#doctor").onclick = () => update("/run", {target: "doctor"});
 $("#cancel").onclick = () => update("/cancel", {id: job.id});

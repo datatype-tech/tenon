@@ -11,7 +11,7 @@ import tempfile
 import threading
 import time
 
-from products import options, filename, history, compress, artifacts
+from products import options, filename, history, compress, artifacts, capture
 
 TOOLS = Path(__file__).resolve().parents[2] / "portable"
 
@@ -132,23 +132,30 @@ class Jobs:
         task = data["target"]
         out = temp / "ready"
         out.mkdir()
-        staged = temp / "package"
-        if task == "video":
-            staged = out / (self.name + "." + data["format"])
-        self.stage("render" if task == "video" else "compile")
-        self.run(self.engine, "package", self.root, "--target", task, "-o", staged, *args)
-        self.stage("pack")
-        for platform in (("web", "windows", "linux") if task == "all" else (task,)):
-            if platform == "video":
-                break
-            path = staged / platform if task == "all" else staged
-            compress(path, out, self.name, platform, self.check)
-            if platform == "web":
-                self.run(sys.executable, "-B", TOOLS / "standalone.py", path)
-                (path / "offline.html").rename(out / (self.name + ".html"))
+        if task == "debug":
+            self.stage("diagnose")
+            extra, files = capture(out, self.name, data["tape"] < 0)
+            self.run(self.engine, "run", self.root, "--release", *args, *extra)
+            if not all(f.is_file() and f.stat().st_size for f in files):
+                raise ValueError("Game did not write the full frame report")
+        elif task == "video":
+            self.stage("render")
+            movie = out / (self.name + "." + data["format"])
+            self.run(self.engine, "package", self.root, "--target", task, "-o", movie, *args)
+        else:
+            self.stage("compile")
+            staged = temp / "package"
+            self.run(self.engine, "package", self.root, "--target", task, "-o", staged)
+            self.stage("pack")
+            for platform in (("web", "windows", "linux") if task == "all" else (task,)):
+                path = staged / platform if task == "all" else staged
+                compress(path, out, self.name, platform, self.check)
+                if platform == "web":
+                    self.run(sys.executable, "-B", TOOLS / "standalone.py", path)
+                    (path / "offline.html").rename(out / (self.name + ".html"))
         self.stage("hash")
         row = {"target": task, "id": self.job["id"], "files": artifacts(out, self.check),
-               "created": time.strftime("%Y-%m-%d %H:%M:%S"), "settings": data}
+               "created_us": time.time_ns() // 1000, "created": time.strftime("%Y-%m-%d %H:%M:%S"), "settings": data}
         if data.get("tape", -1) >= 0:
             row["replay"] = self.tapes[data["tape"]].relative_to(self.root).as_posix()
         (out / "release.json").write_text(json.dumps(row, ensure_ascii=False, indent=2) + "\n",

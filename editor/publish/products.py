@@ -7,7 +7,7 @@ import tarfile
 import zipfile
 
 
-TARGETS = ("web", "windows", "linux", "linux-live", "all", "video", "doctor", "check")
+TARGETS = ("web", "windows", "linux", "linux-live", "all", "video", "debug", "doctor", "check")
 VIDEO = {"format": ("mp4", "webm"), "width": (320, 640, 960, 1280, 1920),
          "quality": ("live", "photo"), "backend": ("cpu", "auto"),
          "fps": (24, 25, 30, 50, 60), "hud": (False, True)}
@@ -21,15 +21,19 @@ def options(data, tapes):
         if data["platform"] not in ("web", "windows", "linux", "linux-live", "all"):
             raise ValueError("Unknown check platform")
         return ["--target", data["platform"]]
-    if data["target"] != "video":
+    if data["target"] not in ("video", "debug"):
         if fields:
             raise ValueError("Unexpected build option")
         return []
-    if fields != {*VIDEO, "frames", "tape"}:
-        raise ValueError("Expected the full video settings")
-    for key, choices in VIDEO.items():
+    settings = VIDEO.copy()
+    debug = data["target"] == "debug"
+    if debug:
+        del settings["format"]
+    if fields != {*settings, "frames", "tape"}:
+        raise ValueError("Expected the full capture settings")
+    for key, choices in settings.items():
         if type(data[key]) is not type(choices[0]) or data[key] not in choices:
-            raise ValueError("Invalid video setting " + key)
+            raise ValueError("Invalid capture setting " + key)
     frames, tape = data["frames"], data["tape"]
     if type(frames) is not int or not (1 <= frames <= 36000):
         raise ValueError("Expected 1 to 36000 frames")
@@ -38,12 +42,26 @@ def options(data, tapes):
     width = data["width"]
     args = ["--", "--width", str(width), "--height", str(width * 9 // 16),
             "--fps", str(data["fps"]), "--frames", str(frames), "--quality", data["quality"],
-            "--backend", data["backend"], "--tone", "filmic", "--layout", "stereo"]
+            "--backend", data["backend"], "--tone", "filmic"]
+    args += ["--headless", "--no-audio"] if debug else ["--layout", "stereo"]
     if not data["hud"]:
         args.append("--no-hud")
     if tape >= 0:
+        if not tapes[tape].is_file() or tapes[tape].resolve() != tapes[tape]:
+            raise ValueError("The replay has moved")
         args += ["--replay", str(tapes[tape])]
     return args
+
+
+def capture(out, name, demo):
+    files = {"--inspect": "-frame.html", "--trace": "-trace.json", "-o": "-frame.png"}
+    if demo:
+        files["--record"] = "-input.tnr"
+    destinations = {key: out / (name + suffix) for key, suffix in files.items()}
+    args = ["--demo"] if demo else []
+    for key, path in destinations.items():
+        args += [key, path]
+    return args, list(destinations.values())
 
 
 def filename(name):
@@ -103,9 +121,14 @@ def history(folder):
     releases = []
     if not folder.is_dir() or folder.is_symlink():
         return releases
+    # The suffix of a release ID is random. It cannot order two builds
+    # started in the same second, even after a directory move.
+    cutoff = None
     for entry in sorted(folder.iterdir(), reverse=True):
         if entry.is_symlink() or not re.fullmatch(r"\d{8}-\d{6}-[a-f0-9]{8}", entry.name):
             continue
+        if cutoff and entry.name[:15] < cutoff:
+            break
         try:
             meta = entry / "release.json"
             if meta.is_symlink() or meta.stat().st_size > 65536:
@@ -118,18 +141,21 @@ def history(folder):
             if not isinstance(row["files"], list) or not row["files"]:
                 continue
             if all(valid_file(entry, item) for item in row["files"]):
-                releases.append(row)
+                stamp = row.get("created_us", meta.stat().st_mtime_ns // 1000)
+                if type(stamp) is int:
+                    releases.append((stamp, row))
+                    if len(releases) == 20:
+                        cutoff = entry.name[:15]
         except (KeyError, TypeError, OSError, ValueError, RecursionError):
             continue
-        if len(releases) >= 20:
-            break
-    return releases
+    releases.sort(key=lambda item: item[0], reverse=True)
+    return [row for _, row in releases[:20]]
 
 
 def valid_file(folder, record):
     name = record["name"]
     if not isinstance(name, str) or Path(name).name != name or not re.fullmatch(
-            r"[\w.-]+\.(html|mp4|webm|tar[.]gz|zip)", name):
+            r"[\w.-]+\.(html|mp4|webm|tar[.]gz|zip|json|png|tnr)", name):
         return False
     f = folder / name
     return (f.is_file() and not f.is_symlink() and f.stat().st_size == record["bytes"]

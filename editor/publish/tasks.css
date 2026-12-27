@@ -44,7 +44,7 @@
 @media (max-width: 920px) {
   .grid { grid-template-columns: minmax(0,1fr) minmax(315px,.78fr); gap: 14px; margin-top: 14px }
   #build, #process, #library { padding: 19px }
-  .choices { gap: 6px }
+  .choices { gap: 5px }
   .choices label { font-size: 12px }
 }
 @media (max-width: 820px) {
@@ -53,6 +53,11 @@
   header { height: 72px }
   #empty { padding: 22px 0 }
   #process { margin-top: 14px }
+}
+@media (min-width: 821px) and (max-width: 920px), (max-width: 560px) {
+  .choices { grid-template-columns: repeat(3, minmax(0,1fr)) }
+  .choices label { gap: 7px; padding-block: 12px 10px; flex-direction: row; justify-content: center }
+  .choices svg { width: 18px; height: 18px }
 }
 @media (max-width: 560px) {
   header { gap: 7px; height: 64px }
@@ -68,8 +73,7 @@
   #process .row { gap: 6px; flex-wrap: wrap; font-size: 13px }
   #cancel { padding: 5px 8px; font-size: 12px }
   .choices { gap: 4px; margin: 17px 0 13px }
-  .choices label { padding-block: 14px 10px; font-size: 11px }
-  .choices svg { width: 22px; height: 22px }
+  .choices label { font-size: 12px }
   .actions button { padding-inline: 13px }
   #build-now { min-width: 118px }
   #history { max-width: 62% }
@@ -78,7 +82,7 @@
 }
 @media (max-width: 360px) {
   .heading { display: none }
-  .choices label { font-size: 10px }
+  .choices label { gap: 5px; font-size: 11px }
   #build, #library, #process { padding: 12px }
   #history { max-width: 55% }
 }

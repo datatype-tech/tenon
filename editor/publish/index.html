@@ -56,6 +56,8 @@
             <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>Linux</label>
           <label><input type="radio" name="target" value="video">
             <svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-3v10l-6-3"/></svg>视频</label>
+          <label><input type="radio" name="target" value="debug">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4"/></svg>帧调试</label>
         </div>
         <p id="summary"></p>
         <fieldset id="linux" hidden disabled>
@@ -65,7 +67,7 @@
           </select></label>
         </fieldset>
         <fieldset id="movie" hidden disabled>
-          <label>容器<select name="format">
+          <label id="container">容器<select name="format">
             <option value="mp4">MP4 · H.264</option><option value="webm">WebM · VP9</option>
           </select></label>
           <label>分辨率<select name="width">
