@@ -32,7 +32,7 @@ HOST(queued) extern int browser_queued(void);
 HOST(drain) extern void browser_drain(void);
 
 static int32_t options[OPTIONS] = {800, 450, 0, 0, 0, 0, -1, -1, 2, 0, 0};
-static int32_t state[6] = {0, 0, -1, -1};
+static int32_t state[10] = {0, 0, -1, -1};
 static uint32_t suspended[2 + 65536];
 
 // Reserve space once. Resetting the Asyncify stack between suspending and
@@ -73,7 +73,7 @@ int32_t tenon_port_option(int32_t k) {
     return (unsigned)k < OPTIONS ? options[k] : 0;
 }
 int32_t tenon_port_input(int32_t k) {
-    return (unsigned)k < 6 ? state[k] : 0;
+    return (unsigned)k < 10 ? state[k] : 0;
 }
 int32_t tenon_port_pump(void) {
     return browser_next(state);

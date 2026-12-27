@@ -93,6 +93,8 @@ private var controls(config,first) => {
 private var run(game,cfg) => {
     var capture=cfg.capture;
     var ticks=0;
+    var orbit=import("engine.gameplay.orbit").Orbit();
+    const camera=cfg.game.pad.camera();
     const replay=cfg.game.replay!="";
     const automatic=cfg.game.record!="";
     const track=automatic || api.option(11)==2;
@@ -104,13 +106,21 @@ private var run(game,cfg) => {
         const edge=api.input(1);
         if (budget==0 || (down(edge,131072) && !cfg.game.menu.events.modal())) break;
         const steps=replay ? math.min(budget,cfg.game.tape.ticks-ticks) : budget;
+        if (!replay && !cfg.game.demo) {
+            cfg.game.pad.update(api.input(6));
+            if (camera && cfg.game.menu.count()==0)
+                orbit.sample(api.input(2),api.input(3),api.input(8),api.input(9),capture.width,capture.height,
+                    down(edge,32768),down(edge,65536),api.input(7)*1.0);
+            else orbit.clear();
+        }
         for (i in 0..steps) {
             var cmd=input.Command();
             if (replay) {
                 if (!cmd.decode(cfg.game.tape.next())) return false;
                 cmd.ui=cfg.game.tape.action();
             } else {
-                const raw=cfg.game.demo ? game.pilot() : controls(cfg,i==0);
+                var raw=cfg.game.demo ? game.pilot() : controls(cfg,i==0);
+                if (camera && !cfg.game.demo) raw=orbit.apply(raw);
                 if (!cmd.decode(raw.encode())) return false;
                 cmd.ui=cfg.game.demo ? 0 : cfg.game.menu.events.consume();
             }

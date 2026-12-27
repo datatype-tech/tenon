@@ -16,6 +16,23 @@ var Pad() => {
     private var actions=c.numbers();
     private var marks=c.strings();
     private var labels=c.strings();
+    private var mode=c.numbers();
+    private var source=c.numbers();
+    // Host and game share the collections even when Settings is copied.
+    var orbit() => { if (mode.length()==0) mode.push(1); }
+    var camera() => mode.length()>0;
+    var update(device) => {
+        if (source.length()==0) source.push(device);
+        else source.set(0,device);
+    }
+    var device() => {
+        const n=source.length()>0 ? source.get(0) : 0;
+        if (n==1) return "touch";
+        if (n==2) return "mouse";
+        if (n==3) return "playstation";
+        if (n==4) return "gamepad";
+        return "keyboard";
+    }
     var count() => kinds.length();
     private var add(kind,action,mark,label) => {
         if (!text(mark,kind==0 ? 48 : 12) || !text(label,96)) return false;
@@ -37,6 +54,7 @@ var Pad() => {
         return false;
     }
     var publish(send) => {
+        if (this.camera() && send(-2,1,"","")!=1) return false;
         if (this.count()==0) return true;
         const replace=(this.size(0)>0 ? 1 : 0)+(this.count()>this.size(0) ? 2 : 0);
         if (send(-1,replace,"","")!=1) return false;

@@ -9,7 +9,9 @@ export function pad(memory, attach) {
         return decode.decode(src.subarray(0,end));
     }
     return (kind,mask,icon,label) => {
-        if (kind===-1) {
+        if (kind===-2) {
+            document.querySelector('canvas').dataset.orbit = String(mask);
+        } else if (kind===-1) {
             if (mask&1) hints.replaceChildren();
             if (mask&2) for (const side of sides) side.replaceChildren();
         } else if (kind===0) {

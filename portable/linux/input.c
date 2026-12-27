@@ -32,9 +32,24 @@ static const int keys[SDL_SCANCODE_COUNT] = {[SDL_SCANCODE_LEFT] = LEFT_KEY,
                                              [SDL_SCANCODE_F7] = DEBUG_STEP,
                                              [SDL_SCANCODE_F8] = PHOTO_KEY,
                                              [SDL_SCANCODE_BACKSPACE] = BACK_KEY};
+static int key(int scancode) {
+    if (input.orbit) {
+        if (scancode == SDL_SCANCODE_W)
+            return AIM_UP;
+        if (scancode == SDL_SCANCODE_UP)
+            return AIM_UP | UP_KEY;
+        if (scancode == SDL_SCANCODE_DOWN)
+            return AIM_DOWN | DOWN_KEY;
+    }
+    return keys[scancode];
+}
 SDL_Window* port_window(void);
 void port_close_pad(void) {
-    SDL_CloseGamepad(pad);
+    if (pad)
+        SDL_CloseGamepad(pad);
+    if (input.device >= 3)
+        input.device = 0;
+    input.controller = 0;
     pad = NULL;
 }
 static int controller(void) {
@@ -54,9 +69,13 @@ static int controller(void) {
         mask |= LEFT_KEY;
     if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT))
         mask |= RIGHT_KEY;
-    if (y < -9400 || SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP))
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP))
+        mask |= UP_KEY | (input.orbit ? AIM_UP : 0);
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN))
+        mask |= DOWN_KEY | (input.orbit ? AIM_DOWN : 0);
+    if (y < -9400)
         mask |= UP_KEY;
-    if (y > 9400 || SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN))
+    if (y > 9400)
         mask |= DOWN_KEY;
     if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_SOUTH))
         mask |= JUMP;
@@ -75,6 +94,13 @@ static int controller(void) {
         mask |= ACCEPT;
     if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK))
         mask |= SETTINGS;
+    if (mask || abs(input.move) > 5242 || abs(input.aim) > 5570) {
+        SDL_GamepadType type = SDL_GetGamepadType(pad);
+        input.device = (type == SDL_GAMEPAD_TYPE_PS3 || type == SDL_GAMEPAD_TYPE_PS4 ||
+                        type == SDL_GAMEPAD_TYPE_PS5)
+                           ? 3
+                           : 4;
+    }
     return mask;
 }
 void port_poll(void) {
@@ -96,34 +122,49 @@ void port_poll(void) {
                 pad = SDL_OpenGamepad(e.gdevice.which);
             break;
         case SDL_EVENT_GAMEPAD_REMOVED:
-            if (pad && e.gdevice.which == SDL_GetGamepadID(pad))
+            if (pad && e.gdevice.which == SDL_GetGamepadID(pad)) {
                 port_close_pad();
+                int count = 0;
+                SDL_JoystickID* ids = SDL_GetGamepads(&count);
+                for (int i = 0; ids && i < count && !pad; ++i)
+                    pad = SDL_OpenGamepad(ids[i]);
+                SDL_free(ids);
+            }
             break;
         case SDL_EVENT_KEY_DOWN:
             if (e.key.repeat)
                 break;
+            input.device = 0;
             if (e.key.scancode == SDL_SCANCODE_F11) {
                 input.fullscreen = !input.fullscreen;
                 SDL_SetWindowFullscreen(w, input.fullscreen);
             }
             if ((unsigned)e.key.scancode < SDL_SCANCODE_COUNT)
-                input.edge |= keys[e.key.scancode];
+                input.edge |= key(e.key.scancode);
             break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            input.edge = 0;
+            input.x = input.y = -1;
             if (input.mouse & FIRE)
                 input.edge |= RELEASE;
             input.mouse = 0;
+            break;
+        case SDL_EVENT_MOUSE_WHEEL:
+            input.device = 2;
+            input.wheel += (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1 : 1) *
+                           ((e.wheel.y > 0) - (e.wheel.y < 0));
             break;
         case SDL_EVENT_MOUSE_MOTION:
             port_mouse(e.motion.x, e.motion.y, bounds);
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
+            input.device = e.button.which == SDL_TOUCH_MOUSEID ? 1 : 2;
             if (e.button.button == SDL_BUTTON_RIGHT)
                 port_button(GUARD, e.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
             if (e.button.button == SDL_BUTTON_LEFT) {
-                port_button(FIRE, e.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
                 port_mouse(e.button.x, e.button.y, bounds);
+                port_button(FIRE, e.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
                 input.edge |= e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? PRESS : RELEASE;
             }
             break;
@@ -132,11 +173,11 @@ void port_poll(void) {
     input.held = 0;
     int n = 0;
     const bool* pressed = SDL_GetKeyboardState(&n);
-    if (text_active())
+    if (text_active() || !SDL_GetKeyboardFocus())
         n = 0;
     for (int i = 0; i < low(SDL_SCANCODE_COUNT, n); ++i)
         if (pressed[i])
-            input.held |= keys[i];
+            input.held |= key(i);
     int k = controller();
     input.edge |= k & ~input.controller;
     input.controller = k;

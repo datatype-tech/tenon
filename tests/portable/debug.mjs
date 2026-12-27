@@ -1,3 +1,4 @@
+import {setTimeout as wait} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 
@@ -9,12 +10,14 @@ export async function debug({load, script, call, capture, result}) {
     const click = name => script('document.querySelector("#' + name + '").click()');
     const frames = () => script('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     const ticks = () => script('+document.querySelector("canvas").dataset.ticks');
-    await load(980,670,'?debug=1&lang=en&ticks=160&width=320&record=1&rays=96');
+    await load(980,670,'?debug=1&lang=en&ticks=160&width=320&record=1&rays=96&stride=16');
     await key('F6');
     const tick = await ticks();
     await frames();
     assert.equal(await ticks(), tick);
     await key('F7');
+    // A queued GPU submission can outlive several browser repaint callbacks.
+    for (let i=0;i<800 && (await ticks())===tick;i++) await wait(50);
     await frames();
     assert.equal(await ticks(), tick+1);
     assert.match(await script('document.querySelector("#backend").textContent'),/320×180.*MiB/);
@@ -63,18 +66,21 @@ export async function debug({load, script, call, capture, result}) {
     assert.ok(await script('document.querySelector("#inspector").hidden'));
     const d = await result();
     assert.equal(+d.ticks,160);
-    assert.equal(+d.frames,160);
+    assert.equal(+d.frames,11);
     for (const [w,h] of [[320,560],[844,390]]) {
         await load(w,h,'?width=256&ticks=4&lang=zh');
         await result();
         await click('options');
-        assert.ok(await script(`(() => {
+        const size = await script(`(() => {
             const panel=document.querySelector('#display').getBoundingClientRect();
             const viewport=document.documentElement;
-            return panel.left>=0 && panel.top>=0 && panel.right<=innerWidth &&
-                panel.bottom<=innerHeight && viewport.scrollWidth===innerWidth &&
-                viewport.scrollHeight===innerHeight;
-        })()`));
+            return {panel:panel.toJSON(),width:innerWidth,height:innerHeight,
+                scrollWidth:viewport.scrollWidth,scrollHeight:viewport.scrollHeight};
+        })()`);
+        const {panel}=size;
+        assert.ok(panel.left>=0 && panel.top>=0 && panel.right<=size.width &&
+            panel.bottom<=size.height && size.scrollWidth===size.width &&
+            size.scrollHeight===size.height, JSON.stringify(size));
     }
     // Interactive preferences persist per game. Fixed-tick captures above
     // must neither read nor modify these values.

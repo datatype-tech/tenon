@@ -19,7 +19,9 @@ int32_t tenon_platform_poll(void);
 int32_t tenon_platform_scancode(const char* name);
 int32_t tenon_platform_button(int32_t device, int32_t code);
 double tenon_platform_axis(int32_t device, int32_t code);
-/* Mouse position in the unscaled source image, negative outside the viewport. */
+/* Last input family: keyboard, touch, mouse, PlayStation or other pad. */
+int32_t tenon_platform_device(void);
+/* Unscaled image coordinates, negative outside. Axes 2 and 3 are the press origin. */
 double tenon_platform_pointer(int32_t axis);
 int32_t tenon_platform_base_byte(int32_t offset);
 int32_t tenon_platform_resize(int32_t width, int32_t height);

@@ -27,8 +27,11 @@ int main(void) {
     CHECK(SDL_PushEvent(&press) && SDL_PushEvent(&up) && tenon_platform_poll() == 1);
     CHECK(tenon_platform_button(0, key) == 6);
 
-    SDL_Event click = {
-        .button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN, .button = SDL_BUTTON_LEFT, .down = true}};
+    SDL_Event click = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN,
+                                  .button = SDL_BUTTON_LEFT,
+                                  .down = true,
+                                  .x = 5,
+                                  .y = 8}};
     SDL_Event wheel = {.wheel = {.type = SDL_EVENT_MOUSE_WHEEL, .y = 2}};
     SDL_Event move = {.motion = {.type = SDL_EVENT_MOUSE_MOTION, .x = 42, .xrel = 7, .yrel = -3}};
     CHECK(SDL_PushEvent(&press) && SDL_PushEvent(&click) && SDL_PushEvent(&wheel));
@@ -37,6 +40,8 @@ int main(void) {
     CHECK(tenon_platform_axis(1, 0) == 42 && tenon_platform_axis(1, 2) == 14);
     CHECK(tenon_platform_axis(1, 3) == -6 && tenon_platform_axis(1, 5) == 2);
     CHECK(tenon_platform_pointer(0) == 42 && tenon_platform_pointer(1) == 0);
+    CHECK(tenon_platform_pointer(2) == 5 && tenon_platform_pointer(3) == 8);
+    CHECK(tenon_platform_device() == 2);
     CHECK(tenon_platform_resize(160, 64));
     // X11 sends the configuration and synthesized mouse motion asynchronously.
     SDL_Rect size;
@@ -69,10 +74,12 @@ int main(void) {
     CHECK(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true));
     SDL_UpdateJoysticks();
     CHECK(tenon_platform_poll() == 1);
+    CHECK(tenon_platform_device() == 4);
     CHECK(tenon_platform_axis(2, SDL_GAMEPAD_AXIS_LEFTX) == -1);
     CHECK(tenon_platform_button(2, SDL_GAMEPAD_BUTTON_SOUTH) == 3);
     SDL_CloseJoystick(joystick);
     CHECK(SDL_DetachVirtualJoystick(id) && tenon_platform_poll() == 1);
+    CHECK(tenon_platform_device() == 0);
     CHECK(tenon_platform_axis(2, SDL_GAMEPAD_AXIS_LEFTX) == 0);
     CHECK(!(tenon_platform_button(2, SDL_GAMEPAD_BUTTON_SOUTH) & 1));
 

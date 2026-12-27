@@ -1,3 +1,4 @@
+import {gamepads} from './gamepad.js';
 const keys = {
     ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4 | 2097152, KeyW: 16,
     ArrowDown: 8, KeyI: 524288, KeyS: 1048576, Space: 16, KeyJ: 32, KeyK: 64, ShiftLeft: 64, KeyL: 128,
@@ -7,7 +8,13 @@ const keys = {
 
 export function controls(canvas, enableAudio) {
     let held = 0, edge = 0, x = -1, y = -1, pointer = null;
-    const devices = new Map();
+    const devices = new Map(), pads = gamepads();
+    const orbit = () => canvas.dataset.orbit === '1';
+    const sources = ['keyboard','touch','mouse','playstation','gamepad'];
+    let source = window.matchMedia('(pointer:coarse)').matches ? 1 : 0;
+    let originX = -1, originY = -1, wheel = 0, leave = false;
+    const point = e => { source = e.pointerType==='touch' ? 1 : 2; };
+    const camera = {KeyW:524288,ArrowUp:4|524288,ArrowDown:8|1048576};
     function put(id, mask) {
         if (mask) devices.set(id, mask);
         else devices.delete(id);
@@ -25,23 +32,35 @@ export function controls(canvas, enableAudio) {
         if (event.target.closest?.('button,a') && ['Space', 'Enter', 'Tab'].includes(event.code)) return;
         if (keys[event.code] && (event.code !== 'Tab' || document.activeElement === canvas)) {
             event.preventDefault();
-            put(event.code, keys[event.code]);
+            source = 0;
+            put(event.code, (orbit() && camera[event.code]) || keys[event.code]);
         }
     });
     canvas.addEventListener('focus', () => {
         document.querySelector('#tenon-input:not([hidden])')?.focus({preventScroll:true});
     });
     window.addEventListener('keyup', event => put(event.code, 0));
-    window.addEventListener('blur', () => {
+    function clear() {
         devices.clear();
         held = 0;
         edge = pointer === null ? 0 : 65536;
         x = y = -1;
         pointer = null;
+        wheel = 0;
+        pads(null);
         for (const btn of document.querySelectorAll('.pressed')) btn.classList.remove('pressed');
-    });
+    }
+    window.addEventListener('blur', clear);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
+    canvas.addEventListener('wheel', event => {
+        if (!orbit() || event.ctrlKey || !event.deltaY) return;
+        event.preventDefault();
+        source = 2;
+        wheel = Math.max(-4,Math.min(4,wheel-Math.sign(event.deltaY)));
+    },{passive:false});
 
     const locate = event => {
+        leave = false;
         const rect = canvas.getBoundingClientRect();
         x = Math.floor((event.clientX - rect.left) * canvas.width / rect.width);
         y = Math.floor((event.clientY - rect.top) * canvas.height / rect.height);
@@ -52,13 +71,18 @@ export function controls(canvas, enableAudio) {
     canvas.addEventListener('contextmenu', event => event.preventDefault());
     canvas.addEventListener('pointerdown', event => {
         if (pointer !== null || ![0,2].includes(event.button)) return;
+        point(event);
         pointer = event.pointerId;
         canvas.setPointerCapture(pointer);
         const writing = document.querySelector('#tenon-input:not([hidden])');
         if (writing) event.preventDefault();
         (writing || canvas).focus({preventScroll: true});
         locate(event);
-        if (!event.button) edge |= 32768;
+        if (!event.button) {
+            edge |= 32768;
+            originX = x;
+            originY = y;
+        }
         put('mouse', event.button ? 128 : 32);
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
@@ -71,10 +95,17 @@ export function controls(canvas, enableAudio) {
             put('mouse', 0);
         });
     }
-    canvas.addEventListener('pointerleave', () => { if (pointer === null) x = y = -1; });
+    canvas.addEventListener('pointerleave', () => {
+        if (pointer !== null) return;
+        // Touch sends pointerleave immediately after pointerup. Keep the
+        // release coordinates for one poll so taps reach the game and menu.
+        if (edge & 65536) leave = true;
+        else x = y = -1;
+    });
     function attach(button) {
         button.addEventListener('pointerdown', event => {
             event.preventDefault();
+            point(event);
             button.setPointerCapture(event.pointerId);
             button.classList.add('pressed');
             put(event.pointerId, +button.dataset.key);
@@ -92,32 +123,44 @@ export function controls(canvas, enableAudio) {
     }
     for (const button of document.querySelectorAll('button[data-key]')) attach(button);
     const full = document.querySelector('#fullscreen');
-    full.hidden = !document.fullscreenEnabled;
+    // Some embedded and mobile browsers deny fullscreen even during a
+    // user gesture. Keep the player usable at the full viewport size.
+    const root = document.documentElement;
+    const theater = () => root.classList.contains('tenon-full');
+    function fit(enabled) {
+        root.classList.toggle('tenon-full',enabled);
+        document.dispatchEvent(new Event('tenonviewchange'));
+    }
     full.onclick = async () => {
-        try {
-            if (document.fullscreenElement) await document.exitFullscreen();
-            else await document.documentElement.requestFullscreen();
-        } catch { full.hidden = true; }
+        if (theater()) fit(false);
+        else if (document.fullscreenElement) await document.exitFullscreen().catch(()=>{});
+        else if (!document.fullscreenEnabled) fit(true);
+        else try { await root.requestFullscreen(); } catch { fit(true); }
         canvas.focus({preventScroll: true});
     };
-    const sample = (memory, ptr) => {
-        const pad = navigator.getGamepads?.()?.[0];
-        let mask = 0, move = 0, aim = 0;
-        if (pad && document.hasFocus()) {
-            [16, 4096|128, 32, 512, 0, 64, 0, 0, 16384, 256, 0, 0, 4, 8, 1, 2]
-                .forEach((value, i) => { if (pad.buttons[i]?.pressed) mask |= value; });
-            if (pad.buttons[6]?.value > .2) mask |= 128;
-            if (pad.buttons[7]?.value > .2) mask |= 32;
-            move = Math.round((pad.axes[0] || 0) * 32767);
-            aim = Math.round(-(pad.axes[3] || 0) * 32767);
-            if (move < -15000) mask |= 4194304;
-            if (move > 15000) mask |= 8388608;
-            if (pad.axes[1] < -.3) mask |= 4;
-            if (pad.axes[1] > .3) mask |= 8;
+    window.addEventListener('keydown', e => {
+        if (theater() && e.code==='Escape' && !document.getElementById('studio').open &&
+            document.getElementById('display').hidden && document.getElementById('library').hidden) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            fit(false);
         }
-        put('gamepad', mask);
-        new Int32Array(memory.buffer, ptr, 6).set([held, edge, x, y, move, aim]);
-        edge = 0;
+    },true);
+    const sample = (memory, ptr) => {
+        let list;
+        if (document.hasFocus() && !document.hidden && !document.querySelector('#tenon-input:not([hidden])')) {
+            try { list = navigator.getGamepads?.(); } catch { /* Embedded with Gamepad disabled. */ }
+        }
+        const pad = pads(list, orbit());
+        if (pad.active) source = pad.device;
+        else if (source>=3 && !Array.from(list || []).some(p => p && p.connected !== false)) source = 0;
+        put('gamepad',pad.mask);
+        canvas.dataset.input = sources[source];
+        new Int32Array(memory.buffer, ptr, 10).set([
+            held, edge, x, y, pad.move, pad.aim, source, wheel, originX, originY
+        ]);
+        if (leave) x = y = -1;
+        wheel = edge = 0;
     };
     return {sample,attach};
 }

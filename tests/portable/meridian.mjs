@@ -95,6 +95,6 @@ async function photograph({script,call,load,output}) {
     assert.ok(!await script(el('studio')+'.open'));
     assert.equal(await tick(),before);
     await key('F7');
-    for (let i=0; i<40 && await tick()===before; ++i) await wait(50);
+    for (let i=0; i<800 && await tick()===before; ++i) await wait(50);
     assert.equal(await tick(),before+1);
 }

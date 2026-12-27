@@ -3,7 +3,8 @@
 #include "player.h"
 typedef struct {
     int held, edge, x, y, controller, mouse, move, aim;
-    bool running, fullscreen;
+    int device, wheel, origin_x, origin_y;
+    bool running, fullscreen, orbit;
 } Input;
 typedef struct {
     int x, y, w, h;

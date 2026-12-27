@@ -117,18 +117,19 @@ SDL_Window* text_viewport(SDL_Rect* rect) {
 
 double tenon_platform_pointer(int32_t axis) {
     int w, h;
-    if (!window || !source || (unsigned)axis > 1 || !SDL_GetWindowSize(window, &w, &h) ||
-        w < 1 || h < 1)
+    if (!window || !source || (unsigned)axis > 3 || !SDL_GetWindowSize(window, &w, &h) || w < 1 ||
+        h < 1)
         return -1;
     SDL_Surface* dst = SDL_GetWindowSurface(window);
     if (!dst)
         return -1;
     SDL_Rect r = viewport(dst);
-    double x = tenon_platform_axis(1, 0) * dst->w / w - r.x;
-    double y = tenon_platform_axis(1, 1) * dst->h / h - r.y;
+    const int start = axis >= 2 ? 6 : 0;
+    double x = tenon_platform_axis(1, start) * dst->w / w - r.x;
+    double y = tenon_platform_axis(1, start + 1) * dst->h / h - r.y;
     if (!(x >= 0 && x < r.w && y >= 0 && y < r.h))
         return -1;
-    return axis ? y * source->h / r.h : x * source->w / r.w;
+    return (axis & 1) ? y * source->h / r.h : x * source->w / r.w;
 }
 
 bool window_refresh(bool verify) {

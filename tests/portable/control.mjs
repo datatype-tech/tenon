@@ -4,7 +4,7 @@ import {setTimeout as wait} from 'node:timers/promises';
 // Exercise the play button, the keyboard and a standard-layout Gamepad
 // through the browser host, then inspect commands recorded by Bid.
 export async function exercise({load, call, script, result, game}) {
-    await load(900,600,'?width=256&ticks=125&record=1&wind=7.625');
+    await load(900,600,'?width=256&rays=128&ticks=125&record=1&wind=7.625');
     await script(`(() => {
         const base = AudioBufferSourceNode.prototype.start;
         window.scheduled = 0;

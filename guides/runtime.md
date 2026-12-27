@@ -47,7 +47,7 @@ sudo apt-get install libvulkan1
   --width 960 --height 540 --spp 16 -o shots/courtyard-photo.png
 ```
 
-第一条启动《子午庭》。A / D 环绕，I / S 升降，金珠与光环重合后按空格。F3 查看统计，F6 冻结，F7 单步。第二条无需桌面，直接对静态关卡做路径追踪。用 `--inspect shots/frame.html` 可同时生成离线帧报告。示例和素材来源见 `share/tenon/guides/meridian.md`。
+第一条启动《子午庭》。A / D 环绕，W / S 升降，金珠与光环重合后按空格。F3 查看统计，F6 冻结，F7 单步。第二条无需桌面，直接对静态关卡做路径追踪。用 `--inspect shots/frame.html` 可同时生成离线帧报告。示例和素材来源见 `share/tenon/guides/meridian.md`。
 
 ## 航海与设置
 

@@ -4,6 +4,10 @@
 
 void port_button(int code, bool pressed) {
     if (pressed) {
+        if (code == FIRE) {
+            input.origin_x = input.x;
+            input.origin_y = input.y;
+        }
         input.edge |= code & ~input.mouse;
         input.mouse |= code;
     } else

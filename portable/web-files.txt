@@ -2,6 +2,7 @@ index.html
 player.css
 player.js
 controls.js
+gamepad.js
 host.js
 gpu.js
 video.js

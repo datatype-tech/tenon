@@ -60,7 +60,7 @@ var Loop() => {
         const interactive=options.window && !options.bounded && !cfg.demo && cfg.replay=="";
         const window=options.window;
         if (!tape.start(game,cfg,cfg.record!="",(i,total)=>window ? platform.poll() : 1)) return false;
-        if (options.window) controls.bind();
+        if (options.window) controls.configure(cfg.pad.camera());
         const start=time.monotonic();
         var last=start;
         var schedule=start;
@@ -73,6 +73,7 @@ var Loop() => {
             }
             if (options.window) {
                 const state=controls.poll(cfg.menu,capture.width,capture.height);
+                if (!cfg.demo && cfg.replay=="") cfg.pad.update(platform.device());
                 if (state<0) return false;
                 if (state==0) break;
                 const now=time.monotonic();

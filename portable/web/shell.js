@@ -6,6 +6,32 @@ export function shell(canvas, query, english, inspector) {
         form.hidden = true;
         options.setAttribute('aria-expanded', 'false');
     };
+    const tools=el('tools'), header=tools.closest('header');
+    // Menus open below a vertically centered title bar. Reserve exactly the
+    // remaining viewport height instead of assuming a fixed header offset.
+    const fit = () => {
+        const bottom = header.getBoundingClientRect().bottom;
+        header.style.setProperty('--panel-room', Math.max(0, innerHeight-bottom-4)+'px');
+    };
+    window.addEventListener('resize',fit);
+    new ResizeObserver(fit).observe(header);
+    function expand(show) {
+        tools.setAttribute('aria-expanded',String(show));
+        if (!show) {
+            close();
+            if (!el('library').hidden) el('tapes').click();
+        }
+    }
+    tools.onclick = () => expand(tools.getAttribute('aria-expanded')!=='true');
+    const full = () => !!document.fullscreenElement || document.documentElement.classList.contains('tenon-full');
+    for (const name of ['fullscreenchange','tenonviewchange']) document.addEventListener(name,()=>{
+        expand(false);
+        el('fullscreen').setAttribute('aria-pressed',String(full()));
+        fit();
+    });
+    document.addEventListener('pointerdown',e=>{
+        if (full() && !header.contains(e.target)) expand(false);
+    });
     if (english) {
         document.documentElement.lang = 'en';
         canvas.setAttribute('aria-label','Game');
@@ -17,7 +43,7 @@ export function shell(canvas, query, english, inspector) {
         document.querySelectorAll('.hints span').forEach((el, i) => {
             el.textContent = ['Move', 'Actions', 'Confirm', 'Settings'][i];
         });
-        const titles = {tapes:'Replays', pause:'Pause or resume (P)', audio:'Mute',
+        const titles = {tools:'Game menu', tapes:'Replays', pause:'Pause or resume (P)', audio:'Mute',
             options:'Display options', fullscreen:'Fullscreen'};
         for (const [id,title] of Object.entries(titles)) {
             el(id).title = title;
@@ -29,6 +55,7 @@ export function shell(canvas, query, english, inspector) {
         if (!form.hidden) return close();
         if (!el('library').hidden) el('tapes').click();
         options.setAttribute('aria-expanded','true');
+        fit();
         form.hidden = false;
         const {width,height} = canvas;
         const resolution = form.elements.width;

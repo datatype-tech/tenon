@@ -1,4 +1,5 @@
 import {browser} from './chrome.mjs';
+import {gestures} from './orbit.mjs';
 import {meridian} from './meridian.mjs';
 import {debug} from './debug.mjs';
 import {lens} from './lens.mjs';
@@ -48,7 +49,8 @@ assert.equal((await fetch(url+'bid.mod')).status,404);
 await browser(gpu, async ({call,script,errors}) => {
     async function load(width, height, query, fx = effects) {
         await call('Emulation.setDeviceMetricsOverride', {width,height,deviceScaleFactor:1,mobile:width<600});
-        await call('Page.navigate', {url:url + query + "&renderer=" + renderer + (fx===null ? "" : "&fx=" + fx)});
+        const mode=query.includes('renderer=') ? '' : '&renderer='+renderer;
+        await call('Page.navigate', {url:url + query + mode + (fx===null ? "" : "&fx=" + fx)});
         for (let i=0;i<1200;++i) {
             await wait(50);
             const d = await script('document.querySelector("canvas")?.dataset.frames');
@@ -87,6 +89,7 @@ await browser(gpu, async ({call,script,errors}) => {
         await lens({load,call,result,script,gpu,game});
     } else if (game==='meridian') {
         await meridian({script,call,load,result,capture,expected,ticks,gpu,output});
+        await gestures({call,script,load,result,capture});
     } else if (game==='showcase') {
         await book({script,call,load,result,capture,expected,ticks,gpu});
     } else if (['terrain','particles','surface','layers'].includes(game)) {
@@ -137,7 +140,7 @@ await browser(gpu, async ({call,script,errors}) => {
             const replay = await result();
             assert.equal(replay.result, expected);
             console.log('Replay', replay);
-            await load(390,844,'?width=640&ticks=80');
+            await load(390,844,'?width=640&ticks=80&rays=144');
             assert.equal(await script('document.documentElement.scrollWidth'),390);
             assert.ok(await script('document.querySelector(".touch").offsetHeight>0'));
             await capture('phone');

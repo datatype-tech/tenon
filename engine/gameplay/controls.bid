@@ -22,7 +22,11 @@ var Controls() => {
     private var tapped_fire=false;
     private var tapped_guard=false;
 
-    var bind() => {
+    private var camera=false;
+    private var orbit=import("engine.gameplay.orbit").Orbit();
+    var bind() => this.configure(false);
+    var configure(enabled) => {
+        camera=enabled;
         move=actions.action("move");
         aim=actions.action("aim");
         jump=actions.action("jump");
@@ -48,7 +52,14 @@ var Controls() => {
         actions.button(next,2,12,1.0);
         for (key in ["A","Left"]) actions.key(move,key,-1.0);
         for (key in ["D","Right"]) actions.key(move,key,1.0);
-        for (key in ["Space","W","Up"]) actions.key(jump,key,1.0);
+        actions.key(jump,"Space",1.0);
+        actions.key(camera ? aim : jump,"W",1.0);
+        actions.key(camera ? aim : jump,"Up",1.0);
+        if (camera) {
+            actions.key(aim,"Down",-1.0);
+            actions.button(aim,2,11,1.0);
+            actions.button(aim,2,12,-1.0);
+        }
         actions.key(aim,"I",1.0);
         actions.key(aim,"S",-1.0);
         actions.key(fire,"J",1.0);
@@ -87,6 +98,7 @@ var Controls() => {
 
     var consume() => {
         var cmd=current;
+        if (camera) cmd=orbit.apply(cmd);
         cmd.fire=cmd.fire || tapped_fire;
         cmd.guard=cmd.guard || tapped_guard;
         tapped_fire=false;
@@ -99,6 +111,11 @@ var Controls() => {
         const state=platform.poll();
         if (state<=0) return state;
         actions.update();
+        if (camera && menu.count()==0) {
+            const left=platform.button(1,1);
+            orbit.sample(platform.pointer(0),platform.pointer(1),platform.pointer(2),platform.pointer(3),
+                width,height,left/2%2!=0,left/4%2!=0,platform.axis(1,5));
+        } else orbit.clear();
         const submenu=menu.events.modal();
         if (actions.pressed(quit) && !submenu) return 0;
         if (submenu && (actions.pressed(quit) || actions.pressed(back) || actions.pressed(pause))) {

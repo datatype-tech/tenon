@@ -36,6 +36,16 @@ if (!pad.hint("A D",zh ? "移动" : "Move") ||
 
 支持的操作为 `left right previous next jump fire dash guard start pause reset mute back settings aim-up aim-down`。游戏启动时读取一次。可查看[展示工程](../samples/showcase/showcase.bid)怎样让变焦按钮与天气按钮共用一行。
 
+### 镜头和设备提示
+
+在 `begin` 中调用 `options.game.pad.orbit()` 即可使用[子午庭](meridian.md)的镜头控制方式。拖动和滚轮转换为 `cmd.move`、`cmd.aim`，轻点转换为 `cmd.jump`。W 和上方向键调整高度。未启用此模式的项目保留原有跳跃和射击绑定。菜单打开时会清理镜头手势。回放保存量化后的按键和轴值，与触屏尺寸无关。
+
+将 `options.game.pad` 保存在游戏对象里，在 HUD 中通过 `pad.device()` 读取最近的输入类型。返回值为 `keyboard`、`mouse`、`touch`、`playstation` 或 `gamepad`。浏览器中也可查看游戏画布的 `data-input`。手柄接入后先按一次按键，保持游戏窗口处于前台。
+
+- 浏览器读取 Gamepad API 暴露的所有槽位，使用有输入的控制器。主机需允许访问手柄。使用 HTTPS 或本机预览。
+- Linux 使用 SDL3 Gamepad。Windows 独立播放器支持四个 XInput 槽位和 Sony DualShock 4、DualSense、DualSense Edge 的原始输入。若系统将手柄映射为 Xbox，提示也可能切换成通用手柄样式。
+- 标准布局将 × 映射为跳跃或确认，○ 为防御或返回，□ 为射击，△ 为暂停。R1 冲刺，L2 防御，R2 射击，Options 确认。功能取决于游戏对命令的使用。
+
 ## 图集与逐帧动画
 
 将一张从左向右排列的四帧图集放到项目 `assets/signal.png`，每帧 32 × 32 像素。示例模块在初始化时读入，游戏每次绘制时传入当前模拟步，退出时调用 `close`。

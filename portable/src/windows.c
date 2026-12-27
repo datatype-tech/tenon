@@ -17,6 +17,9 @@ HWND port_ime_window(Box2* area) {
 }
 bool port_text(HWND w, UINT msg, WPARAM k, LPARAM l);
 int port_pad(HWND window);
+void port_hid_register(HWND window);
+void port_hid_clear(HANDLE handle);
+void port_hid_event(HRAWINPUT ref);
 void port_reset_keys(void);
 void port_press(int key, bool down);
 static void resize_window(bool full) {
@@ -55,7 +58,16 @@ static LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM k, LPARAM l) {
         EndPaint(w, &ps);
         return 0;
     }
+    case WM_INPUT:
+        if (GET_RAWINPUT_CODE_WPARAM(k) == RIM_INPUT && GetForegroundWindow() == w)
+            port_hid_event((HRAWINPUT)l);
+        break;
+    case WM_INPUT_DEVICE_CHANGE:
+        if (k == GIDC_REMOVAL)
+            port_hid_clear((HANDLE)l);
+        return 0;
     case WM_KILLFOCUS:
+        port_hid_clear(NULL);
         port_reset_keys();
         return 0;
     case WM_KEYDOWN:
@@ -64,9 +76,15 @@ static LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM k, LPARAM l) {
             resize_window(!input.fullscreen);
         port_press((int)k, msg == WM_KEYDOWN);
         return 0;
+    case WM_MOUSEWHEEL:
+        input.device = 2;
+        input.wheel += (GET_WHEEL_DELTA_WPARAM(k) > 0) - (GET_WHEEL_DELTA_WPARAM(k) < 0);
+        return 0;
     case WM_CAPTURECHANGED:
-        if (input.mouse & FIRE)
+        if (input.mouse & FIRE) {
             input.edge |= RELEASE;
+            input.x = input.y = -1;
+        }
         input.mouse = 0;
         return 0;
     case WM_RBUTTONDOWN:
@@ -82,6 +100,7 @@ static LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM k, LPARAM l) {
     case WM_LBUTTONUP:
         port_mouse(GET_X_LPARAM(l), GET_Y_LPARAM(l), bounds);
         if (msg == WM_LBUTTONDOWN) {
+            input.device = ((GetMessageExtraInfo() & 0xFFFFFF80) == 0xFF515780) ? 1 : 2;
             port_button(FIRE, true);
             SetCapture(w);
             input.edge |= PRESS;
@@ -137,6 +156,7 @@ bool port_open_window(const char* title) {
                       box.right - box.left, box.bottom - box.top, NULL, NULL, instance, NULL);
     if (!window)
         return false;
+    port_hid_register(window);
     ShowWindow(window, SW_SHOWNORMAL);
     if (input.fullscreen)
         resize_window(true);

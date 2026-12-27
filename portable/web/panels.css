@@ -16,7 +16,7 @@
 }
 .panel {
   z-index: 5; right: 0; top: calc(100% - 7px); width: min(250px, 92vw);
-  padding: 7px; max-height: calc(100svh - 98px - var(--top) - var(--bottom)); overflow: auto;
+  padding: 7px; max-height: calc(var(--panel-room, 76svh) - var(--bottom)); overflow: auto;
 }
 .panel button { font-weight: 450; width: 100%; justify-items: start; padding: 0 12px; text-align: left }
 #library #fresh { border-top: 1px solid var(--line); color: var(--accent) }
@@ -70,4 +70,27 @@ output {
   #inspector { left: 6px; top: 6px; padding: 7px; font-size: 11px; max-height: calc(100% - 12px); overflow-y: auto }
   #inspector svg { margin: 2px 0; height: 18px }
   .actions { margin-top: 4px }
+}
+.panel { scrollbar-width: thin; scrollbar-color: #505159 transparent; overscroll-behavior: contain }
+#tools { display: none }
+@media (pointer: coarse), (max-height: 480px) and (orientation: landscape) {
+  :is(:fullscreen, .tenon-full) header {
+    position: fixed; top: max(6px, var(--top)); right: max(6px, env(safe-area-inset-right));
+    bottom: auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; pointer-events: none;
+  }
+  :is(:fullscreen, .tenon-full) .brand, :is(:fullscreen, .tenon-full) header h1, :is(:fullscreen, .tenon-full) #tools[aria-expanded=false] + nav { display: none }
+  :is(:fullscreen, .tenon-full) #tools, :is(:fullscreen, .tenon-full) nav { pointer-events: auto; background: #15161bc9; border: 1px solid var(--line) }
+  :is(:fullscreen, .tenon-full) #tools { display: grid; width: 38px; height: 38px; opacity: .84 }
+  :is(:fullscreen, .tenon-full) #tools[aria-expanded=false] { transform: translateY(14dvh); opacity: .65 }
+  :is(:fullscreen, .tenon-full) nav {
+    flex-direction: column; margin: 0; gap: 0; border-radius: 10px; overflow-y: auto; scrollbar-width: none;
+    max-height: calc(100dvh - var(--top) - var(--bottom) - 120px);
+  }
+  :is(:fullscreen, .tenon-full) nav button { width: 36px; height: 36px; flex: none }
+  :is(:fullscreen, .tenon-full) #fullscreen { margin: 0 }
+  :is(:fullscreen, .tenon-full) .panel {
+    top: 0; right: calc(100% + 5px); pointer-events: auto;
+    max-width: calc(100vw - 60px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-height: calc(100dvh - var(--top) - var(--bottom) - 16px);
+  }
 }

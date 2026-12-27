@@ -6,7 +6,19 @@
 enum { HELD = 1, PRESSED = 2, RELEASED = 4, MOUSE_CODES = 9 };
 static SDL_Gamepad* pad;
 static uint8_t keys[SDL_SCANCODE_COUNT], mouse[MOUSE_CODES], buttons[SDL_GAMEPAD_BUTTON_COUNT];
-static float axes[6];
+static float axes[8];
+static int32_t device;
+
+static int pad_device(void) {
+    SDL_GamepadType type = SDL_GetGamepadType(pad);
+    return type == SDL_GAMEPAD_TYPE_PS3 || type == SDL_GAMEPAD_TYPE_PS4 ||
+                   type == SDL_GAMEPAD_TYPE_PS5
+               ? 3
+               : 4;
+}
+int32_t tenon_platform_device(void) {
+    return device;
+}
 
 void input_connect(void) {
     if (pad)
@@ -28,6 +40,7 @@ void input_reset(void) {
     memset(mouse, 0, sizeof(mouse));
     memset(buttons, 0, sizeof(buttons));
     memset(axes, 0, sizeof(axes));
+    device = 0;
 }
 
 static void transition(uint8_t* state, bool down) {
@@ -73,15 +86,25 @@ int32_t tenon_platform_poll(void) {
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             release(keys, sizeof(keys));
             release(mouse, sizeof(mouse));
+            release(buttons, sizeof(buttons));
             axes[0] = axes[1] = -1;
             break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
+            if (event.key.down)
+                device = 0;
             if (!event.key.repeat && (unsigned)event.key.scancode < SDL_SCANCODE_COUNT)
                 transition(keys + event.key.scancode, event.key.down);
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
+            if (event.button.down) {
+                device = event.button.which == SDL_TOUCH_MOUSEID ? 1 : 2;
+                if (event.button.button == SDL_BUTTON_LEFT) {
+                    axes[6] = event.button.x;
+                    axes[7] = event.button.y;
+                }
+            }
             axes[0] = event.button.x;
             axes[1] = event.button.y;
             if (event.button.button < MOUSE_CODES)
@@ -94,6 +117,7 @@ int32_t tenon_platform_poll(void) {
             axes[3] += event.motion.yrel;
             break;
         case SDL_EVENT_MOUSE_WHEEL: {
+            device = 2;
             float sign = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1 : 1;
             axes[4] += sign * event.wheel.x;
             axes[5] += sign * event.wheel.y;
@@ -106,6 +130,8 @@ int32_t tenon_platform_poll(void) {
             if (pad && event.gdevice.which == SDL_GetGamepadID(pad)) {
                 SDL_CloseGamepad(pad);
                 pad = NULL;
+                if (device >= 3)
+                    device = 0;
                 release(buttons, sizeof(buttons));
                 input_connect();
             }
@@ -113,8 +139,16 @@ int32_t tenon_platform_poll(void) {
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         case SDL_EVENT_GAMEPAD_BUTTON_UP:
             if (pad && event.gbutton.which == SDL_GetGamepadID(pad) &&
-                event.gbutton.button < SDL_GAMEPAD_BUTTON_COUNT)
+                event.gbutton.button < SDL_GAMEPAD_BUTTON_COUNT) {
+                if (event.gbutton.down)
+                    device = pad_device();
                 transition(buttons + event.gbutton.button, event.gbutton.down);
+            }
+            break;
+        case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+            if (pad && event.gaxis.which == SDL_GetGamepadID(pad) &&
+                (event.gaxis.value > 6553 || event.gaxis.value < -6553))
+                device = pad_device();
             break;
         }
     }
@@ -136,7 +170,7 @@ int32_t tenon_platform_button(int32_t device, int32_t code) {
 }
 
 double tenon_platform_axis(int32_t device, int32_t code) {
-    if (device == 1 && (unsigned)code < 6)
+    if (device == 1 && (unsigned)code < 8)
         return axes[code];
     if (device == 2 && pad && (unsigned)code < SDL_GAMEPAD_AXIS_COUNT) {
         int v = SDL_GetGamepadAxis(pad, (SDL_GamepadAxis)code);

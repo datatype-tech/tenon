@@ -45,5 +45,19 @@ var main() => {
     test.assert(cmd.decode(p.consume()) && !cmd.fire && cmd.guard,"held guard survives catch-up ticks");
     p.combat(true);
     test.assert(cmd.decode(p.consume()) && !cmd.fire && !cmd.guard,"menu blocks combat input");
+    var view=import("engine.gameplay.orbit").Orbit();
+    const idle=import("engine.gameplay.command").Command();
+    view.sample(90,34,60,45,160,90,true,false,0.0);
+    const drag=view.apply(idle);
+    test.assert(drag.move>0.8 && drag.aim>0.1 && !drag.jump,"diagonal stick");
+    view.sample(60,45,60,45,160,90,false,true,0.0);
+    test.assert(!view.apply(idle).jump,"drag returning to the press is not a tap");
+    view.sample(61,45,60,45,160,90,true,true,0.0);
+    test.assert(view.apply(idle).jump && !view.apply(idle).jump,"latched short click");
+    view.sample(-1,-1,60,45,160,90,true,true,0.0);
+    test.assert(!view.apply(idle).jump,"blur cancels instead of confirming");
+    view.sample(0,0,0,0,160,90,false,false,-1.0);
+    for (i in 0..4) test.assert(view.apply(idle).aim== -1.0,"wheel in ticks");
+    test.assert(view.apply(idle).aim==0.0,"wheel returns to zero");
     return test.report();
 }

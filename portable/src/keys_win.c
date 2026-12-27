@@ -13,9 +13,9 @@ static int code(WPARAM k) {
     case VK_RIGHT:
         return RIGHT_KEY;
     case VK_UP:
-        return UP_KEY | UP_JUMP;
+        return UP_KEY | (input.orbit ? AIM_UP : UP_JUMP);
     case VK_DOWN:
-        return DOWN_KEY;
+        return DOWN_KEY | (input.orbit ? AIM_DOWN : 0);
     case 'I':
         return AIM_UP;
     case 'S':
@@ -23,6 +23,7 @@ static int code(WPARAM k) {
     case VK_BACK:
         return BACK_KEY;
     case 'W':
+        return input.orbit ? AIM_UP : JUMP;
     case VK_SPACE:
         return JUMP;
     case 'J':
@@ -66,11 +67,15 @@ static int code(WPARAM k) {
 static int held[256];
 void port_reset_keys(void) {
     memset(held, 0, sizeof(held));
+    input.edge = (input.mouse & FIRE) ? RELEASE : 0;
+    input.x = input.y = -1;
     input.held = input.controller = input.mouse = input.move = input.aim = 0;
 }
 void port_press(int key, bool down) {
     if ((unsigned)key >= 256)
         return;
+    if (down)
+        input.device = 0;
     held[key] = down ? code(key) : 0;
     int mask = 0;
     for (int i = 0; i < 256; ++i)
@@ -79,16 +84,13 @@ void port_press(int key, bool down) {
     input.held = mask;
 }
 
-int port_pad(HWND window) {
-    input.move = input.aim = 0;
-    XINPUT_STATE state;
-    if (GetForegroundWindow() != window || XInputGetState(0, &state) != ERROR_SUCCESS)
-        return 0;
-    XINPUT_GAMEPAD p = state.Gamepad;
+static int xbox(XINPUT_GAMEPAD p) {
     WORD k = p.wButtons;
     int bits = 0;
-    input.move = p.sThumbLX;
-    input.aim = p.sThumbRY;
+    if (abs(p.sThumbLX) > abs(input.move))
+        input.move = p.sThumbLX;
+    if (abs(p.sThumbRY) > abs(input.aim))
+        input.aim = p.sThumbRY;
     if (k & XINPUT_GAMEPAD_DPAD_LEFT)
         bits |= LEFT_KEY;
     if (k & XINPUT_GAMEPAD_DPAD_RIGHT)
@@ -97,9 +99,13 @@ int port_pad(HWND window) {
         bits |= SLIDE_LEFT;
     if (p.sThumbLX > 15000)
         bits |= SLIDE_RIGHT;
-    if (p.sThumbLY > 9400 || (k & XINPUT_GAMEPAD_DPAD_UP))
+    if (k & XINPUT_GAMEPAD_DPAD_UP)
+        bits |= UP_KEY | (input.orbit ? AIM_UP : 0);
+    if (k & XINPUT_GAMEPAD_DPAD_DOWN)
+        bits |= DOWN_KEY | (input.orbit ? AIM_DOWN : 0);
+    if (p.sThumbLY > 9400)
         bits |= UP_KEY;
-    if (p.sThumbLY < -9400 || (k & XINPUT_GAMEPAD_DPAD_DOWN))
+    if (p.sThumbLY < -9400)
         bits |= DOWN_KEY;
     if (k & XINPUT_GAMEPAD_A)
         bits |= JUMP;
@@ -118,4 +124,31 @@ int port_pad(HWND window) {
     if (k & XINPUT_GAMEPAD_BACK)
         bits |= SETTINGS;
     return bits;
+}
+
+int port_hid_pad(void);
+int port_pad(HWND window) {
+    input.move = input.aim = 0;
+    if (GetForegroundWindow() != window)
+        return 0;
+    static ULONGLONG next[XUSER_MAX_COUNT];
+    ULONGLONG now = GetTickCount64();
+    int bits = 0;
+    bool connected = false;
+    for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i) {
+        if (next[i] > now)
+            continue;
+        XINPUT_STATE state;
+        if (XInputGetState(i, &state) != ERROR_SUCCESS) {
+            next[i] = now + 1000;
+            continue;
+        }
+        connected = true;
+        bits |= xbox(state.Gamepad);
+    }
+    if (bits || abs(input.move) > 5242 || abs(input.aim) > 5570)
+        input.device = 4;
+    else if (!connected && input.device == 4)
+        input.device = 0;
+    return bits | port_hid_pad();
 }

@@ -47,8 +47,8 @@ int32_t tenon_port_open(const char* title) {
 }
 // Desktop windows have no host page or on-screen touch controls.
 int32_t tenon_port_pad(int32_t kind, int32_t mask, const char* mark, const char* label) {
-    (void)kind;
-    (void)mask;
+    if (kind == -2)
+        input.orbit = mask != 0;
     (void)mark;
     (void)label;
     return 1;
@@ -63,8 +63,12 @@ int32_t tenon_port_input(int32_t index) {
                    input.x,
                    input.y,
                    input.move,
-                   input.aim};
-    return (unsigned)index < 6 ? state[index] : 0;
+                   input.aim,
+                   input.device,
+                   input.wheel,
+                   input.origin_x,
+                   input.origin_y};
+    return (unsigned)index < sizeof(state) / sizeof(*state) ? state[index] : 0;
 }
 int32_t tenon_port_progress(int32_t completed, int32_t total) {
     (void)completed;
@@ -139,6 +143,7 @@ int32_t tenon_port_pump(void) {
     if (limit && ticks >= limit)
         return 0;
     int steps = stride;
+    input.wheel = 0;
     if (!headless && stride && limit) {
         // Explicit stride makes an offline capture reproducible, even
         // when shader compilation takes longer than a simulation tick.

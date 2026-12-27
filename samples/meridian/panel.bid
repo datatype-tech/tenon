@@ -11,11 +11,14 @@ var Panel() => {
     private var zh=true;
     private var visible=true;
     private var face=0;
+    private var controls=import("engine.ui.pad").Pad();
     var open(cfg) => {
         zh=cfg.game.chinese;
         visible=cfg.game.hud;
         const pad=cfg.game.pad;
-        if (!pad.hint("A D",zh ? "环绕" : "Orbit") || !pad.hint("I S",zh ? "升降" : "Height") ||
+        controls=pad;
+        pad.orbit();
+        if (!pad.hint("A D",zh ? "环绕" : "Orbit") || !pad.hint("W S",zh ? "升降" : "Height") ||
             !pad.hint("Space",zh ? "确认" : "Lock") || !pad.hint("P",zh ? "暂停" : "Pause") ||
             !pad.hint("R",zh ? "重置" : "Restart") ||
             !pad.button("left","left","‹",zh ? "向左" : "Orbit left") ||
@@ -55,23 +58,35 @@ var Panel() => {
         const done=state.solved();
         const help=state.guide();
         const ready=help==0 && !done && !pause;
-        const keys=["SPACE","D","A","I","S"];
+        const keys=["SPACE","D","A","W","S"];
         var label=zh ? chinese[help] : english[help];
         var key=keys[help];
         if (pause) { key="P"; label=zh ? "暂停中，按键继续" : "Paused   /   Resume"; }
         else if (done) { key="R"; label=zh ? "三道刻印已点亮，重新开始" : "All seals lit   /   Restart"; }
         else if (!ready && state.age<480 && state.missed==0) {
             const lift=help>=3;
-            key=lift ? "I  S" : "A  D";
+            key=lift ? "W  S" : "A  D";
             if (lift) label=zh ? "调整高度，让金珠落在环心" : "Match the height of the lit ring";
             else label=zh ? "环绕视角，将金珠对准光环" : "Align the amber bead with the lit ring";
+        }
+        const source=controls.device();
+        if (source=="touch" || source=="mouse") {
+            if (pause) key=source=="touch" ? "II" : "P";
+            else if (ready || done) key=zh ? "轻点" : "Tap";
+            else key=zh ? "拖动" : "Drag";
+        } else if (source=="playstation" || source=="gamepad") {
+            const ps=source=="playstation";
+            if (pause) key=ps ? "TRI" : "Y";
+            else if (ready || done) key=ps ? "X" : "A";
+            else key=help>=3 ? "RS" : "LS";
         }
         const w=202.0;
         const bar=c.layer(c.center-w*0.5,c.bottom-37.0,1.0);
         bar.rounded(0.0,0.0,w,23.0,3.0,ink,196);
         const tint=ready ? mint : (state.missed>0 ? 0xffa179 : brass);
         bar.rounded(4.5,4.5,33.5,14.0,2.0,tint,232);
-        bar.text(fonts.latin,key,21.25,14.1,7.0,1,ink,255);
+        const han=zh && (key=="轻点" || key=="拖动");
+        bar.text(han ? fonts.han : fonts.latin,key,21.25,14.1,7.0,1,ink,255);
         bar.fit(face,label,40.0+(w-42.0)*0.5,14.6,zh ? 9.0 : 7.9,w-49.0,1,paper,255);
         if (!done && !pause) {
             const fill=math.max(0.04,math.min(1.0,1.0-(state.gap()-0.044)/0.43));

@@ -1,0 +1,61 @@
+private var math=import("std.math");
+
+// Virtual stick anchored at the original press, in fractions of the short
+// side. Mouse, touch and pen produce the same quantized replay commands.
+var Orbit() => {
+    private var active=false;
+    private var dragged=false;
+    private var tap=false;
+    private var horizontal=0.0;
+    private var vertical=0.0;
+    private var scroll=0;
+    private var age=0;
+
+    var clear() => {
+        active=false; dragged=false; tap=false;
+        horizontal=0.0; vertical=0.0; scroll=0;
+    }
+
+    var sample(x,y,start_x,start_y,width,height,press,release,wheel) => {
+        if (wheel!=0.0) scroll=num(math.min(12.0,math.max(-12.0,scroll+4.0*wheel)));
+        if (press) {
+            active=start_x>=0 && start_y>=0 && start_x<width && start_y<height;
+            dragged=false;
+            age=0;
+        }
+        if (!active) return;
+        if (x<0 || y<0 || x>=width || y>=height) {
+            dragged=true;
+            horizontal=0.0; vertical=0.0;
+        } else {
+            const span=math.max(1.0,math.min(width,height)*0.21);
+            const dx=(x-start_x)/span;
+            const dy=(start_y-y)/span;
+            const length=math.sqrt(dx*dx+dy*dy);
+            const scale=math.min(1.0,math.max(0.0,(length-0.06)/0.94))/math.max(0.001,length);
+            horizontal=dx*scale;
+            vertical=dy*scale;
+            if (length>0.06) dragged=true;
+        }
+        if (release) {
+            if (!dragged && age<=21) tap=true;
+            active=false;
+            horizontal=0.0; vertical=0.0;
+        }
+    }
+
+    var apply(command) => {
+        var cmd=command;
+        if (active) age=math.min(age+1,22);
+        if (cmd.move==0.0) cmd.move=horizontal;
+        if (cmd.aim==0.0) cmd.aim=vertical;
+        if (scroll!=0) {
+            const direction=scroll<0 ? -1 : 1;
+            if (cmd.aim==0.0) cmd.aim=direction*1.0;
+            scroll-=direction;
+        }
+        cmd.jump=cmd.jump || tap;
+        tap=false;
+        return cmd;
+    }
+}
