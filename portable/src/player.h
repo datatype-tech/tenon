@@ -85,7 +85,7 @@ static inline uint32_t blend(uint32_t a, uint32_t b, unsigned alpha) {
 
 void port_free_geometry(void);
 void port_free_fonts(void);
-int port_effects_default(void);
+void port_defaults(int32_t* options);
 bool port_surface(int width, int height);
 void port_release(void);
 #endif

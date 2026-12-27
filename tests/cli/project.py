@@ -34,11 +34,23 @@ def project(root):
     # A second launch rebuilds edited game code. No shell is involved.
     code = game / "game.bid"
     code.write_text(code.read_text().replace("First light", "Source changed"))
+    (game / "main.bid").write_text('''var main() => {
+    var view=import("tenon.engine.app.graphics").Graphics();
+    view.allow_dlss=false;
+    view.aa="fxaa";
+    view.filter="mono";
+    view.strength=100;
+    return import("tenon.engine.app.player").launch_configured(import("game").Game(),"Optics",view);
+}
+''')
     (game / ".tenon/sdk").unlink()
     log = cli(root, "run", name, "--", "--demo", "--headless", "--backend", "cpu", "--frames",
               12, "--width", 96, "--height", 54, "-o", "test image.png")
     assert "Source changed" in log, log
     png(root / "test image.png", 96, 54)
+    for flag, value in (("--dlss", "on"), ("--upscaler", "dlss")):
+        log = cli(root, "--plan", flag, value, exe=binary, expect=2)
+        assert "disabled by the game developer" in log
     cli(root, "--backend", "cpu", "--headless", "--width", 0, exe=binary, expect=2)
     cli(root, "init", "oops", "--template", "bad", expect=2)
     assert not (root / "oops").exists()

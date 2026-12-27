@@ -6,6 +6,7 @@ extern "C" {
 #endif
 
 /* RGB24 staging for SDL/stb. Text shaping and glyph masks via HarfBuzz and FreeType. */
+int32_t tenon_screen_effects(int64_t id, int32_t fxaa, int32_t filter, int32_t strength);
 int32_t tenon_screen_begin(int64_t id, int32_t width, int32_t height, int32_t pass, double exposure,
                            int32_t tone);
 int32_t tenon_screen_color(int64_t id);

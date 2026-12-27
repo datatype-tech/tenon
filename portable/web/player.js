@@ -72,7 +72,7 @@ const host = {
             +(enabled('settings') && !demo && !intro && !hide && !replay && !resume),
             replay ? 0 : (enabled('record') ? 1 : 2), +replay, +persist, number('fx', 0, 2, opts[14] === 2 ? 2 : 1),
             +offline, +offline, layout, +silent, +resume, resume ? number('resume-tick', 1, 21600000, 0) : 0,
-            Math.round(detail*1000000), ...display.init(width,game)]);
+            query.has('detail-px') ? Math.round(detail*1000000) : opts[21], ...display.init(width,game,opts)]);
         canvas.dataset.effects = opts[14];
         canvas.dataset.rays = opts[22];
         canvas.width = width;

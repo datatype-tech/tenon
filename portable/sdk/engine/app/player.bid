@@ -1,4 +1,14 @@
 // Linked in place of the desktop SDK launcher. The project's main.bid and
 // its Game object are compiled from the original source on every target.
+var launch_configured(entry,title,graphics) => {
+    if (!graphics.valid()) return 2;
+    var aa=graphics.aa_id();
+    if (graphics.dlss) {
+        import("std.io").write_error("Tenon: DLSS requires the full NGX client. Using portable ray tracing.\n");
+        if (aa<0) aa=2;
+    }
+    if (import("native.portable").graphics(aa,graphics.style(),graphics.strength,graphics.detail)!=1) return 2;
+    return import("engine.portable.loop").start(entry,title,graphics.filmic);
+}
 var launch(entry,title) => import("engine.portable.loop").launch(entry,title);
 var launch_filmic(entry,title) => import("engine.portable.loop").start(entry,title,true);

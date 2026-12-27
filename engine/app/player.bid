@@ -15,10 +15,17 @@ var launch(entry,title) => play(entry,title,false);
 var launch_filmic(entry,title) => play(entry,title,true);
 
 private var play(entry,title,filmic) => {
+    var graphics=import("engine.app.graphics").Graphics();
+    graphics.filmic=filmic;
+    return launch_configured(entry,title,graphics);
+}
+
+var launch_configured(entry,title,graphics) => {
     var options=import("engine.app.options").Options();
+    options.graphics=graphics;
     options.play=true;
     options.game.title=title;
-    options.game.filmic=filmic;
+    options.game.filmic=graphics.filmic;
     if (!options.parse()) return 2;
     if (options.game.sample!="") {
         io.write_error("Tenon: --game selects a built-in sample in tenon play only\n");

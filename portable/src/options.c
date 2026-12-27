@@ -50,6 +50,13 @@ static bool option(const char* key, const char* arg) {
     }
     if (!strcmp(key, "--filter-strength"))
         return number(arg, config + FILTER_GAIN, 0, 100);
+    if (!strcmp(key, "--dlss")) {
+        if (!strcmp(arg, "off"))
+            return true;
+        if (!strcmp(arg, "on"))
+            fputs("Tenon: DLSS requires a full NGX client. Use --aa taa here.\n", stderr);
+        return false;
+    }
     if (!strcmp(key, "--rays"))
         return number(arg, config + RAY_WIDTH, 96, 3840);
     if (!strcmp(key, "--capture") || !strcmp(key, "--out")) {

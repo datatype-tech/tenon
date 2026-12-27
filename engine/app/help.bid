@@ -23,6 +23,8 @@ var help() => {
     print("  --scene studio|meridian|gallery|ridge|ocean|river|falls|burst|ichor|wind|rehearsal|prologue|FILE    TML level (.tnm) or glTF 2.0 (.gltf/.glb)\n");
     print("  --list-models --scene builtin:NAME  Built-in models, --lod auto|0|1|2\n");
     print("  --backend auto|vulkan|compute|cpu|nvidia|amd   Auto selects KHR, GPU compute, then CPU\n");
+    print("  --aa off|fxaa|taa|ssaa2|ssaa4  --dlss on|off  --filter-strength 0..100\n");
+    print("  --filter off|convex|vignette|mono|cinema|warm|cool|sepia\n");
     print("  --vendor any|nvidia|amd  --upscaler off|spatial|temporal|dlss (DLSS requires NGX + RTX, defaults to 2/3 scale)\n");
     print("  --gi path|probes|radiance          Path, surface probes or cached world-space GI\n");
     print("  --gi-budget 0..1134                Motion updates per frame with radiance (0 refreshes all)\n");

@@ -9,7 +9,7 @@ export async function debug({load, script, call, capture, result}) {
     const click = name => script('document.querySelector("#' + name + '").click()');
     const frames = () => script('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     const ticks = () => script('+document.querySelector("canvas").dataset.ticks');
-    await load(980,670,'?debug=1&lang=en&ticks=160&width=320&record=1');
+    await load(980,670,'?debug=1&lang=en&ticks=160&width=320&record=1&rays=96');
     await key('F6');
     const tick = await ticks();
     await frames();
@@ -51,6 +51,12 @@ export async function debug({load, script, call, capture, result}) {
     assert.equal(await script('document.querySelector("canvas").dataset.aa'),'ssaa2');
     assert.equal(await script('document.querySelector("canvas").dataset.filter'),'vignette');
     await capture('inspector');
+    await script(`(() => {
+        const f=document.querySelector('#display').elements;
+        f.aa.value='fxaa';
+        f.rays.value='96';
+        f.rays.dispatchEvent(new Event('input'));
+    })()`);
     await key('Escape');
     assert.ok(await script('document.querySelector("#display").hidden'));
     await key('F3');
@@ -70,6 +76,19 @@ export async function debug({load, script, call, capture, result}) {
                 viewport.scrollHeight===innerHeight;
         })()`));
     }
+    // Interactive preferences persist per game. Fixed-tick captures above
+    // must neither read nor modify these values.
+    await load(800,500,'?width=256&no-audio=1');
+    await script(`(() => {
+        const f=document.querySelector('#display').elements;
+        f.aa.value='taa'; f.filter.value='convex'; f['filter-strength'].value=54;
+        f.filter.dispatchEvent(new Event('input'));
+    })()`);
+    await load(800,500,'?width=256&no-audio=1');
+    const saved=await script('({...document.querySelector("canvas").dataset})');
+    assert.equal(saved.aa,'taa');
+    assert.equal(saved.filter,'convex');
+    assert.equal(saved.strength,'54');
     if (process.env.TENON_OFFLINE) {
         const url = pathToFileURL(process.env.TENON_OFFLINE);
         url.search = '?width=320&demo=1&ticks=120&stride=12&renderer=software';

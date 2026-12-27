@@ -19,11 +19,12 @@ export function video(canvas, gpu, query, limit, instance, english) {
         Object.assign(canvas.dataset,{rays:samples, aa:aa.value, filter:filter.value, strength:gain.value});
         return [samples,aa.selectedIndex,filter.selectedIndex,+gain.value];
     }
-    function init(width,game) {
+    function init(width,game,options) {
         key = 'tenon:video:' + location.pathname + ':' + game;
         let saved = {};
         if (!limit) try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
-        const defaults = [limit ? 'off' : 'fxaa','off','75','auto'];
+        const mode = aa.options[options[23]]?.value || (limit ? 'off' : 'fxaa');
+        const defaults = [mode,filter.options[options[24]].value,String(options[25]),'auto'];
         const values = fields.map((el,i) => query.get(el.name) ?? saved[el.name] ?? defaults[i]);
         const n = Number(values[3]);
         if (Number.isInteger(n) && n >= 96 && n <= 3840 && ![...rays.options].some(o=>o.value===String(n)))

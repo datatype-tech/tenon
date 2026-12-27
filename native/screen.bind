@@ -1,4 +1,5 @@
 # Bid name          C symbol                            ABI
+effects             tenon_screen_effects                i32(i64,i32,i32,i32)
 begin               tenon_screen_begin                  i32(i64,i32,i32,i32,f64,i32)
 put                 tenon_screen_put                    i32(i64,i32,i32)
 get                 tenon_screen_get                    i32(i64,i32)

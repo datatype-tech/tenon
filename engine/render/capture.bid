@@ -16,6 +16,9 @@ var Capture() => {
     var internal(n) => import("std.math").max(1,num(import("std.math").round(n*scale)))*supersample;
     var spp=4;
     var aa=1;
+    var fxaa=false;
+    var display_filter=0;
+    var display_strength=75;
     var bounces=3;
     var seed=42;
     var denoise=true;
@@ -135,6 +138,7 @@ var Capture() => {
         if (ok && stage.temporal && !stage.ngx) stage.observe(scene);
         if (ok) ok=stage.resolve(frame,w,h,view,exposure);
         if (rays.finish(frame,ok ? 1 : 0)==0) return false;
+        if (import("native.screen").effects(frame,fxaa ? 1 : 0,display_filter,display_strength)!=1) return false;
         scene.geometry.remember();
         scene.world.remember();
         profile.complete();

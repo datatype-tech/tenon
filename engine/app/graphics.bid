@@ -1,0 +1,40 @@
+// Project defaults are set before launch. Explicit player options can
+// override them, except for a provider disabled by the game developer.
+private const antialias=["off","fxaa","taa","ssaa2","ssaa4"];
+private const looks=["off","convex","vignette","mono","cinema","warm","cool","sepia"];
+
+var Graphics() => {
+    var filmic=false;
+    var allow_dlss=true;
+    var dlss=false;
+    var aa="auto";
+    var filter="off";
+    var strength=75;
+    var detail=0.0;
+
+    var aa_id() => {
+        if (aa=="auto") return -1;
+        for (i in 0..antialias.length()) if (aa==antialias[i]) return i;
+        return -2;
+    }
+    var style() => {
+        for (i in 0..looks.length()) if (filter==looks[i]) return i;
+        return -1;
+    }
+    var valid() => this.aa_id()>=-1 && this.style()>=0 && strength>=0 && strength<=100 &&
+        detail>=0.0 && detail<=64.0 && (!dlss || allow_dlss);
+    var option(key,value) => {
+        if (key=="--aa") { aa=value; return this.aa_id()>=-1; }
+        if (key=="--filter") { filter=value; return this.style()>=0; }
+        return false;
+    }
+    var resolve(capture,manual_samples) => {
+        var c=capture;
+        c.fxaa=aa=="fxaa";
+        c.display_filter=this.style();
+        c.display_strength=strength;
+        if (aa=="ssaa2" && (!manual_samples || c.spp<2)) c.spp=2;
+        if (aa=="ssaa4" && c.aa<2) c.aa=2;
+        return c;
+    }
+}

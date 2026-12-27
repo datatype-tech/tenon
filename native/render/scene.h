@@ -131,7 +131,8 @@ typedef struct {
     size_t written, display_count;
     double display_exposure;
     int display_pass, display_tone;
-    bool display_ready;
+    bool display_ready, display_fxaa;
+    int display_style, display_strength;
 } Frame;
 
 Frame* rt_frame(int64_t id);

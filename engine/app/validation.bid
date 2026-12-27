@@ -25,6 +25,8 @@ var check(o,headless) => {
     if (!c.weather.day.valid()) return "solar settings require --hour 0..24";
     if (c.weather.day.hour>=0.0 && c.weather.style=="off") return "--hour requires active weather";
     if (c.gi_budget!=0 && !c.radiance) return "--gi-budget needs --gi radiance";
+    if (o.upscaler=="dlss" && !o.graphics.allow_dlss) return "DLSS disabled by the game developer";
+    if (o.graphics.aa=="taa" && o.upscaler!="temporal") return "TAA requires temporal reconstruction";
     if (o.upscaler=="dlss" && (c.width<32 || c.height<32 || c.scale<0.333))
         return "DLSS requires at least 32x32 output and render scale 0.333 to 1.0";
     if (c.supersample>1 && (o.upscaler!="off" || c.scale!=1.0))

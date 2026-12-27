@@ -1,4 +1,5 @@
 # The portable player has the same ABI on wasm32-wasi, x64 PE and Linux.
+graphics   tenon_port_graphics     i32(i32,i32,i32,f64)
 open       tenon_port_open         i32(str)
 pad        tenon_port_pad          i32(i32,i32,str,str)
 option     tenon_port_option       i32(i32)

@@ -23,6 +23,31 @@
 
 时间重建的默认权重为 0.84。相机、物体与背景都静止时逐帧累积样本，显式传入 `--history` 可指定固定的基础权重。运动时先校验上一帧对应表面，再按当前帧局部亮度范围约束历史颜色，降低拖影。相机跳切调用 `native.render.reset_history(id)`。快速变化的半透明粒子、远处细线和反光仍可能产生闪烁或残影，需对比同一片段的无损帧。
 
+## 给游戏设置画质默认值
+
+在项目的 `main.bid` 中使用与普通启动器相同的游戏对象。原有 `launch` 和 `launch_filmic` 仍然可用。
+
+```bid
+var main() => {
+    var image=import("tenon.engine.app.graphics").Graphics();
+    image.filmic=true;
+    image.allow_dlss=true;
+    image.dlss=false;
+    image.aa="fxaa";
+    image.filter="vignette";
+    image.strength=35;
+    image.detail=0.75;
+    return import("tenon.engine.app.player").launch_configured(import("game").Game(),"My game",image);
+}
+```
+
+- `allow_dlss=false` 会禁止完整客户端的 `--dlss on` 和 `--upscaler dlss`。允许使用时，`dlss=true` 会在启动时请求 NGX。玩家可以用 `--dlss off` 关闭。开发者同时禁用和请求 DLSS 会导致配置校验失败。
+- 完整 Linux 客户端需要下文的 NGX 构建、驱动和兼容硬件。Web、Windows 和 Linux Live 使用独立的小型播放器，未链接 NGX。项目请求 DLSS 时，这些导出会报告限制，保留指定的抗锯齿，使用 `auto` 时改用 TAA。对小型桌面播放器传入 `--dlss on` 会报错。
+- `aa` 默认 `auto`。可通过 `--aa off|fxaa|taa|ssaa2|ssaa4` 选择关闭、快速近似、时域或 2/4 次采样。完整客户端的 TAA 使用 `temporal` 重建，不能同时选择不同的重建器。超采样与已有采样预算共同决定总光线数。
+- `filter` 支持 `off`、`convex`、`vignette`、`mono`、`cinema`、`warm`、`cool`、`sepia`。通过 `--filter convex --filter-strength 60` 可覆盖默认值，强度范围 0 到 100。滤镜和 FXAA 作用于显示图像，保留线性 PFM、辅助通道和清晰的 HUD。
+- `detail` 对应 `--detail-px`，范围 0 到 64。详见[几何细节](detail.md)。
+- 在网页、Windows 和 Linux Live 上，F4 和 F5 分别循环选择抗锯齿及滤镜。网页的画面菜单会按页面路径和游戏名保存选择。地址中的 `?aa=taa&filter=convex&filter-strength=60&rays=960` 优先于已保存的偏好。固定帧数的网页回归不会读写这些偏好。
+
 ## 接入提供器
 
 实现 `Provider` 的 `supported()`、`evaluate(packet)`、`release()`，再调用 `capture.stage.attach(instance)`。更换提供器时会释放旧实例。`Stage` 通过共享的集合记录帧号，兼容 Bid 按值传递的游戏绘制回调。只有在成功写满整个目标后才发布该帧。

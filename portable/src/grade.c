@@ -10,8 +10,23 @@ int32_t tenon_port_filmic(void) {
     photographic = true;
     return 1;
 }
-int port_effects_default(void) {
-    return photographic ? 2 : 1;
+static int aa = -1, style, strength = 75, detail;
+int32_t tenon_port_graphics(int32_t mode, int32_t filter, int32_t gain, double pixels) {
+    if (mode < -1 || mode > 4 || (unsigned)filter > 7 || (unsigned)gain > 100 ||
+        !(pixels >= 0 && pixels <= 64))
+        return 0;
+    aa = mode;
+    style = filter;
+    strength = gain;
+    detail = (int)(pixels * 1000000.0 + .5);
+    return 1;
+}
+void port_defaults(int32_t* options) {
+    options[EFFECTS] = photographic ? 2 : 1;
+    options[ANTIALIAS] = aa;
+    options[FILTER] = style;
+    options[FILTER_GAIN] = strength;
+    options[DETAIL_PX] = detail;
 }
 
 int32_t tenon_port_grade(double ev, double contrast, double saturation, double temperature,

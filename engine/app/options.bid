@@ -5,13 +5,11 @@ private var io=import("std.io");
 private var size=import("engine.render.resolution");
 private var e=import("engine.render.capture");
 
-private var issue(message) => {
-    io.write_error("Tenon: "+message+"\n");
-    return false;
-}
+private var issue(message) => { io.write_error("Tenon: "+message+"\n"); return false; }
 
 var Options() => {
     var capture=e.Capture();
+    var graphics=import("engine.app.graphics").Graphics();
     var look=import("engine.cinematic.look").Overrides();
     var play=false;
     var game=import("engine.app.play").Settings();
@@ -58,21 +56,16 @@ var Options() => {
     var focus=-1.0;
     var set_option(key,text) => {
         if (text=="") return false;
-        if (capture.environment.option(key,text)) return true;
+        if (graphics.option(key,text) || capture.environment.option(key,text)) return true;
         if (capture.monitor.value(key,text)) return true;
         if (key=="--weather") { game.weather_set=true; capture.weather.style=text; return import("engine.weather.sky").valid(text); }
         if (key=="--gi") return capture.gi(text);
         if ((play || key=="--lang" || key=="--quality") && game.value(key,text)) return true;
         if (key=="--resolution") {
-            preset=true;
-            capture.width=size.width(text);
-            capture.height=size.height(text);
+            preset=true; capture.width=size.width(text); capture.height=size.height(text);
             return capture.width>0;
         }
-        if (key=="--sampling") {
-            stable=text=="stable";
-            return stable || text=="progressive";
-        }
+        if (key=="--sampling") { stable=text=="stable"; return stable || text=="progressive"; }
         if (key=="--width" || key=="--height") manual=true;
         if (key=="--clip") { clip=text; return true; }
         if (key=="--lod" && text=="auto") { lod=-1; return true; }
@@ -126,6 +119,7 @@ var Options() => {
         const integer=std.result(parsed.value.integer());
         if (!integer.ok) return false;
         const n=integer.value;
+        if (key=="--filter-strength") { graphics.strength=n; return n>=0 && n<=100; }
         if (key=="--gi-budget") { capture.gi_budget=n; return n>=0 && n<=1134; }
         if (key=="--seed") { capture.seed=n; return n>=0 && n<=2147483647; }
         if (key=="--device") { device=n; return n>=0 && n<=2147483647; }
@@ -143,6 +137,9 @@ var Options() => {
 
     var parse() => {
         var headless=false;
+        if (!graphics.valid()) return issue("invalid game graphics defaults");
+        if (graphics.dlss) { flags.upscaler="dlss"; upscaler="dlss"; }
+        capture.detail=graphics.detail;
         verify=!play && proc.argc()>1 && proc.arg(1)=="verify";
         play=play || import("std.path").basename(proc.arg(0))=="ember-crossing" ||
             (proc.argc()>1 && proc.arg(1)=="play");
@@ -192,6 +189,7 @@ var Options() => {
             if (!bounded) frames=game.duration(fps);
         }
         if (flags.depth && capture.bounces>0 && capture.probes) return issue("probe GI requires --bounces 0");
+        if (graphics.aa=="taa" && upscaler=="off") upscaler="temporal";
         capture=flags.resolve(this);
         if (upscaler=="dlss" && !scale_set) capture.scale=2.0/3.0;
         const problem=import("engine.app.validation").check(this,headless);

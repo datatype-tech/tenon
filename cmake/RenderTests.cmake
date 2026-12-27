@@ -1,3 +1,4 @@
+tenon_cli_test(picture picture)
 tenon_cli_test(bake bake bake_vk bake_compute)
 set_tests_properties(cli.bake_vk cli.bake_compute PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
 tenon_cli_test(photo photo photo_focus filmic photo_vk photo_compute)

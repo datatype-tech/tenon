@@ -22,7 +22,7 @@ const char* capture;
 const char *input_file, *record_file, *save_dir, *audio_file;
 
 int32_t tenon_port_open(const char* title) {
-    config[EFFECTS] = port_effects_default();
+    port_defaults(config);
     if (!port_options() || !port_surface(config[WIDTH], config[HEIGHT]))
         return 0;
     if (renderer == 2 || (!renderer && !headless))
