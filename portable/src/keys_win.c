@@ -53,6 +53,8 @@ static int code(WPARAM k) {
         return FILTER_KEY;
     case VK_F6:
         return DEBUG_HOLD;
+    case VK_F9:
+        return VIEW_KEY;
     case VK_F8:
         return PHOTO_KEY;
     case VK_F7:

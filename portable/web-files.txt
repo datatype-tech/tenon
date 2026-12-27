@@ -16,6 +16,7 @@ text.js
 mark.svg
 panels.css
 inspector.js
+probe.js
 shell.js
 photo.js
 photo.css

@@ -1,3 +1,22 @@
+// Inspect the same hit that feeds lighting. Match port_attribute, including
+// the triangle hash, so CPU and GPU images can be compared directly.
+fn attributeColor(h:Surface,face:u32,z:f32) -> vec3f {
+    switch u32(f[9].y) {
+        case 1u: { return sqrt(saturate(h.base)); }
+        case 2u: { return h.normal*0.5+0.5; }
+        case 3u: { return vec3f(8./(8.+z)); }
+        case 4u: { return vec3f(h.rough); }
+        case 5u: { return vec3f(h.metal); }
+        case 6u: { return vec3f(h.ao); }
+        default: {
+            var x=face+1u;
+            x=(x^(x>>16u))*0x7feb352du;
+            x=(x^(x>>15u))*0x846ca68bu;
+            return unpack4x8unorm(x^(x>>16u)).zyx;
+        }
+    }
+}
+
 // Keep all closest-hit paths in one loop. GPU drivers inline functions,
 // so material decoding and BVH traversal must not be cloned per bounce.
 fn evaluate(q:vec2f) -> vec4f {
@@ -33,8 +52,15 @@ fn evaluate(q:vec2f) -> vec4f {
             }
             let info=trace(ray,false,secondary);
             if (!secondary) { first=info; }
-            if (info.id==MISS) { continue; }
+            if (info.id==MISS) {
+                if (f[9].y!=0.) { return vec4f(0); }
+                continue;
+            }
             let h=unpackSurface(ray,info);
+            if (f[9].y!=0.) {
+                let z=info.t*dot(ray.dir,f[1].xyz);
+                return vec4f(attributeColor(h,info.id,z),1./(z+f[0].w));
+            }
             let v = -ray.dir;
             if (!secondary) {
                 primary=h;

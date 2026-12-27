@@ -1,3 +1,4 @@
+#include "inspect.h"
 #include "draw.h"
 #include "gpu.h"
 #include "particles.h"
@@ -21,11 +22,12 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     const TraceGrid grid = trace_grid();
     int w = grid.width, h = grid.height;
     int pitch = (w + 63) & ~63;
-    if (!trace_stationary || aa != tenon_port_option(ANTIALIAS) || packet.width != (unsigned)w ||
+    int requested = port_channel ? 0 : tenon_port_option(ANTIALIAS);
+    if (!trace_stationary || aa != requested || packet.width != (unsigned)w ||
         packet.height != (unsigned)h || packet.data[10][2] != grid.columns ||
         packet.data[10][3] != grid.rows)
         phase = 0;
-    aa = tenon_port_option(ANTIALIAS);
+    aa = requested;
     int materials = view.materials + view.waters;
     packet.width = w;
     packet.height = h;
@@ -64,7 +66,7 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     put(p[6], scale(view.ground, 1 / 255.0f), view.flash);
     put(p[7], view.sun, view.overcast);
     put(p[8], vec(view.time, view.wind, view.lights), view.trails);
-    put(p[9], vec(world.nodes_used, count, phase), pitch);
+    put(p[9], vec(world.nodes_used, port_channel, phase), pitch);
     int limit = grid.passes * (aa == 2 ? 8 : 1);
     bool cached = phase >= limit && trace_idle >= limit;
     phase = 1 + phase % 1048576;

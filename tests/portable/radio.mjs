@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 export async function radio({load, script, call, result, capture}) {
-    await load(892, 595, '?width=320&record=1&ticks=60&stride=1');
+    await load(892, 595, '?width=320&rays=112&record=1&ticks=60&stride=1',1);
     await script("document.querySelector('canvas').focus()");
     async function key(code) {
         for (const type of ['keyDown','keyUp'])
@@ -24,7 +24,7 @@ export async function radio({load, script, call, result, capture}) {
     assert.match(rows[0],/^TENON [34] 60$/);
     const runs = rows.slice(rows[0].startsWith('TENON 4') ? 2 : 1);
     assert.deepEqual(runs.map(x => Number(x)%256).filter(Boolean), [64,65,67,65,68]);
-    await load(892,595,'?resume=1&resume-tick=60&ticks=2&width=480');
+    await load(892,595,'?resume=1&resume-tick=60&ticks=2&width=480&rays=240');
     const resumed = await result();
     assert.equal(+resumed.restored,60);
     assert.equal(+resumed.result.split(' ').at(-1),+data.result.split(' ').at(-1)+2);

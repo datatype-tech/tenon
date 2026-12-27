@@ -1,3 +1,4 @@
+#include "inspect.h"
 #include "desktop.h"
 #include "photo.h"
 #include "gpu.h"
@@ -73,9 +74,10 @@ static void stats(bool force) {
     if (port_debug || hold || force) {
         const double fps = baseline && elapsed > 0 ? (frames - last_frame) / elapsed : 0;
         char text[480];
-        snprintf(text, sizeof text, "%s  |  %s  %dx%d  |  %.1f FPS  |  #%d%s  |  %s  %s", caption,
-                 screen.hardware ? "Vulkan RT" : "CPU RT", screen.width, screen.height, fps, frames,
-                 hold ? "  HOLD" : "", port_aa[config[ANTIALIAS]], port_looks[config[FILTER]]);
+        snprintf(text, sizeof text, "%s  |  %s  %dx%d  |  %.1f FPS  |  #%d%s  |  %s  %s  %s",
+                 caption, screen.hardware ? "Vulkan RT" : "CPU RT", screen.width, screen.height,
+                 fps, frames, hold ? "  HOLD" : "", port_aa[config[ANTIALIAS]],
+                 port_looks[config[FILTER]], port_channels[port_channel]);
         int pages = (int)tenon_pages_total(0);
         if (pages) {
             size_t n = strlen(text);
@@ -107,11 +109,14 @@ static bool poll_debug(void) {
                 stats(true);
             }
         }
-        int keys = input.edge & (DEBUG_INFO | DEBUG_HOLD | DEBUG_STEP | AA_KEY | FILTER_KEY);
+        int keys =
+            input.edge & (DEBUG_INFO | DEBUG_HOLD | DEBUG_STEP | AA_KEY | FILTER_KEY | VIEW_KEY);
         if (keys & AA_KEY)
             config[ANTIALIAS] = (config[ANTIALIAS] + 1) % 5;
         if (keys & FILTER_KEY)
             config[FILTER] = (config[FILTER] + 1) % 8;
+        if (keys & VIEW_KEY)
+            port_set_channel((port_channel + 1) % VIEW_COUNT);
         input.edge &= ~keys;
         if (keys & DEBUG_INFO)
             port_debug = !port_debug;
@@ -119,7 +124,7 @@ static bool poll_debug(void) {
             hold = !hold;
         if (keys & DEBUG_STEP)
             hold = true;
-        if (keys && (port_debug || hold || (keys & (AA_KEY | FILTER_KEY))))
+        if (keys && (port_debug || hold || (keys & (AA_KEY | FILTER_KEY | VIEW_KEY))))
             stats(true);
         else if (keys)
             port_caption(caption);
@@ -167,6 +172,7 @@ int32_t tenon_port_pump(void) {
 }
 int32_t tenon_port_show(void) {
     ++frames;
+    port_sample_probe();
     if (photo_samples && ticks == limit) {
         photo_saved = port_shoot(photo_samples, capture) == 1;
         if (!photo_saved)
@@ -178,6 +184,8 @@ int32_t tenon_port_show(void) {
 }
 
 int32_t tenon_port_close(void) {
+    if (frames)
+        port_report_probe();
     if (port_debug)
         printf("Tenon debug | %s | %dx%d | %d frames\n", screen.hardware ? "Vulkan RT" : "CPU RT",
                screen.width, screen.height, frames);

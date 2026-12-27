@@ -110,7 +110,7 @@ fn look(c:vec3f,p:vec2f,style:u32,amount:f32) -> vec3f {
 @compute @workgroup_size(8,8)
 fn resolve(@builtin(global_invocation_id) id:vec3u) {
     if (any(id.xy>=screen())) { return; }
-    let style=u32(f[11].y);
+    let style=select(u32(f[11].y),0u,f[9].y!=0.);
     let gain=f[11].z;
     let ndc=(vec2f(id.xy)+0.5)/f[10].xy*2.-1.;
     var p=vec2f(id.xy);
@@ -122,7 +122,7 @@ fn resolve(@builtin(global_invocation_id) id:vec3u) {
     }
     var c=q.xyz;
     if (f[11].x==1.) { c=smoothEdge(p,c); }
-    if (fx()==2u) {
+    if (fx()==2u && f[9].y==0.) {
         if (f[14].x>0.) { c=defocus(p,c,q.w); }
         if (f[161].w>0.) { c=grade(p,ndc,c); }
     }

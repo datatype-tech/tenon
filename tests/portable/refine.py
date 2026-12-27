@@ -6,6 +6,8 @@ import subprocess
 import sys
 import tempfile
 
+from PIL import Image, ImageChops, ImageStat
+
 app = Path(sys.argv[1]).resolve()
 source = Path(__file__).resolve()
 modes = ["software", "gpu"] if os.getenv("TENON_TEST_RENDERER") == "gpu" else ["software"]
@@ -38,7 +40,36 @@ with tempfile.TemporaryDirectory(prefix="tenon-refine-") as work:
     run(app, "build", project, "--target", "linux-live", "--release")
     game = project / "build/linux-live/game"
     run(app, "build", project, "--target", "web", "--release")
+    probes = {}
     for mode in modes:
+        for view in ["beauty", "albedo", "normal", "depth", "roughness", "metallic", "ao", "triangles"]:
+            path = tmp / f"{mode}-{view}.png"
+            args = [game, "--renderer", mode, "--headless", "--no-audio", "--width", "320",
+                    "--height", "180", "--ticks", "1", "--view", view, "--probe", "160,90",
+                    "--capture", path]
+            log = run(*args)
+            assert "Tenon probe | 160,90 | triangles " in log and " | material " in log, log
+            assert " | position " in log and " | normal " in log and " | metallic " in log, log
+            if view == "beauty":
+                continue
+            pixels = Image.open(path).convert("RGB")
+            if mode == "software":
+                probes[view] = pixels
+                # Attributes ignore display operations. Do not save debug colors
+                # into a real scene's temporal history.
+                run(*args, "--aa", "fxaa", "--filter", "convex", "--filter-strength", "100")
+                assert pixels.tobytes() == Image.open(path).convert("RGB").tobytes()
+                assert pixels.getpixel((0, 0)) == (0, 0, 0)
+            else:
+                delta = ImageChops.difference(probes[view], pixels)
+                assert max(ImageStat.Stat(delta).mean) < 0.3, view
+        assert len({a.tobytes() for a in probes.values()}) == 7
+        for key,value in [("--probe","320,0"), ("--probe","3,"), ("--probe","0,-1"),
+                          ("--view","unknown")]:
+            invalid = subprocess.run([game,"--headless","--width","320",key,value],cwd=tmp,
+                                     capture_output=True, timeout=15)
+            assert invalid.returncode != 0, (key,value)
+
         for w, h, n, passes, count, aa in [
             (320, 180, 160, 4, 1, "off"),
             (321, 179, 120, 9, 1, "fxaa"),

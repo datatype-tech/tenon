@@ -179,6 +179,7 @@ async function start() {
     })};
     const wasm = await loadModule(imports);
     engine = wasm.instance.exports;
+    monitor.init(query.get('view'));
     const ready = gpu.prepare(engine,display.refresh);
     if (limit || (query.get('renderer') || 'auto') !== 'auto') await ready;
     else ready.catch(fail);

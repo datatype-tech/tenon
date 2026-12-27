@@ -1,3 +1,4 @@
+#include "inspect.h"
 #include "trace.h"
 #include "optics.h"
 
@@ -19,19 +20,27 @@ bool trace_secondary(V3 origin, V3 dir, V3* light, float* distance) {
 
 // Closest-hit visibility for opaque, cutout, translucent and water surfaces.
 // Partial coverage advances along this ray, never by draw or object order.
-V3 trace_pixel(float x, float y, float* depth) {
+PhotoRay port_camera_ray(float x, float y, float* forward) {
     V3 delta = add(scale(view.right, (x - .5f * screen.width) / view.focal),
                    scale(view.up, (.5f * screen.height - y) / view.focal));
     V3 start = view.ortho ? add(view.eye, delta) : view.eye;
     V3 d = view.ortho ? view.forward : unit(add(view.forward, delta));
-    float forward = fmaxf(.00001f, dot(d, view.forward));
-    PhotoRay ray = {start, d, port_near / forward, 1e9f, 0, false};
+    *forward = fmaxf(.00001f, dot(d, view.forward));
+    return (PhotoRay){start, d, port_near / *forward, 1e9f, 0, false};
+}
+
+V3 trace_pixel(float x, float y, float* depth) {
+    float forward;
+    PhotoRay ray = port_camera_ray(x, y, &forward);
+    V3 d = ray.dir;
     V3 result = black();
     float throughput = 1;
     *depth = 0;
     for (int layer = 0; layer < 16; ++layer) {
         PhotoHit hit;
         if (!photo_cast(&world, ray, &hit)) {
+            if (port_channel)
+                return black();
             V3 sky = add(port_background(d), scale(vec(51, 77, 112), view.flash));
             return add(result, scale(sky, throughput));
         }
@@ -40,6 +49,8 @@ V3 trace_pixel(float x, float y, float* depth) {
             *depth = 1 / (z + view.ortho);
         float cone = (view.ortho ? 1 : hit.t) / view.focal;
         PhotoSurface h = photo_surface(&world, ray, hit, cone);
+        if (port_channel)
+            return port_attribute(h, hit.id, z);
         int water = world.points[world.faces[hit.id].a].water;
         V3 eye = scale(d, -1), c;
         if (water) {

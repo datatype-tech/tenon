@@ -1,3 +1,5 @@
+import {probe} from './probe.js';
+
 // CPU time includes submission. When available, query the device timeline
 // separately and match each asynchronous result to its own submission.
 export function inspect(canvas, engine, english, visible) {
@@ -5,17 +7,19 @@ export function inspect(canvas, engine, english, visible) {
     const panel = el('inspector');
     const history = [], capacity = 240;
     let frozen = false, next = false, last, refresh = 0, done = false;
+    const lens = probe(canvas,engine,english,()=>toggle(true));
     function freeze(on) {
         frozen = on;
         next = false;
         last = undefined;
         el('freeze').textContent = on ? (english ? 'Resume' : '继续') : (english ? 'Freeze' : '冻结');
         el('freeze').setAttribute('aria-pressed', String(on));
+        if (on) render();
     }
     function toggle(on = panel.hidden) {
         panel.hidden = !on;
         el('stats').setAttribute('aria-pressed', String(on));
-        if (!on) freeze(false);
+        if (!on) { freeze(false); lens.cancel(); }
         else render();
         canvas.focus({preventScroll:true});
     }
@@ -40,6 +44,8 @@ export function inspect(canvas, engine, english, visible) {
             canvas.width + '×' + canvas.height,(point.bytes/1048576).toFixed(0) + ' MiB'].join(' · ');
         el('sampling-mode').textContent = (english ? 'Samples ' : '采样 ') + point.rays + ' px · ' +
             point.aa.toUpperCase() + (point.filter==='off' ? '' : ' · '+point.filter);
+        el('tenon-count').textContent = (english ? 'Triangles ' : '三角形 ')+point.scene.triangles+
+            ' · BVH '+point.scene.nodes;
         const film = point.film;
         el('sampling-progress').textContent = film ? (english ? 'World ' : '场景 ') +
             film.width+'×'+film.height+' · '+(film.cached ? (english ? 'cached' : '已缓存') :
@@ -64,7 +70,7 @@ export function inspect(canvas, engine, english, visible) {
     el('trace').disabled = true;
     el('trace').onclick = () => {
         const data = {version:1, game:document.querySelector('#tenon-title').textContent,
-            width:canvas.width, height:canvas.height, samples:history};
+            width:canvas.width, height:canvas.height, probe:lens.last(), samples:history};
         const url = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
         const link = document.createElement('a');
         link.href = url;
@@ -76,7 +82,7 @@ export function inspect(canvas, engine, english, visible) {
     el('stats').setAttribute('aria-pressed', String(visible));
     document.addEventListener('visibilitychange', () => { last = undefined; });
     return {
-        toggle,
+        toggle, init:lens.init,
         measuring() { return !panel.hidden; },
         timing(serial,trace,resolve) {
             const sample = history.findLast(s=>s.submitted===serial && s.renderer==='webgpu');
@@ -98,7 +104,7 @@ export function inspect(canvas, engine, english, visible) {
             const d = canvas.dataset;
             const film = d.film ? {width:+d.film,height:+d.rows,coverage:+d.coverage,
                 passes:+d.passes,cached:!!+d.cached} : undefined;
-            history.push({frame, film, pages, deferred, submitted:+d.submitted||0, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
+            history.push({frame, scene:lens.scene(), film, pages, deferred, submitted:+d.submitted||0, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
                 bytes:engine().memory.buffer.byteLength,rays:+canvas.dataset.rays,
                 aa:canvas.dataset.aa, filter:canvas.dataset.filter, completed:+canvas.dataset.completed || 0});
             if (history.length > capacity) history.shift();
@@ -109,6 +115,7 @@ export function inspect(canvas, engine, english, visible) {
         },
         finish() {
             done = true;
+            lens.finish();
             el('frame').disabled = el('freeze').disabled = true;
             render();
         }

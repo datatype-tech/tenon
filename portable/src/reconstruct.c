@@ -1,3 +1,4 @@
+#include "inspect.h"
 #include "trace.h"
 #include "workers.h"
 #include "particles.h"
@@ -128,6 +129,8 @@ static bool render(void) {
         memcpy(screen.depth, distance, n * sizeof(float));
     }
     pass = 1 + pass % 1048576;
+    if (port_channel)
+        return true;
     port_particles_draw();
     port_draw_beams();
     if (view.aperture > 0 && trace_quality == 2 && !port_defocus())
@@ -137,7 +140,7 @@ static bool render(void) {
 
 bool port_trace_cpu(void) {
     TraceGrid next = trace_grid();
-    int aa = tenon_port_option(ANTIALIAS);
+    int aa = port_channel ? 0 : tenon_port_option(ANTIALIAS);
     if (mode != aa || grid.columns != next.columns || grid.rows != next.rows ||
         grid.width != next.width || grid.height != next.height)
         pass = 0;

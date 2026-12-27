@@ -1,3 +1,4 @@
+#include "inspect.h"
 #include "trace.h"
 #include "workers.h"
 #include "reconstruct.h"
@@ -29,8 +30,10 @@ int32_t tenon_rt_reset_history(int64_t id) {
 // to its base colour, a light jump or an abrupt flash invalidates all tiles.
 // Even a gentle pulse must keep tracing new rays until the scene is still.
 static bool compatible(bool geometry) {
-    bool valid = geometry && !invalidated && hardware == screen.hardware &&
-                 trace_quality == tenon_port_option(EFFECTS);
+    static int channel;
+    bool valid = channel == port_channel && geometry && !invalidated &&
+                 hardware == screen.hardware && trace_quality == tenon_port_option(EFFECTS);
+    channel = port_channel;
     hardware = screen.hardware;
     invalidated = particle_count > 0;
     valid = valid && !invalidated;
@@ -119,6 +122,7 @@ static bool update(const Point* p, int used, const Face* f, int count) {
 int port_resolve(const Point* points, int used, const Face* triangles, int count) {
     if (!update(points, used, triangles, count))
         return 0;
+    port_probe_lens();
     trace_quality = tenon_port_option(EFFECTS);
     screen.overlay = false;
     if (screen.hardware) {

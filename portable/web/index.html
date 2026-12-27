@@ -101,13 +101,29 @@
     <canvas id="tenon-game" width="800" height="450" tabindex="0" aria-label="游戏画面"></canvas>
     <canvas id="world" hidden aria-hidden="true"></canvas>
     <output id="tenon-toast" hidden aria-live="polite"></output>
+    <span id="tenon-mark" hidden aria-hidden="true"></span>
     <aside id="inspector" hidden>
       <div><strong id="fps"></strong><span id="cost"></span></div>
       <svg viewBox="0 0 180 32" preserveAspectRatio="none" aria-hidden="true">
         <line x1="0" y1="20" x2="180" y2="20"></line><polyline id="history"></polyline>
       </svg>
       <p id="backend"></p><p id="sampling-mode"></p><p id="sampling-progress"></p><p id="device-time"></p>
-      <p id="counters"></p>
+      <p id="counters"></p><p id="tenon-count"></p>
+      <div class="attributes">
+        <select id="tenon-channel" aria-label="调试视图" disabled>
+          <option value="beauty" data-en="Beauty">最终画面</option>
+          <option value="albedo" data-en="Albedo">基础色</option>
+          <option value="normal" data-en="Normal">世界法线</option>
+          <option value="depth" data-en="Depth">深度</option>
+          <option value="roughness" data-en="Roughness">粗糙度</option>
+          <option value="metallic" data-en="Metallic">金属度</option>
+          <option value="ao" data-en="Material AO">材质遮蔽</option>
+          <option value="triangles" data-en="Triangles">三角形</option>
+        </select>
+        <button id="tenon-pick" type="button" aria-pressed="false" disabled data-en="Inspect pixel">拾取像素</button>
+      </div>
+      <p id="tenon-pending" hidden data-en="Step or resume to update the view.">单步或继续后显示新视图</p>
+      <output id="tenon-hit" hidden></output>
       <div class="actions">
         <button id="freeze" data-en="Freeze">冻结</button>
         <button id="frame" data-en="Step">单步</button>

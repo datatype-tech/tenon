@@ -44,17 +44,34 @@
 #display #apply { background: #f5f2ee; color: #121316; margin: 8px 0 5px; justify-items: center }
 #display #apply:hover { background: white }
 #stats[aria-pressed=true] { color: var(--accent) }
-#inspector { left: 12px; top: 12px; width: min(262px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 13px; font: 12px/1.6 ui-monospace, monospace; z-index: 1 }
+#inspector { left: 12px; top: 12px; width: min(282px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; touch-action: pan-y; padding: 13px; font: 12px/1.6 ui-monospace, monospace; z-index: 1 }
 #inspector p { margin: 0; color: #c7c9cf }
 #inspector div { display: flex; justify-content: space-between; align-items: center; gap: 4px }
 #inspector strong { font-size: 16px; color: white }
 #inspector svg { width: 100%; margin: 6px 0; display: block; height: 34px; background: #0003 }
 #inspector line { stroke: #fff3; stroke-dasharray: 2 3 }
 #history { fill: none; stroke: var(--accent); stroke-width: 1.4 }
+#inspector .attributes { margin-top: 8px; gap: 6px }
+.attributes select, .attributes button {
+  flex: 1; min-width: 0; color: #f1f1ef; height: 32px; background: #303136;
+  font: 12px system-ui; padding: 4px; font-variant-numeric: tabular-nums;
+}
+.attributes button:not(:disabled):hover { background: #45464d }
+#tenon-hit {
+  display: block; margin-top: 8px; white-space: pre-wrap; color: #ffc69a; user-select: text;
+  line-height: 1.55; padding: 6px 8px; overflow-wrap: anywhere; background: #0003; border-radius: 5px;
+}
+#tenon-mark {
+  position: absolute; width: 13px; height: 13px; transform: translate(-50%,-50%);
+  border-radius: 50%; border: 1px solid white; box-shadow: 0 0 0 1px #141414, inset 0 0 0 1px #141414;
+  pointer-events: none;
+}
+#tenon-game.tenon-picking { cursor: crosshair }
+.tenon-picking ~ #inspector { opacity: .18; pointer-events: none }
 .actions { margin-top: 10px }
 .actions button { height: 28px; width: auto; flex: 1; background: #ffffff0f; font: 11px system-ui }
 .actions button:hover { background: #ffffff25 }
-output {
+#tenon-toast {
   position: absolute; top: 5%; left: 50%; transform: translateX(-50%); max-width: 80%;
   text-align: center; z-index: 3; border-radius: 8px; padding: 9px 15px; font-size: 13px;
   background: #18191dee; border: 1px solid var(--line); pointer-events: none;

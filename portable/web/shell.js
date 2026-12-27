@@ -35,6 +35,7 @@ export function shell(canvas, query, english, inspector) {
     if (english) {
         document.documentElement.lang = 'en';
         canvas.setAttribute('aria-label','Game');
+        el('tenon-channel').setAttribute('aria-label','Debug view');
         document.querySelector('#controls').setAttribute('aria-label','Game options');
         document.querySelector('#tenon-player .touch').setAttribute('aria-label','Touch controls');
         document.querySelector('#status span').textContent = 'Loading game…';

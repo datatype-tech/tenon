@@ -1,3 +1,4 @@
+#include "inspect.h"
 #include "desktop.h"
 #include "photo.h"
 #include <runtime.h>
@@ -33,6 +34,8 @@ static bool option(const char* key, const char* arg) {
         config[SAVES] = 1;
         return true;
     }
+    if (!strcmp(key, "--view") || !strcmp(key, "--probe"))
+        return port_view_option(key, arg);
     if (!strcmp(key, "--renderer")) {
         renderer = (!strcmp(arg, "gpu") || !strcmp(arg, "vulkan"))     ? 2
                    : (!strcmp(arg, "software") || !strcmp(arg, "cpu")) ? 1
@@ -130,6 +133,7 @@ bool port_options(void) {
                  "  --demo --intro --settings --lang zh|en --no-hud --fullscreen\n"
                  "  --renderer auto|gpu|software --width W --height H --lod 0..2 --fx 0..2 "
                  "--detail-px 0..64 --rays 96..3840\n"
+                 "  --view beauty|albedo|normal|depth|roughness|metallic|ao|triangles --probe X,Y\n"
                  "  --aa off|fxaa|taa|ssaa2|ssaa4 --filter-strength 0..100\n"
                  "  --filter off|convex|vignette|mono|cinema|warm|cool|sepia\n"
                  "  --weather auto|off|clear|sunset|cloudy|rain|storm|snow|fog --wind 0..85\n"
@@ -139,7 +143,8 @@ bool port_options(void) {
                  "  --no-audio --mute --layout headphones|stereo|5.1|7.1\n"
                  "  --photo SPP (1..64, with --ticks and --capture) or F8 for a ray-traced PNG\n"
                  "  --audio-out FILE.wav (headless, requires a game with audio)\n"
-                 "  --debug   F3 statistics, F4 AA, F5 filter, F6 freeze, F7 step, F11 fullscreen, "
+                 "  --debug   F3 statistics, F4 AA, F5 filter, F6 freeze, F7 step, F9 view, F11 "
+                 "fullscreen, "
                  "Esc quit, P pause, Enter confirm, F2 settings");
             exit(0);
         }
@@ -170,6 +175,10 @@ bool port_options(void) {
     }
     if (photo_samples && (!capture || !limit)) {
         fputs("Tenon: --photo requires --ticks and --capture\n", stderr);
+        return false;
+    }
+    if (!port_probe_valid(config[WIDTH], config[HEIGHT]) || (photo_samples && port_channel)) {
+        fputs("Tenon: probe outside output or attribute view with --photo\n", stderr);
         return false;
     }
     config[OFFLINE] = headless;

@@ -97,21 +97,36 @@ await browser(gpu, async ({call,script,errors}) => {
     } else if (game==='refine') {
         const {refinement} = await import('./refine.mjs');
         await refinement({load,result,script,gpu});
+        const {inspection} = await import('./probe.mjs');
+        await inspection({load,call,script,capture});
     } else if (game==='paged') {
         const {paged} = await import('./paged.mjs');
         await paged({load,result,script,expected,gpu,ticks});
     } else if (['terrain','particles','surface','layers'].includes(game)) {
         await preview({game, gpu, call, script, load, result, expected, ticks});
     } else {
-        await load(1180,760,'?width=480&demo=1&intro=1&record=1&save=1&ticks='+ticks+'&stride='+stride);
+        await load(1180,760,'?width=480&rays=240&demo=1&intro=1&record=1&save=1&ticks='+ticks+'&stride='+stride);
         const demo = await result();
         console.log('Demo', game, demo);
         assert.equal(demo.result, expected);
         assert.equal(+demo.ticks, ticks);
         assert.equal(+demo.frames, ticks/stride);
         assert.equal(demo.renderer, gpu ? 'webgpu' : 'wasm-rt');
-        if (!gpu || game !== "starter") assert.ok(await script(`new Set(new Uint32Array(document.querySelector('canvas').getContext('2d')
-            .getImageData(0,0,400,250).data.buffer)).size > 64`));
+        // Reduced ray budgets put the world on its own layer. Check the
+        // composite so a visible HUD cannot hide an empty game surface.
+        const colors = await script(`(() => {
+            const world = document.querySelector('#world'), hud = document.querySelector('#tenon-game');
+            const copy = document.createElement('canvas');
+            copy.width=hud.width;
+            copy.height=hud.height;
+            const ctx=copy.getContext('2d');
+            if (!world.hidden) ctx.drawImage(world,0,0,copy.width,copy.height);
+            const count=()=>new Set(new Uint32Array(ctx.getImageData(0,0,copy.width,copy.height).data.buffer)).size;
+            const n=count();
+            ctx.drawImage(hud,0,0);
+            return [n,count()];
+        })()`);
+        assert.ok(colors[1]>64 && (game==='starter' || colors[0]>64), colors);
         await capture(gpu ? 'gpu-finish' : 'finish');
         const tape = await script('localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith("replay.tnr")))');
         assert.ok(tape?.startsWith('TENON 2 60 INTRO'));

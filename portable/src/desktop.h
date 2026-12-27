@@ -11,7 +11,7 @@ typedef struct {
 } Box2;
 extern Input input;
 enum { DEBUG_INFO = 1 << 24, DEBUG_HOLD = 1 << 25, DEBUG_STEP = 1 << 26 };
-enum { AA_KEY = 1 << 28, FILTER_KEY = 1 << 29 };
+enum { AA_KEY = 1 << 28, FILTER_KEY = 1 << 29, VIEW_KEY = 1 << 30 };
 extern const char* const port_aa[5];
 extern const char* const port_looks[8];
 extern bool headless, port_debug;

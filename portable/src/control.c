@@ -4,17 +4,18 @@
 #include <math.h>
 
 int32_t tenon_port_input(int32_t index) {
-    int state[] = {(input.held | input.controller | input.mouse) &
-                       ~(DEBUG_INFO | DEBUG_HOLD | DEBUG_STEP | PHOTO_KEY | AA_KEY | FILTER_KEY),
-                   input.edge,
-                   input.x,
-                   input.y,
-                   input.move,
-                   input.aim,
-                   input.device,
-                   input.wheel,
-                   input.origin_x,
-                   input.origin_y};
+    int state[] = {
+        (input.held | input.controller | input.mouse) &
+            ~(DEBUG_INFO | DEBUG_HOLD | DEBUG_STEP | PHOTO_KEY | AA_KEY | FILTER_KEY | VIEW_KEY),
+        input.edge,
+        input.x,
+        input.y,
+        input.move,
+        input.aim,
+        input.device,
+        input.wheel,
+        input.origin_x,
+        input.origin_y};
     return (unsigned)index < sizeof(state) / sizeof(*state) ? state[index] : 0;
 }
 
