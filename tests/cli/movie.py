@@ -14,12 +14,15 @@ if not encoder:
     sys.exit(77)
 
 
-def cli(*args, expect=0, tool=encoder):
+def cli(*args, expect=0, tool=encoder, progress=False):
     env = dict(os.environ, TENON_FFMPEG=tool, VK_DRIVER_FILES="/invalid")
+    env["TENON_VIDEO_PROGRESS"] = "1" if progress else "0"
     p = subprocess.run([exe, *map(str, args)], env=env, cwd=root, capture_output=True,
                        text=True, timeout=120)
     assert p.returncode == expect, (p.returncode, p.stdout, p.stderr)
     assert not list(root.rglob(".tenon-film-*"))
+    if not progress:
+        assert "Tenon video frame" not in p.stderr
     return p.stdout + p.stderr
 
 
@@ -48,7 +51,9 @@ with tempfile.TemporaryDirectory(prefix="tenon video ") as directory:
                "--frames", 12, "--fps", 24]
     src = root / "shots/逐潮 $(echo hello).mp4"
     log = cli("play", "--game", "voyage", "--demo", "--record", "input.tnr",
-              "--audio-out", "mix.wav", *options, "-o", src)
+              "--audio-out", "mix.wav", *options, "-o", src, progress=True)
+    frames = [line.split()[-1] for line in log.splitlines() if line.startswith("Tenon video frame ")]
+    assert frames == [str(i) for i in range(1, 13)]
     assert "12 frames drawn" in log and " | audio | " in log
     with wave.open(str(root / "mix.wav")) as audio:
         assert audio.getnframes() == 24000

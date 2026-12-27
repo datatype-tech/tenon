@@ -15,7 +15,7 @@ typedef struct Movie {
     Encoder encoder;
     char file[PATH_MAX], folder[PATH_MAX], silent[PATH_MAX], mix[PATH_MAX], combined[PATH_MAX];
     unsigned width, height, frames;
-    bool webm, failed;
+    bool webm, failed, progress;
     double fps;
 } Movie;
 
@@ -52,6 +52,8 @@ int32_t tenon_movie_open(int64_t id, const char* folder, const char* file, int32
     snprintf(m->silent, sizeof m->silent, "%s/color%s", folder, suffix);
     snprintf(m->combined, sizeof m->combined, "%s/result%s", folder, suffix);
     snprintf(m->mix, sizeof m->mix, "%s/mix.wav", folder);
+    const char* progress = getenv("TENON_VIDEO_PROGRESS");
+    m->progress = progress && !strcmp(progress, "1");
     m->width = width;
     m->fps = fps;
     m->height = height;
@@ -77,6 +79,8 @@ int32_t tenon_movie_push(int64_t id) {
         return 0;
     }
     m->frames++;
+    if (m->progress)
+        fprintf(stderr, "Tenon video frame %u\n", m->frames);
     return 1;
 }
 
