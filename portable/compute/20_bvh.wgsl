@@ -1,0 +1,72 @@
+fn interval(n:Node,org:vec3f,inv:vec3f,start:f32,limit:f32) -> f32 {
+    let a=(n.lo-org)*inv;
+    let b=(n.hi-org)*inv;
+    let lo=max(top(min(a,b)),start);
+    let hi=min(bottom(max(a,b)),limit);
+    return select(-1.0,lo,lo<=hi*1.000002);
+}
+
+// Project the two-dimensional edge tests along the ray's dominant axis.
+// Every shared edge uses the same two endpoints even when facing away.
+fn shear(p:vec3f,ax:vec3u,basis:vec3f) -> vec3f {
+    let z=p[ax.z];
+    return vec3f(vec2f(p[ax.x],p[ax.y])-basis.xy*z,z*basis.z);
+}
+
+// The CPU builder limits the tree to 40 levels. Siblings are contiguous.
+// Near-first traversal shortens the interval as soon as we see a surface.
+fn trace(r:Ray,anyHit:bool,secondary:bool) -> Hit {
+    var result=Hit(r.far,vec2f(0),MISS,1.0);
+    if (f[9].x==0.0) { return result; }
+    let ad=abs(r.dir);
+    let inv=select(vec3f(-1.0),vec3f(1.0),r.dir>=vec3f(0.0))/max(ad,vec3f(1e-28));
+    let first=select(1u,0u,ad.x>ad.y);
+    let z=select(first,2u,ad.z>ad[first]);
+    let ax=vec3u((z+1u)%3u,(z+2u)%3u,z);
+    let k=vec3f(r.dir[ax.x],r.dir[ax.y],1.0)*inv[z];
+    var pending:array<u32,44>;
+    var next=1u;
+    pending[0]=0u;
+    loop {
+        if (next==0u) { break; }
+        next--;
+        let node=nodes[pending[next]];
+        if (node.count==0u) {
+            let i=node.first;
+            let a=interval(nodes[i],r.org,inv,r.near,result.t);
+            let b=interval(nodes[i+1u],r.org,inv,r.near,result.t);
+            if (a>=0.0 && b>=0.0) {
+                pending[next]=i+u32(a<b);
+                next++;
+                pending[next]=i+u32(a>=b);
+                next++;
+            } else if (a>=0.0 || b>=0.0) {
+                pending[next]=i+u32(b>=0.0);
+                next++;
+            }
+            continue;
+        }
+        for (var j=0u;j<node.count;j++) {
+            let id=order[node.first+j];
+            let a=verts[faces[3u*id]];
+            if (secondary && a.water!=0u) { continue; }
+            let b=verts[faces[3u*id+1u]];
+            let c=verts[faces[3u*id+2u]];
+            let x=shear(a.posNx.xyz-r.org,ax,k);
+            let y=shear(b.posNx.xyz-r.org,ax,k);
+            let p=shear(c.posNx.xyz-r.org,ax,k);
+            let bary=vec3f(det(y.xy,p.xy),det(p.xy,x.xy),det(x.xy,y.xy));
+            if (top(bary)>0.0 && bottom(bary)<0.0) { continue; }
+            let sum=bary.x+bary.y+bary.z;
+            if (sum==0.0) { continue; }
+            let t=dot(bary,vec3f(x.z,y.z,p.z))/sum;
+            if (t<r.near || t>=result.t) { continue; }
+            let bc=bary.yz/sum;
+            let alpha=coverage(a,b,c,bc);
+            if (alpha<=select(0.0,0.5,secondary)) { continue; }
+            result=Hit(t,bc,id,alpha);
+            if (anyHit) { return result; }
+        }
+    }
+    return result;
+}

@@ -5,7 +5,7 @@ file(GLOB_RECURSE sources RELATIVE "${root}"
     "${root}/templates/*" "${root}/shaders/*" "${root}/tests/*" "${root}/tools/*" "${root}/cmake/*")
 list(APPEND sources main.bid CMakeLists.txt)
 foreach(source IN LISTS sources)
-    if(NOT source MATCHES "\\.(bid|bind|c|cpp|h|hpp|S|S\\.in|glsl|vert|frag|mjs|js|css|html|rgen|rchit|rahit|rmiss|comp|cmake|sh|py|tnm|tml|gltf)$|^CMakeLists.txt$")
+    if(NOT source MATCHES "\\.(bid|bind|c|cpp|h|hpp|S|S\\.in|glsl|wgsl|vert|frag|mjs|js|css|html|rgen|rchit|rahit|rmiss|comp|cmake|sh|py|tnm|tml|gltf)$|^CMakeLists.txt$")
         continue()
     endif()
     file(READ "${root}/${source}" code)

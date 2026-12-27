@@ -1,0 +1,131 @@
+// Keep all closest-hit paths in one loop. GPU drivers inline functions,
+// so material decoding and BVH traversal must not be cloned per bounce.
+fn evaluate(q:vec2f) -> vec4f {
+    var r=camera(q);
+    var result=vec3f(0);
+    var weight=1.;
+    var depth=1e9;
+    for (var i=0u;i<16u;i++) {
+        var ray=r;
+        var primary:Surface;
+        var first:Hit;
+        var spec=vec3f(0);
+        var incoming=vec3f(0);
+        var lit=vec3f(0);
+        var reflected=vec4f(0);
+        var bed=vec4f(0);
+        var scatter=false;
+        var count=1u;
+        for (var j=0u;j<count;j++) {
+            let secondary=j>0u;
+            if (secondary) {
+                var dir=reflect(r.dir,primary.normal);
+                var origin=offset(primary);
+                var far=1e9;
+                if (primary.water!=0u) {
+                    origin=primary.pos;
+                    if (j==2u) { dir=refract(r.dir,primary.normal,0.75019); }
+                } else if (scatter) {
+                    dir=diffuseRay(primary.normal,j);
+                    far=1.75;
+                } else if (dot(dir,primary.geometric)<=0.) { continue; }
+                ray=Ray(origin,dir,0.00008,far);
+            }
+            let info=trace(ray,false,secondary);
+            if (!secondary) { first=info; }
+            if (info.id==MISS) { continue; }
+            let h=unpackSurface(ray,info);
+            let v = -ray.dir;
+            if (!secondary) {
+                primary=h;
+                if (h.water!=0u) {
+                    primary.normal=ripple(h,v);
+                    if (fx()==2u) { count=3u; }
+                    continue;
+                }
+            }
+            let nv=saturate(dot(h.normal,v));
+            let f0=fresnel(h,nv);
+            let k=f0*(1.-0.48*h.rough)*h.ao*lightTint();
+            let d=reflect(ray.dir,h.normal);
+            let env=specSky(d,h.rough);
+            let base=(environment(h,v)*h.ao+direct(h,v,secondary))*lightTint()+h.emission;
+            if (secondary) {
+                let c=base+env*k;
+                if (scatter) {
+                    let falloff=saturate(1.-info.t/1.75);
+                    incoming+=c*falloff;
+                } else if (j==1u) { reflected=vec4f(c,info.t); }
+                else { bed=vec4f(c,info.t); }
+            } else {
+                spec=k;
+                lit=base+spec*env;
+                if (h.metal>0.2 || h.rough<0.12 || (fx()==2u && h.rough<0.48 && (nv<0.6 || h.rough<0.24))) {
+                    count=2u;
+                    incoming=env;
+                } else if (fx()==2u && f[175].y==0. && f[162].z==0. && h.rough>=0.48) {
+                    count=5u;
+                    scatter=true;
+                    spec=diffuse(h,f0)*h.ao*0.24;
+                }
+            }
+        }
+        if (first.id==MISS) {
+            result+=weight*(sky(r.dir)+vec3f(0.2,0.30,0.44)*f[6].w);
+            break;
+        }
+        let z=first.t*dot(r.dir,f[1].xyz);
+        if (i==0u) { depth=z; }
+        var c=vec3f(0);
+        if (primary.water!=0u) { c=liquid(primary,-r.dir,reflected,bed); }
+        else {
+            if (scatter) { lit+=incoming*spec; }
+            else if (reflected.w>0.) {
+                lit+=spec*(reflected.xyz-incoming)*saturate(1.2-primary.rough*1.6);
+            } else if (count==2u && f[162].z==0.) {
+                let v=sky(reflect(r.dir,primary.normal));
+                lit+=spec*v*v;
+            }
+            c=tone(lit);
+        }
+        let fog=1.-exp(-f[5].w*max(0.,z-2.6));
+        result+=mix(c,f[5].xyz,fog)*(first.alpha*weight);
+        weight*=1.-first.alpha;
+        if (weight<0.001) { break; }
+        r.near=first.t+max(1e-5,first.t*0.000002);
+    }
+    let v=atmosphere(r,q,depth,result);
+    return vec4f(saturate(v),1./(depth+f[0].w));
+}
+
+const taps=array<vec2f,8>(
+    vec2f(0.375,0.125),vec2f(0.625,0.875),vec2f(0.125,0.625),vec2f(0.875,0.375),
+    vec2f(0.25,0.375),vec2f(0.75,0.625),vec2f(0.625,0.25),vec2f(0.375,0.75)
+);
+
+@compute @workgroup_size(8,8)
+fn raygen(@builtin(global_invocation_id) id:vec3u) {
+    let dims=screen();
+    if (any(id.xy>=dims)) { return; }
+    let n=id.x+dims.x*id.y;
+    let pos=vec2f(id.xy);
+    let frame=u32(f[9].z);
+    let mode=u32(f[11].x);
+    let count=select(select(1u,2u,mode==3u),4u,mode==4u);
+    var c=vec4f(0);
+    for (var i=0u;i<count;i++) {
+        var delta=vec2f(0.5);
+        if (count>1u) { delta=taps[i]; }
+        if (mode==2u) { delta=taps[frame%8u]; }
+        let s=evaluate(pos+delta);
+        c+=vec4f(s.xyz*s.xyz,s.w)/f32(count);
+    }
+    c=vec4f(sqrt(c.xyz),c.w);
+    if (mode==2u && frame>0u) {
+        let old=film[n];
+        if (abs(old.w-c.w)<0.02*max(c.w,0.001)) {
+            c=vec4f(mix(old.xyz,c.xyz,max(0.125,1./f32(frame+1u))),c.w);
+        }
+    }
+    film[n]=c;
+}
