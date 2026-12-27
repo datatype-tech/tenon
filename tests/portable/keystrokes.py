@@ -24,7 +24,7 @@ x.XKeysymToKeycode.restype = c.c_ubyte
 xt.XTestFakeKeyEvent.argtypes = [handle,c.c_uint,c.c_int,number]
 
 
-def find():
+def find(label=b"Showcase"):
     root, parent = number(), number()
     items = c.POINTER(number)()
     count = c.c_uint()
@@ -37,7 +37,7 @@ def find():
             if x.XFetchName(d, items[i], c.byref(title)) and title.value:
                 value = title.value
                 x.XFree(title)
-                if b"Showcase" in value:
+                if label in value:
                     return items[i]
     finally:
         x.XFree(items)

@@ -6,6 +6,7 @@ import {editor} from './text.js';
 import {pad} from './pad.js';
 import {graphics} from './gpu.js';
 import {video} from './video.js';
+import {viewport} from './viewport.js';
 import {clock} from './clock.js';
 import {controls} from './controls.js';
 import {library} from './replays.js';
@@ -39,10 +40,11 @@ const studio = photography(canvas, () => engine, english);
 const mixer = audio(memory);
 const files = storage(memory, () => document.querySelector('#tenon-title').textContent, saved => menu.notice(saved));
 const menu = library(files, english, canvas);
-const {sample, attach, keep} = controls(canvas, mixer.enable);
+const {sample, attach, keep, remap} = controls(canvas, mixer.enable);
 const gpu = graphics(memory, canvas, query.get('renderer') || 'auto',monitor,fail);
 const advance = clock(gpu,monitor,studio,keep,limit,stride);
 const display = video(canvas,gpu,query,limit,()=>engine,english);
+const size = viewport(canvas,query,limit,number,()=>engine,display,remap);
 const host = {
     ...editor(memory, canvas, english),
     pad: pad(memory, attach),
@@ -51,12 +53,7 @@ const host = {
         const game = new TextDecoder().decode(bytes.subarray(0, bytes.indexOf(0)));
         mount(canvas,game);
         const opts = new Int32Array(memory().buffer, ptr, count);
-        // Size the HUD for fullscreen, even when the phone starts in portrait.
-        const longSide = Math.max(innerWidth, innerHeight);
-        const shortSide = Math.min(innerWidth, innerHeight);
-        const fit = Math.min(longSide, shortSide * 16 / 9) * (devicePixelRatio || 1);
-        const width = number('width', 160, 3840, Math.max(800, Math.min(2560, Math.ceil(fit / 16) * 16)));
-        const height = number('height', 90, 2160, Math.round(width * 9 / 16));
+        const {width,height} = size.open();
         const replay = enabled('replay'), resume = !replay && enabled('resume');
         const demo = enabled('demo') && !replay, intro = enabled('intro'), hide = enabled('no-hud');
         const persist = query.has('save') ? enabled('save') : !demo && !replay;
@@ -77,9 +74,6 @@ const host = {
             query.has('detail-px') ? Math.round(detail*1000000) : opts[21], ...display.init(width,game,opts)]);
         canvas.dataset.effects = opts[14];
         canvas.dataset.rays = opts[22];
-        canvas.width = width;
-        canvas.height = height;
-        document.documentElement.style.setProperty('--ratio', width / height);
         return 1;
     },
     next(ptr) {
@@ -153,12 +147,14 @@ function run() {
 }
 function frame(now) {
     if (canvas.dataset.state !== 'running') return;
-    const action = advance(now,ticks,restoring);
+    const resize = !restoring && size.pending(now);
+    const action = advance(now,ticks,restoring,resize);
     if (!action) return requestAnimationFrame(frame);
     ({steps,skip} = action);
     ticks += steps;
     try {
         const before = frames, start = performance.now();
+        if (resize && !skip) size.apply(now);
         engine.asyncify_start_rewind(stack);
         run();
         if (skip && frames===before) deferred += steps;

@@ -2,7 +2,6 @@
 #include "desktop.h"
 #include "photo.h"
 #include "gpu.h"
-#include "../../native/pages.h"
 #include <runtime.h>
 #include <stdio.h>
 #include <math.h>
@@ -12,13 +11,12 @@ Input input = {.x = -1, .y = -1, .running = true};
 bool headless = false;
 int renderer;
 int config[OPTIONS] = {
-    800, 450, 0, -1, 0, 0, -1, -1, 2, [EFFECTS] = 1, [ANTIALIAS] = -1, [FILTER_GAIN] = 75};
+    0, 0, 0, -1, 0, 0, -1, -1, 2, [EFFECTS] = 1, [ANTIALIAS] = -1, [FILTER_GAIN] = 75};
 int limit, stride;
 bool port_debug;
 static bool hold;
-static int ticks, frames, last_frame;
+static int ticks, frames;
 static char caption[300];
-static double baseline;
 static double clock_time, lag;
 const char* capture;
 const char *input_file, *record_file, *save_dir, *audio_file;
@@ -36,8 +34,7 @@ int32_t tenon_port_open(const char* title) {
     }
     if (config[ANTIALIAS] < 0)
         config[ANTIALIAS] = (limit || headless) ? 0 : 1;
-    if (!config[RAY_WIDTH])
-        config[RAY_WIDTH] = limit ? screen.width : screen.hardware ? 1280 : 336;
+    port_video_defaults();
     snprintf(caption, sizeof caption, "%s", title);
     if (!headless && !port_open_window(title)) {
         port_compute_stop();
@@ -65,32 +62,6 @@ int32_t tenon_port_progress(int32_t completed, int32_t total) {
         port_poll();
     return input.running ? 1 : 0;
 }
-static void stats(bool force) {
-    if (headless)
-        return;
-    double now = port_seconds(), elapsed = now - baseline;
-    if (!force && elapsed < 0.4)
-        return;
-    if (port_debug || hold || force) {
-        const double fps = baseline && elapsed > 0 ? (frames - last_frame) / elapsed : 0;
-        char text[480];
-        snprintf(text, sizeof text, "%s  |  %s  %dx%d  |  %.1f FPS  |  #%d%s  |  %s  %s  %s",
-                 caption, screen.hardware ? "Vulkan RT" : "CPU RT", screen.width, screen.height,
-                 fps, frames, hold ? "  HOLD" : "", port_aa[config[ANTIALIAS]],
-                 port_looks[config[FILTER]], port_channels[port_channel]);
-        int pages = (int)tenon_pages_total(0);
-        if (pages) {
-            size_t n = strlen(text);
-            snprintf(text + n, sizeof text - n, "  |  Pages %d/%d  %d KiB  pending %d",
-                     (int)tenon_pages_total(4), pages, (int)(tenon_pages_total(2) / 1024),
-                     (int)tenon_pages_total(8));
-        }
-        port_caption(text);
-    }
-    baseline = now;
-    last_frame = frames;
-}
-
 // Consume host shortcuts here so debug actions never enter a replay.
 static bool poll_debug(void) {
     for (;;) {
@@ -106,7 +77,7 @@ static bool poll_debug(void) {
                 clock_time = lag = 0;
                 if (!hold)
                     return true;
-                stats(true);
+                port_stats(caption, frames, hold, true);
             }
         }
         int keys =
@@ -125,7 +96,7 @@ static bool poll_debug(void) {
         if (keys & DEBUG_STEP)
             hold = true;
         if (keys && (port_debug || hold || (keys & (AA_KEY | FILTER_KEY | VIEW_KEY))))
-            stats(true);
+            port_stats(caption, frames, hold, true);
         else if (keys)
             port_caption(caption);
         if (hold || (keys & DEBUG_HOLD)) {
@@ -167,10 +138,12 @@ int32_t tenon_port_pump(void) {
     }
     if (limit)
         steps = low(steps, limit - ticks);
+    port_video_begin(!frames);
     ticks += steps;
     return steps;
 }
 int32_t tenon_port_show(void) {
+    port_video_end(hold);
     ++frames;
     port_sample_probe();
     if (photo_samples && ticks == limit) {
@@ -179,7 +152,7 @@ int32_t tenon_port_show(void) {
             return 0;
     }
     if (port_debug || hold)
-        stats(hold);
+        port_stats(caption, frames, hold, hold);
     return headless || port_present();
 }
 

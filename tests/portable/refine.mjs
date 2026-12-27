@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 
-export async function refinement({load, result, script, gpu}) {
+export async function refinement({load, result, script, gpu, call}) {
+    await resize({load,script,gpu,call});
     const report = () => script(`(async () => {
         let file;
         const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
@@ -52,4 +53,31 @@ export async function refinement({load, result, script, gpu}) {
     assert.deepEqual(tracked,[8,9,10,11,12]);
     assert.deepEqual(frames.slice(-5).map(s=>s.film.coverage),[1,2,3,4,1]);
     console.log(motion.renderer,'TAA camera tracking',tracked);
+}
+
+async function resize({load,script,gpu,call}) {
+    async function dimensions() {
+        return script(`(() => {
+            const c = document.getElementById('tenon-game');
+            const d = c.dataset;
+            return [c.width,c.height,+d.rays,+d.ticks,d.renderer,d.state];
+        })()`);
+    }
+    await load(816,520,'?no-audio=1&save=0&rays=112&aa=off',1);
+    const before = await dimensions();
+    assert.deepEqual(before.slice(0,3),[816,459,112]);
+    for (const [width,height,deviceScaleFactor,w] of [[640,400,1.5,960],[620,512,1,800]]) {
+        const start = (await dimensions())[3];
+        await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor,mobile:false});
+        let frame;
+        for (let i=0; i<500; i++) {
+            await new Promise(r=>setTimeout(r,50));
+            frame = await dimensions();
+            if (frame[0]===w && frame[3]>start || frame[5]==='error') break;
+        }
+        assert.deepEqual(frame.slice(0,3),[w,w*9/16,112]);
+        assert.ok(frame[3]>start);
+        assert.deepEqual(frame.slice(4),[gpu?'webgpu':'wasm-rt','running']);
+        console.log('resize',frame);
+    }
 }

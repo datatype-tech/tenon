@@ -87,5 +87,6 @@ void port_free_geometry(void);
 void port_free_fonts(void);
 void port_defaults(int32_t* options);
 bool port_surface(int width, int height);
+bool port_resize(int width, int height);
 void port_release(void);
 #endif

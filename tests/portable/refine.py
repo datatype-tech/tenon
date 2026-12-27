@@ -46,6 +46,9 @@ with tempfile.TemporaryDirectory(prefix="tenon-refine-") as work:
     run(app, "build", project, "--target", "linux-live", "--release")
     game = project / "build/linux-live/game"
     run(app, "build", project, "--target", "web", "--release")
+    if shutil.which("xvfb-run"):
+        run("env", "TENON_PRIVATE_XVFB=1", "xvfb-run", "-a", "-s",
+            "-screen 0 1280x720x24", sys.executable, "-B", source.with_name("window_size.py"), game)
     probes = {}
     for mode in modes:
         for view in ["beauty", "albedo", "normal", "depth", "roughness", "metallic", "ao", "triangles"]:

@@ -22,20 +22,10 @@ void port_hid_clear(HANDLE handle);
 void port_hid_event(HRAWINPUT ref);
 void port_reset_keys(void);
 void port_press(int key, bool down);
-static void resize_window(bool full) {
-    RECT rect = saved;
-    if (full) {
-        GetWindowRect(window, &saved);
-        MONITORINFO monitor = {.cbSize = sizeof(monitor)};
-        GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor);
-        rect = monitor.rcMonitor;
-    }
-    input.fullscreen = full;
-    SetWindowLongPtr(window, GWL_STYLE, (full ? WS_POPUP : WS_OVERLAPPEDWINDOW) | WS_VISIBLE);
-    SetWindowPos(window, HWND_TOP, rect.left, rect.top, rect.right - rect.left,
-                 rect.bottom - rect.top, SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
-}
+#include "display_win.h"
 static int paint(HDC dc) {
+    info.bmiHeader.biWidth = screen.width;
+    info.bmiHeader.biHeight = -screen.height;
     return StretchDIBits(dc, bounds.x, bounds.y, bounds.w, bounds.h, 0, 0, screen.width,
                          screen.height, screen.pixels, &info, DIB_RGB_COLORS, SRCCOPY);
 }
@@ -46,6 +36,13 @@ static LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM k, LPARAM l) {
     case WM_DESTROY:
     case WM_CLOSE:
         input.running = false;
+        return 0;
+    case WM_DPICHANGED:
+        if (!input.fullscreen) {
+            const RECT* rect = (const RECT*)l;
+            SetWindowPos(w, NULL, rect->left, rect->top, rect->right - rect->left,
+                         rect->bottom - rect->top, SWP_NOACTIVATE | SWP_NOZORDER);
+        }
         return 0;
     case WM_SIZE:
         bounds = port_letterbox(LOWORD(l), HIWORD(l));
@@ -128,8 +125,13 @@ void port_poll(void) {
     input.controller = pad;
 }
 
+Box2 port_client_area(void) {
+    RECT r = {0};
+    GetClientRect(window, &r);
+    return (Box2){0, 0, r.right, r.bottom};
+}
 bool port_open_window(const char* title) {
-    SetProcessDPIAware();
+    desktop_dpi();
     QueryPerformanceFrequency(&frequency);
     HINSTANCE instance = GetModuleHandleW(NULL);
     WNDCLASSW cls = {.style = CS_OWNDC,
@@ -147,7 +149,8 @@ bool port_open_window(const char* title) {
                                         .biBitCount = 32,
                                         .biCompression = BI_RGB};
     bounds = port_letterbox(screen.width, screen.height);
-    RECT box = {0, 0, screen.width, screen.height};
+    Box2 opening = port_window_size(GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+    RECT box = {0, 0, opening.w, opening.h};
     AdjustWindowRect(&box, WS_OVERLAPPEDWINDOW, FALSE);
     WCHAR caption[256] = L"Tenon";
     MultiByteToWideChar(CP_UTF8, 0, title, -1, caption, 256);

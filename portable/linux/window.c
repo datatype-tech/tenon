@@ -21,6 +21,21 @@ Box2 port_bounds(void) {
     SDL_GetWindowSizeInPixels(window, &w, &h);
     return port_letterbox(w, h);
 }
+Box2 port_client_area(void) {
+    Box2 area = {0};
+    SDL_GetWindowSizeInPixels(window, &area.w, &area.h);
+    return area;
+}
+static bool bind_screen(void) {
+    if (image && image->pixels == screen.pixels && image->w == screen.width &&
+        image->h == screen.height)
+        return true;
+    if (image)
+        SDL_DestroySurface(image);
+    image = SDL_CreateSurfaceFrom(screen.width, screen.height, SDL_PIXELFORMAT_ARGB8888,
+                                  screen.pixels, screen.width * 4);
+    return image != NULL;
+}
 bool port_open_window(const char* title) {
     if (!SDL_Init(SDL_INIT_VIDEO))
         return false;
@@ -28,10 +43,11 @@ bool port_open_window(const char* title) {
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (input.fullscreen)
         flags |= SDL_WINDOW_FULLSCREEN;
-    window = SDL_CreateWindow(title, screen.width, screen.height, flags);
-    image = SDL_CreateSurfaceFrom(screen.width, screen.height, SDL_PIXELFORMAT_ARGB8888,
-                                  screen.pixels, screen.width * 4);
-    return window && image;
+    SDL_Rect work = {0};
+    SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &work);
+    Box2 opening = port_window_size(work.w, work.h);
+    window = SDL_CreateWindow(title, opening.w, opening.h, flags);
+    return window && bind_screen();
 }
 bool port_present(void) {
     if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED)
@@ -39,7 +55,7 @@ bool port_present(void) {
     Box2 b = port_bounds();
     SDL_Surface* dest = SDL_GetWindowSurface(window);
     SDL_Rect rect = {b.x, b.y, b.w, b.h};
-    return dest && SDL_FillSurfaceRect(dest, NULL, 0) &&
+    return dest && bind_screen() && SDL_FillSurfaceRect(dest, NULL, 0) &&
            SDL_BlitSurfaceScaled(image, NULL, dest, &rect, SDL_SCALEMODE_LINEAR) &&
            SDL_UpdateWindowSurface(window);
 }

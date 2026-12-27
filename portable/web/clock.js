@@ -4,12 +4,12 @@
 export function clock(gpu, monitor, studio, keep, limit, stride) {
     let previous, lag = 0;
     document.addEventListener('visibilitychange', () => { previous = undefined; });
-    return (now,ticks,restoring) => {
+    return (now,ticks,restoring,resize) => {
         if (document.hidden || studio.active() || monitor.skip()) {
             previous = undefined;
             return null;
         }
-        const busy = gpu.busy(limit && ticks >= limit);
+        const busy = gpu.busy(resize || (limit && ticks >= limit));
         if (busy && (limit || restoring || monitor.frozen())) {
             if (!restoring && ticks < limit) keep();
             return null;

@@ -66,3 +66,10 @@ assert.equal(fixed(2017,19,false),null);
 assert.equal(kept,1);
 flight = 0;
 assert.deepEqual(fixed(3000,19,false),{steps:0,skip:false});
+
+// Reallocation must wait for both presentation slots, without freezing input.
+const resize = setup();
+flight = 1;
+assert.deepEqual(resize(0,0,false,true),{steps:1,skip:true});
+flight = 0;
+assert.deepEqual(resize(17,1,false,true),{steps:1,skip:false});

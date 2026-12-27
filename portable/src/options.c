@@ -1,3 +1,4 @@
+#include "usage.h"
 #include "inspect.h"
 #include "desktop.h"
 #include "photo.h"
@@ -60,8 +61,15 @@ static bool option(const char* key, const char* arg) {
             fputs("Tenon: DLSS requires a full NGX client. Use --aa taa here.\n", stderr);
         return false;
     }
-    if (!strcmp(key, "--rays"))
-        return number(arg, config + RAY_WIDTH, 96, 3840);
+    if (!strcmp(key, "--rays")) {
+        if (!strcmp(arg, "native"))
+            config[RAY_WIDTH] = -1;
+        else if (!strcmp(arg, "auto"))
+            config[RAY_WIDTH] = 0;
+        else
+            return number(arg, config + RAY_WIDTH, 96, 3840);
+        return true;
+    }
     if (!strcmp(key, "--capture") || !strcmp(key, "--out")) {
         size_t n = strlen(arg);
         if (n <= 4 || strcmp(arg + n - 4, ".png"))
@@ -129,23 +137,7 @@ bool port_options(void) {
     for (int i = 1; i < bid_argc; ++i) {
         const char* arg = bid_argv[i];
         if (!strcmp(arg, "--help") || !strcmp(arg, "-h")) {
-            puts("Tenon game player\n"
-                 "  --demo --intro --settings --lang zh|en --no-hud --fullscreen\n"
-                 "  --renderer auto|gpu|software --width W --height H --lod 0..2 --fx 0..2 "
-                 "--detail-px 0..64 --rays 96..3840\n"
-                 "  --view beauty|albedo|normal|depth|roughness|metallic|ao|triangles --probe X,Y\n"
-                 "  --aa off|fxaa|taa|ssaa2|ssaa4 --filter-strength 0..100\n"
-                 "  --filter off|convex|vignette|mono|cinema|warm|cool|sepia\n"
-                 "  --weather auto|off|clear|sunset|cloudy|rain|storm|snow|fog --wind 0..85\n"
-                 "  --record FILE.tnr | --replay FILE.tnr --save-dir DIR\n"
-                 "  --resume FILE.tnr [--resume-tick N] [--record NEW.tnr]\n"
-                 "  [--headless] --ticks N [--stride 1..120] --capture FILE.png\n"
-                 "  --no-audio --mute --layout headphones|stereo|5.1|7.1\n"
-                 "  --photo SPP (1..64, with --ticks and --capture) or F8 for a ray-traced PNG\n"
-                 "  --audio-out FILE.wav (headless, requires a game with audio)\n"
-                 "  --debug   F3 statistics, F4 AA, F5 filter, F6 freeze, F7 step, F9 view, F11 "
-                 "fullscreen, "
-                 "Esc quit, P pause, Enter confirm, F2 settings");
+            port_usage();
             exit(0);
         }
         if (!strcmp(arg, "--window"))
@@ -177,6 +169,7 @@ bool port_options(void) {
         fputs("Tenon: --photo requires --ticks and --capture\n", stderr);
         return false;
     }
+    port_default_size();
     if (!port_probe_valid(config[WIDTH], config[HEIGHT]) || (photo_samples && port_channel)) {
         fputs("Tenon: probe outside output or attribute view with --photo\n", stderr);
         return false;

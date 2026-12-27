@@ -56,6 +56,13 @@ int32_t tenon_port_open(const char* title) {
     screen.hardware = gpu > 0;
     return gpu >= 0;
 }
+__attribute__((export_name("tenon_resize"))) int port_web_resize(int w, int h) {
+    if (!port_resize(w, h))
+        return 0;
+    options[WIDTH] = w;
+    options[HEIGHT] = h;
+    return 1;
+}
 // Called only between game ticks. A newly compiled pipeline can take
 // over from the CPU without pausing or replaying any game state.
 __attribute__((export_name("tenon_video"))) int port_video(int samples, int aa, int style,

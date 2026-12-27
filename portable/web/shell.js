@@ -1,5 +1,6 @@
 // Keep the canvas, panel and key bindings usable on a touchscreen or a keyboard.
 export function shell(canvas, query, english, inspector) {
+    fullscreen(canvas);
     const el = id => document.getElementById(id);
     const form = el('display'), options = el('options');
     const close = () => {
@@ -61,10 +62,12 @@ export function shell(canvas, query, english, inspector) {
         const {width,height} = canvas;
         const resolution = form.elements.width;
         resolution.replaceChildren();
+        const auto = !query.has('width') && !query.has('height');
+        resolution.add(new Option(english ? 'Automatic' : '跟随窗口', 'auto', false, auto));
         for (const w of [...new Set([width,480,640,800,960,1280,1600,1920,2560,3840])].sort((a,b) => a-b)) {
             const h = Math.round(w * height / width);
             if (h < 90 || h > 2160) continue;
-            resolution.add(new Option(w + ' × ' + h, w, false, w === width));
+            resolution.add(new Option(w + ' × ' + h, w, false, !auto && w === width));
         }
         form.elements.renderer.value = ({webgpu:'gpu',wasm:'software'})[query.get('renderer')] ||
             query.get('renderer') || 'auto';
@@ -76,7 +79,12 @@ export function shell(canvas, query, english, inspector) {
         event.preventDefault();
         const url = new URL(location.href);
         for (const [key,value] of new FormData(form)) url.searchParams.set(key, value);
-        url.searchParams.set('height', Math.round(form.elements.width.value * canvas.height / canvas.width));
+        if (form.elements.width.value==='auto') {
+            url.searchParams.delete('width');
+            url.searchParams.delete('height');
+        } else {
+            url.searchParams.set('height', Math.round(form.elements.width.value * canvas.height / canvas.width));
+        }
         location.assign(url);
     };
     for (const type of ['pointerdown','focusin']) document.addEventListener(type, event => {
@@ -136,4 +144,31 @@ export async function loadModule(imports) {
     return streaming && WebAssembly.instantiateStreaming
         ? WebAssembly.instantiateStreaming(stream, imports)
         : WebAssembly.instantiate(await stream.arrayBuffer(), imports);
+}
+
+function fullscreen(canvas) {
+    const full = document.querySelector('#fullscreen');
+    // Some embedded and mobile browsers deny fullscreen even during a
+    // user gesture. Keep the player usable at the full viewport size.
+    const root = document.documentElement;
+    const theater = () => root.classList.contains('tenon-full');
+    function fit(enabled) {
+        root.classList.toggle('tenon-full',enabled);
+        document.dispatchEvent(new Event('tenonviewchange'));
+    }
+    full.onclick = async () => {
+        if (theater()) fit(false);
+        else if (document.fullscreenElement) await document.exitFullscreen().catch(()=>{});
+        else if (!document.fullscreenEnabled) fit(true);
+        else try { await root.requestFullscreen(); } catch { fit(true); }
+        canvas.focus({preventScroll: true});
+    };
+    window.addEventListener('keydown', e => {
+        if (theater() && e.code==='Escape' && !document.getElementById('studio').open &&
+            document.getElementById('display').hidden && document.getElementById('library').hidden) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            fit(false);
+        }
+    },true);
 }

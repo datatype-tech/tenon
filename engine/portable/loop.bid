@@ -105,6 +105,9 @@ private var run(game,cfg) => {
         if (budget<0) return false;
         const edge=api.input(1);
         if (budget==0 || (down(edge,131072) && !cfg.game.menu.events.modal())) break;
+        // Output can change on fullscreen, DPI or window resize.
+        capture.width=api.option(0); capture.height=api.option(1);
+        cfg.capture.width=capture.width; cfg.capture.height=capture.height;
         const steps=replay ? math.min(budget,cfg.game.tape.ticks-ticks) : budget;
         if (!replay && !cfg.game.demo) {
             cfg.game.pad.update(api.input(6));

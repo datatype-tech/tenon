@@ -10,6 +10,7 @@ host.js
 gpu.js
 compute.js
 video.js
+viewport.js
 replays.js
 pad.js
 text.js

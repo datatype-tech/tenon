@@ -130,30 +130,6 @@ export function controls(canvas, enableAudio) {
         });
     }
     for (const button of document.querySelectorAll('#tenon-player button[data-key]')) attach(button);
-    const full = document.querySelector('#fullscreen');
-    // Some embedded and mobile browsers deny fullscreen even during a
-    // user gesture. Keep the player usable at the full viewport size.
-    const root = document.documentElement;
-    const theater = () => root.classList.contains('tenon-full');
-    function fit(enabled) {
-        root.classList.toggle('tenon-full',enabled);
-        document.dispatchEvent(new Event('tenonviewchange'));
-    }
-    full.onclick = async () => {
-        if (theater()) fit(false);
-        else if (document.fullscreenElement) await document.exitFullscreen().catch(()=>{});
-        else if (!document.fullscreenEnabled) fit(true);
-        else try { await root.requestFullscreen(); } catch { fit(true); }
-        canvas.focus({preventScroll: true});
-    };
-    window.addEventListener('keydown', e => {
-        if (theater() && e.code==='Escape' && !document.getElementById('studio').open &&
-            document.getElementById('display').hidden && document.getElementById('library').hidden) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            fit(false);
-        }
-    },true);
     const poll = () => {
         let list;
         if (document.hasFocus() && !document.hidden && !document.querySelector('#tenon-input:not([hidden])')) {
@@ -190,5 +166,16 @@ export function controls(canvas, enableAudio) {
         target.set(state);
         target[10] = +skip;
     }
-    return {sample,attach,keep};
+    function remap(sx,sy) {
+        const map = (p,scale) => p<0 ? p : Math.floor((p+.5)*scale);
+        x = map(x,sx);
+        y = map(y,sy);
+        originX = map(originX,sx);
+        originY = map(originY,sy);
+        for (const entry of queue) {
+            for (const i of [2,8]) entry[i] = map(entry[i],sx);
+            for (const i of [3,9]) entry[i] = map(entry[i],sy);
+        }
+    }
+    return {sample,attach,keep,remap};
 }

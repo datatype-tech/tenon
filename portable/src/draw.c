@@ -10,16 +10,31 @@ Surface screen;
 const float port_near = 0.04f;
 
 bool port_surface(int width, int height) {
-    if (width < 160 || height < 90 || width > 3840 || height > 2160 || screen.pixels)
+    if (screen.pixels)
         return false;
-    size_t count = (size_t)width * height;
-    screen =
-        (Surface){width, height, calloc(count, sizeof(uint32_t)), malloc(count * sizeof(float)),
-                  false, false};
-    if (screen.pixels && screen.depth)
+    return port_resize(width, height);
+}
+
+// Keep the previous surface on allocation failure. Only the output and
+// sampling history change. Geometry, assets, fonts and controls stay live.
+bool port_resize(int width, int height) {
+    if (width < 160 || height < 90 || width > 3840 || height > 2160)
+        return false;
+    if (width == screen.width && height == screen.height)
         return true;
-    port_release();
-    return false;
+    size_t count = (size_t)width * height;
+    uint32_t* pixels = calloc(count, sizeof(uint32_t));
+    float* depth = malloc(count * sizeof(float));
+    if (!pixels || !depth) {
+        free(pixels);
+        free(depth);
+        return false;
+    }
+    free(screen.pixels);
+    free(screen.depth);
+    screen = (Surface){width, height, pixels, depth, screen.hardware, false};
+    tenon_rt_reset_history(1);
+    return true;
 }
 void port_release(void) {
     port_free_geometry();
@@ -72,7 +87,8 @@ int32_t tenon_port_material(int32_t index, double r, double g, double b, double 
                             double er, double eg, double eb, double mapping_scale) {
     if (index != view.materials || (unsigned)index >= MAX_MATERIALS)
         return 0;
-    view.paint[view.materials++] = (Paint){vec(r, g, b), vec(er, eg, eb), metal, rough, mapping_scale, NULL, NULL};
+    view.paint[view.materials++] =
+        (Paint){vec(r, g, b), vec(er, eg, eb), metal, rough, mapping_scale, NULL, NULL};
     return 1;
 }
 
@@ -101,10 +117,15 @@ int32_t tenon_rt_light(int64_t id, int32_t kind, double px, double py, double pz
                        double spread, double inner, double outer) {
     if (id != 1 || view.lights >= MAX_LIGHTS || (unsigned)kind > 3)
         return 0;
-    view.light[view.lights++] = (Lamp){vec(px, py, pz), unit(vec(dx, dy, dz)),
-                                       vec(r, g, b),    range * range,
-                                       spread,          inner,
-                                       outer,           0, kind};
+    view.light[view.lights++] = (Lamp){vec(px, py, pz),
+                                       unit(vec(dx, dy, dz)),
+                                       vec(r, g, b),
+                                       range * range,
+                                       spread,
+                                       inner,
+                                       outer,
+                                       0,
+                                       kind};
     return 1;
 }
 int32_t tenon_environment_water(int64_t frame, int32_t object, int32_t kind, double level,
@@ -150,9 +171,10 @@ int32_t tenon_environment_begin(int64_t frame, int32_t active, double time, doub
     return 1;
 }
 
-int32_t tenon_environment_cycle(int64_t frame, double stars, double fill, double r, double g, double b) {
-    if (frame != 1 || !(stars >= 0 && stars <= 1 && fill >= 0 && fill <= 1 && r >= 0 && r <= 5 && g >= 0 && g <= 5 &&
-                        b >= 0 && b <= 5))
+int32_t tenon_environment_cycle(int64_t frame, double stars, double fill, double r, double g,
+                                double b) {
+    if (frame != 1 || !(stars >= 0 && stars <= 1 && fill >= 0 && fill <= 1 && r >= 0 && r <= 5 &&
+                        g >= 0 && g <= 5 && b >= 0 && b <= 5))
         return 0;
     view.stars = stars;
     view.solar = scale(vec(sqrtf(r), sqrtf(g), sqrtf(b)), 255);

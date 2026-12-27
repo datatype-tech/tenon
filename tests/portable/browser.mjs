@@ -96,7 +96,7 @@ await browser(gpu, async ({call,script,errors}) => {
         await book({script,call,load,result,capture,expected,ticks,gpu});
     } else if (game==='refine') {
         const {refinement} = await import('./refine.mjs');
-        await refinement({load,result,script,gpu});
+        await refinement({load,result,script,gpu,call});
         const {inspection} = await import('./probe.mjs');
         await inspection({load,call,script,capture});
     } else if (game==='paged') {

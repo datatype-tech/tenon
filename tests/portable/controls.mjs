@@ -18,7 +18,7 @@ globalThis.document = Object.assign(new EventTarget(),{
 });
 let connected;
 Object.defineProperty(globalThis,'navigator',{value:{getGamepads:()=>connected}});
-const {sample, keep} = controls(canvas, ()=>{});
+const {sample, keep, remap} = controls(canvas, ()=>{});
 const values = new Int32Array(11);
 function next(skip=false) {
     sample(values,0,skip);
@@ -70,4 +70,12 @@ for(let i=0;i<80;i++) tap(i,4);
 keep();
 assert.equal(next()[2],16);
 emit(window,'blur');
+assert.deepEqual(next().slice(0,4),[0,0,-1,-1]);
+
+tap(22,37);
+keep();
+tap(55,93,'touch');
+remap(2,3);
+assert.deepEqual(next(),[0,click,45,112,0,0,2,0,45,112]);
+assert.deepEqual(next(),[0,click,111,280,0,0,1,0,111,280]);
 assert.deepEqual(next().slice(0,4),[0,0,-1,-1]);
