@@ -20,7 +20,7 @@ static float noise(float x, float y) {
            v * ((1 - u) * grid(i, j + 1) + u * grid(i + 1, j + 1));
 }
 
-static V3 background(V3 d) {
+V3 port_background(V3 d) {
     if (!view.mode && view.dome.image.width)
         return panorama_sky(d, 0);
     float lift = sqrtf(sat(d.y));
@@ -71,7 +71,7 @@ void port_draw_sky(void) {
         for (int x = 0; x < w + step; x += step) {
             V3 dir = view.ortho ? view.forward
                                 : unit(add(base, scale(view.right, (x - 0.5f * w) / view.focal)));
-            cur[x / step] = add(background(dir), scale(vec(51, 77, 112), view.flash));
+            cur[x / step] = add(port_background(dir), scale(vec(51, 77, 112), view.flash));
         }
         if (!y)
             continue;

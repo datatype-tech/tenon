@@ -1,4 +1,5 @@
 #include "desktop.h"
+#include "photo.h"
 #include <runtime.h>
 #include <stdio.h>
 
@@ -70,6 +71,8 @@ static bool option(const char* key, const char* arg) {
                 return true;
             }
     }
+    if (!strcmp(key, "--photo") && !photo_samples)
+        return number(arg, &photo_samples, 1, 64);
     if (!strcmp(key, "--ticks"))
         return number(arg, &limit, 1, 1296000);
     if (!strcmp(key, "--stride"))
@@ -106,6 +109,7 @@ bool port_options(void) {
                  "  --resume FILE.tnr [--resume-tick N] [--record NEW.tnr]\n"
                  "  [--headless] --ticks N [--stride 1..120] --capture FILE.png\n"
                  "  --no-audio --mute --layout headphones|stereo|5.1|7.1\n"
+                 "  --photo SPP (1..64, with --ticks and --capture) or F8 for a ray-traced PNG\n"
                  "  --audio-out FILE.wav (headless, requires a game with audio)\n"
                  "  --debug   F3 statistics, F6 freeze, F7 step, F11 fullscreen, Esc quit, P pause, Enter confirm, F2 settings");
             exit(0);
@@ -134,6 +138,10 @@ bool port_options(void) {
             fprintf(stderr, "Tenon: invalid option or value for %s\n", arg);
             return false;
         }
+    }
+    if (photo_samples && (!capture || !limit)) {
+        fputs("Tenon: --photo requires --ticks and --capture\n", stderr);
+        return false;
     }
     config[OFFLINE] = headless;
     if (audio_file && (!headless || config[NO_AUDIO])) {

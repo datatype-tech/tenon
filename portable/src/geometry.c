@@ -1,4 +1,5 @@
 #include "geometry.h"
+#include "photo_scene.h"
 #include "gpu.h"
 #include "render.h"
 #include "render/projection.h"
@@ -6,6 +7,10 @@ _Static_assert(sizeof(Point) == VERTEX_SIZE && sizeof(Face) == 12, "packed verte
 static Point* points;
 static Face* triangles;
 static int used, count, capacity, faces;
+
+PhotoMesh port_photo_mesh(void) {
+    return (PhotoMesh){points, triangles, count, NULL, NULL};
+}
 
 void port_begin_geometry(void) {
     used = count = 0;

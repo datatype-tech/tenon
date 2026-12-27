@@ -1,4 +1,5 @@
 import {shell, loadModule} from './shell.js';
+import {photography} from './photo.js';
 import {inspect} from './inspector.js';
 import {editor} from './text.js';
 import {pad} from './pad.js';
@@ -31,6 +32,7 @@ let engine, stack, steps, lag = 0, previous, ticks = 0, frames = 0, image;
 let restoring = false;
 const memory = () => engine.memory;
 const monitor = inspect(canvas, memory, english, enabled('debug'));
+const studio = photography(canvas, () => engine, english);
 const mixer = audio(memory);
 const files = storage(memory, () => document.querySelector('h1').textContent, saved => menu.notice(saved));
 const menu = library(files, english, canvas);
@@ -97,6 +99,7 @@ const host = {
         }
         ctx.putImageData(image, 0, 0);
         panel.hidden = true;
+        studio.ready(true);
         canvas.dataset.frames = ++frames;
         canvas.dataset.ticks = ticks;
     },
@@ -112,11 +115,13 @@ const host = {
 function finish(code) {
     if (code) throw new Error(log[2].trim() || 'Game exit ' + code);
     monitor.finish();
+    studio.ready(false);
     canvas.dataset.result = log[1].trim();
     canvas.dataset.state = 'complete';
     menu.end(!limit);
 }
 function fail(err) {
+    studio.ready(false);
     console.error(err);
     canvas.dataset.state = 'error';
     panel.hidden = false;
@@ -136,7 +141,7 @@ function run() {
     requestAnimationFrame(frame);
 }
 function frame(now) {
-    if (document.hidden || monitor.skip()) {
+    if (document.hidden || studio.active() || monitor.skip()) {
         previous = undefined;
         return requestAnimationFrame(frame);
     }

@@ -13,3 +13,5 @@ mark.svg
 panels.css
 inspector.js
 shell.js
+photo.js
+photo.css

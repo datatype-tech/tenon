@@ -21,7 +21,7 @@ export function controls(canvas, enableAudio) {
         if (document.querySelector('#tenon-input:not([hidden])')) return;
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         enableAudio();
-        if (event.code === 'F11' || event.target.closest?.('#library,#display,#inspector')) return;
+        if (event.code === 'F11' || event.target.closest?.('#library,#display,#inspector,#studio')) return;
         if (event.target.closest?.('button,a') && ['Space', 'Enter', 'Tab'].includes(event.code)) return;
         if (keys[event.code] && (event.code !== 'Tab' || document.activeElement === canvas)) {
             event.preventDefault();

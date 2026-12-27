@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <xinput.h>
 #include "desktop.h"
+#include "photo.h"
 
 static int code(WPARAM k) {
     switch (k) {
@@ -47,6 +48,8 @@ static int code(WPARAM k) {
         return DEBUG_INFO;
     case VK_F6:
         return DEBUG_HOLD;
+    case VK_F8:
+        return PHOTO_KEY;
     case VK_F7:
         return DEBUG_STEP;
     case VK_F2:

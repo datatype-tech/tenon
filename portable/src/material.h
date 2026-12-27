@@ -45,20 +45,11 @@ static Vec4 fetch(const Paint* m, const MaterialFace* face, int slot, Vec4 coord
 static V3 modulate(V3 value, Vec4 amount) {
     return vec(value.x * amount.x, value.y * amount.y, value.z * amount.z);
 }
-static bool mapped_pixel(const Paint* source, const MaterialFace* face, const Varying* a,
-                         const Varying* b, const Varying* c, float i, float j, float k, V3* rgb,
-                         float* alpha, float visible) {
-    Vec4 uv = {a->u * i + b->u * j + c->u * k, a->v * i + b->v * j + c->v * k,
-               a->u1 * i + b->u1 * j + c->u1 * k, a->v1 * i + b->v1 * j + c->v1 * k};
+static inline float sample_material(Paint* target, const MaterialFace* face, Vec4 uv, V3* normal) {
+    const Paint* source = target;
     const Texture* maps = source->texture;
-    if (maps->flags & MAP_BLEND) {
-        *alpha = opacity(view.texels, maps, source->mapping, uv);
-        if (*alpha <= 0)
-            return false;
-    } else if (!covered(view.texels, maps, source->mapping, uv))
-        return false;
     Paint paint = *source;
-    V3 n = unit(*rgb);
+    V3 n = unit(*normal);
     if (maps[0].width)
         paint.base = modulate(paint.base, fetch(source, face, 0, uv));
     if (maps[1].width) {
@@ -80,6 +71,25 @@ static bool mapped_pixel(const Paint* source, const MaterialFace* face, const Va
     float ao = 1;
     if (maps[4].width)
         ao -= map_amount(maps[4]) * (1 - fetch(source, face, 4, uv).x);
+    *normal = n;
+    *target = paint;
+    return ao;
+}
+static inline bool mapped_pixel(const Paint* source, const MaterialFace* face, const Varying* a,
+                         const Varying* b, const Varying* c, float i, float j, float k, V3* rgb,
+                         float* alpha, float visible) {
+    Vec4 uv = {a->u * i + b->u * j + c->u * k, a->v * i + b->v * j + c->v * k,
+               a->u1 * i + b->u1 * j + c->u1 * k, a->v1 * i + b->v1 * j + c->v1 * k};
+    const Texture* maps = source->texture;
+    if (maps->flags & MAP_BLEND) {
+        *alpha = opacity(view.texels, maps, source->mapping, uv);
+        if (*alpha <= 0)
+            return false;
+    } else if (!covered(view.texels, maps, source->mapping, uv))
+        return false;
+    Paint paint = *source;
+    V3 n = *rgb;
+    float ao = sample_material(&paint, face, uv, &n);
     V3 world = combine(a->position, b->position, c->position, i, j, k);
     V3 eye = view.ortho ? scale(view.forward, -1) : unit(sub(view.eye, world));
     V3 light = port_lit(&paint, world, n, eye, ao, visible);

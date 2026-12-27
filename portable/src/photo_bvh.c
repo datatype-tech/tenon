@@ -1,0 +1,134 @@
+#include "photo_scene.h"
+#include <float.h>
+
+// Bin along the widest centroid extent. Siblings occupy adjacent slots, so
+// only one link and the bounds are needed for an interior node.
+enum { BINS = 12, LEAF = 5, MAX_LEVELS = 40 };
+typedef struct {
+    V3 lo, hi;
+} Bounds;
+typedef struct {
+    Bounds bounds;
+    V3 center;
+} Entry;
+typedef struct {
+    PhotoMesh* mesh;
+    Entry* table;
+    int used;
+} Build;
+static const Bounds empty = {{FLT_MAX, FLT_MAX, FLT_MAX}, {-FLT_MAX, -FLT_MAX, -FLT_MAX}};
+
+static V3 lower(V3 a, V3 b) {
+    return vec(a.x < b.x ? a.x : b.x, a.y < b.y ? a.y : b.y, a.z < b.z ? a.z : b.z);
+}
+static V3 upper(V3 a, V3 b) {
+    return vec(a.x > b.x ? a.x : b.x, a.y > b.y ? a.y : b.y, a.z > b.z ? a.z : b.z);
+}
+static Bounds join(Bounds a, Bounds b) {
+    return (Bounds){lower(a.lo, b.lo), upper(a.hi, b.hi)};
+}
+static float area(Bounds a) {
+    V3 d = sub(a.hi, a.lo);
+    return d.x * d.y + d.y * d.z + d.x * d.z;
+}
+
+static void split(Build* tree, int slot, int start, int size, int level) {
+    Entry* table = tree->table;
+    int* ids = tree->mesh->ids + start;
+    PhotoNode* node = tree->mesh->nodes + slot;
+    Bounds box = empty, centers = empty;
+    for (int i = 0; i < size; ++i) {
+        Entry e = table[ids[i]];
+        box = join(box, e.bounds);
+        centers = join(centers, (Bounds){e.center, e.center});
+    }
+    *node = (PhotoNode){box.lo, box.hi, start, size};
+    if (size <= LEAF || level == MAX_LEVELS)
+        return;
+    V3 extent = sub(centers.hi, centers.lo);
+    int axis = extent.x > extent.y ? 0 : 1;
+    if (extent.z > component(extent, axis))
+        axis = 2;
+    float length = component(extent, axis);
+    if (!(length > 1e-8f))
+        return;
+    float origin = component(centers.lo, axis), step = BINS / length;
+    Bounds buckets[BINS];
+    int counts[BINS] = {0};
+    for (int i = 0; i < BINS; i++)
+        buckets[i] = empty;
+    for (int i = 0; i < size; ++i) {
+        Entry e = table[ids[i]];
+        int k = low(BINS - 1, (int)((component(e.center, axis) - origin) * step));
+        buckets[k] = join(buckets[k], e.bounds);
+        counts[k]++;
+    }
+    float prefix[BINS];
+    int count = 0;
+    Bounds total = empty;
+    for (int i = 0; i < BINS; ++i) {
+        count += counts[i];
+        total = join(total, buckets[i]);
+        prefix[i] = count * area(total);
+    }
+    count = 0;
+    total = empty;
+    float best = (size - 1) * area(box);
+    int mid = -1;
+    for (int i = BINS - 1; i > 0; --i) {
+        count += counts[i];
+        total = join(total, buckets[i]);
+        float cost = prefix[i - 1] + count * area(total);
+        if (cost < best) {
+            mid = i;
+            best = cost;
+        }
+    }
+    if (mid < 0)
+        return;
+    int left = 0;
+    for (int i = 0; i < size; ++i) {
+        int t = ids[i];
+        if ((component(table[t].center, axis) - origin) * step < mid) {
+            ids[i] = ids[left];
+            ids[left++] = t;
+        }
+    }
+    if (!left || left == size)
+        return;
+    node->first = tree->used;
+    node->count = 0;
+    tree->used += 2;
+    split(tree, node->first, start, left, level + 1);
+    split(tree, node->first + 1, start + left, size - left, level + 1);
+}
+
+bool photo_build(PhotoMesh* mesh) {
+    if (!mesh->count)
+        return true;
+    Entry* table = malloc(mesh->count * sizeof(Entry));
+    mesh->nodes = malloc(2 * mesh->count * sizeof(PhotoNode));
+    mesh->ids = malloc(mesh->count * sizeof(int));
+    if (!table || !mesh->nodes || !mesh->ids) {
+        free(table);
+        return false;
+    }
+    for (int i = 0; i < mesh->count; i++) {
+        Face f = mesh->faces[i];
+        V3 a = mesh->points[f.a].data.position, b = mesh->points[f.b].data.position;
+        V3 c = mesh->points[f.c].data.position;
+        table[i].bounds = (Bounds){lower(lower(a, b), c), upper(upper(a, b), c)};
+        table[i].center = scale(add(a, add(b, c)), 1.0f / 3.0f);
+        V3 m = table[i].center;
+        if (!isfinite(m.x) || !isfinite(m.y) || !isfinite(m.z) || fabsf(m.x) > 1e15f ||
+            fabsf(m.y) > 1e15f || fabsf(m.z) > 1e15f) {
+            free(table);
+            return false;
+        }
+        mesh->ids[i] = i;
+    }
+    Build tree = {mesh, table, 1};
+    split(&tree, 0, 0, mesh->count, 0);
+    free(table);
+    return true;
+}

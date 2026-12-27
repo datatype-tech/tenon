@@ -53,6 +53,13 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
     assert (root / "live.tnr").read_bytes() == tape
     run(live, *base, "--ticks", "2", "--capture", "start.png")
     marble(root / "start.png")
+    photo = [*base, "--ticks", "2", "--photo", "2", "--no-audio", "--capture"]
+    for n in (1, 4):
+        env["TENON_SOFTWARE_THREADS"] = str(n)
+        run(live, *photo, f"photo{n}.png")
+    assert (root / "photo1.png").read_bytes() == (root / "photo4.png").read_bytes()
+    assert (root / "photo1.png").read_bytes() != (root / "start.png").read_bytes()
+    marble(root / "photo1.png")
     for quality in ("1", "2"):
         run(live, *base, "--ticks", "2", "--fx", quality, "--capture", f"fx{quality}.png")
     assert (root / "start.png").read_bytes() == (root / "fx2.png").read_bytes()
@@ -70,6 +77,10 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
     if Path(wine).is_file() and shutil.which("xvfb-run"):
         env.setdefault("WINEPREFIX", str(root / "wine"))
         exe = game / "windows/game.exe"
+        run("xvfb-run", "-a", wine, exe, *photo, "photo-win.png")
+        marble(root / "photo-win.png")
+        with Image.open(root/"photo1.png") as a, Image.open(root/"photo-win.png") as b:
+            assert max(ImageStat.Stat(ImageChops.difference(a.convert("RGB"), b.convert("RGB"))).mean) < 1.0
         assert expected in run("xvfb-run", "-a", wine, exe, *opts, "--record", "windows.tnr")
         assert (root / "windows.tnr").read_bytes() == tape
         assert expected in run("xvfb-run", "-a", wine, exe, *base, "--replay", "full.tnr",
@@ -78,3 +89,4 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
         env["TENON_TEST_TAPE"] = str(root / "full.tnr")
         run("node", Path(__file__).with_name("browser.mjs"), game / "web", "meridian", root)
         marble(root / "atrium.png")
+        marble(root / "photo-web.png")

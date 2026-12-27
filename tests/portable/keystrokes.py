@@ -70,6 +70,17 @@ def debug_keys(w):
     before = paused_count(w)
     time.sleep(.20)
     assert paused_count(w) == before
+    if "play" not in sys.argv:
+        files = set(Path.cwd().glob("tenon-photo-*.png"))
+        tap(0xffc5)  # F8
+        for _ in range(600):
+            new = set(Path.cwd().glob("tenon-photo-*.png")) - files
+            if new and all(path.stat().st_size > 1000 for path in new):
+                break
+            time.sleep(.05)
+        assert len(new) == 1
+        assert paused_count(w) == before
+        assert next(iter(new)).read_bytes().endswith(bytes.fromhex("49454e44ae426082"))
     tap(0xffc4)  # F7
     for _ in range(80):
         if paused_count(w) != before:

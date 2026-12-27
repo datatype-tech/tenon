@@ -1,6 +1,23 @@
 var Game() => {
     var scene=import("tenon.engine.render.scene").Scene();
     var begin(cfg) => {
+        if (cfg.lod==1) {
+            const zero=[0.0,0.0,0.0];
+            scene.zenith=zero;
+            scene.horizon=zero;
+            scene.ground=zero;
+            scene.camera.eye=[0.0,0.0,1.0];
+            scene.camera.target=zero;
+            const chrome=scene.material([0.9,0.9,0.9],1.0,0.06);
+            const lit=scene.surface(zero,0.0,0.8,0.0,1.5,[1.5,0.0,0.0],0,1.0,zero,0.0);
+            if (scene.add("Mirror",0,"box",chrome,zero,zero,[6.0,6.0,0.04])<=0) return false;
+            // Entirely behind the camera, so the red panel can only be
+            // seen in a secondary ray. The demo adds a black occluder.
+            if (scene.add("Red",0,"box",lit,[0.0,0.0,2.0],zero,[1.0,1.0,0.08])<=0) return false;
+            if (!cfg.game.demo) return true;
+            const black=scene.material(zero,0.0,0.9);
+            return scene.add("Occluder",0,"box",black,[0.0,0.0,1.5],zero,[2.0,2.0,0.08])>0;
+        }
         if (cfg.lod==0) {
             const folder=import("tenon.engine.assets.library").project();
             scene.camera.eye=[0.0,0.0,1.0];

@@ -103,6 +103,7 @@ extern const float port_near;
 void port_begin_geometry(void);
 int port_draw_geometry(void);
 void port_draw_sky(void);
+V3 port_background(V3 d);
 void port_draw_beams(void);
 bool port_grade(void);
 bool port_defocus(void);

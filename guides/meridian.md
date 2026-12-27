@@ -13,6 +13,8 @@ $T play --game meridian --quality live
 
 轻量版和网页版默认选择高画质。较慢的设备可以在网页右上角调整画质或分辨率，桌面可传 `--fx 1 --width 640 --height 360`。
 
+网页和桌面轻量版按 **F8** 可从当前视角拍一张[光追照片](photography.md)。网页版点击雕像眼睛对焦，把光圈调到 0.05，按「重新拍摄」即可得到背景虚化的人像。
+
 ## 编辑庭院
 
 先用 `$T init Garden --template meridian` 创建副本，再用 `$T edit Garden/assets/Atrium.tnm` 启动[关卡编辑器](editor.md)。点击雕像可调模型实例，点选 `Brass` 可以统一调整黄铜材质。游戏会控制镜头与瞄准标记，改动它们的位置后还需在游戏中验证。

@@ -56,6 +56,7 @@ export function shell(canvas, query, english, inspector) {
     el('stats').onclick = () => { close(); inspector.toggle(); };
     document.addEventListener('keydown', event => {
         if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+        if (el('studio').open) return;
         if (event.code === 'F3') {
             event.preventDefault();
             if (!event.repeat) el('stats').click();

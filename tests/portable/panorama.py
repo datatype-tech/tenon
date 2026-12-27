@@ -1,6 +1,7 @@
 """Exercise asset decoding, directional lighting and gain in both lightweight players."""
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 from PIL import Image
@@ -66,3 +67,23 @@ with tempfile.TemporaryDirectory(prefix="tenon-panorama-") as directory:
                 shaded = plane.getpixel((30, 90))[0]
                 assert min(lit) > 50 and max(lit) - min(lit) < 4, (min(lit), max(lit))
                 assert shaded < .9 * min(lit), (shaded, min(lit))
+
+    mirror = [*cli, "--headless", "--weather", "off", "--lod", "1"]
+    def center(tag, *flags):
+        path = root / (tag + ".png")
+        run(*mirror, *flags, "--capture", path)
+        with Image.open(path) as shot:
+            return shot.getpixel((160, 90))[:3]
+
+    assert max(center("blocked", "--photo", "2", "--demo")) < 3
+    r, g, b = center("reflection", "--photo", "4")
+    assert r > 175 and r > g + 70 and g == b, (r, g, b)
+    # The raster approximation has ambient fill but no red reflection.
+    red, green, blue = center("raster")
+    assert red < r - 50 and red <= max(green, blue) + 8, (red, green, blue)
+    previous = root / "reflection.png"
+    data = previous.read_bytes()
+    for flags in (["--photo", "3", "--capture", previous], ["--photo", "1"],
+                  ["--photo", "65", "--capture", root / "bad.png"]):
+        assert subprocess.run([*mirror, *flags], env=env, timeout=20).returncode != 0
+    assert previous.read_bytes() == data and not (root / "bad.png").exists()

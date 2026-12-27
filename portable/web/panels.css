@@ -22,7 +22,7 @@
 #library #fresh { border-top: 1px solid var(--line); color: var(--accent) }
 #wave:not([hidden]) { display: block; padding: 11px 12px; color: var(--accent) }
 #takeover { border-block: 1px solid var(--line); padding-block: 12px 5px }
-#takeover label, #display label, #stats { display: flex; justify-content: space-between; align-items: center }
+#takeover label, #display label, #stats, #photo { display: flex; justify-content: space-between; align-items: center }
 #takeover label { margin-inline: 12px; font-size: 12px }
 #clock { color: #cccdd2; font-variant-numeric: tabular-nums }
 #seek { width: calc(100% - 24px); margin: 6px 12px; accent-color: var(--accent) }

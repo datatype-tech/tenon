@@ -1,10 +1,9 @@
 #include "desktop.h"
+#include "photo.h"
 #include <runtime.h>
 #include <stdio.h>
 #include <math.h>
-#define STB_IMAGE_WRITE_STATIC
-#define STB_IMAGE_WRITE_IMPLEMENTATION
-#include <stb_image_write.h>
+static bool photo_saved;
 
 Input input = {.x = -1, .y = -1, .running = true};
 bool headless = false;
@@ -63,7 +62,7 @@ int32_t tenon_port_option(int32_t index) {
 }
 int32_t tenon_port_input(int32_t index) {
     int state[] = {(input.held | input.controller | input.mouse) &
-                       ~(DEBUG_INFO | DEBUG_HOLD | DEBUG_STEP),
+                       ~(DEBUG_INFO | DEBUG_HOLD | DEBUG_STEP | PHOTO_KEY),
                    input.edge,
                    input.x,
                    input.y,
@@ -103,6 +102,18 @@ static bool poll_debug(void) {
         port_poll();
         if (!input.running)
             return false;
+        if (input.edge & PHOTO_KEY) {
+            input.edge &= ~PHOTO_KEY;
+            if (frames) {
+                port_shoot(8, NULL);
+                if (!input.running)
+                    return false;
+                clock_time = lag = 0;
+                if (!hold)
+                    return true;
+                stats(true);
+            }
+        }
         int keys = input.edge & (DEBUG_INFO | DEBUG_HOLD | DEBUG_STEP);
         input.edge &= ~keys;
         if (keys & DEBUG_INFO)
@@ -156,21 +167,18 @@ int32_t tenon_port_pump(void) {
 }
 int32_t tenon_port_show(void) {
     ++frames;
+    if (photo_samples && ticks == limit) {
+        photo_saved = port_shoot(photo_samples, capture) == 1;
+        if (!photo_saved)
+            return 0;
+    }
     if (port_debug || hold)
         stats(hold);
     return headless || port_present();
 }
 
 bool port_wants_capture(void) {
-    return capture && (!limit || ticks == limit);
-}
-static int write_png(void) {
-    int n = screen.width * screen.height;
-    for (int i = 0; i < n; ++i) {
-        uint32_t p = screen.pixels[i];
-        screen.pixels[i] = (p & 0xff00ff00) | ((p & 255) << 16) | ((p >> 16) & 255);
-    }
-    return stbi_write_png(capture, screen.width, screen.height, 4, screen.pixels, screen.width * 4);
+    return !photo_samples && capture && (!limit || ticks == limit);
 }
 int32_t tenon_port_close(void) {
     if (port_debug)
@@ -178,7 +186,7 @@ int32_t tenon_port_close(void) {
                screen.width, screen.height, frames);
     if (!headless)
         port_close_window();
-    int ok = !capture || write_png();
+    int ok = !capture || (photo_samples ? photo_saved : port_frame_png(capture));
     if (!ok)
         fprintf(stderr, "Tenon: cannot write %s\n", capture);
     port_release();

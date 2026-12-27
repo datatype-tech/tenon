@@ -2,6 +2,7 @@ portable/src/desktop.h
 portable/src/gl_device.h
 portable/src/gpu.h
 portable/src/player.h
+portable/src/photo.h
 portable/src/resources.h
 portable/src/sound.h
 native/text_events.h

@@ -1,5 +1,6 @@
 #include "text_sdl.h"
 #include "desktop.h"
+#include "photo.h"
 #include <SDL3/SDL.h>
 
 static SDL_Gamepad* pad;
@@ -27,6 +28,7 @@ static const int keys[SDL_SCANCODE_COUNT] = {[SDL_SCANCODE_LEFT] = LEFT_KEY,
                                              [SDL_SCANCODE_F3] = DEBUG_INFO,
                                              [SDL_SCANCODE_F6] = DEBUG_HOLD,
                                              [SDL_SCANCODE_F7] = DEBUG_STEP,
+                                             [SDL_SCANCODE_F8] = PHOTO_KEY,
                                              [SDL_SCANCODE_BACKSPACE] = BACK_KEY};
 SDL_Window* port_window(void);
 void port_close_pad(void) {

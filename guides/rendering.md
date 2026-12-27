@@ -86,6 +86,8 @@
 
 ### 写实摄影
 
+以下命令用于 Linux 完整版。浏览器或桌面轻量播放器可直接按 F8 使用[光追摄影模式](photography.md)。
+
 ```sh
 ./build/bin/tenon render --scene gallery --quality photo -o build/print.png
 ./build/bin/tenon render --scene gallery --quality photo --resolution 1080p \

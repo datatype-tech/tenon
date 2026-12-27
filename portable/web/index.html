@@ -9,6 +9,7 @@
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="player.css">
   <link rel="stylesheet" href="panels.css">
+  <link rel="stylesheet" href="photo.css">
   <script type="module" src="player.js"></script>
 </head>
 <body>
@@ -63,6 +64,7 @@
         <option value="zh">简体中文</option><option value="en">English</option>
       </select></label>
       <button id="apply" type="submit" data-en="Apply and restart">应用并重新启动</button>
+      <button type="button" id="photo" disabled aria-haspopup="dialog"><span data-en="Ray-traced photo">光追摄影</span><kbd>F8</kbd></button>
       <button type="button" id="stats" aria-pressed="false"><span data-en="Frame inspector">帧调试器</span><kbd>F3</kbd></button>
     </form>
   </header>
@@ -101,6 +103,37 @@
         <button data-key="128">L</button><button class="primary" data-key="16" aria-label="空格">⤒</button></div>
     </div>
   </footer>
+  <dialog id="studio" aria-labelledby="studio-title">
+    <div class="bar">
+      <strong id="studio-title" data-en="Ray-traced photo">光追摄影</strong>
+      <span id="photoinfo"></span>
+      <button id="return" data-en="Back to game">返回游戏</button>
+    </div>
+    <div class="negative"><div class="print"><canvas id="exposure" aria-label="光追照片"></canvas>
+      <div id="target" hidden></div></div>
+    </div>
+    <progress id="meter" value="0" max="1000" aria-label="渲染进度"></progress>
+    <div id="lenses">
+      <label><span data-en="Samples">采样</span><select id="samples">
+        <option>1</option><option selected>4</option><option>8</option><option>16</option>
+        <option>32</option><option>64</option>
+      </select></label>
+      <label>EV <select id="ev">
+        <option>-2</option><option>-1</option><option>-0.5</option><option selected>0</option>
+        <option>+0.5</option><option>+1</option><option>+2</option>
+      </select></label>
+      <label><span data-en="Aperture">光圈</span><select id="iris">
+        <option value="-1" data-en="Scene">场景</option><option value="0" data-en="Pinhole">针孔</option>
+        <option>0.01</option><option>0.025</option><option>0.05</option><option>0.1</option>
+      </select></label>
+      <button id="refocus" data-en="Reset focus">重置焦点</button>
+      <div class="bar">
+        <button id="expose" data-en="Retake">重新拍摄</button>
+        <button id="download" disabled data-en="Save PNG">保存 PNG</button>
+      </div>
+    </div>
+    <p id="photomsg" role="status"></p>
+  </dialog>
 </main>
 </body>
 </html>
