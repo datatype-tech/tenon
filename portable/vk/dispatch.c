@@ -21,6 +21,7 @@ static bool submit(const PortPacket* p) {
          read | write);
     vk.CmdBindDescriptorSets(vk.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, vk.layout, 0, 1, &vk.set, 0,
                              NULL);
+    compute_clock_begin();
     bool estimate = !p->data[9][1] && p->data[9][2] + 1 < p->data[13][3];
     for (int i = p->data[13][2] > 0 ? 2 : 0; i < 3; i++) {
         if (i == 1 && !estimate)
@@ -30,7 +31,9 @@ static bool submit(const PortPacket* p) {
         vk.CmdBindPipeline(vk.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, vk.pipeline[i]);
         unsigned w = i ? p->width : (unsigned)p->data[10][2];
         unsigned h = i ? p->height : (unsigned)p->data[10][3];
+        compute_clock_stamp(i, false);
         vk.CmdDispatch(vk.cmd, (w + 7) / 8, (h + 7) / 8, 1);
+        compute_clock_stamp(i, true);
     }
     sync(cs, write, VK_PIPELINE_STAGE_HOST_BIT, VK_ACCESS_HOST_READ_BIT);
     VkSubmitInfo work = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
@@ -59,8 +62,10 @@ static bool present(const PortPacket* p) {
     return true;
 }
 int port_gpu_frame(const PortPacket* p) {
-    if (submit(p) && present(p))
+    if (submit(p) && present(p)) {
+        compute_clock_read();
         return 1;
+    }
     bool strict = vk.strict;
     fprintf(stderr, "Tenon: Vulkan ray tracing failed%s\n", strict ? "" : ", using CPU rays");
     port_compute_stop();

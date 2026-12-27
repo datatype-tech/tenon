@@ -8,6 +8,9 @@
 enum { FRAME_BEGIN, SCENE_END, BVH_END, TRACE_END, HUD_END, STAGES = HUD_END, HISTORY = 90 };
 typedef struct {
     double stamp[STAGES + 1], ms[STAGES], work[HISTORY], p95, fps;
+    // Device-clock durations in milliseconds for trace, fill and resolve.
+    double gpu[3];
+    unsigned gpu_mask;
     int pass, passes, frame, budget, samples;
     bool cached, tracking;
 } FrameMetrics;

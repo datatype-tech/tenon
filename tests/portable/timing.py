@@ -1,5 +1,6 @@
 """Check live player Chrome Trace documents against a static reference frame."""
 import json
+import os
 import subprocess
 
 
@@ -32,6 +33,18 @@ def check(game, mode, tmp, run, reference):
         assert info["triangles"] >= 12 and info["nodes"] > 0 and info["materials"] >= 2
         assert info["passes"] == 4 and info["pass"] == min(index + 1, 4)
         assert info["cached"] == (index >= 4) and not info["tracking"]
+        if mode == "gpu" and "gpuUs" in info:
+            device = info["gpuUs"]
+            stages = {"resolve"}
+            if index < 4:
+                stages.add("trace")
+            if index < 3:
+                stages.add("fill")
+            assert set(device) == stages and all(us >= 0 for us in device.values())
+            assert "Tenon GPU |" in log
+        else:
+            assert "gpuUs" not in info
+            assert mode == "software" or os.environ.get("TENON_TEST_TIMESTAMPS") != "1"
         assert info["pages"] == info["resident"] == info["pending"] == info["pageBytes"] == 0
     motion = report.with_name("track-" + report.name)
     run(game, "--renderer", mode, "--headless", "--no-audio", "--width", "320",

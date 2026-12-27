@@ -7,7 +7,8 @@ bool port_profile;
 FrameMetrics metrics;
 static bool active;
 static double mean[STAGES], baseline;
-static int frames, passed;
+static int frames, passed, timed;
+static double device[3];
 
 void port_metrics_begin(void) {
     active = port_trace_path || port_profile || !headless;
@@ -16,6 +17,7 @@ void port_metrics_begin(void) {
     metrics.stamp[FRAME_BEGIN] = port_seconds();
     for (int i = 1; i <= STAGES; ++i)
         metrics.stamp[i] = 0;
+    metrics.gpu_mask = 0;
     metrics.pass = metrics.passes = 0;
     metrics.cached = metrics.tracking = false;
 }
@@ -93,6 +95,12 @@ void port_metrics_end(int frame, int budget, bool hold) {
         mean[i] += metrics.ms[i];
     }
     ++frames;
+    if (metrics.gpu_mask) {
+        ++timed;
+        for (int i = 0; i < 3; ++i)
+            if (metrics.gpu_mask & (1u << i))
+                device[i] += metrics.gpu[i];
+    }
     if (!headless)
         history(metrics.stamp[HUD_END], hold);
     if (port_trace_path)
@@ -107,6 +115,9 @@ bool port_metrics_close(void) {
                "ms\n",
                frames, mean[0] / frames, mean[1] / frames, mean[2] / frames, mean[3] / frames);
     }
+    if (port_profile && timed)
+        printf("Tenon GPU | %d frames | trace %.3f ms | fill %.3f ms | resolve %.3f ms\n", timed,
+               device[0] / timed, device[1] / timed, device[2] / timed);
     return port_times_close(frames > 0 && (!active || (input.edge & EXIT_KEY)));
 }
 #endif

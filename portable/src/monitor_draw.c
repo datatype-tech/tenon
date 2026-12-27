@@ -28,10 +28,23 @@ static void graph(const GraphicsPanel* p) {
         panel_box(p, x, y, 3, 1, WHITE, 154);
 }
 
-static void draw(const GraphicsPanel* p, bool hold) {
+static void gpu_row(const GraphicsPanel* p) {
+    static const char* const names[] = {"RT", "Fill", "Post"};
+    panel_text(p, 18, 250, 11, MINT, "GPU ms", 0);
+    for (int i = 0; i < 3; ++i) {
+        int x = 76 + i * 73;
+        panel_text(p, x, 250, 11, MUTED, names[i], 0);
+        char value[24] = "-";
+        if (metrics.gpu_mask & (1u << i))
+            snprintf(value, sizeof value, metrics.gpu[i] < 100 ? "%.1f" : "%.0f", metrics.gpu[i]);
+        panel_text(p, x + 66, 250, 11, WHITE, value, 2);
+    }
+}
+
+static void draw(const GraphicsPanel* p, bool hold, int extra) {
     metrics.p95 = port_metrics_p95();
     char line[80];
-    panel_round(p, 0, 0, CARD_W, CARD_H, 13, 0x10141b, 231);
+    panel_round(p, 0, 0, CARD_W, CARD_H + extra, 13, 0x10141b, 231);
     panel_round(p, 18, 16, 7, 7, 3, hold ? GOLD : MINT, 255);
     panel_text(p, 35, 25, 13, WHITE, screen.hardware ? "VULKAN  /  RT" : "CPU  /  RT", 0);
     snprintf(line, sizeof line, "%s#%d", hold ? "HOLD   " : "", metrics.frame + 1);
@@ -73,10 +86,13 @@ static void draw(const GraphicsPanel* p, bool hold) {
         snprintf(line, sizeof line, "%s     AF %dx     FX %d     %s", port_aa[config[ANTIALIAS]],
                  config[ANISOTROPY], config[EFFECTS], port_looks[config[FILTER]]);
     panel_text(p, 18, 228, 12, MUTED, line, 0);
-    panel_box(p, 18, 240, 270, 1, 0x4a525e, 206);
-    panel_text(p, 18, 261, 12, GOLD, hold ? "F6  Run    F7  Step" : "F6  Hold    F7  Step", 0);
+    if (extra)
+        gpu_row(p);
+    panel_box(p, 18, 240 + extra, 270, 1, 0x4a525e, 206);
+    panel_text(p, 18, 261 + extra, 12, GOLD, hold ? "F6  Run    F7  Step" : "F6  Hold    F7  Step",
+               0);
     snprintf(line, sizeof line, "F9  %s", port_channels[port_channel]);
-    panel_text(p, 288, 261, 12, WHITE, line, 2);
+    panel_text(p, 288, 261 + extra, 12, WHITE, line, 2);
 }
 
 // Both window backends present synchronously. Preserve just the painted
@@ -90,7 +106,8 @@ bool port_display(bool hold) {
     p.scale = fminf(2.5f, fmaxf(.8f, screen.height / 640.f));
     p.scale = fminf(p.scale, fminf(screen.width / 342.f, screen.height / 355.f));
     p.w = panel_px(&p, CARD_W);
-    p.h = panel_px(&p, CARD_H);
+    int extra = metrics.gpu_mask ? 22 : 0;
+    p.h = panel_px(&p, CARD_H + extra);
     p.x = panel_px(&p, 18);
     p.y = screen.height / 7;
     size_t count = (size_t)p.w * p.h;
@@ -105,7 +122,7 @@ bool port_display(bool hold) {
     size_t bytes = p.w * sizeof(uint32_t);
     for (int y = 0; y < p.h; ++y)
         memcpy(original + p.w * y, start + screen.width * y, bytes);
-    draw(&p, hold);
+    draw(&p, hold, extra);
     bool ok = port_present();
     for (int y = 0; y < p.h; ++y)
         memcpy(start + screen.width * y, original + p.w * y, bytes);

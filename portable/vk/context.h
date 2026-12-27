@@ -8,12 +8,13 @@
 
 #define INSTANCE_OPS(X)                                                                            \
     X(DestroyInstance)                                                                             \
-    X(EnumeratePhysicalDevices) X(GetPhysicalDeviceProperties)                                     \
-        X(GetPhysicalDeviceMemoryProperties) X(GetPhysicalDeviceQueueFamilyProperties)             \
-            X(CreateDevice) X(GetDeviceProcAddr)
+    X(EnumeratePhysicalDevices)                                                                    \
+    X(GetPhysicalDeviceProperties) X(GetPhysicalDeviceMemoryProperties)                            \
+        X(GetPhysicalDeviceQueueFamilyProperties) X(CreateDevice) X(GetDeviceProcAddr)
 #define DEVICE_OPS(X)                                                                              \
     X(DestroyDevice)                                                                               \
-    X(DeviceWaitIdle) X(GetDeviceQueue) X(QueueSubmit) X(CreateBuffer) X(DestroyBuffer)            \
+    X(DeviceWaitIdle)                                                                              \
+    X(GetDeviceQueue) X(QueueSubmit) X(CreateBuffer) X(DestroyBuffer)                              \
         X(GetBufferMemoryRequirements) X(AllocateMemory) X(FreeMemory) X(BindBufferMemory)         \
             X(MapMemory) X(UnmapMemory) X(CreateDescriptorSetLayout) X(DestroyDescriptorSetLayout) \
                 X(CreateDescriptorPool) X(DestroyDescriptorPool) X(AllocateDescriptorSets)         \
@@ -25,6 +26,9 @@
                                         X(CmdPipelineBarrier) X(CmdBindPipeline)                   \
                                             X(CmdBindDescriptorSets) X(CmdDispatch) X(CreateFence) \
                                                 X(DestroyFence) X(ResetFences) X(WaitForFences)
+#define TIMING_OPS(X)                                                                              \
+    X(CreateQueryPool)                                                                             \
+    X(DestroyQueryPool) X(CmdResetQueryPool) X(CmdWriteTimestamp) X(GetQueryPoolResults)
 #define DECLARE_OP(name) PFN_vk##name name;
 
 typedef struct {
@@ -37,6 +41,11 @@ typedef struct {
 typedef struct {
     INSTANCE_OPS(DECLARE_OP)
     DEVICE_OPS(DECLARE_OP)
+    TIMING_OPS(DECLARE_OP)
+    VkQueryPool timer;
+    uint32_t valid_bits, measured, labels[3];
+    float ns_per_tick;
+    bool timing;
     void* library;
     VkInstance instance;
     VkPhysicalDevice gpu;
@@ -62,4 +71,7 @@ extern Compute vk;
 bool compute_programs(void);
 bool compute_buffers(const PortPacket* data);
 void compute_free_buffers(void);
+void compute_clock_begin(void);
+void compute_clock_stamp(unsigned stage, bool end);
+void compute_clock_read(void);
 #endif

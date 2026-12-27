@@ -86,6 +86,17 @@ static void metadata(void) {
             port_looks[config[FILTER]], (long long)tenon_pages_total(0),
             (long long)tenon_pages_total(4), (long long)tenon_pages_total(8),
             (long long)tenon_pages_total(2));
+    if (metrics.gpu_mask) {
+        const char* const stages[] = {"trace", "fill", "resolve"};
+        const char* separator = "";
+        fputs(",\"gpuUs\":{", out);
+        for (int i = 0; i < 3; ++i)
+            if (metrics.gpu_mask & (1u << i)) {
+                fprintf(out, "%s\"%s\":%lld", separator, stages[i], llround(1000 * metrics.gpu[i]));
+                separator = ",";
+            }
+        fputc('}', out);
+    }
 }
 
 void port_times_write(void) {

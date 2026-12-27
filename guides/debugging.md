@@ -29,6 +29,12 @@ Windows 的 `game.exe` 和 Linux 的 `game-live` 可在全屏模式使用 F3。�
 
 在 Perfetto 中打开文件，展开 `tenon` 帧阶段。`scene` 计入模拟、场景提交和绘制前准备，`bvh` 计入几何比较、加速结构更新和历史检查，`trace` 覆盖光追和场景后处理，`hud` 包括天气叠加、文字和游戏界面。Vulkan 的 `trace` 含设备同步与回读，这些数字都以主机时钟计时。窗口显示、调试面板、拍照和文件写入不计入这四段时间。
 
+### 查看 Vulkan 设备时间
+
+打开 F3、`--profile` 或 `--trace` 时，轻量版还会尝试在所选计算队列上记录[设备时间戳](https://docs.vulkan.org/samples/latest/samples/api/timestamp_queries/README.html)。F3 的 `GPU ms` 一行按毫秒列出发射与着色、缺失像素重建和最终显示处理。缓存命中可以跳过前两项。缺少时间戳或查询分配失败时仍可正常游戏和记录主机时间。
+
+`trace` 事件的 `args.gpuUs` 使用整数微秒，字段为 `trace`、`fill`、`resolve`。跳过的阶段不写对应字段，整帧没有设备时间时省略 `gpuUs`。`--profile` 按成功读取设备计时的帧数计算平均值，该帧跳过的阶段记为零。设备区间可能重叠，不能直接相加计算 FPS。使用软件 Vulkan 驱动时读到的是该驱动的时间戳。
+
 ## 观察光追材质与几何
 
 网页、Windows 和 Linux 轻量播放器按 F9 切换视图。桌面轻量版按 F1 可选调试视图。网页的 F3 面板提供相同的菜单，可直接用触屏选择。冻结时用 F7 单步显示所选视图。也可用 `?debug=1&view=normal` 启动，或将参数传给桌面游戏。

@@ -56,6 +56,8 @@ static bool choose(void) {
                 vk.family = q;
                 vk.gpu = devices[i];
                 vk.max_range = p.limits.maxStorageBufferRange;
+                vk.ns_per_tick = p.limits.timestampPeriod;
+                vk.valid_bits = props[q].timestampValidBits;
                 best = score;
                 break;
             }
@@ -121,6 +123,8 @@ void port_compute_stop(void) {
     VkDevice d = vk.device;
     if (d && vk.DeviceWaitIdle)
         vk.DeviceWaitIdle(d);
+    if (vk.timer)
+        vk.DestroyQueryPool(d, vk.timer, NULL);
     compute_free_buffers();
     if (vk.done)
         vk.DestroyFence(d, vk.done, NULL);
