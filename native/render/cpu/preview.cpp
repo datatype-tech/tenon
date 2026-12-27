@@ -33,6 +33,27 @@ static V ambient(const Lighting& l, V p, V d, V n, const Surface& mat) {
     return (diffuse + spec) * mat.occlusion;
 }
 
+// Match the center ray used by the offline renderer and the Vulkan AOVs.
+// For a deforming mesh interpolate the previous pose with this hit's barycentrics.
+static Vec4 velocity(const Scene& s, const Hit& h, uint32_t x, uint32_t y) {
+    if (!s.history)
+        return {0, 0, h.id, 0};
+    V point = h.p;
+    if (s.history == 2) {
+        const auto* t = h.triangle;
+        point = xyz(t[0].previous) * (1.0 - h.u - h.v) + xyz(t[1].previous) * h.u +
+                xyz(t[2].previous) * h.v;
+    }
+    const Camera& prev = s.previous;
+    const V v = point - xyz(prev.origin), right = xyz(prev.right), up = xyz(prev.up);
+    const double z = dot(v, xyz(prev.forward));
+    const double depth = prev.origin.w ? 1.0 : std::max(z, 1e-5);
+    const double u = dot(v, right) / (depth * dot(right, right));
+    const double w = dot(v, up) / (depth * dot(up, up));
+    return {float((0.5 + u * 0.5) * s.width - (x + 0.5)),
+            float((0.5 - w * 0.5) * s.height - (y + 0.5)), h.id, float(z)};
+}
+
 // Single-sample preview with alpha compositing. The scene, camera, choreography and
 // particles are owned by Bid. Path tracing with full texture filtering stays in Bid.
 extern "C" int32_t tenon_rays_preview(int64_t id) {
@@ -84,7 +105,7 @@ extern "C" int32_t tenon_rays_preview(int64_t id) {
             pixels[x] = {light.vec(float(dot(d, forward) * h.t)),
                          h.n.vec(m.rough),
                          m.base.vec(),
-                         {0, 0, h.id, 0}};
+                         velocity(scene, h, x, y)};
         }
     });
 }

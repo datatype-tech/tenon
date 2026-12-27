@@ -25,19 +25,6 @@ private var camera(ctx,x,y,seed,lens,rotation,i) => {
 
 var ray(ctx,x,y,seed,lens) => camera(ctx,x,y,seed,lens,0,0);
 
-private var motion(ctx,point,x,y) => {
-    if (ctx.history==0) return zero;
-    const id=ctx.frame;
-    const old=ctx.previous;
-    const p=ctx.history==2 ? [api.hit(id,8),api.hit(id,9),api.hit(id,10)] : point;
-    const v=m.sub(p,old.eye);
-    const z=m.dot(v,old.forward);
-    const d=old.ortho ? 1.0 : math.max(z,1e-5);
-    const u=m.dot(v,old.right)/m.dot(old.right,old.right)/d;
-    const w=m.dot(v,old.up)/m.dot(old.up,old.up)/d;
-    return [(u*0.5+0.5)*ctx.width-x,(0.5-w*0.5)*ctx.height-y,z];
-}
-
 private var record(ctx,x,y,color) => {
     const r=ray(ctx,x+0.5,y+0.5,0,false);
     const p=[r[0],r[1],r[2]];
@@ -52,7 +39,7 @@ private var record(ctx,x,y,color) => {
     const n=h.n;
     const a=h.color;
     const object=api.hit(ctx.frame,7);
-    const mv=motion(ctx,h.p,x+0.5,y+0.5);
+    const mv=import("engine.render.cpu.motion").project(ctx,h.p,x+0.5,y+0.5);
     const ng=m.dot(d,h.geometric)<0.0 ? h.geometric : m.mul(h.geometric,-1.0);
     var reflection=s.reflect(d,n);
     if (m.dot(reflection,ng)<=0.0) reflection=s.reflect(d,ng);

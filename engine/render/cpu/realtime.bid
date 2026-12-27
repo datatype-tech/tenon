@@ -38,6 +38,7 @@ var reference(ctx) => {
             }
             const object=api.hit(id,7);
             var point=m.add(p,m.mul(d,t));
+            const mv=import("engine.render.cpu.motion").project(ctx,point,x+0.5,y+0.5);
             const n=h.resolve(ctx,p,d,t,point);
             const z=m.dot(d,lens.forward)*t;
             const rough=h.rough;
@@ -80,7 +81,7 @@ var reference(ctx) => {
                 }
             }
             if (api.pixel(id,i,rgb[0],rgb[1],rgb[2],z,n[0],n[1],n[2],rough,base[0],
-                base[1],base[2],0.0,0.0,0.0,object,0.0)==0) return false;
+                base[1],base[2],0.0,mv[0],mv[1],object,mv[2])==0) return false;
         }
     }
     return import("engine.render.cpu.local_volumes").apply(ctx);

@@ -69,4 +69,28 @@ def inspector(root):
     assert len(events) > 0 and label not in test.read_text()
 
 
-check({"inspector": inspector})
+def velocity(root):
+    # Writing --aov-dir forces the offline renderer. Inspect packed
+    # pixels directly so this exercises the real-time path as well.
+    scene = root / "Velocity.tnm"
+    scene.write_text("""level Velocity {
+        entity Lens { type=camera; pos=0,0,5; target=0,0,0; fov=40; }
+        entity Ball { type=box; pos=0.5,0,0; size=1.1,1.8,0.7; }
+        entity Wall { type=box; pos=0,0,-1; size=15,10,0.2; }
+    }""")
+
+    def motion(name, quality, *args):
+        report = root / (name + ".html")
+        run("--scene", scene, "--quality", quality, "--frames", 2, "--width", 192, "--height", 108,
+            "--spp", 1, "--bounces", 0, *args, "--inspect", report, "-o", root / (name + ".png"))
+        return [value for row in struct.iter_unpack("<If8B2h", parse(report)[3]) for value in row[-2:]]
+
+    assert not any(motion("still", "live"))
+    for name, args in (("orbit", ("--orbit", 3)), ("model", ("--spin", "Ball", 15))):
+        preview = motion(name, "live", *args)
+        reference = motion(name + "-ref", "photo", *args)
+        assert max(map(abs, reference)) > 16
+        assert max(abs(a-b) for a, b in zip(preview, reference)) <= 1
+
+
+check({"inspector": inspector, "velocity": velocity})

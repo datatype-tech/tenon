@@ -1,0 +1,18 @@
+private var api=import("native.rays");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+
+// Return pixel displacement to the previous pose and the old forward depth.
+// Read hit attributes before lighting or transparency traversal replaces them.
+var project(ctx,point,x,y) => {
+    if (ctx.history==0) return [0.0,0.0,0.0];
+    const id=ctx.frame;
+    const old=ctx.previous;
+    const p=ctx.history==2 ? [api.hit(id,8),api.hit(id,9),api.hit(id,10)] : point;
+    const v=m.sub(p,old.eye);
+    const z=m.dot(v,old.forward);
+    const d=old.ortho ? 1.0 : math.max(z,1e-5);
+    const u=m.dot(v,old.right)/m.dot(old.right,old.right)/d;
+    const w=m.dot(v,old.up)/m.dot(old.up,old.up)/d;
+    return [(u*0.5+0.5)*ctx.width-x,(0.5-w*0.5)*ctx.height-y,z];
+}
