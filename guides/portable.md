@@ -46,6 +46,23 @@ $T package build/Harbor --target all -o build/Harbor-release
 - `package` 自动构建发布版，把可运行文件、必需资源和声明写入新目录。指定的目录已存在时返回错误，保留原有文件。
 - 外部数据放在 `assets/`，使用 `import("tenon.engine.assets.library").project()` 取根目录。所有文件都会进入包。避免将密钥、缓存和源文件放进去。资源目录不接受符号链接。轻量播放器将资源编入只读数据段，存档和回放独立写入。
 
+### 只打包实际使用的共享资源
+
+项目的 `assets/` 始终全部打包。可将版权说明写入 `assets/CREDITS.txt`，轻量版发布时会在 `licenses/Project.txt` 留一份可读副本，单文件网页也会带上这份说明。
+
+工程根目录还可以放一个 UTF-8 文本文件 `tenon.assets`，每行填写一个相对 SDK 的 `samples/` 路径。下面这份清单只保留中英文字体和一种铃声。
+
+```text
+# Used by the HUD and sound mixer
+game/fonts/DejaVuSans-Bold.ttf
+game/fonts/DroidSansFallbackFull.ttf
+game/audio/bell.wav
+```
+
+没有清单时，轻量版按链接符号收集相关资源，完整版保留公共示例资源。提供清单后，所有平台以清单为准，空文件会移除全部共享资源。使用清单的构建主机需有 Python 3.9+。打包器自动附上所选字体的许可。完整运行时的 F3 调试面板依赖 `game/fonts/DejaVuSans-Bold.ttf`。
+
+清单支持 `ttf`、`wav`、`ogg`、`glb`、`tnm` 和 `json`，检查时会拒绝重名、越界路径、通配符、链接和缺失文件。动态组合的文件名和模型 LOD 也要逐一列入。发布前请在移走工程目录后运行一次成品，覆盖会加载新关卡、音效或存档的流程。
+
 编译时，工具把 Bid 依赖和目标平台的启动、文件与资源接口放入临时目录。原工程的 `main.bid` 与游戏代码保持原样。Bid 的 `obj --target` 生成目标文件，C 适配层提供平台调用。浏览器宿主用 Asyncify 暂停在事件泵上，每帧通过 `requestAnimationFrame` 恢复。隐藏标签页暂停计时。WebGL 与桌面 GL 共用 GLSL。
 
 多次构建会复用项目 `build/.tenon-objects/` 中的对象。目标、编译选项、编译器和导入源码参与校验，未修改游戏代码时仍重新打包资源。Web 的最终优化还校验链接后的整个模块。需要对照测试时，用 `TENON_NO_CACHE=1` 跳过轻量版的缓存读取。

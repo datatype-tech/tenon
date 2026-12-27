@@ -31,7 +31,8 @@ var root() => {
     const binary=base();
     for (candidate in ["../share/tenon/samples","../.tenon/sdk/samples"]) {
         const dir=paths.join(binary,candidate);
-        if (binary!="" && fs.is_dir(paths.join(dir,"library"))) return dir;
+        // Pruned releases can contain just fonts and audio with no model library.
+        if (binary!="" && fs.is_dir(dir)) return dir;
     }
     const source=paths.join(checkout(binary),"samples");
     if (binary!="" && fs.is_dir(paths.join(source,"library"))) return source;

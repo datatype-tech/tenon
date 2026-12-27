@@ -2,6 +2,8 @@
 from pathlib import Path
 import shutil
 
+from resources import requested
+
 
 def files_at(root):
     if root.is_symlink() or (root.exists() and not root.is_dir()):
@@ -16,6 +18,11 @@ def files_at(root):
 def selections(sdk, project, symbols):
     for item in files_at(project / "assets"):
         yield item.relative_to(project), item
+    shared = requested(sdk, project)
+    if shared is not None:
+        for item in shared:
+            yield item.relative_to(sdk), item
+        return
     samples = sdk / "samples"
     includes = []
     if "tenon_screen_font" in symbols:
@@ -35,8 +42,10 @@ def pack(work, target, sdk, project, symbols):
     # Compiler receives a fixed relative .incbin directive. User-supplied
     # filenames enter the C table only as UTF-8 byte escapes.
     index = ['#include "resources.h"', 'const PortAsset port_index[] = {']
+    fonts = False
     with (work / "assets.bin").open("wb") as data:
         for name, path in selections(sdk, project, symbols):
+            fonts |= name.parts[0] == "samples" and name.suffix == ".ttf"
             name = name.as_posix()
             if "\\" in name or len(name.encode()) > 4095:
                 raise ValueError(f"Invalid asset name {name}")
@@ -66,14 +75,15 @@ def pack(work, target, sdk, project, symbols):
         lines.append('.section .note.GNU-stack,"",@progbits')
     (work / "assets.s").write_text("\n".join(lines) + "\n")
     print(f"Tenon  {target}  {len(index)-5} resources  {length:,} bytes", flush=True)
+    return fonts
 
 
-def notices(sdk, runtime, includes, out, symbols, target, sdl):
+def notices(sdk, runtime, includes, out, fonts, target, sdl):
     files = {"Tenon.txt": [sdk / "LICENSE", sdk / "licenses/Tenon/LICENSE"],
              "BID.txt": [runtime / "LICENSE", runtime.parent / "LICENSE", sdk / "licenses/bid/LICENSE"],
              "stb.txt": [sdk / "licenses/stb/LICENSE", includes[0] / "LICENSE"],
              "cgltf.txt": [sdk / "licenses/cgltf/LICENSE", includes[1] / "LICENSE"]}
-    if "tenon_screen_font" in symbols:
+    if fonts:
         files["Apache-2.0.txt"] = [sdk / "samples/game/fonts/Apache-2.0"]
         for item in (sdk / "samples/game/fonts").glob("*-LICENSE"):
             files[item.name + ".txt"] = [item]

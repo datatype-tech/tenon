@@ -49,7 +49,19 @@ else()
         message(FATAL_ERROR "Cannot stage Tenon runtime from ${build}")
     endif()
 endif()
-file(COPY "${TENON_SDK}/samples" DESTINATION "${resource}" PATTERN "*.bid" EXCLUDE)
+# Project-specific assets stay in assets/. An optional shared asset list
+# lets a game omit unused SDK models, sound effects and example scenes.
+if(EXISTS "${TENON_PROJECT}/tenon.assets" OR IS_SYMLINK "${TENON_PROJECT}/tenon.assets")
+    execute_process(COMMAND python3 -B "${TENON_SDK}/portable/resources.py"
+        "${TENON_PROJECT}" "${resource}" RESULT_VARIABLE resources)
+    if(NOT resources EQUAL 0)
+        file(REMOVE_RECURSE "${stage}")
+        message(FATAL_ERROR "Failed to stage shared assets")
+    endif()
+else()
+    file(COPY "${TENON_SDK}/samples" DESTINATION "${resource}"
+        PATTERN "*.bid" EXCLUDE PATTERN "tenon.assets" EXCLUDE PATTERN "meridian" EXCLUDE)
+endif()
 if(IS_DIRECTORY "${assets}")
     file(COPY "${assets}" DESTINATION "${stage}")
 endif()

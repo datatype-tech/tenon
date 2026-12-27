@@ -23,6 +23,11 @@ private var build(sdk,dir,check,release) => {
         return cli.error("no Bid project at "+dir+" (use tenon init)");
     if (!sdk.bind(dir)) return cli.error("cannot update "+dir+"/.tenon/sdk");
     var args=import("std.collections").strings();
+    if (fs.exists(dir+"/tenon.assets")) {
+        var verify=import("std.collections").strings();
+        for (arg in ["-B",sdk.root+"/portable/resources.py",dir]) verify.push(arg);
+        if (cli.call("python3",verify)!=0) return 2;
+    }
     args.push(check ? "check" : "build");
     args.push(dir);
     if (!check) {

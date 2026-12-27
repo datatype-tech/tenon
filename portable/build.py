@@ -65,13 +65,13 @@ def build_one(args):
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
             host = pool.submit(compiler.host, work)
             symbols = compiler.game(work, root, args.release)
-            pack(work, args.target, sdk, project, symbols)
+            fonts = pack(work, args.target, sdk, project, symbols)
             shaders(work, sdk)
             objects = host.result()
         out = work / "out"
         out.mkdir()
         compiler.link(work, out, objects)
-        notices(sdk, compiler.runtime, compiler.includes, out, symbols, args.target, compiler.sdl)
+        notices(sdk, compiler.runtime, compiler.includes, out, fonts, args.target, compiler.sdl)
         if args.target == "web":
             for name in (sdk / "portable/web-files.txt").read_text().splitlines():
                 source = sdk / "portable/web" / name
