@@ -41,7 +41,7 @@ var help() => {
     print("  --resolution 1k|2k|3k|4k|5k|6k|8k|720p|1080p|dci2k|dci4k\n");
     print("  --debug                            Frame statistics (window F3, F6 freeze, F7 step)\n");
     print("  --trace FILE.json                  Per-frame CPU timing in Chrome Trace format\n");
-    print("  --inspect FILE.json --pick X,Y     Final entity tree and pixel probe (headless)\n");
+    print("  --inspect FILE.json|FILE.html       Final scene data or offline inspector, optional --pick X,Y\n");
     print("  --profile                          Show mean render-stage times, excluding file and display output\n");
     print("  --plan                              Estimate film memory without starting a device\n");
     print("  --sampling stable|progressive       Fixed or changing noise across frames\n");

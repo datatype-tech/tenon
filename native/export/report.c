@@ -1,6 +1,6 @@
 #define _GNU_SOURCE
 #include "../report.h"
-#include "../render/scene.h"
+#include "inspector.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -15,7 +15,7 @@ typedef struct Report {
     char final[PATH_MAX], temp[PATH_MAX];
     FILE* out;
     double origin;
-    bool written, error;
+    bool written, error, html, events;
 } Report;
 
 int32_t tenon_report_open(int64_t id, int32_t kind, const char* path) {
@@ -39,6 +39,10 @@ int32_t tenon_report_open(int64_t id, int32_t kind, const char* path) {
         return 0;
     }
     f->reports[kind] = r;
+    const char* ext = strrchr(path, '.');
+    r->html = kind == 1 && ext && strcmp(ext, ".html") == 0;
+    if (r->html && !inspector_start(r->out))
+        r->error = true;
     if (kind == 0)
         fprintf(r->out, "{\"displayTimeUnit\":\"ms\",\"traceEvents\":[\n");
     return 1;
@@ -52,9 +56,18 @@ int32_t tenon_report_event(int64_t id, int32_t stage, int32_t index, double star
                                         NULL,    "lens",       "grade"};
     Frame* f = rt_frame(id);
     Report* r = f ? f->reports[0] : NULL;
-    if (!r || (unsigned)stage >= sizeof names / sizeof *names || !names[stage] || index < 0 ||
+    Report* snapshot = f ? f->reports[1] : NULL;
+    if ((unsigned)stage >= sizeof names / sizeof *names || !names[stage] || index < 0 ||
         !isfinite(start) || !isfinite(ms) || ms < 0)
         return 0;
+    if (snapshot && snapshot->html && !snapshot->written) {
+        if (fprintf(snapshot->out, "%s[%d,\"%s\",%lld]", snapshot->events ? "," : "", index,
+                    names[stage], llround(ms * 1000)) < 0)
+            snapshot->error = true;
+        snapshot->events = true;
+    }
+    if (!r)
+        return snapshot && snapshot->html && !snapshot->error;
     if (!r->written)
         r->origin = start;
     const char* backend = !f->gpu ? "cpu" : (f->compute ? "compute" : "vulkan");
@@ -76,9 +89,13 @@ int32_t tenon_report_write(int64_t id, const char* text) {
     Report* r = f ? f->reports[1] : NULL;
     if (!r || !text)
         return 0;
-    r->written = true;
-    if (fputs(text, r->out) == EOF)
+    if (r->html) {
+        if ((!r->written && !inspector_frame(r->out, f)) || !inspector_json(r->out, text))
+            r->error = true;
+    } else if (fputs(text, r->out) == EOF) {
         r->error = true;
+    }
+    r->written = true;
     return !r->error;
 }
 
@@ -93,6 +110,8 @@ int32_t tenon_report_close(int64_t id, int32_t publish) {
             continue;
         if (i == 0)
             fputs("\n]}\n", r->out);
+        if (r->html)
+            fputs("</script></body></html>\n", r->out);
         bool ok = r->written && !r->error && !ferror(r->out);
         ok = fclose(r->out) == 0 && ok;
         if (publish && ok)

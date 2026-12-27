@@ -136,6 +136,8 @@ var Capture() => {
         scene.geometry.remember();
         scene.world.remember();
         profile.complete();
+        if (preview) view.aperture=aperture;
+        if (monitor.final && monitor.interactive() && !this.display(frame,0)) return false;
         return monitor.observe(frame,scene,view,width,height,w,h);
     }
     var display(frame,channel) =>

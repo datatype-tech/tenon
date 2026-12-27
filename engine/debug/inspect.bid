@@ -50,6 +50,20 @@ private var tree(frame,world) => {
     return count==world.count() && api.write(frame,"]}\n")==1;
 }
 
+private var materials(scene) => {
+    var table=j.array();
+    const v=scene.materials;
+    for (i in 0..scene.material_count()) {
+        const n=i*16;
+        const data=j.object().put("color",vector([v.get(n),v.get(n+1),v.get(n+2)]))
+            .put("metallic",j.from_number(v.get(n+3))).put("roughness",j.from_number(v.get(n+4)))
+            .put("transmission",j.from_number(v.get(n+5))).put("ior",j.from_number(v.get(n+6)))
+            .put("emission",vector([v.get(n+7),v.get(n+8),v.get(n+9)]));
+        table=table.append(data);
+    }
+    return table;
+}
+
 var save(frame,scene,view,control,width,height,x,y) => {
     const sample=pixel(frame,scene.world,x,y);
     if (control.picked) print("Tenon pick | {str}\n",sample.encode());
@@ -57,6 +71,7 @@ var save(frame,scene,view,control,width,height,x,y) => {
     const mode=rt.device_info(frame,0);
     const camera=j.object().put("eye",vector(view.eye)).put("target",vector(view.target))
         .put("up",vector(view.up)).put("fov",j.from_number(view.fov))
+        .put("orthoHeight",j.from_number(view.ortho_height))
         .put("focus",j.from_number(view.focus)).put("aperture",j.from_number(view.aperture));
     const meta=j.object().put("version",j.from_integer(1))
         .put("backend",j.from_string(mode==0 ? "cpu" : (mode==1 ? "vulkan" : "compute")))
@@ -64,6 +79,6 @@ var save(frame,scene,view,control,width,height,x,y) => {
         .put("triangles",j.from_integer(import("native.mesh").metric(frame,8)))
         .put("materials",j.from_integer(scene.material_count()))
         .put("lights",j.from_integer(scene.lights.resolved.length()/14))
-        .put("camera",camera).put("pick",sample).encode();
+        .put("camera",camera).put("materialTable",materials(scene)).put("pick",sample).encode();
     return api.write(frame,meta.slice(0,meta.length()-1))==1 && tree(frame,scene.world);
 }

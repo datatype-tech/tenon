@@ -25,7 +25,8 @@ var Context() => {
             return id==0 ? 77 : 1;
         }
         if (!options.capture.monitor.open(id,options.window)) return 1;
-        if (options.capture.monitor.trace!="") options.capture.profile.trace=id;
+        if (options.capture.monitor.trace!="" || options.capture.monitor.interactive())
+            options.capture.profile.trace=id;
         if (options.capture.monitor.visible || options.capture.profile.trace>0)
             options.capture.profile.enabled=true;
         if (options.movie()) {

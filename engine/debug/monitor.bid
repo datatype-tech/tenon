@@ -24,7 +24,10 @@ var Monitor() => {
 
     var value(key,text) => {
         if (key=="--trace" && trace=="" && text.ends_with(".json")) { trace=text; return true; }
-        if (key=="--inspect" && inspect=="" && text.ends_with(".json")) { inspect=text; return true; }
+        if (key=="--inspect" && inspect=="" && (text.ends_with(".json") || text.ends_with(".html"))) {
+            inspect=text;
+            return true;
+        }
         if (key!="--pick" || picked || text.bytes()>32) return false;
         const pair=import("std").result(json.parse("["+text+"]"));
         if (!pair.ok || pair.value.length()!=2) return false;
@@ -35,6 +38,7 @@ var Monitor() => {
         return true;
     }
 
+    var interactive() => inspect.ends_with(".html");
     var check(window,w,h) => {
         if (trace!="" && trace==inspect) return "choose separate --trace and --inspect files";
         if (window && (inspect!="" || picked)) return "--inspect and --pick use a headless final frame";

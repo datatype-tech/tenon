@@ -1,3 +1,4 @@
+import {browser} from './chrome.mjs';
 import {meridian} from './meridian.mjs';
 import {debug} from './debug.mjs';
 import {lens} from './lens.mjs';
@@ -10,7 +11,6 @@ import {preview} from './preview.mjs';
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import os from 'node:os';
 import path from 'node:path';
 import {setTimeout as wait} from 'node:timers/promises';
 
@@ -33,7 +33,6 @@ const cases = {
     crossing: [1440, 'Ember Crossing | won | tick 681 | hp 4 | seals 6/6 | enemies 6/6 | score 1618']
 };
 const [ticks, expected] = cases[game];
-const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tenon-browser-'));
 // Exercise the CLI's actual loopback allowlist, MIME types and file layout.
 const serve = fileURLToPath(new URL('../../portable/serve.py', import.meta.url));
 const server = spawn('python3',['-B',serve,root,'--port','0'], {stdio:['ignore','pipe','ignore']});
@@ -46,46 +45,7 @@ process.on('exit', () => server.kill());
 assert.match(url,/^http:\/\/127\.0\.0\.1:\d+\/$/);
 assert.equal((await fetch(url+'game.wasm',{method:'HEAD'})).headers.get('Content-Type'),'application/wasm');
 assert.equal((await fetch(url+'bid.mod')).status,404);
-// GPU tests run inside Chrome's own ANGLE/Vulkan loader. The Linux CPU
-// negative test deliberately sets invalid system ICD paths in the parent.
-const env = {...process.env};
-for (const key of ['VK_INSTANCE_LAYERS','VK_DRIVER_FILES','VK_ICD_FILENAMES']) delete env[key];
-const child = spawn(process.env.CHROME || 'google-chrome', [
-    '--headless', ...(gpu ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] :
-        ['--disable-gpu']), '--disable-background-networking', '--no-proxy-server',
-    '--remote-debugging-port=0', '--user-data-dir=' + profile, '--disable-dev-shm-usage',
-    ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), 'about:blank'
-], {stdio: 'ignore', env});
-let socket;
-try {
-    const port = path.join(profile, 'DevToolsActivePort');
-    for (let i=0; i<150 && !fs.existsSync(port); ++i) await wait(50);
-    const address = 'http://127.0.0.1:' + fs.readFileSync(port, 'utf8').split('\n')[0];
-    const tab = (await (await fetch(address + '/json/list')).json()).find(t => t.type === 'page');
-    socket = new WebSocket(tab.webSocketDebuggerUrl);
-    await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
-    const pending = new Map(), errors = [];
-    let id = 0;
-    socket.onmessage = event => {
-        const msg = JSON.parse(event.data);
-        if (msg.id) {
-            pending.get(msg.id)(msg);
-            pending.delete(msg.id);
-        } else if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.text);
-        else if (msg.method === 'Log.entryAdded' && msg.params.entry.text.includes('GL_INVALID'))
-            errors.push(msg.params.entry.text);
-        else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error')
-            errors.push(msg.params.args[0].description || msg.params.args[0].value);
-    };
-    const call = (method, params={}) => new Promise((resolve, reject) => {
-        pending.set(++id, msg => msg.error ? reject(msg.error) : resolve(msg.result));
-        socket.send(JSON.stringify({method, params, id}));
-    });
-    async function script(expression) {
-        const r = await call('Runtime.evaluate', {expression, awaitPromise:true, returnByValue:true, userGesture:true});
-        if (r.exceptionDetails) throw r.exceptionDetails;
-        return r.result.value;
-    }
+await browser(gpu, async ({call,script,errors}) => {
     async function load(width, height, query) {
         await call('Emulation.setDeviceMetricsOverride', {width,height,deviceScaleFactor:1,mobile:width<600});
         await call('Page.navigate', {url:url + query + "&renderer=" + renderer + "&fx=" + effects});
@@ -190,11 +150,5 @@ try {
         if (game === 'starter') await debug({load,script,call,capture,result});
         if (game === "voyage") await radio({load,script,call,result,capture});
     }
-    assert.deepEqual(errors, []);
-} finally {
-    socket?.close();
-    child.kill('SIGTERM');
-    server.kill();
-    if (child.exitCode === null && child.signalCode === null) await new Promise(r => child.once('exit',r));
-    fs.rmSync(profile, {force:true, recursive:true, maxRetries:3});
-}
+});
+server.kill();

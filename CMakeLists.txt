@@ -76,6 +76,7 @@ endif()
 
 # Check in the generated Bid modules so 'bid check .' works before CMake runs.
 add_dependencies(tenon_native tenon_source_limits)
+include(cmake/Inspector.cmake)
 add_custom_target(tenon_update_bindings)
 include(cmake/DLSS.cmake)
 foreach(module report movie api arena dlss mesh environment portable terrain render gltf platform texture effects audio rays motion physics screen traversal)

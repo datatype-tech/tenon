@@ -2,6 +2,7 @@
 #include "../render.h"
 #include "scene.h"
 #include "../export/snapshot.h"
+#include "../export/inspector.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -74,6 +75,11 @@ static void write_bytes(void* stream, void* data, int size) {
 
 bool snapshot_png(FILE* output, int w, int h, const uint32_t* pixels) {
     return stbi_write_png_to_func(write_bytes, output, w, h, 4, pixels, w * 4) && !ferror(output);
+}
+
+unsigned char* inspector_png(const Frame* f, int* size) {
+    int w = (int)image_width(f, 0);
+    return stbi_write_png_to_mem(f->display, w*3, w, (int)image_height(f, 0), 3, size);
 }
 
 static bool write_png(FILE* stream, const Frame* f) {

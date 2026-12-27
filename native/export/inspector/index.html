@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline'">
+<title>帧检查器 · Tenon</title>
+<style>@viewer_style.css@</style>
+</head>
+<body>
+<header>
+  <svg viewBox="4 4 24 24" width="21" height="21" aria-hidden="true">
+    <path d="M4 4H12.5V13L19.5 9.5V22.5L12.5 19V28H4Z" fill="#f0ece6"/>
+    <path d="M13.7 4H28V28H13.7V20.94L20.7 24.44V7.56L13.7 11.06Z" fill="#ef694d"/>
+  </svg>
+  <b>TENON</b><h1>帧检查器</h1>
+  <div class="spacer"></div><span id="backend"></span>
+  <button class="download" id="save" title="保存场景快照 JSON">导出 JSON <span>↓</span></button>
+</header>
+<main>
+  <section class="panel objects">
+    <h2>场景树 <span id="count"></span></h2>
+    <label class="search">
+      <svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" fill="none">
+        <circle cx="8" cy="8" r="5.5"/><path d="m12 12 5 5"/>
+      </svg>
+      <input type="search" id="filter" placeholder="搜索实体、类型或 ID" aria-label="搜索实体"><kbd>/</kbd>
+    </label>
+    <div id="tree"></div>
+  </section>
+  <section class="panel viewport">
+    <nav id="channels" aria-label="画面通道">
+      <button aria-pressed="true">画面</button><button>深度</button><button>法线</button>
+      <button>反照率</button><button>粗糙度</button><button>运动</button><button>对象 ID</button>
+    </nav>
+    <div class="mat">
+      <div id="frame">
+        <img id="preview" alt="最后一帧的场景画面">
+        <canvas id="buffer" hidden></canvas><canvas id="outline"></canvas><i id="pin" hidden></i>
+      </div>
+    </div>
+    <footer><span id="coords">正载入像素数据…</span><span id="extent"></span></footer>
+  </section>
+  <aside class="panel">
+    <h2>检查器 <span id="selection"></span></h2>
+    <div id="details"></div>
+  </aside>
+  <section class="panel timeline">
+    <div class="tray"><h2>渲染耗时</h2><span id="stats"></span>
+      <div class="spacer"></div><span id="frame-index"></span>
+      <button id="worst">最慢帧</button><button id="end">最后一帧</button>
+    </div>
+    <canvas id="chart" tabindex="0" role="slider" aria-label="选择计时帧"></canvas>
+    <div id="legend"></div>
+  </section>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const snapshot = JSON.parse($('snapshot').textContent);
+const format = n => Number(n.toFixed(3)).toString();
+@viewer_image.js@
+@viewer_timing.js@
+@viewer_viewer.js@
+</script>
