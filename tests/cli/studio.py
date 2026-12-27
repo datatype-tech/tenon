@@ -21,7 +21,7 @@ from products import artifacts, compress, filename, history, options  # noqa: E4
 
 
 MOVIE = dict(target="video", width=320, fps=24, frames=6, backend="cpu",
-             format="webm", tape=-1, quality="live", hud=True)
+             format="webm", tape=-1, quality="live", hud=True, shutter=180)
 
 
 def archives(root):
@@ -144,7 +144,7 @@ def studio(root):
         assert request("/state")["releases"] == []
         request("/run", {"target": "check"}, expect=403, headers={"Origin": "null"})
         for data in (dict(MOVIE, frames=0), dict(MOVIE, width=321), dict(MOVIE, hud=0),
-                     dict(MOVIE, tape=1), {"target": "web", "path": str(root)},
+                     dict(MOVIE, tape=1), dict(MOVIE, shutter=361), {"target": "web", "path": str(root)},
                      {"target": "check", "platform": "other"}):
             request("/run", data, expect=400)
         job = request("/run", {"target": "linux"})["job"]

@@ -52,7 +52,7 @@ function settings() {
     const values = Object.fromEntries(new FormData(build));
     const target = values.target;
     if (target !== "video" && target !== "debug") return {target: target === "linux" ? values.linux : target};
-    for (const key of ["frames", "width", "fps", "tape"]) values[key] = Number(values[key]);
+    for (const key of ["frames", "width", "fps", "tape", "shutter"]) values[key] = Number(values[key]);
     values.hud = "hud" in values;
     return values;
 }

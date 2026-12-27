@@ -34,6 +34,7 @@ var Capture() => {
     var detail=0.0;
     var history=0.0;
     var exposure=0.0;
+    var shutter=0.0;
     var tone=1;
     private var highlights=import("std.collections").doubles();
     private var blur=import("std.collections").doubles();
@@ -126,6 +127,7 @@ var Capture() => {
         }
         profile.mark(7);
         if (ok && preview) ok=import("engine.render.lens").apply(frame,w,h,view,aperture);
+        if (ok && shutter!=0.0) ok=rays.shutter(frame,shutter)==1;
         profile.mark(11);
         if (ok) ok=view.grade.apply(frame,w,h,highlights,blur);
         profile.mark(12);

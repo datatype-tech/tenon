@@ -32,6 +32,7 @@ await browser(false, async ({call, script, errors}) => {
     await click("input[value=debug]");
     assert.equal(await script('document.querySelector("[name=frames]").value'), "6");
     assert.equal(await script('document.querySelector("[name=format]").disabled'), true);
+    assert.equal(await script('document.querySelector("[name=shutter]").value'), "0");
     assert.equal(await script("document.documentElement.scrollWidth"), 350);
     await click("input[value=video]");
     assert.equal(await script('document.querySelector("[name=frames]").value'), "0");

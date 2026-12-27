@@ -106,7 +106,7 @@ target_include_directories(tenon_native SYSTEM PRIVATE "${stb_src}" "${cgltf_src
 target_link_libraries(tenon_native PRIVATE SDL3::SDL3-static phonon
     Jolt embree ZLIB::ZLIB Freetype::Freetype PkgConfig::HARFBUZZ Threads::Threads m)
 # DT_RUNPATH is not inherited by Embree. Load the bundled TBB from our own $ORIGIN.
-target_sources(tenon_native PRIVATE native/render/cpu/probes.cpp native/render/cpu/atrous.cpp
+target_sources(tenon_native PRIVATE native/render/cpu/probes.cpp native/render/cpu/atrous.cpp native/render/cpu/shutter.cpp
     native/render/cpu/radiance.cpp native/render/cpu/transport.cpp native/render/cpu/bake.cpp)
 if(TENON_NATIVE_PREVIEW)
     target_compile_definitions(tenon_native PRIVATE TENON_NATIVE_PREVIEW=1)

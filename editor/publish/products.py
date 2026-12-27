@@ -26,6 +26,8 @@ def options(data, tapes):
             raise ValueError("Unexpected build option")
         return []
     settings = VIDEO.copy()
+    if "shutter" in fields:
+        settings["shutter"] = (0, 90, 180, 270, 360)
     debug = data["target"] == "debug"
     if debug:
         del settings["format"]
@@ -44,6 +46,8 @@ def options(data, tapes):
             "--fps", str(data["fps"]), "--frames", str(frames), "--quality", data["quality"],
             "--backend", data["backend"], "--tone", "filmic"]
     args += ["--headless", "--no-audio"] if debug else ["--layout", "stereo"]
+    if data.get("shutter", 0):
+        args += ["--shutter", str(data["shutter"])]
     if not data["hud"]:
         args.append("--no-hud")
     if tape >= 0:

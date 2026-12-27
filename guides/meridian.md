@@ -31,7 +31,8 @@ $T render --scene meridian --quality photo --width 1920 --height 1080 \
 $T play --game meridian --headless --demo --quality live --fps 24 \
   --record shots/garden.tnr --trace shots/time.json --inspect shots/tree.json -o shots/end.png
 $T play --game meridian --replay shots/garden.tnr --no-hud --quality live \
-  --width 1280 --height 720 --fps 24 -o shots/garden.mp4
+  --width 1280 --height 720 --fps 30 --supersample 2 --shutter 180 \
+  --exposure 0.18 --layout stereo -o shots/garden.mp4
 ```
 
 `--scene meridian` 只加载庭院。默认采用 `photo` 档，每像素 16 次采样、4 次反弹，适合离线拍摄。`--game meridian` 加入动态机关、音效和提示。演示通过相同的输入接口操控镜头，60 Hz 的 840 个逻辑步共 14 秒。影片导出需要 [FFmpeg](video.md)。回放只记录操作，拍摄时可以更改画质、输出尺寸和帧率。

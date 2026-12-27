@@ -35,6 +35,7 @@ $T render --scene gallery --orbit 0.35 --frames 120 --fps 24 \
 ```
 
 - `--video` 和 `-o` 均可指定 `.mp4` 或 `.webm`。视频自动选择无头模式。场景需要 `--frames`，游戏可根据演示或回放计算时长，指定 `--frames` 可提前结束。
+- 拍摄移动物体时可加 `--shutter 180`。30 fps 对应 1/60 秒的[屏幕空间运动模糊](rendering.md#运动模糊和快门)，默认关闭。该效果不模糊游戏 HUD 或字幕。
 - 游戏有离线混音器时自动封装音频。每帧对应的边界按 48 kHz 整数采样点计算，回放最后不足一帧时补静音。可用 `--audio-out` 另存 WAV，使用新的文件名。选 `--no-audio`、纯场景或未提供混音的游戏输出无音轨视频。
 - 长片可在命令前加 `TENON_VIDEO_PROGRESS=1`。引擎每成功送出一帧，就向标准错误写一行 `Tenon video frame 1`、`Tenon video frame 2` 等进度。最后一帧送出后还需等待编码器结束和混音封装，退出码为零才表示成功。
 - 默认不保存中间帧。需要逐帧检查时加 `--sequence DIR`。断点续渲使用 PNG 或 PFM 序列，视频不接受 `--from-frame`。YUV 4:2:0 需要偶数尺寸，奇数宽高向右或下补一列或一行。

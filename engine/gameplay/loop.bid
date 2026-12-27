@@ -99,9 +99,14 @@ var Loop() => {
             if (options.window && !game.live(0.24)) return false;
             const final=frames+1==options.frames ||
                 (cfg.replay!="" && samples==cfg.tape.ticks*800);
-            if (capture.monitor.visible || capture.profile.trace>0 || options.movie() || options.window || (options.sequence!="" && frames>=options.first) || final ||
-                ((capture.history>0.0 || capture.stage.temporal) && frames>=options.first) ||
-                (options.aov_dir!="" && frames+2==options.frames)) {
+            // Velocity needs the previous pose even when a headless job skips most draws.
+            const next_final=frames+2==options.frames || (cfg.replay!="" &&
+                num(math.round((frames+2)*48000.0/options.fps))>=cfg.tape.ticks*800);
+            const velocity=capture.shutter>0.0 || options.aov_dir!="" || capture.monitor.interactive();
+            const warm=velocity && (next_final || (options.sequence!="" && frames+1==options.first));
+            if (capture.monitor.visible || capture.profile.trace>0 || options.movie() || options.window ||
+                (options.sequence!="" && frames>=options.first) || final || warm ||
+                ((capture.history>0.0 || capture.stage.temporal) && frames>=options.first)) {
                 if (!options.stable) capture.seed=(options.capture.seed+frames)%2147483648;
                 capture.weather.time=double(samples+cfg.resume_tick*800)/48000.0;
                 capture.stage.seconds=1.0/options.fps;

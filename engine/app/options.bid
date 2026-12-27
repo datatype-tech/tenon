@@ -116,6 +116,7 @@ var Options() => {
         if (key=="--fps") { fps=x; return x>=1.0 && x<=480.0; }
         if (key=="--time") { start_time=x; return x>=0.0 && x<=1e8; }
         if (key=="--history") { history_set=true; capture.history=x; return x>=0.0 && x<=1.0; }
+        if (key=="--shutter") { capture.shutter=x; return x>=0.0 && x<=360.0; }
         if (key=="--exposure") { capture.exposure=x; return x>=-30.0 && x<=30.0; }
         if (key=="--fov") { fov=x; return x>0.0 && x<179.0; }
         if (key=="--ortho") { ortho=x; return x>0.0 && x<=100000.0; }

@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 工程、关卡 | [TML 编辑器](editor.md)支持实体树、视口拾取、移动、材质、相机、撤销、保存冲突检测和光追预览。可运行 [editor 测试](../tests/cli/editor.py) | 编辑器只操作 TML。复杂关卡还需要预制体覆盖、资源引用跟踪、跨场景重构和多人协作 |
 | 资产 | [glTF、GLB、材质和动画](scenes.md)，[细节层级和按页加载地形](detail.md)，可选 `tenon.assets` 精简共享资源 | 大世界仍需通用网格、纹理流送与显存预算管理，自动重导入依赖的测试覆盖不足 |
-| 画面 | Linux 完整版支持 Embree CPU、Vulkan 光追管线与计算路径。可检查 [HDR 环境](../tests/cli/dome.py)、[降噪](../tests/cli/photo.py)、[烘焙光照](../tests/cli/bake.py)和[加载后的照明](../tests/portable/panorama.py) | 需要在目标独显、集显实测性能、显存、驱动和长时间稳定性。WebGL 2、OpenGL 轻量游戏的常规帧使用光栅，[光追拍照](photography.md)和离线渲染不能代表实时帧率 |
+| 画面 | Linux 完整版支持 Embree CPU、Vulkan 光追管线与计算路径。可检查 [HDR 环境](../tests/cli/dome.py)、[降噪](../tests/cli/photo.py)、[运动模糊](../tests/cli/shutter.py)、[烘焙光照](../tests/cli/bake.py)和[加载后的照明](../tests/portable/panorama.py) | 需要在目标独显、集显实测性能、显存、驱动和长时间稳定性。WebGL 2、OpenGL 轻量游戏的常规帧使用光栅，[光追拍照](photography.md)和离线渲染不能代表实时帧率 |
 | 动画、声音、过场 | [骨骼混合、IK、重定向、口型和多声道空间混音](audio-animation.md)，[时间轴、事件与字幕](cinematics.md) | 缺少一体化动画状态机编辑、可视化时间轴、曲线编辑与录音资产管理 |
 | 模拟 | 完整版使用 Jolt 和引擎的布料、水面模拟。轻量版支持若干碰撞体。导航模块提供[网格寻路](../engine/navigation) | 需要按玩法验证轻量物理的一致性和穿透边界。通用导航网格、群体避让、服务器权威模拟和网络同步都需要额外实现 |
 | 调试 | [在工作台捕获游戏帧](studio.md)、[帧冻结、单步、场景树、像素检查、性能轨迹和离线报告](debugging.md)，固定时钟回放可重现输入 | 当前报告定位到帧、阶段和对象。脚本断点、任意变量热改、GPU 硬件计数器、自动收集符号化崩溃报告仍有缺口 |

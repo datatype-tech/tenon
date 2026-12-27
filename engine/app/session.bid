@@ -37,7 +37,7 @@ private var play(id,options,scene,block,take,fonts) => {
     var last=start;
     var clock=0.0;
     var i=options.first;
-    if (i>0 && options.aov_dir!="") i--;
+    if (i>0 && (options.aov_dir!="" || capture.shutter>0.0 || capture.monitor.interactive())) i--;
     while (interactive || i<options.frames) {
         if (options.window) {
             const now=time.monotonic();

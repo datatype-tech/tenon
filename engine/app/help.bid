@@ -51,6 +51,7 @@ var help() => {
     print("  --spp N  --ssaa N  --bounces N      4 samples, 1 x 1 grid, 3 bounces\n");
     print("  --seed N  --denoise | --no-denoise  --denoiser spatial|atrous|off\n");
     print("  --frames N  --history W  --orbit D  Frame count, history weight, degrees per frame\n");
+    print("  --shutter A                         Motion blur, shutter angle 0..360 (default 0)\n");
     print("  --spin BLOCK D                      Rotate a subtree around local Y, degrees/frame\n");
     print("  --from-frame INDEX                  Start a headless sequence at this frame, end before --frames\n");
     print("  --sequence DIR                      Write numbered color frames as well\n");
