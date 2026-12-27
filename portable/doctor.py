@@ -71,19 +71,29 @@ def link(root, args, target):
              "--enable-mutable-globals", "--asyncify", "-O2", "-o", dst)
         if dst.read_bytes()[:4] != b"\0asm":
             raise ValueError("Expected WebAssembly")
-        return compiler, "wasm32-wasi + Asyncify"
+        return compiler, "wasm32-wasi + Asyncify + WebGPU / CPU RT"
+    renderer = " + CPU RT"
+    if cc.vk:
+        require(cc.vk / "vulkan/vk_platform.h")
+        # Test MinGW compatibility without injecting the system libc headers.
+        for name in ("vulkan", "vk_video"):
+            if (cc.vk / name).is_dir():
+                (root / name).symlink_to(cc.vk / name, target_is_directory=True)
+        host.write_text('#include <vulkan/vulkan_core.h>\n' + host.read_text())
+        flags.extend(["-isystem", root])
+        renderer = " + Vulkan / CPU RT"
     if target == "windows":
         exe = dst.with_suffix(".exe")
-        call(*cc.cc, *flags, "-static", host, obj, "-lopengl32", "-lgdi32", "-luser32",
+        call(*cc.cc, *flags, "-static", host, obj, "-limm32", "-lgdi32", "-luser32",
              "-lwinmm", "-lxinput9_1_0", "-o", exe)
         if exe.read_bytes()[:2] != b"MZ":
             raise ValueError("Expected a Windows executable")
-        return compiler, "PE x86-64"
+        return compiler, "PE x86-64" + renderer
     libs = [cc.lib / s for s in ("libtenon_sdl_player.a", "libSDL3.a")]
     require(*libs)
-    call(*cc.cc, *flags, host, obj, *libs, "-l:libGL.so.1", "-ldl", "-lm", "-pthread", "-o", dst)
+    call(*cc.cc, *flags, host, obj, *libs, "-ldl", "-lm", "-pthread", "-o", dst)
     call(dst)
-    return compiler, "ELF x86-64 + SDL3"
+    return compiler, "ELF x86-64 + SDL3" + renderer
 
 
 def main():

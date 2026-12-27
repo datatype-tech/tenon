@@ -44,7 +44,11 @@ def locate(sdk, bid, build):
     runtime = find("TENON_BID_RUNTIME", "runtime.h",
                    [portable / "bidrt", bid.resolve().parent.parent / "runtime"] +
                    [Path(p) for p in configured[2:3]])
-    return runtime, includes, [Path(p) for p in configured[3:4]]
+    headers = [installed, *(Path(p) for p in configured[4:5] if p), Path("/usr/include")]
+    if "TENON_VK_INCLUDE" in os.environ:
+        headers = [Path(os.environ["TENON_VK_INCLUDE"]).resolve()]
+    vk = next((d for d in headers if (d / "vulkan/vulkan_core.h").is_file()), None)
+    return runtime, includes, [Path(p) for p in configured[3:4]], vk
 
 
 def check_layout(sdk, directory):
@@ -61,7 +65,7 @@ class Compiler:
         self.bid = tool("BID", bid)
         self.sdk, self.target = sdk, target
         self.cache = project / "build" / ".tenon-objects" / target
-        self.runtime, self.includes, self.sdl = locate(sdk, self.bid, build)
+        self.runtime, self.includes, self.sdl, self.vk = locate(sdk, self.bid, build)
         self.lib = sdk / "portable/lib"
         if not self.lib.is_dir():
             self.lib = build / "lib"
@@ -118,15 +122,15 @@ class Compiler:
         headers += sorted(self.src.glob("*.h")) + sorted((self.sdk / "native").rglob("*.h"))
         if self.target != "web":
             headers += sorted((self.sdk / "portable/vk").glob("*.h"))
-            include = Path(os.getenv("TENON_VK_INCLUDE", "/usr/include")).resolve()
-            core = include / "vulkan/vulkan_core.h"
-            if core.is_file():
+            include = self.vk
+            if include:
                 # Isolate the target-independent declarations from host stdlib headers.
                 for name in ("vulkan", "vk_video"):
                     if (include / name).is_dir():
                         (work / name).symlink_to(include / name, target_is_directory=True)
                 self.common += ["-DTENON_COMPUTE=1", "-isystem", "."]
-                headers += [core, include / "vulkan/vk_platform.h"]
+                headers += [include / "vulkan/vulkan_core.h", include / "vulkan/vk_platform.h"]
+                headers += sorted((include / "vk_video").glob("*.h"))
             else:
                 print("Tenon  Vulkan headers unavailable, exporting CPU ray tracing only")
         signature = hashlib.sha256(repr((self.cc, self.common, output([self.cc[0], "--version"]))).encode())

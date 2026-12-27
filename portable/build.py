@@ -71,7 +71,7 @@ def build_one(args):
         out = work / "out"
         out.mkdir()
         compiler.link(work, out, objects)
-        notices(sdk, compiler.runtime, compiler.includes, out, fonts, args.target, compiler.sdl)
+        notices(sdk, compiler.runtime, compiler.includes, out, fonts, args.target, compiler.sdl, compiler.vk)
         if args.target == "web":
             for name in (sdk / "portable/web-files.txt").read_text().splitlines():
                 source = sdk / "portable/web" / name

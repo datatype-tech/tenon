@@ -78,7 +78,7 @@ def pack(work, target, sdk, project, symbols):
     return fonts
 
 
-def notices(sdk, runtime, includes, out, fonts, target, sdl):
+def notices(sdk, runtime, includes, out, fonts, target, sdl, vk):
     files = {"Tenon.txt": [sdk / "LICENSE", sdk / "licenses/Tenon/LICENSE"],
              "BID.txt": [runtime / "LICENSE", runtime.parent / "LICENSE", sdk / "licenses/bid/LICENSE"],
              "stb.txt": [sdk / "licenses/stb/LICENSE", includes[0] / "LICENSE"],
@@ -89,6 +89,14 @@ def notices(sdk, runtime, includes, out, fonts, target, sdl):
             files[item.name + ".txt"] = [item]
     if target == "web":
         files["WASI.txt"] = [Path("/usr/share/doc/wasi-libc/copyright")]
+    if target != "web" and vk:
+        roots = [sdk / "licenses/Vulkan-Headers", vk.parent]
+        license_file = next((d / "LICENSE.md" for d in roots if (d / "LICENSE.md").is_file()), None)
+        if license_file:
+            files["Vulkan-Headers.txt"] = [license_file]
+            files.setdefault("Apache-2.0.txt", [license_file.parent / "LICENSES/Apache-2.0.txt"])
+        elif vk == Path("/usr/include") and Path("/usr/share/doc/libvulkan-dev/copyright").is_file():
+            files["Vulkan-Headers.txt"] = [Path("/usr/share/doc/libvulkan-dev/copyright")]
     if target == "linux":
         files["SDL3.txt"] = [p / "LICENSE.txt" for p in [sdk / "licenses/SDL3", *sdl, sdk / "build/_deps/sdl-src"]]
     if target == "windows":

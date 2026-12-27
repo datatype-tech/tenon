@@ -5,8 +5,17 @@ if(TENON_BID_RUNTIME)
 else()
     message(STATUS "Set TENON_BID_RUNTIME to install portable game support with the SDK")
 endif()
+# Only the platform-neutral declarations are needed by dynamically loaded
+# Vulkan. Keep them available to MinGW even without a system graphics SDK.
+set(player_vk "")
+if(TENON_VULKAN)
+    set(player_vk "${vulkan_headers_src}/include")
+    install(FILES "${player_vk}/vulkan/vulkan_core.h" "${player_vk}/vulkan/vk_platform.h"
+        DESTINATION share/tenon/portable/include/vulkan)
+    install(DIRECTORY "${player_vk}/vk_video" DESTINATION share/tenon/portable/include)
+endif()
 file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/tenon.portable"
-    CONTENT "${stb_src}\n${cgltf_src}\n${TENON_BID_RUNTIME}\n${sdl_src}\n")
+    CONTENT "${stb_src}\n${cgltf_src}\n${TENON_BID_RUNTIME}\n${sdl_src}\n${player_vk}\n")
 install(FILES cmake/ExportTargets.cmake DESTINATION share/tenon/cmake)
 install(DIRECTORY portable DESTINATION share/tenon PATTERN "__pycache__" EXCLUDE)
 install(FILES native/audio/wave.c DESTINATION share/tenon/native/audio)
