@@ -34,7 +34,7 @@ export async function debug({load, script, call, capture, result}) {
     })()`);
     assert.equal(report.samples.at(-1).tick, tick+1);
     assert.ok(report.samples.length >= 3 && report.samples.length <= 240);
-    assert.ok(report.samples.every(s => s.bytes>0 && s.ms>=0 && s.cpu>=0 && s.renderer));
+    assert.ok(report.samples.every(s => s.bytes>0 && s.ms>=0 && s.cpu>=0 && s.renderer && s.deferred===0));
     await click('options');
     assert.equal(await script('document.querySelector("#display select[name=width]").value'),'320');
     const options = await script(`(() => {

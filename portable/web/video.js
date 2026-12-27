@@ -10,7 +10,8 @@ export function video(canvas, gpu, query, limit, instance, english) {
     const fields = [aa,filter,gain,rays];
     let key;
     function update(width) {
-        const budget = rays.value === 'native' ? width : (+rays.value || gpu.rays(width,limit));
+        const auto = gpu.rays(width,limit,rays.value==='auto');
+        const budget = rays.value === 'native' ? width : (+rays.value || auto);
         const samples = Math.min(width,budget);
         strength.textContent = gain.value + '%';
         gain.disabled = filter.value === 'off';

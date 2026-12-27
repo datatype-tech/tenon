@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 const kernel = readFileSync(new URL('../../portable/web/compute.js',import.meta.url)).toString('base64');
 const source = Buffer.from(readFileSync(new URL('../../portable/web/gpu.js',import.meta.url),'utf8')
     .replace('./compute.js','data:text/javascript;base64,'+kernel));
-const {graphics} = await import('data:text/javascript;base64,'+source.toString('base64'));
+const {graphics,adaptive} = await import('data:text/javascript;base64,'+source.toString('base64'));
 const memory = {buffer:new ArrayBuffer(1<<20)};
 const writes = [], stages = [], copies = [], destroyed = [];
 let bound, done;
@@ -116,3 +116,17 @@ for (const mode of ['webgpu','auto']) {
         assert.equal(canvas.dataset.renderer,'webgpu');
     }
 }
+
+const quality = adaptive(2256,'device',true);
+assert.equal(quality.current,960);
+for(const ms of [12,12,238,16,27,28]) assert.equal(quality.sample(ms,true),false);
+for(let i=0;i<12;i++) assert.equal(quality.sample(100,false),false);
+for(let i=0;i<90;i++) quality.sample(110,true);
+assert.equal(quality.current,564);
+for(let i=0;i<110;i++) quality.sample(9,true);
+assert.equal(quality.current,1280);
+const emulated = adaptive(1920,'fallback',false);
+emulated.sample(600,false);
+assert.equal(emulated.slow,false);
+emulated.sample(550,false);
+assert.equal(emulated.slow,true);

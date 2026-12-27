@@ -5,7 +5,7 @@ import {lifetime} from './lifetime.mjs';
 
 export async function book({script,call,load,result,capture,expected,ticks,gpu}) {
     const read = () => script('localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith("replay.tnr")))');
-    await load(960,640,'?demo=1&record=1&width=384&ticks='+ticks+'&stride=90');
+    await load(960,640,'?demo=1&record=1&width=384&rays=192&ticks='+ticks+'&stride=90');
     const demo = await result();
     assert.equal(demo.result,expected);
     assert.equal(+demo.frames,18);
@@ -18,7 +18,7 @@ export async function book({script,call,load,result,capture,expected,ticks,gpu})
 
     // Exercise scene switching, seek, speed, weather and resuming playback
     // through the exported player's real key and pointer event handlers.
-    await load(920,620,'?width=384&lang=en&ticks=40&record=1&save=0');
+    await load(920,620,'?width=384&rays=112&lang=en&ticks=40&record=1&save=0',1);
     const labels = await script('Array.from(document.querySelectorAll(".touch button"),b=>b.title)');
     assert.deepEqual(labels,['Previous scene','Next scene','Zoom out','Zoom in','Change weather','Play or pause']);
     assert.match(await script('document.querySelector(".hints").textContent'),/Zoom/);
@@ -51,7 +51,7 @@ export async function book({script,call,load,result,capture,expected,ticks,gpu})
     const bits = rows.map(line=>Math.floor(Number(line)/256/65025)%256);
     assert.ok(bits.some(x=>x&4) && bits.some(x=>x&32),bits);
     await capture(gpu?'gpu-controls':'controls');
-    await load(400,710,'?width=256&replay=1&ticks=40&stride=8');
+    await load(400,710,'?width=256&rays=112&replay=1&ticks=40&stride=8',1);
     assert.equal((await result()).result,live.result);
     assert.equal(await script('document.documentElement.scrollWidth'),400);
     await capture(gpu?'gpu-phone':'phone');

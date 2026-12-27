@@ -3,7 +3,7 @@ import {pipeline} from './compute.js';
 // A second compute pass reconstructs the image and a copy presents it.
 export function graphics(memory, canvas, choice, monitor, fail) {
     let device, trace, submitted = 0, forced = false, pending = 0, software = false;
-    let active, failed = false;
+    let active, policy, failed = false;
     let world = document.getElementById('world');
     const fallback = message => {
         if (failed) return;
@@ -34,12 +34,17 @@ export function graphics(memory, canvas, choice, monitor, fail) {
         geometry(ptr) {
             if (!trace) return 0;
             try {
+                const start = performance.now();
                 const done = trace(memory().buffer, ptr);
-                pending++;
+                const depth = ++pending, old = policy, rays = +canvas.dataset.rays;
+                const changing = +canvas.dataset.coverage===1 && !+canvas.dataset.cached;
                 const serial = ++submitted;
                 canvas.dataset.submitted = serial;
                 done.then(() => {
-                    if (trace) canvas.dataset.completed = Math.max(serial,+canvas.dataset.completed||0);
+                    if (!trace) return;
+                    canvas.dataset.completed = Math.max(serial,+canvas.dataset.completed||0);
+                    if (old===policy && rays===+canvas.dataset.rays)
+                        tune((performance.now()-start)/depth,changing);
                 }).catch(e => fallback(e.message)).finally(()=>pending--);
                 canvas.dataset.renderer = 'webgpu';
                 world.hidden = false;
@@ -105,11 +110,25 @@ export function graphics(memory, canvas, choice, monitor, fail) {
             fallback(error.message);
         }
     }
-    function rays(width, limit) {
-        if (limit) return width;
-        if (!trace) return Math.min(width,192);
-        if (software) return Math.min(width,320);
-        return Math.min(width,matchMedia('(pointer: coarse)').matches ? 960 : 1280);
+    function rays(width, limit, automatic) {
+        if (limit || !automatic) {
+            policy = null;
+            return width;
+        }
+        const kind = !trace ? 'wasm' : software ? 'fallback' : 'device';
+        if (policy?.kind!==kind || policy?.width!==width)
+            policy = adaptive(width,kind,matchMedia('(pointer: coarse)').matches);
+        return policy.current;
+    }
+    function tune(ms,changing) {
+        if (!policy || document.hidden) return;
+        const update = policy.sample(ms,changing);
+        if (policy.slow && software && trace && !forced) {
+            fallback('WebGPU software adapter exceeded the live frame budget. Switching to CPU rays.');
+        } else if (update) active();
+    }
+    function cpu(ms) {
+        if (!trace) tune(ms, +canvas.dataset.coverage===1 && !+canvas.dataset.cached);
     }
     function report(engine) {
         if (trace) return;
@@ -118,5 +137,44 @@ export function graphics(memory, canvas, choice, monitor, fail) {
         Object.assign(canvas.dataset,{film,rows:Math.max(1,Math.round(canvas.height*film/canvas.width)),
             passes:data&255,coverage:(data>>8)&255,cached:data>>16});
     }
-    return {api, prepare, rays, report, busy:drain=>!!trace && pending>=(drain?1:2)};
+    return {api, prepare, rays, report, cpu, busy:drain=>!!trace && pending>=(drain?1:2)};
+}
+
+// Adjust only the automatic, interactive setting. Reject isolated spikes
+// and keep the chosen lattice while the camera is settling. Cached frames
+// are deliberately excluded from estimates of ray-tracing throughput.
+export function adaptive(width,kind,touch) {
+    const hardware = kind==='device';
+    const ceiling = Math.min(width, hardware ? (touch?1280:1920) : 320);
+    const floor = Math.min(ceiling, hardware ? Math.max(320,Math.ceil(width/4)) : 128);
+    const initial = hardware ? (touch?960:1280) : kind==='wasm' ? 192 : 160;
+    const target = hardware ? 27 : 70;
+    const window = [];
+    let delay = 1, slow = 0;
+    return {
+        current:Math.min(ceiling,initial), kind, width, slow:false,
+        sample(ms,changing) {
+            if (!(ms>0 && Number.isFinite(ms))) return false;
+            // Some browsers expose a CPU-based WebGPU device. In automatic
+            // mode try it, then leave it only after repeated long stalls.
+            if (kind==='fallback') {
+                slow = ms>500 ? slow+1 : 0;
+                this.slow = slow>=2;
+            }
+            if (!changing) { window.length=0; return false; }
+            if (delay>0) { delay--; return false; }
+            window.push(ms);
+            if (window.length<5) return false;
+            const median = window.slice().sort((a,b)=>a-b)[2];
+            window.shift();
+            if (median<=target*1.35 && median>=target*0.63) return false;
+            const factor = Math.max(0.65,Math.min(1.2,Math.sqrt(target/median)));
+            const next = Math.max(floor,Math.min(ceiling,Math.round(this.current*factor/16)*16));
+            if (next===this.current) return false;
+            this.current = next;
+            delay = 8;
+            window.length = 0;
+            return true;
+        }
+    };
 }

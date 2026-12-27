@@ -21,7 +21,7 @@ export async function meridian({script,call,load,result,capture,expected,ticks,g
         fs.writeFileSync(path.join(output, 'atrium.png'), Buffer.from(shot.data,'base64'));
         await capture('start');
     }
-    await load(1024,720,'?width=480&demo=1&record=1&stride=120&ticks='+ticks);
+    await load(1024,720,'?width=480&rays=240&demo=1&record=1&stride=120&ticks='+ticks);
     const finish = await result();
     assert.equal(+finish.ticks,ticks);
     assert.equal(finish.result,expected);
@@ -29,7 +29,7 @@ export async function meridian({script,call,load,result,capture,expected,ticks,g
     assert.ok(tape?.startsWith('TENON '));
     if (process.env.TENON_TEST_TAPE) assert.equal(tape,fs.readFileSync(process.env.TENON_TEST_TAPE,'utf8'));
     await capture('finish');
-    await load(390,844,'?width=320&replay=1&stride=120&ticks='+ticks,1);
+    await load(390,844,'?width=320&rays=160&replay=1&stride=120&ticks='+ticks,1);
     assert.equal((await result()).result,expected);
     assert.equal(await script('document.querySelector("canvas").dataset.effects'),'1');
     assert.equal(await script('document.documentElement.scrollWidth'),390);
@@ -70,7 +70,7 @@ async function photograph({script,call,load,output}) {
         assert.ok(await script(el('meter')+'.value===1000'));
         assert.ok(!await script(el('download')+'.disabled'));
     };
-    await load(900,640,'?width=192&debug=1&no-audio=1&lang=en&save=0&ticks=180');
+    await load(900,640,'?width=192&rays=96&debug=1&no-audio=1&lang=en&save=0&ticks=180');
     await key('F6');
     const before = await tick();
     await script(el('samples')+'.value="1"');

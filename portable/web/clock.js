@@ -1,0 +1,31 @@
+// One outstanding GPU frame may overlap simulation. Once both presentation
+// slots are in flight, the live game still consumes controls and mixes sound.
+// A fixed-length recording or debugger step keeps its exact cadence.
+export function clock(gpu, monitor, studio, keep, limit, stride) {
+    let previous, lag = 0;
+    document.addEventListener('visibilitychange', () => { previous = undefined; });
+    return (now,ticks,restoring) => {
+        if (document.hidden || studio.active() || monitor.skip()) {
+            previous = undefined;
+            return null;
+        }
+        const busy = gpu.busy(limit && ticks >= limit);
+        if (busy && (limit || restoring || monitor.frozen())) {
+            if (!restoring && ticks < limit) keep();
+            return null;
+        }
+        if (restoring) return {steps:0, skip:false};
+        if (monitor.stepping() && (!limit || ticks < limit)) {
+            lag = 0;
+            previous = undefined;
+            return {steps:1, skip:false};
+        }
+        if (limit) return {steps:Math.min(stride, limit - ticks), skip:false};
+        lag += previous === undefined ? 1 : Math.min(8, Math.max(0, now - previous) * .06);
+        previous = now;
+        const steps = Math.floor(lag);
+        if (!steps) return null;
+        lag -= steps;
+        return {steps, skip:busy};
+    };
+}

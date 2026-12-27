@@ -26,7 +26,8 @@ export function inspect(canvas, engine, english, visible) {
         const duration = recent.reduce((acc,s) => acc + s.ms, 0);
         const cost = recent.reduce((acc,s) => acc + s.cpu, 0) / recent.length;
         const point = samples.at(-1);
-        el('fps').textContent = (duration ? Math.min(999,Math.round(1000 * recent.length / duration)) : '–') + ' FPS';
+        const fps = Math.min(999,1000 * recent.length / duration);
+        el('fps').textContent = (duration ? fps.toFixed(fps<10?1:0) : '–') + ' FPS';
         el('cost').textContent = 'CPU ' + cost.toFixed(1) + ' ms';
         const peak = Math.max(46, ...samples.map(s => s.ms));
         const y = ms => (31 - 30 * ms / peak).toFixed(1);
@@ -48,6 +49,8 @@ export function inspect(canvas, engine, english, visible) {
             (english ? 'Trace ' : '光追 ')+gpu.trace.toFixed(1)+(english ? ' · Post ' : ' · 后期 ')+
             gpu.resolve.toFixed(1)+' ms' : '';
         el('counters').textContent = 'Frame ' + point.frame + '   Tick ' + point.tick;
+        if (point.deferred) el('counters').textContent +=
+            (english ? ' · Ticks without drawing ' : ' · 未绘制步数 ') + point.deferred;
         if (point.pages) {
             const p = point.pages;
             el('counters').textContent += ' · Pages ' + p.resident + '/' + p.count +
@@ -80,9 +83,10 @@ export function inspect(canvas, engine, english, visible) {
             if (sample) sample.gpu = {trace,resolve};
             if (frozen || done) render();
         },
+        frozen() { return frozen; },
         skip() { return frozen && !next; },
         stepping() { const step = next; next = false; return step; },
-        sample(frame, tick, start) {
+        sample(frame, tick, start, deferred) {
             if (done) return;
             const now = performance.now(), cpu = now - start;
             const ms = last === undefined ? cpu : now - last;
@@ -94,7 +98,7 @@ export function inspect(canvas, engine, english, visible) {
             const d = canvas.dataset;
             const film = d.film ? {width:+d.film,height:+d.rows,coverage:+d.coverage,
                 passes:+d.passes,cached:!!+d.cached} : undefined;
-            history.push({frame, film, pages, submitted:+d.submitted||0, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
+            history.push({frame, film, pages, deferred, submitted:+d.submitted||0, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
                 bytes:engine().memory.buffer.byteLength,rays:+canvas.dataset.rays,
                 aa:canvas.dataset.aa, filter:canvas.dataset.filter, completed:+canvas.dataset.completed || 0});
             if (history.length > capacity) history.shift();

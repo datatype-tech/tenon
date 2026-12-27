@@ -6,6 +6,7 @@ import {editor} from './text.js';
 import {pad} from './pad.js';
 import {graphics} from './gpu.js';
 import {video} from './video.js';
+import {clock} from './clock.js';
 import {controls} from './controls.js';
 import {library} from './replays.js';
 import {wasi, audio, storage} from './host.js';
@@ -29,17 +30,18 @@ const limit = number('ticks', 1, 1296000, 0);
 const stride = limit ? number('stride', 1, 120, 1) : 0;
 const weather = ['off', 'clear', 'sunset', 'cloudy', 'rain', 'storm', 'snow', 'fog'];
 const log = ['', '', ''];
-let engine, stack, steps, lag = 0, previous, ticks = 0, frames = 0, image;
+let engine, stack, steps, skip, ticks = 0, frames = 0, image;
 
-let restoring = false;
+let restoring = false, deferred = 0;
 const memory = () => engine.memory;
 const monitor = inspect(canvas, () => engine, english, enabled('debug'));
 const studio = photography(canvas, () => engine, english);
 const mixer = audio(memory);
 const files = storage(memory, () => document.querySelector('#tenon-title').textContent, saved => menu.notice(saved));
 const menu = library(files, english, canvas);
-const {sample, attach} = controls(canvas, mixer.enable);
+const {sample, attach, keep} = controls(canvas, mixer.enable);
 const gpu = graphics(memory, canvas, query.get('renderer') || 'auto',monitor,fail);
+const advance = clock(gpu,monitor,studio,keep,limit,stride);
 const display = video(canvas,gpu,query,limit,()=>engine,english);
 const host = {
     ...editor(memory, canvas, english),
@@ -87,7 +89,7 @@ const host = {
                 restoring = false;
                 return 1;
             }
-            sample(memory(), ptr);
+            sample(memory(), ptr, skip);
             return steps;
         }
         const [state, done, total] = new Int32Array(memory().buffer, ptr, 3);
@@ -151,30 +153,22 @@ function run() {
 }
 function frame(now) {
     if (canvas.dataset.state !== 'running') return;
-    if (gpu.busy(limit && ticks >= limit)) return requestAnimationFrame(frame);
-    if (document.hidden || studio.active() || monitor.skip()) {
-        previous = undefined;
-        return requestAnimationFrame(frame);
-    }
-    if (restoring) steps = 0;
-    else if (monitor.stepping() && (!limit || ticks < limit)) { steps = 1; lag = 0; previous = undefined; }
-    else if (limit) steps = Math.min(stride, limit - ticks);
-    else {
-        lag += previous === undefined ? 1 : Math.min(8, Math.max(0, now - previous) * .06);
-        previous = now;
-        steps = Math.floor(lag);
-        if (!steps) return requestAnimationFrame(frame);
-        lag -= steps;
-    }
+    const action = advance(now,ticks,restoring);
+    if (!action) return requestAnimationFrame(frame);
+    ({steps,skip} = action);
     ticks += steps;
     try {
         const before = frames, start = performance.now();
         engine.asyncify_start_rewind(stack);
         run();
-        if (frames > before) monitor.sample(frames, ticks, start);
+        if (skip && frames===before) deferred += steps;
+        if (frames > before) {
+            monitor.sample(frames, ticks, start, deferred);
+            deferred = 0;
+            gpu.cpu(performance.now()-start);
+        }
     } catch (error) { fail(error); }
 }
-document.addEventListener('visibilitychange', () => { previous = undefined; lag = 0; });
 
 async function start() {
     shell(canvas, query, english, monitor);

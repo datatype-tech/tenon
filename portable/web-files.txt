@@ -4,6 +4,7 @@ player.js
 theme.css
 theme.js
 controls.js
+clock.js
 gamepad.js
 host.js
 gpu.js

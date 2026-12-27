@@ -1,0 +1,73 @@
+// Simulate many inputs in a single display interval, with and without
+// explicit polling while the GPU is busy.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read = name => readFileSync(new URL('../../portable/web/'+name+'.js',import.meta.url));
+const pad = 'data:text/javascript;base64,' + read('gamepad').toString('base64');
+const source = read('controls').toString().replace('./gamepad.js', pad);
+const {controls} = await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const canvas = Object.assign(new EventTarget(), {
+    width:480, height:270, dataset:{orbit:'1'}, focus(){}, setPointerCapture(){},
+    getBoundingClientRect:()=>({width:960,height:540,left:20,top:40})
+});
+const full = {};
+globalThis.window = Object.assign(new EventTarget(),{matchMedia:()=>({matches:false})});
+globalThis.document = Object.assign(new EventTarget(),{
+    documentElement:{classList:{contains:()=>false}},
+    hasFocus:()=>true, querySelectorAll:()=>[],querySelector:q=>q==='#fullscreen'?full:null
+});
+let connected;
+Object.defineProperty(globalThis,'navigator',{value:{getGamepads:()=>connected}});
+const {sample, keep} = controls(canvas, ()=>{});
+const values = new Int32Array(11);
+function next(skip=false) {
+    sample(values,0,skip);
+    assert.equal(values[10],+skip);
+    return Array.from(values.slice(0,10));
+}
+function emit(target,type,props) {
+    target.dispatchEvent(Object.assign(new Event(type),props));
+}
+function tap(x,y,pointerType='mouse') {
+    for(const type of ['pointermove','pointerdown','pointerup','pointerleave'])
+        emit(canvas,type,{pointerId:1,pointerType,button:0,clientX:x*2+20,clientY:y*2+40});
+}
+function key(code) {
+    for(const type of ['keydown','keyup']) emit(window,type,{code});
+}
+const click = 32768|65536|32;
+tap(88,30);
+tap(20,80,'touch');
+key('KeyP');
+keep();
+tap(14,17);
+keep();
+assert.deepEqual(next(true),[0,click,88,30,0,0,2,0,88,30]);
+assert.deepEqual(next(),[0,click,20,80,0,0,1,0,20,80]);
+assert.deepEqual(next().slice(0,4),[0,512,-1,-1]);
+assert.deepEqual(next().slice(0,4),[0,click,14,17]);
+assert.deepEqual(next().slice(0,4),[0,0,-1,-1]);
+
+key('KeyA');
+key('KeyD');
+key('KeyK');
+assert.equal(next()[1],1);
+assert.equal(next()[1],2);
+assert.equal(next()[1],64);
+// A chord should stay simultaneous.
+for(const code of ['KeyA','Space']) emit(window,'keydown',{code});
+assert.deepEqual(next().slice(0,2),[17,17]);
+emit(window,'blur');
+assert.deepEqual(next().slice(0,2),[0,0]);
+
+connected = [{id:'DualSense Wireless Controller',axes:[0,0,0,0],buttons:[{pressed:true}]}];
+keep();
+connected = [];
+keep();
+assert.equal(next()[6],3);
+assert.deepEqual(next().slice(0,2),[0,0]);
+for(let i=0;i<80;i++) tap(i,4);
+keep();
+assert.equal(next()[2],16);
+emit(window,'blur');
+assert.deepEqual(next().slice(0,4),[0,0,-1,-1]);

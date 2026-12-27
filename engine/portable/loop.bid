@@ -131,7 +131,11 @@ private var run(game,cfg) => {
         if (track && down(edge,262144) && !recorded.save("record.tnr"))
             io.write_error("Tenon: cannot save replay\n");
         capture.weather.time=(ticks+cfg.game.resume_tick)/60.0;
-        if ((cfg.window && !game.live(0.09)) || !game.draw(1,capture) || api.show()!=1) return false;
+        if (cfg.window && !game.live(0.09)) return false;
+        // A saturated browser GPU should not block input, simulation or
+        // audio. Fixed-length runs and debugger steps always draw.
+        if (api.input(10)!=0 && (!replay || ticks<cfg.game.tape.ticks)) continue;
+        if (!game.draw(1,capture) || api.show()!=1) return false;
     }
     if (automatic && ticks>0 && !recorded.save(cfg.game.record)) return false;
     game.stats();
