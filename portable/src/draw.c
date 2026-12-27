@@ -71,10 +71,10 @@ int32_t tenon_port_sky(int32_t mode, double time, double wind, int32_t top, int3
 }
 
 int32_t tenon_port_material(int32_t index, double r, double g, double b, double metal, double rough,
-                            double er, double eg, double eb) {
+                            double er, double eg, double eb, double mapping_scale) {
     if (index != view.materials || (unsigned)index >= MAX_MATERIALS)
         return 0;
-    view.paint[view.materials++] = (Paint){vec(r, g, b), vec(er, eg, eb), metal, rough, NULL, NULL};
+    view.paint[view.materials++] = (Paint){vec(r, g, b), vec(er, eg, eb), metal, rough, mapping_scale, NULL, NULL};
     return 1;
 }
 
@@ -173,8 +173,4 @@ int32_t tenon_mesh_vertex(int64_t frame, int32_t i, double x, double y, double z
                           double ny, double nz, double u, double v, double px, double py, double pz,
                           int32_t animated) {
     return tenon_mesh_vertex_uvs(frame, i, x, y, z, nx, ny, nz, u, v, 0, 0, px, py, pz, animated);
-}
-int32_t tenon_rt_coordinates(int64_t id, double ax, double ay, double az, double bx, double by,
-                             double bz, double cx, double cy, double cz) {
-    return tenon_rt_coordinates2(id, ax, ay, 0, 0, bx, by, 0, 0, cx, cy, 0, 0);
 }

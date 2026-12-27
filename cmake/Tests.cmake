@@ -45,6 +45,7 @@ tenon_bid_test(animation.speech speech "${CMAKE_CURRENT_SOURCE_DIR}/samples/game
 tenon_cli_test(speech speech narration)
 tenon_bid_test(ui.dialogue dialogue "${CMAKE_CURRENT_SOURCE_DIR}/samples/game/fonts"
     "${CMAKE_CURRENT_SOURCE_DIR}/samples/timelines/Harbor.json")
+tenon_bid_test(render.atlas atlas "${CMAKE_BINARY_DIR}/atlas.ppm")
 tenon_bid_test(core.level level)
 tenon_bid_test(core.instances instances "${CMAKE_CURRENT_SOURCE_DIR}/samples/levels/Courtyard.tnm")
 tenon_bid_test(native.libraries libraries "${TENON_VULKAN}")

@@ -15,7 +15,7 @@ int32_t tenon_port_camera(double ex, double ey, double ez, double tx, double ty,
 int32_t tenon_port_lens(double aperture, double focus);
 int32_t tenon_port_sky(int32_t mode, double time, double wind, int32_t top, int32_t horizon, int32_t ground);
 int32_t tenon_port_material(int32_t index, double r, double g, double b, double metal, double rough,
-                            double er, double eg, double eb);
+                            double er, double eg, double eb, double scale);
 int32_t tenon_port_subset(int32_t material, int32_t object, int32_t count);
 int32_t tenon_port_element(int32_t a, int32_t b, int32_t c);
 int32_t tenon_port_grade(double ev, double contrast, double saturation, double temperature,

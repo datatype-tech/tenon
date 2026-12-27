@@ -1,5 +1,6 @@
 #include "../render.h"
 #include "scene.h"
+#include "projection.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -123,22 +124,7 @@ int32_t tenon_rt_coordinates(int64_t id, double ax, double ay, double az, double
             return 0;
     Vertex* vertices = frame->vertices + (frame->triangles - 1) * 3;
     const Material* mat = frame->scene.materials + (int)vertices[0].position.w;
-    for (int k = 0; k < MAP_COUNT; ++k) {
-        if (!(mat->maps[k].flags & 64))
-            continue;
-        // Project built-in meshes on the dominant local face, in world-size units.
-        float ux = bx - ax, uy = by - ay, uz = bz - az;
-        float vx = cx - ax, vy = cy - ay, vz = cz - az;
-        float x = fabsf(uy * vz - uz * vy), y = fabsf(uz * vx - ux * vz);
-        float z = fabsf(ux * vy - uy * vx);
-        for (int i = 0; i < 3; ++i) {
-            Vec4 p = uvw[i];
-            float u = x > z && x > y ? p.z : p.x;
-            float v = y >= x && y > z ? p.z : -p.y;
-            uvw[i] = (Vec4){u * mat->surface.w, v * mat->surface.w, 0, 0};
-        }
-        break;
-    }
+    project_primitive(uvw, mat->maps, mat->surface.w);
     for (int i = 0; i < 3; ++i)
         vertices[i].coordinate = uvw[i];
     return 1;

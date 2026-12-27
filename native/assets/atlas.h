@@ -17,10 +17,13 @@ typedef struct {
     DecodedImage queue[MAX_MATERIALS * MAP_COUNT];
     uint32_t pending, written;
     Dome dome;
+    struct FileImage* files;
 } Atlas;
 
 bool bake_dome(Atlas* atlas, const float* pixels, int w, int h, double yaw, double ev);
 Atlas* get_atlas(int64_t id);
+bool decode_bitmap(Atlas* atlas, Texture* out, const char* path, const uint8_t* bytes, int length,
+                   bool srgb);
 bool decode_image(Atlas* atlas, Texture* out, const char* path, const uint8_t* bytes, int length,
                   bool srgb);
 size_t mip_size(uint32_t w, uint32_t h);

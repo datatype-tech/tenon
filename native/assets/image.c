@@ -34,7 +34,7 @@ int32_t tenon_stb_is_hdr(const char* path) {
 }
 
 #endif
-bool decode_image(Atlas* atlas, Texture* out, const char* path, const uint8_t* bytes, int length, bool srgb) {
+bool decode_bitmap(Atlas* atlas, Texture* out, const char* path, const uint8_t* bytes, int length, bool srgb) {
     int w, h, n;
 #ifdef TENON_PORTABLE
     if (path)

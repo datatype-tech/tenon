@@ -1,0 +1,26 @@
+private var test=import("std.test");
+private var rt=import("native.render");
+private var api=import("native.rays");
+
+var main() => {
+    const path=import("std.process").arg(1);
+    if (!import("std.fs").write(path,"P6\n2 2\n255\nabcdefghijkl")) return 1;
+    var scene=import("engine.render.scene").Scene();
+    const white=[1.0,1.0,1.0];
+    const zero=[0.0,0.0,0.0];
+    const a=scene.material(white,0.0,0.8);
+    const b=scene.material(white,0.2,0.5);
+    test.assert(scene.map(a,0,path) && scene.map(b,2,path),"base and emission");
+    test.assert(scene.map(a,1,path) && scene.map(b,4,path),"metal and occlusion");
+    scene.add("Quad",0,"plane",a,zero,zero,white);
+    const frame=rt.create(0,-1);
+    test.assert(scene.upload(frame),"submit shared atlas");
+    const color=api.map_info(frame,a,0,0);
+    const linear=api.map_info(frame,a,1,0);
+    test.assert(color==0 && color==api.map_info(frame,b,2,0),"one sRGB mip chain");
+    test.assert(linear==5 && linear==api.map_info(frame,b,4,0),"separate data mip chain");
+    test.assert(api.texel(frame,9)>=0 && api.texel(frame,10)<0,"no duplicate texels");
+    scene.release();
+    rt.destroy(frame);
+    return test.report();
+}

@@ -1,6 +1,7 @@
 #include "geometry.h"
 #include "gpu.h"
 #include "render.h"
+#include "render/projection.h"
 _Static_assert(sizeof(Point) == VERTEX_SIZE && sizeof(Face) == 12, "packed vertex stream");
 static Point* points;
 static Face* triangles;
@@ -94,6 +95,16 @@ int32_t tenon_rt_coordinates2(int64_t id, double ax, double ay, double az, doubl
     }
     return 1;
 }
+int32_t tenon_rt_coordinates(int64_t id, double ax, double ay, double az, double bx, double by,
+                             double bz, double cx, double cy, double cz) {
+    if (id != 1 || used < 3)
+        return 0;
+    const Paint* paint = &view.paint[points[used - 1].material];
+    Vec4 uv[3] = {{ax,ay,az,0}, {bx,by,bz,0}, {cx,cy,cz,0}};
+    project_primitive(uv, paint->texture, paint->scale);
+    return tenon_rt_coordinates2(id,uv[0].x,uv[0].y,0,0,uv[1].x,uv[1].y,0,0,uv[2].x,uv[2].y,0,0);
+}
+
 int port_draw_geometry(void) {
     return port_resolve(points, used, triangles, count);
 }

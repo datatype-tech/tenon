@@ -2,6 +2,39 @@
 #include <stdlib.h>
 #include <string.h>
 
+// TML material slots and separate glTF documents can name the same file.
+// The mip chain depends on the transfer function, but not on the sampler.
+typedef struct FileImage {
+    struct FileImage* next;
+    Texture image;
+    bool srgb;
+    char path[];
+} FileImage;
+
+bool decode_image(Atlas* a, Texture* t, const char* path, const uint8_t* bytes, int length, bool srgb) {
+    if (!path)
+        return decode_bitmap(a, t, NULL, bytes, length, srgb);
+    for (FileImage* entry = a->files; entry; entry = entry->next) {
+        if (entry->srgb == srgb && !strcmp(entry->path, path)) {
+            *t = entry->image;
+            return true;
+        }
+    }
+    FileImage* entry = malloc(sizeof(*entry) + strlen(path) + 1);
+    if (!entry)
+        return false;
+    if (!decode_bitmap(a, t, path, NULL, 0, srgb)) {
+        free(entry);
+        return false;
+    }
+    strcpy(entry->path, path);
+    entry->image = *t;
+    entry->srgb = srgb;
+    entry->next = a->files;
+    a->files = entry;
+    return true;
+}
+
 enum { SLOTS = 16 };
 static Atlas slots[SLOTS];
 static int64_t next = SLOTS;
@@ -30,6 +63,11 @@ void tenon_texture_release(int64_t id) {
     Atlas* a = get_atlas(id);
     if (!a)
         return;
+    while (a->files) {
+        FileImage* next = a->files->next;
+        free(a->files);
+        a->files = next;
+    }
     free(a->pixels);
     *a = (Atlas){0};
 }
@@ -42,7 +80,7 @@ int32_t tenon_texture_load(int64_t id, int32_t material, int32_t slot, const cha
     unsigned coverage_flags = t->flags & MAP_ALPHA;
     if (!decode_image(a, t, path, NULL, 0, slot == 0 || slot == 2))
         return 0;
-    t->flags |= 64 | coverage_flags;
+    t->flags |= MAP_PROJECT | coverage_flags;
     return 1;
 }
 

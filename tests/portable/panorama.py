@@ -7,6 +7,7 @@ from PIL import Image
 
 from material import env, run
 from dome import fixture
+from textures import checker
 
 
 with tempfile.TemporaryDirectory(prefix="tenon-panorama-") as directory:
@@ -15,6 +16,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-panorama-") as directory:
     run(sys.argv[1], "init", project)
     shutil.copyfile(Path(__file__).with_suffix(".bid"), project / "game.bid")
     (project / "assets").mkdir()
+    (project / "assets/grid.png").write_bytes(checker())
     fixture(project / "assets/dome.hdr", lambda x, y: (144, 64, 18, 129))
     run(sys.argv[1], "build", project, "--target", "linux-live", "--release")
     cli = [project / "build/linux-live/game", "--ticks", "1", "--stride", "1",
@@ -35,3 +37,12 @@ with tempfile.TemporaryDirectory(prefix="tenon-panorama-") as directory:
         for (r, g, b), (x, y, z) in zip(bright, dim):
             assert r > g + 18 and g > b + 18 and b > 22
             assert x < r * .8 and y < g * .8 and z < b * .8
+        path = root / f"tile-{index}.png"
+        run(*player, "--intro", "--capture", path)
+        with Image.open(path) as grid:
+            # Orthographic top view. Four colours, one repeat per two metres.
+            rgb = [grid.getpixel((x, y))[:3] for x in (115, 205) for y in (45, 135)]
+            assert len(set(rgb)) == 4 and min(rgb[0]) > 110, rgb
+            assert rgb[1][1] > 90 and rgb[1][0] < 40, rgb
+            assert rgb[2][2] > 135 and rgb[2][1] < 40, rgb
+            assert rgb[3][0] > 90 and rgb[3][2] < 40, rgb

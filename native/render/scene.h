@@ -26,6 +26,7 @@ typedef struct {
 } Volume;
 enum {
     MAP_COUNT = 5,
+    MAP_PROJECT = 64,
     MAP_TRANSFORM = 128,
     MAP_UV1 = 1 << 24,
     MAP_MASK = 1 << 25,
