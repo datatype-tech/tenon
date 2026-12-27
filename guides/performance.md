@@ -46,3 +46,16 @@ time env TENON_SOFTWARE_THREADS=4 ./Voyage/linux/bin/game-live \
 WebGL 2 的基本材质着色器跳过场景中没有使用的贴图和镂空分支，按需要增加变体并限制程序数量。Chrome 的 SwiftShader 软件 WebGL 测试里，《逐潮》标题页从冷启动到完成 12 帧，三次交替测试的中位数从 14.89 秒降至 3.37 秒。两种版本末帧相同。测试参数为 `?renderer=gpu&width=320&ticks=12&stride=1&fx=2`。这项测量包含编译、加载和浏览器调度，不能等同于持续帧率。
 
 建议先用 `--renderer auto` 或默认的网页配置。GPU 时间不足时先降低 `fx` 或内部分辨率，高密度模型可再调大 `detail-px`。软件模式只在最高档执行逐像素水面光学计算。完整 Linux 渲染器需要分别检查 `pose`、`submit`、`trace`、`GI`、`water` 等耗时，避免把模拟或混音耗时算成渲染提速。
+
+### 同一场景混用贴图和基础材质
+
+《交互展厅》的「风中旗阵」提交 26,300 个三角形，其中 848 个使用贴图。对于这样的混合场景，轻量播放器会把连续的基础材质分配给不读取贴图的着色器，保留原始提交顺序。若超过 32 段，就使用一次完整材质绘制。阴影、普通表面和透明表面使用相同的分段，只改变索引范围。
+
+本地 Chrome SwiftShader，320 × 180、`fx=2`，定向阴影贴图 1024 × 1024。通过展厅的搜索事件切换至风中旗阵，逐次绘制后回读一个像素，测量提交到完成的时间。同一回放的第 3 至第 5 帧，阴影绘制合计耗时的中位数从每帧 1775 毫秒降到 77 毫秒。第 5 帧的浏览器画面 PNG 逐字节相同。测量含同步开销，首次加载还会编译着色器。运行[分段边界测试](../tests/portable/batches.mjs)和带逐帧日志的展厅回归可检查索引及游戏输入。
+
+```sh
+node tests/portable/batches.mjs
+TENON_BROWSER_TIMES=1 TENON_TEST_RENDERER=gpu node tests/portable/browser.mjs build/Exhibits/build/web showcase
+```
+
+准备测试目录时使用 `tenon init build/Exhibits --template showcase` 和 `tenon build build/Exhibits --target web --release`。逐帧日志的四个数字依次为帧号、逻辑步、当前等待阶段的累计毫秒数及距上次观察到进度的毫秒数，日志本身不插入同步回读。

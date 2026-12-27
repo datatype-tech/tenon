@@ -5,6 +5,7 @@ controls.js
 host.js
 gpu.js
 atlas.js
+batches.js
 layers.js
 replays.js
 pad.js

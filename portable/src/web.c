@@ -55,7 +55,8 @@ int32_t tenon_port_progress(int32_t done, int32_t total) {
 }
 int port_gpu_frame(const PortPacket *packet) {
   _Static_assert(offsetof(PortPacket, data) == 32 &&
-                     offsetof(PortPacket, table) == 32 + 16 * PARAMS,
+                     offsetof(PortPacket, table) == 32 + 16 * PARAMS &&
+                     offsetof(PortPacket, runs) == 32 + 16 * 176 + 512 * 72 * 4,
                  "WebGL packet");
   return browser_geometry(packet);
 }

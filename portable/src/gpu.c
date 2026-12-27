@@ -1,6 +1,7 @@
 #include "draw.h"
 #include "gpu.h"
 #include "particles.h"
+#include "visibility.h"
 #include <string.h>
 
 static void put(float* p, V3 v, float w) {
@@ -8,6 +9,29 @@ static void put(float* p, V3 v, float w) {
     p[1] = v.y;
     p[2] = v.z;
     p[3] = w;
+}
+
+// A small textured prop should not force the entire level to evaluate
+// texture and coverage branches. Split consecutive faces, without changing
+// order or copying the vertex/index streams. If the order is fragmented,
+// fall back to the original all-material draw instead of flooding the GPU.
+static int groups(PortPacket* packet, const Point* points, const Face* faces, int count) {
+    if (!packet->data[12][3] || !count)
+        return 0;
+    int n = 0, previous = 0;
+    for (int i = 0; i < count; i++) {
+        int length = view.paint[points[faces[i].a].material].texture ? 3 : -3;
+        if (length != previous) {
+            if (n == (int)(sizeof(packet->runs) / sizeof(*packet->runs)))
+                return 0;
+            packet->runs[n++] = 0;
+            previous = length;
+        }
+        packet->runs[n - 1] += length;
+    }
+    if (n == 1 && previous < 0)
+        packet->data[12][3] = 0;
+    return n > 1 ? n : 0;
 }
 
 // Small frame constants and material lookup table are shared between
@@ -117,7 +141,8 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     // The last rows of the same texture hold four visible particles each.
     _Static_assert(MAX_MATERIALS + 128 + (MAX_VOLUMES + 3) / 4 <= 512, "particle rows");
     _Static_assert(sizeof(Volume) == 12 * sizeof(float), "particle packing");
-    put(p[13], vec(particle_count, packet.materials, view.transparent * 3), 0);
+    put(p[13], vec(particle_count, packet.materials, view.transparent * 3),
+        groups(&packet, points, faces, count));
     for (int i = 0; i < particle_count; i++) {
         float(*out)[4] = packet.table[packet.materials + i / 4] + 4 * (i % 4);
         memcpy(out, &particles[i].volume, sizeof(Volume));

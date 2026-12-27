@@ -4,6 +4,7 @@ option(TENON_PORTABLE_TESTS "Test builds for Web, Windows and Linux (needs cross
 if(TENON_PORTABLE_TESTS)
     find_program(TENON_TEST_NODE node)
     if(TENON_TEST_NODE)
+        tenon_test(portable.batches "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/batches.mjs")
         tenon_test(portable.atlas "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/atlas.mjs")
     endif()
     foreach(scene meridian panorama terrain particles surface transparency showcase defocus beams)

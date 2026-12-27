@@ -37,15 +37,36 @@ static bool upload(const PortPacket* p) {
     graphics.texels = n;
     return true;
 }
+static void submit(const PortPacket* p, int phase, int first, int end, bool mapped) {
+    if (phase < 0)
+        bind(mapped ? 6 : 1, p);
+    else {
+        bind(mapped ? 7 : 2, p);
+        glUniform1i(graphics.phase[mapped], phase);
+    }
+    const void* offset = (const void*)((uintptr_t)first * sizeof(uint32_t));
+    glDrawElements(GL_TRIANGLES, end - first, GL_UNSIGNED_INT, offset);
+}
 static void scene(const PortPacket* p, int phase) {
     glEnable(GL_DEPTH_TEST);
-    const bool mapped = p->data[12][3] != 0;
-    bind(mapped ? 7 : 2, p);
-    glUniform1i(graphics.phase[mapped], phase);
-    int alpha = (int)p->data[13][2];
-    int solid = p->indices - alpha;
-    const void* start = phase == 3 ? (const void*)((uintptr_t)solid * sizeof(uint32_t)) : NULL;
-    glDrawElements(GL_TRIANGLES, phase == 3 ? alpha : solid, GL_UNSIGNED_INT, start);
+    int solid = p->indices - (int)p->data[13][2];
+    int first = phase == 3 ? solid : 0;
+    int end = phase < 0 || phase == 3 ? p->indices : solid;
+    if (first == end)
+        return;
+    int n = (int)p->data[13][3];
+    if (!n) {
+        submit(p, phase, first, end, p->data[12][3] != 0);
+        return;
+    }
+    int cursor = 0;
+    for (int i = 0; i < n && cursor < end; i++) {
+        int length = p->runs[i];
+        int next = cursor + abs(length);
+        if (next > first)
+            submit(p, phase, high(cursor, first), low(next, end), length > 0);
+        cursor = next;
+    }
 }
 static void layers(bool show) {
     for (int i = 0; i < 2; i++) {
@@ -63,8 +84,7 @@ int port_gpu_frame(const PortPacket* p) {
         glBindFramebuffer(GL_FRAMEBUFFER, graphics.shadow);
         glViewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
         glClear(GL_DEPTH_BUFFER_BIT);
-        bind(p->data[12][3] ? 6 : 1, p);
-        glDrawElements(GL_TRIANGLES, p->indices, GL_UNSIGNED_INT, NULL);
+        scene(p, -1);
     }
     if (graphics.scene) {
         layers(false);

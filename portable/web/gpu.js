@@ -1,5 +1,6 @@
 // Thin WebGL host for the same meshes and shaders as both desktop players.
 import {layers, translucent} from './layers.js';
+import {batches} from './batches.js';
 import {uploadAtlas} from './atlas.js';
 
 export function graphics(memory, canvas, choice) {
@@ -158,7 +159,7 @@ function pipeline(gl, code, quality) {
     return (memory, ptr) => {
         const [points, faces, vertices, count, materials, texels, size, id] = new Uint32Array(memory, ptr, 8);
         const params = new Float32Array(memory, ptr + 32, 176 * 4);
-        const [depth, scene] = materialsFor(params[51]);
+        const draw = batches(gl, memory, ptr, params, materialsFor);
         gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(memory, points, vertices * 48), gl.STREAM_DRAW);
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(memory, faces, count), gl.STREAM_DRAW);
         gl.activeTexture(gl.TEXTURE0);
@@ -174,14 +175,13 @@ function pipeline(gl, code, quality) {
             gl.bindFramebuffer(gl.FRAMEBUFFER, map);
             gl.viewport(0,0,1024,1024);
             gl.clear(gl.DEPTH_BUFFER_BIT);
-            depth(params);
-            gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+            draw(-1, 0, count);
         }
         gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
         const opaque = count - params[54];
         if (params[48]) {
             composite ??= layers(gl, texture, atlasMap, finish, particles);
-            composite(params, opaque, scene, compose);
+            composite(params, opaque, draw, compose);
             return;
         }
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -190,9 +190,8 @@ function pipeline(gl, code, quality) {
         sky(params);
         gl.drawArrays(gl.TRIANGLES,0,3);
         gl.enable(gl.DEPTH_TEST);
-        scene(params);
-        gl.drawElements(gl.TRIANGLES, opaque, gl.UNSIGNED_INT, 0);
-        translucent(gl, params, opaque, scene);
+        draw(0, 0, opaque);
+        translucent(gl, params, opaque, draw);
         particles(params);
     };
 }

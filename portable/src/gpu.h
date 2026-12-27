@@ -13,6 +13,7 @@ typedef struct {
   int atlas;
   float data[PARAMS][4];
   float table[512][TABLE_WIDTH][4];
+  int32_t runs[32]; // signed index counts, positive for textured faces
 } PortPacket;
 
 enum {

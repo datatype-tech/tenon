@@ -1,10 +1,9 @@
-export function translucent(gl, params, count, scene) {
+export function translucent(gl, params, count, draw) {
     if (!params[54]) return;
-    scene(params, 3);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
-    gl.drawElements(gl.TRIANGLES, params[54], gl.UNSIGNED_INT, count * 4);
+    draw(3, count, params[54]);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
 }
@@ -35,24 +34,20 @@ export function layers(gl, texture, dummy, finish, particles) {
         gl.activeTexture(gl.TEXTURE5);
         gl.bindTexture(gl.TEXTURE_2D, d);
     }
-    return (params, count, scene, compose) => {
+    return (params, count, draw, compose) => {
         bind(dummy, dummy);
         gl.enable(gl.DEPTH_TEST);
         gl.bindFramebuffer(gl.FRAMEBUFFER, targets);
         gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
-        scene(params, 1);
-        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+        draw(1, 0, count);
         gl.bindFramebuffer(gl.FRAMEBUFFER, filtered?.targets || null);
         bind(color, depth);
         gl.depthFunc(gl.ALWAYS);
         compose(params);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.depthFunc(gl.LESS);
-        if (params[49]) {
-            scene(params, 2);
-            gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
-        }
-        translucent(gl, params, count, scene);
+        if (params[49]) draw(2, 0, count);
+        translucent(gl, params, count, draw);
         particles(params);
         if (filtered) {
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);

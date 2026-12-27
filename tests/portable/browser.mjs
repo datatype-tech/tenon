@@ -58,13 +58,22 @@ await browser(gpu, async ({call,script,errors}) => {
         throw new Error('Game did not present two frames');
     }
     async function result() {
-        for (let i=0;i<(gpu?1600:800);++i) {
+        let latest, stamp=Date.now(), started=stamp;
+        for (;;) {
             const d = await script('({...document.querySelector("canvas").dataset})');
             assert.deepEqual(errors, []);
             if (d.state === 'complete') return d;
+            const now=Date.now();
+            if (latest?.ticks !== d.ticks) {
+                if (process.env.TENON_BROWSER_TIMES)
+                    console.log('frame', d.frames, d.ticks, now-started, now-stamp);
+                stamp = now;
+                latest = d;
+            }
+            if (now-stamp>30000 || now-started>180000)
+                throw new Error('Game stalled ' + JSON.stringify({elapsed:now-started,idle:now-stamp, ...d}));
             await wait(60);
         }
-        throw new Error('Game did not stop at the requested tick');
     }
     async function capture(suffix) {
         if (!output) return;
