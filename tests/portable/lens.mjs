@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 
 export async function lens({load,call,result,script,gpu,game}) {
+    if (game==='penumbra') return penumbra({load,script,result,gpu});
     if (game==='beams') return shaft({load,script,result,gpu});
     for(const far of [false,true]) {
         await load(732,480,'?fx=2&width=320&ticks=2&demo='+Number(far));
@@ -62,4 +63,28 @@ async function shaft({load,result,script,gpu}) {
     const [plain,lit]=frames;
     console.log('Light scatter',gpu,plain,lit);
     assert.ok(lit[0]-plain[0]>12 && lit[2]-plain[2]>12 && Math.abs(lit[1]-plain[1])<1);
+}
+
+async function penumbra({load,script,result,gpu}) {
+    for (const aa of ['off','ssaa4','taa']) {
+        const ticks=aa==='taa'?8:2;
+        await load(732,480,'?width=320&height=180&rays=320&stride=1&no-audio=1&aa='+aa+
+            '&ticks='+ticks,2);
+        const data=await result();
+        assert.equal(data.result,'Emitter | ready');
+        assert.equal(data.renderer,gpu?'webgpu':'wasm-rt');
+        const columns=await script('('+((hardware) => {
+            const src=document.querySelector(hardware?'#world':'#tenon-game');
+            const ctx=new OffscreenCanvas(320,180).getContext('2d');
+            ctx.drawImage(src,0,0);
+            const pixels=ctx.getImageData(91,32,172,116).data;
+            const values=Array(172).fill(0);
+            for (let i=0; i<pixels.length; i+=4) values[(i/4)%172]+=pixels[i]/116;
+            return values;
+        }).toString()+')('+gpu+')');
+        const jump=Math.max(...columns.slice(1).map((v,i)=>Math.abs(v-columns[i])));
+        console.log(data.renderer,aa,'largest penumbra step',jump);
+        assert.ok(Math.max(...columns)-Math.min(...columns)>60);
+        assert.ok(aa==='off'?jump>60:jump<10,jump);
+    }
 }

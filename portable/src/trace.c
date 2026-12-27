@@ -14,7 +14,7 @@ bool trace_secondary(V3 origin, V3 dir, V3* light, float* distance) {
         return false;
     *distance = hit.t;
     PhotoSurface q = photo_surface(&world, ray, hit, (view.ortho ? 1 : hit.t) / view.focal);
-    *light = trace_lighting(q, scale(dir, -1), true);
+    *light = trace_lighting(q, scale(dir, -1), true, NULL);
     return true;
 }
 
@@ -29,7 +29,11 @@ PhotoRay port_camera_ray(float x, float y, float* forward) {
     return (PhotoRay){start, d, port_near / *forward, 1e9f, 0, false};
 }
 
-V3 trace_pixel(float x, float y, float* depth) {
+V3 trace_pixel(float x, float y, int tap, float* depth) {
+    EmitterSample sample;
+    bool soft = tap >= 0 && trace_quality == 2;
+    if (soft)
+        sample = trace_emitter((uint32_t)x, (uint32_t)y, tap);
     float forward;
     PhotoRay ray = port_camera_ray(x, y, &forward);
     V3 d = ray.dir;
@@ -58,7 +62,7 @@ V3 trace_pixel(float x, float y, float* depth) {
             c = trace_quality == 2 ? port_optics(h.p, h.normal, water, shadow)
                                    : port_liquid(h.p, h.normal, eye, water);
         } else {
-            c = trace_tone(trace_lighting(h, eye, false));
+            c = trace_tone(trace_lighting(h, eye, false, soft ? &sample : NULL));
             if (view.fog > 0)
                 c = mix(c, view.horizon, 1 - expf(-view.fog * fmaxf(0, z - 2.6f)));
         }

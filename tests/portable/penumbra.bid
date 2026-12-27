@@ -1,0 +1,33 @@
+// Camera looks along -Z. An off-center slat casts a shadow on a flat
+// receiver. Local emitters have an opaque wall just behind the source.
+private const zero=[0.0,0.0,0.0];
+
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    var begin(cfg) => {
+        scene.camera.eye=[1.1,0.0,7.0];
+        scene.camera.target=[1.1,0.0,0.0];
+        scene.camera.ortho_height=2.0;
+        const matte=scene.material([0.42,0.42,0.42],0.0,0.4);
+        scene.add("Wall",0,"box",matte,[0.0,0.0,-0.1],zero,[15.0,6.0,0.2]);
+        scene.add("Slat",0,"box",matte,[0.0,0.0,1.0],zero,[0.54,6.0,0.02]);
+        const p=[-4.0,0.0,4.0];
+        const d=[1.0,0.0,-1.0];
+        const energy=[215.0,215.0,215.0];
+        if (cfg.game.intro || cfg.game.demo) {
+            scene.add("Behind",0,"box",matte,[-6.0,0.0,5.8],zero,[5.7,8.0,0.12]);
+            if (cfg.game.intro && cfg.game.demo)
+                scene.light(2,p,d,energy,24.0,0.61,30.0,42.0);
+            else if (cfg.game.intro) scene.point(p,energy,24.0,0.61);
+            else scene.rect(p,d,energy,24.0,1.15,0.8);
+        } else scene.sun(d,[4.8,4.8,4.8],8.0);
+        return true;
+    }
+    var step(command) => true;
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(frame,capture) => capture.render(frame,scene);
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Emitter | ready\n");
+    var end(ok) => { scene.release(); return true; }
+}

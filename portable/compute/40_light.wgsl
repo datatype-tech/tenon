@@ -6,7 +6,35 @@ fn diffuse(h:Surface,spec:vec3f) -> vec3f {
     return (1.-spec)*h.base*(1.-h.metal);
 }
 
-fn direct(h:Surface,eye:vec3f,secondary:bool) -> vec3f {
+// Disk and rectangular offsets match trace_emitter in lights.c.
+fn emitterSample(q:vec2u,tap:u32) -> vec4f {
+    if (tap>=8u || fx()!=2u) { return vec4f(0); }
+    let a=(q.x*49471u+q.y*37345u)&65535u;
+    let b=(q.y*40787u-q.x*22783u)&65535u;
+    let turn=(tap&2u)!=0u;
+    let shift=select(0u,32768u,turn)+select(0u,16384u,(tap&4u)!=0u);
+    let angle=f32(b+shift/2u)*(2.*PI/65536.);
+    let r=sqrt((f32((a+shift)&65535u)+.5)/65536.);
+    let uv=(vec2f(vec2u(a,b)^vec2u(select(0u,32768u,(tap&4u)!=0u)))+.5)/32768.-1.;
+    let sample=vec4f(r*vec2f(cos(angle),sin(angle)),select(uv,vec2f(-uv.y,uv.x),turn));
+    return select(sample,-sample,(tap&1u)!=0u);
+}
+
+fn emitterRay(h:Surface,l:vec3f,far:f32,slot:u32,sample:vec4f) -> Ray {
+    let kind=f[slot].w;
+    let radius=f[slot+2u].w;
+    if (all(sample==vec4f(0)) || (kind!=3. && radius<=0.)) {
+        return Ray(offset(h),l,0.00002,far-0.0002);
+    }
+    let p=select(sample.xy*radius,sample.zw*f[slot+3u].xy*.5,kind==3.);
+    let axis=select(l,f[slot+1u].xyz,kind==3.);
+    let x=safe(cross(select(vec3f(1,0,0),vec3f(0,1,0),abs(axis.y)<.99),axis));
+    let delta=l*select(far,1.,kind==0.)+(x*p.x+cross(axis,x)*p.y);
+    let lengthToLight=select(length(delta),far,kind==0.);
+    return Ray(offset(h),safe(delta),0.00002,lengthToLight-0.0002);
+}
+
+fn direct(h:Surface,eye:vec3f,secondary:bool,sample:vec4f) -> vec3f {
     let n=h.normal;
     let nv=max(0.001,dot(n,eye));
     var sum=vec3f(0);
@@ -35,7 +63,8 @@ fn direct(h:Surface,eye:vec3f,secondary:bool) -> vec3f {
         let nl=dot(n,l);
         if (nl<=0. || gain<=0. || dot(h.geometric,l)<=0.) { continue; }
         if (lamp.w==0. || (fx()>0u && !secondary)) {
-            if (trace(Ray(offset(h),l,0.00002,far-0.0002),true,true).id!=MISS) { continue; }
+            let shadow=emitterRay(h,l,far,slot,select(sample,vec4f(0),secondary));
+            if (dot(h.geometric,shadow.dir)<=0. || trace(shadow,true,true).id!=MISS) { continue; }
         }
         let halfDir=safe(l+eye);
         let nh=saturate(dot(n,halfDir));

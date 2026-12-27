@@ -19,7 +19,8 @@ fn attributeColor(h:Surface,face:u32,z:f32) -> vec3f {
 
 // Keep all closest-hit paths in one loop. GPU drivers inline functions,
 // so material decoding and BVH traversal must not be cloned per bounce.
-fn evaluate(q:vec2f) -> vec4f {
+fn evaluate(q:vec2f,tap:u32) -> vec4f {
+    let emitter=emitterSample(vec2u(q),tap);
     var r=camera(q);
     var result=vec3f(0);
     var weight=1.;
@@ -75,7 +76,7 @@ fn evaluate(q:vec2f) -> vec4f {
             let k=f0*(1.-0.48*h.rough)*h.ao*lightTint();
             let d=reflect(ray.dir,h.normal);
             let env=specSky(d,h.rough);
-            let base=(environment(h,v)*h.ao+direct(h,v,secondary))*lightTint()+h.emission;
+            let base=(environment(h,v)*h.ao+direct(h,v,secondary,emitter))*lightTint()+h.emission;
             if (secondary) {
                 let c=base+env*k;
                 if (scatter) {
@@ -156,10 +157,9 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
     let count=select(select(1u,2u,mode==3u),4u,mode==4u);
     var c=vec4f(0);
     for (var i=0u;i<count;i++) {
-        var delta=vec2f(0.5);
-        if (count>1u) { delta=taps[i]; }
-        if (mode==2u) { delta=taps[(frame+tracking)%8u]; }
-        let s=evaluate(pos+delta);
+        let tap=select(i,(frame+tracking)%8u,mode==2u);
+        let delta=select(vec2f(0.5),taps[tap],mode>=2u);
+        let s=evaluate(pos+delta,select(8u,tap,mode>=2u));
         c+=vec4f(s.xyz*s.xyz,s.w)/f32(count);
     }
     // A static silhouette straddles different depths. Integrate *all*

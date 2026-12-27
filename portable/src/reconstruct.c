@@ -65,10 +65,10 @@ static V3 integrate(int x, int y, int frame, float* depth) {
     static const float taps[8][2] = {{.375f, .125f}, {.625f, .875f}, {.125f, .625f}, {.875f, .375f},
                                      {.25f, .375f},  {.75f, .625f},  {.625f, .25f},  {.375f, .75f}};
     if (mode < 2)
-        return trace_pixel(x + .5f, y + .5f, depth);
+        return trace_pixel(x + .5f, y + .5f, -1, depth);
     if (mode == 2) {
         int tap = (frame + tracking) % 8;
-        V3 c = trace_pixel(x + taps[tap][0], y + taps[tap][1], depth);
+        V3 c = trace_pixel(x + taps[tap][0], y + taps[tap][1], tap, depth);
         int k = y * screen.width + x;
         // Stable subpixel taps can fall on different surfaces at a silhouette.
         // They all contribute to coverage, just as with simultaneous SSAA.
@@ -87,7 +87,7 @@ static V3 integrate(int x, int y, int frame, float* depth) {
     *depth = 0;
     for (int i = 0; i < n; i++) {
         float d;
-        V3 c = trace_pixel(x + taps[i][0], y + taps[i][1], &d);
+        V3 c = trace_pixel(x + taps[i][0], y + taps[i][1], i, &d);
         sum = add(sum, multiply(c, c));
         *depth += d / n;
     }
