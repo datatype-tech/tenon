@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {setImmediate as defer} from 'node:timers/promises';
+import {setTimeout as wait} from 'node:timers/promises';
 import {meshStream} from '../../portable/web/stream.js';
 
 // Drive the same synchronous host import used from Wasm. It must re-read
@@ -27,8 +27,11 @@ const read = id => {
     return stream.meshBlock(0,11,500,32);
 };
 async function drain() {
-    for (let i=0; i<1000 && stream.busy();i++) await defer();
-    assert.ok(!stream.busy());
+    // Digest verification finishes on a worker. An arbitrary number of
+    // setImmediate turns can finish first on a busy build machine.
+    const deadline = performance.now() + 5000;
+    while (stream.busy() && performance.now() < deadline) await wait(1);
+    assert.ok(!stream.busy(), 'Pending mesh blocks: ' + JSON.stringify(stream.stats()));
 }
 assert.equal(stream.stats(),undefined);
 assert.equal(read(3),0);
