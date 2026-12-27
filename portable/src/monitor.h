@@ -3,6 +3,12 @@
 #ifndef __wasm__
 #include "desktop.h"
 
+// Logical storage buffers only. Driver memory, staging copies and
+// query resources are separate from the buffers bound to the shaders.
+typedef struct {
+    uint64_t scene, texture, film, total, used, written;
+} BufferMetrics;
+
 // Boundaries on the host clock. The Vulkan stage includes submission,
 // execution and readback. None of these values is a device timestamp.
 enum { FRAME_BEGIN, SCENE_END, BVH_END, TRACE_END, HUD_END, STAGES = HUD_END, HISTORY = 90 };
@@ -11,6 +17,7 @@ typedef struct {
     // Device-clock durations in milliseconds for trace, fill and resolve.
     double gpu[3];
     unsigned gpu_mask;
+    BufferMetrics buffers;
     int pass, passes, frame, budget, samples;
     bool cached, tracking;
 } FrameMetrics;

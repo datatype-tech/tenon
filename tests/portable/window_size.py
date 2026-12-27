@@ -1,5 +1,6 @@
 """Exercise the actual SDL window in a dedicated 1280 x 720 Xvfb server."""
 import ctypes as c
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -30,7 +31,7 @@ def wait_for(proc, pattern):
     for _ in range(400):
         if proc.poll() is not None:
             break
-        w = keys.find(b"CPU RT")
+        w = keys.find(b" RT ")
         if w:
             last = title(w)
             if pattern in last:
@@ -40,13 +41,18 @@ def wait_for(proc, pattern):
     raise AssertionError((pattern, last, proc.poll()))
 
 
-def run(rays, width, height, *args):
+def run(rays, width, height, *args, renderer="software"):
     target = Path("window.png")
     target.unlink(missing_ok=True)
-    with subprocess.Popen([*sys.argv[1:], "--debug", "--renderer", "software", "--no-audio",
+    tracking = []
+    if renderer == "gpu":
+        trace = Path("resize.json")
+        trace.unlink(missing_ok=True)
+        tracking = ["--trace", trace, "--aa", "taa"]
+    with subprocess.Popen([*sys.argv[1:], "--debug", "--renderer", renderer, "--no-audio", *tracking,
                            "--rays", rays, "--capture", target, *args]) as proc:
         try:
-            w = wait_for(proc, b"320x180  320 rays" if args else b"1024x576  112 rays")
+            w = wait_for(proc, b"320x180  320 rays" if args else f"1024x576  {rays} rays".encode())
             x.XSetInputFocus(d, w, 2, 0)
             if win:
                 keys.tap(0xffc8)  # F11
@@ -65,6 +71,12 @@ def run(rays, width, height, *args):
             with Image.open(target) as image:
                 assert image.size == (width, height), image.size
                 assert image.convert("RGB").getbbox()
+            if tracking:
+                events = json.loads(trace.read_text())["traceEvents"]
+                storage = {e["args"]["width"]: e["args"]["buffers"]["film"] for e in events
+                           if e["name"] == "trace" and e["args"]["view"] == "beauty"}
+                print("Vulkan film allocations", storage)
+                assert storage[1024] - storage[width] > 4*1024*1024
         finally:
             if proc.poll() is None:
                 proc.kill()
@@ -73,3 +85,5 @@ def run(rays, width, height, *args):
 win = sys.argv[-1].lower().endswith(".exe")
 run("112", 1280 if win else 688, 720 if win else 387)
 run("native", 320, 180, "--width", "320")
+if not win and os.getenv("TENON_TEST_RENDERER") == "gpu":
+    run("256", 688, 387, renderer="gpu")

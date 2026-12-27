@@ -33,6 +33,16 @@ def check(game, mode, tmp, run, reference):
         assert info["triangles"] >= 12 and info["nodes"] > 0 and info["materials"] >= 2
         assert info["passes"] == 4 and info["pass"] == min(index + 1, 4)
         assert info["cached"] == (index >= 4) and not info["tracking"]
+        if mode == "gpu":
+            b = info["buffers"]
+            assert b["total"] == b["scene"] + b["texture"] + b["film"]
+            assert b["total"] >= b["used"] >= b["written"] > 0
+            if not index:
+                first = b["written"]
+            else:
+                assert b["written"] < first
+        else:
+            assert "buffers" not in info
         if mode == "gpu" and "gpuUs" in info:
             device = info["gpuUs"]
             stages = {"resolve"}

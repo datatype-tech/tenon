@@ -96,6 +96,8 @@
   --spp 64 --backend cpu --aov-dir build/plates -o build/print.pfm
 ```
 
+比较 CPU 和两条 Vulkan 路径的像素时，建议固定场景、输入回放、帧号、`--quality trace`、`--spp` 和 `--bounces`。CPU 的 `live` 档在单样本、零反弹等条件下会走[简化预览光照](../engine/render/cpu/realtime.bid)，阴影和高光可与完整积分结果不同。
+
 `--quality photo` 在完整播放器和渲染器中启用 16 次采样、4 次反弹、`atrous` 降噪和 `filmic` 色调映射。渲染分辨率默认 960 × 540，游戏默认 640 × 360。显式指定采样数、反弹次数、滤波、尺寸和显示变换时，参数顺序不影响结果。高采样会延长每帧耗时。交互调试可用 `--quality live`，再用同一份回放渲染高质量视频。
 
 像素内采用带随机旋转的低差异序列，光圈按面积分层取样。对有粗糙度的不透光表面，漫反射、可见 GGX 微表面和 HDR 天空方向按混合概率估计同一束光的贡献。镜面与透射保留专门的路径。

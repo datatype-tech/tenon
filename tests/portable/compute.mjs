@@ -1,16 +1,17 @@
 // Exercise the actual WebGPU host with a recording device. The browser
 // integration tests separately compile WGSL and inspect rendered pixels.
 import assert from 'node:assert/strict';
+import {storageBudget} from './buffers.mjs';
 import {readFileSync} from 'node:fs';
 const kernel = readFileSync(new URL('../../portable/web/compute.js',import.meta.url)).toString('base64');
 const source = Buffer.from(readFileSync(new URL('../../portable/web/gpu.js',import.meta.url),'utf8')
     .replace('./compute.js','data:text/javascript;base64,'+kernel));
 const {graphics,adaptive} = await import('data:text/javascript;base64,'+source.toString('base64'));
-const memory = {buffer:new ArrayBuffer(1<<20)};
+const memory = {buffer:new ArrayBuffer(16<<20)};
 const writes = [], stages = [], copies = [], destroyed = [];
-let bound, post, done;
+let bound, post, done, stats;
 const device = {
-    limits:{maxBufferSize:1<<20,maxStorageBufferBindingSize:1<<19,maxTextureDimension2D:2048},
+    limits:{maxBufferSize:16<<20,maxStorageBufferBindingSize:12<<20,maxTextureDimension2D:2048},
     lost:new Promise(()=>{}),addEventListener(){},
     createBindGroupLayout:({entries})=>{
         assert.deepEqual(entries.map(e=>e.binding),entries.length===8?[0,1,2,3,4,5,6,7]:[0,6,7,8]);
@@ -67,9 +68,8 @@ Object.assign(globalThis,{document:{getElementById:()=>target},GPUShaderStage:{C
     GPUBufferUsage:{STORAGE:1,COPY_SRC:2,COPY_DST:4},GPUTextureUsage:{COPY_DST:1,RENDER_ATTACHMENT:2}});
 const adapter={info:{isFallbackAdapter:false},requestDevice:async()=>device};
 Object.defineProperty(globalThis,'navigator',{value:{gpu:{requestAdapter:async()=>adapter}}});
-
 const host = {dataset:{}};
-const player = graphics(()=>memory,host,'webgpu');
+const player = graphics(()=>memory,host,'webgpu',{storage:b=>stats=b,measuring:()=>false});
 await player.prepare({tenon_shader:()=>0},()=>{});
 assert.equal(player.api.graphics(),1);
 const ptr=64;
@@ -113,7 +113,8 @@ lens[0]=1;
 await frame(params);
 await frame(params,true);
 lens[0]=0;
-packet[11]=1<<20;
+await storageBudget(packet,frame,()=>stats,params,geometry);
+packet[11]=16<<20;
 assert.throws(()=>player.api.geometry(ptr),/limits/);
 const fallback = graphics(()=>memory,host,'auto');
 await fallback.prepare({tenon_shader:()=>0},()=>{});
@@ -184,7 +185,6 @@ for (const lost of [false,true]) {
     assert.deepEqual(display,lost?[2,1]:[2]);
 }
 assert.deepEqual(failures,['Final readback failed']);
-
 const quality = adaptive(2256,'device',true);
 assert.equal(quality.current,960);
 for(const ms of [12,12,238,16,27,28]) assert.equal(quality.sample(ms,true),false);

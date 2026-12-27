@@ -34,7 +34,7 @@
 typedef struct {
     VkBuffer object;
     VkDeviceMemory memory;
-    uint32_t size;
+    uint32_t size, idle;
     void* mapped;
 } Storage;
 

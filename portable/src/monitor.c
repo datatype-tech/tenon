@@ -18,6 +18,7 @@ void port_metrics_begin(void) {
     for (int i = 1; i <= STAGES; ++i)
         metrics.stamp[i] = 0;
     metrics.gpu_mask = 0;
+    metrics.buffers = (BufferMetrics){0};
     metrics.pass = metrics.passes = 0;
     metrics.cached = metrics.tracking = false;
 }

@@ -1,5 +1,6 @@
 #ifdef TENON_COMPUTE
 #include "context.h"
+#include "monitor.h"
 
 static void release(Storage* s) {
     if (s->mapped)
@@ -62,7 +63,20 @@ static bool create(Storage* s, uint32_t size, VkBufferUsageFlags usage, bool loc
     return true;
 }
 
-static bool grow(int i, uint32_t n) {
+// Film and TAA history can only shrink on a cold frame. Other buffers
+// wait 60 submissions to avoid churn at LOD edges.
+static bool resize_buffer(int i, uint32_t n, bool reset) {
+    Storage* s = &vk.io[i];
+    if (!s->object || n > s->size)
+        return true;
+    bool spare = n <= s->size / 2 && s->size - n >= 4 * 1024 * 1024;
+    if (i == 6 || i == 7)
+        return spare && reset;
+    s->idle = spare ? s->idle + 1 : 0;
+    return s->idle >= 60;
+}
+
+static bool allocate(int i, uint32_t n) {
     Storage* s = &vk.io[i];
     if (n > vk.max_range)
         return false;
@@ -74,6 +88,8 @@ static bool grow(int i, uint32_t n) {
         flags |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
     if (!create(s, bytes, flags, i != 7))
         return false;
+    if (i < 6 && s->mapped && vk.upload[i].object)
+        release(&vk.upload[i]);
     if (i < 6 && !s->mapped &&
         !create(&vk.upload[i], bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, false))
         return false;
@@ -96,18 +112,28 @@ static bool grow(int i, uint32_t n) {
 // Keep geometry and textures in local memory. Unified devices can write
 // their storage directly. On discrete GPUs only changed inputs are copied.
 bool compute_buffers(const PortPacket* p) {
+    bool reset = !p->data[13][2] && !p->data[9][2] && !p->data[176][3];
+    BufferMetrics bytes = {0};
     for (int i = 0; i < GPU_BUFFERS; i++) {
         uint32_t n = p->bytes[i];
         Storage* s = &vk.io[i];
-        bool fresh = !s->object || n > s->size;
-        if (fresh && !grow(i, n))
+        bool fresh = resize_buffer(i, n, reset);
+        if (fresh && !allocate(i, n))
             return false;
+        bytes.used += n;
+        if (i < 5)
+            bytes.scene += s->size;
+        else if (i == 5)
+            bytes.texture = s->size;
+        else
+            bytes.film += s->size;
         if (i >= 6 || !n)
             continue;
         if (!fresh && i > 0 && i < 5 && vk.geometry == p->geometry)
             continue;
         if (!fresh && i == 5 && vk.atlas == p->atlas && vk.texels == n)
             continue;
+        bytes.written += n;
         if (s->mapped)
             memcpy(s->mapped, p->input[i], n);
         else {
@@ -117,8 +143,13 @@ bool compute_buffers(const PortPacket* p) {
         }
     }
     const uint32_t scratch = p->data[184][3] ? p->width * p->height * 4 : 64;
-    if (scratch > vk.io[GPU_BUFFERS].size && !grow(GPU_BUFFERS, scratch))
+    if (resize_buffer(GPU_BUFFERS, scratch, reset) && !allocate(GPU_BUFFERS, scratch))
         return false;
+    if (p->data[184][3])
+        bytes.used += scratch;
+    bytes.film += vk.io[GPU_BUFFERS].size;
+    bytes.total = bytes.scene + bytes.texture + bytes.film;
+    metrics.buffers = bytes;
     vk.geometry = p->geometry;
     vk.atlas = p->atlas;
     vk.texels = p->bytes[5];

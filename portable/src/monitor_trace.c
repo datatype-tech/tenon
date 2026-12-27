@@ -1,5 +1,6 @@
 #ifndef __wasm__
 #include "monitor.h"
+#include <inttypes.h>
 #include "inspect.h"
 #include "trace.h"
 #include "sampling.h"
@@ -86,6 +87,12 @@ static void metadata(void) {
             port_looks[config[FILTER]], (long long)tenon_pages_total(0),
             (long long)tenon_pages_total(4), (long long)tenon_pages_total(8),
             (long long)tenon_pages_total(2));
+    const BufferMetrics b = metrics.buffers;
+    if (screen.hardware && b.total)
+        fprintf(out,
+                ",\"buffers\":{\"scene\":%" PRIu64 ",\"texture\":%" PRIu64 ",\"film\":%" PRIu64
+                ",\"total\":%" PRIu64 ",\"used\":%" PRIu64 ",\"written\":%" PRIu64 "}",
+                b.scene, b.texture, b.film, b.total, b.used, b.written);
     if (metrics.gpu_mask) {
         const char* const stages[] = {"trace", "fill", "resolve"};
         const char* separator = "";

@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 
 export async function refinement({load, result, script, gpu, call}) {
-    await resize({load,script,gpu,call});
-    await silhouette({load,result,script,gpu});
     const report = () => script(`(async () => {
         let file;
         const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
@@ -13,6 +11,8 @@ export async function refinement({load, result, script, gpu, call}) {
         HTMLAnchorElement.prototype.click = click;
         return JSON.parse(await file.text()).samples;
     })()`);
+    await resize({load,script,gpu,call,report});
+    await silhouette({load,result,script,gpu});
     async function render(rays, ticks, demo=false) {
         await load(932,655,'?width=320&height=180&stride=1&debug=1&no-audio=1&aa=off&rays='+
             rays+'&ticks='+ticks+'&demo='+(demo?1:0),1);
@@ -25,6 +25,13 @@ export async function refinement({load, result, script, gpu, call}) {
         assert.equal(+state.cached,demo?0:1);
         const trace = await report();
         assert.equal(trace.length,ticks);
+        if (gpu) {
+            const sizes = trace.map(s=>s.buffers);
+            assert.ok(sizes.every(b=>b.scene+b.texture+b.film===b.total &&
+                b.total>=b.used && b.used>=b.written && b.written>0));
+            if (!demo) assert.ok(sizes[0].written > sizes.at(-1).written);
+            assert.match(await script('document.getElementById("tenon-storage").textContent'),/MiB.*KiB/);
+        } else assert.ok(trace.every(s=>!s.buffers));
         const timings = trace.filter(s=>s.gpu);
         if (timings.length) {
             assert.ok(gpu && timings.length===ticks);
@@ -57,7 +64,7 @@ export async function refinement({load, result, script, gpu, call}) {
     console.log(motion.renderer,'TAA camera tracking',tracked);
 }
 
-async function resize({load,script,gpu,call}) {
+async function resize({load,script,gpu,call,report}) {
     async function dimensions() {
         return script(`(() => {
             const c = document.getElementById('tenon-game');
@@ -65,9 +72,31 @@ async function resize({load,script,gpu,call}) {
             return [c.width,c.height,+d.rays,+d.ticks,d.renderer,d.state];
         })()`);
     }
-    await load(816,520,'?no-audio=1&save=0&rays=112&aa=off',1);
+    await load(1280,720,'?debug=1&no-audio=1&save=0&rays=112&aa=off',1);
     const before = await dimensions();
-    assert.deepEqual(before.slice(0,3),[816,459,112]);
+    assert.deepEqual(before.slice(0,3),[1280,720,112]);
+    if (gpu) {
+        // Lower the player's live ray budget and check that the history
+        // allocation shrinks after changing the actual traced resolution.
+        const choose = async (rays,film) => {
+            await script("(()=>{const r=document.querySelector('[name=rays]');r.value='"+rays+
+                "';r.dispatchEvent(new Event('input'));})()");
+            for (let i=0;i<600;i++) {
+                await new Promise(r=>setTimeout(r,50));
+                if (await script('+document.querySelector("canvas").dataset.film')===film) {
+                    const entry = (await report()).at(-1);
+                    if (entry.film.width===film) return entry.buffers;
+                }
+            }
+            throw new Error('Ray budget did not change');
+        };
+        const high = await choose(320,1280);
+        const low = await choose(112,448);
+        console.log('WebGPU bound bytes',high.total,low.total);
+        assert.ok(high.film-low.film>8*1024*1024);
+        assert.equal(high.scene,low.scene);
+        assert.equal(high.texture,low.texture);
+    }
     for (const [width,height,deviceScaleFactor,w] of [[640,400,1.5,960],[620,512,1,800]]) {
         const start = (await dimensions())[3];
         await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor,mobile:false});

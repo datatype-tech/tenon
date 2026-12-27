@@ -6,6 +6,7 @@ export function inspect(canvas, engine, english, visible, streaming) {
     const el = id => document.getElementById(id);
     const panel = el('inspector');
     const history = [], capacity = 240;
+    let buffers;
     let frozen = false, next = false, last, refresh = 0, done = false;
     const lens = probe(canvas,engine,english,()=>toggle(true));
     function freeze(on) {
@@ -51,6 +52,10 @@ export function inspect(canvas, engine, english, visible, streaming) {
             film.width+'×'+film.height+' · '+(film.tracking ? (english ? 'reprojecting' : '重投影') :
             film.cached ? (english ? 'cached' : '已缓存') :
             film.coverage+'/'+film.passes) : '';
+        const b = point.buffers;
+        el('tenon-storage').textContent = b ?
+            (english ? 'Buffers ' : '缓冲 ')+(b.total/1048576).toFixed(1)+' MiB'+
+            (english ? ' · Write ' : ' · 写入 ')+Math.ceil(b.written/1024)+' KiB' : '';
         const gpu = recent.filter(s=>s.gpu).at(-1)?.gpu;
         el('device-time').textContent = gpu && point.renderer==='webgpu' ?
             (english ? 'Trace ' : '光追 ')+gpu.trace.toFixed(1)+
@@ -90,6 +95,7 @@ export function inspect(canvas, engine, english, visible, streaming) {
     return {
         toggle, init:lens.init,
         measuring() { return !panel.hidden; },
+        storage(value) { buffers = value; },
         timing(serial,trace,resolve,estimate) {
             const sample = history.findLast(s=>s.submitted===serial && s.renderer==='webgpu');
             if (sample) sample.gpu = {trace,resolve,estimate};
@@ -110,9 +116,11 @@ export function inspect(canvas, engine, english, visible, streaming) {
             const d = canvas.dataset;
             const film = d.film ? {anisotropy:+d.anisotropy,width:+d.film,height:+d.rows,coverage:+d.coverage,
                 passes:+d.passes,cached:!!+d.cached,tracking:!!+d.tracking} : undefined;
-            history.push({frame, scene:lens.scene(), film, pages, deferred, submitted:+d.submitted||0, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
+            history.push({frame, scene:lens.scene(), film, pages, deferred,
+                buffers:d.renderer==='webgpu' ? buffers : undefined, submitted:+d.submitted||0, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
                 bytes:engine().memory.buffer.byteLength,rays:+canvas.dataset.rays,
                 aa:canvas.dataset.aa, filter:canvas.dataset.filter, completed:+canvas.dataset.completed || 0});
+            buffers = undefined;
             if (history.length > capacity) history.shift();
             if (!panel.hidden && (now > refresh || frozen || history.length === 1)) {
                 render();

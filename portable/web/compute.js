@@ -1,3 +1,7 @@
+// Trim a large allocation only when at least half is idle. Keep input
+// buffers through short LOD changes. Never replace active temporal history.
+const excess = (size,n) => size>=2*n && size-n>=4*1024*1024;
+
 export async function pipeline(device,world,code,software,canvas,monitor) {
     const stage = GPUShaderStage.COMPUTE;
     const entries = Array.from({length:8},(_,binding)=>({binding,visibility:stage,
@@ -18,6 +22,7 @@ export async function pipeline(device,world,code,software,canvas,monitor) {
     // Only those adapters need a staging copy for presentation.
     const buffers = [], timers = [], staging = [];
     const present = presentation(device,world,software,staging);
+    const idle = new Uint8Array(9);
     let bind, final, previous = -1, prevAtlas = -1, prevSize = -1;
     const {maxBufferSize,maxStorageBufferBindingSize,maxTextureDimension2D} = device.limits;
     const limit = Math.min(maxBufferSize,maxStorageBufferBindingSize);
@@ -30,10 +35,19 @@ export async function pipeline(device,world,code,software,canvas,monitor) {
         if (scratch>limit || w>maxTextureDimension2D || h>maxTextureDimension2D || bytes.some(n=>n>limit))
             throw new Error('Scene exceeds WebGPU limits');
         if (world.width!==w || world.height!==h) { world.width=w; world.height=h; }
+        const [cached,passes] = new Float32Array(memory,from[0]+54*4,2);
+        const [channel,phase] = new Float32Array(memory,from[0]+37*4,2);
+        const tracking = new Float32Array(memory,from[0]+(176*4+3)*4,1)[0];
+        const reset = !cached && !phase && !tracking;
+        let scene = 0, film = 0, written = 0, used = denoise ? scratch : 0;
         for (let i=0;i<9;i++) {
             const n = i===8 ? scratch : bytes[i];
-            const grow = !buffers[i] || buffers[i].size<n;
-            if (grow) {
+            const size = buffers[i]?.size || 0;
+            const spare = excess(size,n);
+            idle[i] = spare ? Math.min(60,idle[i]+1) : 0;
+            const trim = (i===6 || i===7) ? spare && reset : idle[i]===60;
+            const fresh = !buffers[i] || size<n || trim;
+            if (fresh) {
                 buffers[i]?.destroy();
                 const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST |
                               (i===7 ? GPUBufferUsage.COPY_SRC : 0);
@@ -41,11 +55,17 @@ export async function pipeline(device,world,code,software,canvas,monitor) {
                 buffers[i] = device.createBuffer({size,usage});
                 bind=final=null;
             }
+            if (i<5) scene+=buffers[i].size;
+            if (i>=6) film+=buffers[i].size;
+            if (i<8) used+=n;
             if (i>=6 || !n) continue;
-            if (!grow && i>0 && i<5 && previous===revision) continue;
-            if (!grow && i===5 && atlas===prevAtlas && prevSize===n) continue;
+            if (!fresh && i>0 && i<5 && previous===revision) continue;
+            if (!fresh && i===5 && atlas===prevAtlas && prevSize===n) continue;
+            written+=n;
             device.queue.writeBuffer(buffers[i],0,memory,from[i],n);
         }
+        const texture = buffers[5].size;
+        monitor?.storage?.({scene,texture,film,total:scene+texture+film,used,written});
         previous = revision;
         prevAtlas = atlas;
         prevSize = bytes[5];
@@ -55,9 +75,6 @@ export async function pipeline(device,world,code,software,canvas,monitor) {
             ({binding,resource:{buffer:buffers[binding]}}))});
         const encoder = device.createCommandEncoder();
         const [columns,rows] = new Float32Array(memory,from[0]+42*4,2);
-        const [cached,passes] = new Float32Array(memory,from[0]+54*4,2);
-        const [channel,phase] = new Float32Array(memory,from[0]+37*4,2);
-        const tracking = new Float32Array(memory,from[0]+(176*4+3)*4,1)[0];
         Object.assign(canvas.dataset,{film:w,rows:h,tracking,passes,coverage:Math.min(passes,phase+1),cached});
         const timing = monitor?.measuring() && device.features?.has('timestamp-query')
             ? (timers.pop() || makeTimer(device)) : null;
@@ -104,7 +121,7 @@ function presentation(device,world,software,pool) {
         const serial = ++sent;
         const size = pitch*h*4;
         let read = pool.pop();
-        if (read && read.size<size) { read.destroy(); read = null; }
+        if (read && (read.size<size || excess(read.size,size))) { read.destroy(); read = null; }
         read ??= device.createBuffer({size,usage:GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST});
         encoder.copyBufferToBuffer(buffer,0,read,0,size);
         device.queue.submit([encoder.finish()]);
