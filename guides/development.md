@@ -91,6 +91,10 @@ ctest --test-dir build-cpu --output-on-failure --parallel 2
 | cgltf | 1.15 | glTF 和 GLB 数据、访问器、动画通道 |
 | Vulkan-Headers | vulkan-sdk-1.4.370.0 | Vulkan KHR 和 Compute，CPU 包跳过 |
 
+首次准备编译器也可以执行 `python3 tools/setup_dependencies.py --jobs 2`。需要 Git、curl、CMake、Ninja、LLVM 18 开发包与编译器。使用 Ubuntu 24.04 时加 `--system --portable --video` 可以一并安装所需系统包。脚本使用 [依赖清单](../tools/dependencies.json)，检出指定提交的 Bid 并构建 `bid` 和 `bid-bind`，结束时会打印 PATH 命令。使用独立的 `build-deps/` 缓存，支持 `--archives-only` 和 `--offline`，已验证的压缩包可直接用于 CMake。GitHub 托管的 Ubuntu 运行器默认安装所需系统包，通过 GITHUB_PATH 提供编译器。自托管机器默认不修改系统。
+
+需要给旧程序提供独立运行库时，见 [ABI v1](compatibility.md)。普通游戏使用默认的完整构建。
+
 首次配置在 `build/downloads/` 缓存压缩包，按 [Sources.cmake](../cmake/Sources.cmake) 验证 SHA-256，在 `build/_deps/` 展开。Embree 4、TBB、FreeType、HarfBuzz 使用系统开发包。双后端另需 Vulkan 加载器、glslang 和 SPIR-V Tools。安装包的上游声明在 `share/tenon/licenses`，字体声明位于相邻的字体目录。
 
 ## 原生边界

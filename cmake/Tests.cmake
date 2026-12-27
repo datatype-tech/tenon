@@ -31,6 +31,8 @@ tenon_test(package.linux_link "${Python3_EXECUTABLE}" -B
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/linux_link.py" "${CMAKE_COMMAND}" "${BID}")
 tenon_test(package.relocate "${Python3_EXECUTABLE}" -B
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/install.py" "${CMAKE_COMMAND}" "${CMAKE_BINARY_DIR}" "${BID}")
+set_tests_properties(package.relocate PROPERTIES TIMEOUT 360)
+tenon_test(package.bootstrap "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/bootstrap.py")
 tenon_bid_test(core.world world)
 tenon_bid_test(physics.jolt physics)
 tenon_bid_test(physics.cloth cloth)
