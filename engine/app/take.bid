@@ -1,0 +1,81 @@
+private var animation=import("engine.animation.director");
+
+// Share clip selection, procedural performance, cloth poses and lens overrides
+// between a rendered sequence and a baked glTF snapshot.
+var Take() => {
+    var custom=import("engine.cinematic.film").Film();
+    var film=import("samples.rehearsal.prologue").Prologue();
+    var view=import("engine.render.camera").Camera();
+    // A director receives an unanimated lens on every sample, including seeks.
+    // Feeding last frame's camera back into relative shots makes them drift.
+    private var lens=import("engine.render.camera").Camera();
+    var animated=false;
+    private var cinematic=false;
+    private var director=animation.Director(animation.Playback());
+
+    var begin(scene,clip,options) => {
+        lens=scene.camera;
+        view=lens;
+        if (options.timeline!="" && !custom.load(scene,options.timeline,options.once)) {
+            import("std.io").write_error("Tenon timeline: "+custom.error+"\n");
+            return false;
+        }
+        cinematic=!custom.ready && options.scene=="prologue";
+        animated=clip>=0 || options.scene=="wind";
+        if (cinematic) return film.begin(scene,options.once);
+        if (options.scene=="ocean" || options.scene=="river" || options.scene=="falls") {
+            animated=true;
+            const lod=options.lod<0 ? import("engine.assets.library").detail(options.capture.height*0.85,-1) : options.lod;
+            var climate=options.capture.weather;
+            if (!climate.configure(scene.climate,scene.lights.resolved)) return false;
+            if (options.scene=="ocean")
+                director=animation.Director(import("samples.waters.coast").Direction(lod,climate.speed));
+            else director=animation.Director(import("samples.waters.current").Direction(options.scene=="falls",lod,climate));
+        }
+        if (options.scene=="burst" || options.scene=="ichor") {
+            animated=true;
+            const lod=options.lod<0 ? import("engine.assets.library").detail(options.capture.height*0.85,-1) : options.lod;
+            director=animation.Director(import("samples.waters.burst").Direction(lod,options.scene=="ichor"));
+        }
+        if (options.scene=="rehearsal" && options.clip=="")
+            director=animation.Director(import("samples.rehearsal.performance").Performance());
+        if (options.scene=="wind") {
+            const w=options.capture.weather;
+            director=animation.Director(import("samples.wind.direction").Direction(
+                import("engine.weather.wind").pressure(w.style,w.wind)));
+        }
+        if (custom.ready && custom.animated()) {
+            if (options.clip!="") {
+                import("std.io").write_error("Tenon: choose a performance track or --clip\n");
+                return false;
+            }
+            animated=false;
+            return true;
+        }
+        return director.begin(scene,clip,options.once);
+    }
+
+    var sample(scene,id,t,options) => {
+        if (custom.ready) {
+            if (!custom.timeline.sample(t)) return false;
+            t=custom.timeline.time;
+        }
+        if (cinematic) {
+            if (!film.timeline.sample(t) || !film.pose(scene,id)) return false;
+            view=film.camera(lens);
+        } else if (animated) {
+            if (!director.pose(scene,t)) return false;
+            view=director.camera(lens);
+        }
+        if (custom.ready) {
+            if (!custom.pose(scene,id)) return false;
+            view=custom.timeline.camera(view);
+        }
+        if (options.fov>0.0) { view.fov=options.fov; view.ortho_height=0.0; }
+        if (options.ortho>0.0) view.ortho_height=options.ortho;
+        if (options.aperture>=0.0) view.aperture=options.aperture;
+        if (options.focus>0.0) view.focus=options.focus;
+        view=options.look.apply(view);
+        return true;
+    }
+}

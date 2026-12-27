@@ -1,0 +1,152 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var units=import("engine.ui.units");
+private const capacity=32;
+
+// Single-line clipboard text. Preserve spaces, replace line breaks and tabs,
+// and discard control characters before applying the length limit.
+private var filter(value,a,b) => {
+    if (b-a>32) {
+        const mid=(a+b)/2;
+        return filter(value,a,mid)+filter(value,mid,b);
+    }
+    var out="";
+    var start=a;
+    for (i in a..b) {
+        const x=value.codepoint(i);
+        if (x<32 || (x>=127 && x<160) || x==0x2028 || x==0x2029) {
+            out+=value.slice(start,i);
+            if (x==9 || x==13 || x==0x2028 || x==0x2029 ||
+                (x==10 && (i==0 || value.codepoint(i-1)!=13))) out+=" ";
+            start=i+1;
+        }
+    }
+    return start==a ? value.slice(a,b) : out+value.slice(start,b);
+}
+var clean(value) => value.bytes()>4096 ? "" : filter(value,0,value.length());
+
+// Offsets exposed to callers are boundaries between display units. Snapshots
+// include selection direction. Undo after a paste restores the whole selection.
+var Line() => {
+    private var data=units.Units();
+    private var scratch=units.Units();
+    private var check=units.Units();
+    private var values=c.strings();
+    private var heads=c.numbers();
+    private var tails=c.numbers();
+    private var current=0;
+    private var first=0;
+    private var last=0;
+    private var head=0;
+    private var tail=0;
+    private var limit=256;
+    private var initial="";
+
+    var count() => data.count();
+    var value() => data.text;
+    var anchor() => tail;
+    var caret() => head;
+    var start() => math.min(head,tail);
+    var end() => math.max(head,tail);
+    var selected() => head==tail ? "" : data.slice(this.start(),this.end());
+    var offset(i) => data.offset(math.max(0,math.min(i,data.count())));
+    var slice(a,b) => data.slice(a,b);
+
+    private var snapshot() => {
+        const i=current%capacity;
+        values.set(i,data.text); heads.set(i,head); tails.set(i,tail);
+    }
+    private var restore(n) => {
+        if (n<first || n>last) return false;
+        current=n;
+        const i=n%capacity;
+        head=heads.get(i); tail=tails.get(i);
+        return data.scan(values.get(i));
+    }
+    var undo() => this.restore(current-1);
+    var redo() => this.restore(current+1);
+    var reset(value,max_units) => {
+        if (max_units<1 || max_units>4096 || value.bytes()>4096 ||
+            !scratch.scan(clean(value)) || scratch.count()>max_units) return false;
+        limit=max_units;
+        initial=scratch.text;
+        data.scan(initial);
+        head=data.count(); tail=head;
+        values.clear(); heads.clear(); tails.clear();
+        for (i in 0..capacity) { values.push(""); heads.push(0); tails.push(0); }
+        current=0; first=0; last=0;
+        this.snapshot();
+        return true;
+    }
+    var cancel() => this.reset(initial,limit);
+    var place(i,extend) => {
+        head=math.min(data.count(),math.max(0,i));
+        if (!extend) tail=head;
+    }
+    var all() => { head=data.count(); tail=0; }
+    private var group(i) => {
+        if (data.space(i)) return 0;
+        const n=data.at(i);
+        if (data.han(i)) return 2;
+        return (n>=48 && n<=57) || (n>=65 && n<=90) || (n>=97 && n<=122) ||
+            n==95 || (n>=192 && n<0x2000) ? 1 : 3;
+    }
+    private var step(delta,word) => {
+        const n=data.count();
+        if (!word) return math.max(0,math.min(n,head+delta));
+        var p=head;
+        if (delta<0) {
+            while (p>0 && data.space(p-1)) p--;
+            if (p==0) return 0;
+            p--;
+            const k=this.group(p);
+            while (k!=2 && p>0 && this.group(p-1)==k) p--;
+        } else if (p<n) {
+            const k=this.group(p);
+            p++;
+            while (k!=2 && p<n && this.group(p)==k) p++;
+            while (p<n && data.space(p)) p++;
+        }
+        return p;
+    }
+    var move(delta,extend,word) => {
+        if (delta==0) return;
+        if (!extend && head!=tail) this.place(delta<0 ? this.start() : this.end(),false);
+        else this.place(this.step(delta<0 ? -1 : 1,word),extend);
+    }
+    private var replace(a,b,value) => {
+        if (values.length()==0 && !this.reset("",limit)) return false;
+        if (value.bytes()>4096 || !scratch.scan(clean(value))) return false;
+        const room=4096-data.text.bytes()+data.offset(b)-data.offset(a);
+        const left=data.slice(0,a); const right=data.slice(b,data.count());
+        var size=math.min(scratch.count(),limit-data.count()+b-a+1);
+        while (size>0 && scratch.offset(size)>room) size--;
+        // A combining mark or joiner can merge across a splice boundary.
+        while (size>=0) {
+            if (size==0 && (value!="" || a==b)) return false;
+            const prefix=left+scratch.slice(0,size);
+            const next=prefix+right;
+            if (check.scan(next) && check.count()<=limit) {
+                this.snapshot();
+                const prior=data;
+                data=check;
+                check=prior;
+                head=0;
+                while (head<data.count() && data.offset(head)<prefix.bytes()) head++;
+                tail=head;
+                current++; last=current; first=math.max(first,current-capacity+1);
+                this.snapshot();
+                return true;
+            }
+            size--;
+        }
+        return false;
+    }
+    var insert(value) => value!="" && this.replace(this.start(),this.end(),value);
+    var cut() => head!=tail && this.replace(this.start(),this.end(),"");
+    var erase(delta,word) => {
+        if (head!=tail) return this.cut();
+        const p=this.step(delta<0 ? -1 : 1,word);
+        return this.replace(math.min(p,head),math.max(p,head),"");
+    }
+}

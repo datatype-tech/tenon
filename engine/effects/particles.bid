@@ -1,0 +1,112 @@
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private const stride=24;
+
+private var valid(v,limit) => math.abs(v[0])<=limit && math.abs(v[1])<=limit && math.abs(v[2])<=limit;
+
+var Particles() => {
+    // Per-particle record: p, v, age, lifetime, kind, color endpoints,
+    // size endpoints, density, gravity, drag, curl, phase, bounce, stretch.
+    var data=c.doubles();
+    var volumes=c.doubles();
+    var bounds=c.doubles();
+    private var state=c.numbers();
+    private var wind_field=c.doubles();
+    var init() => {
+        state.push(0);
+        state.push(42);
+        for (x in [0.0,0.0,0.0,-1e6]) wind_field.push(x);
+    }
+    var clear(seed) => {
+        state.set(0,0);
+        state.set(1,(seed%2147483646+2147483646)%2147483646+1);
+        return true;
+    }
+    var active() => state.get(0);
+    var sample(index,field) => data.get(index*stride+field);
+    var wind(v,floor_y) => {
+        if (!valid(v,1000.0) || !(math.abs(floor_y)<=1e6)) return false;
+        for (i in 0..3) wind_field.set(i,v[i]);
+        wind_field.set(3,floor_y);
+        return true;
+    }
+    private var unit() => {
+        const value=state.get(1)*48271%2147483647;
+        state.set(1,value);
+        return double(value)/2147483647.0;
+    }
+    var spawn(e,p,requested) => {
+        if (requested<0 || e.kind<0 || e.kind>3 || !valid(p,1e6) || !valid(e.velocity,1e4) ||
+            !valid(e.color,1e4) || !valid(e.end_color,1e4) ||
+            !(e.spread>=0.0 && e.spread<=1e4 && e.lifetime>=0.001 && e.lifetime<=120.0 &&
+              e.radius>0.0 && e.radius<=1e4 && e.end_radius>=0.0 && e.end_radius<=1e4 &&
+              e.density>=0.0 && e.density<=1000.0 && math.abs(e.gravity)<=1000.0 &&
+              e.drag>=0.0 && e.drag<=100.0 && e.turbulence>=0.0 && e.turbulence<=1000.0 &&
+              e.bounce>=0.0 && e.bounce<=1.0 && e.stretch>=0.0 && e.stretch<=5.0)) return -1;
+        const n=this.active();
+        const count=math.min(512-n,requested);
+        const a=e.color;
+        const b=e.end_color;
+        for (i in 0..count) {
+            const u=this.unit()*2.0-1.0;
+            const angle=this.unit()*math.pi*2.0;
+            const s=math.sqrt(1.0-u*u);
+            const speed=e.spread*(0.35+0.65*this.unit());
+            const v=m.add(e.velocity,m.mul([s*math.cos(angle),u,s*math.sin(angle)],speed));
+            const life=e.lifetime*(count==1 ? 1.0 : 0.75+0.5*this.unit());
+            var j=(i+n)*stride;
+            for (x in [p[0],p[1],p[2],v[0],v[1],v[2],0.0,life,double(e.kind),
+                       a[0],a[1],a[2],b[0],b[1],b[2],e.radius,e.end_radius,e.density,
+                       e.gravity,e.drag,e.turbulence,angle,e.bounce,e.stretch]) {
+                if (j==data.length()) data.push(x);
+                else data.set(j,x);
+                j++;
+            }
+        }
+        state.set(0,n+count);
+        return count;
+    }
+    private var step(dt) => {
+        const w=[wind_field.get(0),wind_field.get(1),wind_field.get(2)];
+        const floor=wind_field.get(3);
+        const d=data;
+        var alive=0;
+        for (i in 0..this.active()) {
+            const j=i*stride;
+            const age=d.get(j+6)+dt;
+            if (age>=d.get(j+7)) continue;
+            var p=[d.get(j),d.get(j+1),d.get(j+2)];
+            var v=[d.get(j+3),d.get(j+4),d.get(j+5)];
+            if (d.get(j+20)>0.0) {
+                const t=d.get(j+21)+age*4.0;
+                const flow=[math.sin(p[1]*3.0+t),math.cos(p[2]*3.0-t),math.sin(p[0]*3.0+2.0*t)];
+                v=m.add(v,m.mul(flow,dt*d.get(j+20)));
+            }
+            v[1]+=d.get(j+18)*dt;
+            v=m.add(w,m.mul(m.sub(v,w),math.exp(-d.get(j+19)*dt)));
+            p=m.add(p,m.mul(v,dt));
+            if (p[1]<floor && v[1]<0.0) {
+                p[1]=floor;
+                v[1]*=-d.get(j+22);
+                v[0]*=0.76;
+                v[2]*=0.76;
+            }
+            const k=alive*stride;
+            if (i!=alive) for (q in 7..stride) d.set(k+q,d.get(j+q));
+            for (q in 0..3) {
+                d.set(k+q,p[q]);
+                d.set(k+q+3,v[q]);
+            }
+            d.set(k+6,age);
+            alive++;
+        }
+        state.set(0,alive);
+    }
+    var tick(dt) => {
+        if (!(dt>=0.0 && dt<=5.0)) return false;
+        const n=num(math.ceil(dt*120.0));
+        for (i in 0..n) this.step(dt/n);
+        return true;
+    }
+}

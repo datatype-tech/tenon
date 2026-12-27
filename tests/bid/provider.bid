@@ -1,0 +1,77 @@
+private var test=import("std.test");
+private var rt=import("native.render");
+private var device=import("engine.render.devices");
+private var upscale=import("engine.render.upscale");
+
+var Probe() => {
+    var seen=import("std.collections").numbers();
+    var supported() => true;
+    var evaluate(packet) => {
+        const color=packet.color(12,12);
+        const motion=packet.motion(12,12);
+        if (packet.source_width!=25 || packet.output_height!=25 || packet.depth(12,12)<=0.0 ||
+            color[0]<0.0 || import("std.math").abs(motion[0])>0.001) return false;
+        seen.push(packet.reset ? -1 : packet.index);
+        return true;
+    }
+    var release() => { seen.push(-2); }
+}
+
+var Output() => {
+    var complete=false;
+    var supported() => true;
+    var evaluate(packet) => {
+        if (packet.source_width!=13 || packet.output_width!=25 || !packet.reset) return false;
+        if (packet.put(-1,0,[1.0,1.0,1.0])) return false;
+        if (packet.put(1,0,[1.0,1.0,1.0])) return false;
+        for (y in 0..packet.output_height) {
+            for (x in 0..packet.output_width) {
+                if (!packet.put(x,y,[x/25.0,y/25.0,0.125])) return false;
+                if (!complete) return true;
+            }
+        }
+        return true;
+    }
+    var release() => {}
+}
+
+private var draw(c,frame,s) => c.render(frame,s);
+
+var main() => {
+    test.assert(device.matches("nvidia",0x10de) && !device.matches("amd",0x10de),"NVIDIA vendor");
+    test.assert(device.matches("amd",0x1002) && !device.matches("amd",0x8086),"AMD vendor");
+    var c=import("engine.render.capture").Capture();
+    c.width=25;
+    c.height=25;
+    c.spp=1;
+    var p=Probe();
+    const ngx=import("native.dlss");
+    test.assert(c.stage.attach(upscale.DLSS())==(ngx.compiled()==1) && c.stage.attach(p),"provider support");
+    test.assert(ngx.create(0,-1)==0 && ngx.evaluate(-1,0.01,1)==0,"DLSS rejects non-Vulkan frames");
+    const jitter=import("engine.render.ngx");
+    for (i in 0..32) {
+        const sample=jitter.offset(i,0.5);
+        const next=jitter.offset(i+32,0.5);
+        test.assert(sample[0]==next[0] && sample[1]==next[1] && sample[0]> -0.5 && sample[0]<0.5 &&
+                    sample[1]> -0.5 && sample[1]<0.5,"DLSS subpixel cycle");
+    }
+    var s=import("samples.studio").build();
+    const frame=rt.create(0,-1);
+    test.assert(draw(c,frame,s) && draw(c,frame,s),"resolve callback through value copies");
+    test.assert(rt.reset_history(frame)==1 && c.render(frame,s),"camera cut");
+    c.stage.close();
+    test.assert(p.seen.length()==4 && p.seen.get(0)==-1 && p.seen.get(1)==1 &&
+                p.seen.get(2)==-1 && p.seen.get(3)==-2,"reset and release contract");
+    c.scale=0.5;
+    var fill=Output();
+    test.assert(c.stage.attach(fill) && !c.render(frame,s),"reject incomplete output");
+    fill.complete=true;
+    test.assert(c.stage.attach(fill) && c.render(frame,s),"publish separate HDR output");
+    test.assert(rt.sample(frame,24,12,0,2)==0.125 && rt.sample(frame,12,12,1,0)>=0.0,
+                "output and AOV dimensions");
+    test.assert(c.display(frame,0) && c.display(frame,1) && c.display(frame,0),"resize display buffer");
+    c.stage.close();
+    rt.destroy(frame);
+    s.release();
+    return test.report();
+}

@@ -1,0 +1,50 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var s=import("engine.render.cpu.sampling");
+
+private var trim(g,index,start,width,dy,height,time,pressure) => {
+    if (index<0 || index+116>=g.vertices()) return false;
+    for (j in 0..=12) {
+        const v=double(j)/12;
+        const chord=width*(1.0-v*0.985);
+        const a=5.2*time-3.4*v;
+        const camber=0.19*pressure*(1.0+0.19*math.sin(a)+0.12*math.sin(1.7*a));
+        for (i in 0..=8) {
+            const u=double(i)/8;
+            const x=start+u*chord;
+            const y=dy+v*height+0.04*u*width;
+            const phase=9.3*time+u*2.4-v*5.6;
+            const edge=u*u*u*u*0.039*pressure;
+            const z=math.abs(chord)*(camber*math.sin(u*math.pi)+edge*math.sin(phase));
+            const slope=(width>0.0 ? 1.0 : -1.0)*(math.pi*camber*math.cos(u*math.pi)+2.4*edge*math.cos(phase));
+            g.deform(index+j*9+i,[x,y,z],m.unit([-slope,z/height,1.0]));
+        }
+    }
+    return true;
+}
+
+private var start(scene,name) => scene.geometry.element(scene.world.part(scene.world.find(name)),0);
+
+var Ketch() => {
+    var hull=import("engine.fluid.buoy").Hull();
+    private var actor= -1;
+    private var canvas= -1;
+    private var jib= -1;
+    private var flag= -1;
+    var begin(scene) => {
+        actor=scene.world.find("Ketch");
+        canvas=start(scene,"MainSail"); jib=start(scene,"Jib"); flag=start(scene,"Pennon");
+        return actor>0 && canvas>=0 && jib>=0 && flag>=0;
+    }
+    var pose(scene,sea,t,x,z,heading,vx,vz,wind) => {
+        if (!hull.sample(sea.waves,x,z,heading,t) || !scene.world.set_local(actor,hull.transform(0.79)))
+            return false;
+        const pressure=s.clamp(0.08+wind*0.115,0.05,1.4);
+        const g=scene.geometry;
+        const fabric=import("samples.waters.canvas");
+        return fabric.pose(g,canvas,0.045,-1.39,0.88,2.62,t,pressure,true) &&
+            fabric.pose(g,jib,0.2,1.22,0.7,2.52,t+0.73,pressure,false) &&
+            trim(g,flag,0.08,-0.58,3.56,0.19,t*2.1,pressure) &&
+            scene.water.wakes.vessel(sea.sheet.entity,x,z,vx,vz,hull.length);
+    }
+}

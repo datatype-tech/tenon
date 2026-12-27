@@ -1,0 +1,109 @@
+"""Compile and link small probes without writing to the game or the SDK."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+from toolchain import Compiler, tool
+
+
+def call(*args):
+    p = subprocess.run(args, text=True, capture_output=True, timeout=45)
+    if p.returncode:
+        raise ValueError(f"{Path(args[0]).name} failed\n{(p.stderr or p.stdout).strip()[-1100:]}")
+    return p.stdout.strip()
+
+
+def require(*files):
+    for file in files:
+        if not file.is_file():
+            raise ValueError(f"Missing file {file}")
+
+
+def link(root, args, target):
+    sdk = Path(__file__).resolve().parent.parent
+    bid = tool("BID", args.bid)
+    cmake = tool("CMAKE", "cmake")
+    version = call(cmake, "--version").splitlines()[0].split()[-1]
+    if tuple(map(int, version.split(".")[:2])) < (3, 28):
+        raise ValueError("CMake 3.28 or later is required for packaging")
+    compiler = call(bid, "--version")
+    src = root / "probe.bid"
+    dst = root / "probe"
+    if target == "linux":
+        require(args.library)
+        src.write_text("var main() => 0;\n")
+        call(bid, "build", src, "--link", args.library, "-o", dst)
+        call(dst)
+        return compiler, "ELF x86-64"
+    kind = "linux" if target == "linux-live" else target
+    cc = Compiler(sdk, root, args.engine_build, kind, bid)
+    src.write_text("export var tenon_probe() => 60;\n")
+    obj = root / "bid.o"
+    call(bid, "obj", src, "--target", cc.abis[kind], "--shared", "--num64", "-o", obj)
+    if "tenon_probe" not in call(cc.nm, obj):
+        raise ValueError("Bid did not export tenon_probe")
+    require(*(cc.runtime / f for f in ("runtime.h", "core.c", "text.c", "collections.c", "math.c")),
+            *(cc.includes[0] / f for f in ("stb_image_write.h", "stb_truetype.h", "stb_vorbis.c")))
+    host = root / "probe.c"
+    host.write_text("#include <stdlib.h>\n#include <stdint.h>\n"
+                    "extern int64_t tenon_probe(void);\n"
+                    "int main(void){return tenon_probe()!=60;}\n")
+    flags = ["-O2", "-ffunction-sections", "-fdata-sections"]
+    if target == "web":
+        wasm = cc.sysroot / "lib/wasm32-wasi"
+        rt = Path(call(cc.cc[0], "--print-resource-dir")) / "lib/wasi/libclang_rt.builtins-wasm32.a"
+        require(wasm / "libc.a", wasm / "libm.a", rt)
+        call(*cc.cc, *flags, "-c", host, "-o", root / "c.o")
+        call(cc.ld, "--fatal-warnings", "--no-entry", "--export=__main_void",
+             root / "c.o", obj, wasm / "libc.a", rt, "-o", root / "sync.wasm")
+        call(cc.opt, root / "sync.wasm", "--enable-bulk-memory", "--enable-sign-ext",
+             "--enable-mutable-globals", "--asyncify", "-O2", "-o", dst)
+        if dst.read_bytes()[:4] != b"\0asm":
+            raise ValueError("Expected WebAssembly")
+        return compiler, "wasm32-wasi + Asyncify"
+    if target == "windows":
+        exe = dst.with_suffix(".exe")
+        call(*cc.cc, *flags, "-static", host, obj, "-lopengl32", "-lgdi32", "-luser32",
+             "-lwinmm", "-lxinput9_1_0", "-o", exe)
+        if exe.read_bytes()[:2] != b"MZ":
+            raise ValueError("Expected a Windows executable")
+        return compiler, "PE x86-64"
+    libs = [cc.lib / s for s in ("libtenon_sdl_player.a", "libSDL3.a")]
+    require(*libs)
+    call(*cc.cc, *flags, host, obj, *libs, "-l:libGL.so.1", "-ldl", "-lm", "-pthread", "-o", dst)
+    call(dst)
+    return compiler, "ELF x86-64 + SDL3"
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--engine-build", type=Path, required=True)
+    p.add_argument("--library", type=Path, required=True)
+    p.add_argument("--target", required=True)
+    p.add_argument("--bid", default="bid")
+    p.add_argument("--json", action="store_true")
+    args = p.parse_args()
+    platforms = ("linux", "linux-live", "windows", "web") if args.target == "all" else (args.target,)
+    results = []
+    for target in platforms:
+        row = {"target": target, "ok": False}
+        try:
+            with tempfile.TemporaryDirectory(prefix="tenon-doctor-") as tmp:
+                row["compiler"], row["format"] = link(Path(tmp), args, target)
+                row["ok"] = True
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            row["error"] = str(error)
+        results.append(row)
+        if not args.json:
+            summary = row.get("error") or f"{row['format']}   {row['compiler']}"
+            print(f"{'OK' if row['ok'] else 'FAIL':4}  {target:11}  {summary}", flush=True)
+    ready = all(row["ok"] for row in results)
+    if args.json:
+        print(json.dumps({"ok": ready, "targets": results}, ensure_ascii=False))
+    return 0 if ready else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

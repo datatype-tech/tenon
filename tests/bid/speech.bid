@@ -1,0 +1,61 @@
+private var test=import("std.test");
+private var proc=import("std.process");
+private var audio=import("engine.audio.mixer");
+private var math=import("std.math");
+private var json=import("std.json");
+
+private var value(rig) => {
+    var sum=0.0;
+    for (i in 0..5) sum+=rig.pose.get(i);
+    return sum;
+}
+private var actor() => {
+    var rig=import("engine.animation.rig").Rig();
+    for (name in ["A","E","I","O","U","Smile"]) {
+        rig.skeleton.targets.push(name);
+        rig.pose.push(name=="Smile" ? 0.55 : 0.0);
+    }
+    return rig;
+}
+var main() => {
+    const root=proc.arg(1);
+    var rig=actor();
+    var m=audio.Mixer();
+    test.assert(m.open(audio.stereo,false),"offline");
+    const clip=m.load(root+"/steam.wav");
+    const length=m.duration(clip);
+    const key=m.play(clip,audio.dialogue,false,1.0,1.0);
+    test.assert(length>2.6 && !m.seek(key,-0.1) && !m.seek(key,length) &&
+        m.seek(key,0.25) && m.advance(512),"seek boundaries");
+    const peak=m.level(0);
+    test.assert(peak>0.005 && m.seek(key,0.25) && m.advance(512) &&
+        peak==m.level(0),"same PCM after seek");
+    test.assert(m.stop(key,0.0) && !m.seek(key,0.0),"stale voice");
+    var lips=import("engine.animation.lips").Lips();
+    test.assert(lips.supports(rig.skeleton) && lips.bake(m,-1)<0 && lips.bake(m,clip)==0 &&
+        !lips.apply(rig,-1,0.0,1.0) && !lips.apply(rig,0,0.4,1.1),"bake");
+    test.assert(lips.apply(rig,0,0.41,1.0),"sample");
+    const a=value(rig);
+    test.assert(a>0.05 && a<=1.0 && rig.pose.get(5)==0.55,"energy and unrelated shape");
+    test.assert(lips.apply(rig,0,length,1.0) && value(rig)==0.0 &&
+        lips.apply(rig,0,0.41,0.5) && math.abs(a*0.5-value(rig))<1e-8,"rewind");
+    var face=import("engine.animation.face_track").FaceTrack();
+    test.assert(face.syllable("A",0.41,0.1,0.35) && face.apply(rig,0.41,1.0) &&
+        rig.pose.get(0)==0.35 && value(rig)==0.35 && rig.pose.get(5)==0.55,"override");
+    m.unload(clip);
+    var speech=import("engine.cinematic.speech").Speech();
+    const rows=json.parse("[[0.5,\"steam.wav\",1,1],[4,\"lantern.ogg\",0,0.5]]");
+    test.assert(speech.load(rows,root,40.0,rig.skeleton)=="" &&
+        speech.count()==2 && speech.animated(),"WAV and Ogg");
+    test.assert(speech.index(0.0)<0 && speech.index(0.5)==0 && speech.index(0.5+length)<0 &&
+        speech.index(4.0)==1 && speech.index(39.0)<0,"half-open intervals");
+    test.assert(speech.sync(m,0.0,false) && m.advance(512) && m.level(0)==0.0,"lead in");
+    test.assert(speech.sync(m,0.75,false) && m.advance(512) && m.level(0)==peak,"start at time");
+    test.assert(speech.sync(m,0.75,true) && m.advance(512) && m.level(0)==0.0,"pause");
+    test.assert(speech.sync(m,0.75,false) && m.advance(512) && m.level(0)==peak,"resume");
+    test.assert(speech.sync(m,5.5,false) && m.advance(2048) && m.level(0)>0.0,"narrator");
+    test.assert(speech.sync(m,0.75,false) && m.advance(512) && m.level(0)==peak,"rewind voice");
+    test.assert(speech.sync(m,3.6,false) && m.advance(512) && m.level(0)==0.0,"gap");
+    m.close();
+    return test.report();
+}

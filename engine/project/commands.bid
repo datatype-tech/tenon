@@ -1,0 +1,102 @@
+private var fs=import("std.fs");
+private var proc=import("std.process");
+private var path=import("std.path");
+private var targets=import("engine.project.targets");
+private var cli=import("engine.project.sdk");
+
+var handles(cmd) => cmd=="doctor" || cmd=="--version" || cmd=="init" || cmd=="check" || cmd=="build" || cmd=="run" || cmd=="package";
+
+var help() => {
+    print("       tenon doctor [--target linux|linux-live|windows|web|all] [--json]   |   tenon --version\n");
+    print("       tenon init [DIR] [--template starter|crossing|voyage|showcase]\n");
+    print("       tenon check [DIR] [--target linux|linux-live|windows|web|all]\n");
+    print("       tenon build [DIR] [--release] [--target linux|linux-live|windows|web|all]\n");
+    print("       tenon package [DIR] [-o DEST] [--target linux|linux-live|windows|web|all]\n");
+    print("       tenon run [DIR] [--release] [--target linux|linux-live|windows|web] [-- OPTIONS...]\n");
+    print("  linux-live / windows  --renderer auto|gpu|software --fx 0|1|2 --capture FILE.png\n");
+    print("  web                   --port 8000   (local preview)\n");
+}
+
+private var build(sdk,dir,check,release) => {
+    if (!fs.exists(dir+"/main.bid") || !fs.exists(dir+"/bid.mod"))
+        return cli.error("no Bid project at "+dir+" (use tenon init)");
+    if (!sdk.bind(dir)) return cli.error("cannot update "+dir+"/.tenon/sdk");
+    var args=import("std.collections").strings();
+    args.push(check ? "check" : "build");
+    args.push(dir);
+    if (!check) {
+        const out=dir+"/build";
+        if (!fs.is_dir(out) && !fs.mkdir(out)) return cli.error("cannot create "+out);
+        args.push(release ? "-O2" : "-O0");
+        args.push("--link"); args.push(sdk.library);
+        args.push("-o"); args.push(out+"/game");
+    }
+    return cli.call(sdk.compiler,args);
+}
+
+var execute(cmd) => {
+    var dir="";
+    var template="starter";
+    var release=cmd=="package";
+    var dest="";
+    var json=false;
+    var target="";
+    var pass=import("std.collections").strings();
+    for (var i=2;i<proc.argc();i++) {
+        const arg=proc.arg(i);
+        if (cmd=="run" && arg=="--") {
+            for (var j=i+1;j<proc.argc();j++) pass.push(proc.arg(j));
+            break;
+        }
+        if (arg=="--help" || arg=="-h") { help(); return 0; }
+        if (arg=="--json" && cmd=="doctor" && !json) { json=true; continue; }
+        if (arg=="--release" && (cmd=="build" || cmd=="run")) { release=true; continue; }
+        if (arg=="--target" && cmd!="init" && cmd!="--version" && i+1<proc.argc() && target=="") {
+            i++;
+            target=proc.arg(i);
+            if (!targets.valid(target) || (cmd=="run" && target=="all"))
+                return cli.error("invalid "+cmd+" target "+target);
+            continue;
+        }
+        if (cmd=="package" && (arg=="-o" || arg=="--output") && i+1<proc.argc() && dest=="") {
+            i++;
+            if (proc.arg(i)=="" || proc.arg(i).starts_with("-")) return cli.error("invalid package path");
+            dest=path.join(fs.cwd(),proc.arg(i));
+            continue;
+        }
+        if (arg=="--template" && cmd=="init" && i+1<proc.argc()) {
+            i++;
+            template=proc.arg(i);
+            if (template!="crossing" && template!="voyage" && template!="showcase" && template!="starter") return cli.error("unknown template "+template);
+            continue;
+        }
+        if (arg=="" || arg.starts_with("-") || dir!="" || cmd=="doctor" || cmd=="--version") return cli.error("unexpected argument "+arg);
+        dir=arg;
+    }
+    dir=path.join(fs.cwd(),dir=="" ? "." : dir);
+    var sdk=cli.SDK();
+    if (!sdk.locate()) return cli.error("cannot find the Tenon SDK beside the executable");
+    if (cmd=="--version") {
+        const manifest=import("std").result(fs.read(sdk.root+"/bid.mod"));
+        if (!manifest.ok) return cli.error("cannot read SDK manifest");
+        print("{str}",manifest.value.replace("package tenon ","Tenon "));
+        return 0;
+    }
+    if (cmd=="doctor") return targets.doctor(sdk,target=="" ? "linux" : target,json);
+    if (cmd=="init") return import("engine.project.create").init(sdk,dir,template);
+    if (cmd=="package") {
+        if (dest=="") dest=dir+"/build/package";
+        if (fs.exists(dest)) return cli.error("choose a new package path: "+dest);
+    }
+    if (target=="") target="linux";
+    for (platform in ["linux","linux-live","windows","web"]) {
+        if (target!=platform && target!="all") continue;
+        if (target=="all") print("Tenon  {str}  {str}\n",cmd,platform);
+        const status=platform=="linux" ? build(sdk,dir,cmd=="check",release) :
+            targets.compile(sdk,dir,platform,cmd=="check",release);
+        if (status!=0) return status;
+    }
+    if (cmd=="package") return targets.package(sdk,dir,dest,target);
+    if (cmd=="run") return targets.launch(sdk,dir,target,pass);
+    return 0;
+}

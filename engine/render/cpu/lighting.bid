@@ -1,0 +1,76 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var s=import("engine.render.cpu.sampling");
+private var bsdf=import("engine.render.cpu.bsdf");
+private var medium=import("engine.render.cpu.medium");
+private var surfaces=import("engine.render.cpu.surface");
+private var api=import("native.rays");
+private const black=[0.0,0.0,0.0];
+private const white=[1.0,1.0,1.0];
+
+private var visibility(ctx,p,d,limit) => {
+    if (!ctx.transmissive && !ctx.blended) {
+        const blocked=api.blocked(ctx.frame,p[0],p[1],p[2],d[0],d[1],d[2],0.0001,limit);
+        return blocked==0 ? white : black;
+    }
+    var start=0.0001;
+    var power=white;
+    for (i in 0..24) {
+        const t=s.cast(ctx.frame,p,d,start,limit,1);
+        if (t<0.0) return power;
+        const a=ctx.blended ? api.hit(ctx.frame,19) : 1.0;
+        const h=surfaces.Contact(ctx,p,d,t);
+        const r=(h.ior-1.0)/(h.ior+1.0);
+        const cosine=m.dot(d,h.geometric);
+        const loss=bsdf.fresnel(m.mul(white,r*r),math.abs(cosine));
+        const glass=m.mul(cosine<0.0 ? h.color : white,(1.0-loss[0])*h.transmission*(1.0-h.metal));
+        power=s.times(power,s.mix(white,glass,a));
+        if (s.peak(power)<0.0001) return black;
+        start=t+s.offset(h.p);
+    }
+    return black;
+}
+
+var direct(ctx,p,n,view,h,f0,seed,rough) => {
+    var result=black;
+    const a=ctx.lights;
+    for (var i=0;i<a.length();i+=14) {
+        const kind=num(a.get(i));
+        const key=seed+(i/14)*2*s.stride;
+        const axis=s.read(a,i+4);
+        var l=m.mul(axis,-1.0);
+        var energy=s.read(a,i+7);
+        var limit=s.far;
+        var spread=a.get(i+11);
+        if (kind!=0) {
+            l=m.sub(s.read(a,i+1),p);
+            if (kind==3) {
+                const x=(s.uniform(key)-0.5)*a.get(i+12);
+                const y=(s.uniform(key+s.stride)-0.5)*a.get(i+13);
+                l=m.add(l,s.local(axis,x,y,0.0));
+            }
+            limit=math.sqrt(m.dot(l,l));
+            if (limit<0.001 || limit>a.get(i+10)) continue;
+            l=m.mul(l,1.0/limit);
+            spread/=limit;
+            energy=m.mul(energy,1.0/math.max(0.01,limit*limit));
+            const cosine=-m.dot(axis,l);
+            if (kind==3) energy=m.mul(energy,math.max(0.0,cosine));
+            if (kind==2) energy=m.mul(energy,s.smooth(a.get(i+13),a.get(i+12),cosine));
+        }
+        if (spread>0.0) {
+            const xy=s.disk(key);
+            l=m.unit(s.local(l,xy[0]*spread,xy[1]*spread,1.0));
+        }
+        if (m.dot(n,l)<=0.0 || s.peak(energy)<=0.0) continue;
+        const power=visibility(ctx,p,l,limit-0.0002);
+        if (s.peak(power)<=0.0) continue;
+        if (ctx.has_smoke) {
+            const volume=medium.segment(ctx,p,l,0.0001,limit,true);
+            energy=m.mul(energy,volume[3]);
+        }
+        const f=bsdf.evaluate(n,view,l,h,f0,spread,rough);
+        result=m.add(result,s.times(s.times(energy,power),f));
+    }
+    return result;
+}

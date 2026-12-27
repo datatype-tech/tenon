@@ -1,0 +1,27 @@
+private var math=import("std.math");
+private var route=import("samples.game.route");
+
+// Uses precisely the same commands as the controller. No teleport, damage override or
+// simulated clock changes. Can be recorded and played back without the pilot.
+var command(game) => {
+    var cmd=import("engine.gameplay.command").Command();
+    if (game.phase=="title") { cmd.start=game.clock>=44; return cmd; }
+    if (game.phase!="running") return cmd;
+    const r=game.player;
+    var goal=route.exit+0.5;
+    for (i in 0..route.count) {
+        if (!game.lit.get(i)) { goal=route.signal[i]; break; }
+    }
+    if (game.foes.hp.get(5)>0) goal=math.min(goal,43.82);
+    if (math.abs(goal-r.x)>0.34) cmd.move=goal>r.x ? 1.0 : -1.0;
+    if (goal==43.82 && r.x>43.32) cmd.move=r.face<0.0 ? 0.25 : 0.0;
+    cmd.fire=true;
+    if (r.grounded) {
+        for (i in 0..(route.count-1)) {
+            const d=cmd.move>0.0 ? route.right[i]-r.x : r.x-route.left[i+1];
+            if (d>=-0.12 && d<0.58) cmd.jump=true;
+        }
+    }
+    if (game.ticks==28 || game.ticks==358) cmd.dash=true;
+    return cmd;
+}

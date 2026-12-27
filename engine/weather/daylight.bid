@@ -1,0 +1,96 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+
+// Local solar time, with +X east and -Z north before rotation about +Y.
+// Derive every frame from absolute time so scrubbing and replay cannot drift.
+var Clock() => {
+    var hour= -1.0;
+    var period=0.0;
+    var latitude=36.0;
+    var declination=0.0;
+    var heading= -112.0;
+    var active=false;
+    var local_hour=0.0;
+    var elevation=0.0;
+    var direction=[0.0,1.0,0.0];
+    var power=[1.0,1.0,1.0];
+    var fill=1.0;
+    var stars=0.0;
+    var daylight=1.0;
+    var amber=1.0;
+    var glow=[1.0,1.0,1.0];
+
+    var option(key,x) => {
+        if (key=="--hour") { hour=x; return x>=0.0 && x<=24.0; }
+        if (key=="--day-length") { period=x; return x>=1.0 && x<=1e8; }
+        if (key=="--latitude") { latitude=x; return x>=-90.0 && x<=90.0; }
+        if (key=="--declination") { declination=x; return x>=-90.0 && x<=90.0; }
+        if (key=="--north") { heading=x; return x>=-360.0 && x<=360.0; }
+        return false;
+    }
+    var valid() => {
+        if (hour== -1.0) return period==0.0 && latitude==36.0 && declination==0.0 && heading== -112.0;
+        return hour>=0.0 && hour<=24.0 && (period==0.0 || (period>=1.0 && period<=1e8)) &&
+            latitude>=-90.0 && latitude<=90.0 && declination>=-90.0 && declination<=90.0 &&
+            heading>=-360.0 && heading<=360.0;
+    }
+    var sample(time,cover) => {
+        if (!this.valid() || !(time>=0.0 && time<=1.1e8 && cover>=0.0 && cover<=1.0)) return false;
+        active=hour>=0.0;
+        stars=0.0;
+        fill=1.0;
+        if (!active) return true;
+        const h=hour+(period>0.0 ? 24.0*(time/period-math.floor(time/period)) : 0.0);
+        local_hour=h-24.0*math.floor(h/24.0);
+        const a=m.radians((local_hour-12.0)*15.0);
+        const p=m.radians(latitude);
+        const q=m.radians(declination);
+        const angle=m.radians(heading);
+        const east= -math.sin(a)*math.cos(q);
+        const meridian=math.cos(a)*math.cos(q);
+        elevation=math.cos(p)*meridian+math.sin(p)*math.sin(q);
+        const south=math.sin(p)*meridian-math.cos(p)*math.sin(q);
+        const axis=[east*math.cos(angle)+south*math.sin(angle),elevation,
+                    south*math.cos(angle)-east*math.sin(angle)];
+        const cloud=1.0-s.smooth(0.48,0.98,cover);
+        daylight=s.smooth(-0.165,0.21,elevation);
+        amber=s.smooth(0.025,0.49,elevation);
+        fill=(0.036+0.964*daylight)*(0.75+0.25*cloud);
+        stars=(1.0-s.smooth(-0.21,-0.085,elevation))*cloud;
+        // Use an opposite full moon. Both key lights reach zero before
+        // swapping the shadow direction in civil twilight.
+        if (elevation< -0.064) {
+            direction=m.mul(axis,-1.0);
+            const k=s.smooth(0.064,0.21,-elevation);
+            power=m.mul([0.021,0.043,0.086],k*(0.21+0.79*cloud));
+            glow=m.mul([0.046,0.083,0.151],k*(0.06+0.94*cloud));
+        } else {
+            direction=axis;
+            const k=s.smooth(-0.064,0.056,elevation);
+            power=m.mul(s.mix([1.02,0.32,0.064],[1.0,0.947,0.845],amber),
+                        k*(0.18+0.82*cloud)*(0.71+0.29*amber));
+            glow=m.mul(s.mix([1.78,0.54,0.104],[1.0,0.936,0.82],amber),k*(0.1+0.9*cloud));
+        }
+        return true;
+    }
+    var tint(night,dawn,noon) => s.mix(night,s.mix(dawn,noon,amber),daylight);
+}
+
+// Stereographic coordinates keep stars fixed to view rays across a full turn.
+var starlight(d,amount) => {
+    if (amount<=0.0 || d[1]<=0.0) return 0.0;
+    const scale=354.0/(1.0+d[1]);
+    const u=d[0]*scale;
+    const v=d[2]*scale;
+    const x=math.floor(u);
+    const y=math.floor(v);
+    const i=num(x)+num(y)*32749;
+    // Decorrelate adjacent sky cells before the density threshold.
+    const brightness=s.uniform(i+num(s.uniform(i+71239)*16777216.0));
+    if (brightness<=0.976) return 0.0;
+    const dx=u-x-0.21-0.58*s.uniform(i+5391);
+    const dy=v-y-0.21-0.58*s.uniform(i+7831);
+    return amount*s.smooth(0.02,0.31,d[1])*s.smooth(0.976,1.0,brightness)*
+        (1.0-s.smooth(0.0,0.064,dx*dx+dy*dy));
+}

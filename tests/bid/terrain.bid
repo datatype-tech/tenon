@@ -1,0 +1,61 @@
+private var math=import("std.math");
+private var test=import("std.test");
+private var rt=import("native.render");
+private var proc=import("std.process");
+private var tile=import("native.terrain");
+private var terrain=import("engine.render.terrain");
+private const zero=[0.0,0.0,0.0];
+
+private var Hill() => {
+    var sample(x,z) => {
+        const u=x*0.23;
+        const v=z*0.35;
+        return [math.cos(u)*math.cos(v),0.23*math.sin(u)*math.cos(v),
+                1.0,0.35*math.cos(u)*math.sin(v)];
+    }
+}
+
+var main() => {
+    const f=rt.create(proc.arg(1)=="vulkan" ? 1 : (proc.arg(1)=="compute" ? 3 : 0),-1);
+    if (f==0) return 77;
+    if (f<0) return 1;
+    var s=import("engine.render.scene").Scene();
+    const white=[1.0,1.0,1.0];
+    const mat=s.material(white,0.1,0.8);
+    const h=s.add("Hill",0,"terrain",mat,zero,zero,white);
+    test.assert(h>0 && !s.terrain.attach(h,Hill(),256.0,31,-1.0,1.0,128,1.0) &&
+        !s.terrain.attach(h,Hill(),256.0,32,-1.0,1.0,0,1.0),"inconsistent terrain parameters");
+    test.assert(s.terrain.attach(h,Hill(),256.0,8192,-1.0,1.0,100,1.0),"virtual source");
+    s.camera.eye=[6.0,12.0,10.0];
+    s.camera.target=[6.0,0.0,9.0];
+    s.camera.fov=61.0;
+    var c=import("engine.render.capture").Capture();
+    c.spp=1; c.bounces=0; c.denoise=false; c.width=128; c.height=84;
+    test.assert(c.render(f,s),"first cut");
+    terrain.report(f);
+    test.assert(tile.metric(f,0)==134217728 && tile.metric(f,1)<=100 &&
+        tile.metric(f,2)<=100 && tile.metric(f,3)==0 && tile.metric(f,4)==tile.metric(f,1),
+        "bounded working set");
+    test.assert(tile.metric(f,7)>0 && tile.metric(f,6)>128*tile.metric(f,1),"refined edges");
+    var holes=0;
+    for (y in 0..c.height) for (x in 0..c.width)
+        if (rt.sample(f,x,y,7,0)==0.0) holes++;
+    test.assert(holes==0,"no holes between adjacent levels");
+    const version=rt.revision(f);
+    test.assert(c.render(f,s) && rt.revision(f)==version,"reuse stationary view");
+    s.camera.eye=[6.07,12.0,10.0];
+    test.assert(c.render(f,s) && rt.revision(f)>version && tile.metric(f,3)>0,"small moves reuse pages");
+    s.camera.eye=[-71.0,6.0,-80.0];
+    s.camera.target=[-71.0,0.0,-81.0];
+    test.assert(c.render(f,s) && tile.metric(f,5)>0 && tile.metric(f,2)<=100,"LRU eviction");
+    terrain.report(f);
+    s.terrain.invalidate();
+    test.assert(c.render(f,s) && tile.metric(f,3)==0,"height source invalidation");
+    c.detail=64.0;
+    test.assert(c.render(f,s) && tile.metric(f,1)<100,"larger cells");
+    test.assert(tile.tile(f,0,0)==-1 && tile.vertex(f,0.0,0.0,1.0,0.0)==0 &&
+        tile.draw(f,mat,h)==0,"cannot append to a completed cut");
+    s.release();
+    rt.destroy(f);
+    return test.report();
+}

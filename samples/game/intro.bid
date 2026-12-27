@@ -1,0 +1,67 @@
+private var staging=import("samples.rehearsal.prologue");
+
+// A separate scene keeps the actual mission frozen, including its RNG, enemies
+// and physics. Only the transport runs on simulation ticks. Skin once per draw.
+var Intro() => {
+    private var film=staging.Prologue();
+    private var custom=import("engine.cinematic.film").Film();
+    private var scene=import("engine.render.scene").Scene();
+    var active=false;
+    var paused=false;
+    private var zh=true;
+    private var overlay=true;
+    private var allow_skip=false;
+
+    var begin(options,lod) => {
+        var selection=import("engine.app.load").Selection("prologue",lod);
+        if (selection.error!="") return false;
+        scene=selection.scene;
+        zh=options.game.chinese;
+        overlay=options.game.hud;
+        allow_skip=options.window && !options.game.demo && options.game.replay=="";
+        const path=import("engine.assets.library").project()+"/Intro.json";
+        if (import("std.fs").exists(path)) {
+            if (!custom.load(scene,path,true)) {
+                import("std.io").write_error("Crossing: "+path+" "+custom.error+"\n");
+                return false;
+            }
+            custom.timeline.shake.enabled=options.game.preferences.shake;
+            active=true;
+        } else active=film.begin(scene,true);
+        return active;
+    }
+    var tick(command,events,sound) => {
+        var track=custom.ready ? custom.timeline : film.timeline;
+        const previous=track.time;
+        events.clear();
+        if (command.start || command.jump || command.reset) track.skip();
+        else {
+            if (command.pause) paused=!paused;
+            track.paused=paused;
+            if (!track.advance(1.0/60.0)) return false;
+            for (name in track.fired) events.emit(name,0.0,1.1,1.0);
+        }
+        if (track.ended) { active=false; paused=false; }
+        if (custom.ready) {
+            custom.timeline=track;
+            if (sound.enabled && !custom.speech.sync(sound.mix,previous,paused || !active)) return false;
+        } else film.timeline=track;
+        return true;
+    }
+    var draw(id,capture,fonts) => {
+        if (custom.ready) {
+            if (!custom.pose(scene,id)) return false;
+            scene.camera=custom.timeline.camera(scene.camera);
+            if (!capture.render(id,scene) || (overlay && !custom.overlay(id,capture,fonts,zh))) return false;
+            if (overlay && allow_skip) {
+                const c=import("engine.ui.canvas").Canvas(id,capture.width,capture.height);
+                import("engine.cinematic.titles").transport(c,fonts,zh,paused);
+            }
+            return true;
+        }
+        if (!film.pose(scene,id)) return false;
+        scene.camera=film.camera(scene.camera);
+        return capture.render(id,scene) && (!overlay || film.overlay(id,capture,fonts,zh,allow_skip));
+    }
+    var close() => { scene.release(); active=false; }
+}

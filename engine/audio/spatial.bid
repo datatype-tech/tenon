@@ -1,0 +1,97 @@
+private var api=import("native.audio");
+private var m=import("engine.core.math3");
+private var voices=import("engine.audio.voices");
+private var math=import("std.math");
+private const block=voices.block;
+
+private var read(device,clip,i,next,side,t) => {
+    const a=api.pcm(device,clip,i,side);
+    return a+(api.pcm(device,clip,next,side)-a)*t;
+}
+
+var mix(device,channels,bank,index,out) => {
+    const j=index*voices.stride;
+    const v=bank.data;
+    const clip=num(v.get(j));
+    const loop=v.get(j+2)>0.0;
+    const spatial=v.get(j+3)>0.0;
+    var gain=bank.buses.get(num(v.get(j+1)));
+    var speed=v.get(j+8);
+    var dir=[0.0,0.0,-1.0];
+    const occ=v.get(j+18);
+    if (spatial) {
+        const ear=bank.listener;
+        const delta=m.sub(voices.vec(v,j+11),voices.vec(ear,0));
+        const axis=m.unit(delta);
+        const distance=math.sqrt(m.dot(delta,delta));
+        if (distance>0.00001) {
+            const f=voices.vec(ear,3);
+            const up=voices.vec(ear,6);
+            dir=[m.dot(axis,m.cross(f,up)),m.dot(axis,up),-m.dot(axis,f)];
+            const closing=m.dot(m.sub(voices.vec(ear,9),voices.vec(v,j+14)),axis);
+            speed*=343.0/(343.0-math.min(170.0,math.max(-170.0,closing)));
+            gain*=math.min(1.0,v.get(j+17)/distance);
+        }
+        gain*=1.0-0.8*occ;
+    }
+    const previous=v.get(j+20)<0.0 ? gain : v.get(j+20);
+    const tail=v.get(j+21)>0.0;
+    var done=tail;
+    var current=v.get(j+4);
+    const target=v.get(j+5);
+    var fade=v.get(j+6);
+    const stopping=v.get(j+7)>0.0;
+    var cursor=v.get(j+9);
+    const length=v.get(j+10);
+    var filtered=v.get(j+19);
+    for (k in 0..block) {
+        if (done) {
+            if (spatial) api.input(device,k,0.0);
+            else break;
+            continue;
+        }
+        if (fade>0.0) {
+            current+=(target-current)/fade;
+            fade-=1.0;
+            if (fade==0.0 && stopping) done=true;
+        }
+        const i=num(cursor);
+        const next=i+1<length ? i+1 : (loop ? 0 : i);
+        const factor=current*(previous+(gain-previous)*(k+1)/block);
+        const left=read(device,clip,i,next,0,cursor-i)*factor;
+        const right=read(device,clip,i,next,1,cursor-i)*factor;
+        if (spatial) {
+            filtered+=(1.0-0.95*occ)*((left+right)*0.5-filtered);
+            api.input(device,k,filtered);
+        } else {
+            out.set(8*k,out.get(8*k)+left);
+            out.set(8*k+1,out.get(8*k+1)+right);
+        }
+        cursor+=speed;
+        if (cursor>=length) {
+            if (loop) cursor-=length*math.floor(cursor/length);
+            else done=true;
+        }
+    }
+    v.set(j+4,current);
+    v.set(j+6,fade);
+    v.set(j+9,cursor);
+    v.set(j+19,filtered);
+    v.set(j+20,gain);
+    if (spatial) {
+        const remain=api.apply(device,index,tail ? 1 : 0,dir[0],dir[1],dir[2]);
+        if (remain<0) return false;
+        for (k in 0..block) {
+            for (ch in 0..channels) {
+                const q=8*k+ch;
+                out.set(q,out.get(q)+api.output(device,k,ch));
+            }
+        }
+        if (done && remain>0) {
+            v.set(j+21,1.0);
+            return true;
+        }
+    }
+    if (done) bank.keys.set(index,0);
+    return true;
+}

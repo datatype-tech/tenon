@@ -1,0 +1,88 @@
+private var fx=import("engine.effects.emitter");
+
+var sparks(pool,p,v,count,speed) => {
+    var e=fx.Emitter();
+    e.kind=1;
+    e.color=[12.0,4.5,0.82];
+    e.end_color=[2.5,0.12,0.008];
+    e.velocity=v;
+    e.spread=speed;
+    e.radius=0.035;
+    e.end_radius=0.008;
+    e.lifetime=0.72;
+    e.density=1.6;
+    e.stretch=0.036;
+    e.gravity=-8.0;
+    e.drag=0.92;
+    e.bounce=0.52;
+    e.turbulence=0.23;
+    return e.burst(pool,p,count);
+}
+
+var fire(scale) => {
+    var e=fx.Emitter();
+    e.kind=2;
+    e.velocity=[0.0,0.9*scale,0.0];
+    e.spread=0.35*scale;
+    e.radius=0.17*scale;
+    e.end_radius=0.012*scale;
+    e.lifetime=0.55;
+    e.color=[7.5,2.1,0.12];
+    e.end_color=[1.8,0.04,0.005];
+    e.density=1.7;
+    e.turbulence=1.8;
+    e.stretch=0.03;
+    return e;
+}
+
+var flash(pool,p,power,color) => {
+    var e=fx.Emitter();
+    e.kind=3;
+    e.velocity=[0.0,0.0,0.0];
+    e.spread=0.0;
+    e.radius=0.12;
+    e.end_radius=0.58;
+    e.lifetime=0.16;
+    e.color=color;
+    e.end_color=[1.5,0.08,0.02];
+    e.density=power;
+    e.turbulence=0.0;
+    return e.burst(pool,p,1);
+}
+
+var explosion(pool,p,scale) => {
+    var smoke=fx.Emitter();
+    smoke.color=[0.14,0.10,0.09];
+    smoke.end_color=[0.19,0.23,0.26];
+    smoke.radius=scale*0.22;
+    smoke.end_radius=scale*0.83;
+    smoke.velocity=[0.0,scale*1.4,0.0];
+    smoke.spread=scale*2.4;
+    smoke.drag=2.1;
+    smoke.turbulence=1.15;
+    smoke.density=0.9;
+    smoke.lifetime=2.25;
+    var flame=fire(scale);
+    flame.spread=3.6*scale;
+    flame.drag=2.8;
+    flame.radius=0.38*scale;
+    flame.end_radius=0.24*scale;
+    var n=flash(pool,p,1.8*scale,[9.0,2.4,0.38]);
+    n+=flame.burst(pool,p,13);
+    n+=smoke.burst(pool,p,10);
+    n+=sparks(pool,p,[0.0,scale*2.2,0.0],24,6.5*scale);
+    return n;
+}
+
+var dust(pool,p,v) => {
+    var e=fx.Emitter();
+    e.velocity=v;
+    e.spread=0.6;
+    e.radius=0.075;
+    e.end_radius=0.32;
+    e.color=[0.52,0.32,0.12];
+    e.lifetime=0.48;
+    e.drag=2.5;
+    e.density=0.46;
+    return e.burst(pool,p,6);
+}

@@ -1,0 +1,47 @@
+private var c=import("std.collections");
+private const names=["left","right","previous","next","jump","fire","dash","guard",
+    "start","pause","reset","mute","back","settings","aim-up","aim-down"];
+private const masks=[1,2,4,8,16,32,64,128,256,512,1024,2048,4096,16384,524288,1048576];
+
+private var text(s,limit) => {
+    if (s.bytes()==0 || s.bytes()>limit) return false;
+    for (i in 0..s.bytes()) if (s.byte_at(i)<32) return false;
+    return true;
+}
+
+// UI labels are data, never markup. Keep the bank in shared collections
+// so a game's begin() can describe its host controls through a copied config.
+var Pad() => {
+    private var kinds=c.numbers();
+    private var actions=c.numbers();
+    private var marks=c.strings();
+    private var labels=c.strings();
+    var count() => kinds.length();
+    private var add(kind,action,mark,label) => {
+        if (!text(mark,kind==0 ? 48 : 12) || !text(label,96)) return false;
+        kinds.push(kind); actions.push(action); marks.push(mark); labels.push(label);
+        return true;
+    }
+    private var size(group) => {
+        var n=0;
+        for (i in 0..this.count()) if (kinds.get(i)==group) n++;
+        return n;
+    }
+    var hint(keys,label) => this.size(0)<8 && this.add(0,0,keys,label);
+    var button(place,action,mark,label) => {
+        const kind=place=="left" ? 1 : (place=="right" ? 2 : (place=="primary" ? 3 : 0));
+        if (kind==0 || (kind==1 ? this.size(1)>=2 : this.size(2)+this.size(3)>=4) ||
+            (kind==3 && this.size(3)>0)) return false;
+        for (i in 0..names.length()) if (names[i]==action)
+            return this.add(kind,masks[i],mark,label);
+        return false;
+    }
+    var publish(send) => {
+        if (this.count()==0) return true;
+        const replace=(this.size(0)>0 ? 1 : 0)+(this.count()>this.size(0) ? 2 : 0);
+        if (send(-1,replace,"","")!=1) return false;
+        for (i in 0..this.count())
+            if (send(kinds.get(i),actions.get(i),marks.get(i),labels.get(i))!=1) return false;
+        return true;
+    }
+}

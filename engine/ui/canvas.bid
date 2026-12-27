@@ -1,0 +1,177 @@
+private var fb=import("native.screen");
+private var math=import("std.math");
+private var round(x) => num(math.floor(x+0.5));
+private var clamp(x) => math.max(0.0,math.min(1.0,x));
+
+// Logical units. Child canvases inherit the transform, opacity and intersection
+// with the parent's scissor. The frame handle is shared, the layout is a value.
+var Canvas() => {
+    var frame=0;
+    var width=0;
+    var height=0;
+    var scale=1.0;
+    var center=0.0;
+    var bottom=0.0;
+    private var ox=0.0;
+    private var oy=0.0;
+    private var opacity=1.0;
+    private var left=0;
+    private var top=0;
+    private var right=0;
+    private var end=0;
+    var init(id,w,h) => {
+        frame=id;
+        width=w;
+        height=h;
+        scale=math.max(1e-6,math.min(h/270.0,w/410.0));
+        center=w/(2.0*scale);
+        bottom=h/scale;
+        right=w;
+        end=h;
+    }
+    var u(x) => clamp((ox+x*scale)/width);
+    var v(y) => clamp((oy+y*scale)/height);
+    var local_x(px) => (px-ox)/scale;
+    var local_y(py) => (py-oy)/scale;
+    private var alpha(a) => round(255.0*clamp(a*opacity/255.0));
+    private var px(x) => round(ox+x*scale);
+    private var py(y) => round(oy+y*scale);
+
+    var layer(x,y,amount) => {
+        var child=this;
+        child.ox+=x*scale;
+        child.oy+=y*scale;
+        child.opacity*=clamp(amount);
+        return child;
+    }
+    var crop(x,y,w,h) => {
+        var child=this.layer(x,y,1.0);
+        child.left=math.max(left,this.px(x));
+        child.top=math.max(top,this.py(y));
+        child.right=math.min(right,this.px(x+w));
+        child.end=math.min(end,this.py(y+h));
+        child.center=w*0.5;
+        child.bottom=h;
+        return child;
+    }
+
+    private var fill(x0,y0,x1,y1,color,a) => {
+        if (a<=0 || x1<=left || y1<=top || x0>=right || y0>=end) return;
+        fb.fill(frame,math.max(left,x0),math.max(top,y0),math.min(right,x1),math.min(end,y1),color,a);
+    }
+    var put(x,y,color,a) => this.fill(x,y,x+1,y+1,color,this.alpha(a));
+    var rect(x,y,w,h,color,a) =>
+        this.fill(this.px(x),this.py(y),this.px(x+w),this.py(y+h),color,this.alpha(a));
+
+    var blit(sheet,u,v,w,h,box,tint,a,flags) => {
+        if (!(box.w>=0.0 && box.h>=0.0)) return false;
+        return fb.blit(frame,sheet,u,v,w,h,this.px(box.x),this.py(box.y),
+            this.px(box.x+box.w),this.py(box.y+box.h),left,top,right,end,tint,
+            this.alpha(a),flags)==1;
+    }
+    var fade(x,y,w,h,color,from,to) => {
+        const x0=this.px(x);
+        const x1=this.px(x+w);
+        const y0=this.py(y);
+        const y1=this.py(y+h);
+        for (var i=math.max(x0,left);i<math.min(x1,right);i++) {
+            const u=(i-x0+0.5)/(x1-x0);
+            this.fill(i,y0,i+1,y1,color,this.alpha(from+(to-from)*u));
+        }
+    }
+    private var span(x0,x1,y,color,a) => {
+        const lo=num(math.floor(x0));
+        const hi=num(math.floor(x1));
+        if (x1<=x0) return;
+        if (hi==lo) { this.fill(lo,y,lo+1,y+1,color,round(a*(x1-x0))); return; }
+        this.fill(lo,y,lo+1,y+1,color,round(a*(lo+1.0-x0)));
+        this.fill(lo+1,y,hi,y+1,color,a);
+        this.fill(hi,y,hi+1,y+1,color,round(a*(x1-hi)));
+    }
+    var rounded(x,y,w,h,r,color,a) => {
+        if (w<=0.0 || h<=0.0 || a<=0) return;
+        const rad=scale*math.max(0.0,math.min(r,0.5*math.min(w,h)));
+        if (rad<0.51) { this.rect(x,y,w,h,color,a); return; }
+        const x0=ox+x*scale;
+        const x1=x0+w*scale;
+        const y0=oy+y*scale;
+        const y1=y0+h*scale;
+        for (var j=math.max(top,num(math.floor(y0)));j<math.min(end,num(math.ceil(y1)));j++) {
+            const v=math.max(0.0,rad-math.min(j+0.5-y0,y1-j-0.5));
+            const dx=rad-math.sqrt(math.max(0.0,rad*rad-v*v));
+            const coverage=clamp(math.min(y1,j+1.0)-math.max(y0,double(j)));
+            this.span(x0+dx,x1-dx,j,color,this.alpha(a*coverage));
+        }
+    }
+    var diamond(x,y,r,color,a) => {
+        const cx=ox+x*scale;
+        const cy=oy+y*scale;
+        const rad=scale*r;
+        for (var j=math.max(top,num(math.floor(cy-rad)));j<math.min(end,num(math.ceil(cy+rad)));j++) {
+            const dx=rad-math.abs(j+0.5-cy);
+            this.span(cx-dx,cx+dx,j,color,this.alpha(a));
+        }
+    }
+    var disk(x,y,r,color,a) => this.rounded(x-r,y-r,r*2.0,r*2.0,r,color,a);
+    // A capsule with a one-pixel coverage ramp. Limit each row to the
+    // portion of the segment crossed by the expanded pixel footprint.
+    var line(ax,ay,bx,by,thickness,color,a) => {
+        if (!(thickness>0.0 && a>0 && math.finite(ax+ay+bx+by+thickness))) return;
+        const x0=ox+ax*scale; const y0=oy+ay*scale;
+        const dx=(bx-ax)*scale; const dy=(by-ay)*scale;
+        const r=0.5*(thickness*scale+1.0);
+        const length=dx*dx+dy*dy;
+        const lower=num(math.max(double(top),math.floor(math.min(y0,y0+dy)-r)));
+        const upper=num(math.min(double(end),math.ceil(math.max(y0,y0+dy)+r)));
+        for (var j=lower;j<upper;j++) {
+            const y=j+0.5-y0;
+            const u=dy==0.0 ? 0.0 : clamp((y-r)/dy);
+            const v=dy==0.0 ? 1.0 : clamp((y+r)/dy);
+            const start=num(math.max(double(left),math.floor(x0+math.min(dx*u,dx*v)-r)));
+            const stop=num(math.min(double(right),math.ceil(x0+math.max(dx*u,dx*v)+r)));
+            for (var i=start;i<stop;i++) {
+                const x=i+0.5-x0;
+                const t=length>0.0 ? clamp((x*dx+y*dy)/length) : 0.0;
+                const px=x-t*dx; const py=y-t*dy;
+                const coverage=clamp(r-math.sqrt(px*px+py*py));
+                if (coverage>0.0) this.put(i,j,color,a*coverage);
+            }
+        }
+    }
+    var measure(font,label,size) => {
+        if (fb.shape(font,label,round(scale*size))<=0) return 0.0;
+        return fb.advance(font)/scale;
+    }
+    var extent(font,label,first,last,size) => {
+        if (fb.span(font,label,round(scale*size),first,last)<=0) return 0.0;
+        return fb.advance(font)/scale;
+    }
+    // x is the left edge, center or right edge, y is the baseline.
+    var text(font,label,x,y,size,align,color,a) =>
+        this.run(font,label,0,label.bytes(),x,y,size,align,color,a);
+
+    var run(font,label,first,last,x,y,size,align,color,a) => {
+        const pixels=round(scale*size);
+        const coverage=this.alpha(a);
+        if (pixels<1 || coverage<=0 || left>=right || top>=end) return;
+        const count=fb.span(font,label,pixels,first,last);
+        if (count<=0) return;
+        const origin=this.px(x)-fb.advance(font)*align/2;
+        const baseline=this.py(y);
+        var dx=0;
+        var dy=0;
+        for (k in 0..count) {
+            if (fb.glyph(font,k)==0) continue;
+            const gx=origin+fb.metric(font,0)+(dx+32)/64;
+            const gy=baseline+fb.metric(font,1)-(dy+32)/64;
+            fb.stamp(frame,font,gx,gy,left,top,right,end,color,coverage);
+            dx+=fb.metric(font,4);
+            dy+=fb.metric(font,5);
+        }
+    }
+    var fit(font,label,x,y,size,max_width,align,color,a) => {
+        const w=this.measure(font,label,size);
+        if (w<=0.0 || max_width<=0.0) return;
+        this.text(font,label,x,y,size*math.min(1.0,max_width/w),align,color,a);
+    }
+}

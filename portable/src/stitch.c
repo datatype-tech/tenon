@@ -1,0 +1,79 @@
+#include "pages.h"
+
+// On a balanced cut a split half-edge always borders a tile exactly half
+// as large. Reuse its odd-numbered samples directly, including their normals.
+static int neighbor(Tile tile, int side, int half) {
+    int step = tile.size / 2;
+    int x = tile.x + (side == 0 ? -step : side == 2 ? tile.size : step * half);
+    int z = tile.z + (side == 3 ? -step : side == 1 ? tile.size : step * half);
+    Page* p = port_tile(x, z, step);
+    if (!p || p->last != land.tick)
+        return -1;
+    return p->vertex + (side == 0 ? 8 : side == 3 ? 72 : 0);
+}
+static int midpoint(int edges[4][2], int side, int k) {
+    int base = edges[side][k / 4];
+    if (base < 0)
+        return -1;
+    return base + (2 * (k % 4) + 1) * (side % 2 ? 1 : 9);
+}
+static int cell(Page* p, int edges[4][2], int material, int water, int x, int z) {
+    const int offset = z * 9 + x;
+    const int start = p->vertex + offset;
+    int mid[] = {x == 0 ? midpoint(edges, 0, z) : -1, z == 7 ? midpoint(edges, 1, x) : -1,
+                 x == 7 ? midpoint(edges, 2, z) : -1, z == 0 ? midpoint(edges, 3, x) : -1};
+    if (mid[0] < 0 && mid[1] < 0 && mid[2] < 0 && mid[3] < 0) {
+        port_face(start, start + 9, start + 10);
+        port_face(start + 10, start + 1, start);
+        return 0;
+    }
+    const Corner a = p->grid[offset], b = p->grid[offset + 10];
+    Corner center = {scale(add(a.position, b.position), .5f),
+                     unit(add(a.normal, b.normal)),
+                     .5f * (a.u + b.u),
+                     .5f * (a.v + b.v),
+                     0,
+                     0};
+    const int c = port_emit(port_transform(center), material, water);
+    int corners[] = {0, 9, 10, 1, 0};
+    int count = 0;
+    for (int i = 0; i < 4; ++i) {
+        int left = start + corners[i], right = start + corners[i + 1];
+        if (mid[i] < 0)
+            port_face(c, left, right);
+        else {
+            port_face(c, left, mid[i]);
+            port_face(c, mid[i], right);
+            ++count;
+        }
+    }
+    return count;
+}
+int32_t tenon_terrain_draw(int64_t frame, int32_t material, int32_t object) {
+    if (frame != 1 || !land.pending || land.cursor != land.misses || object < 1 ||
+        (unsigned)material >= view.materials || !port_reserve(land.requested * 224))
+        return 0;
+    land.pending = false;
+    int before = port_count(), water = port_liquid_id(object);
+    for (int i = 0; i < land.requested; i++) {
+        Page* p = land.active[i];
+        for (int j = 0; j < SAMPLES; j++) {
+            int k = port_emit(port_transform(p->grid[j]), material, water);
+            if (!j)
+                p->vertex = k;
+        }
+    }
+    int seams = 0;
+    for (int i = 0; i < land.requested; i++) {
+        Page* p = land.active[i];
+        int edges[4][2];
+        for (int k = 0; k < 4; k++)
+            for (int h = 0; h < 2; h++)
+                edges[k][h] = neighbor(p->tile, k, h);
+        for (int z = 0; z < 8; z++)
+            for (int x = 0; x < 8; x++)
+                seams += cell(p, edges, material, water, x, z);
+    }
+    land.triangles = port_count() - before;
+    return seams == land.seams;
+}

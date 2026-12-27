@@ -1,0 +1,139 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+
+// Sparse compact-support density samples. A lattice node stores the field,
+// its outward gradient and velocity weighted by the same kernel.
+var Field() => {
+    private var keys=c.numbers();
+    private var entries=c.numbers();
+    private var values=c.doubles();
+    var vertices=c.numbers();
+    var cells=c.numbers();
+    var corner=c.numbers();
+    // Crossing edge endpoints for each 8-bit cell occupancy, relative to the cell.
+    var first=c.numbers();
+    var edges=c.numbers();
+    var size=0.0;
+    var origin=[0.0,0.0,0.0];
+    var nx=0;
+    var ny=0;
+    var nz=0;
+    var plane=0;
+
+    var configure(lo,hi,spacing) => {
+        if (!(spacing>=0.002 && spacing<=100.0)) return false;
+        const extent=m.mul(m.sub(hi,lo),1.0/spacing);
+        for (d in extent) if (!(d>=4.0 && d<=1024.0)) return false;
+        const x=num(math.ceil(extent[0]))+5;
+        const y=num(math.ceil(extent[1]))+5;
+        const z=num(math.ceil(extent[2]))+5;
+        if (x*y*z>4000000) return false;
+        size=spacing;
+        origin=m.sub(lo,[spacing*2.0,spacing*2.0,spacing*2.0]);
+        nx=x; ny=y; nz=z; plane=x*y;
+        keys.clear(); vertices.clear(); entries.clear(); values.clear(); cells.clear(); corner.clear();
+        for (i in 0..nx*ny*nz) { keys.push(0); vertices.push(-1); }
+        for (k in 0..7) values.push(0.0);
+        for (k in 0..8) corner.push(k%2+nx*(k/2%2)+plane*(k/4));
+        first.clear(); edges.clear();
+        for (mask in 0..256) {
+            first.push(edges.length());
+            var bit=1;
+            for (k in 0..8) {
+                for (var side=1;side<=4;side*=2) {
+                    if (k/side%2!=0) continue;
+                    const step=side==1 ? 2 : (side==2 ? 4 : 16);
+                    if ((mask/bit)%2==(mask/(bit*step))%2) continue;
+                    edges.push(corner.get(k)); edges.push(corner.get(k+side));
+                }
+                bit*=2;
+            }
+        }
+        first.push(edges.length());
+        return true;
+    }
+    var clear() => {
+        for (i in entries) keys.set(i,0);
+        for (i in cells) vertices.set(i,-1);
+        entries.clear(); values.clear(); cells.clear();
+        for (k in 0..7) values.push(0.0);
+    }
+    var point(index) => m.add(origin,[size*(index%nx),size*((index/nx)%ny),size*(index/plane)]);
+    // Slot zero is a shared all-zero sample outside the compact support.
+    var slot(index) => keys.get(index);
+    var density(k) => values.get(k);
+    var read(k) => s.read(values,k);
+    var value(index) => values.get(keys.get(index));
+    var vector(index,k) => this.read(keys.get(index)+k);
+
+    private var accumulate(index,dx,dy,dz,v,weight) => {
+        const k=keys.get(index);
+        const a=weight*weight;
+        const b=a*weight;
+        if (k==0) {
+            entries.push(index);
+            keys.set(index,values.length());
+            values.push(b);
+            values.push(a*dx); values.push(a*dy); values.push(a*dz);
+            values.push(b*v[0]); values.push(b*v[1]); values.push(b*v[2]);
+            return;
+        }
+        values.set(k,values.get(k)+b);
+        values.set(k+1,values.get(k+1)+a*dx);
+        values.set(k+2,values.get(k+2)+a*dy);
+        values.set(k+3,values.get(k+3)+a*dz);
+        values.set(k+4,values.get(k+4)+b*v[0]);
+        values.set(k+5,values.get(k+5)+b*v[1]);
+        values.set(k+6,values.get(k+6)+b*v[2]);
+    }
+    var splat(p,v,radius) => this.shaped(p,v,radius,1.0);
+    var shaped(p,v,radius,flat) => {
+        if (!(size>0.0 && radius>=size && radius<=16.0*size && flat>=0.22 && flat<=1.0 &&
+              math.finite(m.dot(p,p)) && math.finite(m.dot(v,v)))) return false;
+        const q=m.mul(m.sub(p,origin),1.0/size);
+        const wide=1.0/math.sqrt(flat);
+        const r=radius*wide/size;
+        const y_radius=flat*radius/size;
+        // Entire kernel falls outside the padded domain. Reject before
+        // converting large floating-point coordinates to lattice indices.
+        if (q[0]+r<2.0 || q[0]-r>nx-3 || q[2]+r<2.0 || q[2]-r>nz-3 ||
+            q[1]+y_radius<2.0 || q[1]-y_radius>ny-3) return true;
+        const sx=1.0/(r*r); const sy=1.0/(y_radius*y_radius);
+        const x0=math.max(2,num(math.ceil(q[0]-r))); const x1=math.min(nx-3,num(math.floor(q[0]+r)));
+        const y0=math.max(2,num(math.ceil(q[1]-y_radius))); const y1=math.min(ny-3,num(math.floor(q[1]+y_radius)));
+        const z0=math.max(2,num(math.ceil(q[2]-r))); const z1=math.min(nz-3,num(math.floor(q[2]+r)));
+        for (var z=z0;z<=z1;z++) {
+            const dz=z-q[2]; const gz=dz*sx;
+            const base=z*plane;
+            for (var y=y0;y<=y1;y++) {
+                const dy=y-q[1]; const gy=dy*sy;
+                if (dy*gy+dz*gz>=1.0) continue;
+                const row=base+y*nx;
+                for (var x=x0;x<=x1;x++) {
+                    const dx=x-q[0]; const gx=dx*sx;
+                    const w=1.0-(dx*gx+dy*gy+dz*gz);
+                    if (w>0.0) this.accumulate(row+x,gx,gy,gz,v,w);
+                }
+            }
+        }
+        return true;
+    }
+    var boundary(iso) => {
+        for (i in cells) vertices.set(i,-1);
+        cells.clear();
+        // Each sample contributes one distinct bit to each incident cell.
+        // Negative values encode -1-mask until replaced by a vertex index.
+        for (i in entries) if (this.value(i)>=iso) {
+            var bit=1;
+            for (d in corner) {
+                const j=i-d;
+                const code=vertices.get(j);
+                if (code==-1) cells.push(j);
+                vertices.set(j,code-bit);
+                bit*=2;
+            }
+        }
+    }
+}

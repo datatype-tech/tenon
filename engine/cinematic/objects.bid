@@ -1,0 +1,80 @@
+private var q=import("engine.animation.quaternion");
+private var math=import("std.math");
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var sk=import("engine.animation.skeleton");
+private var orientation(v) => {
+    const x=q.axis_angle([1.0,0.0,0.0],m.radians(v[0]));
+    const y=q.axis_angle([0.0,1.0,0.0],m.radians(v[1]));
+    const z=q.axis_angle([0.0,0.0,1.0],m.radians(v[2]));
+    return q.unit(q.multiply(z,q.multiply(y,x)));
+}
+
+// Absolute local transforms. Each track starts at time zero. A stepped
+// key holds its predecessor until the new shot, then resets the history.
+var Objects() => {
+    private var ids=c.numbers();
+    private var starts=c.numbers();
+    private var times=c.doubles();
+    private var visibility=c.bools();
+    private var steps=c.bools();
+    private var data=c.doubles();
+    private var last=c.numbers();
+    var cut=false;
+    var count() => ids.length();
+    var track(world,label) => {
+        const id=world.find(label);
+        if (id<=0 || ids.length()>=1024 || (ids.length()>0 && starts.get(ids.length()-1)==times.length()))
+            return false;
+        for (k in ids) if (id==k) return false;
+        ids.push(id); starts.push(times.length()); last.push(-1);
+        return true;
+    }
+    var key(t,pos,rot,size,visible,step) => {
+        if (ids.length()==0 || times.length()>=65536 || !(t>=0.0 && t<=86400.0)) return false;
+        const first=times.length()==starts.get(ids.length()-1);
+        if ((first && t!=0.0) || (!first && t<=times.get(times.length()-1))) return false;
+        for (i in 0..3) {
+            if (!(math.abs(pos[i])<=1e8 && math.abs(rot[i])<=1e6 &&
+                size[i]>=1e-6 && size[i]<=1e5)) return false;
+        }
+        times.push(t); visibility.push(visible); steps.push(step);
+        for (v in pos) data.push(v);
+        for (v in orientation(rot)) data.push(v);
+        for (v in size) data.push(v);
+        return true;
+    }
+    private var mix(k,j,a) => {
+        const p=sk.vec(data,k);
+        return m.add(p,m.mul(m.sub(sk.vec(data,j),p),a));
+    }
+    var apply(world,t) => {
+        cut=false;
+        if (!math.finite(t)) return false;
+        for (i in 0..ids.length()) {
+            var lo=starts.get(i);
+            const end=i+1==ids.length() ? times.length() : starts.get(i+1);
+            var hi=end;
+            if (lo==end || !world.valid(ids.get(i))) return false;
+            while (lo+1<hi) {
+                const mid=(lo+hi)/2;
+                if (times.get(mid)<=t) lo=mid;
+                else hi=mid;
+            }
+            const prior=last.get(i);
+            if (prior<0 || prior>lo) cut=true;
+            else for (var j=prior+1;j<=lo;j++)
+                if (steps.get(j) || visibility.get(j)!=visibility.get(j-1)) cut=true;
+            last.set(i,lo);
+            const next=hi<end && !steps.get(hi) ? hi : lo;
+            const u=next==lo ? 0.0 : math.max(0.0,(t-times.get(lo))/(times.get(next)-times.get(lo)));
+            const a=u*u*(3.0-2.0*u);
+            const k=10*lo; const j=10*next;
+            const pos=this.mix(k,j,a); const size=this.mix(k+7,j+7,a);
+            const rotation=q.slerp(q.read(data,k+3),q.read(data,j+3),a);
+            if (!world.set_local(ids.get(i),q.matrix(pos,rotation,size)) ||
+                !world.show(ids.get(i),visibility.get(lo))) return false;
+        }
+        return true;
+    }
+}

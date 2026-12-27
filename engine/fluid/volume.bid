@@ -1,0 +1,115 @@
+private var c=import("std.collections");
+private var s=import("engine.render.cpu.sampling");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+
+private var write(a,i,p) => {
+    a.set(i,p[0]); a.set(i+1,p[1]); a.set(i+2,p[2]);
+}
+
+var Volume() => {
+    private var pairs=import("engine.fluid.neighbours").Pairs();
+    private var old=c.doubles();
+    private var pressure=c.doubles();
+    private var near=c.doubles();
+    private var lo=zero;
+    private var hi=zero;
+    private var h=0.0;
+    var positions=c.doubles();
+    var velocities=c.doubles();
+    var shapes=import("engine.physics.colliders").Colliders();
+    var gravity=[0.0,-9.81,0.0];
+    var viscosity=5.0;
+    var cohesion=0.72;
+    var friction=7.0;
+    var rest=1.76;
+    var stiffness=37.0;
+    var repulsion=57.0;
+
+    var count() => positions.length()/3;
+    var position(i) => s.read(positions,3*i);
+    var velocity(i) => s.read(velocities,3*i);
+    var clear() => {
+        positions.clear(); velocities.clear();
+        pressure.clear(); near.clear(); old.clear();
+    }
+    var build(lower,upper,radius) => {
+        if (!pairs.configure(lower,upper,radius)) return false;
+        this.clear();
+        lo=lower; hi=upper; h=radius;
+        return true;
+    }
+    var spawn(p,v) => {
+        if (h<=0.0 || this.count()>=8192 || !(m.dot(v,v)<=10000.0)) return false;
+        for (k in 0..3) if (!(p[k]>=lo[k] && p[k]<=hi[k])) return false;
+        for (k in 0..3) { positions.push(p[k]); velocities.push(v[k]); old.push(p[k]); }
+        pressure.push(0.0); near.push(0.0);
+        return true;
+    }
+
+    // Apply paired pressure displacements and a bounded viscosity impulse.
+    // Equal and opposite corrections preserve the centre of mass in free space.
+    private var relax(dt) => {
+        if (!pairs.gather(positions,pressure,near)) return false;
+        for (i in 0..this.count()) {
+            pressure.set(i,stiffness*math.max(-cohesion,pressure.get(i)-rest));
+            near.set(i,repulsion*near.get(i));
+        }
+        for (i in 0..this.count()) {
+            const end=pairs.first.get(i+1);
+            const pi=pressure.get(i); const ni=near.get(i);
+            const vi=this.velocity(i);
+            var p=this.position(i);
+            for (var k=pairs.first.get(i);k<end;k++) {
+                const j=pairs.ids.get(k);
+                const n=s.read(pairs.data,k*4); const q=pairs.data.get(k*4+3);
+                const a=(pi+pressure.get(j))*q+(ni+near.get(j))*q*q;
+                const force=s.clamp(0.5*dt*dt*a,-h*0.037,h*0.11);
+                const drag=math.min(0.15,viscosity*dt*q*q);
+                const rel=m.sub(this.velocity(j),vi);
+                const shift=m.add(m.mul(n,force),m.mul(rel,drag*dt));
+                p=m.add(p,shift);
+                write(positions,3*j,m.sub(this.position(j),shift));
+            }
+            write(positions,3*i,p);
+        }
+        return true;
+    }
+
+    private var step(dt) => {
+        for (i in 0..this.count()) {
+            const p=this.position(i);
+            const v=m.add(this.velocity(i),m.mul(gravity,dt));
+            write(old,3*i,p);
+            write(positions,3*i,m.add(p,m.mul(v,dt)));
+        }
+        if (!this.relax(dt)) return false;
+        const damp=math.exp(-dt*friction);
+        const limit=h*0.48/dt;
+        for (i in 0..this.count()) {
+            const a=s.read(old,3*i);
+            var p=this.position(i);
+            if (shapes.count()>0) p=shapes.project(p,h*0.28);
+            for (k in 0..3) p[k]=s.clamp(p[k],lo[k],hi[k]);
+            if (p[1]<=lo[1]+0.00001) {
+                p[0]=a[0]+(p[0]-a[0])*damp;
+                p[2]=a[2]+(p[2]-a[2])*damp;
+            }
+            var v=m.mul(m.sub(p,a),1.0/dt);
+            if (m.dot(v,v)>limit*limit) v=m.mul(m.unit(v),limit);
+            write(positions,i*3,p); write(velocities,i*3,v);
+        }
+        return true;
+    }
+
+    var tick(seconds) => {
+        if (h<=0.0 || !(seconds>=0.0 && seconds<=1.0 && viscosity>=0.0 && viscosity<=120.0 &&
+            friction>=0.0 && friction<=100.0 && cohesion>=0.0 && cohesion<=5.0 &&
+            rest>=0.0 && rest<=10.0 && stiffness>=0.0 && stiffness<=500.0 &&
+            repulsion>=0.0 && repulsion<=500.0 && m.dot(gravity,gravity)<=1e6)) return false;
+        const count=num(math.ceil(seconds*120.0));
+        for (i in 0..count) if (!this.step(seconds/count)) return false;
+        return true;
+    }
+}

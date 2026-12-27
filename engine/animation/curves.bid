@@ -1,0 +1,74 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+
+// Scalar and RGB curves share the same storage. A key's easing controls
+// the segment arriving at it. Evaluations never depend on playback order.
+var Curves() => {
+    private var times=c.doubles();
+    private var points=c.doubles();
+    private var modes=c.numbers();
+    private var starts=c.numbers();
+    private var last=c.numbers();
+    var cut=false;
+    var count() => starts.length();
+    var track() => {
+        if (this.count()>=1024 || (this.count()>0 && starts.get(this.count()-1)==times.length()))
+            return false;
+        starts.push(times.length()); last.push(-1);
+        return true;
+    }
+    var key(time,point,ease) => {
+        const mode=ease=="step" ? 0 : (ease=="linear" ? 1 : (ease=="smooth" ? 2 :
+            (ease=="cubic" ? 3 : -1)));
+        if (mode<0 || this.count()==0 || times.length()>=65536 || !(time>=0.0 && time<=86400.0))
+            return false;
+        const first=starts.get(this.count()-1)==times.length();
+        if (first ? time!=0.0 : time<=times.get(times.length()-1)) return false;
+        if (point.length()!=3) return false;
+        for (x in point) if (!(math.abs(x)<=1e8)) return false;
+        for (x in point) points.push(x);
+        times.push(time); modes.push(mode);
+        return true;
+    }
+    private var at(i,k) => points.get(i*3+k);
+    private var slope(i,k,a,b) => {
+        if (i==a || i+1==b || modes.get(i)!=3 || modes.get(i+1)!=3) return 0.0;
+        const left=(this.at(i,k)-this.at(i-1,k))/(times.get(i)-times.get(i-1));
+        const right=(this.at(i+1,k)-this.at(i,k))/(times.get(i+1)-times.get(i));
+        if (!math.finite(left) || !math.finite(right) || left*right<=0.0) return 0.0;
+        // Reciprocal form avoids multiplying large adjacent derivatives.
+        return 2.0/(1.0/left+1.0/right);
+    }
+    var value(track,t) => {
+        cut=false;
+        var result=[0.0,0.0,0.0];
+        if (track<0 || track>=this.count() || !math.finite(t)) return result;
+        const a=starts.get(track);
+        const b=track+1==this.count() ? times.length() : starts.get(track+1);
+        if (a==b) return result;
+        var i=a;
+        var high=b;
+        while (high>i+1) {
+            const j=(i+high)/2;
+            if (times.get(j)<=t) i=j;
+            else high=j;
+        }
+        const previous=last.get(track);
+        if (previous<0 || previous>i) cut=true;
+        else for (var k=previous+1;k<=i;k++) if (modes.get(k)==0) cut=true;
+        last.set(track,i);
+        const mode=i+1<b ? modes.get(i+1) : 0;
+        const dt=mode>0 ? times.get(i+1)-times.get(i) : 1.0;
+        const u=mode>0 ? math.max(0.0,(t-times.get(i))/dt) : 0.0;
+        for (k in 0..3) {
+            const x=this.at(i,k);
+            const y=mode>0 ? this.at(i+1,k) : x;
+            var v=x+(y-x)*u;
+            if (mode==2) v=x+(y-x)*u*u*(3.0-2.0*u);
+            if (mode==3) v=import("engine.animation.clips").hermite(
+                x,y,this.slope(i,k,a,b),this.slope(i+1,k,a,b),u,dt);
+            result[k]=math.max(math.min(x,y),math.min(math.max(x,y),v));
+        }
+        return result;
+    }
+}

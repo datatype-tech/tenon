@@ -1,0 +1,75 @@
+private var api=import("native.rays");
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+private var surface=import("engine.render.cpu.surface");
+private var bsdf=import("engine.render.cpu.bsdf");
+private var film=import("engine.render.cpu.film");
+private const white=[1.0,1.0,1.0];
+private const black=[0.0,0.0,0.0];
+
+// Recast only glass pixels to retain the unflipped geometric normal. Both
+// entry and exit matter, including a camera inside the refractive object.
+private var through(ctx,x,y,shift) => {
+    const ray=film.ray(ctx,x+0.5+shift[0],y+0.5+shift[1],0,false);
+    var p=[ray[0],ray[1],ray[2]];
+    var d=[ray[3],ray[4],ray[5]];
+    var energy=white;
+    for (step in 0..7) {
+        const t=s.cast(ctx.frame,p,d,step==0 ? ctx.camera.near : 0.0001,ctx.camera.far,1);
+        if (t<0.0) return step==0 ? black : s.times(energy,surface.sky(ctx,d));
+        const h=surface.Contact(ctx,p,d,t);
+        const entering=m.dot(h.geometric,d)<0.0;
+        const ng=entering ? h.geometric : m.mul(h.geometric,-1.0);
+        var n=entering ? h.n : m.mul(h.n,-1.0);
+        if (m.dot(n,d)>=-0.00001) n=ng;
+        const ref=(h.ior-1.0)/(h.ior+1.0);
+        const f0=s.mix(m.mul(white,ref*ref),h.color,h.metal);
+        const delta=m.mul(ng,s.offset(h.p));
+        const weight=h.transmission*(1.0-h.metal);
+        if (weight<0.001) {
+            if (step==0) return black;
+            const direct=import("engine.render.cpu.lighting").direct(ctx,m.add(h.p,delta),
+                n,m.mul(d,-1.0),h,f0,ctx.seed,h.rough);
+            const fill=m.mul(s.times(h.color,surface.sky(ctx,n)),0.22*h.occlusion*(1.0-h.metal));
+            return s.times(energy,m.add(m.add(direct,h.emission),fill));
+        }
+        const next=bsdf.refract(d,n,entering ? 1.0/h.ior : h.ior);
+        if (m.dot(next,next)<1e-6) {
+            p=m.add(h.p,delta);
+            d=s.reflect(d,n);
+            continue;
+        }
+        const fresnel=bsdf.fresnel(f0,-m.dot(n,d));
+        energy=m.mul(s.times(energy,m.sub(white,fresnel)),weight);
+        if (entering) energy=s.times(energy,h.color);
+        if (s.peak(energy)<0.0001) break;
+        p=m.sub(h.p,delta);
+        d=m.unit(next);
+    }
+    return black;
+}
+
+var apply(ctx,world,shift) => {
+    if (!ctx.transmissive) return true;
+    const id=ctx.frame;
+    var last= -1;
+    var glass=false;
+    for (i in 0..ctx.width*ctx.height) {
+        const object=num(api.read(id,i,14,0));
+        if (object<=1) continue;
+        if (object!=last) {
+            const slot=(object-2)%(import("engine.core.hierarchy").stride-1)+1;
+            const entity=world.handle(slot);
+            if (entity<0 || import("engine.render.mesh").object_id(entity)!=object) return false;
+            const k=world.material(entity)*16;
+            if (k<0 || k+5>=ctx.materials.length()) return false;
+            glass=ctx.materials.get(k+5)>0.0 && ctx.materials.get(k+3)<1.0;
+            last=object;
+        }
+        if (!glass) continue;
+        const light=through(ctx,i%ctx.width,i/ctx.width,shift);
+        const rgb=m.add(import("engine.render.filter").sample3(id,i,0,0),light);
+        if (api.rgb(id,i,0,rgb[0],rgb[1],rgb[2])==0) return false;
+    }
+    return true;
+}

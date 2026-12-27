@@ -1,0 +1,30 @@
+#ifndef TENON_TEXTURE_API_H
+#define TENON_TEXTURE_API_H
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Scene-owned RGBA8 texture data. Slot 0 = base color, 1 = metallic/roughness,
+ * 2 = emissive, 3 = tangent-space normal, 4 = ambient occlusion. Attaching copies the atlas into
+ * the current frame. */
+int64_t tenon_texture_create(void);
+int32_t tenon_texture_load(int64_t atlas, int32_t material, int32_t slot, const char* path);
+/* Modes: 0 opaque, 1 cutout, 2 alpha blend. 1 = changed, 2 = unchanged. */
+int32_t tenon_texture_alpha(int64_t atlas, int32_t material, int32_t mode, double opacity,
+                            double cutoff);
+/* Append at the first material reserved by this document in a combined scene. */
+int32_t tenon_texture_read_gltf(int64_t atlas, int64_t document, const char* file, int32_t first);
+int32_t tenon_texture_attach(int64_t atlas, int64_t frame);
+void tenon_texture_release(int64_t atlas);
+/* Decode queue for Bid mip generation. Fields 0..2 are width, height and sRGB.
+ * Pixel offsets are relative to this image and are packed little-endian RGBA8. */
+int32_t tenon_texture_pending(int64_t atlas, int32_t field);
+int64_t tenon_texture_read(int64_t atlas, int32_t index);
+int32_t tenon_texture_write(int64_t atlas, int32_t index, int64_t value);
+int32_t tenon_texture_commit(int64_t atlas);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

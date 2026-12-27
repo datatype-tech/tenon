@@ -1,0 +1,44 @@
+private var m=import("engine.core.math3");
+private var q=import("engine.animation.quaternion");
+private var sk=import("engine.animation.skeleton");
+private var math=import("std.math");
+private var length(v) => math.sqrt(m.dot(v,v));
+
+var rotate(r,v) => {
+    const a=[r[0],r[1],r[2]];
+    const b=m.mul(m.cross(a,v),2.0);
+    return m.add(v,m.add(m.mul(b,r[3]),m.cross(a,b)));
+}
+
+// Inputs are vectors from the first joint in its parent's coordinate system.
+// Preserve the two bone lengths. The pole selects the elbow/knee bend plane.
+var solve(rig,upper,lower,tip,goal,pole,weight) => {
+    const s=rig.skeleton;
+    if (upper<0 || lower<0 || tip<0 || upper>=s.count() || lower>=s.count() || tip>=s.count() ||
+        s.fixed.get(upper) || s.fixed.get(lower) || s.parents.get(lower)!=upper ||
+        s.parents.get(tip)!=lower || !(weight>=0.0 && weight<=1.0)) return false;
+    const data=rig.pose;
+    const v=sk.vec(data,lower*10);
+    const w=sk.vec(data,tip*10);
+    const a=length(v);
+    const b=length(w);
+    const dist=length(goal);
+    if (!(a>1e-6 && b>1e-6 && dist>1e-6) || !math.finite(dist+length(pole))) return false;
+    for (bone in [upper,lower]) {
+        for (i in 7..10) if (math.abs(data.get(bone*10+i)-1.0)>1e-5) return false;
+    }
+    const d=math.max(math.abs(a-b)+1e-7,math.min(a+b-1e-7,dist));
+    const x=m.mul(goal,1.0/dist);
+    var y=m.unit(m.sub(pole,m.mul(x,m.dot(x,pole))));
+    if (m.dot(y,y)<0.5) y=m.unit(m.cross(x,math.abs(x[2])<0.9 ? [0.0,0.0,1.0] : [0.0,1.0,0.0]));
+    const u=(a*a+d*d-b*b)/(2.0*d);
+    const elbow=m.add(m.mul(x,u),m.mul(y,math.sqrt(math.max(0.0,a*a-u*u))));
+    const ra=q.read(data,upper*10+3);
+    const rb=q.read(data,lower*10+3);
+    const ta=q.unit(q.multiply(q.between(rotate(ra,v),elbow),ra));
+    const local=rotate(q.inverse(ta),m.sub(m.mul(x,d),elbow));
+    const tb=q.unit(q.multiply(q.between(rotate(rb,w),local),rb));
+    q.write(data,upper*10+3,q.slerp(ra,ta,weight));
+    q.write(data,lower*10+3,q.slerp(rb,tb,weight));
+    return true;
+}

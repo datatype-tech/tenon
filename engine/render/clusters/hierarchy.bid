@@ -1,0 +1,108 @@
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var cost=import("engine.render.clusters.cost");
+
+// Partition using the longest dimension. Fall back to a count split for
+// identical centroids, keeping the maximum recursion depth bounded.
+private var split(order,indices,data,first,last,axis,plane) => {
+    var mid=first;
+    for (var i=first;i<last;i++) {
+        const k=order.get(i);
+        const x=data.get(indices.get(k)+axis)+data.get(indices.get(k+1)+axis)+
+            data.get(indices.get(k+2)+axis);
+        if (x>=plane*3.0) continue;
+        order.set(i,order.get(mid));
+        order.set(mid,k);
+        mid++;
+    }
+    const margin=math.max(1,(last-first)/4);
+    return mid<first+margin || mid>last-margin ? (first+last)/2 : mid;
+}
+
+private var store(tree,center,radius,error,start,left,right,leaves) => {
+    const k=tree.nodes.length();
+    for (v in [center[0],center[1],center[2],radius,error]) tree.bounds.push(v);
+    for (v in [start,tree.faces.length(),left,right,leaves]) tree.nodes.push(v);
+    return k;
+}
+
+private var append(tree,child) => {
+    const end=tree.nodes.get(child+1);
+    for (var j=tree.nodes.get(child);j<end;j++) tree.reducer.faces.push(tree.faces.get(j));
+}
+
+// Postorder construction lets siblings share one temporary simplification list.
+private var build(tree,data,indices,first,last) => {
+    const order=tree.order;
+    var lo=cost.read(data,indices.get(order.get(first)));
+    var hi=lo;
+    for (var i=first;i<last;i++) {
+        const face=order.get(i);
+        for (k in 0..3) {
+            const vertex=indices.get(face+k);
+            for (j in 0..3) {
+                const x=data.get(vertex+j);
+                lo[j]=math.min(lo[j],x);
+                hi[j]=math.max(hi[j],x);
+            }
+        }
+    }
+    const center=m.mul(m.add(lo,hi),0.5);
+    const size=m.sub(hi,lo);
+    const radius=0.5*math.sqrt(m.dot(size,size));
+    if (last-first<=96) {
+        const start=tree.faces.length();
+        for (var i=first;i<last;i++) {
+            const k=order.get(i);
+            for (j in 0..3) tree.faces.push(indices.get(k+j));
+        }
+        return store(tree,center,radius,0.0,start,-1,-1,1);
+    }
+    var axis=size[0]>size[1] ? 0 : 1;
+    if (size[2]>size[axis]) axis=2;
+    const middle=split(order,indices,data,first,last,axis,center[axis]);
+    const a=build(tree,data,indices,first,middle);
+    const b=build(tree,data,indices,middle,last);
+    tree.reducer.faces.clear();
+    append(tree,a);
+    append(tree,b);
+    const result=tree.reducer.simplify(data);
+    const start=tree.faces.length();
+    for (i in 0..num(result[0])) tree.faces.push(tree.reducer.faces.get(i));
+    const error=math.max(tree.bounds.get(a+4),tree.bounds.get(b+4))+result[1];
+    return store(tree,center,radius,error,start,a,b,tree.nodes.get(a+4)+tree.nodes.get(b+4));
+}
+
+var Tree() => {
+    var nodes=c.numbers();
+    var faces=c.numbers();
+    var bounds=c.doubles();
+    var order=c.numbers();
+    var roots=c.numbers();
+    var selected=c.numbers();
+    var reducer=import("engine.render.clusters.reduce").Reducer();
+
+    var invalidate() => {
+        if (roots.length()==0) return;
+        nodes.clear();
+        faces.clear();
+        bounds.clear();
+        roots.clear();
+    }
+    var root(part) => part<roots.length() ? roots.get(part) : -1;
+    var create(data,indices,animated,part,start,end) => {
+        while (roots.length()<=part) roots.push(-1);
+        order.clear();
+        for (var i=start;i<end;i+=3) {
+            for (j in 0..3) if (animated.get(indices.get(i+j)/cost.stride)) {
+                roots.set(part,-2);
+                return -2;
+            }
+            order.push(i);
+        }
+        const k=build(this,data,indices,0,order.length());
+        roots.set(part,k);
+        return k;
+    }
+}

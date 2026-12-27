@@ -1,0 +1,71 @@
+private var std=import("std");
+private var test=import("std.test");
+private var fb=import("native.screen");
+
+private var layout(folder) => {
+    const view=import("engine.ui.canvas").Canvas(0,480,270);
+    const fonts=import("engine.ui.fonts").Fonts();
+    test.assert(fonts.open(folder),"load font pair");
+    const phrase="甲B乙C";
+    test.assert(fb.span(fonts.han,phrase,11,1,3)<0 && fb.span(fonts.han,phrase,11,0,2)<0 &&
+        fb.span(fonts.han,phrase,11,-1,5)<0 && fb.span(fonts.han,phrase,11,4,50)<0,
+        "no mid-codepoint or invalid byte ranges");
+    test.assert(view.extent(fonts.latin,phrase,3,4,13.0)==view.measure(fonts.latin,"B",13.0),
+        "Latin range width");
+    var para=import("engine.ui.paragraph").Paragraph();
+    const width=view.measure(fonts.han,"灯塔",14.0);
+    test.assert(para.layout(view,fonts,"前方，停。",14.0,width+0.5) && para.rows()==3 &&
+        para.row(0)=="前" && para.row(1)=="方，" && para.row(2)=="停。","avoid leading punctuation");
+    test.assert(para.layout(view,fonts,"灯塔\r\n\n船\n",14.0,100.0) && para.rows()==4 &&
+        para.row(1)=="" && para.row(2)=="船","explicit empty lines");
+    const latin=view.measure(fonts.latin,"on seas",12.0);
+    test.assert(para.layout(view,fonts,"sunset on seas",12.0,latin) && para.rows()==2 &&
+        para.row(0)=="sunset" && para.row(1)=="on seas","whole words");
+    test.assert(para.layout(view,fonts,"é⚓️🇨🇳👩🏽‍🚀水",12.0,1.0) && para.rows()==5 &&
+        para.row(0)=="é" && para.row(2)=="🇨🇳" && para.row(3)=="👩🏽‍🚀","common graphemes");
+    test.assert(para.line(4)==3 && para.line(5)==4,"visible row");
+    test.assert(para.layout(view,fonts,phrase,13.0,160.0) && para.rows()==1 &&
+        para.width==view.measure(fonts.han,"甲",13.0)+view.measure(fonts.latin,"B",13.0)+
+            view.measure(fonts.han,"乙",13.0)+view.measure(fonts.latin,"C",13.0),"mixed scripts");
+    test.assert(!para.layout(view,fonts,"A".repeat(4097),10.0,18.0),"document bound");
+    fonts.close();
+}
+private var validation() => {
+    const start="{\"version\":1,\"start\":\"a\",\"nodes\":[";
+    const line="{\"id\":\"a\",\"speaker\":[\"A\",\"甲\"],\"text\":[\"Test\",\"测试\"],\"choices\":[";
+    const edge="[\"End\",\"完\",\"\",\"done\"]";
+    const loop="[\"More\",\"继续\",\"a\",\"\"]";
+    const node=line+edge+"]}";
+    var s=import("engine.cinematic.script").Script();
+    test.assert(s.read(start+node+"]}") && s.count()==1,"minimal script");
+    for (bad in ["","{}","[]",start+node+","+node+"]}",start+line+loop+"]}]}",
+        start+line+"[\"No\",\"行\",\"missing\",\"\"]]}]}",
+        start+node+","+node.replace("\"a\"","\"b\"")+"]}",start+line+"]}]}",
+        start+line+(edge+",").repeat(4)+edge+"]}]}",(start+node+"]}").replace("\"text\"","\"other\"")]) {
+        test.assert(!s.read(bad) && s.start<0 && s.error!="","reject invalid script");
+    }
+    test.assert(s.read(start+line+loop+","+edge+"]}]}"),"loop with a reachable exit");
+}
+
+var main() => {
+    layout(import("std.process").arg(1));
+    validation();
+    var flow=import("engine.cinematic.dialogue").Dialogue();
+    test.assert(flow.script.load(import("std.process").arg(2)),"load harbor dialogue");
+    test.assert(flow.start(true) && flow.id()=="call" && flow.speaker()=="岬角灯塔" &&
+        flow.count()==3 && flow.caption(0)=="听天气预报","Chinese question");
+    flow.tick(1);
+    test.assert(flow.visible==1 && !flow.ready() && !flow.choose(0),"unfinished");
+    flow.reveal();
+    test.assert(!flow.choose(3) && flow.choose(1) && flow.id()=="marks" && !flow.ready(),"visit branch");
+    flow.tick(2000);
+    test.assert(flow.ready() && flow.choose(0) && flow.id()=="call","return");
+    test.assert(flow.start(false) && flow.speaker()=="Cape Light","English");
+    flow.tick(2000);
+    test.assert(flow.choose(0) && flow.id()=="squall","forecast branch");
+    flow.reveal();
+    test.assert(flow.choose(1) && flow.signal=="sunset" && !flow.active(),"single terminal event");
+    flow.tick(1);
+    test.assert(flow.signal=="" && !flow.choose(0),"no event repetition");
+    return test.report();
+}

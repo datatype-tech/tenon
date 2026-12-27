@@ -1,0 +1,62 @@
+private var p=import("native.physics");
+private var m=import("engine.core.math3");
+private var q=import("engine.animation.quaternion");
+private var math=import("std.math");
+
+const fixed=0;
+const dynamic=1;
+const kinematic=2;
+
+var Space() => {
+    private var state=import("std.collections").numbers();
+    var friction=0.63;
+    var bounce=0.12;
+    var handle() => state.length()>0 ? state.get(0) : 0;
+
+    var open(g) => {
+        if (this.handle()!=0) return false;
+        const id=p.open(g[0],g[1],g[2]);
+        if (id==0) return false;
+        state.push(id);
+        return true;
+    }
+    var close() => {
+        p.close(this.handle());
+        state.clear();
+    }
+    var advance(dt,substeps) => p.step(this.handle(),dt,substeps)==1;
+
+    private var add(shape,mode,center,size,mass) =>
+        p.create(this.handle(),shape,mode,center[0],center[1],center[2],
+                 size[0],size[1],size[2],mass,friction,bounce);
+
+    var box(mode,center,size,mass) => this.add(0,mode,center,size,mass);
+    var sphere(mode,center,radius,mass) => this.add(1,mode,center,[radius,0.0,0.0],mass);
+    var capsule(mode,center,radius,height,mass) => this.add(2,mode,center,[radius,height,0.0],mass);
+    var remove(id) => p.destroy(this.handle(),id)==1;
+    var velocity(id,v,w) => p.velocity(this.handle(),id,v[0],v[1],v[2],w[0],w[1],w[2])==1;
+    var impulse(id,v) => p.impulse(this.handle(),id,v[0],v[1],v[2])==1;
+    var place(id,x,r) => p.place(this.handle(),id,x[0],x[1],x[2],r[0],r[1],r[2],r[3])==1;
+    var read(id,k) => p.read(this.handle(),id,k);
+    var position(id) => [this.read(id,0),this.read(id,1),this.read(id,2)];
+    var rotation(id) => [this.read(id,3),this.read(id,4),this.read(id,5),this.read(id,6)];
+    var speed(id) => [this.read(id,7),this.read(id,8),this.read(id,9)];
+    var angular(id) => [this.read(id,10),this.read(id,11),this.read(id,12)];
+    var transform(id,scale) => q.matrix(this.position(id),this.rotation(id),scale);
+
+    // Layer -1 includes all bodies. 0 is stationary, 1 is dynamic and kinematic.
+    var cast(start,delta,layer) => p.ray(this.handle(),start[0],start[1],start[2],
+                                          delta[0],delta[1],delta[2],layer);
+    var hit() => p.hit(this.handle());
+    var blocked(a,b) => this.cast(a,m.sub(b,a),0)>=0.0;
+
+    // Three toe probes give consistent landings near the edges of platforms.
+    var floor_at(x,y,z,radius,distance) => {
+        var fraction=2.0;
+        for (dx in [0.0,-radius,radius]) {
+            const t=this.cast([x+dx,y,z],[0.0,-distance,0.0],0);
+            if (t>=0.0) fraction=math.min(t,fraction);
+        }
+        return fraction<=1.0 ? y-fraction*distance : -1e9;
+    }
+}

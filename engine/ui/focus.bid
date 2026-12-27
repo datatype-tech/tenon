@@ -1,0 +1,102 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+
+// The registry is shared between a game's layout and the platform input loop.
+// A pointer must be pressed and released over the same enabled item.
+var Focus() => {
+    var events=import("engine.ui.events").Events();
+    private var keys=c.strings();
+    private var bounds=c.doubles();
+    private var state=c.numbers();
+    private var point=c.doubles();
+    private var enabled=c.bools();
+
+    var clear() => {
+        events.clear();
+        keys.clear(); bounds.clear(); state.clear(); enabled.clear();
+        for (i in 0..4) state.push(-1);
+        state.push(0);
+        point.clear(); point.push(0.0); point.push(0.0);
+    }
+    var count() => keys.length();
+    private var key(i) => i<0 || i>=keys.length() ? "" : keys.get(i);
+    var selected() => state.length()==0 ? "" : this.key(state.get(0));
+    var pressed() => state.length()==0 ? "" : this.key(state.get(1));
+    var hovered() => state.length()==0 ? "" : this.key(state.get(2));
+    var add(name,box,active) => {
+        if (name=="" || box.w<=0.0 || box.h<=0.0 || !math.finite(box.x+box.y+box.w+box.h)) return false;
+        if (state.length()==0) this.clear();
+        for (i in 0..keys.length()) if (keys.get(i)==name) return false;
+        if (state.get(0)<0 && active) state.set(0,keys.length());
+        events.add();
+        keys.push(name);
+        enabled.push(active);
+        for (v in [box.x,box.y,box.x+box.w,box.y+box.h]) bounds.push(v);
+        return true;
+    }
+    var index(name) => {
+        for (i in 0..keys.length()) if (keys.get(i)==name) return i;
+        return -1;
+    }
+    var adjust(delta) => this.count()>0 && delta!=0 && events.trigger(state.get(0),delta);
+    var activate() => this.count()>0 && events.trigger(state.get(0),0);
+
+    var shortcut(name) => {
+        const i=this.index(name);
+        return i>=0 && enabled.get(i) && events.trigger(i,0);
+    }
+    var hit(x,y) => {
+        for (var i=keys.length()-1;i>=0;i--) {
+            const k=i*4;
+            if (enabled.get(i) && bounds.get(k)<=x && bounds.get(k+1)<=y &&
+                x<bounds.get(k+2) && y<bounds.get(k+3)) return i;
+        }
+        return -1;
+    }
+    var move(direction) => {
+        if (keys.length()==0 || direction==0) return;
+        var i=state.get(0);
+        for (n in 0..keys.length()) {
+            i=(i+keys.length()+(direction>0 ? 1 : -1))%keys.length();
+            if (enabled.get(i)) { state.set(0,i); state.set(1,-1); return; }
+        }
+    }
+    var drag_key() => state.length()==0 ? "" : this.key(state.get(3));
+    var pointer_id() => state.length()==0 ? 0 : state.get(4);
+    var origin_x() => point.length()==0 ? 0.0 : point.get(0);
+    var current_x() => point.length()==0 ? 0.0 : point.get(1);
+    var pointer(x,y,down,up) => {
+        if (keys.length()==0) return "";
+        const i=this.hit(x,y);
+        if (i>=0 && (down || state.get(2)!=i)) state.set(0,i);
+        state.set(2,i);
+        if (down) {
+            state.set(1,events.press(i,x) ? i : -1);
+            point.set(0,x);
+        }
+        point.set(1,x);
+        state.set(3,state.get(1));
+        state.set(4,state.get(4)+1);
+        if (events.drag(state.get(1),x,up)) {
+            state.set(0,state.get(1));
+            if (up) state.set(1,-1);
+            return "";
+        }
+        if (!up) return "";
+        const select=i>=0 && state.get(1)==i;
+        state.set(1,-1);
+        if (select) events.click(i,x);
+        return select ? this.key(i) : "";
+    }
+    var poll(width,height,nav,confirm) => {
+        if (keys.length()==0) return "";
+        const input=import("native.platform").button(1,1);
+        const canvas=import("engine.ui.canvas").Canvas(0,width,height);
+        const x=canvas.local_x(import("native.platform").pointer(0));
+        const y=canvas.local_y(import("native.platform").pointer(1));
+        const clicked=this.pointer(x,y,input/2%2==1,input/4%2==1);
+        this.move(nav);
+        if (confirm && clicked=="") this.activate();
+        return confirm ? this.selected() : clicked;
+    }
+}

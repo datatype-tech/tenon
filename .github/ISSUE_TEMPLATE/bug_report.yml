@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to file this. Tenon is a C++17 / Vulkan engine,
+        Thanks for taking the time to file this. Tenon is a Bid / C / C++ engine,
         so the environment block below is usually the difference between a
         reproducible report and a guess.
 
@@ -16,7 +16,7 @@ body:
       label: What happened
       description: One or two sentences, plus the command you ran.
       placeholder: |
-        `./build-release/samples/tenon_sunlit_gallery_sample --spp 8` renders black frames on ...
+        `./build-release/bin/tenon --scene gallery --spp 8` renders black frames on ...
     validations:
       required: true
 
@@ -33,10 +33,10 @@ body:
       label: Steps to reproduce
       description: Include the exact commands, the sample or test name, and any file you added.
       placeholder: |
-        1. python3 tools/setup_dependencies.py --jobs 2
+        1. bid check .
         2. cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
         3. cmake --build build-release --parallel 2
-        4. ctest --test-dir build-release -R tenon_gpu_pbr --output-on-failure
+        4. ctest --test-dir build-release -R device.cpu --output-on-failure
     validations:
       required: true
 
@@ -47,8 +47,9 @@ body:
       multiple: true
       options:
         - Build / CMake / dependencies
-        - Runtime ABI (TRuntime, TNSCoreRuntime, TNSModRuntime, TDeps)
-        - Rendering / Mortis (Vulkan path tracing)
+        - Native ABI / Bid bindings
+        - Rendering / CPU / Vulkan / GL
+        - Web / Windows / Linux exports
         - Scene graph, glTF, world model
         - Input
         - TML
@@ -82,7 +83,7 @@ body:
     id: logs
     attributes:
       label: Logs and output
-      description: Build errors, `tenon_last_error()` text, ctest output, or a link to a captured frame.
+      description: Build errors, terminal output, ctest output, or a link to a captured frame.
       render: shell
     validations:
       required: false

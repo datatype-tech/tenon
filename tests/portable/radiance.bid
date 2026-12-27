@@ -1,0 +1,25 @@
+// The colored panel is outside the orthographic view. Only reflected light
+// can change the visible receiver when we switch the panel from red to blue.
+private const zero=[0.0,0.0,0.0];
+var Game() => {
+    var scene=import("tenon.engine.render.scene").Scene();
+    var begin(cfg) => {
+        scene.camera.eye=[0.0,3.24,2.44];
+        scene.camera.target=zero;
+        scene.camera.ortho_height=2.0;
+        scene.sun([-0.93,-0.6,-0.15],[3.8,3.8,3.8],1.8);
+        const floor=scene.material([0.4,0.4,0.4],0.0,0.92);
+        const red=scene.material([1.0,0.012,0.006],0.0,0.92);
+        const blue=scene.material([0.002,0.01,1.0],0.0,0.92);
+        scene.add("White",0,"box",floor,[0.0,-0.1,0.0],zero,[11.0,0.2,11.0]);
+        scene.add("Outside",0,"box",cfg.game.demo ? blue : red,[-1.94,0.75,0.0],zero,[0.14,1.5,3.4]);
+        return true;
+    }
+    var step(command) => true;
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(frame,capture) => capture.render(frame,scene);
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => {}
+    var end(ok) => { scene.release(); return true; }
+}

@@ -1,0 +1,45 @@
+private var scenes=import("engine.render.scene");
+private var level=import("engine.assets.level");
+private var studio=import("samples.studio");
+private var fs=import("std.fs");
+private var std=import("std");
+
+var Selection() => {
+    var scene=scenes.Scene();
+    var error="";
+
+    var init(name,lod) => {
+        if (name=="rehearsal" || name=="prologue") name=import("engine.assets.library").root()+"/levels/MoonGate.tnm";
+        if (name=="studio") scene=studio.build();
+        else if (name=="ridge") {
+            const ridge=import("samples.ridge.stage").Stage(lod);
+            error=ridge.error;
+            if (error=="") scene=ridge.scene;
+        }
+        else if (name=="burst" || name=="ichor") scene=import("samples.waters.burst").build(name=="ichor");
+        else if (name=="falls" || name=="river") scene=import("samples.waters.valley").build(name=="falls",lod);
+        else if (name=="ocean") scene=import("samples.waters.coast").build();
+        else if (name=="wind") {
+            var court=import("samples.wind.stage").Stage(lod);
+            error=court.error;
+            if (error=="") scene=court.scene;
+        }
+        else if (name.starts_with("builtin:")) {
+            var preview=import("engine.assets.showroom").Preview(name,lod);
+            error=preview.error;
+            if (error=="") scene=preview.scene;
+        }
+        else if (name=="gallery") scene=import("samples.gallery.scene").build();
+        else if (name.ends_with(".tnm")) {
+            const text=std.result(fs.read(name));
+            if (!text.ok) { error="cannot read "+name; return; }
+            var result=level.LevelScene(text.value,name);
+            error=result.error;
+            if (error=="") scene=result.scene;
+        } else if (name.ends_with(".gltf") || name.ends_with(".glb")) {
+            var model=import("engine.assets.gltf").Import(name);
+            error=model.error;
+            if (error=="") scene=model.scene;
+        } else error="unknown scene "+name;
+    }
+}

@@ -1,0 +1,4 @@
+# Bid name          C symbol                            ABI
+begin               tenon_effects_begin                 i32(i64)
+put                 tenon_effects_put                   i32(i64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64)
+bound               tenon_effects_bound                 i32(i64,i32,f64,f64,f64,f64)

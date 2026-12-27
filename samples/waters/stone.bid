@@ -1,0 +1,73 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var s=import("engine.render.cpu.sampling");
+private var json=import("std.json");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+
+var mineral(scene,base,dark,scale) =>
+    scene.surface(base,0.12,0.65,0.0,1.5,zero,4,scale,dark,0.995);
+
+var leaves(scene,base,dark,scale) =>
+    scene.surface(base,0.015,0.78,0.0,1.45,zero,5,scale,dark,0.95);
+
+var part(scene,name,material,parent,position,rotation,scale) => {
+    const index=scene.geometry.finish_part();
+    if (index<0) return -1;
+    const id=scene.add(name,parent,"model",material,position,rotation,scale);
+    if (id<0 || !scene.world.set_property(id,"part",json.from_integer(index))) return -1;
+    return id;
+}
+
+// A seamed strip with smooth normals around the body, flat normals on the rim.
+var frustum(scene,name,parent,mat,xyz,base,top,height) => {
+    const g=scene.geometry;
+    const start=g.vertices();
+    const n=24;
+    for (j in 0..=n) {
+        const a=2.0*math.pi*(j%n)/n;
+        const x=math.cos(a); const z=math.sin(a);
+        const normal=m.unit([x,(base-top)/height,z]);
+        g.vertex([x*base,0.0,z*base],normal);
+        g.vertex([x*top,height,z*top],normal);
+        g.vertex([x*top,height,z*top],[0.0,1.0,0.0]);
+        if (j==0) continue;
+        const i=start+j*3;
+        g.face(i-3,i-2,i);
+        g.face(i,i-2,i+1);
+        if (j>1 && j<n) g.face(start+2,i+2,i-1);
+    }
+    return part(scene,name,mat,parent,xyz,zero,one);
+}
+
+private var point(u,v,seed) => {
+    const root=s.uniform(seed+u)*0.24;
+    const theta=2.0*math.pi*(u+0.14*s.uniform(u+seed+188))/16.0;
+    const a=math.cos(theta); const b=math.sin(theta);
+    const d=s.uniform(seed+v*487+u);
+    const ratio=[1.13,1.01,0.86,0.78,0.71,0.51,0.17,0.0];
+    const y=[-1.0,-0.18,0.06,0.46,0.72,0.91,0.995,1.0];
+    const r=ratio[v]*(0.78+root+0.24*d);
+    const h=y[v]+(v==7 ? 0.0 : (d-0.5)*0.19);
+    return [a*r+0.12*h,h,b*r-0.07*h];
+}
+
+var rock(scene,index,mat,p,scale,rot) => {
+    const seed=index*974;
+    const g=scene.geometry;
+    const start=g.vertices();
+    for (v in 0..8) for (u in 0..16) {
+        const xyz=point(u,v,seed);
+        const edge=m.sub(point((u+1)%16,v,seed),point((u+15)%16,v,seed));
+        const rise=m.sub(point(u,math.min(v+1,7),seed),point(u,math.max(0,v-1),seed));
+        const normal=v==7 ? [0.0,1.0,0.0] : m.unit(m.cross(rise,edge));
+        g.vertex(xyz,normal);
+    }
+    for (v in 0..7) for (u in 0..16) {
+        const a=start+v*16+u; const b=start+v*16+(u+1)%16;
+        g.face(a,a+16,b);
+        if (v<6) g.face(b,a+16,b+16);
+    }
+    const suffix=json.from_integer(index).encode();
+    return part(scene,"Crag"+suffix,mat,0,p,rot,scale);
+}

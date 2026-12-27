@@ -1,0 +1,31 @@
+private var t=import("std.test");
+private var p=import("engine.physics.world");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+
+var main() => {
+    var space=p.Space();
+    for (pass in 0..3) {
+        t.assert(space.open([0.0,-9.81,0.0]),"gravity");
+        const floor=space.box(p.fixed,[0.0,-0.5,0.0],[8.0,1.0,8.0],0.0);
+        const ball=space.sphere(p.dynamic,[0.0,3.0,0.0],0.3,2.0);
+        t.assert(floor>0 && ball>0,"bodies");
+        t.assert(space.cast([0.0,4.0,0.0],[0.0,-7.0,0.0],-1)>0.0 && space.hit()==ball,"closest");
+        t.assert(math.abs(space.floor_at(4.04,4.0,0.0,0.1,7.0))<1e-5,"edge support");
+        t.assert(space.floor_at(4.14,4.0,0.0,0.1,7.0)<-100.0,"no support");
+        var good=true;
+        for (i in 0..120) good=good && space.advance(1.0/60.0,2);
+        t.assert(good && math.abs(space.position(ball)[1]-0.3)<0.02,"settled");
+        t.assert(space.impulse(ball,[2.0,6.0,0.0]) && space.speed(ball)[1]>2.9,"impulse");
+        t.assert(!space.impulse(floor,zero) && !space.advance(-3.0,1),"invalid input");
+        t.assert(space.remove(ball) && !math.finite(space.read(ball,0)),"stale body");
+        const cap=space.capsule(p.kinematic,[0.0,1.0,0.0],0.2,0.87,0.0);
+        t.assert(space.velocity(cap,[1.2,0.0,0.0],zero) && space.advance(1.0/30.0,1) &&
+                 space.position(cap)[0]>0.02,"kinematic");
+        t.assert(space.place(cap,[1.0,2.0,3.0],[0.0,0.0,0.0,1.0]),"place");
+        const copy=space;
+        space.close();
+        t.assert(!copy.advance(0.01,1) && copy.hit()==0,"closed");
+    }
+    return t.report();
+}

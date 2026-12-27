@@ -1,0 +1,63 @@
+private var math=import("std.math");
+private var api=import("native.rays");
+private var s=import("engine.render.cpu.sampling");
+private var m=import("engine.core.math3");
+
+private var read(id,index) => [api.read(id,index,0,0),api.read(id,index,1,0),api.read(id,index,2,0)];
+private var clamp(x,n) => math.max(0,math.min(n-1,x));
+private var pixel(a,x,y,w,h) => s.read(a,(clamp(y,h)*w+clamp(x,w))*3);
+
+private var blur(src,out,w,h,dx,dy) => {
+    const weights=[0.0625,0.25,0.375,0.25,0.0625];
+    out.clear();
+    for (y in 0..h) {
+        for (x in 0..w) {
+            var sum=[0.0,0.0,0.0];
+            for (k in 0..5) {
+                const p=pixel(src,x+(k-2)*dx,y+(k-2)*dy,w,h);
+                sum=m.add(sum,m.mul(p,weights[k]));
+            }
+            for (v in sum) out.push(v);
+        }
+    }
+}
+
+var apply(id,width,height,strength,highlights,scratch) => {
+    const step=math.max(3,height/68);
+    const w=(width+step-1)/step;
+    const h=(height+step-1)/step;
+    highlights.clear();
+    for (y in 0..h) {
+        for (x in 0..w) {
+            var total=[0.0,0.0,0.0];
+            const right=math.min(width,(x+1)*step);
+            const end=math.min(height,(y+1)*step);
+            for (var b=y*step;b<end;b++) {
+                for (var a=x*step;a<right;a++) {
+                    const color=read(id,a+b*width);
+                    const luminance=s.peak(color);
+                    if (luminance>0.7)
+                        total=m.add(total,m.mul(color,math.min(12.0,luminance-0.7)/luminance));
+                }
+            }
+            for (v in total) highlights.push(v*strength/(step*step));
+        }
+    }
+    blur(highlights,scratch,w,h,1,0);
+    blur(scratch,highlights,w,h,0,1);
+    const data=highlights;
+    for (y in 0..height) {
+        const v=(y+0.5)/step-0.5;
+        const iy=num(math.floor(v));
+        for (x in 0..width) {
+            const u=(x+0.5)/step-0.5;
+            const ix=num(math.floor(u));
+            const row=s.mix(pixel(data,ix,iy,w,h),pixel(data,ix+1,iy,w,h),u-ix);
+            const next=s.mix(pixel(data,ix,iy+1,w,h),pixel(data,ix+1,iy+1,w,h),u-ix);
+            const index=x+y*width;
+            const out=m.add(read(id,index),s.mix(row,next,v-iy));
+            if (api.rgb(id,index,0,out[0],out[1],out[2])==0) return false;
+        }
+    }
+    return true;
+}

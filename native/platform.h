@@ -1,0 +1,37 @@
+#ifndef TENON_PLATFORM_API_H
+#define TENON_PLATFORM_API_H
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* SDL3 window and input, main thread only. No implicit startup on capture.
+ * poll: 1 = active, 0 = quit, -1 = not open. button returns a mask of
+ * held (1), pressed (2), released (4) for key (0), mouse (1), pad (2).
+ * axis: mouse position, delta and wheel (x,y each), or SDL gamepad axis. */
+int32_t tenon_platform_open(int32_t width, int32_t height, const char* title);
+void tenon_platform_close(void);
+int32_t tenon_platform_present(int64_t frame, int32_t channel, double exposure, int32_t tone,
+                               int32_t verify);
+int32_t tenon_platform_poll(void);
+int32_t tenon_platform_scancode(const char* name);
+int32_t tenon_platform_button(int32_t device, int32_t code);
+double tenon_platform_axis(int32_t device, int32_t code);
+/* Mouse position in the unscaled source image, negative outside the viewport. */
+double tenon_platform_pointer(int32_t axis);
+int32_t tenon_platform_base_byte(int32_t offset);
+int32_t tenon_platform_resize(int32_t width, int32_t height);
+
+/* Single main-thread text session. Mode 1 opens the IME, 2 repositions
+ * it (normalized image space), and 0 closes it and discards pending events.
+ * edit fetches an action. scalar reads its text until it returns zero. */
+int32_t tenon_platform_writing(int32_t mode, double x, double y, double height);
+int32_t tenon_platform_edit(void);
+int32_t tenon_platform_scalar(void);
+int32_t tenon_platform_mark(void);
+int32_t tenon_platform_clipboard(int32_t copy, const char* selection);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

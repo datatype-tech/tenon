@@ -1,0 +1,67 @@
+private var math=import("std.math");
+private var api=import("native.traversal");
+
+// Stackless preorder BVH. A missed box jumps to the first node beyond its subtree.
+// The input vertex buffer stays in scene order, preserving all material and motion IDs.
+private var split(boxes,order,first,last,axis,pivot) => {
+    var mid=first;
+    for (var j=first;j<last;j++) {
+        const triangle=order.get(j);
+        const a=triangle*6+axis;
+        if (boxes.get(a)+boxes.get(a+3)>=pivot) continue;
+        order.set(j,order.get(mid));
+        order.set(mid,triangle);
+        mid++;
+    }
+    // Bound depth for identical centroids or a single very distant primitive.
+    const margin=math.max(1,(last-first)/8);
+    return mid<first+margin || mid>last-margin ? (first+last)/2 : mid;
+}
+
+private var emit(frame,boxes,order,first,last,index) => {
+    const count=last-first;
+    const skip=index+count*2-1;
+    const base=order.get(first)*6;
+    var lo=[boxes.get(base),boxes.get(base+1),boxes.get(base+2)];
+    var hi=[boxes.get(base+3),boxes.get(base+4),boxes.get(base+5)];
+    for (var j=first+1;j<last;j++) {
+        const a=order.get(j)*6;
+        for (k in 0..3) {
+            lo[k]=math.min(lo[k],boxes.get(a+k));
+            hi[k]=math.max(hi[k],boxes.get(a+k+3));
+        }
+    }
+    const leaf=count==1 ? order.get(first)+1 : 0;
+    if (api.node(frame,index,skip,leaf,lo[0],lo[1],lo[2],hi[0],hi[1],hi[2])!=1) return false;
+    if (count==1) return true;
+    var axis=0;
+    if (hi[1]-lo[1]>hi[0]-lo[0]) axis=1;
+    if (hi[2]-lo[2]>hi[axis]-lo[axis]) axis=2;
+    const mid=split(boxes,order,first,last,axis,hi[axis]+lo[axis]);
+    if (!emit(frame,boxes,order,first,mid,index+1)) return false;
+    return emit(frame,boxes,order,mid,last,index+(mid-first)*2);
+}
+
+var build(frame,boxes,order) => {
+    const n=api.begin(frame);
+    if (n<=0) return n==0;
+    boxes.clear();
+    order.clear();
+    for (i in 0..n) {
+        order.push(i);
+        var high=[0.0,0.0,0.0];
+        for (k in 0..3) {
+            const a=api.position(frame,3*i,k);
+            const b=api.position(frame,3*i+1,k);
+            const d=api.position(frame,3*i+2,k);
+            const lower=math.min(a,math.min(b,d));
+            const upper=math.max(a,math.max(b,d));
+            // Conservative expansion admits rays on coplanar edges and flat boxes.
+            const pad=math.max(1.0,math.max(math.abs(lower),math.abs(upper)))*0.00000075;
+            boxes.push(lower-pad);
+            high[k]=upper+pad;
+        }
+        for (x in high) boxes.push(x);
+    }
+    return emit(frame,boxes,order,0,n,0);
+}

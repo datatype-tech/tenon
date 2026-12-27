@@ -1,0 +1,106 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var lib=import("engine.assets.library");
+private var route=import("samples.game.route");
+private var key(i) => import("std.json").from_integer(i).encode();
+private const zero=[0.0,0.0,0.0];
+private const unit=[1.0,1.0,1.0];
+
+var Set() => {
+    var scene=import("engine.render.scene").Scene();
+    var hero=0;
+    private var fill=0;
+    var lamps=c.numbers();
+    var foes=c.numbers();
+    var seals=c.numbers();
+    var error="";
+    private var instances=import("engine.assets.instances").Instances();
+    private var objects=c.numbers();
+    private var coordinates=c.doubles();
+    private var limit=c.doubles();
+    private var level=2;
+
+    private var prop(model,x,y,z,yaw,size,lod) => {
+        if (error!="") return -1;
+        const name=model+key(objects.length());
+        const id=scene.add(name,0,"group",0,[x,y,z],[0.0,yaw,0.0],size);
+        const src=lib.lookup("builtin:"+model,lod);
+        error=instances.place(scene,id,".",src);
+        objects.push(id);
+        coordinates.push(x);
+        limit.push(12.0+math.abs(z)*0.84+size[0]*1.5);
+        return id;
+    }
+
+    private var stage(i) => {
+        const left=route.left[i];
+        const right=route.right[i];
+        const y=route.heights[i];
+        const n=num(math.ceil((right-left)/4.5));
+        const span=(right-left)/n;
+        for (k in 0..n)
+            this.prop("Bridge",left+(k+0.5)*span,y,0.0,0.0,[span/4.0,1.0,1.0],level);
+        const post=route.post[i];
+        const beacon=route.signal[i];
+        foes.push(this.prop("Sentry",post,y+1.53,0.0,0.0,unit,level));
+        seals.push(this.prop("Beacon",beacon,y+1.0,0.0,0.0,unit,level));
+        const x=right-1.19;
+        lamps.push(this.prop("Lantern",x,y-1.17,1.08,17.0,[0.69,0.69,0.69],2));
+        this.prop("Crate",left+0.53,y,-0.78,18.0,[0.57,0.57,0.57],2);
+        const size=0.94+math.sin(i*1.67)*0.37;
+        this.prop("Watchtower",left-2.08,-5.38,-11.3-i%2*3.2,18.0,[size,size,size],2);
+        this.prop("Watchtower",left+4.48,-6.97,-22.0,-16.0,[1.27,1.32,1.27],2);
+        this.prop("Gate",left+1.58,y,-0.81,2.0,[0.89,0.87,0.62],2);
+    }
+
+    var setup(lod) => {
+        level=math.max(1,lod);
+        scene.zenith=[0.002,0.003,0.01];
+        scene.horizon=[0.002,0.005,0.009];
+        scene.ground=[0.001,0.003,0.005];
+        scene.atmosphere.enabled=true;
+        scene.atmosphere.bloom=0.39;
+        scene.sun([0.34,-0.77,-0.75],[2.9,2.48,1.98],0.0);
+        scene.sun([-0.91,-0.38,0.54],[0.68,2.02,2.49],0.0);
+        if (!import("samples.game.landscape").build(scene)) { error="cannot build landscape"; return; }
+        for (i in 0..route.count) this.stage(i);
+        this.prop("Gate",route.exit,0.12,-0.38,-7.0,[1.18,1.18,1.18],level);
+        if (error!="") return;
+        hero=scene.add("Courier",0,"group",0,zero,zero,unit);
+        var decoder=import("engine.assets.gltf").Decoder();
+        decoder.scene=scene;
+        error=decoder.append(lib.lookup("builtin:Courier",lod),hero);
+        scene.rig=decoder.rig;
+        fill=scene.add("Fill",0,"group",0,zero,zero,unit);
+        scene.bind_light(fill,1,[0.0,-1.0,0.0],[9.6,10.2,12.8],3.85,0.0,0.0,0.0);
+    }
+
+    var layout(game,angle,time) => {
+        const r=game.player;
+        const tree=scene.world;
+        const x=scene.camera.target[0];
+        for (i in 0..objects.length()) {
+            const visible=math.abs(x-coordinates.get(i))<limit.get(i);
+            tree.show(objects.get(i),visible);
+        }
+        for (i in 0..route.count) {
+            const dx=route.post[i]-r.x;
+            const f=game.foes;
+            const size=(i==5 ? 1.31 : 0.82)*(1.0-f.flash.get(i)*0.018);
+            tree.show(foes.get(i),f.hp.get(i)>0 && math.abs(dx)<11.0);
+            const charge=f.ready.get(i)<19 ? 0.18*math.sin(time*39.0) : 0.0;
+            const p=[route.post[i],route.sentry_y(i,game.elapsed)+charge,0.0];
+            tree.set_local(foes.get(i),m.transform(p,[0.0,dx>0.0 ? -19.0 : 19.0,
+                7.0*math.sin(time*3.5+i)+f.flash.get(i)*5.0],[size,size,size]));
+            tree.show(seals.get(i),!game.lit.get(i) && math.abs(route.signal[i]-x)<11.0);
+            const a=[route.signal[i],route.beacon_y(i,game.elapsed),0.12];
+            tree.set_local(seals.get(i),m.transform(a,[0.0,33.0*math.sin(time*2.0+i),time*56.0],
+                                                   [0.716,0.716,0.716]));
+        }
+        tree.set_local(fill,m.transform([r.x+0.53*r.face,r.y+1.72,2.84],zero,unit));
+        const p=[r.x,r.y+0.012,0.16];
+        tree.set_local(hero,m.transform(p,[0.0,angle,0.0],[0.724,0.724,0.724]));
+        return scene.rig.commit(scene);
+    }
+}

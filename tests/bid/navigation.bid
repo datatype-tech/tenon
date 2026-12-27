@@ -1,0 +1,88 @@
+private var test=import("std.test");
+private var nav=import("engine.navigation.grid");
+private var finder=import("engine.navigation.path");
+private var c=import("std.collections");
+private var math=import("std.math");
+
+// Deliberately simple Dijkstra oracle. No heap or heuristic.
+private var reference(grid,start,goal) => {
+    var dist=c.numbers();
+    var done=c.bools();
+    for (i in 0..grid.size()) {
+        dist.push(i==start ? 0 : 9999999);
+        done.push(false);
+    }
+    for (step in 0..grid.size()) {
+        var id= -1;
+        var best=9999999;
+        for (i in 0..grid.size()) if (!done.get(i) && dist.get(i)<best) {
+            id=i; best=dist.get(i);
+        }
+        if (id<0) break;
+        if (id==goal) return best;
+        done.set(id,true);
+        for (var dy= -1;dy<=1;dy++) for (var dx= -1;dx<=1;dx++) {
+            const to=grid.index(grid.x(id)+dx,grid.y(id)+dy);
+            if (!grid.visible(id,to) || done.get(to)) continue;
+            const cost=(dx==0 || dy==0 ? 10 : 14)*grid.cost(to);
+            dist.set(to,math.min(dist.get(to),best+cost));
+        }
+    }
+    return -1;
+}
+
+private var trials(g,s) => {
+    var seed=965;
+    for (round in 0..36) {
+        g.build(11,9);
+        for (i in 1..98) {
+            seed=(seed*48271)%2147483647;
+            g.set(g.x(i),g.y(i),seed%5==0 ? 0 : 1+seed%6);
+        }
+        const correct=reference(g,0,98);
+        if (!s.begin(g,0,98)) return false;
+        while (s.status()=="running") {
+            const old=s.expanded;
+            s.advance(4);
+            if (s.expanded>old+4 || s.expanded>g.size()) return false;
+        }
+        if (s.cost()!=correct) return false;
+        if (correct<0 && s.status()!="blocked") return false;
+        var total=0;
+        for (var j=1;j<s.length();j++) {
+            const a=s.node(j-1); const b=s.node(j);
+            const x=g.x(a)-g.x(b); const y=g.y(a)-g.y(b);
+            if (!g.visible(a,b) || x*x+y*y>2) return false;
+            total+=g.cost(b)*(x*y==0 ? 10 : 14);
+        }
+        if (correct>=0 && total!=correct) return false;
+    }
+    return true;
+}
+
+var main() => {
+    var g=nav.Grid();
+    var s=finder.Search();
+    test.assert(!g.build(-1,1) && !g.build(1048576,2),"limit");
+    test.assert(g.build(7,5) && g.size()==35 && !g.set(7,4,3),"bounds");
+    test.assert(s.status()=="idle" && !s.begin(g,-1,0) && s.status()=="invalid","invalid");
+    test.assert(s.begin(g,0,34) && s.advance(0)=="running" && s.expanded==0,"deferred");
+    test.assert(s.advance(2)=="running" && g.set(1,1,0) && s.advance(4)=="stale","cancel on edit");
+    test.assert(!s.begin(g,0,8) && s.status()=="blocked","blocked destination");
+    test.assert(!g.visible(0,9) && !g.visible(9,0) && g.visible(0,6) && g.visible(0,28),"supercover");
+    g.build(3,3);
+    g.set(1,0,0); g.set(0,1,0);
+    test.assert(!g.visible(0,4) && s.begin(g,0,4) && s.advance(50)=="blocked","closed corner");
+    test.assert(s.begin(g,0,0) && s.advance(1)=="found" && s.length()==1 && s.cost()==0,"already there");
+    g.build(7,5);
+    g.set(3,2,17);
+    test.assert(s.begin(g,14,20) && s.advance(50)=="found" && s.cost()==68,"detour");
+    test.assert(s.node(0)==14 && s.node(6)==20 && s.node(7)== -1 && s.waypoint(0,80)<6,"weighted shortcut");
+    g.set(3,2,1);
+    test.assert(s.length()==0 && s.cost()== -1 && s.node(0)== -1,"route stale after edit");
+    test.assert(s.begin(g,14,20) && s.advance(50)=="found" && s.waypoint(0,8)==6,"open shortcut");
+    test.assert(!g.disk(0.0,0.0,-1.0,0) && g.disk(2.5,2.5,0.66,0) && g.cost(16)==0 &&
+        g.cost(17)==0 && g.cost(24)==1,"circle clearance");
+    test.assert(trials(g,s),"weighted optimality vs Dijkstra with interleaved obstacles");
+    return test.report();
+}

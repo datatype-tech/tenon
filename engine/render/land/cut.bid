@@ -1,0 +1,84 @@
+private var c=import("std.collections");
+
+// A node is [x,z,size,first_child,page]. The four children are consecutive.
+// Looking up a neighbor costs at most log2(resolution / 8) steps.
+var Cut() => {
+    var x=c.numbers();
+    var z=c.numbers();
+    var sizes=c.numbers();
+    var child=c.numbers();
+    var page=c.numbers();
+    var leaves=c.numbers();
+    private var queue=import("engine.render.clusters.queue").Queue();
+    private var marked=c.bools();
+    private var split=c.numbers();
+
+    var find(u,v) => {
+        const n=sizes.get(0);
+        if (u<0 || u>=n || v<0 || v>=n) return -1;
+        var k=0;
+        while (child.get(k)>=0) {
+            const r=sizes.get(k)/2;
+            k=child.get(k)+(u>=x.get(k)+r ? 1 : 0)+(v>=z.get(k)+r ? 2 : 0);
+        }
+        return k;
+    }
+
+    private var add(view,u,v,n) => {
+        const index=x.length();
+        x.push(u); z.push(v); sizes.push(n);
+        child.push(-1); page.push(-1); marked.push(false);
+        if (n<=8) return;
+        const score=view.score(u,v,n);
+        // Deterministic tie break by tile size, row and column.
+        if (score>1.0) queue.push(-(n*1099511627776+v*1048576+u),index,-score);
+    }
+
+    // A refinement consumes three more pages for each tile it splits.
+    // Include its coarser neighbors in the same budget decision.
+    private var balance(node) => {
+        split.clear();
+        split.push(node);
+        marked.set(node,true);
+        for (var i=0;i<split.length();i++) {
+            const k=split.get(i);
+            const r=sizes.get(k);
+            const u=x.get(k);
+            const v=z.get(k);
+            for (j in [this.find(u-1,v),this.find(u+r,v),this.find(u,v-1),this.find(u,v+r)]) {
+                if (j>=0 && sizes.get(j)>r && !marked.get(j)) {
+                    split.push(j);
+                    marked.set(j,true);
+                }
+            }
+        }
+        for (k in split) marked.set(k,false);
+    }
+
+    var build(view,resolution,budget) => {
+        x.clear(); z.clear(); sizes.clear(); child.clear();
+        page.clear(); marked.clear(); leaves.clear(); queue.clear();
+        this.add(view,0,0,resolution);
+        var count=1;
+        while (queue.count>0 && count+3<=budget) {
+            const k=queue.last();
+            queue.pop();
+            if (child.get(k)>=0) continue;
+            this.balance(k);
+            if (count+3*split.length()>budget) continue;
+            count+=3*split.length();
+            for (parent in split) {
+                const half=sizes.get(parent)/2;
+                const u=x.get(parent);
+                const v=z.get(parent);
+                child.set(parent,x.length());
+                for (j in [0,half]) for (i in [0,half]) this.add(view,u+i,v+j,half);
+            }
+        }
+        for (i in 0..x.length()) if (child.get(i)<0) {
+            page.set(i,leaves.length());
+            leaves.push(i);
+        }
+        return leaves.length()==count && count<=budget;
+    }
+}

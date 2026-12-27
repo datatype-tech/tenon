@@ -1,0 +1,73 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var ik=import("engine.animation.ik");
+private var lib=import("engine.assets.library");
+
+private var weight(rig,name) => {
+    const s=rig.skeleton;
+    for (i in 0..s.targets.length()) {
+        if (s.targets.get(i)==name) return rig.pose.get(s.count()*10+i);
+    }
+    return -1.0;
+}
+
+var main() => {
+    test.assert(lib.detail(100.0,-1)==1 && lib.detail(100.0,2)==2,"LOD hysteresis");
+    test.assert(lib.detail(lib.projected(2.0,1.0,90.0,720),-1)==0,"projected size");
+    var doc=import("engine.assets.gltf").Import(import("std.process").arg(1));
+    test.assert(doc.error=="","character import");
+    var rig=doc.scene.rig;
+    var c=import("engine.animation.locomotion").Controller();
+    test.assert(rig.clips.count()==13 && rig.skeleton.targets.length()==16,"clips and facial rig");
+    test.assert(c.face.speak("O",0.8,0.25) && !c.face.speak("Z",1.0,0.1),"vowels");
+    var steps=0;
+    var shots=0;
+    const dt=1.0/60.0;
+    for (k in 0..60) {
+        test.assert(c.tick(rig,dt,3.6,0.0,true,"",k==15,0.1),"walk run layer");
+        if (c.footstep!=0) steps++;
+        if (c.fired) shots++;
+        if (k==9) test.assert(weight(rig,"O")>0.74,"mouth attack");
+    }
+    test.assert(steps==3 && shots==1,"phase crossings");
+    test.assert(weight(rig,"O")<0.01,"mouth release");
+    c.face.close_eye();
+    for (k in 0..9) test.assert(c.tick(rig,dt,2.0,3.0,false,"",false,0.0),"jump");
+    test.assert(c.state=="Jump" && weight(rig,"BlinkL")>0.9 && weight(rig,"BlinkR")<0.1,"wink");
+    test.assert(c.tick(rig,dt,0.0,-3.0,false,"",false,0.0) && c.state=="Glide","fall");
+    test.assert(c.tick(rig,dt,0.0,0.0,true,"",false,0.0) && c.landed && c.state=="Land","touch down");
+    for (name in ["Hit","Dash","Guard","Victory","Defeat"]) {
+        test.assert(c.tick(rig,dt,0.0,0.0,true,name,false,0.0) && rig.commit(doc.scene),name);
+    }
+    rig.reset();
+    const s=rig.skeleton;
+    const upper=s.bone("ArmR");
+    const lower=s.bone("ElbowR");
+    const end=s.bone("HandR");
+    const target=[-0.12,-0.16,0.33];
+    test.assert(ik.solve(rig,upper,lower,end,target,[-1.0,-1.0,0.0],1.0),"reach");
+    test.assert(rig.commit(doc.scene),"skin");
+    const tree=doc.scene.world;
+    const a=tree.transform(s.entities.get(upper));
+    const b=tree.transform(s.entities.get(end));
+    const delta=m.sub([b[3]-a[3],b[7]-a[7],b[11]-a[11]],target);
+    test.assert(m.dot(delta,delta)<1e-10,"end effector position");
+    var montage=import("engine.animation.montage").Montage();
+    test.assert(!montage.add(rig,"bad",1.0,1.0,0.0,true) &&
+                !montage.add(rig,"Idle",1.0,1.0,2.0,true),"validate clip and blend span");
+    test.assert(montage.add(rig,"Idle",0.9,1.0,0.0,true) &&
+                montage.add(rig,"Salute",1.1,1.0,0.2,false),"montage setup");
+    rig.sample(rig.clips.find("Idle"),0.9,true);
+    const relaxed=weight(rig,"Smile");
+    rig.sample(rig.clips.find("Salute"),0.1,false);
+    const smiling=weight(rig,"Smile");
+    test.assert(montage.sample(rig,0.9,true) && math.abs(weight(rig,"Smile")-relaxed)<1e-6,"blend source");
+    test.assert(montage.sample(rig,1.0,true) && math.abs(weight(rig,"Smile")-
+                (relaxed+smiling)*0.5)<1e-6,"midpoint blend");
+    test.assert(montage.sample(rig,1.2,true) && weight(rig,"Smile")>0.9,"blend target");
+    test.assert(montage.sample(rig,2.01,true) && math.abs(weight(rig,"Smile")-relaxed)<1e-6,"loop");
+    test.assert(montage.sample(rig,2.01,false) && weight(rig,"Smile")>0.9,"hold last frame");
+    doc.scene.release();
+    return test.report();
+}

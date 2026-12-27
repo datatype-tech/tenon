@@ -1,0 +1,84 @@
+#include "draw.h"
+#include "portable.h"
+#include "workers.h"
+
+int32_t tenon_port_grade(double ev, double contrast, double saturation, double temperature,
+                         double vignette, double bloom) {
+    if (!tenon_grade_init(&view.grade, ev, contrast, saturation, temperature, vignette, bloom))
+        return 0;
+    view.graded = true;
+    return 1;
+}
+
+// Unmap the bounded preview image to a light-like signal. 1.1 keeps a
+// clipped white finite, and the inverse leaves neutral pixels unchanged.
+static double decode(double c) {
+    double x = c * c / (255.0 * 255.0);
+    return x / (1.1 - x);
+}
+static float encode(double x) {
+    return (float)(255 * sqrt(1.1 * x / (1 + x)) + 0.5);
+}
+
+typedef struct {
+    int w, h, step;
+    V3* pixels;
+} Halo;
+
+static void downsample(void* data, int y) {
+    Halo* p = data;
+    for (int x = 0; x < p->w; ++x) {
+        V3 sum = {0};
+        int count = 0;
+        for (int j = y * p->step; j < (y + 1) * p->step && j < screen.height; ++j)
+            for (int i = x * p->step; i < (x + 1) * p->step && i < screen.width; ++i) {
+                V3 c = rgb(screen.pixels[j * screen.width + i]);
+                float k = sat((fmaxf(c.x, fmaxf(c.y, c.z)) / 255 - 0.78f) / 0.22f);
+                sum = add(sum, scale(multiply(c, c), k * k * (3 - 2 * k)));
+                ++count;
+            }
+        p->pixels[y * p->w + x] = scale(sum, view.grade.bloom / (count * 65025));
+    }
+}
+
+static V3 glow(const Halo* p, int x, int y) {
+    int u = (int)clampf(x, 0, p->w - 1), v = (int)clampf(y, 0, p->h - 1);
+    return p->pixels[v * p->w + u];
+}
+static void tone(void* data, int y) {
+    const Halo* p = data;
+    double v = (2.0 * y + 1) / screen.height - 1;
+    for (int x = 0; x < screen.width; ++x) {
+        int index = y * screen.width + x;
+        V3 c = rgb(screen.pixels[index]);
+        if (p->pixels) {
+            float i = (x + 0.5f) / p->step - 0.5f, j = (y + 0.5f) / p->step - 0.5f;
+            int a = (int)floorf(i), b = (int)floorf(j);
+            V3 l = mix(glow(p, a, b), glow(p, a + 1, b), i - a);
+            V3 r = mix(glow(p, a, b + 1), glow(p, a + 1, b + 1), i - a);
+            V3 amount = mix(l, r, j - b);
+            c = add(c, multiply(sub(vec(255, 255, 255), c), scale(amount, 0.43f)));
+        }
+        double r = decode(c.x), g = decode(c.y), b = decode(c.z);
+        tenon_grade(&view.grade, (2.0 * x + 1) / screen.width - 1, v, &r, &g, &b);
+        screen.pixels[index] = color(vec(encode(r), encode(g), encode(b)));
+    }
+}
+
+bool port_grade(void) {
+    if (!view.graded || tenon_port_option(EFFECTS) != 2)
+        return true;
+    Halo grid = {0};
+    if (view.grade.bloom > 0) {
+        grid.step = 3 + screen.height / 64;
+        grid.w = (screen.width + grid.step - 1) / grid.step;
+        grid.h = (screen.height + grid.step - 1) / grid.step;
+        grid.pixels = malloc(sizeof(V3) * grid.w * grid.h);
+        if (!grid.pixels)
+            return false;
+        port_parallel(grid.h, downsample, &grid);
+    }
+    port_parallel(screen.height, tone, &grid);
+    free(grid.pixels);
+    return true;
+}

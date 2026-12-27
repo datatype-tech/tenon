@@ -1,0 +1,49 @@
+private var fs=import("std.fs");
+private var path=import("std.path");
+private var proc=import("std.process");
+
+var error(reason) => {
+    import("std.io").write_error("Tenon: "+reason+"\n");
+    return 2;
+}
+
+var call(tool,args) => {
+    const result=import("std").result(proc.run(tool,args));
+    if (result.ok) return result.value;
+    return error("cannot run "+tool+" (check PATH)");
+}
+
+var SDK() => {
+    var root="";
+    var library="";
+    var compiler="bid";
+
+    var locate() => {
+        const binary=import("engine.assets.library").base();
+        if (binary=="") return false;
+        const env=import("std").result(proc.env("BID"));
+        if (env.ok && env.value!="") compiler=env.value;
+        library=path.join(binary,"../lib/libtenon_native.so");
+        if (!fs.exists(library)) return false;
+        for (dir in [path.join(binary,"../share/tenon"),import("engine.assets.library").checkout(binary)]) {
+            root=dir;
+            if (fs.exists(root+"/bid.mod") && fs.exists(root+"/engine/app/player.bid")) return true;
+        }
+        return false;
+    }
+
+    // One generated link keeps bid.mod portable and makes 'bid check .' work directly.
+    var bind(project) => {
+        const dir=project+"/.tenon";
+        if (!fs.is_dir(dir) && !fs.mkdir(dir)) return false;
+        const link=dir+"/sdk";
+        var check=import("std.collections").strings();
+        check.push("-L"); check.push(link);
+        const symbolic=proc.run("test",check)==0;
+        if (!symbolic && fs.exists(link)) return false;
+        var args=import("std.collections").strings();
+        args.push(symbolic ? "-sfnT" : "-sT");
+        args.push("--"); args.push(root); args.push(link);
+        return call("ln",args)==0;
+    }
+}

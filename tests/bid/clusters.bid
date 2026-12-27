@@ -1,0 +1,75 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var rt=import("native.render");
+private var api=import("native.mesh");
+private var json=import("std.json");
+private var detail=import("engine.render.detail");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+
+private var relief(s,n) => {
+    const m=s.material(one,0.0,0.4);
+    const g=s.geometry;
+    for (y in 0..=n) {
+        for (x in 0..=n) {
+            const u=double(x)/n;
+            const v=double(y)/n;
+            const h=0.05*math.cos(7.0*u)*math.sin(5.0*v);
+            g.vertex_uv([u-0.5,v-0.5,h],[0.0,0.0,1.0],u,v);
+            if (x>0 && y>0) {
+                const k=y*(n+1)+x;
+                if (!g.face(k-n-2,k-n-1,k) || !g.face(k,k-1,k-n-2)) return -1;
+            }
+        }
+    }
+    const id=s.add("Relief",0,"model",m,zero,zero,one);
+    if (!s.world.set_property(id,"part",json.from_integer(g.finish_part()))) return -1;
+    return id;
+}
+
+var main() => {
+    const id=rt.create(0,-1);
+    var s=import("engine.render.scene").Scene();
+    const n=32;
+    const item=relief(s,n);
+    const full=n*n*2;
+    test.assert(item>0 && id>0 && api.view(id,100,100,0.0)==0,"camera required");
+    var c=import("engine.render.capture").Capture();
+    c.spp=1; c.bounces=0; c.denoise=false; c.width=128; c.height=96;
+    s.camera.eye=[0.0,0.0,1.0];
+    s.camera.target=zero;
+    test.assert(c.render(id,s) && api.metric(id,8)==full && api.metric(id,1)==0,"zero pixel threshold");
+    c.detail=0.15;
+    test.assert(c.render(id,s) && api.metric(id,5)==1 && api.metric(id,1)>1,"build cluster hierarchy");
+    const near=api.metric(id,8);
+    const version=rt.revision(id);
+    test.assert(c.render(id,s) && rt.revision(id)==version,"still camera reuses the submission");
+    s.camera.eye=[0.0,0.0,45.0];
+    c.detail=1.0;
+    test.assert(c.render(id,s) && api.metric(id,5)==0,"reuse hierarchy after moving");
+    const far=api.metric(id,8);
+    print("Model triangles {num} near, {num} far, {num} original\n",near,far,full);
+    test.assert(near*10>full*9 && far<near/2 && far>0 && api.metric(id,3)>0,"perspective refinement");
+    test.assert(api.metric(id,6)==full-far && api.metric(id,0)==full,"counters");
+    s.camera.ortho_height=0.85;
+    c.detail=0.1;
+    test.assert(c.render(id,s) && api.metric(id,8)>far,"orthographic screen size");
+    for (y in 2..94) for (x in 10..118)
+        if (rt.sample(id,x,y,7,0)<=0.0) { test.assert(false,"hole in the grid"); return 1; }
+    s.camera.eye=[50.0,0.0,45.0]; s.camera.target=[50.0,0.0,0.0];
+    test.assert(c.render(id,s) && api.metric(id,7)>0 && api.metric(id,8)>0 &&
+        api.metric(id,8)<full/2,"offscreen proxy for reflection and shadow rays");
+    s.geometry.deform(0,[-0.5,-0.5,0.1],[0.0,0.0,1.0]);
+    test.assert(c.render(id,s) && api.metric(id,8)==full && api.metric(id,4)==full,"deformation invalidates LOD");
+    var other=import("engine.render.scene").Scene();
+    test.assert(relief(other,n)>0 && c.render(id,other) && api.metric(id,5)==1,"other scene and same topology");
+    test.assert(c.render(id,s) && api.metric(id,4)==full,"restore animated source");
+    test.assert(!detail.submit(id,s,s.camera,512,512,-1.0) && api.view(id,64,64,65.0)==0 &&
+        api.metric(id,-1)<0,"invalid dimensions, threshold and slot");
+    c.detail=0.0;
+    test.assert(c.render(id,other) && api.metric(id,8)==full,"restore original");
+    rt.destroy(id);
+    s.release();
+    other.release();
+    return test.report();
+}

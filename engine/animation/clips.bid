@@ -1,0 +1,135 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var api=import("native.motion");
+private var q=import("engine.animation.quaternion");
+
+var hermite(a,b,ta,tb,t,dt) => {
+    const h=t*t*(3.0-2.0*t);
+    return a+(b-a)*h+dt*t*(t-1.0)*((t-1.0)*ta+t*tb);
+}
+
+var Clips() => {
+    var names=c.strings();
+    var duration=c.doubles();
+    private var ranges=c.numbers();
+    // Track: node, pose offset, path, interpolation, dimensions, key count, time and data offsets.
+    private var tracks=c.numbers();
+    private var times=c.doubles();
+    private var data=c.doubles();
+
+    var count() => names.length();
+    var find(label) => {
+        for (i in 0..names.length()) if (names.get(i)==label) return i;
+        return -1;
+    }
+    private var decode(id,sk,clip,index) => {
+        const node=api.track(id,clip,index,0);
+        if (node<0) return true;
+        const path=api.track(id,clip,index,1);
+        const mode=api.track(id,clip,index,2);
+        const x=api.track(id,clip,index,3);
+        const y=api.track(id,clip,index,4);
+        const n=api.count(id,x);
+        const w=path==4 ? sk.offsets.get(node+1)-sk.offsets.get(node) : (path==2 ? 4 : 3);
+        const size=mode==2 ? 3 : 1;
+        if (mode<0 || mode>2 || path<1 || path>4 || w<=0 || n<=0 || n>1000000 ||
+            api.width(id,x)!=1 || api.width(id,y)!=(path==4 ? 1 : w) ||
+            api.count(id,y)*api.width(id,y)!=n*size*w || data.length()+n*size*w>16000000 ||
+            (path!=4 && sk.fixed.get(node))) return false;
+        var offset=node*10;
+        if (path==2) offset+=3;
+        if (path==3) offset+=7;
+        if (path==4) offset=sk.count()*10+sk.offsets.get(node);
+        for (a in [node,offset,path,mode,w,n,times.length(),data.length()]) tracks.push(a);
+        var prev=-1.0;
+        for (j in 0..n) {
+            const t=api.value(id,x,j,0);
+            if (!math.finite(t) || t<=prev || t<0.0) return false;
+            times.push(t);
+            prev=t;
+            for (k in 0..(size*w)) {
+                const value=path==4 ? api.value(id,y,j*size*w+k,0) : api.value(id,y,j*size+k/w,k%w);
+                if (!math.finite(value)) return false;
+                data.push(value);
+            }
+        }
+        duration.set(clip,math.max(prev,duration.get(clip)));
+        return true;
+    }
+
+    var read(id,sk) => {
+        ranges.push(0);
+        for (i in 0..api.clips(id)) {
+            const label=import("engine.animation.skeleton").name(id,i,-1,-1);
+            names.push(label!="" ? label : "Clip"+import("std.json").from_integer(i).encode());
+            duration.push(0.0);
+            for (k in 0..api.tracks(id,i)) if (!this.decode(id,sk,i,k)) return false;
+            ranges.push(tracks.length());
+        }
+        return true;
+    }
+
+    // Pack clips from another document. Pose offsets include that actor's morph weights.
+    var copy_to(destination,node,offset) => destination.append(node,offset,names,duration,
+        ranges,tracks,times,data);
+    var append(node,offset,labels,lengths,limits,channels,keys,values) => {
+        if (data.length()+values.length()>16000000) return false;
+        if (ranges.length()==0) ranges.push(0);
+        for (i in 0..labels.length()) {
+            names.push(labels.get(i));
+            duration.push(lengths.get(i));
+            for (var j=limits.get(i);j<limits.get(i+1);j+=8) {
+                tracks.push(channels.get(j)+node);
+                tracks.push(channels.get(j+1)+offset);
+                for (k in 2..6) tracks.push(channels.get(j+k));
+                tracks.push(channels.get(j+6)+times.length());
+                tracks.push(channels.get(j+7)+data.length());
+            }
+            ranges.push(tracks.length());
+        }
+        for (x in keys) times.push(x);
+        for (x in values) data.push(x);
+        return true;
+    }
+
+    private var evaluate(pose,j,time) => {
+        const out=tracks.get(j+1);
+        const path=tracks.get(j+2);
+        const mode=tracks.get(j+3);
+        const w=tracks.get(j+4);
+        const n=tracks.get(j+5);
+        const start=tracks.get(j+6);
+        var lo=0;
+        var hi=n;
+        while (lo+1<hi) {
+            const mid=(lo+hi)/2;
+            if (times.get(start+mid)<=time) lo=mid;
+            else hi=mid;
+        }
+        const a=times.get(start+lo);
+        const dt=hi==n ? 0.0 : times.get(start+hi)-a;
+        const t=dt>0.0 && mode!=1 ? math.max(0.0,(time-a)/dt) : 0.0;
+        const jump=mode==2 ? 3*w : w;
+        const x=tracks.get(j+7)+lo*jump+(mode==2 ? w : 0);
+        const y=hi==n ? x : x+jump;
+        if (path==2 && mode==0) {
+            q.write(pose,out,q.slerp(q.unit(q.read(data,x)),q.unit(q.read(data,y)),t));
+            return;
+        }
+        for (k in 0..w) {
+            const from=data.get(x+k);
+            const to=data.get(y+k);
+            var v=from+(to-from)*t;
+            if (mode==2) v=hermite(from,to,data.get(x+w+k),data.get(y-w+k),t,dt);
+            pose.set(out+k,v);
+        }
+        if (path==2) q.write(pose,out,q.unit(q.read(pose,out)));
+    }
+    var sample(pose,clip,seconds,loop) => {
+        if (clip<0 || clip>=this.count() || !math.finite(seconds)) return false;
+        const length=duration.get(clip);
+        const t=loop && length>0.0 ? seconds-math.floor(seconds/length)*length : seconds;
+        for (var j=ranges.get(clip);j<ranges.get(clip+1);j+=8) this.evaluate(pose,j,t);
+        return true;
+    }
+}

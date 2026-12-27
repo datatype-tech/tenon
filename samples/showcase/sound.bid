@@ -1,0 +1,44 @@
+private var audio=import("engine.audio.mixer");
+
+// The bundled cues are ordinary short sound effects. No audio device is
+// required for a capture unless the game is recording an audio track.
+var Sound() => {
+    var mix=audio.Mixer();
+    var ready=false;
+    var muted=false;
+    private var recording=false;
+    private var bell= -1;
+    private var loop= -1;
+    var open(cfg) => {
+        const device=cfg.window && cfg.game.live_audio;
+        muted=cfg.game.muted;
+        recording=cfg.game.audio!="";
+        if (!recording && !device) return true;
+        ready=mix.open(cfg.game.layout,device);
+        if (!ready) return device;
+        const dir=import("engine.assets.library").root()+"/game/audio/";
+        bell=mix.load(dir+"bell.wav");
+        const air=mix.load(dir+"steam.wav");
+        loop=mix.play(air,audio.ambience,true,0.0,0.55);
+        return bell>0 && loop>0 && (!recording || mix.record(cfg.game.audio));
+    }
+    var select(i,first) => {
+        if (!ready) return;
+        if (!first) mix.play(bell,audio.effects,false,0.2,0.76+0.039*i);
+        mix.pitch(loop,i==2 ? 0.86 : 0.54);
+        mix.fade(loop,i<=2 ? 0.2 : (i==5 || i==6 ? 0.11 : 0.0),0.18);
+    }
+    var update(paused) => {
+        if (!ready) return;
+        mix.paused=paused;
+        mix.bus(audio.master,muted ? 0.0 : 0.87);
+    }
+    var advance(n) => !ready || mix.advance(n);
+    var pump(seconds) => !ready || mix.pump(seconds);
+    var close(ok) => {
+        if (!ready) return true;
+        const done=!recording || !ok || mix.finish();
+        mix.close(); ready=false;
+        return done;
+    }
+}

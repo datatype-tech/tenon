@@ -1,0 +1,105 @@
+private var q=import("engine.animation.quaternion");
+private var math=import("std.math");
+private var clamp(x) => math.min(1.0,math.max(0.0,x));
+private var ease(x) => x*x*(3.0-2.0*x);
+
+// A character graph. Sample poses at the simulation rate and skin once per visible frame.
+var Controller() => {
+    var face=import("engine.animation.expressions").Expressions();
+    var state="";
+    var footstep=0;
+    var landed=false;
+    var fired=false;
+    var age=0.0;
+    private var phase=0.0;
+    private var fade=0.0;
+    private var gait=import("engine.animation.blend_space").BlendSpace();
+    private var upper=import("engine.animation.mask").Mask();
+    private var recoil=1.0;
+    private var was_grounded=true;
+    private var landing=0.0;
+
+    private var choose(speed,vy,grounded,override) => {
+        if (override!="") return override;
+        if (!grounded) return vy>0.0 ? "Jump" : "Glide";
+        if (landing>0.0) return "Land";
+        if (speed>0.16) return "Walk";
+        return "Idle";
+    }
+
+    private var move(rig,clip,speed,dt) => {
+        const run=rig.clips.find("Run");
+        const w=ease(clamp((speed-1.0)/2.3));
+        const stride=0.89+w*1.12;
+        const old=num(phase*2.0);
+        phase+=dt*speed/stride;
+        if (num(phase*2.0)!=old) footstep=old%2==0 ? 1 : -1;
+        phase-=math.floor(phase);
+        if (run<0 || rig.clips.find("Idle")<0)
+            return rig.sample(clip,phase*rig.clips.duration.get(clip),true);
+        if (gait.count()==0) {
+            const walk=gait.add(rig,"Walk",0.0,0.0,0.0);
+            const fast=gait.add(rig,"Run",1.0,0.0,0.0);
+            const idle=gait.add(rig,"Idle",0.0,1.0,0.0);
+            if (!gait.triangle(walk,fast,idle)) return false;
+        }
+        return gait.sample(rig,w,1.0-ease(clamp((speed-0.16)/0.84)),phase);
+    }
+
+    private var shoot(rig,dt,trigger,aim) => {
+        if (trigger) recoil=0.0;
+        fired=recoil<0.075 && recoil+dt>=0.075;
+        recoil+=dt;
+        if (recoil>=0.38) return true;
+        if (upper.count()!=rig.skeleton.count()) {
+            const s=rig.skeleton;
+            if (!upper.reset(s,0.0) || !upper.branch(s,"Spine",1.0,2)) return false;
+            upper.branch(s,"Neck",0.42,0);
+            upper.branch(s,"TailL0",0.0,0);
+            upper.branch(s,"TailR0",0.0,0);
+        }
+        const arm=rig.skeleton.bone("ArmR");
+        const w=ease(clamp(math.min(recoil/0.055,(0.38-recoil)/0.145)));
+        if (!rig.masked(rig.clips.find("Fire"),recoil,false,upper,w,false)) return false;
+        const rot=q.axis_angle([1.0,0.0,0.0],-aim);
+        return arm<0 || rig.turn(arm,rot,w);
+    }
+
+    var tick(rig,dt,vx,vy,grounded,override,trigger,aim) => {
+        if (!(dt>0.0 && dt<=0.25) || !math.finite(vx+vy+aim)) return false;
+        const speed=math.abs(vx);
+        footstep=0;
+        landed=!was_grounded && grounded;
+        was_grounded=grounded;
+        if (landed) landing=speed>0.15 ? 0.134 : 0.273;
+        if (!grounded) landing=0.0;
+        const desired=this.choose(speed,vy,grounded,override);
+        const clip=rig.clips.find(desired);
+        if (clip<0) return false;
+        if (desired!=state) {
+            rig.snapshot();
+            fade=state=="" ? 0.0 : (desired=="Hit" || desired=="Land" || desired=="Dash" ? 0.06 : 0.12);
+            state=desired;
+            age=0.0;
+        }
+        age+=dt;
+        landing-=dt;
+        if (state=="Walk") {
+            if (!this.move(rig,clip,speed,dt)) return false;
+        } else {
+            const loop=state=="Idle" || state=="Glide" || state=="Guard" || state=="Victory";
+            const rate=state=="Dash" ? 2.0 : (state=="Land" && speed>0.15 ? 1.65 : 1.0);
+            if (!rig.sample(clip,age*rate,loop)) return false;
+        }
+        if (age<fade && !rig.crossfade(ease(age/fade))) return false;
+        if (override=="Hit" || override=="Defeat" || override=="Victory" || override=="Guard") recoil=1.0;
+        if (!this.shoot(rig,dt,trigger && override=="",aim)) return false;
+        const head=rig.skeleton.bone("Head");
+        if (head>=0) rig.turn(head,q.axis_angle([1.0,0.0,0.0],-aim),0.62);
+        face.focus=clamp(speed*0.14+(recoil<0.34 ? 0.68 : 0.0));
+        face.fatigue=clamp(speed/4.0);
+        face.tick(dt);
+        face.apply(rig);
+        return true;
+    }
+}

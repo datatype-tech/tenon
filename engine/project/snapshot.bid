@@ -1,0 +1,63 @@
+private var std=import("std");
+private var proc=import("std.process");
+private var fs=import("std.fs");
+private var path=import("std.path");
+private var rt=import("native.render");
+private var cli=import("engine.project.sdk");
+
+var help() => {
+    print("       tenon snapshot DIR [--scene NAME] [--clip NAME] [--time S] [--lod N]\n");
+    print("                    [--timeline FILE.json] [--once] [--resolution SIZE] [--fov DEG] [--detail-px N]\n");
+}
+
+private var write(dir,scene,options,id,clip) => {
+    var take=import("engine.app.take").Take();
+    if (!take.begin(scene,clip,options) || !take.sample(scene,id,options.start_time,options)) return false;
+    var view=take.view;
+    const cap=options.capture;
+    if (!view.follow(scene.world) ||
+        !import("engine.render.detail").submit(id,scene,view,cap.width,cap.height,cap.detail) ||
+        !import("engine.effects.submit").upload(id,scene)) return false;
+    if (cap.detail>0.0) import("engine.render.detail").report(id);
+    if (!import("engine.app.output").folder(path.dirname(dir)) || !fs.mkdir(dir)) return false;
+    return rt.snapshot(id,dir)==1;
+}
+
+private var accepts(key) => {
+    for (flag in ["--detail-px","--timeline","--scene","--clip","--time","--lod","--fov","--ortho","--resolution","--width","--height"])
+        if (key==flag) return true;
+    return false;
+}
+
+var execute() => {
+    if (proc.argc()<3) { help(); return 2; }
+    const target=proc.arg(2);
+    if (target=="--help" || target=="-h") { help(); return 0; }
+    if (target=="" || target.starts_with("-")) return cli.error("expected a snapshot directory");
+    const dir=path.normalize(path.join(fs.cwd(),target));
+    if (fs.exists(dir)) return cli.error("choose a new snapshot directory");
+    var options=import("engine.app.options").Options();
+    options.lod=0;
+    for (var i=3;i<proc.argc();i++) {
+        const key=proc.arg(i);
+        if (key=="--once") { options.once=true; continue; }
+        i++;
+        if (i>=proc.argc() || proc.arg(i)=="" || proc.arg(i).starts_with("--"))
+            return cli.error("expected a value for "+key);
+        if (!accepts(key) || !options.set_option(key,proc.arg(i))) return cli.error("invalid snapshot option "+key);
+    }
+    const error=import("engine.app.validation").check(options,true);
+    if (error!="") return cli.error(error);
+    const lod=options.lod<0 ? import("engine.assets.library").detail(options.capture.height*0.85,-1) : options.lod;
+    var selected=import("engine.app.load").Selection(options.scene,lod);
+    if (selected.error!="") return cli.error(selected.error);
+    const clip=import("engine.app.animation").select(selected.scene,options);
+    if (clip< -1) { selected.scene.release(); return 2; }
+    const id=rt.create(0,-1);
+    const ok=id>0 && write(dir,selected.scene,options,id,clip);
+    if (id>0) rt.destroy(id);
+    selected.scene.release();
+    if (!ok) return cli.error("could not export scene to "+dir);
+    print("Tenon | glTF snapshot saved to {str}/scene.gltf\n",dir);
+    return 0;
+}

@@ -1,0 +1,82 @@
+private var math=import("std.math");
+private var audio=import("native.audio");
+private var c=import("std.collections");
+
+// Short-time speech features, evaluated once at import. Mix 48 kHz stereo
+// down to 12 kHz. Subtract the DC offset before measuring the envelope.
+private const size=240;
+private const hz=[310.0,490.0,740.0,960.0,1270.0,1670.0,2070.0,2480.0,3050.0,4120.0];
+var Spectrum() => {
+    private var samples=c.doubles();
+    private var coeff=c.doubles();
+    private var energy=c.doubles();
+    var init() => {
+        for (i in 0..size) samples.push(0.0);
+        // Constant-peak biquads with wider bands at higher frequencies.
+        for (f in hz) {
+            const a=2.0*math.pi*f/12000.0;
+            const alpha=math.sin(a)*(0.12+57.0/f);
+            coeff.push(alpha/(1.0+alpha));
+            coeff.push(2.0*math.cos(a)/(1.0+alpha));
+            coeff.push((alpha-1.0)/(1.0+alpha));
+            energy.push(0.0);
+        }
+    }
+    private var envelope(device,clip,offset,n) => {
+        var dc=0.0;
+        for (i in 0..n) {
+            var x=0.0;
+            const j=offset+4*i;
+            for (k in 0..4) x+=audio.pcm(device,clip,j+k,0)+audio.pcm(device,clip,j+k,1);
+            samples.set(i,x*0.125);
+            dc+=x*0.125;
+        }
+        dc/=n;
+        var rms=0.0;
+        var x1=0.0;
+        var x2=0.0;
+        for (i in 0..n) {
+            const v=samples.get(i)-dc;
+            samples.set(i,v-x2);
+            x2=x1; x1=v;
+            rms+=v*v;
+        }
+        return math.sqrt(rms/n);
+    }
+    private var analyze(n) => {
+        for (i in 0..hz.length()) {
+            const gain=coeff.get(3*i);
+            const a=coeff.get(3*i+1);
+            const b=coeff.get(3*i+2);
+            var sum=0.0;
+            var u=0.0;
+            var v=0.0;
+            for (j in 0..n) {
+                const x=gain*samples.get(j)+a*u+b*v;
+                v=u; u=x; sum+=x*x;
+            }
+            energy.set(i,math.sqrt(sum));
+        }
+    }
+    // Map the lower resonance to jaw opening and upper resonance to lip
+    // spread. This is a continuous motion estimate, not a phoneme decoder.
+    var window(device,clip,offset,count) => {
+        const n=(count+3)/4;
+        const level=this.envelope(device,clip,offset,n);
+        if (level<=0.0028) return [0.0,0.0,0.0,0.0,0.0];
+        this.analyze(n);
+        const e=energy;
+        const close=e.get(0)+0.67*e.get(1);
+        const wide=e.get(2)+0.74*e.get(3);
+        const back=e.get(3)+e.get(4)+0.4*e.get(5);
+        const front=e.get(6)+e.get(7)+0.51*e.get(8);
+        const open=wide/(wide+close+1e-9);
+        const spread=front/(front+back+1e-9);
+        const hiss=e.get(9)/(e.get(9)+front+close+wide+1e-9);
+        const gain=math.min(1.0,math.sqrt((level-0.0028)*6.5))*(1.0-0.94*hiss);
+        const jaw=open*open;
+        const other=gain*(1.0-jaw);
+        return [gain*jaw,other*spread*open,other*spread*(1.0-open),
+                other*(1.0-spread)*open,other*(1.0-spread)*(1.0-open)];
+    }
+}

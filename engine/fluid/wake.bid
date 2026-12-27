@@ -1,0 +1,59 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var c=import("std.collections");
+private var s=import("engine.render.cpu.sampling");
+
+// World-space ship disturbances. A wake belongs to just one water surface,
+// so it cannot leak onto a nearby pool or a waterfall above the vessel.
+var Trails() => {
+    private var data=c.doubles();
+    var count() => data.length()/7;
+    var clear() => { data.clear(); }
+
+    var vessel(entity,x,z,vx,vz,length) => {
+        const speed=math.sqrt(vx*vx+vz*vz);
+        if (entity<=0 || !(math.abs(x)<=1e6 && math.abs(z)<=1e6 && speed<=1e3 &&
+            length>=0.05 && length<=10000.0) || this.count()>=8) return false;
+        if (speed<0.0001) return true;
+        const object=import("engine.render.mesh").object_id(entity);
+        const power=s.clamp(speed/math.sqrt(9.81*length)*4.1,0.0,1.0);
+        for (v in [double(object),x,z,vx/speed,vz/speed,1.0/length,power]) data.push(v);
+        return true;
+    }
+    var upload(id) => {
+        const a=data;
+        for (var i=0;i<a.length();i+=7) {
+            if (import("native.environment").wake(id,num(a.get(i)),a.get(i+1),a.get(i+2),
+                a.get(i+3),a.get(i+4),a.get(i+5),a.get(i+6))!=1) return false;
+        }
+        return true;
+    }
+
+    // Return the two slopes in x/z and the local concentration of entrained
+    // air in y. The outer cusp has the deep-water Kelvin half-angle.
+    var sample(object,p,t) => {
+        const a=data;
+        var slope=[0.0,0.0,0.0];
+        for (var i=0;i<a.length();i+=7) {
+            if (num(a.get(i))!=object) continue;
+            const x=(p[0]-a.get(i+1))*a.get(i+5);
+            const z=(p[2]-a.get(i+2))*a.get(i+5);
+            const dx=a.get(i+3); const dz=a.get(i+4);
+            const u=0.47-(dx*x+dz*z);
+            if (u<0.0 || u>4.8) continue;
+            const v=dx*z-dz*x;
+            const side=math.abs(v);
+            const q=side-0.35355339*u;
+            if (q>0.4) continue;
+            const gain=a.get(i+6)*s.smooth(0.0,0.32,u)*(1.0-s.smooth(1.25,4.8,u));
+            const envelope=math.exp(-q*q*54.0);
+            const trail=math.exp(-v*v*16.0)*s.smooth(0.7,1.05,u);
+            const r=2.0*q+0.17*math.sin(u*4.2-2.7*t);
+            const ridge=gain*envelope*math.cos(19.0*r-3.0*t)*(v>0.0 ? 0.15 : -0.15);
+            const cross=gain*trail*math.sin(19.0*u+4.3*t)*0.096;
+            const air=gain*(0.84*math.exp(-q*q*173.0)+trail*0.79);
+            slope=m.add(slope,[cross*dx-ridge*dz,air,cross*dz+ridge*dx]);
+        }
+        return slope;
+    }
+}

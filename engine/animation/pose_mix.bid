@@ -1,0 +1,50 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var q=import("engine.animation.quaternion");
+
+// Sum channels in local bone space. Align quaternion signs before adding,
+// then normalize once. Sampling never overwrites a rig's crossfade snapshot.
+var Mixer() => {
+    private var sum=c.doubles();
+    private var pose=c.doubles();
+    private var total=0.0;
+
+    var begin(rig) => {
+        const n=rig.skeleton.rest.length();
+        if (n==0 || rig.pose.length()!=n || rig.skeleton.count()*10>n) return false;
+        if (sum.length()!=n) {
+            sum.clear(); pose.clear();
+            for (i in 0..n) { sum.push(0.0); pose.push(0.0); }
+        }
+        total=0.0;
+        return true;
+    }
+    var add(rig,clip,t,loop,weight) => {
+        const s=rig.skeleton;
+        if (s.rest.length()!=pose.length() || !(weight>0.0 && weight<=1.0)) return false;
+        for (i in 0..pose.length()) pose.set(i,s.rest.get(i));
+        if (!rig.clips.sample(pose,clip,t,loop)) return false;
+        if (total==0.0) {
+            for (i in 0..sum.length()) sum.set(i,pose.get(i)*weight);
+        } else {
+            for (i in 0..s.count()) {
+                const k=10*i+3;
+                if (q.dot(q.read(pose,k),q.read(sum,k))<0.0)
+                    for (j in 0..4) pose.set(k+j,-pose.get(k+j));
+            }
+            for (i in 0..sum.length()) sum.set(i,sum.get(i)+pose.get(i)*weight);
+        }
+        total+=weight;
+        return true;
+    }
+    var resolve(rig) => {
+        if (total<1e-10 || !math.finite(total) || sum.length()!=rig.pose.length()) return false;
+        for (i in 0..sum.length()) rig.pose.set(i,sum.get(i)/total);
+        for (i in 0..rig.skeleton.count()) {
+            const k=i*10+3;
+            q.write(rig.pose,k,q.unit(q.read(rig.pose,k)));
+        }
+        total=0.0;
+        return true;
+    }
+}

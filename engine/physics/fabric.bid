@@ -1,0 +1,151 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var json=import("std.json");
+
+var Plain() => { var tile(i,j,w,h) => 0; }
+
+// Grids can share a single solver even when the texture, dimensions or pins
+// differ. A pattern returns a material slot per cell, or -1 for a cutout.
+var Panels() => {
+    var cloth=import("engine.physics.cloth").Cloth();
+    var subdivisions=1;
+    private var panels=c.numbers();
+    private var edges=c.doubles();
+    var count() => panels.length()/6;
+    var first(panel) => panels.get(panel*6);
+    private var pinned(mode,i,j,w) => mode==0 ? i==0 : (j==0 && (mode==1 || i==0 || i==w-1));
+    var add(geo,origin,across,down,w,h,pins) => {
+        const n=subdivisions;
+        if (n<1 || n>8 || w<2 || h<2 || w>256 || h>256 || (w-1)*(h-1)*n*n>131072 ||
+            (pins!="left" && pins!="top" && pins!="corners")) return -1;
+        const axis=m.cross(down,across);
+        if (!(m.dot(axis,axis)>1e-14 && math.finite(m.dot(axis,axis)+m.dot(origin,origin)))) return -1;
+        const mode=pins=="left" ? 0 : (pins=="top" ? 1 : 2);
+        const begin=cloth.count();
+        const index=geo.vertices();
+        const u=m.mul(across,1.0/(w-1));
+        const v=m.mul(down,1.0/(h-1));
+        const normal=m.unit(axis);
+        for (j in 0..h) {
+            for (i in 0..w) {
+                const p=m.add(origin,m.add(m.mul(u,double(i)),m.mul(v,double(j))));
+                const k=cloth.vertex(p,this.pinned(mode,i,j,w) ? 0.0 : 1.0);
+                if (k<0) return -1;
+
+                // Warp, weft, both shear diagonals and two-hop bend constraints.
+                if (i>0 && !cloth.elastic(k-1,k,0.000004)) return -1;
+                if (j>0 && !cloth.elastic(k-w,k,0.000004)) return -1;
+                if (i>0 && j>0 && !cloth.elastic(k-w-1,k,0.00048)) return -1;
+                if (i+1<w && j>0 && !cloth.elastic(k-w+1,k,0.00048)) return -1;
+                if (i>1 && !cloth.elastic(k-2,k,0.0026)) return -1;
+                if (j>1 && !cloth.elastic(k-2*w,k,0.0026)) return -1;
+            }
+        }
+        for (j in 0..=((h-1)*n)) {
+            for (i in 0..=((w-1)*n)) {
+                const x=double(i)/((w-1)*n);
+                const y=double(j)/((h-1)*n);
+                geo.vertex_uv(m.add(origin,m.add(m.mul(across,x),m.mul(down,y))),normal,x,y);
+            }
+        }
+        for (v in [begin,index,w,h,mode,n]) panels.push(v);
+        for (x in u) edges.push(x);
+        for (x in v) edges.push(x);
+        return this.count()-1;
+    }
+
+    var move(panel,origin) => {
+        if (panel<0 || panel>=this.count()) return false;
+        const start=this.first(panel);
+        const w=panels.get(panel*6+2);
+        const h=panels.get(panel*6+3);
+        const mode=panels.get(panel*6+4);
+        const k=panel*6+(mode==0 ? 3 : 0);
+        const edge=[edges.get(k),edges.get(k+1),edges.get(k+2)];
+        for (i in 0..(mode==0 ? h : w)) {
+            if (mode==2 && i!=0 && i!=w-1) continue;
+            if (!cloth.pin(start+(mode==0 ? i*w : i),m.add(origin,m.mul(edge,double(i))))) return false;
+        }
+        return true;
+    }
+    var layer(scene,owner,label,material,pattern,slot) => {
+        if (owner<0 || !scene.world.valid(owner) || material<0 || material>=scene.material_count() ||
+            slot<0 || scene.world.find(label)>=0) return false;
+        const geo=scene.geometry;
+        const before=geo.triangles();
+        for (k in 0..this.count()) {
+            const start=panels.get(k*6+1);
+            const n=panels.get(k*6+5);
+            const w=(panels.get(k*6+2)-1)*n+1;
+            const h=(panels.get(k*6+3)-1)*n+1;
+            for (j in 0..(h-1)) {
+                for (i in 0..(w-1)) {
+                    if (pattern.tile(i,j,w-1,h-1)!=slot) continue;
+                    const a=start+j*w+i;
+                    if (!geo.face(a,a+w,a+1) || !geo.face(a+1,a+w,a+w+1)) return false;
+                }
+            }
+        }
+        if (before==geo.triangles()) return false;
+        const part=geo.finish_part();
+        const id=scene.world.spawn(label,owner);
+        return id>0 && part>=0 && scene.world.set_geometry(id,"model",material) &&
+            scene.world.set_property(id,"part",json.from_integer(part));
+    }
+
+    // Bilinear subdivision is confined to the render mesh. Wind, pins and
+    // collision continue to run at the author-selected simulation density.
+    private var refine(geo,start,index,w,h,n) => {
+        const columns=(w-1)*n+1;
+        const rows=(h-1)*n+1;
+        if (index+columns*rows>geo.vertices()) return false;
+        for (j in 0..rows) {
+            const y=math.min(h-2,j/n);
+            const v=double(j-y*n)/n;
+            for (i in 0..columns) {
+                const x=math.min(w-2,i/n);
+                const u=double(i-x*n)/n;
+                const k=start+y*w+x;
+                const a=cloth.at(k);
+                const b=cloth.at(k+1);
+                const c=cloth.at(k+w);
+                const d=cloth.at(k+w+1);
+                const du=m.sub(b,a);
+                const dv=m.sub(c,a);
+                const twist=m.sub(m.sub(d,c),du);
+                const row=m.add(du,m.mul(twist,v));
+                const col=m.add(dv,m.mul(twist,u));
+                const point=m.add(a,m.add(m.mul(row,u),m.mul(dv,v)));
+                geo.deform(index+i+j*columns,point,m.unit(m.cross(col,row)));
+            }
+        }
+        return true;
+    }
+
+    var update(geo) => {
+        for (panel in 0..this.count()) {
+            const start=this.first(panel);
+            const index=panels.get(panel*6+1);
+            const w=panels.get(panel*6+2);
+            const h=panels.get(panel*6+3);
+            const n=panels.get(panel*6+5);
+            if (n>1) {
+                if (!this.refine(geo,start,index,w,h,n)) return false;
+                continue;
+            }
+            if (index+w*h>geo.vertices()) return false;
+            for (k in 0..(w*h)) {
+                const i=k%w;
+                const j=k/w;
+                const a=cloth.at(start+(i==0 ? k : k-1));
+                const b=cloth.at(start+(i==w-1 ? k : k+1));
+                const c=cloth.at(start+(j==0 ? k : k-w));
+                const d=cloth.at(start+(j==h-1 ? k : k+w));
+                const normal=m.unit(m.cross(m.sub(b,a),m.sub(c,d)));
+                geo.deform(index+k,cloth.at(start+k),normal);
+            }
+        }
+        return true;
+    }
+}

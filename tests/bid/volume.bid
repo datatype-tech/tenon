@@ -1,0 +1,101 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var rt=import("native.render");
+private var json=import("std.json");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+
+private var sphere(batch) => {
+    if (batch.triangles()+4!=2*batch.count()) return false;
+    for (i in 0..batch.count()) if (m.dot(batch.position(i),batch.normal(i))<0.025) return false;
+    for (i in 0..batch.triangles()) {
+        const a=batch.position(batch.index(i,0));
+        const b=batch.position(batch.index(i,1));
+        const c=batch.position(batch.index(i,2));
+        if (m.dot(a,m.cross(m.sub(b,a),m.sub(c,a)))<=0.0) return false;
+    }
+    return true;
+}
+
+private var cases() => {
+    var f=import("engine.fluid.density").Field();
+    if (!f.configure(zero,one,0.125) || !f.configure(zero,one,0.0625)) return false;
+    if (f.first.length()!=257 || f.first.get(0)!=0 || f.first.get(256)!=f.edges.length()) return false;
+    for (mask in 0..256) {
+        var at=f.first.get(mask);
+        var bit=1;
+        for (a in 0..8) {
+            var next=bit*2;
+            for (var b=a+1;b<8;b++) {
+                const step=b-a;
+                if ((step==1 || step==2 || step==4) && a/step%2==0 && (mask/bit%2)!=(mask/next%2)) {
+                    if (at+1>=f.first.get(mask+1) || f.edges.get(at)!=f.corner.get(a) ||
+                        f.edges.get(at+1)!=f.corner.get(b)) return false;
+                    at+=2;
+                }
+                next*=2;
+            }
+            bit*=2;
+        }
+        if (at!=f.first.get(mask+1)) return false;
+    }
+    return true;
+}
+
+var main() => {
+    test.assert(cases(),"all 256 corner masks have ordered, unique crossing edges");
+    var v=import("engine.fluid.volume").Volume();
+    const lo=[-1.0,-1.0,-1.0];
+    test.assert(v.build(lo,one,0.32) && !v.spawn([2.0,0.0,0.0],zero),"bounded volume");
+    v.gravity=zero;
+    v.viscosity=20.0;
+    v.spawn([0.066,0.0,0.0],[0.0,0.0,0.4]);
+    v.spawn([-0.066,0.0,0.0],[0.0,0.0,-0.4]);
+    test.assert(v.tick(0.025) && math.abs(v.velocity(1)[2])<0.4 &&
+        m.dot(m.add(v.position(0),v.position(1)),m.add(v.position(0),v.position(1)))<1e-10,
+        "paired drag preserves centre of mass");
+    v.clear();
+    v.gravity=[0.0,-9.81,0.0];
+    v.spawn([0.0,0.98,0.0],zero);
+    v.shapes.sphere(zero,0.3);
+    test.assert(v.tick(0.65) && v.position(0)[1]>=0.38,"sphere collision");
+    v.shapes.clear();
+    test.assert(v.tick(0.86) && v.position(0)[1]>=-1.0 && v.position(0)[1]<-0.99,"floor contact");
+
+    var scene=import("engine.render.scene").Scene();
+    const mat=scene.surface(one,0.08,0.28,0.0,1.33,[1.0,0.1,0.0],0,1.0,zero,0.0);
+    const item=scene.add("Liquid",0,"transient",mat,zero,zero,one);
+    const batch=scene.geometry.transient;
+    var skin=import("engine.fluid.skin").Skin();
+    test.assert(skin.build(lo,one,0.065,0.25) && skin.sample(zero,zero) &&
+        skin.finish(batch,0.0)==0 && batch.triangles()>30 && sphere(batch),"closed oriented isosurface");
+    var repeat=import("engine.render.transient").Batch();
+    test.assert(skin.sample([1e80,0.0,0.0],zero) && skin.finish(repeat,0.0)==0 &&
+        batch.count()==repeat.count() && repeat.triangles()==batch.triangles() && sphere(repeat),
+        "repeated extraction resets cell codes, distant samples are clipped");
+    skin.iso=1.01;
+    repeat.clear();
+    test.assert(skin.finish(repeat,0.1)==0 && repeat.triangles()==0 && repeat.count()==0,
+        "changed threshold has no stale geometry");
+    skin.iso=0.23;
+    test.assert(scene.world.set_property(item,"part",json.from_integer(0)),"attach generated surface");
+    scene.camera.eye=[0.0,0.0,2.0]; scene.camera.target=zero;
+    scene.camera.ortho_height=1.0;
+    var c=import("engine.render.capture").Capture();
+    c.spp=1; c.bounces=0; c.denoise=false; c.width=64; c.height=64;
+    const f=rt.create(0,-1);
+    test.assert(c.render(f,scene) && rt.sample(f,32,32,0,0)>0.97,"trace fluid");
+    const rev=rt.revision(f);
+    batch.clear();
+    v.clear();
+    v.spawn([0.24,0.0,0.0],[1.0,0.0,0.0]);
+    v.spawn([0.39,0.0,0.0],[1.0,0.0,0.0]);
+    test.assert(skin.emit(batch,v,0.24)==0 && c.render(f,scene) &&
+        rt.revision(f)>rev && rt.sample(f,32,32,7,0)==0.0 && rt.sample(f,52,32,7,0)>0.0,
+        "change topology without stale faces");
+    test.assert(math.abs(rt.sample(f,52,32,2,0)+15.36)<0.05,"previous position from particle velocity");
+    rt.destroy(f);
+    scene.release();
+    return test.report();
+}

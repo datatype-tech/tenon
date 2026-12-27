@@ -1,0 +1,77 @@
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var q=import("engine.animation.quaternion");
+private var sk=import("engine.animation.skeleton");
+private var math=import("std.math");
+private var trig=import("native.trig");
+private const zero=[0.0,0.0,0.0];
+
+// Unwrap a translation channel before differencing it, so a skipped frame
+// crossing one or many clip boundaries has the same net displacement.
+var RootMotion() => {
+    private var scratch=c.doubles();
+    private var origin=zero;
+    private var distance=zero;
+    private var index= -1;
+    private var clip= -1;
+    private var length=0.0;
+    var delta=zero;
+
+    var bind(rig,label,bone) => {
+        clip=rig.clips.find(label);
+        index=rig.skeleton.bone(bone);
+        length=0.0;
+        if (index<0 || clip<0 || rig.skeleton.fixed.get(index)) return false;
+        scratch.clear();
+        for (v in rig.skeleton.rest) scratch.push(v);
+        const span=rig.clips.duration.get(clip);
+        if (span<=0.0 || !rig.clips.sample(scratch,clip,0.0,false)) return false;
+        origin=sk.vec(scratch,index*10);
+        if (!rig.clips.sample(scratch,clip,span,false)) return false;
+        distance=m.sub(sk.vec(scratch,index*10),origin);
+        length=span;
+        return true;
+    }
+    private var position(rig,time,loop) => {
+        const cycle=loop ? math.floor(time/length) : 0.0;
+        rig.clips.sample(scratch,clip,time,loop);
+        return m.add(sk.vec(scratch,index*10),m.mul(distance,cycle));
+    }
+    var extract(rig,start,stop,loop,vertical) => {
+        if (length<=0.0 || !math.finite(start+stop) || scratch.length()!=rig.pose.length() ||
+            clip>=rig.clips.count() || index>=rig.skeleton.count()) return false;
+        const p=this.position(rig,start,loop);
+        delta=m.sub(this.position(rig,stop,loop),p);
+        for (k in 0..3) {
+            if (k==1 && !vertical) delta[k]=0.0;
+            else rig.pose.set(index*10+k,origin[k]);
+        }
+        return true;
+    }
+}
+
+// Read an uncommitted chain without uploading skinning data or dirtying the world.
+var joint(rig,node) => {
+    var out=m.identity();
+    var i=node;
+    while (i>=0 && i<rig.skeleton.count()) {
+        const j=i*10;
+        const t=q.matrix(sk.vec(rig.pose,j),q.read(rig.pose,j+3),sk.vec(rig.pose,j+7));
+        out=m.compose(t,out);
+        i=rig.skeleton.parents.get(i);
+    }
+    return out;
+}
+
+// Target is in model space, local forward is +Z. Recompute head space after
+// moving the neck so that the two rotations share one bounded target.
+var aim(rig,bone,target,yaw,pitch,weight) => {
+    if (bone<0 || bone>=rig.skeleton.count() || rig.skeleton.fixed.get(bone) ||
+        !(yaw>=0.0 && pitch>=0.0 && weight>=0.0 && weight<=1.0)) return false;
+    const v=m.point(m.inverse(joint(rig,bone)),target);
+    if (!(m.dot(v,v)>1e-10 && math.finite(m.dot(v,v)))) return false;
+    const pan=math.max(-yaw,math.min(yaw,trig.atan2(v[0],v[2])));
+    const tilt=math.max(-pitch,math.min(pitch,-trig.atan2(v[1],math.sqrt(v[0]*v[0]+v[2]*v[2]))));
+    return rig.turn(bone,q.multiply(q.axis_angle([0.0,1.0,0.0],pan),
+                                    q.axis_angle([1.0,0.0,0.0],tilt)),weight);
+}

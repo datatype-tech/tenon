@@ -1,0 +1,28 @@
+private var io=import("std.io");
+
+var devices() => {
+    print("CPU | Bid + Embree 4\n");
+    if (import("native.dlss").compiled()==1) print("DLSS SR | NGX compiled | checked at Vulkan startup\n");
+    else print("DLSS provider unavailable | build with TENON_DLSS_SDK\n");
+    const count=import("native.api").vk_list_devices();
+    if (count<0) { io.write_error("Tenon: failed to enumerate Vulkan devices\n"); return 1; }
+    if (count==0) print("No Vulkan devices found. CPU reference available with --backend cpu.\n");
+    return 0;
+}
+
+// Standalone Bid games share the same options, renderer, input, replay and shutdown path.
+var launch(entry,title) => {
+    var options=import("engine.app.options").Options();
+    options.play=true;
+    options.game.title=title;
+    if (!options.parse()) return 2;
+    if (options.game.sample!="") {
+        io.write_error("Tenon: --game selects a built-in sample in tenon play only\n");
+        return 2;
+    }
+    if (options.show_help) { import("engine.app.help").help(); return 0; }
+    if (options.plan) return import("engine.app.context").plan(options);
+    if (options.list_devices) return devices();
+    if (options.list_models) { import("engine.assets.library").show(); return 0; }
+    return import("engine.app.game").start(options,entry);
+}

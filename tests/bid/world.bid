@@ -1,0 +1,79 @@
+private var m=import("engine.core.math3");
+private var tree=import("engine.core.world");
+private var test=import("std.test");
+private var math=import("std.math");
+private var json=import("std.json");
+
+var main() => {
+    var world=tree.World();
+    const zero=[0.0,0.0,0.0];
+    const one=[1.0,1.0,1.0];
+    test.assert(world.count()==1 && world.name(0)=="Game","root");
+    test.assert(!world.destroy(0) && !world.reparent(0,0),"root stays alive");
+    test.assert(world.spawn("3D",0)<0 && world.spawn("x",-1)<0,"name and parent");
+    const pivot=world.spawn("Pivot",0);
+    const box=world.spawn("Item_1",pivot);
+    const leaf=world.spawn("Leaf",box);
+    var path=import("engine.core.node_path").NodePath("$Pivot");
+    test.assert(path.resolve(world)==pivot,"resolve by block name");
+    const version=world.version();
+    test.assert(world.find("Leaf")==leaf && world.find("unknown")==-1,"lookup");
+    test.assert(world.spawn("Leaf",0)==-1,"global uniqueness");
+    test.assert(!world.reparent(pivot,leaf) && !world.reparent(box,box),"no cycles");
+    test.assert(world.version()==version,"rejected changes preserve version");
+    world.set_local(pivot,m.transform([3.0,0.0,0.0],[0.0,90.0,0.0],[2.0,1.0,1.0]));
+    world.set_local(box,m.transform([1.0,0.0,0.0],zero,one));
+    const point=m.point(world.transform(leaf),zero);
+    test.assert(math.abs(point[0]-3.0)<1e-10 && math.abs(point[2]+2.0)<1e-10,"composition");
+    world.remember();
+    test.assert(world.reparent(leaf,0) && world.parent(leaf)==0,"reparent");
+    test.assert(world.last_transform(leaf)[11]< -1.999 && world.transform(leaf)[11]==0.0,"previous transform");
+    test.assert(world.set_property(box,"active",json.from_bool(true)),"bool property");
+    test.assert(world.set_property(box,"weight",json.from_number(3.5)),"number property");
+    const props=world.properties(box);
+    test.assert(props.get("active").boolean() && props.get("weight").number()==3.5,"property types");
+    test.assert(world.set_property(pivot,"part",json.from_integer(8)) && world.part(pivot)==8,"mesh index");
+    test.assert(world.set_property(pivot,"part",json.from_string("bad")) && world.part(pivot)==-1,
+                "invalid mesh index clears cache");
+    test.assert(world.set_property(pivot,"part",json.from_integer(7)) && world.part(pivot)==7,"rebind mesh");
+    test.assert(world.destroy(pivot) && world.count()==2 && world.valid(leaf),"subtree destruction");
+    test.assert(!world.valid(box) && world.find("Item_1")==-1,"invalidate old handle");
+    const next=world.spawn("New",0);
+    test.assert(path.resolve(world)==-1,"path cannot follow unrelated recycled slot");
+    test.assert(tree.slot(next)==tree.slot(pivot) && next!=pivot,"increment generation");
+    test.assert(world.part(next)==-1 && world.part(pivot)==-1,"mesh cache reset on reuse");
+    test.assert(!world.set_local(pivot,m.identity()) && !world.destroy(pivot),"reject stale mutation");
+    test.assert(world.properties(next).length()==0 && world.last_transform(next)[3]==0.0,"slot reset");
+    test.assert(world.first_child(0)==next && world.next_sibling(next)==leaf,"sibling links");
+    test.assert(world.reparent(leaf,next) && world.next_sibling(next)<0,"unlink previous parent");
+    test.assert(world.first_child(next)==leaf,"new parent link");
+    var deepest=next;
+    const step=m.transform([0.0,1.0,0.0],zero,one);
+    for (i in 0..4096) {
+        deepest=world.spawn("Deep"+json.from_integer(i).encode(),deepest);
+        world.set_local(deepest,step);
+    }
+    test.assert(world.transform(deepest)[7]==4096.0,"iterative transform evaluation");
+    world.remember();
+    world.set_local(next,step);
+    test.assert(world.transform(deepest)[7]==4097.0 && world.last_transform(deepest)[7]==4096.0,
+                "invalidate descendant transform cache");
+    const slots=world.capacity();
+    test.assert(world.destroy(next) && world.count()==1 && world.first_child(0)<0,"deep removal");
+    test.assert(world.spawn("Recycled",0)>next && world.capacity()==slots,"reuse released slots");
+    const revived=world.spawn("Pivot",0);
+    test.assert(path.resolve(world)==revived && revived!=pivot,"rebind after respawn");
+    var index=import("engine.core.name_index").Index();
+    for (i in 0..320) {
+        const key="N"+json.from_integer(i).encode();
+        index.put(key,i);
+        if (i%2==0) index.remove(key);
+    }
+    var matching=index.length()==160;
+    for (i in 0..320) {
+        const key="N"+json.from_integer(i).encode();
+        if (index.get(key)!=(i%2==0 ? -1 : i)) matching=false;
+    }
+    test.assert(matching,"probe chains survive removal and growth");
+    return test.report();
+}

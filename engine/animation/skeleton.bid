@@ -1,0 +1,84 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var gltf=import("native.gltf");
+private var api=import("native.motion");
+private var q=import("engine.animation.quaternion");
+
+var name(id,clip,node,target) => {
+    const hex="0123456789abcdef";
+    var text="";
+    for (i in 0..512) {
+        const ch=clip<0 && target<0 ? gltf.name_byte(id,node,i) : api.name_byte(id,clip,node,target,i);
+        if (ch<0) return import("std.string").from_hex(text);
+        text=text+hex.at(ch/16)+hex.at(ch%16);
+    }
+    return "";
+}
+
+var vec(a,i) => [a.get(i),a.get(i+1),a.get(i+2)];
+var read_matrix(a,start) => {
+    var out=import("engine.core.math3").identity();
+    for (i in 0..12) out[i]=a.get(start+i);
+    return out;
+}
+
+var write_node(world,entity,pose,j) => {
+    const local=q.matrix(vec(pose,j),q.read(pose,j+3),vec(pose,j+7));
+    return world.set_local(entity,local);
+}
+
+var Skeleton() => {
+    var parents=c.numbers();
+    var entities=c.numbers();
+    var names=c.strings();
+    var fixed=c.bools();
+    var rest=c.doubles();
+    var targets=c.strings();
+    var offsets=c.numbers();
+    var count() => parents.length();
+    var bone(label) => {
+        for (i in 0..names.length()) if (names.get(i)==label) return i;
+        return -1;
+    }
+    var inside(node,root) => {
+        var i=node;
+        while (i>=0 && i!=root) i=parents.get(i);
+        return i==root;
+    }
+    var read(id,ids) => {
+        const n=gltf.nodes(id);
+        for (i in 0..n) {
+            parents.push(gltf.parent(id,i));
+            entities.push(ids.get(i));
+            names.push(name(id,-1,i,-1));
+            fixed.push(api.local(id,i,10)>0.0);
+            for (k in 0..10) {
+                const x=api.local(id,i,k);
+                if (!math.finite(x)) return false;
+                rest.push(x);
+            }
+            q.write(rest,i*10+3,q.unit(q.read(rest,i*10+3)));
+        }
+        offsets.push(0);
+        for (i in 0..n) {
+            const count=api.targets(id,i);
+            if (count>256) return false;
+            for (j in 0..count) {
+                const value=api.weight(id,i,j);
+                if (!math.finite(value)) return false;
+                const label=name(id,-1,i,j);
+                targets.push(label!="" ? label : "Target"+import("std.json").from_integer(j).encode());
+                rest.push(value);
+            }
+            offsets.push(targets.length());
+        }
+        return true;
+    }
+    var apply(world,pose) => {
+        for (i in 0..this.count()) {
+            if (fixed.get(i)) continue;
+            if (!write_node(world,entities.get(i),pose,i*10)) return false;
+        }
+        return true;
+    }
+}

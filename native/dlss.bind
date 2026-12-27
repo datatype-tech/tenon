@@ -1,0 +1,3 @@
+compiled     tenon_dlss_compiled   i32()
+create       tenon_dlss_create     i64(i32,i32)
+evaluate     tenon_dlss_evaluate   i32(i64,f64,i32)

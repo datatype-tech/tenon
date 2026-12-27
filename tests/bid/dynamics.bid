@@ -1,0 +1,50 @@
+private var test=import("std.test");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var fabric=import("engine.physics.fabric");
+private const zero=[0.0,0.0,0.0];
+
+private var distance(a,b) => { const v=m.sub(a,b); return math.sqrt(m.dot(v,v)); }
+
+var main() => {
+    var scene=import("engine.render.scene").Scene();
+    var panels=fabric.Panels();
+    panels.subdivisions=3;
+    const geo=scene.geometry;
+    test.assert(panels.add(geo,zero,zero,[0.0,-1.0,0.0],5,3,"top")== -1,"reject collapsed grid");
+    test.assert(panels.add(geo,zero,[1.0,0.0,0.0],[0.0,-0.5,0.0],5,3,"corners")==0,"curtain");
+    test.assert(geo.vertices()==91 && panels.cloth.count()==15,"independent resolutions");
+    const mat=scene.material([0.6,0.02,0.01],0.01,0.68);
+    test.assert(panels.layer(scene,0,"Curtain",mat,fabric.Plain(),0) &&
+        geo.triangles()==144,"tessellation");
+    const a=[0.0,1.0,0.0];
+    test.assert(panels.move(0,a) && !panels.move(1,a) && !panels.cloth.pin(3,a),"moving anchors");
+    panels.cloth.turbulence=0.0;
+    panels.cloth.damping=0.96;
+    const center=[0.5,0.6,0.0];
+    test.assert(panels.cloth.bodies.sphere(center,0.2),"collider");
+    var valid=true;
+    for (k in 0..120) valid=valid && panels.cloth.step(1.0/30.0,zero,k/30.0);
+    test.assert(valid && panels.update(geo),"simulation");
+    test.assert(distance(panels.cloth.at(0),a)==0.0 && distance(panels.cloth.at(4),[1.0,1.0,0.0])==0.0,
+        "pinned corners");
+    var min=1.0;
+    for (i in 0..15) min=math.min(min,distance(panels.cloth.at(i),center));
+    test.assert(min>0.19999 && panels.cloth.at(2)[1]<1.0,"collision and gravity");
+    test.assert(distance(geo.position(0),a)<1e-6 && m.dot(geo.normal(0),geo.normal(0))>0.99,
+                "deformation and normal");
+
+    var groom=import("engine.render.groom").Groom();
+    test.assert(!groom.guide(zero,zero,zero,0.02,5,mat),"invalid guide");
+    test.assert(groom.guide(zero,[0.0,-0.6,0.0],[0.08,0.0,0.0],0.03,6,mat) &&
+        groom.build(scene,0,"Strand",4),"tube creation");
+    var pose=m.identity(); pose[3]=0.2;
+    test.assert(groom.hair.reset(pose) && groom.hair.tick(pose,[8.0,0.0,0.0],0.025,0.0),"hair tick");
+    const first=groom.hair.solver.at(6);
+    for (i in 0..30) valid=valid && groom.hair.tick(pose,[8.0,0.0,0.0],1.0/60.0,i/60.0);
+    test.assert(valid && groom.update(geo) && distance(first,groom.hair.solver.at(6))>0.008 &&
+        distance(groom.hair.solver.at(0),[0.2,0.0,0.0])==0.0,"tip sways under wind");
+    test.assert(!groom.guide(zero,[0.0,1.0,0.0],zero,0.1,4,mat),"immutable topology");
+    scene.release();
+    return test.report();
+}

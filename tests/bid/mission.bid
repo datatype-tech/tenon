@@ -1,0 +1,52 @@
+private var test=import("std.test");
+private var input=import("engine.gameplay.command");
+private var pilot=import("samples.game.pilot");
+private var mission=import("samples.game.mission");
+
+var main() => {
+    var game=mission.Mission();
+    test.assert(game.open(),"stage");
+    var cmd=input.Command();
+    cmd.start=true;
+    game.tick(cmd);
+    test.assert(game.phase=="running","start");
+    cmd.clear_edges();
+    cmd.pause=true;
+    game.tick(cmd);
+    cmd.clear_edges();
+    game.tick(cmd);
+    test.assert(game.phase=="paused" && game.ticks==0,"pause");
+    cmd.pause=true;
+    game.tick(cmd);
+    cmd.clear_edges();
+    cmd.move=1.0;
+    for (i in 0..1200) game.tick(cmd);
+    test.assert(game.phase=="lost","loss");
+    cmd.reset=true;
+    game.tick(cmd);
+    test.assert(game.player.hp==5 && game.seals==0 && game.points==0,"restart");
+    cmd.clear_edges();
+    var trace=import("std.collections").numbers();
+    for (i in 0..1300) {
+        const pad=pilot.command(game);
+        const code=pad.encode();
+        cmd.decode(code);
+        trace.push(code);
+        if (code!=cmd.encode() || !game.tick(cmd)) return 2;
+        if (i%120==0) print("tick {num} | {double} {double} | hp {num}, seals {num}, kills {num}\n",
+            i,game.player.x,game.player.y,game.player.hp,game.seals,game.foes.kills);
+        if (game.phase!="running") break;
+    }
+    print("end {str} tick {num} score {num}\n",game.phase,game.ticks,game.points);
+    test.assert(game.phase=="won" && game.seals==6,"input-only completion");
+    const score=game.points;
+    cmd.reset=true;
+    game.tick(cmd);
+    for (code in trace) {
+        cmd.decode(code);
+        game.tick(cmd);
+    }
+    test.assert(game.phase=="won" && game.points==score,"replay");
+    game.close();
+    return test.report();
+}

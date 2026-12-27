@@ -1,0 +1,136 @@
+private var rt = import("native.render");
+private var m = import("engine.core.math3");
+private var math = import("std.math");
+private var links = import("engine.core.hierarchy");
+
+// Preserve every slot and the low 8 generation bits in an exact float ID.
+// The root cannot submit geometry. Zero is reserved for the sky.
+var object_id(id) => 1+links.slot(id)+(id/links.stride%256)*(links.stride-1);
+
+// The tree supplies each instance transform and its previous value for motion vectors.
+var Mesh() => {
+    var frame = 0;
+    var object = 0;
+    var material = 0;
+    var world = m.identity();
+    var previous = m.identity();
+    var normals = m.identity();
+    private var dimensions = [1.0,1.0,1.0];
+    var init(frame, id, material, transform, last) => {
+        this.frame=frame;
+        object=object_id(id);
+        this.material=material;
+        world=transform;
+        previous=last;
+        normals=m.normal_matrix(transform);
+        dimensions=import("engine.render.bevel").dimensions(transform);
+    }
+    var triangle(a,b,c,na,nb,nc) => {
+        const status=this.moving(a,b,c,na,nb,nc,a,b,c);
+        if (status!=1) return status==2;
+        const d=dimensions;
+        return rt.coordinates(frame,a[0]*d[0],a[1]*d[1],a[2]*d[2],
+            b[0]*d[0],b[1]*d[1],b[2]*d[2],c[0]*d[0],c[1]*d[1],c[2]*d[2])==1;
+    }
+    var moving(a,b,c,na,nb,nc,pa,pb,pc) => {
+        const v0=m.point(world,a); const v1=m.point(world,b); const v2=m.point(world,c);
+        const n0=m.unit(m.point(normals,na)); const n1=m.unit(m.point(normals,nb));
+        const n2=m.unit(m.point(normals,nc));
+        const a0=m.point(previous,pa); const a1=m.point(previous,pb); const a2=m.point(previous,pc);
+        return rt.triangle(frame,material,object,
+            v0[0],v0[1],v0[2],v1[0],v1[1],v1[2],v2[0],v2[1],v2[2],
+            n0[0],n0[1],n0[2],n1[0],n1[1],n1[2],n2[0],n2[1],n2[2],
+            a0[0],a0[1],a0[2],a1[0],a1[1],a1[2],a2[0],a2[1],a2[2]);
+    }
+
+    var uv(au,av,bu,bv,cu,cv) => rt.coordinates(frame,au,av,0.0,bu,bv,0.0,cu,cv,0.0)==1;
+
+    var quad(center,u,v) => {
+        const a=m.sub(m.sub(center,u),v);
+        const b=m.sub(m.add(center,u),v);
+        const c=m.add(m.add(center,u),v);
+        const d=m.add(m.sub(center,u),v);
+        const n=m.unit(m.cross(u,v));
+        return this.triangle(a,b,c,n,n,n) && this.triangle(c,d,a,n,n,n);
+    }
+}
+
+private var box(mesh) => {
+    const x=[0.5,0.0,0.0];
+    const y=[0.0,0.5,0.0];
+    const z=[0.0,0.0,0.5];
+    return mesh.quad(x,y,z) && mesh.quad(m.mul(x,-1.0),z,y) &&
+           mesh.quad(y,z,x) && mesh.quad(m.mul(y,-1.0),x,z) &&
+           mesh.quad(z,x,y) && mesh.quad(m.mul(z,-1.0),y,x);
+}
+
+private var curved(mesh,torus) => {
+    const rings=torus ? 24 : 32;
+    const slices=64;
+    for (j in 0..rings) {
+        const a=torus ? 2.0*math.pi*j/rings : math.pi*(double(j)/rings-0.5);
+        const b=torus ? 2.0*math.pi*(j+1)/rings : math.pi*(double(j+1)/rings-0.5);
+        var lastLow=[0.0,0.0,0.0];
+        var lastHigh=[0.0,0.0,0.0];
+        var lastNa=[0.0,0.0,0.0];
+        var lastNb=[0.0,0.0,0.0];
+        for (i in 0..=slices) {
+            const phi=2.0*math.pi*(i%slices)/slices;
+            const x=math.cos(phi);
+            const z=math.sin(phi);
+            const na=[math.cos(a)*x,math.sin(a),math.cos(a)*z];
+            const nb=[math.cos(b)*x,math.sin(b),math.cos(b)*z];
+            const center=torus ? [0.365*x,0.0,0.365*z] : [0.0,0.0,0.0];
+            const radius=torus ? 0.135 : 0.5;
+            const low=m.add(center,m.mul(na,radius));
+            const high=m.add(center,m.mul(nb,radius));
+            if (i>0) {
+                if ((torus || j>0) && !mesh.triangle(lastLow,lastHigh,low,lastNa,lastNb,na)) return false;
+                if ((torus || j+1<rings) && !mesh.triangle(low,lastHigh,high,na,lastNb,nb)) return false;
+            }
+            lastLow=low; lastHigh=high;
+            lastNa=na; lastNb=nb;
+        }
+    }
+    return true;
+}
+
+var supported(kind) => kind=="box" || kind=="cube" || kind=="sphere" || kind=="torus" ||
+                       kind=="plane" || kind=="triangle" || kind=="bevel" ||
+                       kind=="cylinder" || kind=="ring";
+
+var submit(frame,world,geometry,id) => {
+    const kind=world.kind(id);
+    if (kind=="group") return true;
+    var mesh=Mesh(frame,id,world.material(id),world.transform(id),world.last_transform(id));
+    if (kind=="model") return geometry.submit(mesh,world.part(id));
+    if (kind=="transient") return geometry.transient.draw(mesh,world.part(id));
+    return primitive(mesh,kind);
+}
+
+var primitive(mesh,kind) => {
+    if (kind=="box" || kind=="cube") return box(mesh);
+    if (kind=="bevel") return import("engine.render.bevel").box(mesh);
+    if (kind=="cylinder" || kind=="ring")
+        return import("engine.render.lathe").cylinder(mesh,kind=="ring");
+    if (kind=="sphere" || kind=="torus") return curved(mesh,kind=="torus");
+    if (kind=="plane") return mesh.quad([0.0,0.0,0.0],[0.0,0.0,0.5],[0.5,0.0,0.0]);
+    if (kind=="triangle") {
+        const n=[0.0,0.0,1.0];
+        return mesh.triangle([-0.5,-0.5,0.0],[0.5,-0.5,0.0],[0.0,0.5,0.0],n,n,n);
+    }
+    return false;
+}
+
+var upload(frame,world,geometry) => {
+    if (!geometry.upload(frame)) return false;
+    for (i in 1..world.capacity()) {
+        const id=world.handle(i);
+        if (id>=0 && world.kind(id)!="group" && world.kind(id)!="terrain" &&
+            world.visible(id) && !submit(frame,world,geometry,id)) {
+            import("std.io").write_error("Tenon: cannot submit entity "+world.name(id)+"\n");
+            return false;
+        }
+    }
+    return true;
+}

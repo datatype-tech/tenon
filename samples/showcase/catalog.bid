@@ -1,0 +1,24 @@
+const scenes=["ocean","river","falls","burst","ichor","wind","ridge","rehearsal","gallery"];
+const pages=9;
+const serial=["01","02","03","04","05","06","07","08","09"];
+const lengths=[480,420,420,384,384,360,420,360,540];
+const weather=["auto","clear","sunset","cloudy","rain","storm","snow","fog","off"];
+const speeds=[4,2,1,8];
+const labels=["1 x","1/2 x","1/4 x","2 x"];
+const captioned=7;
+private const titles=["灯塔航道","青石浅滩","峡谷飞瀑","熔浆喷涌","浊蚀","风中旗阵","雪中关隘","月下信使","榫卯展厅"];
+private const english=["Outer light","Stone ford","The cascade","Molten spring","Ichor","Pennants","Snow pass","The courier","Joinery"];
+private const features=["波浪与浮力","浅水与河床","水雾与飞沫","黏度与飞溅","液滴与挂壁","旗帜与披风","地形与雪","表情与镜头","材质与灯光"];
+private const details=["Waves and buoyancy","Shallows and flow","Mist and spray","Viscous splash","Drops and residue",
+                       "Cloth and hair","Terrain and snow","Face and camera","Light and materials"];
+private const styles=["默认","晴空","日落","阴天","落雨","雷暴","飘雪","浓雾","关闭"];
+private const skies=["Scene","Clear","Sunset","Cloudy","Rain","Storm","Snow","Fog","Off"];
+var title(i,zh) => zh ? titles[i] : english[i];
+var feature(i,zh) => zh ? features[i] : details[i];
+var sky(i,zh) => zh ? styles[i] : skies[i];
+
+var style_index(name) => {
+    for (i in 0..weather.length()) if (weather[i]==name) return i;
+    return 0;
+}
+var climate(page,style) => style==0 && page==6 ? "snow" : weather[style];

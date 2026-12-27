@@ -1,0 +1,33 @@
+// Bounds and hit testing use the canvas' logical coordinates. The right and
+// bottom edges belong to the next cell, even when a viewport is fractional.
+var Box() => {
+    var x=0.0;
+    var y=0.0;
+    var w=0.0;
+    var h=0.0;
+
+    var init(left,top,width,height) => { x=left; y=top; w=width; h=height; }
+    var contains(px,py) => px>=x && py>=y && px<x+w && py<y+h;
+    var inset(dx,dy) => {
+        var b=this;
+        b.x+=dx; b.y+=dy; b.w-=2.0*dx; b.h-=2.0*dy;
+        return b;
+    }
+    var anchor(u,v,width,height) => {
+        var b=this;
+        b.x+=u*(w-width); b.y+=v*(h-height);
+        b.w=width; b.h=height;
+        return b;
+    }
+    var cell(index,count,gap,vertical) => {
+        var b=this;
+        if (count<1 || index<0 || index>=count) { b.w=0.0; b.h=0.0; return b; }
+        const stride=((vertical ? h : w)+gap)/count;
+        if (vertical) { b.y+=stride*index; b.h=stride-gap; }
+        else { b.x+=stride*index; b.w=stride-gap; }
+        return b;
+    }
+    var clip(canvas) => canvas.crop(x,y,w,h);
+}
+
+var viewport(canvas) => Box(0.0,0.0,canvas.center*2.0,canvas.bottom);

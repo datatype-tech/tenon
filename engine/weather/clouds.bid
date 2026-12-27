@@ -1,0 +1,46 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+
+private var lerp(a,b,t) => a+(b-a)*t;
+
+var noise(x,y) => {
+    const i=math.floor(x);
+    const j=math.floor(y);
+    const u=s.smooth(0.0,1.0,x-i);
+    const v=s.smooth(0.0,1.0,y-j);
+    const n=num(i)+num(j)*32749;
+    return lerp(lerp(s.uniform(n),s.uniform(n+1),u),lerp(s.uniform(n+32749),s.uniform(n+32750),u),v);
+}
+
+private var density(u,v) => {
+    var shade=0.0;
+    var gain=0.55;
+    for (i in 0..5) {
+        shade+=noise(u,v)*gain;
+        const x=1.68*u+1.24*v+23.1;
+        v=1.68*v-1.24*u-43.1;
+        u=x;
+        gain*=0.5;
+    }
+    return shade;
+}
+
+// Intersect an advected cloud deck in world space. A second displaced sample
+// estimates the sun-facing edge without blurring the disc or the horizon.
+var layer(w,d,color) => {
+    if (w.cover<=0.0 || d[1]<=0.007) return color;
+    const f=0.92/(d[1]+0.074);
+    const u=d[0]*f+w.time*w.speed*0.006;
+    const v=d[2]*f*1.32+w.time*0.011;
+    const q=density(u,v);
+    const mask=s.smooth(0.71-0.44*w.cover,0.9-0.44*w.cover,q)*s.smooth(0.01,0.135,d[1]);
+    if (mask<0.002) return color;
+    const sun=m.dot(d,w.sun);
+    const edge=s.clamp((q-density(u+0.097*w.sun[0],v+0.097*w.sun[2]))*4.0+0.26,0.0,1.0);
+    const silver=math.pow(math.max(0.0,sun),9.0)*(0.58+edge);
+    const lit=m.add(m.mul(w.mist,0.74),m.mul(w.light,0.44+silver));
+    const dark=m.mul(w.haze,0.44+0.36*(1.0-q));
+    const cloud=s.mix(dark,lit,edge*(1.0-0.64*w.cover));
+    return s.mix(color,m.add(cloud,m.mul(w.mist,w.flash*0.65)),mask*0.96);
+}

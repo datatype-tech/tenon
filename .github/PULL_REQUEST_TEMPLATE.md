@@ -14,15 +14,15 @@
 
 - [ ] `cmake --build build-release --parallel 2`
 - [ ] `ctest --test-dir build-release --output-on-failure`
-- [ ] `tenon_source_length` green (every first-party source file ≤ 300 lines)
+- [ ] `tenon_source_limits` green (every first-party source file ≤ 200 lines)
 - [ ] Built and ran the affected sample or test binary
-- [ ] Windows cross-compile unaffected, or rebuilt with `cmake/mingw-w64-x86_64.cmake`
+- [ ] Windows cross-compile unaffected, or rebuilt with `tenon package --target windows`
 
 ## Checklist
 
 - [ ] The change is one logical block; unrelated edits are in another pull request.
-- [ ] New source files are added to `CMakeLists.txt` / `cmake/EngineTargets.cmake` and covered by a test.
-- [ ] C ABI changes keep `struct_size`, `TENON_API_VERSION`, and the no-C++-types boundary; breaking changes are called out.
+- [ ] New source files are added to `CMakeLists.txt` where needed and covered by a test.
+- [ ] C ABI changes include generated Bid bindings and pass signature verification; breaking changes are called out.
 - [ ] No SDL, Vulkan, STL or C++ type leaked into a public header.
 - [ ] Any claim in `README.md` that something is "implemented" still matches the code.
 - [ ] No downloaded dependencies, build output, or AI assistant files are included.

@@ -1,0 +1,126 @@
+private var api=import("native.rays");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+private var tex=import("engine.render.cpu.texture");
+
+var sky(ctx,d) => {
+    const t=math.pow(math.abs(d[1]),0.55);
+    var color=s.mix(ctx.horizon,d[1]>0.0 ? ctx.zenith : ctx.ground,t);
+    const lights=ctx.lights;
+    if (lights.length()>0 && lights.get(0)==0.0) {
+        const a=math.max(0.0,-m.dot(d,s.read(lights,4)));
+        const glare=0.075*math.pow(a,24.0)+1.5*math.pow(a,800.0);
+        color=m.add(color,m.mul(s.read(lights,7),glare));
+    }
+    return color;
+}
+
+private var lerp(a,b,t) => a*(1.0-t)+b*t;
+private var noise(x,y) => {
+    const i=math.floor(x);
+    const j=math.floor(y);
+    const u=s.smooth(0.0,1.0,x-i);
+    const v=s.smooth(0.0,1.0,y-j);
+    const base=num(i)+num(j)*4099;
+    const a=lerp(double(s.hash(base)),double(s.hash(base+1)),u);
+    const b=lerp(double(s.hash(base+4099)),double(s.hash(base+4100)),u);
+    return lerp(a,b,v)/4294967296.0;
+}
+
+// Skew both planes in world space so vertical cliffs and outcrops have
+// continuous mineral bands, including where the dominant normal axis flips.
+var geology(kind,p,scale) => {
+    const a=(p[0]+p[2]*0.43)*scale;
+    const b=(p[1]+p[0]*0.074-p[2]*0.21)*scale;
+    const base=noise(a*1.64,b*1.13);
+    const detail=noise(a*6.1+base,b*9.44);
+    const grain=noise(29.0*a+detail,36.0*b);
+    const grit=noise(129.0*a,132.0*b);
+    if (kind==5) return s.smooth(0.22,0.88,base*0.34+detail*0.33+grain*0.19+grit*0.25);
+    const seam=1.97*b+0.64*base+0.18*detail+0.06*grain;
+    const h=seam-math.floor(seam);
+    const line=1.0-s.smooth(0.0,0.11,math.min(h,1.0-h));
+    const wash=noise(4.8*a,0.73*b+0.2*detail);
+    return s.clamp(0.34*base+0.24*detail+0.24*grain+0.18*grit+0.25*wash-0.15+0.36*line*s.smooth(0.1,0.74,detail),0.0,1.0);
+}
+
+private var pattern(kind,p,n,coord,scale) => {
+    if (kind>=4) return geology(kind,p,scale);
+    const a=[math.abs(n[0]),math.abs(n[1]),math.abs(n[2])];
+    const top=a[1]>math.max(a[0],a[2]);
+    const u=(top || a[0]<=a[2] ? p[0] : p[2])*scale;
+    const v=(top ? p[2] : p[1])*scale;
+    if (kind==1) {
+        const x=u-math.floor(u);
+        const y=v-math.floor(v);
+        const seam=math.min(math.min(x,1.0-x),math.min(y,1.0-y));
+        return 1.0-s.smooth(0.002,0.009,seam)+0.1*noise(math.floor(u)*1.3,math.floor(v)*1.3);
+    }
+    if (kind==2) {
+        const q=m.mul(coord,scale);
+        const y=q[1]+0.26;
+        const z=q[2]-0.17;
+        const r=math.sqrt(y*y+z*z);
+        const grain=noise(q[0]*0.7,r*10.0);
+        const fine=noise(q[0]*3.0,r*67.0);
+        const ring=math.sin(r*99.0+grain*7.0+math.sin(q[0]*2.0));
+        return 0.08+0.43*grain+0.23*fine+0.21*ring;
+    }
+    return 0.6*noise(u*8.0,v*8.0)+0.4*noise(u*110.0,v*110.0);
+}
+
+private var attr(id,i) => [api.hit(id,i),api.hit(id,i+1),api.hit(id,i+2)];
+var Contact() => {
+    var p=[0.0,0.0,0.0];
+    var n=[0.0,0.0,0.0];
+    var geometric=[0.0,0.0,0.0];
+    var color=[0.0,0.0,0.0];
+    var emission=[0.0,0.0,0.0];
+    var metal=0.0;
+    var rough=0.0;
+    var transmission=0.0;
+    var ior=1.0;
+    var occlusion=1.0;
+
+    var init(ctx,origin,d,t) => {
+        const id=ctx.frame;
+        const a=ctx.materials;
+        const index=num(api.hit(id,3));
+        const k=index*16;
+        // Interpolating vertices keeps planar depth exact even when Embree's
+        // reciprocal estimate puts the ray distance one float ULP off the plane.
+        p=attr(id,0);
+        n=m.unit(attr(id,4));
+        geometric=m.unit(attr(id,16));
+        if (m.dot(n,geometric)<0.0) geometric=m.mul(geometric,-1.0);
+        if (m.dot(n,n)<0.5) n=geometric;
+        color=s.read(a,k);
+        metal=a.get(k+3);
+        rough=a.get(k+4);
+        transmission=a.get(k+5);
+        ior=a.get(k+6);
+        emission=s.read(a,k+7);
+        const kind=num(a.get(k+10));
+        const mapped=ctx.maps.get(index)>0;
+        if (kind==0 && !mapped) return;
+        const uv=attr(id,12);
+        if (mapped) {
+            const coords=[uv[0],uv[1],uv[2],api.hit(id,15)];
+            const info=tex.details(ctx,index,coords,n,geometric,d,t);
+            n=[info[0],info[1],info[2]];
+            const span=[info[3],info[4]];
+            color=s.times(color,tex.mapped(id,index,0,coords,span));
+            const values=tex.mapped(id,index,1,coords,span);
+            metal*=values[2];
+            rough*=values[1];
+            emission=s.times(emission,tex.mapped(id,index,2,coords,span));
+            const ao=tex.mapped(id,index,4,coords,span);
+            occlusion=1.0-tex.strength(id,index,4)*(1.0-ao[0]);
+        }
+        if (kind!=0) {
+            const value=pattern(kind,p,n,uv,a.get(k+11));
+            color=s.mix(color,s.read(a,k+12),s.clamp(value*a.get(k+15),0.0,1.0));
+        }
+    }
+}

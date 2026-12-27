@@ -1,0 +1,52 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var rt=import("native.render");
+
+var Camera() => {
+    var grade=import("engine.render.grade").Grade();
+    var eye=[4.8,3.2,7.0];
+    var target=[0.0,1.0,0.0];
+    var up=[0.0,1.0,0.0];
+    var fov=40.0;
+    var ortho_height=0.0;
+    var aperture=0.0;
+    var focus=0.0;
+    var near_clip=0.001;
+    var far_clip=10000.0;
+    var entity=-1;
+    var fixed_target=false;
+    var fixed_up=false;
+
+    var follow(world) => {
+        if (entity<0) return true;
+        if (!world.valid(entity)) return false;
+        const t=world.transform(entity);
+        eye=m.point(t,[0.0,0.0,0.0]);
+        if (!fixed_target) target=m.point(t,[0.0,0.0,-1.0]);
+        if (!fixed_up) up=m.unit(m.sub(m.point(t,[0.0,1.0,0.0]),eye));
+        return true;
+    }
+
+    var orbit(angle,zoom) => {
+        if (angle==0.0 && zoom==1.0) return;
+        const turn=m.transform(target,[0.0,angle,0.0],[1.0,1.0,1.0]);
+        eye=m.point(turn,m.mul(m.sub(eye,target),zoom));
+        ortho_height*=zoom;
+    }
+
+    var apply(frame,width,height) => {
+        if (width<=0 || height<=0 || fov<=0.0 || fov>=179.0 ||
+            ortho_height<0.0 || focus<0.0) return false;
+        const delta=m.sub(target,eye);
+        const f=m.unit(delta);
+        const right=m.unit(m.cross(f,up));
+        const ortho=ortho_height>0.0;
+        const half=ortho ? ortho_height*0.5 : m.tangent(fov*0.5);
+        const r=m.mul(right,half*width/height);
+        const u=m.mul(m.cross(right,f),half);
+        const distance=focus>0.0 ? focus : math.sqrt(m.dot(delta,delta));
+        return rt.camera(frame,ortho ? 1 : 0,eye[0],eye[1],eye[2],
+            r[0],r[1],r[2],u[0],u[1],u[2],f[0],f[1],f[2],
+            aperture,distance,near_clip,far_clip)==1;
+    }
+}

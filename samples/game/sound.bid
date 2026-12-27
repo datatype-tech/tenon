@@ -1,0 +1,96 @@
+private var audio=import("engine.audio.mixer");
+private var route=import("samples.game.route");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+
+var Sound() => {
+    var mix=audio.Mixer();
+    var enabled=false;
+    var gain=1.0;
+    private var recording=false;
+    private var music=0;
+    private var ambience=0;
+    private var clips=import("std.collections").numbers();
+    private var muzzle= -1;
+    private var shot_time=0.0;
+    private var shot_x=0.0;
+    private var speed=0.0;
+
+    var open(folder,layout,live,file) => {
+        recording=file!="";
+        if (!live && !recording) return true;
+        if (!mix.open(layout,live)) {
+            if (!live) return false;
+            import("std.io").write_error("Tenon: no audio device, continuing silently\n");
+            return true;
+        }
+        enabled=true;
+        for (name in ["step.wav","blast.wav","bolt.wav","bell.wav","hit.wav",
+                       "jump.wav","steam.wav","lantern.ogg"]) {
+            const handle=mix.load(folder+"/"+name);
+            if (handle<=0) return false;
+            clips.push(handle);
+        }
+        mix.room(0.108,0.42);
+        mix.bus(audio.master,0.93);
+        music=mix.play(clips.get(7),audio.music,true,1.02,1.0);
+        ambience=mix.play_at(clips.get(6),audio.ambience,true,0.22,0.8,[6.0,0.0,-2.0]);
+        return music>=0 && ambience>=0 && (!recording || mix.record(file));
+    }
+
+    private var at(index,gain,pitch,p) => {
+        const id=mix.play_at(clips.get(index),audio.effects,false,gain,pitch,p);
+        if (id>=0) mix.source(id,p,zero,2.8,0.0);
+        return id;
+    }
+
+    private var event(e,i) => {
+        const name=e.kind(i);
+        const p=e.position(i);
+        const k=e.value(i);
+        if (name=="bolt") {
+            muzzle=this.at(2,0.225,0.96+0.044*math.sin(p[0]*3.03),p);
+            shot_time=0.0;
+            shot_x=p[0];
+            speed=k*16.0;
+        } else if (name=="enemy") this.at(2,0.34,0.67,p);
+        else if (name=="blast" || name=="shell") this.at(1,1.32,name=="blast" ? 1.17 : 0.86,p);
+        else if (name=="step") this.at(0,0.52,1.12+k*0.048,p);
+        else if (name=="land") this.at(0,0.88,0.83,p);
+        else if (name=="jump" || name=="dash") this.at(5,0.61,name=="dash" ? 1.33 : 0.94,p);
+        else if (name=="parry" || name=="spark" || name=="hit")
+            this.at(4,name=="hit" ? 1.32 : 0.76,name=="hit" ? 0.84 : 1.29,p);
+        else if (name=="seal" || name=="won") this.at(3,1.02,name=="won" ? 0.78 : 1.04,p);
+        else if (name=="warning") this.at(3,0.76,0.55,p);
+        else if (name=="lost") mix.fade(music,0.32,0.58);
+        else if (name=="running") mix.fade(music,1.02,0.48);
+    }
+
+    var tick(game) => {
+        if (!enabled) return;
+        mix.bus(audio.master,game.muted ? 0.0 : 0.93*gain);
+        mix.paused=game.phase=="paused";
+        if (mix.paused) return;
+        const r=game.player;
+        const ear=[r.x+0.48,r.y+1.14,2.54];
+        mix.listen(ear,[0.0,0.0,-1.0],[0.0,1.0,0.0],[r.vx,r.vy,0.0]);
+        const pipe=[route.right[route.segment(r.x)]-0.48,-0.46,-1.47];
+        mix.source(ambience,pipe,zero,2.75,game.physics.blocked(ear,pipe) ? 0.74 : 0.0);
+        for (i in 0..game.events.size()) this.event(game.events,i);
+        if (muzzle>=0 && mix.playing(muzzle)) {
+            shot_time+=1.0/60.0;
+            const p=[shot_x+speed*shot_time,r.y+0.91,0.0];
+            mix.source(muzzle,p,[speed,0.0,0.0],2.4,0.0);
+        }
+    }
+
+    var advance(frames) => !enabled || mix.advance(frames);
+    var pump(seconds) => !enabled || mix.pump(seconds);
+    var close(finish) => {
+        if (!enabled) return true;
+        const ok=!recording || !finish || mix.finish();
+        mix.close();
+        enabled=false;
+        return ok;
+    }
+}

@@ -1,0 +1,75 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var q=import("engine.animation.quaternion");
+private var space=import("engine.animation.blend_space");
+private var c=import("std.collections");
+
+private var difference(a,b) => {
+    var max=0.0;
+    for (i in 0..a.length()) max=math.max(max,math.abs(a.get(i)-b.get(i)));
+    return max;
+}
+private var sign_test() => {
+    var rig=import("engine.animation.rig").Rig();
+    rig.skeleton.parents.push(-1);
+    for (v in [0.0,0.0,0.0,0.0,0.0,0.0,1.0,1.0,1.0,1.0]) {
+        rig.skeleton.rest.push(v);
+        rig.pose.push(v);
+    }
+    var names=c.strings();
+    var lengths=c.doubles();
+    var ranges=c.numbers();
+    var tracks=c.numbers();
+    var times=c.doubles();
+    var data=c.doubles();
+    for (i in 0..2) {
+        names.push(i==0 ? "A" : "B");
+        lengths.push(1.0);
+        ranges.push(i*8);
+        for (v in [0,3,2,0,4,1,i,i*4]) tracks.push(v);
+        times.push(0.0);
+        for (x in [0.0,0.8,0.0,0.6]) data.push(i==0 ? x : -x);
+    }
+    ranges.push(16);
+    test.assert(rig.clips.append(0,0,names,lengths,ranges,tracks,times,data),"orientation tracks");
+    var mix=import("engine.animation.pose_mix").Mixer();
+    test.assert(mix.begin(rig) && mix.add(rig,0,0.0,false,0.5) &&
+        mix.add(rig,1,0.0,false,0.5) && mix.resolve(rig),"antipodal quaternion pair");
+    test.assert(math.abs(rig.pose.get(4)-0.8)<1e-8 && math.abs(rig.pose.get(6)-0.6)<1e-8 &&
+        !mix.resolve(rig),"no cancellation and no stale pose");
+}
+var main() => {
+    sign_test();
+    var doc=import("engine.assets.gltf").Import(import("std.process").arg(1));
+    test.assert(doc.error=="","asset");
+    const rig=doc.scene.rig;
+    var surface=space.BlendSpace();
+    test.assert(!surface.locate(0.1,0.0) && surface.add(rig,"Missing",0.0,0.0,0.0)<0,"empty space");
+    const a=surface.add(rig,"Idle",0.0,0.0,0.0);
+    const b=surface.add(rig,"Walk",1.0,0.0,0.25);
+    const d=surface.add(rig,"Run",0.0,1.0,0.0);
+    const e=surface.add(rig,"Guard",1.0,1.0,-0.33);
+    test.assert(surface.add(rig,"Run",1.0,1.0,0.0)== -1 && !surface.triangle(a,b,a) &&
+        !surface.triangle(-1,d,e) && surface.triangle(a,b,d) && surface.triangle(d,e,b),"tiling");
+    test.assert(surface.locate(0.25,0.5) && surface.weight(a)==0.25 && surface.weight(b)==0.25 &&
+        surface.weight(d)==0.5 && surface.weight(e)==0.0,"barycentric");
+    test.assert(surface.locate(1.6,0.5) && surface.weight(b)==0.5 && surface.weight(e)==0.5 &&
+        surface.weight(-1)==0.0,"project to nearest edge");
+    rig.sample(rig.clips.find("Walk"),rig.clips.duration.get(rig.clips.find("Walk"))*0.5,true);
+    const pose=rig.pose.snapshot();
+    rig.snapshot();
+    test.assert(surface.sample(rig,1.0,0.0,-0.75) && difference(pose,rig.pose)<1e-8,"phase sync");
+    test.assert(surface.sample(rig,0.24,0.31,1.0),"mixture");
+    var error=0.0;
+    for (i in 0..rig.skeleton.count()) {
+        const r=q.read(rig.pose,i*10+3);
+        error=math.max(error,math.abs(q.dot(r,r)-1.0));
+    }
+    test.assert(error<1e-8 && rig.commit(doc.scene),"normalized and skinned");
+    test.assert(rig.crossfade(0.0) && difference(pose,rig.pose)<1e-7,"snapshot preserved");
+    surface.sample(rig,0.74,0.2599999,0.28);
+    const edge=rig.pose.snapshot();
+    test.assert(surface.sample(rig,0.74,0.2600001,0.28) && difference(edge,rig.pose)<1e-5,"shared edge continuity");
+    doc.scene.release();
+    return test.report();
+}

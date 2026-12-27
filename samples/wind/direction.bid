@@ -1,0 +1,110 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var fabric=import("engine.physics.fabric");
+private var joint=import("engine.animation.motion");
+
+private var Silk() => {
+    var tile(i,j,w,h) => {
+        const dx=i-w/2;
+        const cx=math.abs(dx);
+        const cy=math.abs(j-h/2);
+        if (w-i<=9-cy) return -1;
+        const diamond=cx+cy;
+        const edge=w-i==10-cy && cy<=8;
+        if (i<2 || j<2 || j>=h-2 || edge || diamond<=4 ||
+            (diamond>=8 && diamond<=9) || (cy==0 && cx>12 && i>=6 && w-i>12) ||
+            (cy==0 && (cx==11 || cx==12))) return 1;
+        return 0;
+    }
+}
+
+var Direction() => {
+    private var flags=fabric.Panels();
+    private var cape=fabric.Panels();
+    private var hair=import("samples.rehearsal.hair").Hair();
+    private var chest= -1;
+    private var actor= -1;
+    private var motion= -1;
+    private var hold=false;
+    private var frame= -1;
+    private var phase=0.0;
+    private var camera_offset=0.0;
+
+    private var load=1.0;
+    var init(pressure) => { load=pressure; }
+    var begin(scene,clip,once) => {
+        actor=scene.world.find("Courier");
+        chest=scene.rig.skeleton.bone("Chest");
+        hold=once;
+        motion=clip;
+        if (chest<0 || actor<=0) return false;
+        const gold=scene.material([0.92,0.467,0.089],0.28,0.58);
+        const red=scene.material([0.60,0.021,0.014],0.03,0.77);
+        const indigo=scene.material([0.021,0.137,0.182],0.08,0.59);
+        const geo=scene.geometry;
+        flags.subdivisions=3;
+        flags.cloth.damping=0.94;
+        flags.cloth.turbulence=1.9*load;
+        cape.cloth.damping=0.91;
+        cape.cloth.turbulence=0.37*load;
+        hair.wind_load=load;
+        cape.cloth.thickness=0.027;
+        if (flags.add(geo,[-2.18,2.67,-0.52],[1.64,0.0,0.0],[0.0,-1.11,0.0],18,12,"left")<0 ||
+            flags.add(geo,[1.16,2.26,-1.2],[1.52,0.0,0.0],[0.0,-0.97,0.0],18,12,"left")<0)
+            return false;
+        if (!flags.layer(scene,0,"Scarlet",red,Silk(),0) ||
+            !flags.layer(scene,0,"Thread",gold,Silk(),1)) return false;
+        return cape.add(geo,[-0.31,1.39,-0.27],[0.62,0.0,0.0],[0.0,-0.94,-0.32],10,13,"top")>=0 &&
+            cape.layer(scene,actor,"Mantle",indigo,fabric.Plain(),0) && hair.begin(scene,actor,0);
+    }
+
+    private var body(rig,t) => {
+        if (motion>=0) return rig.sample(motion,t,!hold);
+        rig.reset();
+        return true;
+    }
+    private var simulate(rig,t,start) => {
+        if (!this.body(rig,t)) return false;
+        const pose=joint.joint(rig,chest);
+        const pins=cape.cloth;
+        const bodies=pins.bodies;
+        bodies.clear();
+        if (!bodies.capsule(m.point(pose,[0.0,0.13,-0.05]),m.point(pose,[0.0,-0.68,0.0]),0.218))
+            return false;
+        for (i in 0..10) {
+            const p=[-0.31+0.62*i/9.0,0.16,-0.252+0.003*(i-4.5)*(i-4.5)];
+            if (!pins.pin(i,m.point(pose,p))) return false;
+        }
+        const gust=math.sin(t*2.7)+0.54*math.sin(t*7.3);
+        const dt=1.0/60.0;
+        return flags.cloth.step(dt,m.mul([19.0+3.0*gust,7.26+1.93*gust,2.0*gust],load),t) &&
+            pins.step(dt,m.mul([6.18+4.7*gust,2.8,-4.54],load),t) && hair.tick(rig,dt,(3.0+gust)*load,start);
+    }
+    var pose(scene,seconds) => {
+        // Repeat a twelve second take. Reconstruct the fixed steps on a seek,
+        // never integrate at the output frame rate or skin the intermediate poses.
+        phase=hold ? math.min(seconds,12.0) : seconds-12.0*math.floor(seconds/12.0);
+        const goal=num(math.floor(phase*60.0+1e-7));
+        if (frame<0 || goal<frame) {
+            flags.cloth.reset(); cape.cloth.reset();
+            for (i in 0..24) if (!this.simulate(scene.rig,0.0,i==0)) return false;
+            frame=0;
+        }
+        while (frame<goal) {
+            frame++;
+            if (!this.simulate(scene.rig,frame/60.0,false)) return false;
+        }
+        const rig=scene.rig;
+        if (!this.body(rig,phase)) return false;
+        var face=import("engine.animation.expressions").Expressions();
+        face.gaze=0.57*math.sin(phase*2.07);
+        face.smile=0.44;
+        if (motion>=0) face.apply(rig);
+        camera_offset=0.81*math.sin(phase*math.pi/6.0);
+        return rig.commit(scene) && hair.draw(scene) && flags.update(scene.geometry) && cape.update(scene.geometry);
+    }
+    var camera(view) => {
+        view.eye=[camera_offset,1.29+camera_offset*0.24,5.96];
+        return view;
+    }
+}

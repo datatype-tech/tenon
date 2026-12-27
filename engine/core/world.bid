@@ -1,0 +1,186 @@
+private var c = import("std.collections");
+private var json = import("std.json");
+private var links = import("engine.core.hierarchy");
+private var m = import("engine.core.math3");
+
+var slot(handle) => links.slot(handle);
+
+var valid_name(name) => {
+    if (name.bytes()==0) return false;
+    for (i in 0..name.bytes()) {
+        const ch = name.byte_at(i);
+        if (ch=='_' || (ch>='a' && ch<='z') || (ch>='A' && ch<='Z')) continue;
+        if (i==0 || ch<'0' || ch>'9') return false;
+    }
+    return true;
+}
+
+var World() => {
+    private var ids = c.numbers();
+    private var names = c.strings();
+    private var tree = links.Hierarchy();
+    private var kinds = c.strings();
+    private var materials = c.numbers();
+    private var parts = c.numbers();
+    private var visibility = c.bools();
+    private var attributes = c.strings();
+    private var poses = import("engine.core.transforms").Transforms();
+    // Bid copies objects but shares collections. Counts and version must be shared too.
+    private var stats = c.numbers();
+    private var by_name = import("engine.core.name_index").Index();
+
+    var init() => {
+        stats.push(0);
+        stats.push(0);
+        stats.push(-1);
+        this.spawn("Game", -1);
+    }
+    var count() => stats.get(0);
+    var version() => stats.get(1);
+    var capacity() => ids.length();
+    private var changed() => stats.set(1, stats.get(1)+1);
+
+    var handle(i) => {
+        if (i<0 || i>=ids.length() || names.get(i)=="") return -1;
+        return ids.get(i);
+    }
+    var valid(id) => id>=0 && this.handle(slot(id))==id;
+    var find(name) => by_name.get(name);
+    var name(id) => this.valid(id) ? names.get(slot(id)) : "";
+    var parent(id) => this.valid(id) ? tree.parent(id) : -1;
+    var first_child(id) => this.valid(id) ? tree.child(id) : -1;
+    var next_sibling(id) => this.valid(id) ? tree.sibling(id) : -1;
+    var kind(id) => this.valid(id) ? kinds.get(slot(id)) : "";
+    var material(id) => this.valid(id) ? materials.get(slot(id)) : -1;
+    var part(id) => this.valid(id) ? parts.get(slot(id)) : -1;
+
+    var spawn(name, parent) => {
+        if (!valid_name(name) || by_name.has(name)) return -1;
+        if (ids.length()>0 && !this.valid(parent)) return -1;
+        const i=tree.acquire();
+        if (i<0) return -1;
+        if (i==ids.length()) {
+            ids.push(i);
+            names.push("");
+            kinds.push("");
+            materials.push(-1);
+            parts.push(-1);
+            visibility.push(true);
+            attributes.push("{}");
+        }
+        names.set(i,name);
+        tree.link(ids.get(i),parent);
+        kinds.set(i,"group");
+        materials.set(i,-1);
+        parts.set(i,-1);
+        visibility.set(i,true);
+        attributes.set(i,"{}");
+        poses.reset(i);
+        stats.set(0,stats.get(0)+1);
+        by_name.put(name,ids.get(i));
+        this.changed();
+        return ids.get(i);
+    }
+
+    var reparent(id, target) => {
+        if (id<=0 || !this.valid(id) || !this.valid(target)) return false;
+        var p=target;
+        while (p>=0) {
+            if (p==id) return false;
+            p=tree.parent(p);
+        }
+        tree.link(id,target);
+        this.changed();
+        return true;
+    }
+
+    var destroy(id) => {
+        if (id<=0 || !this.valid(id)) return false;
+        // Gather the subtree before invalidating any of its ancestor handles.
+        var queue=c.numbers();
+        queue.push(id);
+        for (var k=0;k<queue.length();k++) {
+            var child=tree.child(queue.get(k));
+            while (child>=0) {
+                queue.push(child);
+                child=tree.sibling(child);
+            }
+        }
+        for (var j=queue.length()-1;j>=0;j--) {
+            const entry=queue.get(j);
+            const i=slot(entry);
+            by_name.remove(names.get(i));
+            names.set(i,"");
+            tree.recycle(entry);
+            ids.set(i,entry+links.stride);
+        }
+        stats.set(0,stats.get(0)-queue.length());
+        this.changed();
+        return true;
+    }
+
+    var show(id,enabled) => {
+        if (!this.valid(id)) return false;
+        if (visibility.get(slot(id))!=enabled) {
+            visibility.set(slot(id),enabled);
+            this.changed();
+        }
+        return true;
+    }
+    var visible(id) => {
+        if (!this.valid(id)) return false;
+        var p=id;
+        while (p>=0) {
+            if (!visibility.get(slot(p))) return false;
+            p=tree.parent(p);
+        }
+        return true;
+    }
+
+    var set_geometry(id, kind, material) => {
+        if (id<=0 || !this.valid(id) || material<0) return false;
+        kinds.set(slot(id),kind);
+        materials.set(slot(id),material);
+        this.changed();
+        return true;
+    }
+    var set_property(id, key, value) => {
+        if (!this.valid(id) || key=="") return false;
+        const i=slot(id);
+        const props=json.parse(attributes.get(i));
+        attributes.set(i,json.encode(props.put(key,value)));
+        // Avoid building a fresh JSON tree for every model on every frame.
+        if (key=="part") {
+            const index=import("std").result(value.integer());
+            parts.set(i,index.ok ? index.value : -1);
+        }
+        this.changed();
+        return true;
+    }
+    var properties(id) => {
+        if (!this.valid(id)) return json.null();
+        return json.parse(attributes.get(slot(id)));
+    }
+
+    var set_local(id,t) => {
+        if (!this.valid(id) || !poses.set(slot(id),t)) return false;
+        this.changed();
+        return true;
+    }
+    var local(id) => this.valid(id) ? poses.local(slot(id)) : m.identity();
+    var transform(id) => {
+        if (!this.valid(id)) return m.identity();
+        return poses.resolve(id,tree,this.version());
+    }
+    var last_transform(id) => {
+        if (!this.valid(id) || !poses.remembered(slot(id))) return this.transform(id);
+        return poses.last(slot(id));
+    }
+    var remember() => {
+        if (stats.get(2)==this.version()) return;
+        for (i in 0..ids.length()) {
+            if (names.get(i)!="") poses.record(i,this.transform(ids.get(i)));
+        }
+        stats.set(2,this.version());
+    }
+}

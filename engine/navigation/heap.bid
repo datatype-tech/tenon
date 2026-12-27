@@ -1,0 +1,56 @@
+private var c=import("std.collections");
+
+// One pending entry per node and O(log n) decrease-key. Equal priorities
+// favor the cell closer to the goal, then the lower row-major index.
+var Queue() => {
+    private var heap=c.numbers();
+    private var index=c.numbers();
+    private var score=c.numbers();
+    private var remaining=c.numbers();
+    var count=0;
+    var reset(n) => {
+        while (index.length()<n) {
+            heap.push(0); index.push(0); score.push(0); remaining.push(0);
+        }
+        count=0;
+    }
+    private var before(a,b) => {
+        if (score.get(a)!=score.get(b)) return score.get(a)<score.get(b);
+        if (remaining.get(a)!=remaining.get(b)) return remaining.get(a)<remaining.get(b);
+        return a<b;
+    }
+    private var place(i,id) => {
+        heap.set(i,id);
+        index.set(id,i);
+    }
+    var offer(id,g,h,fresh) => {
+        score.set(id,g+h);
+        remaining.set(id,h);
+        var i=fresh ? count : index.get(id);
+        if (fresh) count++;
+        while (i>0) {
+            const parent=(i-1)/2;
+            const other=heap.get(parent);
+            if (!this.before(id,other)) break;
+            this.place(i,other);
+            i=parent;
+        }
+        this.place(i,id);
+    }
+    var take() => {
+        const result=heap.get(0);
+        count--;
+        if (count==0) return result;
+        const tail=heap.get(count);
+        var i=0;
+        while (i*2+1<count) {
+            var j=i*2+1;
+            if (j+1<count && this.before(heap.get(j+1),heap.get(j))) j++;
+            if (!this.before(heap.get(j),tail)) break;
+            this.place(i,heap.get(j));
+            i=j;
+        }
+        this.place(i,tail);
+        return result;
+    }
+}

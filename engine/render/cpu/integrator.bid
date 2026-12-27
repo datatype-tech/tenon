@@ -1,0 +1,106 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var s=import("engine.render.cpu.sampling");
+private var bsdf=import("engine.render.cpu.bsdf");
+private var lighting=import("engine.render.cpu.lighting");
+private var surfaces=import("engine.render.cpu.surface");
+private var medium=import("engine.render.cpu.medium");
+private const white=[1.0,1.0,1.0];
+
+private var api=import("native.rays");
+private var next(t) => t+math.max(1e-5,t*1e-6);
+
+// Secondary paths stochastically continue through an uncovered surface
+// without spending a bounce or changing the next light sample.
+private var scatter(ctx,p,d,sequence,depth) => {
+    var t=s.cast(ctx.frame,p,d,0.0001,s.far,1);
+    if (!ctx.blended) return t;
+    for (k in 0..16) {
+        if (t<0.0 || s.uniform(sequence+(4096+depth*16+k)*s.stride)<api.hit(ctx.frame,19)) break;
+        t=s.cast(ctx.frame,p,d,next(t),s.far,1);
+    }
+    return t;
+}
+
+private var shade(ctx,origin,direction,sequence,first) => {
+    var p=origin;
+    var d=direction;
+    var radiance=[0.0,0.0,0.0];
+    var throughput=white;
+    var min_roughness=0.0;
+    for (depth in 0..=ctx.bounces) {
+        const near=depth==0 ? ctx.camera.near : 0.0001;
+        const far=depth==0 ? ctx.camera.far : s.far;
+        const t=depth==0 ? first : scatter(ctx,p,d,sequence,depth);
+        if (ctx.volumes.length()>0) {
+            const q=medium.segment(ctx,p,d,near,t<0.0 ? far : t,false);
+            radiance=m.add(radiance,s.times(throughput,[q[0],q[1],q[2]]));
+            throughput=m.mul(throughput,q[3]);
+        }
+        if (t<0.0) {
+            radiance=m.add(radiance,s.times(throughput,surfaces.sky(ctx,d)));
+            break;
+        }
+        const h=surfaces.Contact(ctx,p,d,t);
+        const entering=m.dot(h.geometric,d)<0.0;
+        const ng=entering ? h.geometric : m.mul(h.geometric,-1.0);
+        var n=entering ? h.n : m.mul(h.n,-1.0);
+        if (m.dot(n,d)>=-0.00001) n=ng;
+        const rough=math.max(h.rough,min_roughness);
+        const ref=(h.ior-1.0)/(h.ior+1.0);
+        const f0=s.mix(m.mul(white,ref*ref),h.color,h.metal);
+        const delta=m.mul(ng,s.offset(h.p));
+        p=m.add(h.p,delta);
+        const seed=sequence+(4+depth*72)*s.stride;
+        const direct=lighting.direct(ctx,p,n,m.mul(d,-1.0),h,f0,seed+4*s.stride,rough);
+        radiance=m.add(radiance,s.times(throughput,m.add(direct,h.emission)));
+        if (depth==ctx.bounces) break;
+        const f=bsdf.fresnel(f0,-m.dot(n,d));
+        throughput=m.mul(throughput,h.occlusion);
+        const chance=s.clamp(s.peak(f),0.05,0.95);
+        if (s.uniform(seed)<chance) {
+            min_roughness=math.max(min_roughness,rough*0.5);
+            const q=bsdf.specular(d,n,rough,f0,seed+s.stride);
+            d=[q[0],q[1],q[2]];
+            if (m.dot(d,ng)<=0.0) break;
+            throughput=s.times(throughput,m.mul([q[3],q[4],q[5]],1.0/chance));
+        } else {
+            throughput=s.times(throughput,m.mul(m.sub(white,f),(1.0-h.metal)/(1.0-chance)));
+            if (s.uniform(seed+s.stride)<h.transmission) {
+                const r=bsdf.refract(d,n,entering ? 1.0/h.ior : h.ior);
+                if (m.dot(r,r)<1e-6) d=s.reflect(d,n);
+                else {
+                    d=m.unit(r);
+                    p=m.sub(h.p,delta);
+                    if (entering) throughput=s.times(throughput,h.color);
+                }
+            } else {
+                min_roughness=0.55;
+                d=s.cosine(n,seed+2*s.stride);
+                if (m.dot(d,ng)<=0.0) d=s.reflect(d,ng);
+                throughput=s.times(throughput,h.color);
+            }
+        }
+        if (s.peak(throughput)<0.0001) break;
+    }
+    for (k in 0..3) radiance[k]=math.min(radiance[k],64.0);
+    return radiance;
+}
+
+// Composite primary hits in linear light even at one sample and no
+// bounces. Each layer sees the same lens and volume prefix.
+var path(ctx,origin,direction,sequence) => {
+    var t=s.cast(ctx.frame,origin,direction,ctx.camera.near,ctx.camera.far,1);
+    if (!ctx.blended || t<0.0) return shade(ctx,origin,direction,sequence,t);
+    var rgb=[0.0,0.0,0.0];
+    var remain=1.0;
+    for (i in 0..17) {
+        const a=t<0.0 || i==16 ? 1.0 : api.hit(ctx.frame,19);
+        const layer=shade(ctx,origin,direction,sequence,t);
+        rgb=m.add(rgb,m.mul(layer,a*remain));
+        remain*=1.0-a;
+        if (remain<0.0001) break;
+        t=s.cast(ctx.frame,origin,direction,next(t),ctx.camera.far,1);
+    }
+    return rgb;
+}

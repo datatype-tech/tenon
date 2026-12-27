@@ -1,0 +1,29 @@
+private const zero=[0.0,0.0,0.0];
+
+// The vertical post hides the beam, but leaves the background on either side.
+// A second post at the source optionally blocks the ray toward the lamp.
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    var begin(cfg) => {
+        scene.camera.eye=zero;
+        scene.camera.target=[0.0,0.0,-4.0];
+        scene.camera.fov=48.0;
+        const black=scene.material(zero,0.0,1.0);
+        scene.add("Wall",0,"box",black,[0.0,0.0,-8.0],zero,[16.0,10.0,0.1]);
+        scene.add("Post",0,"box",black,[0.0,0.0,-2.4],zero,[0.52,4.0,0.15]);
+        if (cfg.game.intro)
+            scene.add("Shutter",0,"box",black,[-1.72,0.0,-4.0],zero,[0.14,1.0,1.0]);
+        scene.light(2,[-2.0,0.0,-4.0],[1.0,0.0,0.0],[268.0,82.0,17.0],8.0,0.19,4.6,9.0);
+        return !cfg.game.demo || scene.lights.scattering(0,5.0,false);
+    }
+    var draw(frame,capture) => {
+        capture.weather.day.hour=0.0;
+        return capture.render(frame,scene);
+    }
+    var step(command) => true;
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Shaft | drawn\n");
+    var end(ok) => { scene.release(); return true; }
+}

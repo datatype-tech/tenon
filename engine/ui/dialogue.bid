@@ -1,0 +1,141 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var layout=import("engine.ui.layout");
+private var motion=import("engine.ui.animation");
+private var type=import("engine.ui.paragraph");
+private const ink=0x041a26;
+private const paper=0xfff6e2;
+private const accent=0xffce76;
+private const sea=0x83f0db;
+private const keys=["first","second","third","fourth"];
+const open=64;
+const skip=65;
+const cancel=66;
+const select=67;
+const previous=71;
+const more=72;
+
+var DialogueBox() => {
+    var flow=import("engine.cinematic.dialogue").Dialogue();
+    var brand="D I A L O G U E";
+    private var body=layout.Box(0.0,0.0,0.0,0.0);
+    private var paragraph=type.Paragraph();
+    private var label=type.Paragraph();
+    private var step=0;
+    private var scroll=0;
+    private var lines=0;
+    private var height=0.0;
+    private var current="";
+
+    var active() => flow.active();
+    private var row(i) => layout.Box(body.x+12.0,body.y+102.0+i*26.3,body.w-24.0,22.8);
+    private var back() => layout.Box(body.x+body.w-40.0,body.y+8.0,31.0,17.0);
+    private var bind(focus) => {
+        focus.clear();
+        if (!flow.ready()) {
+            focus.add("reveal",layout.Box(body.x+8.0,body.y+31.0,body.w-16.0,body.h-43.0),true);
+            focus.events.bind(0,skip,0,0);
+        } else {
+            for (i in 0..flow.count()) {
+                focus.add(keys[i],this.row(i),true);
+                focus.events.bind(i,select+i,previous,more);
+            }
+        }
+        focus.add("cancel",this.back(),true);
+        focus.events.bind(focus.count()-1,cancel,previous,more);
+        focus.events.back(cancel);
+    }
+
+    var show(focus,viewport,zh) => {
+        if (!flow.start(zh)) return false;
+        body=viewport.anchor(0.105,0.5,264.0,229.0);
+        step=0; current=""; scroll=0;
+        this.bind(focus);
+        return true;
+    }
+    var tick(focus,code) => {
+        if (!flow.active()) return;
+        const ready=flow.ready();
+        flow.tick(1);
+        step=math.min(3600,step+1);
+        if (code==cancel) { flow.stop(); focus.clear(); return; }
+        if (code==skip) flow.reveal();
+        if (ready && code>=select && code<select+4 && flow.choose(code-select)) {
+            if (!flow.active()) { focus.clear(); return; }
+            step=0; scroll=0;
+            this.bind(focus);
+        } else if (flow.ready() && !ready) this.bind(focus);
+        if (ready && code==previous) scroll=math.min(math.max(0,lines-4),scroll+1);
+        if (ready && code==more) scroll=math.max(0,scroll-1);
+    }
+
+    private var text(canvas,fonts) => {
+        if (current!=flow.id()) {
+            current=flow.id();
+            height=flow.zh ? 10.8 : 9.3;
+            const size=body.w-31.0;
+            paragraph.layout(canvas,fonts,flow.text(),height,size);
+            while (paragraph.rows()>4 && height>8.0) {
+                height-=0.6;
+                paragraph.layout(canvas,fonts,flow.text(),height,size);
+            }
+            lines=paragraph.rows();
+        }
+        const line=paragraph.line(flow.visible);
+        const start=math.max(0,line-3-scroll);
+        const content=canvas.crop(body.x+14.0,body.y+35.0,body.w-28.0,61.0);
+        paragraph.draw(content,0.0,12.5,14.25,0,paper,255,start,4,flow.visible);
+        if (lines>4) {
+            const y=body.y+36.0+(56.0*start)/lines;
+            canvas.rounded(body.x+body.w-9.0,body.y+36.0,1.6,56.0,0.8,sea,55);
+            canvas.rounded(body.x+body.w-9.0,y,1.6,224.0/lines,0.8,sea,235);
+        }
+    }
+    private var answer(canvas,fonts,focus,i) => {
+        const b=this.row(i);
+        const on=focus.selected()==keys[i];
+        const size=flow.zh ? 9.9 : 8.7;
+        const active=focus.pressed()==keys[i];
+        const box=b.inset(active ? 1.0 : 0.0,active ? 1.0 : 0.0);
+        canvas.rounded(box.x,box.y,box.w,box.h,3.2,on ? accent : 0x103946,245);
+        const mid=b.y+b.h*0.5;
+        const x=b.x+11.0;
+        canvas.diamond(x,mid,3.5,on ? ink : sea,253);
+        canvas.diamond(x,mid,1.4,on ? accent : ink,253);
+        const region=canvas.crop(x+10.0,b.y,b.w-31.0,b.h);
+        const name=flow.caption(i);
+        label.layout(region,fonts,name,size,1e6);
+        const px=size*math.min(1.0,(b.w-31.0)/math.max(1.0,label.width));
+        if (px<size) label.layout(region,fonts,name,px,1e6);
+        label.draw(region,0.0,b.h*0.5+px*0.34,0.0,0,on ? ink : paper,254,0,1,label.count());
+    }
+
+    var draw(view,fonts,focus) => {
+        if (!flow.active()) return;
+        const x=body.x; const y=body.y;
+        const canvas=view.layer(0.0,0.0,motion.out((step+3)/14.0));
+        canvas.fade(0.0,0.0,view.center*2.0,view.bottom,ink,140,0);
+        canvas.rounded(x,y+3.8,body.w,body.h,7.0,0x00151c,126);
+        canvas.rounded(x-0.5,y-0.5,body.w+1.0,body.h+1.0,7.0,sea,65);
+        canvas.rounded(x,y,body.w,body.h,7.0,ink,246);
+        for (i in 0..5) {
+            const h=2.5+(flow.ready() ? 0.6 : 2.8)*math.sin(0.4*step+i*3.6);
+            canvas.rounded(x+14.0+3.1*i,y+16.6-h,1.7,2.0*h+1.0,0.8,sea,246);
+        }
+        const font=flow.zh ? fonts.han : fonts.latin;
+        canvas.fit(font,flow.speaker(),x+35.0,y+21.4,12.8,113.0,0,accent,255);
+        canvas.fit(fonts.latin,brand,x+body.w-48.0,y+19.7,7.2,66.0,2,sea,231);
+        const back=this.back();
+        const on=focus.selected()=="cancel";
+        canvas.rounded(back.x,back.y,back.w,back.h,3.2,on ? accent : 0x143c48,240);
+        canvas.text(fonts.latin,"ESC",back.x+15.5,back.y+11.3,7.4,1,on ? ink : paper,255);
+        canvas.fade(x+13.0,y+31.0,body.w-26.0,0.55,sea,162,33);
+        this.text(canvas,fonts);
+        if (flow.ready()) for (i in 0..flow.count()) this.answer(canvas,fonts,focus,i);
+        const zh=flow.zh;
+        const hint=flow.ready() ? (zh ? "上下选择    回车确认" : "UP / DOWN   Choose     ENTER   Confirm") :
+            (zh ? "回车显示全文" : "ENTER    Show full message");
+        canvas.fit(font,hint,x+14.0,y+218.0,7.8,176.0,0,sea,250);
+        if (lines>4) canvas.text(fonts.latin,"<   /   >",x+body.w-16.0,y+218.0,7.8,2,sea,245);
+    }
+}

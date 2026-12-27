@@ -1,0 +1,74 @@
+private var json=import("std.json");
+private var std=import("std");
+const climates=["auto","clear","sunset","cloudy","rain","storm","snow","fog","off"];
+
+// Keep the menu selection separate from the command-line default. Returning
+// to the first weather option must restore the launch conditions.
+var Preferences() => {
+    var level=10;
+    var shake=true;
+    var chinese=true;
+    var climate=0;
+    var style="auto";
+    var wind= -1.0;
+    private var writable=false;
+    private var pending=false;
+    private var slots=import("engine.gameplay.saves").Slots("");
+
+    private var data() => json.object().put("volume",json.from_integer(level))
+        .put("shake",json.from_bool(shake)).put("chinese",json.from_bool(chinese))
+        .put("climate",json.from_integer(climate));
+    private var read(doc) => {
+        if (doc.kind()!="object" || doc.get("shake").kind()!="boolean" ||
+            doc.get("chinese").kind()!="boolean") return false;
+        const volume=std.result(doc.get("volume").integer());
+        const weather=std.result(doc.get("climate").integer());
+        if (!volume.ok || !weather.ok || volume.value<0 || volume.value>10 ||
+            weather.value<0 || weather.value>=climates.length()) return false;
+        level=volume.value; climate=weather.value;
+        chinese=doc.get("chinese").boolean(); shake=doc.get("shake").boolean();
+        return true;
+    }
+    var open(folder) => {
+        slots=import("engine.gameplay.saves").Slots(folder);
+        pending=false;
+        writable=slots.enabled() && (!slots.exists("settings") || this.read(slots.get("settings",1)));
+        return writable;
+    }
+    // A resumed session uses the recording's initial state. Validate the
+    // local file before enabling future saves without loading its values.
+    var attach(folder) => {
+        var current=Preferences();
+        writable=current.open(folder);
+        slots=import("engine.gameplay.saves").Slots(folder);
+        return writable;
+    }
+    var commit(gain,motion,zh,selection) => {
+        if (gain<0 || gain>10 || selection<0 || selection>=climates.length()) return false;
+        if (!pending && level==gain && shake==motion && chinese==zh && climate==selection) return true;
+        level=gain; shake=motion; chinese=zh; climate=selection;
+        pending=writable && !slots.put("settings",1,this.data());
+        return !pending;
+    }
+
+    // Default sessions retain the smaller legacy tape formats. A recording
+    // with nondefault initial conditions is self-contained across devices.
+    var header() => {
+        if (level==10 && shake && chinese && climate==0 && style=="auto" && wind== -1.0) return "";
+        return this.data().put("style",json.from_string(style)).put("wind",json.from_number(wind)).encode();
+    }
+    var restore(text) => {
+        if (text.bytes()>512) return false;
+        const decoded=std.result(json.parse(text));
+        if (!decoded.ok || decoded.value.kind()!="object" || decoded.value.length()!=6) return false;
+        const doc=decoded.value;
+        const initial=std.result(doc.get("style").string());
+        const speed=std.result(doc.get("wind").number());
+        if (!initial.ok || !import("engine.weather.sky").valid(initial.value) || !speed.ok ||
+            !(speed.value== -1.0 || (speed.value>=0.0 && speed.value<=85.0)) || !this.read(doc))
+            return false;
+        style=initial.value; wind=speed.value;
+        writable=false; pending=false;
+        return true;
+    }
+}

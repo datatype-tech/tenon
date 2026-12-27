@@ -1,0 +1,69 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var anim=import("engine.animation.locomotion");
+private var s=import("engine.render.cpu.sampling");
+
+var Direction() => {
+    private var animator=anim.Controller();
+    var angle= -21.0;
+    var time=0.0;
+    private var x=2.18;
+    private var height=1.5;
+    private var camera_z=10.4;
+
+    var tick(rig,g) => {
+        if (g.phase=="paused") return true;
+        const dt=1.0/60.0;
+        time+=dt;
+        const r=g.player;
+        const playing=g.phase=="running";
+        if (playing && g.ticks==0) {
+            time=0.0;
+            animator=anim.Controller();
+            angle=51.0;
+            x=2.18;
+            height=1.5;
+        }
+        for (i in 0..g.events.size()) {
+            const event=g.events.kind(i);
+            if (event=="seal") animator.face.close_eye();
+            if (event=="jump") animator.face.speak("O",0.56,0.163);
+            if (event=="hit") animator.face.speak("A",0.88,0.12);
+            if (event=="won") animator.face.speak("E",0.62,0.23);
+        }
+        var override=r.motion();
+        if (g.phase=="won") override="Victory";
+        if (g.phase=="lost") override="Defeat";
+        if (g.phase=="title") override="Idle";
+        animator.face.smile=g.phase=="title" || g.phase=="won" ? 0.78 : 0.0;
+        animator.face.gaze=playing ? 0.39 : 0.14*math.sin(time);
+        if (!animator.tick(rig,dt,playing ? r.vx/0.724 : 0.0,r.vy,r.grounded,override,
+                           playing && r.trigger,playing ? r.aim : 0.0)) return false;
+        if (animator.footstep!=0) g.events.emit("step",r.x,r.y,animator.footstep);
+        const target=playing ? r.face*(r.windup>0 || r.cool>7 ? 62.0 : 50.0) : -21.0;
+        angle+=(target-angle)*0.22;
+        const follow=s.clamp(r.x+r.face*1.63,2.15,50.35);
+        const delta=follow-x;
+        x+=math.abs(delta)>5.4 ? delta : delta*0.121;
+        height+=(1.59+math.max(-0.47,r.y)*0.42-height)*0.083;
+        return true;
+    }
+
+    var camera(g,scene,shake,aspect) => {
+        const r=g.player;
+        const opening=g.phase=="title";
+        const end=g.phase=="won" || g.phase=="lost";
+        const zoom=opening ? 1.0 : (end ? s.smooth(0.0,54.0,double(g.transition)) : 0.0);
+        const narrow=math.max(0.0,1.0-aspect/1.42);
+        const lead=0.89*(1.0-narrow*0.81);
+        const target=x+(r.x-lead-x)*zoom+shake*math.sin(time*87.0);
+        const y=height+(r.y+0.956-height)*zoom+shake*math.sin(time*132.0);
+        scene.camera.eye=[target,y+1.81-zoom*1.28,camera_z-zoom*5.2];
+        scene.camera.target=[target,y,0.0];
+        scene.camera.fov=38.0-zoom*6.0+narrow*(29.0-zoom*16.0);
+        scene.atmosphere.start=11.26-zoom*5.12;
+        scene.atmosphere.wind=time*0.026;
+        scene.atmosphere.center=[0.18-zoom*0.13,0.187];
+        return scene;
+    }
+}

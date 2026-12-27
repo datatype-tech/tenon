@@ -1,0 +1,52 @@
+private var find=import("samples.showcase.search");
+private var test=import("std.test");
+private var editor=import("engine.ui.editor");
+
+var main() => {
+    var line=editor.Line();
+    const family="👩🏽‍🚀";
+    const accent="é";
+    const mark="🇨🇳";
+    test.assert(line.reset("船"+family+accent+mark,5) && line.count()==4 &&
+        line.offset(2)==3+family.bytes() && line.caret()==4,"display units");
+    line.move(-1,true,false); line.move(-1,true,false);
+    test.assert(line.selected()==accent+mark && line.anchor()==4 && line.caret()==2,"reverse selection");
+    test.assert(line.insert("灯塔航道") && line.value()=="船"+family+"灯塔航" &&
+        line.caret()==5 && !line.insert("道"),"truncate on a complete unit");
+    test.assert(line.undo() && line.selected()==accent+mark && line.caret()==2 &&
+        line.redo() && line.value()=="船"+family+"灯塔航","undo redo");
+    line.undo();
+    line.move(-1,false,false);
+    test.assert(line.caret()==2 && line.erase(-1,false) && line.value()=="船"+accent+mark &&
+        !line.redo() && line.erase(1,false) && line.value()=="船"+mark,"collapse, delete, branch");
+    line.all();
+    test.assert(!line.insert(import("std.string").from_codepoint(1)) && line.cut() && line.count()==0 && !line.cut() &&
+        !line.erase(1,false) && !line.erase(-1,false),"empty controls and boundaries");
+    test.assert(line.insert("e") && line.insert("́") && line.value()==accent &&
+        line.count()==1 && line.caret()==1,"merge a trailing accent");
+    test.assert(line.cancel() && line.value()=="船"+family+accent+mark && !line.undo(),"escape");
+    const input="Moon\r\nlight\t海上";
+    test.assert(line.reset(input,20) && line.value()=="Moon light 海上","paste line breaks");
+    line.move(-1,true,true);
+    test.assert(line.selected()=="上","CJK step");
+    line.move(-1,false,true);
+    test.assert(line.caret()==12 && line.erase(-1,true) && line.value()=="Moon light 上" &&
+        line.erase(-1,true) && line.value()=="Moon 上","word erase");
+    line.place(-1,false); line.move(1,true,true);
+    test.assert(line.selected()=="Moon ","word selection");
+    line.place(80,true);
+    test.assert(line.selected()==line.value() && !line.reset(input,2) &&
+        !line.reset("a",0) && line.value()=="Moon 上","clamp and validate");
+    test.assert(line.reset("a".repeat(4095),4096) && !line.insert("月") &&
+        line.insert("x月") && line.count()==4096 && !line.insert("e".repeat(4097)),"byte bound");
+    line.reset("",128);
+    for (i in 0..60) line.insert("水");
+    for (i in 0..40) line.undo();
+    test.assert(line.count()==29 && !line.undo(),"bounded history");
+    for (i in 0..40) line.redo();
+    test.assert(line.count()==60 && !line.redo(),"restore newest");
+    test.assert(find.matches(5,"  CloTh") && find.matches(5,"旗帜") &&
+        find.matches(5,"WIND") && find.matches(5,"06") && find.matches(5,"6") &&
+        !find.matches(4,"旗帜") && !find.matches(9,""),"Chinese, English, effect, id");
+    return test.report();
+}

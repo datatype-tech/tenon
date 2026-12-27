@@ -1,0 +1,72 @@
+private var math=import("std.math");
+private var sprites=import("engine.ui.sprites");
+private var ui=import("engine.ui.layout");
+private const chalk=0xfff7e6;
+private const base=0x041e2c;
+private const foam=0x89ebdf;
+private const gold=0xffcd75;
+
+private var edge(d) => num(255.0*math.max(0.0,math.min(1.0,0.5-d)));
+
+// Cache the ink mask of one revolution. The clock follows race time exactly
+// when paused, resumed or fast-forwarded by a replay.
+var Dials() => {
+    private var sheet=sprites.Sheet();
+    private var hand=sprites.Strip();
+    private var clock=import("engine.ui.counter").Counter(""," s");
+    private var speed=import("engine.ui.counter").Counter(""," KT");
+
+    private var face(n) => {
+        const a=n*math.pi/6.0;
+        const dx=math.sin(a);
+        const dy= -math.cos(a);
+        for (j in 0..32) for (i in 0..32) {
+            const x=i-15.5; const y=j-16.5;
+            const radius=math.sqrt(x*x+y*y);
+            const rim=math.abs(radius-11.9)-1.35;
+            const s=math.min(7.8,math.max(0.0,dx*x+dy*y));
+            const needle=math.sqrt((x-s*dx)*(x-s*dx)+(y-s*dy)*(y-s*dy))-1.45;
+            const crown=math.max(math.abs(x)-3.7,math.abs(y+15.0)-1.35);
+            const alpha=edge(math.min(math.min(rim,crown),math.min(needle,radius-2.2)));
+            if (alpha>0) sheet.put(n*32+i,j,0xffffff,alpha);
+        }
+        return hand.add(n,5);
+    }
+
+    var open() => {
+        if (!sheet.create(416,32)) return false;
+        for (i in 0..12) if (!this.face(i)) return false;
+        // A nine-slice bezel in the unused last cell.
+        for (j in 0..32) for (i in 0..32) {
+            const x=math.max(0.0,math.abs(15.5-i)-4.0);
+            const y=math.max(0.0,math.abs(15.5-j)-4.0);
+            const d=math.sqrt(x*x+y*y);
+            const ink=d>10.2 ? 0x47727a : (j<5 ? 0x0f303c : base);
+            sheet.put(384+i,j,ink,edge(d-11.6));
+        }
+        return true;
+    }
+    var close() => sheet.close();
+    private var plate(c,x,y,w,h) =>
+        sheet.tile(12,32,32).panel(c,ui.Box(x,y,w,h),14,14,14,14,0.36,223);
+
+    var draw(c,g,fonts,zh,left) => {
+        const w=2.0*c.center;
+        const h=c.bottom-34.0;
+        this.plate(c,w-89.0,11.0,77.0,29.0);
+        var watch=sheet.tile(hand.frame(g.elapsed,sprites.loop),32,32);
+        watch.tint=left<8 ? 0xff895c : gold;
+        watch.draw(c,ui.Box(w-80.5,17.1,16.0,16.0),255);
+        c.text(fonts.latin,clock.read(left),w-40.7,30.4,14.3,1,watch.tint,255);
+        this.plate(c,12.0,h,144.0,23.0);
+        c.text(fonts.latin,speed.read(num(math.round(g.speed*1.94384))),22.0,h+14.7,9.2,0,chalk,255);
+        import("engine.ui.widgets").meter(c,ui.Box(62.0,h+9.0,81.0,4.5),
+            g.charge,0x426069,g.charge>=0.99 ? gold : foam);
+        if (g.guide.active) return;
+        this.plate(c,12.0,h-22.5,zh ? 66.0 : 81.0,17.6);
+        c.rounded(17.4,h-19.1,11.0,11.0,1.6,foam,238);
+        c.text(fonts.latin,"L",22.9,h-11.0,8.0,1,base,255);
+        if (zh) c.text(fonts.han,"按住引航",33.0,h-11.1,7.8,0,chalk,255);
+        else c.text(fonts.latin,"Hold to pilot",33.0,h-11.1,7.3,0,chalk,255);
+    }
+}

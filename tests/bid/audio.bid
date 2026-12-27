@@ -1,0 +1,58 @@
+private var test=import("std.test");
+private var proc=import("std.process");
+private var audio=import("engine.audio.mixer");
+private const zero=[0.0,0.0,0.0];
+
+private var measure(layout) => {
+    var m=audio.Mixer();
+    test.assert(m.open(layout,false),"mixer init");
+    const clip=m.load(proc.arg(1)+"/steam.wav");
+    const song=m.load(proc.arg(1)+"/lantern.ogg");
+    test.assert(m.duration(song)>31.9 && m.duration(clip)>2.5,"Ogg, WAV");
+    test.assert(m.load("missing.wav")<0 && m.play(-1,1,true,1.0,1.0)<0,"invalid clip");
+    const key=m.play_at(clip,audio.effects,true,1.0,1.0,[-2.0,0.0,-1.0]);
+    test.assert(key>0 && m.advance(8192) && m.level(0)>m.level(1)*2.0,"left source");
+    test.assert(m.source(key,[2.0,0.0,-1.0],zero,1.0,0.0) && m.advance(1024),"move source");
+    test.assert(m.advance(8192) && m.level(1)>m.level(0)*2.0,"right source");
+    const up=[0.0,1.0,0.0];
+    test.assert(m.listen(zero,[0.0,0.0,1.0],up,zero) && !m.listen(zero,up,up,zero),"listener axes");
+    m.source(key,[2.0,0.0,1.0],zero,1.0,0.0);
+    m.advance(1024);
+    test.assert(m.advance(8192) && m.level(0)>m.level(1)*2.0,"listener yaw");
+    if (layout>2) {
+        m.source(key,[0.0,0.0,-3.0],zero,1.0,0.0);
+        m.advance(1024);
+        test.assert(m.advance(4096) && m.level(4)>m.level(0) && m.level(5)>m.level(1),"rear");
+        if (layout==8) {
+            m.source(key,[3.0,0.0,0.0],zero,1.0,0.0);
+            m.advance(1024);
+            test.assert(m.advance(4096) && m.level(6)>m.level(7),"side");
+        }
+    }
+    test.assert(m.stop(key,0.01) && m.advance(4096) && !m.playing(key),"fade and tail");
+    const music=m.play(song,audio.music,true,0.0,1.0);
+    test.assert(music>0 && m.fade(music,1.0,0.1) && m.pitch(music,0.95),"music start");
+    test.assert(m.advance(16384) && m.level(0)>0.01,"music gain");
+    m.paused=true;
+    test.assert(m.advance(256) && m.level(1)==0.0 && m.playing(music),"pause");
+    m.paused=false;
+    test.assert(m.bus(1,0.0) && m.advance(512) && m.advance(512) && m.level(0)==0.0,"mute");
+    test.assert(m.unload(song) && !m.playing(music) && !m.stop(music,0.0),"free live clip");
+    test.assert(m.room(0.4,0.64) && !m.room(1.2,2.0),"room");
+    test.assert(m.record(proc.arg(2)+import("std.json").from_integer(layout).encode()+".wav"),"record");
+    const ding=m.play_at(clip,audio.effects,false,0.6,1.0,[-2.0,0.0,0.0]);
+    const before=m.frames;
+    for (i in 0..6) test.assert(m.advance(800),"fractional block");
+    test.assert(ding>0 && m.frames==before+4800 && m.finish(),"exact sample count");
+    m.close();
+}
+
+var main() => {
+    for (layout in [0,2,6,8]) measure(layout);
+    var m=audio.Mixer();
+    test.assert(!m.open(9,false) && m.open(0,true),"SDL stream");
+    const key=m.play(m.load(proc.arg(1)+"/jump.wav"),audio.effects,false,1.0,1.0);
+    test.assert(key>0 && m.pump(0.08) && m.frames>0 && !m.record("unexpected.wav"),"device queue");
+    m.close();
+    return test.report();
+}

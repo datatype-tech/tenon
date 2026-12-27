@@ -1,0 +1,78 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var api=import("native.audio");
+private var voices=import("engine.audio.voices");
+private var spatial=import("engine.audio.spatial");
+
+var Master() => {
+    private var buffers=c.doubles();
+    private var delays=c.doubles();
+    private var cursor=[0,0,0,0];
+    private var lfe=0.0;
+    private var wet=0.0;
+    private var decay=0.0;
+    var peak=c.doubles();
+
+    var init() => {
+        for (i in 0..8) peak.push(0.0);
+        for (i in 0..(8*voices.block)) buffers.push(0.0);
+    }
+    var room(amount,feedback) => {
+        if (!(amount>=0.0 && amount<=1.0 && feedback>=0.0 && feedback<=0.96)) return false;
+        wet=amount;
+        decay=feedback;
+        if (wet>0.0 && delays.length()==0) for (i in 0..12000) delays.push(0.0);
+        return true;
+    }
+    // Four decorrelated delay lines with an orthogonal feedback matrix.
+    private var reverb(i,channels) => {
+        const length=[1423,1747,2089,2687];
+        var x=0.0;
+        for (k in 0..channels) x+=buffers.get(i+k);
+        var a=[0.0,0.0,0.0,0.0];
+        for (k in 0..4) a[k]=delays.get(k*3000+cursor[k]);
+        const b=[a[0]+a[1]+a[2]+a[3],a[0]-a[1]+a[2]-a[3],
+                 a[0]+a[1]-a[2]-a[3],a[0]-a[1]-a[2]+a[3]];
+        for (k in 0..4) {
+            delays.set(k*3000+cursor[k],x*0.25+b[k]*0.5*decay);
+            cursor[k]=(cursor[k]+1)%length[k];
+            const j=i+(k<2 || channels==2 ? k%2 : k+2);
+            buffers.set(j,buffers.get(j)+wet*a[k]);
+        }
+    }
+    var clear() => { for (k in 0..8) peak.set(k,0.0); }
+    var meter(channels,start,n) => {
+        for (var i=start;i<start+n;i++) {
+            for (k in 0..channels) peak.set(k,math.max(peak.get(k),math.abs(buffers.get(i*8+k))));
+        }
+    }
+    var mix(id,channels,bank,paused) => {
+        const b=buffers;
+        for (i in 0..(voices.block*8)) b.set(i,0.0);
+        if (!paused) {
+            for (i in 0..voices.limit) {
+                if (bank.keys.get(i)>0 && !spatial.mix(id,channels,bank,i,b)) return false;
+            }
+        }
+        const volume=bank.buses.get(0);
+        for (j in 0..voices.block) {
+            const i=j*8;
+            if (wet>0.0 && !paused) this.reverb(i,channels);
+            if (channels>2 && !paused) {
+                var sum=0.0;
+                for (k in 0..channels) if (k!=3) sum+=b.get(i+k);
+                lfe+=0.0143*(sum*0.32-lfe);
+                b.set(i+3,lfe);
+            }
+            for (k in 0..channels) {
+                var x=b.get(i+k)*volume;
+                const extra=math.abs(x)-0.84;
+                if (extra>0.0) x=(x<0.0 ? -1.0 : 1.0)*(0.84+0.16*extra/(0.16+extra));
+                b.set(i+k,x);
+            }
+            if (api.put(id,j,b.get(i),b.get(i+1),b.get(i+2),b.get(i+3),
+                        b.get(i+4),b.get(i+5),b.get(i+6),b.get(i+7))!=1) return false;
+        }
+        return true;
+    }
+}

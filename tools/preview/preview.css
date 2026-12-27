@@ -1,0 +1,56 @@
+* { box-sizing:border-box }
+:root {
+  color-scheme:dark;
+  --gold:#f2c579;
+  --muted:#9ab8b8;
+  --line:#284146;
+  font:16px/1.7 system-ui, "Noto Sans CJK SC", sans-serif;
+  background:#071417;
+  color:#fbf4e2;
+}
+body { margin:0; background:radial-gradient(ellipse at 72% 18%,#16414a 0,transparent 48%) }
+.shell { width:min(90%,1170px); margin:auto }
+header, footer, .row, figcaption, .brand, nav { display:flex; align-items:center; justify-content:space-between; gap:1em }
+header { padding:1.3rem 0; border-bottom:1px solid var(--line) }
+.brand { gap:.52em; letter-spacing:-.04em; font:650 1.8rem/1.1 system-ui }
+.brand i { width:1.05em; height:1.02em; position:relative; display:inline-block }
+.brand i:before, .brand i:after { content:""; position:absolute; background:var(--gold) }
+.brand i:before { width:100%; height:33%; top:10%; clip-path:polygon(0 0,38% 0,38% 58%,62% 58%,62% 0,100% 0,100% 100%,0 100%) }
+.brand i:after { height:100%; width:38%; left:31%; clip-path:polygon(32% 0,68% 0,68% 46%,100% 46%,100% 100%,0 100%,0 46%,32% 46%) }
+nav { gap:clamp(1.1rem,4vw,3.5rem); font-size:.92rem }
+a { text-decoration:none; color:inherit }
+a:hover, a:focus-visible, figcaption a { color:var(--gold) }
+a:focus-visible, video:focus-visible { outline:2px solid var(--gold); outline-offset:5px }
+section { padding:clamp(2.5rem,5vw,4.7rem) 0; border-bottom:1px solid var(--line) }
+.portrait { display:grid;grid-template-columns:1.38fr 1fr;gap:9%;align-items:center }
+#courier video { aspect-ratio:4/3 }
+.hero { display:grid; grid-template-columns:1fr 2.06fr; gap:6%; align-items:center }
+h1, h2, p, figure { margin:0 }
+h1 { font-size:clamp(4.2rem,7.7vw,6.7rem); font-family:"Noto Serif CJK SC",serif; line-height:1.25; letter-spacing:.15em }
+h2 { font-size:clamp(1.55rem,3vw,2.4rem); letter-spacing:.085em; font-weight:560 }
+.label, .title, small, footer { font:500 .78rem/1.6 ui-monospace,monospace; letter-spacing:.08em }
+.label { color:var(--gold); margin-bottom:.65em; letter-spacing:.16em }
+.title { font:bold clamp(.92rem,1.5vw,1.2rem)/1.5 system-ui; letter-spacing:.21em; color:#ffda94 }
+article p:not(.label) { line-height:1.92; color:#c4d9d8; margin:1.45em 0; max-width:20em }
+.button { display:inline-flex; align-items:center; gap:1.5rem; font-size:.9em; font-weight:600; background:var(--gold); color:#102022; padding:.57rem 1.4rem; border-radius:3px }
+.button span { font:1.2rem/1 system-ui }
+.button:hover, .button:focus-visible { background:#ffdda1; color:black }
+.row { margin-bottom:1.5rem; align-items:baseline }
+video, img { width:100%; display:block; aspect-ratio:16/9; background:#071011; border-radius:5px; outline:1px solid #deebef22 }
+.hero video { box-shadow:0 18px 65px #0003 }
+figcaption { padding-top:.78rem; font-size:.91rem; flex-wrap:wrap; gap:.25em }
+small, footer { color:var(--muted) }
+.grid { display:grid; grid-template-columns:repeat(2,1fr); gap:clamp(1.3em,3vw,2.6em) }
+.three { grid-template-columns:repeat(3,1fr) }
+footer { padding:2rem 0 3rem; font-size:.76rem }
+footer strong { letter-spacing:.24em }
+@media(max-width:800px) {
+  .hero { display:flex; flex-direction:column; align-items:stretch; gap:2rem }
+  .portrait { display:flex; flex-direction:column-reverse; gap:2rem; align-items:stretch }
+  .grid { grid-template-columns:1fr }
+  article p:not(.label) { max-width:none; margin:1rem 0 }
+  h1 { font-size:4rem }
+  .row { flex-wrap:wrap; gap:.4rem }
+  .label, .row small, footer { font-size:.69rem }
+  .brand { font-size:1.5rem }
+}

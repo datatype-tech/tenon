@@ -1,0 +1,21 @@
+@interface
+var Director() => {
+    var begin(scene,clip,once);
+    var pose(scene,time);
+    var camera(view);
+}
+
+var Playback() => {
+    private var index= -1;
+    private var hold=false;
+    var begin(scene,clip,once) => {
+        index=clip;
+        hold=once;
+        return true;
+    }
+    var pose(scene,time) => {
+        if (scene.timeline.count()>0) return scene.timeline.sample(scene,time,hold);
+        return scene.rig.sample(index,time,!hold) && scene.rig.commit(scene);
+    }
+    var camera(view) => view;
+}

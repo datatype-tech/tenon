@@ -1,0 +1,59 @@
+private var m=import("engine.core.math3");
+private var api=import("native.mesh");
+private var cost=import("engine.render.clusters.cost");
+
+private var normal(data,offset,fallback) => {
+    const n=cost.read(data,offset+3);
+    return m.dot(n,n)<1e-12 ? fallback : n;
+}
+
+// Output exactly the same packed triangles as procedural geometry. Collapsed
+// triangles can occur after skinning or conversion to float32 on the bridge.
+private var emit(mesh,data,history,indices,first,end) => {
+    var written=false;
+    for (var i=first;i<end;i+=3) {
+        const j=indices.get(i);
+        const k=indices.get(i+1);
+        const l=indices.get(i+2);
+        const a=cost.read(data,j);
+        const b=cost.read(data,k);
+        const d=cost.read(data,l);
+        const n=m.unit(m.cross(m.sub(b,a),m.sub(d,a)));
+        if (m.dot(n,n)<0.5) continue;
+        const status=mesh.moving(a,b,d,normal(data,j,n),normal(data,k,n),normal(data,l,n),
+            cost.read(history,j/cost.stride*3),cost.read(history,k/cost.stride*3),cost.read(history,l/cost.stride*3));
+        if (status==2) continue;
+        if (status!=1 || import("native.render").coordinates2(mesh.frame,
+            data.get(j+6),data.get(j+7),data.get(j+8),data.get(j+9),
+            data.get(k+6),data.get(k+7),data.get(k+8),data.get(k+9),
+            data.get(l+6),data.get(l+7),data.get(l+8),data.get(l+9))!=1) return false;
+        written=true;
+    }
+    return written;
+}
+
+// A result of 1 uses the original topology, 2 selects the reduced index list.
+var select(tree,mesh,data,indices,animated,part,first,end) => {
+    const total=(end-first)/3;
+    const threshold=api.budget(mesh.frame,0);
+    if (threshold<0.0) return 0;
+    var index= -1;
+    if (threshold>0.0 && total>96) {
+        index=tree.root(part);
+        const built=index== -1 ? 1 : 0;
+        if (built==1) index=tree.create(data,indices,animated,part,first,end);
+        if (index>=0) {
+            if (!import("engine.render.clusters.select").choose(tree,mesh,index,threshold,total,built))
+                return 0;
+            return 2;
+        }
+    }
+    const moving=index== -2 ? total : 0;
+    return api.record(mesh.frame,total,0,0,0,moving,0,0,0);
+}
+
+var submit(tree,mesh,data,history,indices,animated,part,first,end) => {
+    const result=select(tree,mesh,data,indices,animated,part,first,end);
+    if (result==2) return emit(mesh,data,history,tree.selected,0,tree.selected.length());
+    return result==1 && emit(mesh,data,history,indices,first,end);
+}

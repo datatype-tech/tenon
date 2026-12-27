@@ -1,0 +1,63 @@
+private var test=import("std.test");
+private var ui=import("engine.ui.sprites");
+private var layout=import("engine.ui.layout");
+private var fb=import("native.screen");
+private var rt=import("native.render");
+private var pixel(id,x,y) => fb.get(id,y*410+x);
+
+private var clock_test() => {
+    var clip=ui.Strip();
+    test.assert(clip.frame(1,ui.loop)==-1 && !clip.add(-1,1) && !clip.add(0,0),"empty");
+    test.assert(clip.add(4,2) && clip.add(2,3) && clip.add(7,1) && clip.add(5,2),"timed frames");
+    test.assert(clip.frame(8,ui.once)==5 && clip.frame(8,ui.loop)==4,"hold and wrap");
+    test.assert(clip.period(ui.pingpong)==12 && clip.frame(12,ui.pingpong)==4,"period");
+    const poses=[4,4,2,2,2,7,5,5,7,2,2,2];
+    for (i in 0..12) test.assert(clip.frame(i,ui.pingpong)==poses[i],"pingpong");
+}
+var main() => {
+    clock_test();
+    var sheet=ui.Sheet();
+    test.assert(!sheet.create(0,2) && !sheet.create(8192,8192) && sheet.create(5,3),"bounds");
+    for (j in 0..3) for (i in 0..3)
+        sheet.put(i,j,(i+1)*0x10000+(j+1)*0x100,255);
+    test.assert(!sheet.put(-1,0,0,255) && !sheet.put(5,0,0,255) &&
+        !sheet.put(1,1,0,256) && !sheet.tile(5,1,3).valid(),"reject overflow");
+    test.assert(!sheet.load("!invalid.png") && sheet.valid(),"retain after missing asset");
+    const id=rt.create(0,-1);
+    var scene=import("samples.studio").build();
+    var capture=import("engine.render.capture").Capture();
+    capture.spp=1; capture.width=410; capture.height=270; capture.bounces=0;
+    test.assert(capture.render(id,scene) && capture.display(id,0),"display");
+    var c=import("engine.ui.canvas").Canvas(id,410,270);
+    c.rect(0.0,0.0,410.0,270.0,0,255);
+    var panel=sheet.tile(0,3,3);
+    const b=layout.Box(3.0,8.0,28.0,41.0);
+    test.assert(panel.panel(c,b,1,1,1,1,4.0,255) && pixel(id,6,8)==0x10100 &&
+        pixel(id,7,12)==0x20200 && pixel(id,30,48)==0x30300,"panel corners, center, edge");
+    test.assert(!panel.panel(c,b,2,1,1,1,4.0,255),"no center");
+    panel.flip_x=true; panel.flip_y=true;
+    test.assert(panel.panel(c,b,1,1,1,1,4.0,255) && pixel(id,3,8)==0x30300,"mirrored panel");
+    test.assert(panel.panel(c,layout.Box(33.0,3.0,2.0,2.0),1,1,1,1,4.0,255) &&
+        pixel(id,34,4)==0x10100,"small panel shrinks corners");
+    sheet.put(3,0,0xffffff,255);
+    sheet.put(4,0,0xff00ff,0);
+    var strip=sheet.region(3,0,2,1);
+    strip.tint=0x00ffff;
+    const clipped=c.crop(50.0,0.0,10.0,6.0).layer(0.0,0.0,0.5);
+    test.assert(strip.draw(clipped,layout.Box(-1.0,0.0,11.0,9.0),255) &&
+        pixel(id,49,2)==0 && pixel(id,50,1)==0x008080 && pixel(id,54,2)==0x004040 &&
+        pixel(id,54,6)==0 && pixel(id,59,0)==0,"alpha weighted sampling and clip");
+    strip.smooth=false;
+    test.assert(strip.draw(c,layout.Box(50.0,10.0,16.0,2.0),255) &&
+        pixel(id,57,10)==0x00ffff && pixel(id,58,10)==0,"nearest");
+    const path=import("std.process").arg(1);
+    test.assert(capture.save(id,path,0) && sheet.load(path),"reload PNG");
+    test.assert(!strip.valid() && !strip.draw(c,b,255),"stale region");
+    test.assert(sheet.width==410 && sheet.height==270 &&
+        sheet.region(50,10,8,1).draw(c,b,255) && pixel(id,15,15)==0xffff,"image roundtrip");
+    sheet.close(); sheet.close();
+    test.assert(!sheet.valid(),"close");
+    scene.release();
+    rt.destroy(id);
+    return test.report();
+}

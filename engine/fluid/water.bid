@@ -1,0 +1,101 @@
+private var c=import("std.collections");
+private var api=import("native.rays");
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+private var optics=import("engine.fluid.optics");
+
+const sea=1;
+const river=2;
+const waterfall=3;
+
+private var Surface() => {
+    var kind=0;
+    var level=0.0;
+    var flow=0.0;
+    var foam=0.0;
+    var impact=0.0;
+    var tint=[0.0,0.0,0.0];
+    var absorption=[0.0,0.0,0.0];
+
+    var load(a,i) => {
+        const k=i*11;
+        kind=num(a.get(k));
+        level=a.get(k+1); flow=a.get(k+2); foam=a.get(k+3); impact=a.get(k+4);
+        tint=s.read(a,k+5); absorption=s.read(a,k+8);
+    }
+}
+
+var Water() => {
+    var wakes=import("engine.fluid.wake").Trails();
+    var mist=import("engine.fluid.mist").Plume();
+    private var objects=c.numbers();
+    private var params=c.doubles();
+    var enabled() => objects.length()>0;
+    var count() => objects.length();
+    var object(i) => objects.get(i);
+    var kind(i) => num(params.get(i*11));
+    var upload(frame) => {
+        for (i in 0..objects.length()) {
+            const k=11*i;
+            const a=params;
+            if (import("native.environment").water(frame,objects.get(i),num(a.get(k)),a.get(k+1),
+                a.get(k+2),a.get(k+3),a.get(k+4),a.get(k+5),a.get(k+6),a.get(k+7),
+                a.get(k+8),a.get(k+9),a.get(k+10))==0) return false;
+        }
+        return wakes.upload(frame);
+    }
+    private var find(object) => {
+        for (i in 0..objects.length()) if (objects.get(i)==object) return i;
+        return -1;
+    }
+    var add(entity,kind,tint,absorption,level,flow,foam,impact) => {
+        const object=import("engine.render.mesh").object_id(entity);
+        if (entity<=0 || kind<sea || kind>waterfall || this.find(object)>=0 ||
+            !(foam>=0.0 && foam<=1.0 && flow>=-100.0 && flow<=100.0 &&
+            level>=-1e6 && level<=1e6 && impact>=-1e6 && impact<=1e6)) return false;
+        for (x in tint) if (!(x>=0.0 && x<=10.0)) return false;
+        for (x in absorption) if (!(x>=0.0 && x<=100.0)) return false;
+        objects.push(object);
+        for (x in [double(kind),level,flow,foam,impact]) params.push(x);
+        for (x in tint) params.push(x);
+        for (x in absorption) params.push(x);
+        return true;
+    }
+    var clear() => { objects.clear(); params.clear(); mist.clear(); wakes.clear(); }
+
+    // Draw on the film before temporal reconstruction, preserving motion, IDs,
+    // normals and primary depth for upscalers, AOVs and weather occlusion.
+    var resolve(ctx,weather,shift) => {
+        if (!this.enabled()) return true;
+        const id=ctx.frame;
+        if (api.secondary(id)==0) return false;
+        const lens=ctx.camera;
+        var surface=Surface();
+        var last= -1;
+        var k= -1;
+        for (y in 0..ctx.height) {
+            const dy=m.mul(lens.up,1.0-(2*y+1.0+2.0*shift[1])/ctx.height);
+            for (x in 0..ctx.width) {
+                const i=y*ctx.width+x;
+                const object=num(api.read(id,i,14,0));
+                if (object<=0) continue;
+                if (object!=last) {
+                    k=this.find(object);
+                    if (k>=0) surface.load(params,k);
+                    last=object;
+                }
+                if (k<0) continue;
+                const depth=api.read(id,i,3,0);
+                const dx=m.mul(lens.right,(2*x+1.0+2.0*shift[0])/ctx.width-1.0);
+                const delta=m.add(dx,dy);
+                const d=lens.ortho ? lens.forward : m.unit(m.add(lens.forward,delta));
+                const p=m.add(lens.eye,m.add(m.mul(lens.forward,depth),m.mul(delta,lens.ortho ? 1.0 : depth)));
+                const n=m.unit(import("engine.render.filter").sample3(id,i,4,0));
+                const rgb=surface.kind==waterfall ? optics.curtain(ctx,p,n,d,weather,surface) :
+                    optics.shade(ctx,p,n,d,weather,surface,depth,object,wakes);
+                if (api.rgb(id,i,0,rgb[0],rgb[1],rgb[2])==0) return false;
+            }
+        }
+        return mist.apply(ctx,weather);
+    }
+}

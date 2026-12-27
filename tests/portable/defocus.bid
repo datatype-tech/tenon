@@ -1,0 +1,45 @@
+private const zero=[0.0,0.0,0.0];
+
+// Two resolution charts have identical projected stripe widths. The demo
+// swaps the focal plane without changing the camera or either chart.
+var Game() => {
+    var scene=import("tenon.engine.render.scene").Scene();
+    var begin(cfg) => {
+        scene.camera.eye=zero;
+        scene.camera.target=[0.0,0.0,-3.0];
+        scene.camera.fov=48.0;
+        scene.camera.aperture=0.18;
+        scene.camera.focus=cfg.game.demo ? 9.0 : 3.0;
+        scene.zenith=zero; scene.horizon=zero; scene.ground=zero;
+        const black=scene.material(zero,0.0,0.8);
+        const light=cfg.game.intro ? [4.0,0.12,0.035] : [4.0,4.0,4.0];
+        const white=scene.surface(zero,0.0,0.5,0.0,1.0,light,0,1.0,zero,0.0);
+        if (cfg.game.intro) {
+            var film=import("tenon.engine.cinematic.film").Film();
+            const shot="{\"version\":1,\"duration\":2,\"look\":["+
+                "[\"saturation\",[[0,1,\"step\"],[1,0,\"cubic\"]]],"+
+                "[\"bloom\",[[0,0.27,\"linear\"]]],"+
+                "[\"temperature\",[[0,-0.53,\"linear\"]]],"+
+                "[\"vignette\",[[0,0.71,\"smooth\"]]]]}";
+            if (!film.read(scene,shot,true) || !film.timeline.seek(1.0)) return false;
+            scene.camera=film.timeline.camera(scene.camera);
+        }
+        for (i in 0..2) {
+            const z=i==0 ? 3.0 : 9.0;
+            for (j in 0..32) {
+                const x=(i==0 ? -0.38 : 0.38)+(j-15.5)*0.018;
+                const name=import("std.json").from_integer(i*32+j).encode();
+                if (scene.add("bar"+name,0,"box",j%2==0 ? black : white,[x*z,0.0,-z],
+                    zero,[0.018*z,0.47*z,0.001*z])<1) return false;
+            }
+        }
+        return true;
+    }
+    var step(command) => true;
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(frame,capture) => capture.render(frame,scene);
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("DOF | drawn\n");
+    var end(ok) => { scene.release(); return true; }
+}

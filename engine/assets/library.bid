@@ -1,0 +1,41 @@
+private var loc=import("engine.assets.locations");
+private var paths=import("std.path");
+private var math=import("std.math");
+private var decimal(x) => import("std.json").from_integer(x).encode();
+
+var base() => loc.base();
+var project() => loc.project();
+var checkout(binary) => loc.checkout(binary);
+var root() => loc.root();
+
+// Screen height with a dead band so a moving camera cannot flicker between levels.
+var detail(pixels,previous) => {
+    if (previous==0 && pixels>=195.0) return 0;
+    if (previous==2 && pixels<=110.0) return 2;
+    if (pixels>(previous==1 ? 245.0 : 220.0)) return 0;
+    if (pixels<(previous==1 ? 76.0 : 92.0)) return 2;
+    return 1;
+}
+
+var projected(height,distance,fov,lines) => {
+    if (distance<=0.0 || fov<=0.0 || fov>=179.0) return 1e12;
+    return height*double(lines)/(2.0*distance*import("engine.core.math3").tangent(fov*0.5));
+}
+
+private const models=["Courier","Sentry","Beacon","Gate","Bridge","Watchtower","Crate","Lantern"];
+
+var show() => {
+    for (model in models) print("builtin:{str} | GLB | LOD 0, 1, 2\n",model);
+}
+
+var lookup(name,lod) => {
+    if (lod<0 || lod>2) return "";
+    for (model in models) {
+        if (name=="builtin:"+model) {
+            const folder=model=="Courier" ? "characters" : "props";
+            const suffix=lod==0 ? "" : "_L"+decimal(lod);
+            return paths.join(root(),"library/"+folder+"/"+model+suffix+".glb");
+        }
+    }
+    return "";
+}

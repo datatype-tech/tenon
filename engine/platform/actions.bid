@@ -1,0 +1,93 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var input=import("native.platform");
+
+// Look up names once during setup. Each action can combine several keys,
+// buttons and signed axes without allocating strings in the frame loop.
+var Actions() => {
+    private var names=c.strings();
+    private var values=c.doubles();
+    private var states=c.numbers();
+    private var actions=c.numbers();
+    private var devices=c.numbers();
+    private var codes=c.numbers();
+    private var scales=c.doubles();
+    private var zones=c.doubles();
+
+    var action(name) => {
+        if (name=="") return -1;
+        for (i in 0..names.length()) {
+            if (names.get(i)==name) return i;
+        }
+        names.push(name);
+        values.push(0.0);
+        states.push(0);
+        return names.length()-1;
+    }
+    private var valid(id) => id>=0 && id<names.length();
+    private var bind(id,device,code,scale,dead) => {
+        if (!this.valid(id) || device<0 || device>2 || code<0 ||
+            !math.finite(scale) || dead>=1.0) return false;
+        actions.push(id);
+        devices.push(device);
+        codes.push(code);
+        scales.push(scale);
+        zones.push(dead);
+        return true;
+    }
+    var button(id,device,code,scale) => this.bind(id,device,code,scale,-1.0);
+    var key(id,name,scale) => {
+        const code=input.scancode(name);
+        return code>0 && this.button(id,0,code,scale);
+    }
+    var stick(id,code,scale,dead) => {
+        return code<=5 && dead>=0.0 && this.bind(id,2,code,scale,dead);
+    }
+    var value(id) => this.valid(id) ? values.get(id) : 0.0;
+    var held(id) => this.valid(id) && states.get(id)%2==1;
+    var pressed(id) => this.valid(id) && states.get(id)/2%2==1;
+    var released(id) => this.valid(id) && states.get(id)/4%2==1;
+
+    var begin() => {
+        for (i in 0..names.length()) {
+            values.set(i,0.0);
+            states.set(i,states.get(i)%2);
+        }
+    }
+    var accumulate(id,x,pressed,released) => {
+        if (!this.valid(id)) return;
+        values.set(id,values.get(id)+x);
+        if (pressed && !this.pressed(id)) states.set(id,states.get(id)+2);
+        if (released && !this.released(id)) states.set(id,states.get(id)+4);
+    }
+    var finish() => {
+        for (id in 0..names.length()) {
+            const x=math.max(-1.0,math.min(1.0,values.get(id)));
+            values.set(id,x);
+            const active=math.abs(x)>0.00001;
+            const was=this.held(id);
+            const tap=!active && !was && this.pressed(id) && this.released(id);
+            var state=active ? 1 : 0;
+            if ((active && !was) || tap) state+=2;
+            if ((!active && was) || tap) state+=4;
+            states.set(id,state);
+        }
+    }
+    var update() => {
+        this.begin();
+        for (i in 0..actions.length()) {
+            const id=actions.get(i);
+            const gain=scales.get(i);
+            const dead=zones.get(i);
+            if (dead<0.0) {
+                const state=input.button(devices.get(i),codes.get(i));
+                this.accumulate(id,state%2*gain,state/2%2==1,state/4%2==1);
+            } else {
+                const axis=input.axis(devices.get(i),codes.get(i));
+                const u=math.max(0.0,math.abs(axis)-dead)/(1.0-dead);
+                this.accumulate(id,(axis<0.0 ? -u : u)*gain,false,false);
+            }
+        }
+        this.finish();
+    }
+}

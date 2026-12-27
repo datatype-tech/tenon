@@ -1,0 +1,14 @@
+private var api=import("native.environment");
+private var rgb(frame,slot,v) => api.color(frame,slot,v[0],v[1],v[2])==1;
+
+// State is owned by the render frame. Workers never access Bid collections.
+var configure(id,sky,water) => {
+    if (!sky.parallel || (!sky.active && !water.enabled()) || water.count()>32) return 2;
+    const status=api.begin(id,sky.active ? 1 : 0,sky.time,sky.speed,sky.wet,sky.cover,sky.flash,
+                           sky.density,sky.fog_start);
+    if (status!=1) return status;
+    if (sky.day.active && api.cycle(id,sky.day.stars,sky.day.fill,sky.light[0],sky.light[1],sky.light[2])!=1) return 0;
+    if (!rgb(id,0,sky.sun) || !rgb(id,1,sky.light) || !rgb(id,2,sky.mist) ||
+        !rgb(id,3,sky.haze) || !rgb(id,4,sky.top) || !rgb(id,5,sky.grade)) return 0;
+    return water.upload(id) ? 1 : 0;
+}

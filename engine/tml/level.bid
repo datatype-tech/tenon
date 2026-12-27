@@ -1,0 +1,134 @@
+private var std=import("std");
+private var scanner=import("engine.tml.scanner");
+private var tree=import("engine.core.world");
+private var fields=import("engine.tml.fields");
+private var m=import("engine.core.math3");
+private var path=import("std.path");
+private var json=import("std.json");
+private var c=import("std.collections");
+
+var Level() => {
+    var world=tree.World();
+    var name="";
+    var error="";
+    private var scan=scanner.Scanner("");
+    private var ranges=import("engine.core.name_index").Index();
+    private var offsets=c.numbers();
+    private var last=0;
+
+    private var scalar() => {
+        const text=scan.token;
+        var value=json.null();
+        if (text=="false" || text=="true" || text=="null" || text.starts_with("\"") ||
+            (text!="" && ((text.byte_at(0)>='0' && text.byte_at(0)<='9') || text.starts_with("-")))) {
+            const parsed=std.result(json.parse(text));
+            if (!parsed.ok) { scan.fail("invalid value "+text); return value; }
+            value=parsed.value;
+            if (value.kind()=="number") {
+                const number=std.result(value.number());
+                if (!number.ok) { scan.fail("number out of range"); return json.null(); }
+            }
+        } else if (tree.valid_name(text) || text.starts_with("$")) value=json.from_string(text);
+        else { scan.fail("expected a value, got '"+text+"'"); return value; }
+        last=scan.end;
+        scan.next();
+        return value;
+    }
+    private var read_value() => {
+        const brackets=scan.accept("[");
+        if (brackets && scan.token=="]") { last=scan.end; scan.next(); return json.array(); }
+        const first=this.scalar();
+        if (!brackets && scan.token!=",") return first;
+        var values=json.array().append(first);
+        while (scan.accept(",")) values=values.append(this.scalar());
+        if (brackets) { last=scan.end; scan.expect("]"); }
+        return values;
+    }
+    private var attribute(id) => {
+        const key=scan.token;
+        if (!tree.valid_name(key)) return scan.fail("invalid property '"+key+"'");
+        const index=world.name(id)+"."+key;
+        if (ranges.has(index)) return scan.fail("duplicate property "+index);
+        scan.next();
+        if (!scan.expect("=")) return false;
+        const start=scan.start;
+        const value=this.read_value();
+        if (scan.error!="" || !scan.expect(";")) return false;
+        ranges.put(index,offsets.length());
+        offsets.push(start);
+        offsets.push(last);
+        if (key=="pos") {
+            var props=fields.Fields(json.object().put(key,value));
+            const p=props.vec(key,[0.0,0.0,0.0]);
+            if (props.error!="") return scan.fail(index+" must be three numbers");
+            return world.set_local(id,m.transform(p,[0.0,0.0,0.0],[1.0,1.0,1.0]));
+        }
+        if (key=="type" && value.kind()!="string") return scan.fail("type must be a name");
+        return world.set_property(id,key,value);
+    }
+
+    // Script and package directives do not instantiate entities.
+    private var directive() => {
+        scan.next();
+        while (scan.token!="" && scan.token!=";" && scan.token!="{" && scan.token!="}") scan.next();
+        return scan.expect(";");
+    }
+    private var embed() => {
+        scan.next();
+        if (!scan.expect("{")) return false;
+        while (scan.token=="from" || scan.token=="onto") {
+            if (!this.directive()) return false;
+        }
+        return scan.expect("}");
+    }
+    private var parse_tree(filename) => {
+        if (!scan.expect("level")) return false;
+        name=scan.token;
+        if (!tree.valid_name(name) || name+".tnm"!=path.basename(filename))
+            return scan.fail("level name must match the .tnm filename");
+        scan.next();
+        if (!scan.expect("{")) return false;
+        var current=0;
+        while (scan.token!="") {
+            if (scan.accept("}")) {
+                if (current==0) {
+                    if (scan.token!="") return scan.fail("trailing content after level");
+                    return scan.error=="";
+                }
+                current=world.parent(current);
+            } else if (scan.accept("entity")) {
+                const id=world.spawn(scan.token,current);
+                if (id<0) return scan.fail("invalid or duplicate entity '"+scan.token+"'");
+                current=id;
+                scan.next();
+                if (!scan.expect("{")) return false;
+            } else if (scan.token=="embed") {
+                if (!this.embed()) return false;
+            } else if (scan.token=="mount" || scan.token=="from" || scan.token=="onto") {
+                if (!this.directive()) return false;
+            } else {
+                if (current==0) return scan.fail("expected entity");
+                if (!this.attribute(current)) return false;
+            }
+        }
+        return scan.fail("unclosed block");
+    }
+
+    var init(source,filename) => {
+        scan=scanner.Scanner(source);
+        if (!this.parse_tree(filename)) {
+            error=filename+": "+scan.error;
+            world=tree.World();
+        }
+    }
+
+    // Replace one value in the original source without reformatting unrelated text.
+    var edited(block,key,value) => {
+        const index=block+"."+key;
+        if (error!="" || !ranges.has(index) || value.kind()=="object") return "";
+        const offset=ranges.get(index);
+        const prefix=scan.source.slice(0,offsets.get(offset));
+        const suffix=scan.source.slice(offsets.get(offset+1),scan.source.length());
+        return prefix+value.encode()+suffix;
+    }
+}

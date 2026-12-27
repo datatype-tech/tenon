@@ -1,0 +1,145 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var read(a,k) => [a.get(k),a.get(k+1),a.get(k+2)];
+private var store(a,k,x) => { for (j in 0..3) a.set(k+j,x[j]); }
+
+// Verlet particles with pinned vertices, distance constraints and XPBD compliance.
+// Positions and velocities are kept across calls. Reset clears stored impulses.
+var Cloth() => {
+    private var current=c.doubles();
+    private var last=c.doubles();
+    private var masses=c.doubles();
+    private var rest=c.doubles();
+    private var links=c.numbers();
+    private var params=c.doubles();
+    private var lambda=c.doubles();
+    private var previous_dt=1.0/60.0;
+    var bodies=import("engine.physics.colliders").Colliders();
+    var thickness=0.0;
+    var damping=0.98;
+    var gravity=[0.0,-9.81,0.0];
+    var turbulence=1.0;
+    var iterations=4;
+    var count() => masses.length();
+    var at(i) => read(current,i*3);
+    var vertex(p,mass) => {
+        if (!(mass>=0.0 && math.finite(mass+m.dot(p,p))) || (mass>0.0 && mass<1e-12)) return -1;
+        masses.push(mass==0.0 ? 0.0 : 1.0/mass);
+        for (x in p) { current.push(x); last.push(x); rest.push(x); }
+        return this.count()-1;
+    }
+    var place(i,p) => {
+        if (i<0 || i>=this.count() || !math.finite(m.dot(p,p))) return false;
+        store(current,i*3,p);
+        store(last,i*3,p);
+        return true;
+    }
+    var pin(i,p) => i>=0 && i<this.count() && masses.get(i)==0.0 && this.place(i,p);
+    var attract(i,goal,rate,dt) => {
+        if (i<0 || i>=this.count() || masses.get(i)==0.0 || !(rate>=0.0 && dt>0.0 &&
+            math.finite(m.dot(goal,goal)+rate+dt))) return false;
+        const d=m.mul(m.sub(goal,this.at(i)),math.min(0.25,rate*previous_dt*dt));
+        store(last,i*3,m.sub(read(last,i*3),d));
+        return true;
+    }
+    var connect(a,b,stiffness) => this.link(a,b,stiffness,0.0);
+    var elastic(a,b,compliance) => this.link(a,b,1.0,compliance);
+    private var link(a,b,stiffness,compliance) => {
+        if (a<0 || b<0 || a>=this.count() || b>=this.count() || a==b ||
+            !(stiffness>0.0 && stiffness<=1.0 && compliance>=0.0 && compliance<=1e6)) return false;
+        const inv=masses.get(a)+masses.get(b);
+        if (inv==0.0) return true;
+        const d=m.sub(this.at(b),this.at(a));
+        const length=math.sqrt(m.dot(d,d));
+        if (!(length>1e-9 && math.finite(length))) return false;
+        links.push(a*3);
+        links.push(b*3);
+        // Normalized weights avoid an extra mass lookup during each iteration.
+        for (v in [length,masses.get(a)/inv,masses.get(b)/inv,stiffness,compliance/inv]) params.push(v);
+        lambda.push(0.0);
+        return true;
+    }
+
+    var reset() => {
+        previous_dt=1.0/60.0;
+        for (i in 0..rest.length()) {
+            current.set(i,rest.get(i));
+            last.set(i,rest.get(i));
+        }
+    }
+    var impulse(point,radius,delta) => {
+        if (!(radius>0.0 && math.finite(radius+m.dot(point,point)+m.dot(delta,delta)))) return false;
+        for (i in 0..this.count()) {
+            if (masses.get(i)==0.0) continue;
+            const d=m.sub(this.at(i),point);
+            const t=math.max(0.0,1.0-m.dot(d,d)/(radius*radius));
+            if (t>0.0) store(last,i*3,m.sub(read(last,i*3),m.mul(delta,t*t)));
+        }
+        return true;
+    }
+
+    private var relax(inv_dt2,first) => {
+        var j=0;
+        for (i in 0..lambda.length()) {
+            const a=links.get(i*2);
+            const b=links.get(i*2+1);
+            const p=read(current,a);
+            const q=read(current,b);
+            var delta=m.sub(q,p);
+            var distance=math.sqrt(m.dot(delta,delta));
+            if (distance<1e-10) {
+                delta=m.sub(read(rest,b),read(rest,a));
+                delta=m.mul(m.unit(delta),1e-10);
+                distance=1e-10;
+            }
+            var amount=distance-params.get(j);
+            const alpha=params.get(j+4)*inv_dt2;
+            if (alpha>0.0) {
+                const prior=first ? 0.0 : lambda.get(i);
+                amount=(amount-alpha*prior)/(1.0+alpha);
+                lambda.set(i,prior+amount);
+            } else amount*=params.get(j+3);
+            const correction=m.mul(delta,amount/distance);
+            const wa=params.get(j+1);
+            const wb=params.get(j+2);
+            if (wa>0.0) store(current,a,m.add(p,m.mul(correction,wa)));
+            if (wb>0.0) store(current,b,m.sub(q,m.mul(correction,wb)));
+            j+=5;
+        }
+        if (bodies.count()==0) return;
+        for (i in 0..this.count()) {
+            if (masses.get(i)>0.0) store(current,i*3,bodies.project(this.at(i),thickness));
+        }
+    }
+
+    private var advance(dt,wind,phase) => {
+        const force=m.add(wind,gravity);
+        const decay=math.pow(damping,dt*60.0)*dt/previous_dt;
+        previous_dt=dt;
+        for (i in 0..this.count()) {
+            if (masses.get(i)==0.0) continue;
+            const p=this.at(i);
+            const prev=read(last,i*3);
+            var accel=force;
+            if (turbulence!=0.0) {
+                const gust=math.sin(phase*6.8-p[0]*3.7+p[1]*2.8);
+                const wave=[0.0,2.6*gust,8.5*gust+4.6*math.cos(phase*8.2-p[0]*6.1)];
+                accel=m.add(accel,m.mul(wave,turbulence));
+            }
+            const next=m.add(p,m.add(m.mul(m.sub(p,prev),decay),m.mul(accel,dt*dt)));
+            store(last,i*3,p);
+            store(current,i*3,next);
+        }
+        for (i in 0..iterations) this.relax(1.0/(dt*dt),i==0);
+    }
+
+    var step(dt,wind,phase) => {
+        if (!(dt>=1e-6 && dt<=0.05 && damping>=0.0 && damping<=1.0 && thickness>=0.0 &&
+              math.finite(phase+m.dot(wind,wind)+m.dot(gravity,gravity)+thickness+turbulence)) ||
+              iterations<1 || iterations>32) return false;
+        const n=num(math.ceil(dt*60.0));
+        for (i in 0..n) this.advance(dt/n,wind,phase-(n-1-i)*dt/n);
+        return true;
+    }
+}

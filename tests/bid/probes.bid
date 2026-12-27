@@ -1,0 +1,52 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var rt=import("native.render");
+private var ray=import("native.rays");
+private var proc=import("std.process");
+private const zero=[0.0,0.0,0.0];
+
+var main() => {
+    const id=rt.create(proc.arg(1)=="vulkan" ? 1 : (proc.arg(1)=="compute" ? 3 : 0),-1);
+    if (id==0) return 77;
+    if (id<0) return 1;
+    var s=import("engine.render.scene").Scene();
+    s.camera.eye=[0.0,0.0,1.0];
+    s.camera.target=zero;
+    s.camera.ortho_height=1.5;
+    s.horizon=zero; s.zenith=zero; s.ground=zero;
+    const white=[1.0,1.0,1.0];
+    const matte=s.material(white,0.0,0.88);
+    const mirror=s.material(white,1.0,0.02);
+    const red=s.surface(zero,0.0,1.0,0.0,1.5,[1.0,0.0,0.0],0,1.0,zero,0.0);
+    const target=s.add("Screen",0,"box",matte,zero,zero,[2.0,2.0,0.04]);
+    const panel=s.add("BehindCamera",0,"box",red,[0.0,0.0,1.6],zero,[8.0,8.0,0.05]);
+    var c=import("engine.render.capture").Capture();
+    c.width=57; c.height=45; c.bounces=0; c.spp=1; c.denoise=false;
+    test.assert(ray.probes(id,1,1)==0 && c.render(id,s),"direct film");
+    const direct=rt.sample(id,27,23,0,0);
+    const z=rt.sample(id,27,23,1,0);
+    test.assert(direct<0.0001 && z>0.9,"offscreen emitter has no direct contribution");
+    c.probes=true;
+    test.assert(c.render(id,s) && rt.sample(id,27,23,0,0)>0.64 &&
+        rt.sample(id,27,23,0,1)<0.001 && rt.sample(id,27,23,1,0)==z,"red indirect light, depth intact");
+    const value=rt.sample(id,27,23,0,0);
+    test.assert(c.render(id,s) && value==rt.sample(id,27,23,0,0),"stationary probe stability");
+    s.world.set_geometry(target,"box",mirror);
+    test.assert(c.render(id,s) && rt.sample(id,27,23,0,0)>0.82,"offscreen glossy reflection");
+    s.world.destroy(panel);
+    test.assert(c.render(id,s) && rt.sample(id,27,23,0,0)<0.0001,"no stale radiance");
+    const glass=s.surface([0.65,0.9,1.0],0.0,0.04,1.0,1.5,zero,0,1.0,zero,0.0);
+    const behind=s.add("BehindGlass",0,"box",red,[0.0,0.0,-2.0],zero,[3.0,3.0,0.04]);
+    s.world.set_geometry(target,"box",glass);
+    test.assert(c.render(id,s) && math.abs(rt.sample(id,27,23,0,0)-0.65*0.96*0.96)<0.002 &&
+        rt.sample(id,27,23,0,1)<0.001,"glass transmits a tinted image through both interfaces");
+    s.world.destroy(behind);
+    test.assert(c.render(id,s) && rt.sample(id,27,23,0,0)<0.0001,"transmission follows scene changes");
+    s.world.set_geometry(target,"box",mirror);
+    s.camera.ortho_height=0.0;
+    s.horizon=white; s.zenith=white; s.ground=white;
+    test.assert(c.render(id,s) && rt.sample(id,27,23,0,2)>0.5,"updated sky");
+    rt.destroy(id);
+    s.release();
+    return test.report();
+}

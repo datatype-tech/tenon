@@ -1,0 +1,50 @@
+private var cli=import("engine.app.options");
+private var session=import("engine.app.session");
+private var assets=import("engine.app.load");
+private var io=import("std.io");
+
+private var fail(message) => io.write_error("Tenon: "+message+"\n");
+
+var start() => {
+    if (import("std.process").argc()>1) {
+        const cmd=import("std.process").arg(1);
+        if (cmd=="snapshot") return import("engine.project.snapshot").execute();
+        if (import("engine.project.commands").handles(cmd)) return import("engine.project.commands").execute(cmd);
+    }
+    var options=cli.Options();
+    if (!options.parse()) return 2;
+    if (options.show_help) { import("engine.app.help").help(); return 0; }
+    if (options.verify) return import("engine.render.verify").run(options);
+    if (options.plan) return import("engine.app.context").plan(options);
+    if (options.list_devices) return import("engine.app.player").devices();
+    if (options.list_models) { import("engine.assets.library").show(); return 0; }
+    if (options.play && options.game.sample=="showcase")
+        return import("engine.app.game").start(options,import("samples.showcase.showcase").Showcase());
+    if (options.play && options.game.sample=="voyage")
+        return import("engine.app.game").start(options,import("samples.voyage.voyage").Voyage());
+    if (options.play)
+        return import("engine.app.game").start(options,import("samples.game.crossing").Crossing());
+    const lod=options.lod<0 ? import("engine.assets.library").detail(options.capture.height*0.85,-1) : options.lod;
+    var selected=assets.Selection(options.scene,lod);
+    if (selected.error!="") { fail(selected.error); return 2; }
+    const status=run(options,selected.scene);
+    selected.scene.release();
+    return status;
+}
+
+private var run(options,scene) => {
+    if (options.list_clips) { import("engine.app.animation").list(scene); return 0; }
+    const clip=import("engine.app.animation").select(scene,options);
+    if (clip< -1) return 2;
+    var target=import("engine.core.node_path").NodePath(options.block);
+    const id_to_spin=target.resolve(scene.world);
+    if (options.block!="" && id_to_spin<=0) {
+        fail("unknown or root entity "+options.block);
+        return 2;
+    }
+    var ctx=import("engine.app.context").Context(options);
+    var status=ctx.open();
+    if (status==0 && !session.render(ctx.id,ctx.options,scene,id_to_spin,clip)) status=1;
+    ctx.close();
+    return status;
+}

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07171a">
+  <title>Tenon · 烬渡与光追演示</title>
+  <link rel="stylesheet" href="preview.css">
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <a href="/" class="brand"><i aria-hidden="true"></i>Tenon</a>
+      <nav aria-label="页内导航"><a href="#game">游戏</a><a href="#courier">角色</a><a href="#render">光追</a><a href="#stills">原图</a></nav>
+    </header>
+    <main>
+      <section id="game" class="hero">
+        <article>
+          <p class="label">01 &nbsp; / &nbsp; PLAYTHROUGH</p>
+          <h1>烬渡</h1>
+          <div class="title">EMBER CROSSING</div>
+          <p>月下飞跃断桥，收集六枚信标。迎着炮火冲出包围，击退守门者，把烽火送到彼岸。</p>
+          <a class="button" href="Tenon-Prologue-and-Game.mp4" download>下载完整实录 <span aria-hidden="true">↓</span></a>
+        </article>
+        <figure>
+          <video aria-label="烬渡通关实录，配乐与游戏音效，无对白" poster="Tenon-crossing.png"
+            preload="metadata" playsinline controls src="Tenon-Prologue-and-Game.mp4"></video>
+          <figcaption><span>序章与通关 · 双耳空间音效 · 24 s</span><a download href="Tenon-Ember-Crossing.mp4">只看游戏 14 s ↓</a></figcaption>
+        </figure>
+      </section>
+      <section id="courier" class="portrait">
+        <figure>
+          <video aria-label="信使面部表情和战斗动作，无声" poster="Tenon-portrait.png"
+            preload="metadata" muted loop playsinline controls src="Tenon-Courier.mp4"></video>
+          <figcaption><span>连续镜头 · 无声</span><small>10 s &nbsp; / &nbsp; 24 fps</small></figcaption>
+        </figure>
+        <article>
+          <p class="label">02 &nbsp; / &nbsp; CHARACTER</p>
+          <h2>信使 · 月门演武</h2>
+          <p>从眨眼、侧目到举炮、腾跃。Bid 同时驱动 50 个关节和 16 个面部变形目标，让动作、镜头与火花跟着同一条时间轴走。</p>
+          <a class="button" href="Tenon-Courier.mp4" download>下载样片 <span aria-hidden="true">↓</span></a>
+        </article>
+      </section>
+      <section id="wind" class="hero">
+        <article>
+          <p class="label">03 &nbsp; / &nbsp; DYNAMICS</p>
+          <h2>夜风与战旗</h2>
+          <p>镜头绕场一周。风吹动旗面，披风随肩膀转动，头盔上的发束在行礼时摆动。物理模拟每秒推进 60 次。</p>
+          <a class="button" href="Tenon-Wind.mp4" download>下载样片 <span aria-hidden="true">↓</span></a>
+        </article>
+        <figure>
+          <video aria-label="战旗、披风与发束的离线模拟回放，无声" poster="Tenon-wind.png"
+            preload="metadata" muted loop playsinline controls src="Tenon-Wind.mp4"></video>
+          <figcaption><span>布料与发束 · 无声</span><small>12 s &nbsp; / &nbsp; 24 fps</small></figcaption>
+        </figure>
+      </section>
+      <section id="ridge" class="portrait">
+        <figure>
+          <video aria-label="山门下的信使经历日落、雷雨与晴空，无声" poster="Tenon-Ridge.png"
+            preload="metadata" muted loop playsinline controls src="Tenon-Ridge.mp4"></video>
+          <figcaption><span>地形与天气 · 无声，含闪电</span><small>6.5 s &nbsp; / &nbsp; 24 fps</small></figcaption>
+        </figure>
+        <article>
+          <p class="label">04 &nbsp; / &nbsp; TERRAIN</p>
+          <h2>烽岭 · 山道</h2>
+          <p>日落时信使在山门前举手行礼。风暴越过山脊，灯笼仍照着石阶。镜头移动时，Bid 按画面需要选择地块，缝合远近网格。</p>
+          <a class="button" href="Tenon-Ridge.mp4" download>下载样片 <span aria-hidden="true">↓</span></a>
+        </article>
+      </section>
+      <section id="render">
+        <p class="label">05 &nbsp; / &nbsp; RAY TRACING</p>
+        <div class="row"><h2>光线与材质</h2><small>CPU &nbsp; / &nbsp; EMBREE 4</small></div>
+        <div class="grid">
+          <figure>
+            <video aria-label="榫卯展台稳定采样转台，无声" muted loop controls playsinline
+              poster="Tenon-joinery.png" preload="metadata" src="Tenon-stable-gallery.mp4"></video>
+            <figcaption><span>榫卯 · 稳定采样</span><a download href="Tenon-stable-gallery.mp4">下载 6 s ↓</a></figcaption>
+          </figure>
+          <figure>
+            <video aria-label="早期版本转台，无声" muted loop controls playsinline
+              poster="Tenon-gallery-vulkan.png" preload="metadata" src="Tenon-turntable-cpu.mp4"></video>
+            <figcaption><span>早期转台 · 保留对照</span><a download href="Tenon-turntable-cpu.mp4">下载原片 ↓</a></figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="stills">
+        <p class="label">06 &nbsp; / &nbsp; FRAME CAPTURES</p>
+        <div class="row"><h2>无损静帧</h2><small>PNG &nbsp; / &nbsp; 点击看原图</small></div>
+        <div class="grid three">
+          <figure>
+            <a href="Tenon-gallery-vulkan.png"><img loading="lazy" alt="镶金圆环前的木制榫卯" src="Tenon-gallery-vulkan.png"></a>
+            <figcaption>榫卯展台 <small>Vulkan · llvmpipe</small></figcaption>
+          </figure>
+          <figure>
+            <a href="Tenon-courtyard-cpu.png"><img loading="lazy" alt="月夜庭院中的灯笼" src="Tenon-courtyard-cpu.png"></a>
+            <figcaption>庭院 <small>CPU · glTF</small></figcaption>
+          </figure>
+          <figure>
+            <a href="Tenon-lightbox-cpu.png"><img loading="lazy" alt="玻璃与金属的反射和折射" src="Tenon-lightbox-cpu.png"></a>
+            <figcaption>玻璃与金属 <small>CPU · PBR</small></figcaption>
+          </figure>
+        </div>
+      </section>
+    </main>
+    <footer><strong>TENON</strong><span>BID &nbsp; / &nbsp; HEADLESS RENDERING</span></footer>
+  </div>
+</body>
+</html>

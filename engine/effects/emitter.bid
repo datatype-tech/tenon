@@ -1,0 +1,31 @@
+// Each spawn snapshots these properties. Editing an emitter affects only new particles.
+var Emitter() => {
+    var kind=0;
+    var velocity=[0.0,0.8,0.0];
+    var spread=0.22;
+    var lifetime=1.7;
+    var radius=0.12;
+    var end_radius=0.64;
+    var density=0.7;
+    var color=[0.45,0.48,0.55];
+    var end_color=[0.18,0.2,0.26];
+    var gravity=0.35;
+    var drag=0.45;
+    var turbulence=0.5;
+    var bounce=0.0;
+    var stretch=0.0;
+    private var remainder=0.0;
+
+    var burst(pool,position,count) => {
+        return pool.spawn(this,position,count);
+    }
+
+    var stream(pool,position,rate,dt) => {
+        if (!(rate>=0.0 && rate<=100000.0 && dt>=0.0 && dt<=5.0)) return -1;
+        remainder+=rate*dt;
+        const n=num(remainder);
+        remainder-=double(n);
+        return n>0 ? this.burst(pool,position,n) : 0;
+    }
+    var reset() => { remainder=0.0; }
+}

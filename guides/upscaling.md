@@ -1,0 +1,56 @@
+# 分辨率重建与 DLSS 接口
+
+主路径位于 `engine/render/upscale.bid`。输入为内部尺寸的线性 HDR 颜色和辅助通道。输出为目标尺寸的独立浮点颜色缓冲区。色调映射、文字和 HUD 都在重建之后绘制。厂商扩展可替换该阶段，游戏逻辑不用改。
+
+## 选择模式
+
+| 模式 | 适用情形 |
+| --- | --- |
+| `--upscaler off` | 默认选项，内部和输出尺寸相同 |
+| `--upscaler spatial` | 单帧重建。根据亮度梯度沿边缘插值，不依赖前一帧 |
+| `--upscaler temporal` | 时域抗锯齿或重建。使用八个亚像素偏移、上一帧的线性颜色、深度、法线、材质与运动向量 |
+| `--upscaler dlss` | NVIDIA NGX 可选入口。默认包未附带 SDK、模型或厂商运行库，返回 77 |
+
+`--render-scale` 是单边渲染比例，范围 0.25 到 1.0，内部尺寸四舍五入且至少为 1。比例 0.5 时像素数约为原来四分之一。全分辨率后处理、显示和场景计算仍有开销。空间与时域模式均使用 Bid，可以配合 CPU、Vulkan KHR 或 Vulkan Compute。
+
+```sh
+./build/bin/tenon --resolution 4k --render-scale 0.5 --upscaler temporal --frames 8 --plan
+./build/bin/tenon --scene gallery --width 320 --height 180 --spp 1 --frames 8 \
+  --render-scale 0.625 --upscaler temporal --exposure -0.45 -o build/temporal.png
+./build/bin/tenon play --backend cpu --width 384 --height 216 \
+  --render-scale 0.625 --upscaler spatial --quality live
+```
+
+时间重建的默认权重为 0.84。相机、物体与背景都静止时逐帧累积样本，显式传入 `--history` 可指定固定的基础权重。运动时先校验上一帧对应表面，再按当前帧局部亮度范围约束历史颜色，降低拖影。相机跳切调用 `native.render.reset_history(id)`。快速变化的半透明粒子、远处细线和反光仍可能产生闪烁或残影，需对比同一片段的无损帧。
+
+## 接入提供器
+
+实现 `Provider` 的 `supported()`、`evaluate(packet)`、`release()`，再调用 `capture.stage.attach(instance)`。更换提供器时会释放旧实例。`Stage` 通过共享的集合记录帧号，兼容 Bid 按值传递的游戏绘制回调。只有在成功写满整个目标后才发布该帧。
+
+- `Frame.handle` 是 Tenon 帧句柄。它不能直接当成 Vulkan 对象或 CUDA 指针使用。
+- `source_width`、`source_height` 表示输入大小，`output_width`、`output_height` 表示输出大小。颜色始终在线性空间。`exposure` 为 EV，`seconds` 为帧间隔。
+- `color(x,y)`、`normal`、`roughness`、`depth` 和 `specular_distance` 读取输入。深度是沿视线的正线性深度，未命中为 0。法线采用世界坐标。
+- `motion(x,y)` 指向上一帧，单位为内部图像像素，X 向右、Y 向下。`jitter` 也是内部像素单位，仅作用于颜色采样。运动和几何通道使用未偏移的中心射线。
+- `camera(k,previous)` 读取当前或上次提交的相机参数。每组四个数，依次为位置及正交标志、缩放后的右轴、上轴、前轴和镜头参数。镜头组为光圈、焦距、近裁剪和远裁剪。
+- `reset` 指示首帧、相机跳切或尺寸变更。时域提供器应清理自己的历史。启用 `stage.temporal` 后可用 `prior(x,y)` 读取上一帧的输出。仅在历史有效时使用。
+- 改变分辨率或启用时域时阶段自动分配独立输出。同分辨率自定义过滤器也可主动调用 `begin_output()`。用 `put(x,y,rgb)` 按行写满，越界、逆序、非有限数或缺失像素都会导致失败。
+- 自有驱动程序应在销毁渲染上下文前调用 `capture.stage.close()`。`tests/bid/provider.bid` 和 `tests/bid/temporal.bid` 覆盖生命周期、尺寸、遮挡与重置。
+
+## 可选 NVIDIA NGX 构建
+
+默认构建只启用不需要厂商库的重建器。若本地已有可使用的 Linux x86-64 DLSS SDK，根目录需有 `include/nvsdk_ngx_helpers_vk.h` 和 `lib/Linux_x86_64/libnvsdk_ngx.a`。CMake 不下载 NVIDIA SDK 或打包其动态运行库。发布项目应配置自己的 NGX 项目标识和相应的运行环境。
+
+```sh
+cmake -S . -B build-ngx -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DTENON_VULKAN=ON -DTENON_DLSS_SDK="$DLSS_SDK" -DTENON_NGX_PROJECT_ID="$NGX_PROJECT_ID"
+cmake --build build-ngx --parallel 2
+./build-ngx/bin/tenon --list-devices
+./build-ngx/bin/tenon verify --backend nvidia
+ctest --test-dir build-ngx -R 'vulkan.transfer|vulkan.dlss' --output-on-failure
+```
+
+在执行前设置 `DLSS_SDK` 为本地 SDK 路径，`NGX_PROJECT_ID` 为项目 UUID。可用 `--backend nvidia --upscaler dlss` 请求 DLSS Super Resolution。该模式默认内部比例 2/3，接受 0.333 到 1.0，要求输出至少 32 × 32。实际可用尺寸由运行时能力检查决定。CPU、AMD、缺少 SDK 或没有合适 NVIDIA 设备时不会改用其他算法冒充 DLSS。
+
+Bid 提供器在 `engine/render/ngx.bid` 中生成 Halton 采样偏移。原生适配器按帧句柄获取 Vulkan 设备，协商扩展并准备浮点 HDR 颜色、投影深度、低分辨率像素运动向量和独立输出图像。当前存在主机与设备之间的回读和上传。更改尺寸时重建资源，镜头跳切时清除时域状态。
+
+测试中的 `vulkan.transfer` 可在软件 Vulkan 上检查上传、格式、同步和回读。`vulkan.dlss` 仅在 NGX 构建启用，缺少兼容显卡会跳过。编译通过或图像传输成功均不能证明 DLSS 已经在 RTX 上运行。此接入范围为超分辨率，不包含帧生成或光线重建。

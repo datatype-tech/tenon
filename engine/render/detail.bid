@@ -1,0 +1,18 @@
+private var api=import("native.mesh");
+
+// Decide after the camera and the internal render size are final. The same
+// selection is used by the primary image, secondary rays and glTF snapshots.
+var submit(frame,scene,view,width,height,pixels) => {
+    if (!view.apply(frame,width,height)) return false;
+    const selection=api.view(frame,width,height,pixels);
+    if (selection==0) return false;
+    if (selection==2) return scene.upload(frame);
+    return scene.sync(frame);
+}
+
+var report(frame) => {
+    const source=api.metric(frame,0);
+    print("Tenon | model triangles {num}/{num} | clusters {num}/{num} | animated {num} | frame triangles {num}\n",
+        source-api.metric(frame,6),source,api.metric(frame,2),api.metric(frame,1),
+        api.metric(frame,4),api.metric(frame,8));
+}

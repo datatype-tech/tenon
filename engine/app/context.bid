@@ -1,0 +1,52 @@
+private var platform=import("native.platform");
+private var rt=import("native.render");
+private var io=import("std.io");
+
+// The upscaler may own resources on the selected device. Release it before the
+// window and device, including failures partway through session startup.
+var Context() => {
+    var options=import("engine.app.options").Options();
+    var init(config) => { options=config; }
+    var id=0;
+    private var window=false;
+    var open() => {
+        const ready=options.capture.stage.configure(options);
+        if (ready!=0) return ready;
+        if (!import("engine.app.output").prepare(options)) return 1;
+        id=import("engine.render.devices").open(options);
+        if (id<=0) {
+            if (options.upscaler=="dlss") {
+                io.write_error("Tenon: DLSS provider unavailable. Check the selected NVIDIA GPU, driver and NGX runtime.\n");
+                return 77;
+            }
+            io.write_error(id==0 ? "Tenon: no suitable rendering device\n" :
+                                    "Tenon: renderer initialization failed\n");
+            return id==0 ? 77 : 1;
+        }
+        if (options.window) {
+            const c=options.capture;
+            const title=options.play ? options.game.title : "Tenon";
+            if (platform.open(c.width,c.height,title)==0) return 1;
+            window=true;
+            if (options.play && c.width<960) platform.resize(960,540);
+        }
+        return 0;
+    }
+
+    var close() => {
+        options.capture.stage.close();
+        if (window) platform.close();
+        window=false;
+        if (id>0) rt.destroy(id);
+        id=0;
+    }
+}
+
+var plan(options) => {
+    var c=options.capture;
+    const ready=c.stage.configure(options);
+    if (ready!=0) return ready;
+    const status=import("engine.render.resolution").plan(c,options.frames,options.backend);
+    c.stage.close();
+    return status;
+}

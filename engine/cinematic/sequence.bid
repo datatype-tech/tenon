@@ -1,0 +1,72 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+
+// The transport uses absolute seconds. Seeking changes state without replaying
+// events. Advancing emits every crossed marker once, including on a loop.
+var Sequence() => {
+    var look=import("engine.cinematic.look").Look();
+    var cameras=import("engine.cinematic.camera").Track();
+    var tracking=import("engine.cinematic.tracking").Tracking();
+    var shake=import("engine.cinematic.shake").Shake();
+    var captions=import("engine.cinematic.titles").Captions();
+    private var times=c.doubles();
+    private var events=c.strings();
+    var fired=c.strings();
+    var duration=0.0;
+    var time=0.0;
+    var paused=false;
+    var ended=false;
+    var cut=true;
+    var loop=false;
+    private var started=false;
+    private var cycles=0;
+
+    var marker(t,name) => {
+        if (!(t>=0.0 && t<duration) || name=="" ||
+            (times.length()>0 && times.get(times.length()-1)>t)) return false;
+        times.push(t); events.push(name);
+        return true;
+    }
+    private var emit(a,b) => {
+        for (i in 0..times.length()) if (times.get(i)>a && times.get(i)<=b) fired.push(events.get(i));
+    }
+    private var position(t,seek) => {
+        if (!(duration>0.0 && duration<=86400.0 && t>=0.0 && t<=1e9)) return false;
+        const laps=loop ? num(math.floor(t/duration)) : 0;
+        const next=loop ? t-laps*duration : math.min(t,duration);
+        const jump=seek || !started || cycles!=laps || next<time || cameras.shot(time)!=cameras.shot(next);
+        cut=cut || jump;
+        time=next;
+        cycles=laps;
+        ended=!loop && t>=duration;
+        started=true;
+        return true;
+    }
+    var seek(t) => { fired.clear(); return this.position(t,true); }
+    var sample(t) => { fired.clear(); return this.position(t,false); }
+    var skip() => { time=duration; fired.clear(); ended=true; cut=true; }
+    var advance(dt) => {
+        fired.clear();
+        if (!(dt>=0.0 && math.finite(dt) && duration>0.0 && duration<=86400.0)) return false;
+        if (ended || paused) return true;
+        const prior=started ? time : -1.0;
+        const old=cycles;
+        const total=(loop ? cycles*duration : 0.0)+time+dt;
+        if (loop && dt>duration*64.0) return false;
+        if (!this.position(total,false)) return false;
+        if (cycles==old) this.emit(prior,time);
+        else {
+            this.emit(prior,duration);
+            for (var i=old+1;i<cycles;i++) this.emit(-1.0,duration);
+            this.emit(-1.0,time);
+        }
+        return true;
+    }
+    var prepare(frame) => {
+        if (look.cuts(time)) cut=true;
+        if (cut && import("native.render").reset_history(frame)==0) return false;
+        cut=false;
+        return true;
+    }
+    var camera(view) => look.apply(shake.apply(tracking.apply(cameras.sample(view,time)),time),time);
+}

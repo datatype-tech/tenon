@@ -1,184 +1,80 @@
-<p>
-<a href="https://tenonengine.com"><img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/tenon-mark-light.svg#gh-light-mode-only" alt="Tenon Engine" width="40"></a>
-<a href="https://tenonengine.com"><img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/tenon-mark-dark.svg#gh-dark-mode-only" alt="Tenon Engine" width="40"></a>
-</p>
+# Tenon
 
-<div align="center">
+Tenon 是用 [Bid](https://github.com/datatype-tech/bid) 开发的树形游戏引擎。`Game` 是根实体，嵌套的实体组成世界。同一套 Bid 游戏源码可构建成网页游戏、Windows x86-64 和 Linux x86-64 游戏。完整 Linux 运行时还可无头出图、导出过场动画和离线混音。
 
+[main.bid](main.bid) 只有一行启动调用。世界、游戏循环、动画、特效、混音、CPU 着色与重建由 Bid 实现。`native/` 通过 `bid-bind`、`std.native` 和 C ABI 接入底层库。WebAssembly、Windows 和 Linux 轻量播放器共用 Bid 游戏循环，平台适配和资源解码在 `portable/`。Vulkan、OpenGL 和 WebGL 2 管线使用 GLSL。每个项目源码文件最多 200 行，构建时自动检查。
 
-# Tenon Engine
+## 先运行
 
-**Joinery for real-time worlds.**
-
-The whole game is a tree of entity nodes, spliced together and scripted in TenonScript.
-Rendering is Vulkan path tracing, with no raster fallback.
-
-<a href="https://tenonengine.com"><img alt="Website" src="https://img.shields.io/badge/tenonengine.com-live-8a5a3b?style=flat-square&labelColor=17130f"></a>
-<img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-1c1a18?style=flat-square">
-<img alt="Vulkan" src="https://img.shields.io/badge/Vulkan-path%20tracing%20only-b03a2e?style=flat-square">
-<img alt="Platforms" src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows-4a4a4a?style=flat-square">
-<img alt="License" src="https://img.shields.io/badge/license-MIT-6b7f52?style=flat-square">
-<img alt="Status" src="https://img.shields.io/badge/status-in%20development-c9a227?style=flat-square">
-
-**English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md)
-
-</div>
-
-> **In development · not yet released.** Tenon is being built one joint at a time; the sections below state what is already cut and fitted, and what is still on the bench.
-
----
-
-## Two parts. No nails.
-
-A tenon is cut to fit its mortise, and the two hold by shape. Tenon builds a game the same way: entity nodes spliced into one tree, each one seated where it belongs.
-
-| | | |
-| --- | --- | --- |
-| **Entity** | the node | The unit of the tree. Its fields are properties, and a property is not a node. |
-| **Graft** | `project.tproj` | Binds an entity as another node's subsidiary. Declared in TML, never in a script. |
-| **Attach** | at runtime | Instantiates that subsidiary onto a property, so the instance sits exactly where the field says. |
-
-```tml
-project MyGame {
-  tree {
-    Maps { mount level_01 = levels/level_01.tnm; }
-    Scripts { scripts = [scripts/player.tns, scripts/enemy.tns]; }
-  }
-  embed {
-    from scripts/common/health.tns as health;
-    onto $enemy_01;
-  }
-}
-```
-
-## One tree. Nothing loose.
-
-The root node is the game itself. Everything else is spliced on. The tree says what exists and how it behaves. Rendering, physics and audio are **backends** — they are not nodes, and they never appear in the tree.
-
-- **One block name.** Every entity has a single block name, unique across the project. Scripts reach it as `$BlockName`, compiled into a `NodePath`: a fixed table slot for AOT, a versioned inline cache for the VM.
-- **Logic stays out of the tree.** `.tns` holds game logic and nothing structural. The shape of the game is `project.tproj`; configuration is `project.tconf`.
-- **All of it is TML.** One human-readable, hand-editable markup language for project, level, config and language files.
-
-| File | Holds |
-| --- | --- |
-| `project.tproj` | The tree, and every graft |
-| `project.tconf` | Window, level, language, ray-tracing budget |
-| `.tnm` | One level per file; the filename and the `level` block name are locked together |
-| `*.tml` | Language packs and package indexes |
-| `.tns` | TenonScript game logic |
-
-## How a build runs
-
-| | |
-| --- | --- |
-| **TRuntime** | Runtime entry: `tenon_runtime_initialize` calls the TNSCoreRuntime and TDeps stubs, which only set flags. `tenon_runtime_symbol` returns the address of a function defined in the TRuntime module, or NULL. |
-| **TNSCoreRuntime** | Shared library whose initialize and shutdown only set a flag |
-| **TNSModRuntime** | Stub shared library, built when `TENON_BUILD_MOD_RUNTIME` is ON (default OFF) |
-| **TDeps** | Every third-party static library aggregated into one shared object |
-
-At most four runtime binaries ship. The engine is `libtenon_engine`. The C ABI is the only boundary, and it carries no C++ type, no STL container and no exception.
-
-## What is cut and fitted today
-
-| Area | Status |
-| --- | --- |
-| **Rendering** | GPU path tracing through `render/` and `mortis/`: metallic-roughness PBR, directional/point/spot lights, angular-radius soft shadows, procedural sky with cloud detail, SSAA, six AOVs, device-side joint-bilateral denoise, one diffuse bounce, one glossy reflection, IOR refraction, subpixel jitter with depth-validated temporal reprojection. Window and offline capture share one shader core and match byte for byte. |
-| **Scene** | Entity/component graph with generation-checked handles, hierarchy, glTF 2.0 import, scene-to-renderer bridge. |
-| **World model** | `GameWorld`: block-name table, typed attributes, `createStatic` / `spawn` / `destroy` / `setParent`, world versioning. A validated `.tnm` loads into `GameWorld`: nested `entity` blocks become children via `setParent`, `pos` sets local translation, and every other property is an attribute. `embed`, `from`, `onto`, and `mount` are skipped and do not create entities. |
-| **Input** | Standalone action mapping: keyboard, mouse, first gamepad, deadzones, edges, rumble — no SDL type above the C ABI. |
-| **TML** | Parser, validator and comment-preserving writer. |
-| **TenonScript** | Separate repository. This tree has no script compiler and no Cranelift pin. |
-| **Not yet** | `project.tproj` → world loading, physics, audio, animation, network, UI, editor, installer. |
-
-25 headless tests cover the ABI, input, CPU and GPU capture, AOVs, denoising, temporal state, scene, glTF, window/offline parity, level load, runtime symbol lookup and the 300-line source budget.
-
-## Rendering
-
-Tenon Mortis is the mortise to the engine's tenon: rays enter the joint, radiance comes back through it. It is pure hardware ray tracing — a device without `VK_KHR_acceleration_structure` and `VK_KHR_ray_tracing_pipeline` is reported as unsupported, never silently downgraded.
-
-- **Geometry** — per-mesh BLAS, per-instance TLAS, runtime GLSL → SPIR-V.
-- **Light** — analytic sun with cone-sampled penumbra, point and spot lights, gradient sky with sun disk and cloud detail, one cosine-weighted indirect bounce.
-- **Image** — internal/output extent split for 1×/2×/4× SSAA, box resolve, six AOVs, GPU `PBR Neutral` tone mapping straight into the swapchain.
-- **Reconstruction** — deterministic subpixel jitter, depth-validated reprojection with an 18% history blend, device-side joint bilateral denoise on offline frames.
-
-The CPU path tracer stays as a deterministic reference backend, not as a look. Photometric atmosphere (Rayleigh/Mie/ozone), volumetric clouds, texture sampling, persistent acceleration structures and vendor upscalers remain planned.
-
-<div align="center">
-<img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/TenonGallery.png" alt="The gallery, as the GPU path tracer renders it — tenon_sunlit_gallery_sample, 1280×720, 24 spp, 2× SSAA." width="900">
-<br>
-<sub>The gallery, as the GPU path tracer renders it — tenon_sunlit_gallery_sample, 1280×720, 24 spp, 2× SSAA.</sub>
-</div>
-
-## Build
-
-Linux x86_64 is the supported bootstrap platform; Windows builds the runtime ABI and cross-compiles with MinGW-w64.
+下载运行包的用户解压后进入包目录。无需安装 Bid 即可运行示例。依赖和目录布局见[独立运行说明](guides/runtime.md)。
 
 ```sh
-git clone https://github.com/datatype-tech/tenon.git && cd tenon
-
-# first time: fetch and build the pinned third-party stack, then configure,
-# build and run the whole test suite
-python3 tools/setup_dependencies.py --jobs 2
-
-# afterwards
-cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build-release --parallel 2
-ctest --test-dir build-release --output-on-failure
-
-# the gallery, rendered by the GPU path tracer
-./build-release/samples/tenon_sunlit_gallery_sample \
-  --output artifacts/TenonGallery.png --width 1280 --height 720 --spp 24 --ssaa 2
-
-# the playable gallery: WASD / left stick, mouse / right stick, Shift sprint, R reset
-./build-release/samples/tenon_game_sample
+./bin/tenon --list-devices
+./bin/tenon verify --backend cpu
+./bin/tenon --backend cpu --scene gallery --width 320 --height 180 --spp 2 -o gallery.png
+./bin/tenon play --game showcase
+./bin/tenon play --game voyage --intro --save-dir saves/voyage
+./bin/ember-crossing --intro
 ```
 
-Requirements: CMake 3.28+, Ninja, GCC/G++, Python 3.12+, plus the system packages below. Every dependency version and SHA-256 is pinned in `tools/dependencies.json`.
-
-<details>
-<summary>Ubuntu 24.04 development packages</summary>
+最后三条需要桌面。无显示器的服务器可以用下面的命令完成一局，保存通关画面、输入记录和耳机音轨。
 
 ```sh
-sudo apt update
-sudo apt install -y \
-  build-essential cmake ninja-build python3 perl curl ca-certificates pkg-config \
-  libtext-template-perl libtbb-dev libdbus-1-dev libudev-dev \
-  libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev \
-  libxrandr-dev libxss-dev libxtst-dev libxkbcommon-dev \
-  libasound2-dev libpulse-dev
+./bin/tenon play --headless --backend cpu --demo --lang zh --width 320 --height 180 \
+  --record shots/run.tnr --audio-out shots/mix.wav -o shots/end.png
 ```
 
-</details>
+## 从源码构建
 
-A Vulkan driver with ray-tracing support is required to run the samples; `SDL_VIDEODRIVER=offscreen` and a software Vulkan ICD are enough for the tests.
+Ubuntu 24.04 需要带目标平台支持的 [Bid 0.5.0](https://github.com/datatype-tech/bid/blob/e3975ce475c93dc01b88645ce2457bebaa565bdb/docs/targets.md)。将 `bid` 加入 PATH，`bid-bind` 放在其旁边或 PATH 中。首次配置会下载并校验[固定版本的依赖](cmake/Sources.cmake)。
 
-## Documentation
+```sh
+sudo sh tools/install-ubuntu.sh
+bid check .
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel 2
+ctest --test-dir build --output-on-failure --parallel 2
+./build/bin/tenon --help
+```
 
-The design writing — the entity tree, the Mortis joinery graph, the rendering contract, the TML grammar — lives on [tenonengine.com](https://tenonengine.com). What ships in this repository is the engine: the public headers are the ABI contract and the samples show the rest. [third_party/README.md](third_party/README.md) lists every dependency, version and build switch, because you need it to build.
+构建网页或 Windows 游戏时，安装脚本加 `--portable`，可用 `./build/bin/tenon doctor --target all` 检查编译器和链接器。只需要 CPU 时，安装脚本加 `--cpu-only`，配置命令加 `-DTENON_VULKAN=OFF`。这种构建不需要 Vulkan 加载器、显卡驱动或着色器编译工具。
 
-## Contributing
+默认的网格简化、地形选块与缝合、CPU 实时着色、完整 CPU 光追、表面探针和显示编码由 Bid 实现。`--gi radiance` 可在完整运行时调用基于 Embree 的两级世界空间光照缓存。`-DTENON_NATIVE_PREVIEW=ON` 可选编译 C++ 加速版本，用于网格、地形、实时预览、间接光探针、水面与天气合成和 RGB 转换。两种构建的场景、动画、游戏逻辑、完整 CPU 路径追踪和时域重建均使用相同的 Bid 代码。
 
-Tenon is built in the open. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request and [SECURITY.md](SECURITY.md) before reporting a vulnerability; participation is covered by the [Code of Conduct](CODE_OF_CONDUCT.md).
+## 写一个游戏
 
-This repository ships the **engine only**. TenonScript lives in its own repository, so a pull request that adds a second script runtime, a raster renderer, or a parallel image path is out of scope. CI builds the runtime ABI on Linux, runs the full dependency build and test suite, and cross-compiles the runtime for Windows.
+```sh
+./build/bin/tenon init build/FirstLight
+./build/bin/tenon check build/FirstLight
+./build/bin/tenon run build/FirstLight -- --headless --demo --backend cpu --frames 12 -o build/lamp.png
+./build/bin/tenon package build/FirstLight -o build/FirstLight-linux
+```
 
-## Held by shape alone
+编辑 `build/FirstLight/game.bid` 即可更改灯笼的外观、运动和输入。加 `--template crossing` 可从动作游戏《烬渡》开始，`--template voyage` 提供航海游戏《逐潮》，`--template showcase` 可以在[交互展厅](guides/showcase.md)里调整天气、播放速度和镜头。`package` 生成包含 `bin/game`、资源和动态库的目录。项目和安装步骤见[开发指南](guides/development.md)。
 
-Mortise-and-tenon joinery has carried Chinese timber halls for more than a thousand years — the bracketing of the East Hall at Foguang Temple on Mount Wutai has stood since 857 CE, and the main hall at Nanchan since 782 CE. Tenon borrows the principle, not the ornament: parts that hold because they fit.
+## 一次打包三个平台
 
-## License
+```sh
+T=./build/bin/tenon
+$T doctor --target all
+$T init build/Harbor --template voyage
+$T check build/Harbor --target all
+$T package build/Harbor --target all -o build/Harbor-release
+```
 
-Tenon's own code is [MIT](LICENSE). Third-party libraries keep their upstream licenses; every copyright and NOTICE file is preserved and ships with the binaries.
+生成的 `linux/bin/game` 提供完整 Linux 渲染器，`linux/bin/game-live` 和 `windows/game.exe` 提供轻量播放器。`web/` 包含入口页面、Wasm 模块和浏览器宿主。保留网页目录结构，使用 HTTP 在本机预览。各平台依赖、配置、存档和画质选项见[发布指南](guides/portable.md)。
 
-<div align="center">
+## 选择路径
 
-**[tenonengine.com](https://tenonengine.com)** · **[github.com/datatype-tech/tenon](https://github.com/datatype-tech/tenon)**
+- [性能与复现](guides/performance.md)提供实测帧耗时、对照设置和画质开关。
+- [渲染与捕获](guides/rendering.md)介绍离屏帧、PNG、线性 PFM、七个辅助通道、连续帧、采样、光追与窗口。默认优先物理 GPU 的 Vulkan KHR 光追，其次 Vulkan Compute，最后是 CPU 和 Embree 4。`--backend nvidia` 与 `--backend amd` 严格限定厂商。
+- [重建与 DLSS](guides/upscaling.md)介绍 1K 到 8K 预设、内部比例、空间重建、时域抗锯齿与运动向量。源码提供可选的 NVIDIA NGX 适配器，默认包不含 SDK，选择 DLSS 时返回 77。
+- [创建场景](guides/scenes.md)涵盖 TML、glTF 2.0、材质贴图、模型库、细节等级与多角色动画。
+- [山道与细节加载](guides/detail.md)演示 `--scene ridge`、`--detail-px`、地形分页、天气和静态 glTF 快照。
+- [声音、动画和物理](guides/audio-animation.md)介绍 3D 音源、Steam Audio、骨骼与表情、时间线、Jolt、布料、毛发和粒子。
+- [界面与图片](guides/ui.md)包含布局、焦点、字体、中英文输入与撤销、图集、九宫格和逐帧动画。
+- [镜头和过场动画](guides/cinematics.md)介绍关键帧、镜头跟随、调色、剪辑、动作混合、录音驱动的口型、表情、分页字幕、事件与分支对白。
+- [水体与天气](guides/water-weather.md)介绍海洋、浮力、河流、瀑布、爆浆、昼夜、体积光、风雨雪及航海游戏《逐潮》。
+- [《烬渡》](guides/game.md)列出操作、回放和视频导出方法。
 
-<a href="https://dtio.org">
-  <img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/datatype-logo-light.svg#gh-light-mode-only" alt="datatype" width="44">
-  <img src="https://raw.githubusercontent.com/datatype-tech/tenon/main/artifacts/datatype-logo-dark.svg#gh-dark-mode-only" alt="datatype" width="44">
-</a>
-
-<sub>Maintained by the <a href="https://dtio.org">datatype-tech</a> team · Still in the workshop.</sub>
-
-</div>
+旧版本保存在[归档分支](https://github.com/datatype-tech/tenon/tree/archive/main-2026-12-26)。当前分支独立实现，未链接旧引擎源码。旧 ABI、完整项目格式和 TenonScript 运行时尚未兼容。设计资料见 [Tenon 官网](https://tenonengine.com/)。

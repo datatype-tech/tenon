@@ -1,0 +1,13 @@
+// Speeds are in m/s. Use the same reference wind for cloud advection, the
+// surface spectrum and secondary motion. Cloth load is bounded at high speeds.
+var speed(style,override) => {
+    if (override>=0.0) return override;
+    if (style=="storm") return 14.0;
+    if (style=="snow") return 1.7;
+    if (style=="rain" || style=="cloudy" || style=="fog") return 6.0;
+    return 8.0;
+}
+var pressure(style,override) => {
+    const v=speed(style,override);
+    return 2.0*v*v/(64.0+v*v);
+}

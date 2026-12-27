@@ -1,0 +1,65 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+private const zero=[0.0,0.0,0.0];
+
+// Small ligaments use a velocity-aligned ellipsoid. On impact they flatten
+// into a persistent wet mark with a rough, slightly spreading boundary.
+private var drop(batch,center,axis,velocity,width,length,seconds,seed,wet) => {
+    const tangent=m.unit(m.cross(axis,math.abs(axis[1])<0.85 ? [0.0,1.0,0.0] : [1.0,0.0,0.0]));
+    const b=m.cross(axis,tangent);
+    const top=batch.vertex(m.add(center,m.mul(axis,length)),axis,velocity,seconds);
+    const base=batch.vertex(m.sub(center,m.mul(axis,length)),m.mul(axis,-1.0),velocity,seconds);
+    if (top<0 || base<0) return false;
+    for (i in 0..8) {
+        const a=math.pi*0.25*i;
+        const d=m.add(m.mul(tangent,math.cos(a)),m.mul(b,math.sin(a)));
+        const r=wet ? width*(0.76+0.52*s.uniform(seed+i)) : width;
+        if (batch.vertex(m.add(center,m.mul(d,r)),d,velocity,seconds)<0) return false;
+    }
+    for (i in 0..8) {
+        const a=base+1+i; const q=base+1+(i+1)%8;
+        if (!batch.face(top,a,q) || !batch.face(base,q,a)) return false;
+    }
+    return true;
+}
+
+var Droplets() => {
+    var origin=[0.0,0.39,0.0];
+    var count=114;
+    var seed=581;
+    var speed=1.0;
+    var floor=0.013;
+    var gravity=9.81;
+    var radius=0.026;
+    var cutoff=3.0;
+
+    var emit(batch,time,seconds,stains) => {
+        if (!(time>=0.0 && time<=1e6 && seconds>=0.0 && seconds<=1.0 && count>=1 &&
+            count<=4096 && speed>0.0 && speed<=100.0 && floor<origin[1] && gravity>0.0 &&
+            radius>0.0 && cutoff>0.0)) return -1;
+        for (i in 0..count) {
+            const k=seed+i*73;
+            const age=time-0.41*s.uniform(k+1);
+            if (age<0.0) continue;
+            const a=s.uniform(k)*math.pi*2.0;
+            const up=(2.28+4.61*s.uniform(k+2))*speed;
+            const side=(1.29+3.18*s.uniform(k+3))*speed;
+            const flight=(up+math.sqrt(up*up+2.0*gravity*(origin[1]-floor)))/gravity;
+            const wet=age>=flight;
+            if (wet!=stains) continue;
+            const t=math.min(age,flight);
+            const x=side*math.sin(a); const z=side*math.cos(a);
+            const dx=(0.41+side*t)*math.sin(a); const dz=(0.41+side*t)*math.cos(a);
+            if (dx*dx+dz*dz>cutoff*cutoff) continue;
+            const center=m.add(origin,[dx,t*(up-0.5*gravity*t),dz]);
+            const v=wet ? zero : [x,up-gravity*t,z];
+            const axis=wet ? [0.0,1.0,0.0] : m.unit(v);
+            const r=radius*(0.49+1.28*s.uniform(k+4));
+            const spread=wet ? 1.6+2.1*s.smooth(0.0,0.28,age-t) : 1.0;
+            const h=wet ? 0.012 : r*(1.05+0.031*m.dot(v,v));
+            if (!drop(batch,center,axis,v,r*spread,h,math.min(t,seconds),k,wet)) return -1;
+        }
+        return batch.finish();
+    }
+}

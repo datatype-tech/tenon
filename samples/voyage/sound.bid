@@ -1,0 +1,63 @@
+private var audio=import("engine.audio.mixer");
+private var math=import("std.math");
+private var course=import("samples.voyage.course");
+
+// Existing sound effects only. The mixer consumes the same fixed-step events
+// when writing a WAV and when feeding the live device.
+var Sound() => {
+    var mix=audio.Mixer();
+    var ready=false;
+    private var recording=false;
+    private var bell=0;
+    private var thud=0;
+    private var boost=0;
+    private var wind=0;
+    var muted=false;
+    var open(cfg) => {
+        muted=cfg.game.muted;
+        recording=cfg.game.audio!="";
+        const live=cfg.window && cfg.game.live_audio;
+        if (!recording && !live) return true;
+        if (!mix.open(cfg.game.layout,live)) return live;
+        ready=true;
+        const base=import("engine.assets.library").root()+"/game/audio/";
+        bell=mix.load(base+"bell.wav");
+        thud=mix.load(base+"hit.wav");
+        boost=mix.load(base+"jump.wav");
+        const air=mix.load(base+"steam.wav");
+        if (bell<=0 || thud<=0 || boost<=0 || air<=0) return false;
+        wind=mix.play_at(air,audio.ambience,true,0.26,0.56,[-0.52,1.2,-0.78]);
+        return wind>=0 && (!recording || mix.record(cfg.game.audio));
+    }
+    var cue(name) => {
+        if (!ready || muted) return;
+        if (name=="bell") mix.play(bell,audio.effects,false,0.42,0.81);
+    }
+    var tick(g,gain,paused) => {
+        if (!ready) return;
+        mix.paused=paused;
+        mix.bus(audio.master,muted ? 0.0 : 0.92*gain);
+        if (paused) return;
+        const velocity=[g.vx,0.0,g.vz];
+        mix.listen([g.x,1.02,g.z],[math.sin(g.angle),0.0,-math.cos(g.angle)],[0.0,1.0,0.0],velocity);
+        // The apparent wind shifts as the ketch turns. The bell stays at
+        // the gate, so it moves behind the listener as the boat sails on.
+        mix.source(wind,[g.x-0.92+0.07*g.vx,1.26,g.z-1.32+0.07*g.vz],velocity,1.8,0.0);
+        if (g.passed==g.time && g.gate>0) {
+            const p=[course.east[g.gate-1],1.78,course.north[g.gate-1]];
+            const key=mix.play_at(bell,audio.effects,false,0.84,g.phase=="won" ? 0.74 : 1.16,p);
+            if (key>=0) mix.source(key,p,[0.0,0.0,0.0],2.82,0.0);
+        }
+        if (g.impact==23) mix.play(thud,audio.effects,false,0.54,0.67);
+        if (g.boost==59) mix.play(boost,audio.effects,false,0.35,0.61);
+        mix.pitch(wind,0.54+0.092*g.speed+0.056*math.sin(g.time*0.032));
+    }
+    var advance(samples) => !ready || mix.advance(samples);
+    var pump(seconds) => !ready || mix.pump(seconds);
+    var close(ok) => {
+        if (!ready) return true;
+        const done=!recording || !ok || mix.finish();
+        mix.close(); ready=false;
+        return done;
+    }
+}

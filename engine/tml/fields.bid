@@ -1,0 +1,55 @@
+private var std=import("std");
+private var json=import("std.json");
+
+// Optional values use defaults only when the key is absent. Type errors
+// propagate to the level loader even when a fallback value is returned.
+var Fields() => {
+    private var values=json.object();
+    var error="";
+
+    var init(properties) => { values=properties; }
+    var has(key) => {
+        const field=std.result(values.get(key));
+        return field.ok;
+    }
+    var text(key,fallback) => {
+        const field=std.result(values.get(key));
+        if (!field.ok) return fallback;
+        const value=std.result(field.value.string());
+        if (value.ok) return value.value;
+        error="expected text for "+key;
+        return fallback;
+    }
+    var flag(key,fallback) => {
+        const field=std.result(values.get(key));
+        if (!field.ok) return fallback;
+        const value=std.result(field.value.boolean());
+        if (value.ok) return value.value;
+        error="expected true or false for "+key;
+        return fallback;
+    }
+    var number(key,fallback) => {
+        const field=std.result(values.get(key));
+        if (!field.ok) return fallback;
+        const value=std.result(field.value.number());
+        if (value.ok) return value.value;
+        error="expected a number for "+key;
+        return fallback;
+    }
+    var vec(key,fallback) => {
+        const field=std.result(values.get(key));
+        if (!field.ok) return fallback;
+        const a=field.value;
+        var v=[0.0,0.0,0.0];
+        if (a.kind()=="array" && a.length()==3) {
+            for (i in 0..3) {
+                const x=std.result(a.at(i).number());
+                if (!x.ok) { error="invalid component of "+key; return fallback; }
+                v[i]=x.value;
+            }
+            return v;
+        }
+        error="expected three numbers for "+key;
+        return fallback;
+    }
+}

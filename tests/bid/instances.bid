@@ -1,0 +1,50 @@
+private var rt=import("native.render");
+private var test=import("std.test");
+private var levels=import("engine.assets.level");
+private var math=import("std.math");
+
+var main() => {
+    const file=import("std.process").arg(1);
+    const text=import("std.fs").read(file);
+    // A failed second model must release the first model's atlas and decoder.
+    const bad=text.replace("entity Lantern {","entity Lantern { src=7;");
+    const missing=text.replace("entity Lantern {","entity Lantern { entity Broken { type=model; src=\"missing.glb\"; }");
+    var cleaned=true;
+    for (i in 0..20) {
+        var failure=levels.LevelScene(missing,file);
+        if (failure.error=="" || failure.scene.world.count()!=1) cleaned=false;
+    }
+    test.assert(cleaned,"failed imports reset the scene");
+    var duplicate=levels.LevelScene(bad,file);
+    test.assert(duplicate.error!="","reject duplicate source field");
+
+    var result=levels.LevelScene(text,file);
+    if (result.error!="") {
+        print("{str}\n",result.error);
+        return 1;
+    }
+    var world=result.scene.world;
+    const a=world.find("EastLamp_Screen");
+    const b=world.find("Lantern_Screen");
+    const d=world.find("WestLamp_Screen");
+    test.assert(a>0 && b>0 && d>0 && a!=b && a!=d && b!=d,"model namespaces");
+    test.assert(world.parent(b)==world.find("Lantern"),"correct instance parent");
+    test.assert(world.material(a)==world.material(b) && world.material(b)==world.material(d),
+                "shared material table");
+    test.assert(world.properties(a).get("part").integer()==world.properties(b).get("part").integer(),
+                "shared mesh");
+    test.assert(world.properties(b).get("label").string()=="Screen","original node label");
+    test.assert(math.abs(world.transform(b)[7]-1.428)<0.00001,"instance transform");
+    const frame=rt.create(0,-1);
+    var capture=import("engine.render.capture").Capture();
+    capture.width=96;
+    capture.height=54;
+    capture.spp=1;
+    test.assert(capture.render(frame,result.scene),"level capture from build directory");
+    test.assert(world.destroy(world.find("Lantern")) && !world.valid(b) && world.valid(a) &&
+                world.valid(d),"instances have independent lifetimes");
+    test.assert(capture.render(frame,result.scene),"capture after instance removal");
+    rt.destroy(frame);
+    result.scene.release();
+    return test.report();
+}

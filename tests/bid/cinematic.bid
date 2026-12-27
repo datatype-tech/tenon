@@ -1,0 +1,34 @@
+private var test=import("std.test");
+private const origin=[0.0,0.0,0.0];
+
+var main() => {
+    var seq=import("engine.cinematic.sequence").Sequence();
+    seq.duration=3.0;
+    seq.loop=true;
+    const c=seq.cameras;
+    test.assert(c.key(0.0,[0.0,1.0,4.0],origin,44.0,3.0,0.1,true) &&
+        c.key(1.0,[2.0,1.0,4.0],origin,36.0,2.0,0.0,false) &&
+        c.key(1.5,[-6.0,2.0,3.0],origin,60.0,6.0,0.0,true),"camera keys");
+    test.assert(!c.key(1.49,[0.0,1.0,2.0],origin,34.0,3.0,0.01,false) &&
+        !c.key(1.7,origin,origin,32.0,0.0,0.0,false),"invalid camera");
+    const lens=import("engine.render.camera").Camera();
+    const a=c.sample(lens,0.5);
+    test.assert(a.eye[0]==1.0 && a.fov==40.0 && a.aperture==0.05,"dolly and rack focus");
+    test.assert(c.sample(lens,1.49).eye[0]==2.0 && c.sample(lens,1.5).eye[0]== -6.0,"hard cut");
+    test.assert(seq.marker(0.0,"a") && seq.marker(1.2,"b") && seq.marker(2.0,"c") &&
+        !seq.marker(1.8,"d"),"ordered markers");
+    test.assert(seq.advance(1.2) && seq.fired.length()==2 && seq.fired.get(1)=="b","first frame cues");
+    seq.cut=false;
+    test.assert(seq.advance(0.2) && !seq.cut && seq.fired.length()==0,"one shot");
+    test.assert(seq.advance(0.1) && seq.cut,"cut reset");
+    test.assert(seq.advance(2.82) && seq.fired.length()==3 && seq.fired.get(0)=="c" &&
+        seq.fired.get(1)=="a","wrap");
+    test.assert(seq.seek(0.9) && seq.fired.length()==0 && seq.cut,"silent seek");
+    seq.paused=true;
+    test.assert(seq.advance(0.7) && seq.time==0.9,"pause");
+    seq.skip();
+    test.assert(seq.ended && seq.time==3.0,"skip");
+    test.assert(seq.captions.add(0.0,0.8,"One","一") && !seq.captions.add(0.7,1.2,"Two","二") &&
+        seq.captions.index(0.8)<0 && seq.captions.index(0.7)==0,"caption ranges");
+    return test.report();
+}

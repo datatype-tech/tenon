@@ -1,0 +1,21 @@
+private var c=import("std.collections");
+
+// Events are appended during a fixed step, then consumed in order by animation,
+// sound and effects. No renderer or audio resource is owned by the simulation.
+var Queue() => {
+    private var types=c.strings();
+    private var data=c.doubles();
+    var clear() => { types.clear(); data.clear(); }
+    var size() => types.length();
+    var emit(label,x,y,value) => {
+        types.push(label);
+        data.push(x);
+        data.push(y);
+        data.push(double(value));
+    }
+    var kind(i) => types.get(i);
+    var x(i) => data.get(i*3);
+    var y(i) => data.get(i*3+1);
+    var value(i) => data.get(i*3+2);
+    var position(i) => [this.x(i),this.y(i),0.0];
+}

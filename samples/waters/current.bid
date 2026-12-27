@@ -1,0 +1,92 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var falls=import("engine.fluid.falls");
+private var s=import("engine.render.cpu.sampling");
+private const zero=[0.0,0.0,0.0];
+
+var Direction() => {
+    private var river=import("engine.fluid.channel").River();
+    private var wall=falls.Curtain();
+    private var left=falls.Curtain();
+    private var right=falls.Curtain();
+    private var ribbon=falls.Curtain();
+    private var spray=falls.Spray();
+    private var high=false;
+    private var tick= -1;
+    private var time=0.0;
+    private var wind=0.0;
+    private var wet=0.0;
+    private var level=0;
+
+    var init(steep,lod,weather) => {
+        high=steep; level=lod;
+        wind=weather.speed; wet=weather.wet;
+    }
+    var begin(scene,clip,once) => {
+        river.path=import("samples.waters.valley").path(high);
+        if (high) {
+            const mat=scene.material([0.037,0.28,0.24],0.12,0.16);
+            const id=scene.add("SourcePool",0,"plane",mat,[0.0,5.44,-17.3],zero,[5.2,1.0,15.3]);
+            if (!scene.water.add(id,2,[0.06,0.31,0.26],[0.61,0.19,0.26],5.44,1.85,0.51,-9.65)) return false;
+            if (!wall.build(scene,"MainFalls",[-0.28,5.45,-9.85],2.45,2.21,0.0,1.1) ||
+                !left.build(scene,"SideFalls",[-1.86,5.34,-9.76],0.53,1.57,0.0,3.8) ||
+                !right.build(scene,"Veil",[1.61,5.40,-9.83],0.61,2.82,0.0,8.1) ||
+                !ribbon.build(scene,"Strand",[0.95,5.38,-9.95],0.31,1.62,0.0,4.5) ||
+                !scene.water.mist.set([0.19,0.41,wall.impact()],[3.88,2.19,2.07],[0.71,0.91,0.97],0.55) ||
+                !spray.build(scene,[0.0,0.02,wall.impact()],4.1,level==0 ? 492 : 223)) return false;
+        }
+        return river.build(scene,level==0 ? 50 : 36,level==0 ? 129 : 83,high ? wall.impact() : -204.0) &&
+            (!(high || wet>0.0) || river.enable_history());
+    }
+
+    private var solve(grid,start,end) => {
+        for (var i=start;i<end;i++) {
+            if (high && i%4==0) {
+                const x=s.uniform(i+4357)*3.58-1.79;
+                const z=wall.impact()+s.uniform(i+173)*1.38-0.44;
+                if (!river.impulse(grid,x,z,0.54,0.89)) return false;
+            }
+            if (wet>0.0 && i%3==0)
+                river.impulse(grid,2.8*s.uniform(i)-1.4,9.0*s.uniform(i+525)-4.0,0.32,0.24*wet);
+            if (!grid.tick(1.0/60.0)) return false;
+        }
+        return true;
+    }
+
+    // Each five-second block keeps the outgoing solution for the first two
+    // seconds. Both grids see the same forcing during the handoff. On a seek
+    // only the current block and (during the handoff) its predecessor matter.
+    private var advance(t) => {
+        if (!high && wet==0.0) return true;
+        const goal=num(math.floor(t*60.0+1e-6));
+        const start=goal/300*300;
+        const overlap=start>0 && goal-start<120;
+        if (tick<start || tick>goal) {
+            if (overlap) {
+                if (tick<start-300 || tick>=start) {
+                    river.basin.reset();
+                    tick=start-300;
+                }
+                if (!this.solve(river.basin,tick,start)) return false;
+                river.swap();
+            } else river.basin.reset();
+            tick=start;
+        }
+        if (overlap && !this.solve(river.history(),tick,goal)) return false;
+        if (!this.solve(river.basin,tick,goal)) return false;
+        river.blend=overlap ? s.smooth(30.0,120.0,double(goal-start)) : 1.0;
+        tick=goal;
+        return true;
+    }
+    var pose(scene,t) => {
+        time=t;
+        if (!this.advance(t) || !river.pose(scene,t)) return false;
+        return !high || (wall.pose(scene,t,wind) && left.pose(scene,t,wind) &&
+            right.pose(scene,t,wind) && ribbon.pose(scene,t,wind) && spray.pose(scene,t,wind));
+    }
+    var camera(view) => {
+        const v=math.sin(time*0.33);
+        view.eye=m.add(view.eye,[-0.81*v,0.17*math.sin(time*0.58),-0.73*v]);
+        return view;
+    }
+}

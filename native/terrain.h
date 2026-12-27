@@ -1,0 +1,27 @@
+#ifndef TENON_TERRAIN_H
+#define TENON_TERRAIN_H
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+/* Set the world, normal and previous transforms (slots 0, 1 and 2), then plan
+ * one balanced quadtree. Supply only missing 9 x 9 sample pages in scan order.
+ * A zero token starts a different source and discards old sample pages. */
+int32_t tenon_terrain_matrix(int64_t frame, int32_t slot, double xx, double xy, double xz, double ox,
+                             double yx, double yy, double yz, double oy, double zx, double zy,
+                             double zz, double oz);
+int64_t tenon_terrain_plan(int64_t frame, int64_t token, int32_t cells, int32_t pages,
+                           double extent, double low, double high, double error_pixels);
+int32_t tenon_terrain_tile(int64_t frame, int32_t index, int32_t field);
+int32_t tenon_terrain_vertex(int64_t frame, double height, double nx, double ny, double nz);
+int32_t tenon_terrain_draw(int64_t frame, int32_t material, int32_t object);
+int64_t tenon_terrain_metric(int64_t frame, int32_t field);
+/* The Bid renderer supplies a cut, fills missing pages, then reads pinned samples. */
+int32_t tenon_terrain_limit(int64_t frame);
+int32_t tenon_terrain_request(int64_t frame, int32_t x, int32_t z, int32_t size);
+int32_t tenon_terrain_load(int64_t frame, int32_t seams);
+double tenon_terrain_read(int64_t frame, int32_t index, int32_t field);
+#ifdef __cplusplus
+}
+#endif
+#endif

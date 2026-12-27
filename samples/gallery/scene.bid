@@ -1,0 +1,19 @@
+private var engine=import("engine.render.scene");
+
+var build() => {
+    var s=engine.Scene();
+    const p=import("samples.gallery.materials").Palette(s);
+    import("samples.gallery.room").build(s,p);
+    import("samples.gallery.lock").place(s,p);
+
+    s.zenith=[0.085,0.17,0.32];
+    s.horizon=[0.29,0.28,0.24];
+    s.ground=[0.042,0.036,0.03];
+    s.sun([0.9,-0.84,-0.64],[4.1,3.15,2.05],1.3);
+    s.point([-2.1,4.3,-2.0],[14.6,6.0,1.8],12.0,0.5);
+    s.light(2,[3.6,4.5,3.0],[-3.3,-2.7,-3.3],[24.0,35.0,52.0],15.0,0.55,21.0,41.0);
+    s.camera.eye=[0.0,3.35,10.6];
+    s.camera.target=[0.0,2.06,0.0];
+    s.camera.fov=33.0;
+    return s;
+}

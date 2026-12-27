@@ -1,0 +1,42 @@
+private var time=import("std.time");
+private var math=import("std.math");
+
+// Wall time, including synchronisation and host transfers, per rendered frame.
+// The counters are shared so passing a Capture by value to game.draw is safe.
+var Profile() => {
+    private var bins=import("std.collections").doubles();
+    var enabled=false;
+
+    var reset() => {
+        bins.clear();
+        for (i in 0..13) bins.push(0.0);
+    }
+    var start() => {
+        if (!enabled) return;
+        if (bins.length()==0) this.reset();
+        bins.set(0,time.monotonic());
+    }
+    var mark(index) => {
+        if (!enabled) return;
+        if (bins.length()>0 && bins.get(0)>0.0) {
+            const duration=time.elapsed(bins.get(0))*1000.0;
+            bins.set(index,bins.get(index)+duration);
+            bins.set(9,bins.get(9)+duration);
+        }
+        this.start();
+    }
+    var complete() => {
+        if (!enabled) return;
+        this.mark(8);
+        bins.set(10,bins.get(10)+1.0);
+        bins.set(0,0.0);
+    }
+    private var ms(index) => math.round(bins.get(index)*1000.0/bins.get(10))*0.001;
+    var report() => {
+        if (!enabled || bins.length()==0 || bins.get(10)<1.0) return;
+        print("Tenon | profile {num} frame(s), mean {double} ms | pose {double} | submit {double} | trace {double}\n",
+              num(bins.get(10)),this.ms(9),this.ms(1),this.ms(2),this.ms(3));
+        print("Tenon | mean ms | GI {double} | water {double} | atmosphere {double} | weather {double} | lens {double} | grade {double} | resolve {double}\n",
+              this.ms(4),this.ms(5),this.ms(6),this.ms(7),this.ms(11),this.ms(12),this.ms(8));
+    }
+}

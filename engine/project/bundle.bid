@@ -1,0 +1,13 @@
+// Arguments are passed directly to CMake. Spaces in SDK or game paths are preserved.
+var export_game(sdk,dir,dest) => {
+    var args=import("std.collections").strings();
+    args.push("-DTENON_PROJECT="+dir);
+    args.push("-DTENON_OUTPUT="+dest);
+    args.push("-DTENON_SDK="+sdk.root);
+    args.push("-DTENON_LIB="+import("std.path").join(import("engine.assets.library").base(),"../lib"));
+    args.push("-P");
+    args.push(sdk.root+"/cmake/Bundle.cmake");
+    const status=import("engine.project.sdk").call("cmake",args);
+    if (status==0) print("Game ready in {str}/bin/game\n",dest);
+    return status;
+}

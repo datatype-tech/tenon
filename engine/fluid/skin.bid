@@ -1,0 +1,95 @@
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+
+// Place one vertex at the mean isosurface crossing of each active cell.
+// Adjacent cells share vertex indices, even as two droplets merge or separate.
+private var extract(a,index,iso,batch,seconds,faces) => {
+    var p=zero; var grad=zero; var speed=zero; var fallback=zero;
+    const mask= -1-a.vertices.get(index);
+    if (mask==255) return true;
+    // The low corner owns faces perpendicular to the three positive axes.
+    const side=mask%2;
+    if (mask/2%2!=side || mask/4%2!=side || mask/16%2!=side) faces.push(index*256+mask);
+    const first=a.first.get(mask);
+    const limit=a.first.get(mask+1);
+    const total=(limit-first)/2;
+    for (var k=first;k<limit;k+=2) {
+        const i=index+a.edges.get(k);
+        const j=index+a.edges.get(k+1);
+        const li=a.slot(i); const lj=a.slot(j);
+        const v=a.density(li); const w=a.density(lj);
+        const t=(iso-v)/(w-v);
+        const u=a.point(i); const b=a.point(j);
+        p=m.add(p,s.mix(u,b,t));
+        grad=m.add(grad,s.mix(a.read(li+1),a.read(lj+1),t));
+        fallback=m.add(fallback,m.mul(m.sub(b,u),v-w));
+        speed=m.add(speed,s.mix(a.read(li+4),a.read(lj+4),t));
+    }
+    if (m.dot(grad,grad)<1e-18) grad=fallback;
+    const n=m.dot(grad,grad)>1e-18 ? m.unit(grad) : [0.0,1.0,0.0];
+    const center=m.mul(p,1.0/total);
+    const velocity=m.mul(speed,1.0/(iso*total));
+    const id=batch.vertex(center,n,velocity,seconds);
+    if (id<0) return false;
+    a.vertices.set(index,id);
+    return true;
+}
+
+private var quad(a,i,u,v,flip,batch) => {
+    const k=a.vertices;
+    const x=k.get(i);
+    const y=k.get(i-u);
+    const z=k.get(i-u-v);
+    const w=k.get(i-v);
+    if (x<0 || y<0 || z<0 || w<0) return false;
+    if (flip) return batch.face(x,z,y) && batch.face(x,w,z);
+    return batch.face(x,y,z) && batch.face(x,z,w);
+}
+
+var Skin() => {
+    private var field=import("engine.fluid.density").Field();
+    private var radius=0.0;
+    private var faces=import("std.collections").numbers();
+    var iso=0.23;
+    var floor= -1e9;
+    var flatness=0.57;
+    var build(lo,hi,spacing,support) => {
+        if (!(support>=1.45*spacing && support<=spacing*16.0)) return false;
+        if (!field.configure(lo,hi,spacing)) return false;
+        radius=support;
+        return true;
+    }
+    var sample(p,v) => field.splat(p,v,radius);
+    var clear() => { field.clear(); }
+
+    var finish(batch,seconds) => {
+        if (radius<=0.0 || !(seconds>=0.0 && seconds<=1.0 && iso>=0.001 && iso<=10.0)) return -1;
+        const a=field;
+        a.boundary(iso);
+        faces.clear();
+        for (i in a.cells) if (!extract(a,i,iso,batch,seconds,faces)) return -1;
+        for (item in faces) {
+            const i=item/256; const mask=item%256;
+            const side=mask%2;
+            if (mask/2%2!=side && !quad(a,i,a.nx,a.plane,side==0,batch)) return -1;
+            if (mask/4%2!=side && !quad(a,i,a.plane,1,side==0,batch)) return -1;
+            if (mask/16%2!=side && !quad(a,i,1,a.nx,side==0,batch)) return -1;
+        }
+        return batch.finish();
+    }
+
+    var emit(batch,particles,seconds) => {
+        if (radius<=0.0) return -1;
+        this.clear();
+        for (i in 0..particles.count()) {
+            var p=particles.position(i);
+            const r=s.clamp((p[1]-floor)/radius,0.0,1.0);
+            const flat=1.0-flatness*(1.0-r*r*(3.0-2.0*r));
+            if (r<1.0) p[1]=floor+(p[1]-floor)*flat;
+            if (!field.shaped(p,particles.velocity(i),radius,flat)) return -1;
+        }
+        return this.finish(batch,seconds);
+    }
+}

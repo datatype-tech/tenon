@@ -1,0 +1,104 @@
+private var api=import("native.terrain");
+private var mesh=import("engine.render.mesh");
+private var m=import("engine.core.math3");
+private var c=import("std.collections");
+private var stitch=import("engine.render.land.stitch");
+
+// Input coordinates and returned height/normal are in the entity's local space.
+// Samples at shared tile boundaries must be deterministic for a given revision.
+@interface
+var Field() => {
+    var sample(x,z);
+}
+
+var Plane() => {
+    var sample(x,z) => [0.0,0.0,1.0,0.0];
+}
+
+private var matrix(id,slot,t) => api.matrix(id,slot,t[0],t[1],t[2],t[3],t[4],t[5],t[6],t[7],
+    t[8],t[9],t[10],t[11])==1;
+
+var Terrain() => {
+    private var source=Field(Plane());
+    private var cache=c.numbers();
+    private var updates=c.numbers();
+    private var cut=import("engine.render.land.cut").Cut();
+    private var entity= -1;
+    private var cells=8;
+    private var size=1.0;
+    private var low=0.0;
+    private var high=0.0;
+    private var pages=1;
+    private var pixels=1.0;
+
+    var version() => updates.length()==0 ? 0 : updates.get(0);
+    var enabled() => entity>0;
+    var invalidate() => {
+        cache.clear();
+        if (updates.length()==0) updates.push(1);
+        else updates.set(0,updates.get(0)+1);
+    }
+
+    var attach(id,field,extent,resolution,min_height,max_height,budget,error) => {
+        if (id<=0 || resolution<8 || resolution>1048576 || budget<1 || budget>2048 ||
+            !(extent>=0.001 && extent<=1e6 && min_height>=-1e6 && max_height<=1e6 &&
+              min_height<=max_height && error>0.0 && error<=64.0)) return false;
+        var n=resolution;
+        while (n>8) {
+            if (n%2!=0) return false;
+            n/=2;
+        }
+        if (n!=8) return false;
+        source=Field(field);
+        entity=id; size=extent; cells=resolution;
+        low=min_height; high=max_height;
+        pages=budget; pixels=error;
+        this.invalidate();
+        return true;
+    }
+
+    var upload(frame,world) => {
+        if (!this.enabled() || !world.valid(entity) || !world.visible(entity)) return true;
+        if (world.kind(entity)!="terrain") return false;
+        const t=world.transform(entity);
+        if (!matrix(frame,0,t) || !matrix(frame,1,m.normal_matrix(t)) ||
+            !matrix(frame,2,world.last_transform(entity))) return false;
+        const old=cache.length()==2 && cache.get(0)==frame ? cache.get(1) : 0;
+        const requested=import("native.mesh").budget(frame,0);
+        const threshold=requested>0.0 ? requested : pixels;
+        const token=api.plan(frame,old,cells,pages,size,low,high,threshold);
+        if (token<=0) return false;
+        const renderer=import("native.mesh").accelerated();
+        if (renderer!=1) {
+            const view=import("engine.render.land.priority").View(frame,t,size,cells,low,high,threshold);
+            if (!cut.build(view,cells,api.limit(frame)) || !stitch.request(frame,cut)) return false;
+        }
+        cache.clear();
+        cache.push(frame);
+        cache.push(token);
+        const delta=size/cells;
+        const missing=api.metric(frame,4);
+        for (i in 0..missing) {
+            const x0=api.tile(frame,i,0);
+            const z0=api.tile(frame,i,1);
+            const step=api.tile(frame,i,2);
+            if (step<1) return false;
+            for (j in 0..9) for (k in 0..9) {
+                const x=(x0+k*step)*delta-size*0.5;
+                const z=(z0+j*step)*delta-size*0.5;
+                const vertex=source.sample(x,z);
+                if (api.vertex(frame,vertex[0],vertex[1],vertex[2],vertex[3])==0) return false;
+            }
+        }
+        const material=world.material(entity);
+        if (renderer==0 && !stitch.draw(mesh.Mesh(frame,entity,material,t,world.last_transform(entity)),cut,size))
+            return false;
+        return api.draw(frame,material,mesh.object_id(entity))==1;
+    }
+}
+
+var report(frame) => {
+    print("Tenon | terrain triangles {num}/{num} | pages {num} | reused {num} | loaded {num} | stitched edges {num}\n",
+        api.metric(frame,6),api.metric(frame,0),api.metric(frame,1),api.metric(frame,3),
+        api.metric(frame,4),api.metric(frame,7));
+}

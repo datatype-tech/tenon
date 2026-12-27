@@ -1,0 +1,119 @@
+private var math=import("std.math");
+private var route=import("samples.game.route");
+private const dt=1.0/60.0;
+
+var Runner() => {
+    var x=0.0;
+    var y=0.0;
+    var vx=0.0;
+    var vy=0.0;
+    var face=1.0;
+    var aim=0.0;
+    var grounded=true;
+    var hp=5;
+    var charge=1.0;
+    var guarding=false;
+    var hurt=0;
+    var safe=0;
+    var dash=0;
+    var sprint=0;
+    var cool=0;
+    var windup=0;
+    var trigger=false;
+    private var coyote=6;
+    private var buffer=0;
+    private var broken=false;
+
+    var damage(events,direction,fall) => {
+        if (hp==0 || (!fall && (safe>0 || dash>0))) return false;
+        if (!fall && guarding && face*direction<0.0) {
+            charge=math.max(0.0,charge-0.18);
+            events.emit("parry",x+face*0.55,y+0.9,face);
+            return false;
+        }
+        hp--;
+        safe=86;
+        hurt=18;
+        vx=direction*2.7;
+        vy=2.0;
+        grounded=false;
+        windup=0;
+        dash=0;
+        guarding=false;
+        events.emit("hit",x,y+0.78,hp);
+        return true;
+    }
+
+    var respawn(section) => {
+        x=section==0 ? 0.0 : route.left[section]+0.85;
+        y=route.heights[section];
+        vx=0.0; vy=0.0;
+        face=1.0;
+        hurt=0;
+        grounded=true;
+        coyote=6;
+        buffer=0;
+    }
+
+    private var motor(cmd,events) => {
+        if (cmd.jump) buffer=8;
+        if (grounded) coyote=6;
+        if (!cmd.guard || charge>0.37) broken=false;
+        guarding=cmd.guard && !broken && dash==0 && hurt==0 && windup==0 && charge>0.01;
+        charge=math.min(1.0,math.max(0.0,charge+(guarding ? -0.0034 : 0.0053)));
+        if (charge==0.0) broken=true;
+        if (hurt>0) return;
+        if (dash>0) { vx=face*10.2; vy=0.0; return; }
+        if (math.abs(cmd.move)>0.08 && windup==0) face=cmd.move<0.0 ? -1.0 : 1.0;
+        if (cmd.dash && sprint==0 && !guarding && charge>=0.35) {
+            dash=12;
+            sprint=51;
+            charge-=0.35;
+            vx=face*10.2;
+            vy=0.0;
+            events.emit("dash",x,y+0.68,face);
+            return;
+        }
+        const accel=grounded ? 0.58 : 0.31;
+        const speed=cmd.move*(guarding ? 1.7 : 4.6);
+        vx+=math.max(-accel,math.min(accel,speed-vx));
+        if (buffer>0 && coyote>0) {
+            vy=8.63;
+            grounded=false;
+            coyote=0;
+            buffer=0;
+            events.emit("jump",x,y,face);
+        }
+        if (coyote>0) coyote--;
+        if (buffer>0) buffer--;
+    }
+
+    var tick(cmd,physics,events) => {
+        if (safe>0) safe--;
+        if (hurt>0) hurt--;
+        if (sprint>0) sprint--;
+        if (dash>0) dash--;
+        if (cool>0) cool--;
+        trigger=false;
+        this.motor(cmd,events);
+        x=math.max(-1.1,math.min(route.exit+1.0,x+vx*dt));
+        if (dash==0) vy=math.max(-13.0,vy-20.6*dt);
+        const next=y+vy*dt;
+        const below=physics.floor_at(x,y+0.065,0.0,0.153,0.086+math.max(0.0,y-next));
+        const was=grounded;
+        grounded=vy<=0.0 && below>=next-0.0001 && below<=y+0.046;
+        if (grounded) {
+            y=below;
+            vy=0.0;
+            if (!was) events.emit("land",x,y,face);
+        } else y=next;
+    }
+
+    var motion() => {
+        if (hp==0) return "Defeat";
+        if (hurt>0) return "Hit";
+        if (dash>0) return "Dash";
+        if (guarding) return "Guard";
+        return "";
+    }
+}

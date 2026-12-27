@@ -1,0 +1,47 @@
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+private var math=import("std.math");
+private var api=import("native.rays");
+private var vapor=import("engine.render.cpu.medium");
+
+// Bound projected ellipsoids before tracing them, so a small spark costs only
+// a few pixels. Depth clips the density integral in front of opaque geometry.
+var apply(ctx) => {
+    const a=ctx.volumes;
+    const lens=ctx.camera;
+    const right=m.unit(lens.right);
+    const up=m.unit(lens.up);
+    const focal=ctx.height*0.5/math.sqrt(m.dot(lens.up,lens.up));
+    const id=ctx.frame;
+    for (var j=0;j<a.length();j+=12) {
+        const pos=m.sub(s.read(a,j),lens.eye);
+        const z=m.dot(lens.forward,pos);
+        const radius=a.get(j+3)/a.get(j+7);
+        if (z+radius<lens.near || z-radius>lens.far) continue;
+        const size=focal/math.max(1e-3,z);
+        const u=ctx.width*0.5+size*m.dot(pos,right);
+        const v=ctx.height*0.5-size*m.dot(pos,up);
+        const extent=z<=radius ? 1e12 : 1.9*radius*focal/(z-radius)+1.0;
+        const xa=num(math.max(0.0,u-extent));
+        const xb=num(math.min(double(ctx.width),u+extent));
+        const ya=num(math.max(0.0,v-extent));
+        const yb=num(math.min(double(ctx.height),v+extent));
+        const source=s.read(a,j+8);
+        for (var y=ya;y<yb;y++) {
+            const dy=m.mul(up,(ctx.height*0.5-y-0.5)/focal);
+            for (var x=xa;x<xb;x++) {
+                const index=y*ctx.width+x;
+                const dx=m.mul(right,(x+0.5-ctx.width*0.5)/focal);
+                const dir=m.unit(m.add(m.add(lens.forward,dy),dx));
+                const depth=api.read(id,index,3,0);
+                const far=depth<=0.0 ? lens.far : depth/m.dot(dir,lens.forward);
+                const tau=math.abs(a.get(j+11))*vapor.optical(a,j,lens.eye,dir,lens.near,far);
+                if (tau<=0.0) continue;
+                const current=[api.read(id,index,0,0),api.read(id,index,1,0),api.read(id,index,2,0)];
+                const rgb=s.mix(source,current,math.exp(-tau));
+                if (api.rgb(id,index,0,rgb[0],rgb[1],rgb[2])==0) return false;
+            }
+        }
+    }
+    return true;
+}

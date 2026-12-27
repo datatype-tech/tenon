@@ -1,0 +1,78 @@
+# Bid 界面、图片与交互
+
+游戏在 `draw(frame,capture)` 内先调用 `capture.render(frame,scene)`，然后调用 `capture.display(frame,0)`。两者返回真时，用 `Canvas(frame,capture.width,capture.height)` 在最终画面上绘制。界面不会进入光照或时域历史。短边单位为逻辑尺寸，缩放比例取 `width/410` 和 `height/270` 的较小值。
+
+- [Canvas](../engine/ui/canvas.bid) 支持圆角、渐变、透明度、文字和图片。`line(ax,ay,bx,by,thickness,color,alpha)` 绘制带圆头且经过裁剪和抗锯齿的线段。`layer(x,y,opacity)` 移动原点并乘以 0 至 1 的透明比例。`crop(x,y,w,h)` 建立与父级相交的局部裁剪区，原点为裁剪区左上角。颜色为十六进制 RGB，绘制参数中的透明度取 0 至 255。
+- [Box](../engine/ui/layout.bid) 的 `anchor` 按父容器剩余空间定位，`cell` 提供横向或纵向等分，`inset` 留出内边距。点击区域包含左、上边界，排除右、下边界。用 `local_x`、`local_y` 将像素坐标转换回局部坐标。
+- 导航用 [Focus](../engine/ui/focus.bid) 维护焦点和按下的控件。将按键、鼠标、手柄映射为固定编号的 UI 操作，模拟步处理操作，绘制阶段读取结果。这样可将设置、对白和暂停放进同一份输入回放。表单见 [Form](../engine/ui/form.bid)，游戏用例见[设置页](../samples/game/settings.bid)。
+- [Spring](../engine/ui/animation.bid) 在改变目标时保留速度。`window(time,start,stop,fade)` 适合短暂的完成提示。[Paragraph](../engine/ui/paragraph.bid) 缓存双语排版，支持逐字显示和多行截取。更长的剧情见[对白](cinematics.md#互动对白与字幕)。
+
+## 中英文单行输入
+
+[Field](../engine/ui/field.bid) 提供鼠标定位、拖动选区、水平滚动、光标和输入法预编辑下划线。[Line](../engine/ui/editor.bid) 独立于窗口，可直接用于表单测试。用 `reset(value,limit)` 打开或重置，`value()` 只返回已提交内容。单行最多 4096 个 UTF-8 字节，限制按显示单元计算，常见组合音标、国旗、连接符表情按一个单元移动。回车换行和制表符粘贴成空格。默认字体以中英文为主，缺少的图符可以选择、复制，但可能显示为缺字。
+
+1. 在游戏中创建 `var field=import("tenon.engine.ui.field").Field();`，调用 `field.reset("",64)`。用 `cfg.game.menu.add("query",box,true)` 注册区域，用 `events.back(code)` 注册取消动作。
+2. 每个交互 tick 调用 `field.tick()`、`field.pointer(canvas,fonts,box,size,menu,"query")` 和 `field.focus(canvas,fonts,box,size)`。只有一个控件能接收系统输入。失去焦点或关闭时调用 `field.stop()`。无窗口、回放或 `tenon.engine.gameplay.seek.active()` 时跳过系统事件。
+3. 循环读取 `field.poll()` 直到返回 0。普通编辑返回 1。模块 `tenon.engine.ui.textinput` 的 `accept`、`cancel`、`previous`、`next` 分别代表确认、取消和上一个或下一个选项。取消恢复初始内容。游戏通过 `menu.events.post(id)` 记录确认结果。需要持久化玩家名称时，由游戏明确写入本地存档。
+4. 在 `draw` 调用 `field.draw(canvas,fonts,box,size,hint,ink,accent,true)`，最后一个参数控制光标显示。文本区域与命中区域使用相同的根画布坐标。预编辑会替代选区预览，提交后整体加入撤销历史。
+
+支持左右方向键、Home、End、Shift 扩展选区、Ctrl 加方向键或删除键按词操作、Ctrl+A/C/X/V/Z/Y 以及 Ctrl+Shift+Z。可以连续撤销 31 步。纯编辑测试用例见 [editor.bid](../tests/bid/editor.bid)，交互实例见 [search.bid](../samples/showcase/search.bid)。网页通过当前页面内的文本控件接收输入法和用户触发的剪贴板事件，不主动读取系统剪贴板。移动浏览器可能要求再点一次字段才能唤起软键盘。
+
+## 网页操作提示和触屏按钮
+
+在游戏的 `begin(options)` 中声明控件。下面的例子在网页底栏放入移动、跳跃提示，并替换默认的触屏按钮。自定义控件仍然生成与键盘和手柄一样的模拟命令。Windows 和 Linux 桌面播放器无需创建网页控件。
+
+```bid
+const pad=options.game.pad;
+const zh=options.game.chinese;
+if (!pad.hint("A D",zh ? "移动" : "Move") ||
+    !pad.hint("Space",zh ? "跳跃" : "Jump") ||
+    !pad.button("left","left","◀",zh ? "向左" : "Move left") ||
+    !pad.button("left","right","▶",zh ? "向右" : "Move right") ||
+    !pad.button("primary","jump","⤒",zh ? "跳跃" : "Jump")) return false;
+```
+
+[Pad](../engine/ui/pad.bid) 的提示和按钮可分别覆盖。提示最多八项，空格分隔多个键名。按钮依次填写区域、操作、显示文字和无障碍标签。左侧 `left` 最多两个，右侧 `right` 加 `primary` 共四个，其中主按钮只能有一个。文字使用纯文本，按 UTF-8 计，键名行最多 48 字节，按钮图标最多 12 字节，说明最多 96 字节。
+
+支持的操作为 `left right previous next jump fire dash guard start pause reset mute back settings aim-up aim-down`。游戏启动时读取一次。可查看[展示工程](../samples/showcase/showcase.bid)怎样让变焦按钮与天气按钮共用一行。
+
+## 图集与逐帧动画
+
+将一张从左向右排列的四帧图集放到项目 `assets/signal.png`，每帧 32 × 32 像素。示例模块在初始化时读入，游戏每次绘制时传入当前模拟步，退出时调用 `close`。
+
+```bid
+private var art=import("tenon.engine.ui.sprites");
+private var ui=import("tenon.engine.ui.layout");
+
+var Beacon() => {
+    private var sheet=art.Sheet();
+    private var clip=art.Strip();
+    var open() => {
+        const folder=import("tenon.engine.assets.library").project();
+        return sheet.load(folder+"/signal.png") && clip.add(0,8) && clip.add(1,5) &&
+            clip.add(2,3) && clip.add(3,9);
+    }
+    var draw(canvas,tick) => {
+        var icon=sheet.tile(clip.frame(tick,art.pingpong),32,32);
+        icon.tint=0xffce76;
+        return icon.fit(canvas,ui.Box(14.0,12.0,24.0,24.0),255);
+    }
+    var close() => sheet.close();
+}
+```
+
+`Strip.add(tile,ticks)` 为每帧单独设置持续步数。`once` 停在末帧，`loop` 从头循环，`pingpong` 往返且不重复两个端点。用整数步直接定位，暂停时保持步数不变。不要根据渲染帧数推进游戏动画。
+
+`Sheet.create(width,height)` 可先建透明图集，再用 `put(x,y,rgb,alpha)` 填充像素。也可从 PNG 等本地图片 `load`。载入失败会保留已有图片。每张图集每边最多 8192 像素，同时可使用 256 张，合计上限为 16,777,216 像素。关闭或替换图集后，先前取得的区域失效。建议每个图集由一个对象管理，界面其他部分只持有区域。
+
+`whole()` 取整张，`tile(index,w,h)` 按行取格，`region(x,y,w,h)` 按像素取矩形。`draw` 铺满矩形，`fit` 等比居中。默认双线性采样按透明度加权，边缘采样限制在当前区域内。像素画可以用 `smooth=false`，需要镜像时设置 `flip_x` 或 `flip_y`。
+
+## 九宫格面板
+
+```bid
+const plate=sheet.region(0,0,32,32);
+const bounds=ui.Box(20.0,18.0,138.0,28.0);
+plate.panel(canvas,bounds,12,12,12,12,0.5,232);
+```
+
+四个边距依次为左、上、右、下，单位为源像素。此处每个边角以每像素 0.5 个逻辑单位绘制，中间和边线拉伸到目标尺寸。目标过小时两侧边距等比例收缩。源区域需保留至少一个像素的中心。完整用例见《逐潮》的[计时器和仪表](../samples/voyage/dials.bid)，图集由 Bid 在游戏初始化时生成。

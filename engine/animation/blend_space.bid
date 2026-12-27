@@ -1,0 +1,95 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var cross(ax,ay,bx,by) => ax*by-ay*bx;
+
+// Explicit triangles allow non-convex domains, holes and asymmetric poses.
+// A point outside the mesh lands on its nearest boundary segment.
+var BlendSpace() => {
+    private var clips=c.numbers();
+    private var names=c.strings();
+    private var xs=c.doubles();
+    private var ys=c.doubles();
+    private var offsets=c.doubles();
+    private var tiles=c.numbers();
+    private var ids=[-1,-1,-1];
+    private var weights=[0.0,0.0,0.0];
+    private var distance=0.0;
+    private var mixer=import("engine.animation.pose_mix").Mixer();
+    var count() => clips.length();
+    var triangles() => tiles.length()/3;
+
+    var add(rig,name,x,y,offset) => {
+        const id=rig.clips.find(name);
+        if (id<0 || this.count()>=1024 || !(math.abs(x)<=1e6 && math.abs(y)<=1e6 &&
+            math.abs(offset)<=1e6)) return -1;
+        for (i in 0..this.count()) if (xs.get(i)==x && ys.get(i)==y) return -1;
+        clips.push(id); names.push(name);
+        xs.push(x); ys.push(y);
+        offsets.push(offset);
+        return clips.length()-1;
+    }
+    var triangle(a,b,d) => {
+        if (this.triangles()>=4096) return false;
+        for (i in [a,b,d]) if (i<0 || i>=clips.length()) return false;
+        const ux=xs.get(b)-xs.get(a); const uy=ys.get(b)-ys.get(a);
+        const vx=xs.get(d)-xs.get(a); const vy=ys.get(d)-ys.get(a);
+        if (math.abs(cross(ux,uy,vx,vy))<1e-10) return false;
+        tiles.push(a); tiles.push(b); tiles.push(d);
+        return true;
+    }
+    private var edge(a,b,x,y) => {
+        const u=xs.get(b)-xs.get(a); const v=ys.get(b)-ys.get(a);
+        const dx=x-xs.get(a); const dy=y-ys.get(a);
+        const t=math.max(0.0,math.min(1.0,(u*dx+v*dy)/(u*u+v*v)));
+        const du=u*t-dx; const dv=v*t-dy;
+        const d=du*du+dv*dv;
+        if (d>=distance) return;
+        distance=d;
+        ids=[a,b,-1];
+        weights=[1.0-t,t,0.0];
+    }
+    var locate(x,y) => {
+        ids=[-1,-1,-1];
+        weights=[0.0,0.0,0.0];
+        if (tiles.length()==0 || !(math.abs(x)<1e12 && math.abs(y)<1e12)) return false;
+        distance=1e30;
+        for (var i=0;i<tiles.length();i+=3) {
+            const a=tiles.get(i); const b=tiles.get(i+1); const d=tiles.get(i+2);
+            const ux=xs.get(b)-xs.get(a); const uy=ys.get(b)-ys.get(a);
+            const vx=xs.get(d)-xs.get(a); const vy=ys.get(d)-ys.get(a);
+            const dx=x-xs.get(a); const dy=y-ys.get(a);
+            const det=cross(ux,uy,vx,vy);
+            const wb=cross(dx,dy,vx,vy)/det;
+            const wd=cross(ux,uy,dx,dy)/det;
+            const wa=1.0-wb-wd;
+            if (wa>=0.0 && wb>=0.0 && wd>=0.0) {
+                ids=[a,b,d];
+                weights=[wa,wb,wd];
+                return true;
+            }
+            this.edge(a,b,x,y); this.edge(b,d,x,y); this.edge(d,a,x,y);
+        }
+        return ids[0]>=0;
+    }
+    var weight(node) => {
+        if (node<0) return 0.0;
+        for (i in 0..3) if (node==ids[i]) return weights[i];
+        return 0.0;
+    }
+
+    // Phase is measured in cycles, not seconds. All contributing clips
+    // arrive at the same foot contact even with different clip durations.
+    var sample(rig,x,y,phase) => {
+        if (!math.finite(phase) || !this.locate(x,y) || !mixer.begin(rig)) return false;
+        for (i in 0..3) {
+            if (weights[i]<=0.0) continue;
+            const entry=ids[i];
+            const clip=clips.get(entry);
+            if (clip>=rig.clips.count() || rig.clips.names.get(clip)!=names.get(entry)) return false;
+            const t=(phase+offsets.get(entry))*rig.clips.duration.get(clip);
+            if (weights[i]==1.0) return rig.sample(clip,t,true);
+            if (!mixer.add(rig,clip,t,true,weights[i])) return false;
+        }
+        return mixer.resolve(rig);
+    }
+}

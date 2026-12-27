@@ -1,0 +1,108 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var s=import("engine.render.cpu.sampling");
+private var c=import("std.collections");
+private var water=import("engine.fluid.water");
+private const tau=6.283185307179586;
+
+var Spectrum() => {
+    private var bands=c.doubles();
+    private var steepness=0.0;
+    var count() => bands.length()/7;
+
+    // Deep water dispersion omega² = g k. Bound the sum of the horizontal
+    // derivatives so the parameterization cannot fold back on itself.
+    var wave(length,amplitude,direction,crest,phase) => {
+        if (!(length>0.01 && length<=1e5 && amplitude>0.0 && amplitude<length &&
+              crest>=0.0 && crest<=1.0 && math.finite(direction) && math.finite(phase))) return false;
+        const k=tau/length;
+        if (steepness+k*amplitude*crest>=0.98) return false;
+        steepness+=k*amplitude*crest;
+        const yaw=m.radians(direction);
+        for (v in [math.sin(yaw),math.cos(yaw),k,math.sqrt(9.81*k),amplitude,crest,phase]) bands.push(v);
+        return true;
+    }
+
+    var ocean(speed) => {
+        if (!(speed>=0.0 && speed<=85.0)) return false;
+        bands.clear(); steepness=0.0;
+        const gain=s.clamp(0.12+speed*0.105,0.12,1.45);
+        return this.wave(16.8,0.32*gain,27.0,0.86,0.5) &&
+               this.wave(9.4,0.19*gain,-36.0,0.77,1.8) &&
+               this.wave(4.85,0.112*gain,49.0,0.84,1.1) &&
+               this.wave(3.2,0.068*gain,8.0,0.77,0.2) &&
+               this.wave(1.74,0.039*gain,-61.0,0.63,5.1) &&
+               this.wave(1.25,0.022*gain,108.0,0.55,2.5) &&
+               this.wave(0.70,0.014*gain,32.0,0.49,1.2);
+    }
+
+    // Analytic derivative columns dP/dx and dP/dz produce a continuous normal.
+    var sample(x,z,t,spacing) => {
+        var px=x; var pz=z; var y=0.0;
+        var xx=1.0; var xz=0.0; var zz=1.0;
+        var yx=0.0; var yz=0.0;
+        const a=bands;
+        for (var i=0;i<a.length();i+=7) {
+            const u=a.get(i); const v=a.get(i+1); const k=a.get(i+2);
+            const filter=1.0-s.smooth(1.55,3.15,spacing*k);
+            if (filter<0.001) continue;
+            const phase=k*(x*u+z*v)-a.get(i+3)*t+a.get(i+6);
+            const amp=a.get(i+4)*filter; const q=a.get(i+5);
+            const h=math.sin(phase)*amp; const h2=math.cos(phase)*amp;
+            px+=q*u*h2; pz+=q*v*h2; y+=h;
+            const slope=k*q*h;
+            xx-=slope*u*u; xz-=slope*u*v; zz-=slope*v*v;
+            yx+=k*u*h2; yz+=k*v*h2;
+        }
+        const normal=m.unit([yz*xz-zz*yx,zz*xx-xz*xz,xz*yx-yz*xx]);
+        return [px,y,pz,normal[0],normal[1],normal[2]];
+    }
+
+    // A few fixed-point iterations invert horizontal displacement for floating
+    // objects, which query a world position rather than a rest coordinate.
+    var buoy(x,z,time) => {
+        var u=x; var v=z;
+        for (i in 0..5) {
+            const a=this.sample(u,v,time,0.0);
+            u+=x-a[0]; v+=z-a[2];
+        }
+        return this.sample(u,v,time,0.0);
+    }
+}
+
+var Ocean() => {
+    // Add a sparse skirt on each side. The central grid keeps its original
+    // density for boat wakes while a wide or panning lens sees a full horizon.
+    private const rim=[0.0,0.05,0.19,0.72,2.8];
+    private const border=4;
+    private var width=0;
+    var waves=Spectrum();
+    var sheet=import("engine.fluid.sheet").Sheet();
+    var build(scene,lod,speed) => {
+        const tile=scene.material([0.012,0.156,0.195],0.18,0.14);
+        const count=lod==0 ? 154 : (lod==1 ? 103 : 64);
+        width=count;
+        if (!waves.ocean(speed) || !sheet.build(scene,"OpenSea",tile,width+2*border,count*3/4)) return false;
+        return scene.water.add(sheet.entity,water.sea,[0.011,0.114,0.138],[0.66,0.21,0.14],0.0,0.45,0.69,0.0);
+    }
+    var pose(scene,t) => {
+        const g=scene.geometry;
+        for (j in 0..=sheet.height) {
+            const v=1.0-double(j)/sheet.height;
+            const distance=17.0*v+18.0*v*v+176.0*math.pow(v,10.0);
+            const z=16.0-distance;
+            const span=6.0+0.97*distance;
+            const spacing=2.0*span/width;
+            for (i in 0..=sheet.width) {
+                const k=i-border;
+                const edge=k<0 ? -k : math.max(0,k-width);
+                const x=edge==0 ? span*(double(k)*2.0/width-1.0) :
+                    (k<0 ? -span : span)*(1.0+rim[edge]);
+                const step=edge==0 ? spacing : math.max(spacing,span*(rim[edge]-rim[edge-1]));
+                const q=step>=8.5 ? [x,0.0,z,0.0,1.0,0.0] : waves.sample(x,z,t,step);
+                g.deform(sheet.index(i,j),[q[0],q[1],q[2]],[q[3],q[4],q[5]]);
+            }
+        }
+        return true;
+    }
+}

@@ -1,0 +1,118 @@
+private var c=import("std.collections");
+private var std=import("std");
+private var json=import("std.json");
+private var f=import("engine.cinematic.format");
+private var n(x) => json.from_integer(x).encode();
+private var small(x) => f.text(x) && x.string().bytes()<=128;
+private var optional(x) => x.kind()=="string" && std.result(x.string()).ok && x.string().bytes()<=128;
+private var pair(x) => f.array(x,2) && f.text(x.at(0)) && f.text(x.at(1));
+private var fields(doc,count) => {
+    if (doc.kind()!="object" || doc.length()!=count) return false;
+    for (i in 0..count) for (j in 0..i) if (doc.key(i)==doc.key(j)) return false;
+    return true;
+}
+
+// Resolve all edges before play. Repeating a question is legal, but every
+// reachable node must have a way out, and a typo must not hide a whole scene.
+var Script() => {
+    private var ids=c.strings();
+    private var speakers=c.strings();
+    private var words=c.strings();
+    private var starts=c.numbers();
+    private var captions=c.strings();
+    private var edges=c.numbers();
+    private var events=c.strings();
+    var error="";
+    var start= -1;
+    var count() => ids.length();
+    var id(i) => ids.get(i);
+    var speaker(i,zh) => speakers.get(i*2+(zh ? 1 : 0));
+    var text(i,zh) => words.get(i*2+(zh ? 1 : 0));
+    var choices(i) => starts.get(i+1)-starts.get(i);
+    var caption(i,j,zh) => captions.get((starts.get(i)+j)*2+(zh ? 1 : 0));
+    var target(i,j) => edges.get(starts.get(i)+j);
+    var signal(i,j) => events.get(starts.get(i)+j);
+
+    private var fail(message) => { error=message; start= -1; return false; }
+    private var routes() => {
+        var seen=c.bools();
+        var exits=c.bools();
+        const count=this.count();
+        for (i in 0..count) { seen.push(i==start); exits.push(false); }
+        var changed=true;
+        while (changed) {
+            changed=false;
+            for (i in 0..count) {
+                for (j in starts.get(i)..starts.get(i+1)) {
+                    const k=edges.get(j);
+                    if (k>=0 && seen.get(i) && !seen.get(k)) { seen.set(k,true); changed=true; }
+                    if (!exits.get(i) && (k<0 || exits.get(k))) { exits.set(i,true); changed=true; }
+                }
+            }
+        }
+        for (i in 0..count) {
+            if (!seen.get(i)) return this.fail("unreachable node "+ids.get(i));
+            if (!exits.get(i)) return this.fail("no exit from "+ids.get(i));
+        }
+        return true;
+    }
+    private var node(doc,index,names) => {
+        const fail="nodes["+n(index)+"]";
+        const key=doc.get("id");
+        const speaker=doc.get("speaker");
+        const text=doc.get("text");
+        const replies=doc.get("choices");
+        if (!fields(doc,4) || !small(key) || names.has(key.string()) ||
+            !pair(speaker) || !pair(text) || !f.list(replies) ||
+            replies.length()<1 || replies.length()>4) return this.fail(fail+" invalid or duplicate");
+        names.put(key.string(),index);
+        ids.push(key.string());
+        for (lang in 0..2) {
+            speakers.push(speaker.at(lang).string());
+            words.push(text.at(lang).string());
+        }
+        starts.push(events.length());
+        for (j in 0..replies.length()) {
+            const r=replies.at(j);
+            if (!f.array(r,4) || !f.text(r.at(0)) || !f.text(r.at(1)) ||
+                !optional(r.at(2)) || !optional(r.at(3))) return this.fail(fail+" choices["+n(j)+"]");
+            captions.push(r.at(0).string()); captions.push(r.at(1).string());
+            events.push(r.at(3).string());
+        }
+        return true;
+    }
+
+    var read(source) => {
+        ids.clear(); speakers.clear(); words.clear(); starts.clear();
+        captions.clear(); edges.clear(); events.clear();
+        start= -1; error="";
+        if (source.bytes()>1048576) return this.fail("script exceeds 1 MiB");
+        const parsed=std.result(json.parse(source));
+        if (!parsed.ok) return this.fail("JSON at byte "+n(json.error_offset()));
+        const d=parsed.value;
+        if (!fields(d,3) || !f.scalar(d.get("version")) || d.get("version").number()!=1.0 ||
+            !small(d.get("start"))) return this.fail("header");
+        const a=d.get("nodes");
+        if (!f.list(a) || a.length()<1 || a.length()>256) return this.fail("expected 1 to 256 nodes");
+        const names=import("engine.core.name_index").Index();
+        for (i in 0..a.length()) if (!this.node(a.at(i),i,names)) return false;
+        starts.push(events.length());
+        start=names.get(d.get("start").string());
+        if (start<0) return this.fail("unknown start");
+        for (i in 0..a.length()) {
+            const replies=a.at(i).get("choices");
+            for (j in 0..replies.length()) {
+                const key=replies.at(j).at(2).string();
+                const target=names.get(key);
+                if (target<0 && key!="") return this.fail(ids.get(i)+" unknown target "+key);
+                edges.push(target);
+            }
+        }
+        return this.routes();
+    }
+    var load(path) => {
+        const file=std.result(import("std.fs").read(path));
+        if (!file.ok) return this.fail("cannot read "+path);
+        return this.read(file.value);
+    }
+}

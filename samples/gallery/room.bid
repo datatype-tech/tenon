@@ -1,0 +1,24 @@
+private var json=import("std.json");
+private const zero=[0.0,0.0,0.0];
+
+var build(scene,p) => {
+    scene.add("Floor",0,"plane",p.floor,zero,zero,[42.0,1.0,42.0]);
+    scene.add("Wall",0,"box",p.plaster,[0.0,3.8,-3.9],zero,[17.0,7.6,0.22]);
+    scene.add("Skirt",0,"box",p.gold,[0.0,0.085,-3.72],zero,[16.0,0.17,0.12]);
+    const face=[90.0,0.0,0.0];
+    scene.add("Halo",0,"ring",p.gold,[0.0,2.53,-3.57],face,[5.64,0.13,5.64]);
+    scene.add("Rim",0,"ring",p.lamp,[0.0,2.53,-3.60],face,[5.45,0.03,5.45]);
+    const vertical=[0.0,0.0,90.0];
+    for (i in 0..10) {
+        const tag=json.from_integer(i).encode();
+        const x=3.9+0.36*i;
+        scene.add("Batten"+tag,0,"box",p.dark,[x,3.5,-3.57],vertical,[7.0,0.18,0.4]);
+        scene.add("Screen"+tag,0,"box",p.walnut,[-x,3.5,-2.95],vertical,[7.0,0.14,0.33]);
+        scene.add("Window"+tag,0,"box",p.walnut,[-5.4,3.5,-2.45+0.87*i],vertical,[7.0,0.36,0.16]);
+    }
+    scene.add("Pedestal",0,"cylinder",p.dark,[3.05,0.46,-0.45],zero,[1.35,0.92,1.35]);
+    scene.add("PedestalCap",0,"cylinder",p.gold,[3.05,0.95,-0.45],zero,[1.35,0.06,1.35]);
+    scene.add("Orb",0,"sphere",p.pearl,[3.05,1.49,-0.45],zero,[1.02,1.02,1.02]);
+    scene.add("Pearl",0,"sphere",p.gold,[-2.68,0.46,0.4],zero,[0.92,0.92,0.92]);
+    scene.add("Stone",0,"sphere",p.crimson,[-3.39,0.28,0.86],zero,[0.56,0.56,0.56]);
+}

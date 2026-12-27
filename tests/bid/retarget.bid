@@ -1,0 +1,61 @@
+private var test=import("std.test");
+private var q=import("engine.animation.quaternion");
+private var math=import("std.math");
+private var retarget=import("engine.animation.retarget");
+
+private var puppet(child,root,width,rotation,label) => {
+    var rig=import("engine.animation.rig").Rig();
+    const s=rig.skeleton;
+    for (name in [child,root]) {
+        s.names.push(name);
+        s.fixed.push(false);
+        s.parents.push(name==child ? 1 : -1);
+        for (v in [name==child ? width : 0.0,0.0,0.0,0.0,0.0,0.0,1.0,1.0,1.0,1.0]) {
+            s.rest.push(v); rig.pose.push(v);
+        }
+    }
+    q.write(s.rest,13,rotation);
+    q.write(rig.pose,13,rotation);
+    s.targets.push(label);
+    s.rest.push(0.0); rig.pose.push(0.0);
+    return rig;
+}
+private var same(a,b) => math.abs(math.abs(q.dot(a,b))-1.0)<1e-7;
+
+var main() => {
+    const offset=q.axis_angle([0.0,1.0,0.0],math.pi/2.0);
+    const src=puppet("Arm","Hip",1.0,q.identity,"Jaw");
+    const dst=puppet("Hand","Base",2.0,offset,"Mouth");
+    var link=retarget.Retarget();
+    test.assert(!link.apply(1.0,true) && link.bind(src,dst),"bind non-topological rigs");
+    test.assert(!link.motion("Base",2.0) && !link.bone("Arm","Missing") &&
+        !link.morph("Mouth","Jaw"),"reject missing channels");
+    test.assert(link.bone("Arm","Hand") && link.bone("Hip","Base") &&
+        link.motion("Base",2.0) && link.morph("Jaw","Mouth"),"aliases");
+    test.assert(link.apply(1.0,true) && same(q.read(dst.pose,13),offset),"reference orientation");
+    const hip=q.axis_angle([0.0,0.0,1.0],0.66);
+    const hand=q.axis_angle([1.0,0.0,0.0],1.1);
+    q.write(src.pose,13,hip); q.write(src.pose,3,hand);
+    src.pose.set(10,4.0); src.pose.set(20,0.74);
+    test.assert(link.apply(0.5,false) && dst.pose.get(10)==4.0 && dst.pose.get(20)==0.0,"half root, leave face");
+    const wanted=q.multiply(q.inverse(offset),q.multiply(hand,offset));
+    test.assert(same(q.read(dst.pose,3),q.slerp(q.identity,wanted,0.5)),"weight applied once");
+    test.assert(link.apply(1.0,true) && dst.pose.get(10)==8.0 && dst.pose.get(0)==2.0 &&
+        dst.pose.get(20)==0.74,"scaled travel, proportions and face");
+    test.assert(same(q.read(dst.pose,13),q.multiply(hip,offset)) &&
+        same(q.read(dst.pose,3),wanted),"rest-space transfer");
+    dst.skeleton.parents.set(1,0);
+    test.assert(!link.bind(src,dst) && !link.apply(1.0,false),"reject cycle");
+    const path=import("std.process").arg(1);
+    var low=import("engine.assets.gltf").Import(path+"/Courier_L2.glb");
+    var high=import("engine.assets.gltf").Import(path+"/Courier.glb");
+    const a=low.scene.rig; const b=high.scene.rig;
+    test.assert(low.error=="" && high.error=="" && link.bind(a,b),"LOD rigs");
+    test.assert(a.sample(a.clips.find("Salute"),0.72,false) && a.morph("Smile",0.83) &&
+        link.apply(1.0,true) && b.commit(high.scene),"retarget and skin");
+    const head=b.skeleton.bone("Head");
+    test.assert(same(q.read(a.pose,a.skeleton.bone("Head")*10+3),q.read(b.pose,head*10+3)),
+        "identical skeleton rotations");
+    low.scene.release(); high.scene.release();
+    return test.report();
+}

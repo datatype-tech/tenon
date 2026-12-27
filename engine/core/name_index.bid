@@ -1,0 +1,78 @@
+private var lists=import("std.collections");
+
+// Numeric lookup for entity names and source ranges. Empty and deleted
+// buckets have distinct values so probing can cross a deleted entry.
+var Index() => {
+    private var keys=lists.strings();
+    private var values=lists.numbers();
+    private var counts=lists.numbers();
+
+    var init() => {
+        counts.push(0);
+        counts.push(0);
+        this.allocate(32);
+    }
+    private var allocate(capacity) => {
+        keys.clear();
+        values.clear();
+        for (i in 0..capacity) {
+            keys.push("");
+            values.push(-1);
+        }
+        counts.set(0,0);
+        counts.set(1,0);
+    }
+    private var position(key) => {
+        const n=values.length();
+        var index=0;
+        for (i in 0..key.bytes()) index=(index*131+key.byte_at(i))%n;
+        var unused=-1;
+        while (values.get(index)!=-1) {
+            if (values.get(index)<0) {
+                if (unused<0) unused=index;
+            } else if (keys.get(index)==key) return index;
+            index=(index+1)%n;
+        }
+        return unused<0 ? index : unused;
+    }
+    var get(key) => {
+        const index=this.position(key);
+        const id=values.get(index);
+        return id<0 ? -1 : id;
+    }
+    var has(key) => this.get(key)>=0;
+    var length() => counts.get(0);
+
+    private var insert(key,value) => {
+        const i=this.position(key);
+        const old=values.get(i);
+        if (old==-1) counts.set(1,counts.get(1)+1);
+        if (old<0) counts.set(0,counts.get(0)+1);
+        values.set(i,value);
+        keys.set(i,key);
+    }
+    private var rebuild() => {
+        const previous_keys=keys.snapshot();
+        const previous_values=values.snapshot();
+        const n=values.length();
+        this.allocate(this.length()*3>n ? n*2 : n);
+        for (i in 0..n) {
+            const value=previous_values.get(i);
+            if (value>=0) this.insert(previous_keys.get(i),value);
+        }
+    }
+    var put(key,value) => {
+        if (key=="" || value<0) return false;
+        if (counts.get(1)*3>=values.length()*2) this.rebuild();
+        this.insert(key,value);
+        return true;
+    }
+    var remove(key) => {
+        const i=this.position(key);
+        if (values.get(i)<0) return false;
+        keys.set(i,"");
+        values.set(i,-2);
+        counts.set(0,counts.get(0)-1);
+        return true;
+    }
+}

@@ -1,0 +1,20 @@
+var Game() => {
+    var scene=import("tenon.engine.render.scene").Scene();
+    var begin(cfg) => {
+        const path=import("tenon.engine.assets.library").project()+"/layers.glb";
+        var decoded=import("tenon.engine.assets.gltf").Import(path);
+        if (decoded.error!="") {
+            import("std.io").write_error(decoded.error+"\n");
+            return false;
+        }
+        scene=decoded.scene;
+        return true;
+    }
+    var step(command) => true;
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(frame,capture) => capture.render(frame,scene);
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Layers | drawn\n");
+    var end(ok) => { scene.release(); return true; }
+}

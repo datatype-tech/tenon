@@ -1,0 +1,67 @@
+// All gameplay runs in Bid. A / D move the lantern, Space makes it jump.
+private var math=import("std.math");
+private var m=import("tenon.engine.core.math3");
+private const zero=[0.0,0.0,0.0];
+private const unit=[1.0,1.0,1.0];
+
+var Game() => {
+    var scene=import("tenon.engine.render.scene").Scene();
+    var player= -1;
+    var ticks=0;
+    var x=0.0;
+    var height=0.0;
+    var speed=0.0;
+    var paused=false;
+    var begin(options) => {
+        const zh=options.game.chinese;
+        const pad=options.game.pad;
+        if (!pad.hint("A D",zh ? "移动" : "Move") || !pad.hint("Space",zh ? "跳跃" : "Jump") ||
+            !pad.hint("P",zh ? "暂停" : "Pause") ||
+            !pad.button("left","left","◀",zh ? "向左" : "Move left") ||
+            !pad.button("left","right","▶",zh ? "向右" : "Move right") ||
+            !pad.button("primary","jump","⤒",zh ? "跳跃" : "Jump")) return false;
+
+        scene.camera.eye=[0.0,2.4,6.5];
+        scene.camera.target=[0.0,0.78,0.0];
+        scene.zenith=[0.012,0.025,0.08];
+        scene.horizon=[0.12,0.28,0.41];
+        scene.sun([0.3,-1.0,0.4],[1.65,2.56,3.89],3.5);
+        const stone=scene.material([0.12,0.28,0.39],0.23,0.52);
+        const metal=scene.material([0.42,0.16,0.041],0.63,0.23);
+        const lamp=scene.surface([1.0,0.52,0.13],0.0,0.3,0.0,1.5,[3.6,1.1,0.22],0,1.0,zero,0.0);
+        scene.add("Floor",0,"box",stone,[0.0,-0.12,0.0],zero,[8.0,0.24,3.2]);
+        player=scene.add("Lantern",0,"group",0,zero,zero,unit);
+        scene.add("Light",player,"bevel",lamp,zero,zero,[0.65,0.81,0.65]);
+        scene.add("Cap",player,"bevel",metal,[0.0,0.45,0.0],zero,[0.84,0.13,0.84]);
+        scene.add("Base",player,"bevel",metal,[0.0,-0.45,0.0],zero,[0.76,0.12,0.76]);
+        const glow=scene.add("Glow",player,"group",0,[0.0,-0.36,0.52],zero,unit);
+        return scene.bind_light(glow,1,[0.0,-1.0,0.0],[3.8,1.6,0.4],3.5,0.1,0.0,0.0);
+    }
+
+    var step(command) => {
+        if (command.pause) paused=!paused;
+        if (paused) return true;
+        if (command.jump && height==0.0) speed=5.0;
+        speed-=12.0/60.0;
+        height=math.max(0.0,height+speed/60.0);
+        if (height==0.0) speed=0.0;
+        x=math.max(-3.0,math.min(3.0,x+command.move*0.055));
+        ticks++;
+        return true;
+    }
+    var pilot() => {
+        var command=import("tenon.engine.gameplay.command").Command();
+        command.move=math.cos(ticks*0.024);
+        command.jump=ticks%90==10;
+        return command;
+    }
+    var draw(frame,capture) => {
+        const pos=[x,0.68+height+0.06*math.sin(ticks*0.05),0.0];
+        const rot=[0.0,23.0+ticks*0.9,0.0];
+        return scene.world.set_local(player,m.transform(pos,rot,unit)) && capture.render(frame,scene);
+    }
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => { print("First light | {num} ticks\n",ticks); }
+    var end(success) => { scene.release(); return true; }
+}

@@ -1,0 +1,60 @@
+private const zero=[0.0,0.0,0.0];
+private var emitter=import("tenon.engine.effects.emitter");
+
+var Game() => {
+    var scene=import("tenon.engine.render.scene").Scene();
+    private var index=0;
+
+    private var clouds() => {
+        var e=emitter.Emitter();
+        e.spread=0.0;
+        e.radius=0.46;
+        e.density=3.5;
+        e.color=[0.0,24.0,0.0];
+        if (e.burst(scene.effects,[-1.05,0.0,0.0],1)!=1) return false;
+        e.kind=1;
+        e.color=[6.0,0.0,0.0];
+        if (e.burst(scene.effects,[1.05,0.0,0.0],1)!=1) return false;
+        e.color=[0.0,0.0,12.0];
+        if (e.burst(scene.effects,zero,1)!=1) return false;
+        e.radius=0.12;
+        e.velocity=[1.0,0.0,0.0];
+        e.color=[12.0,12.0,0.0];
+        e.stretch=0.88;
+        return e.burst(scene.effects,[0.0,-0.86,0.0],1)==1;
+    }
+    var begin(cfg) => {
+        scene.camera.eye=[0.0,0.0,4.0];
+        scene.camera.target=zero;
+        scene.camera.fov=41.11209;
+        scene.camera.ortho_height=3.0;
+        scene.zenith=zero;
+        scene.ground=zero;
+        scene.horizon=zero;
+        const black=scene.material(zero,0.0,0.8);
+        scene.add("Wall",0,"box",black,[0.0,0.0,1.0],zero,[0.53,0.56,0.2]);
+        return this.clouds();
+    }
+    var step(command) => true;
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(frame,capture) => {
+        index++;
+        if (index==2) scene.camera.ortho_height=0.0;
+        if (index>=3) scene.effects.clear(123);
+        if (index==3 || index==4) {
+            var e=emitter.Emitter();
+            e.kind=1;
+            e.color=[0.0,0.0,4.0];
+            e.spread=0.0;
+            e.radius=0.65;
+            e.density=5.0;
+            if (index==3 && e.burst(scene.effects,scene.camera.eye,1)!=1) return false;
+            if (index==4 && e.burst(scene.effects,[-1.05,0.0,0.0],512)!=512) return false;
+        }
+        return capture.render(frame,scene);
+    }
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Puffs | {num} frames\n",index);
+    var end(ok) => { scene.release(); return true; }
+}

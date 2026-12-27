@@ -1,0 +1,44 @@
+{
+    "version": 1,
+    "start": "call",
+    "nodes": [
+        {
+            "id": "call",
+            "speaker": ["Cape Light", "岬角灯塔"],
+            "text": [
+                "Voyage, this is Cape Light. A squall is coming in from the west. Do you want a weather report or a course check?",
+                "逐潮号，这里是岬角灯塔。西边有一阵急雨，正在靠近航道。要听天气预报，还是核对航线？"
+            ],
+            "choices": [
+                ["Weather report", "听天气预报", "squall", ""],
+                ["Check the course", "核对航线", "marks", ""],
+                ["Sign off", "结束通话", "", ""]
+            ]
+        },
+        {
+            "id": "squall",
+            "speaker": ["Cape Light", "岬角灯塔"],
+            "text": [
+                "The front will pass before dusk. You can sail through the storm now or wait for calmer water at sunset.",
+                "雨云在日落前就会过去。现在出港要穿过雷雨，等到黄昏海面就平静些了。"
+            ],
+            "choices": [
+                ["Sail into the storm", "现在出港，迎战雷雨", "", "storm"],
+                ["Wait for sunset", "等到黄昏再出港", "", "sunset"],
+                ["Ask for the course", "核对航线", "marks", ""]
+            ]
+        },
+        {
+            "id": "marks",
+            "speaker": ["Pilot Lin", "领航员　林"],
+            "text": [
+                "Aim between the five pairs of buoys. Hold L to see the shoals and let me take the helm. Release it to steer again.",
+                "依次穿过五对浮标。按住 L 键，我来掌舵，海图上也会标出浅滩。松开就能自己驾驶。"
+            ],
+            "choices": [
+                ["Return to the radio", "回到灯塔频道", "call", ""],
+                ["Sign off", "结束通话", "", ""]
+            ]
+        }
+    ]
+}

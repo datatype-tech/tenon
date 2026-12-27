@@ -1,0 +1,126 @@
+#define CGLTF_IMPLEMENTATION
+#include "document.h"
+#include <stdio.h>
+#include <string.h>
+
+#if defined(TENON_PORTABLE)
+#include "resources.h"
+
+// The packed buffers live for the lifetime of the player. cgltf requests
+// either a complete document (zero size) or a minimum external buffer length.
+static cgltf_result embedded_read(const cgltf_memory_options* memory, const cgltf_file_options* io,
+                                  const char* path, cgltf_size* size, void** data) {
+    int bytes;
+    *data = (void*)port_asset(path, &bytes);
+    if (!*data)
+        return cgltf_result_file_not_found;
+    if (*size > (size_t)bytes)
+        return cgltf_result_data_too_short;
+    *size = bytes;
+    return cgltf_result_success;
+}
+static void embedded_release(const cgltf_memory_options* memory, const cgltf_file_options* io,
+                             void* data) {}
+#endif
+
+static Document current;
+static int64_t next_id = 1;
+
+Document* gltf_document(int64_t id) {
+    return id > 0 && id == current.id ? &current : NULL;
+}
+
+static bool append_node(cgltf_node* n, int parent) {
+    if (!n || (size_t)current.count >= current.data->nodes_count)
+        return false;
+    NodeRef* ref = &current.nodes[current.count++];
+    ref->node = n;
+    ref->parent = parent;
+    ref->name_bytes = n->name ? strlen(n->name) : 0;
+    cgltf_node_transform_local(n, ref->transform);
+    for (int i = 0; i < 16; ++i)
+        if (!isfinite(ref->transform[i]))
+            return false;
+    return true;
+}
+
+static bool flatten(void) {
+    cgltf_data* d = current.data;
+    current.nodes = calloc(d->nodes_count, sizeof(NodeRef));
+    if (!current.nodes)
+        return false;
+    cgltf_scene* scene = d->scene ? d->scene : (d->scenes_count ? d->scenes : NULL);
+    if (scene) {
+        for (size_t i = 0; i < scene->nodes_count; ++i)
+            if (!append_node(scene->nodes[i], -1))
+                return false;
+    } else {
+        for (size_t i = 0; i < d->nodes_count; ++i)
+            if (!d->nodes[i].parent && !append_node(d->nodes + i, -1))
+                return false;
+    }
+    for (int i = 0; i < current.count; ++i) {
+        cgltf_node* n = current.nodes[i].node;
+        for (size_t j = 0; j < n->children_count; ++j)
+            if (!append_node(n->children[j], i))
+                return false;
+    }
+    return current.count > 0;
+}
+
+void tenon_gltf_close(int64_t id) {
+    if (!gltf_document(id))
+        return;
+    gltf_clear_part(&current);
+    if (current.sparse) {
+        for (size_t i=0; i<current.data->accessors_count; ++i)
+            free(current.sparse[i]);
+        free(current.sparse);
+    }
+    cgltf_free(current.data);
+    free(current.nodes);
+    current = (Document){0};
+}
+
+int64_t tenon_gltf_open(const char* path) {
+    if (current.id || !path || !*path || next_id == INT64_MAX)
+        return -1;
+    cgltf_options options = {0};
+#ifdef TENON_PORTABLE
+    options.file.read = embedded_read;
+    options.file.release = embedded_release;
+#endif
+    cgltf_data* data = NULL;
+    if (cgltf_parse_file(&options, path, &data) != cgltf_result_success)
+        return -1;
+    current = (Document){.id = next_id++, .data = data};
+    if (!gltf_layout_ok(data) || cgltf_load_buffers(&options, data, path) != cgltf_result_success ||
+        cgltf_validate(data) != cgltf_result_success || !flatten()) {
+        tenon_gltf_close(current.id);
+        return -1;
+    }
+    return current.id;
+}
+
+int32_t tenon_gltf_nodes(int64_t id) {
+    return gltf_document(id) ? current.count : -1;
+}
+
+int32_t tenon_gltf_parent(int64_t id, int32_t node) {
+    const NodeRef* ref = gltf_node(id, node);
+    return ref ? ref->parent : -2;
+}
+
+int32_t tenon_gltf_name_byte(int64_t id, int32_t node, int32_t offset) {
+    const NodeRef* ref = gltf_node(id, node);
+    if (!ref || offset < 0 || (size_t)offset >= ref->name_bytes)
+        return -1;
+    return (unsigned char)ref->node->name[offset];
+}
+
+double tenon_gltf_transform(int64_t id, int32_t node, int32_t element) {
+    const NodeRef* ref = gltf_node(id, node);
+    if (!ref || element < 0 || element >= 12)
+        return NAN;
+    return ref->transform[(element % 4) * 4 + element / 4];
+}

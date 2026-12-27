@@ -1,0 +1,104 @@
+private var rt=import("native.render");
+private var device=import("engine.render.devices");
+private var math=import("std.math");
+
+private var label(vendor) => {
+    if (device.matches("nvidia",vendor)) return "NVIDIA";
+    if (device.matches("amd",vendor)) return "AMD";
+    return vendor==0 ? "CPU" : "other";
+}
+
+private var identify(frame,config) => {
+    const mode=rt.device_info(frame,0);
+    const vendor=rt.device_info(frame,1);
+    const kind=rt.device_info(frame,2);
+    const gpu=kind==1 || kind==2;
+    const name=mode==0 ? "CPU" : (mode==1 ? "Vulkan RT" : "Vulkan Compute");
+    print("Tenon verify | {str} | {str} (vendor {num}, device {num}) | {str}\n",
+          name,label(vendor),vendor,rt.device_info(frame,3),gpu ? "physical GPU" : "software");
+    if (config.backend==0 && mode!=0) return false;
+    if (config.backend==1 && mode!=1) return false;
+    if (config.backend==4 && mode!=3) return false;
+    if ((config.require_gpu || config.vendor!="any") && !gpu) return false;
+    if (config.device>=0 && mode==0) return false;
+    return device.matches(config.vendor,vendor);
+}
+
+// Keep the probe cheap. Exercise reflection, glass, procedural materials, shadows,
+// moving surfaces and output-size history without writing any files.
+private var draw(frame) => {
+    var world=import("samples.studio").build();
+    var c=import("engine.render.capture").Capture();
+    c.width=96;
+    c.height=56;
+    c.spp=2;
+    c.bounces=2;
+    c.scale=0.75;
+    c.denoise=false;
+    var ok=c.stage.attach(import("engine.render.temporal").Temporal());
+    c.stage.temporal=true;
+    for (i in 0..3) {
+        c.orbit=1.5*i;
+        if (ok) ok=c.render(frame,world);
+    }
+    c.stage.close();
+    world.release();
+    return ok;
+}
+
+private var compare(frame,reference) => {
+    var color=0.0;
+    var mean=0.0;
+    for (y in 0..56) {
+        for (x in 0..96) {
+            for (k in 0..3) {
+                const a=rt.sample(frame,x,y,0,k);
+                const b=rt.sample(reference,x,y,0,k);
+                if (!math.finite(a) || !math.finite(b)) return false;
+                color+=math.abs(a-b);
+                mean+=a;
+            }
+        }
+    }
+    const n=96.0*56.0*3.0;
+    var ids=0;
+    var hits=0;
+    var movement=0.0;
+    var md=0.0;
+    var depth=0.0;
+    for (y in 0..42) {
+        for (x in 0..72) {
+            const id=rt.sample(frame,x,y,7,0);
+            if (id!=rt.sample(reference,x,y,7,0)) { ids++; continue; }
+            if (id<=0.0) continue;
+            const z=rt.sample(frame,x,y,1,0);
+            const rz=rt.sample(reference,x,y,1,0);
+            if (!(z>0.0 && rz>0.0)) return false;
+            depth+=math.abs(z-rz)/rz;
+            for (k in 0..2) {
+                const v=rt.sample(frame,x,y,2,k);
+                md+=math.abs(v-rt.sample(reference,x,y,2,k));
+                movement+=math.abs(v);
+            }
+            hits++;
+        }
+    }
+    if (hits<750 || !(mean/n>0.01 && movement/hits>0.01)) return false;
+    print("3 frames 96x56 | RGB MAE {double} | ID mismatch {num}/3024 | depth relative MAE {double} | motion MAE {double} px\n",
+          color/n,ids,depth/hits,md/(2*hits));
+    return color/n<0.015 && ids<=4 && depth/hits<0.003 && md/(2*hits)<0.015;
+}
+
+var run(config) => {
+    const frame=device.open(config);
+    if (frame<=0) {
+        import("std.io").write_error("Tenon verify: requested device unavailable or failed to initialize\n");
+        return frame==0 ? 77 : 1;
+    }
+    const ref=rt.create(0,-1);
+    const ok=ref>0 && identify(frame,config) && draw(ref) && draw(frame) && compare(frame,ref);
+    if (ref>0) rt.destroy(ref);
+    rt.destroy(frame);
+    print("Tenon verify {str}\n",ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}

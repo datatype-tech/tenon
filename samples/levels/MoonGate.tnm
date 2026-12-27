@@ -1,0 +1,33 @@
+// Use --clip Courier/Salute or another action. The stage stays in world space.
+level MoonGate {
+    entity Lens {
+        type=camera; pos=0.2,1.40,4.65; target=0,1.17,0;
+        fov=34; near=0.02; far=30;
+    }
+    entity Courier {
+        type=model; src="builtin:Courier"; clip=Salute; rot=0,-18,0; loop=true;
+    }
+    entity Key { type=sun; direction=0.48,-0.64,-0.65; color=1,0.8,0.60; intensity=3.6; angle=0; }
+    entity Sky { type=sun; direction=-0.84,-0.35,-0.8; color=0.52,0.79,1; intensity=1.65; angle=0; }
+    entity Rim { type=sun; direction=-0.53,-0.38,0.76; color=0.27,0.9,1; intensity=5; angle=0; }
+    entity Night { type=sky; zenith=0.005,0.016,0.03; horizon=0.016,0.069,0.12; ground=0.003,0.009,0.012; }
+    entity Floor {
+        type=plane; size=20,1,20; color=0.015,0.036,0.05;
+        pattern=tile; scale=1.4; tint=0.02,0.044,0.07; amount=0.72; metallic=0.12; roughness=0.38;
+    }
+    entity Seal { type=ring; pos=0,0.002,0; size=1.83,0.003,1.83;
+        color=0.98,0.54,0.12; metallic=0.73; roughness=0.41; emission=0.085,0.026,0.005; }
+    entity Frame { pos=0,1.29,-2.9;
+        entity Slate { type=box; size=24,13,0.1; color=0.004,0.019,0.033; roughness=0.85; }
+        entity Disc { type=cylinder; rot=90,0,0; size=3.28,0.05,3.28; pos=0,0.17,0.085;
+            color=0.005,0.043,0.064; roughness=0.86; emission=0.013,0.078,0.091; }
+        entity Inlay { type=ring; rot=90,0,0; size=3.49,0.055,3.49; pos=0,0.17,0.15;
+            color=0.92,0.56,0.14; metallic=0.9; roughness=0.47; emission=0.32,0.142,0.014; }
+        entity StrutL { type=box; pos=-1.98,0,0.19; size=0.11,13,0.35; color=0.16,0.025,0.008; }
+        entity StrutR { type=box; pos=1.98,0,0.19; size=0.11,13,0.35; color=0.16,0.025,0.008; }
+        entity Rail { type=box; pos=0,-1.1,0.31; size=10,0.24,0.44; color=0.012,0.012,0.015; }
+        entity Edge { type=box; pos=0,-1,0.537; size=10,0.016,0.016; color=0.83,0.47,0.094; metallic=0.77; }
+    }
+    entity LampLeft { type=model; src="builtin:Lantern"; lod=1; pos=-1.81,1.98,-1.9; size=0.66,0.66,0.66; }
+    entity LampRight { type=model; src="builtin:Lantern"; lod=1; pos=1.84,1.98,-1.9; size=0.66,0.66,0.66; }
+}

@@ -1,0 +1,6 @@
+supported    tenon_arena_supported    i32()
+create       tenon_arena_create       i32()
+enter        tenon_arena_enter        i32(i32)
+leave        tenon_arena_leave        i32(i32)
+drop         tenon_arena_drop         i32(i32)
+blocks       tenon_arena_blocks       i32(i32)

@@ -1,0 +1,68 @@
+# 山道、模型细节与地形分页
+
+[山道关卡](../samples/ridge/stage.bid)将骨骼角色、同一模型的多个实例、道路、松林、灯光和按需采样的山地放进一个场景。以下命令在源码根目录运行，安装包中把 `./build/bin/` 改为 `./bin/`。
+
+```sh
+./build/bin/tenon --scene ridge --backend cpu --width 384 --height 216 --spp 1 --ssaa 2 \
+  --bounces 0 --clip Salute --time 0.85 --lod 1 --weather sunset -o build/ridge.png
+./build/bin/tenon --scene ridge --backend cpu --width 256 --height 144 --spp 1 \
+  --bounces 0 --clip Guard --weather storm --wind 12 --detail-px 0.75 --frames 6 \
+  --fps 24 --orbit 0.08 --sequence build/ridge -o build/storm.png
+```
+
+使用 `--weather clear`、`sunset`、`cloudy`、`rain`、`storm`、`snow` 或 `fog` 改变天气。`auto` 取场景的 `climate` 字段，`off` 关闭天气效果。`--wind` 为风速，范围是 0 至 85 米每秒。`scene.fog_start` 是天气雾开始计算的距离。山道将它设为 12.5，让前景人物与灯笼保持清晰。独立的月夜大气效果由 `scene.atmosphere` 控制。
+
+## 选择细节
+
+| 参数 | 影响范围 | 示例 |
+| --- | --- | --- |
+| `--lod` | 从内置库选择初始 GLB 文件 | `0`、`1`、`2` 或 `auto` |
+| `--detail-px` | 按当前相机、内部画高和实例变换选择网格簇 | `0` 保留源模型，正数至 64 允许简化 |
+| `--render-scale` | 超分之前生成图像的尺寸 | `0.5` 把每边的渲染尺寸减半 |
+
+`--detail-px` 以内部像素为单位，是选择精度的阈值。它不能保证所有表面的最终误差都低于该值。增大阈值通常会减少三角形。开放边缘、UV 接缝、细小零件和参与变形的部件可能保留全部几何。地形使用独立的页预算和初始阈值，正数 `--detail-px` 可覆盖地形阈值。
+
+```sh
+./build/bin/tenon --scene builtin:Gate --lod 0 --detail-px 1.5 \
+  --width 134 --height 80 --spp 1 --bounces 0 -o build/gate.png
+./build/bin/tenon snapshot build/pose --scene ridge --clip Salute --time 0.85 --lod 1
+./build/bin/tenon --scene build/pose/scene.gltf --width 192 --height 108 --spp 1 -o build/pose.png
+```
+
+`snapshot` 将采样时刻的几何体烘焙到 glTF 2.0，输出目录必须尚不存在。输出不包含原始骨架动作、粒子模拟、天气、体积效果或游戏逻辑。需要继续编辑时请保留原始 Bid 文件和资源。
+
+## Bid 网格处理
+
+1. [层次结构](../engine/render/clusters/hierarchy.bid)沿最长轴划分，每个叶节点最多 96 个三角形。父节点记录简化几何、包围球和累积误差。
+2. [边折叠](../engine/render/clusters/reduce.bid)检查相邻面、拓扑、法线与纹理方向，选择已有顶点作为保留端点。变形顶点使相关网格重新评估。
+3. [视图选择](../engine/render/clusters/select.bid)对透视和正交镜头分别计算投影误差。视野外物体保留简化几何，供阴影、反射和间接光查询使用。
+4. [三角形提交](../engine/render/clusters/stream.bid)对选中的顶点应用当前和上一帧变换。CPU 与两个 Vulkan 后端使用同一批结果。
+
+## 创建高度场
+
+高度场的 `sample(x,z)` 返回局部空间中的高度和三维法线。下例展示场景构造时所需的调用。在工程树内可直接参考 [山地函数](../samples/ridge/field.bid) 和 [渲染测试](../tests/bid/terrain.bid)。
+
+```bid
+var Hills() => {
+    var sample(x,z) => {
+        const m=import("std.math");
+        return [m.cos(0.2*x)+m.sin(0.3*z),0.2*m.sin(0.2*x),1.0,-0.3*m.cos(0.3*z)];
+    }
+}
+
+var attach(scene,material) => {
+    const zero=[0.0,0.0,0.0];
+    const id=scene.add("Hills",0,"terrain",material,zero,zero,[1.0,1.0,1.0]);
+    return scene.terrain.attach(id,Hills(),256.0,8192,-2.0,2.0,100,1.0);
+}
+```
+
+`attach` 的参数依次为实体、采样源、边长、每边单元数、最小高度、最大高度、最多驻留页数和像素阈值。目前一个场景最多挂载一个高度场。每边单元数为 8 到 1,048,576 的二次幂。预算可选 1 到 2,048 页，并受整帧三角形上限约束。
+
+[分块](../engine/render/land/cut.bid)以视图为依据，保证相邻地块的步长最多相差一倍。每页包含 9 × 9 个顶点，覆盖 8 × 8 个单元。粗网格边界从相邻的细网格读取同一个中点、法线和 UV，[缝合](../engine/render/land/stitch.bid)后生成三角形。缓存只请求缺失的页。修改采样源之后调用 `scene.terrain.invalidate()`，以免读到先前的高度。地形分页处理渲染几何，碰撞形状需单独在物理世界中建立。
+
+## 跨平台检查细节
+
+`game-live` 与 `game.exe` 使用 `--detail-px 2.25`，网页在查询参数中添加 `detail-px=2.25`。它们和完整 Linux 版共用 Bid 的模型簇选择和地形分块。轻量播放器把选中索引直接交给软件光栅器或 GPU，把重复访问的高度页存在内存。用 `tenon.native.terrain.metric` 读取命中与重载计数，`tenon.native.mesh.metric` 提供模型三角形计数。
+
+[测试场景](../tests/portable/terrain.bid)把一个 8192 × 8192 单元的高度场限制在 100 页以内。摄像机不动时第二帧应全部命中。远距离移动、显式失效和提高简化阈值会依次触发替换、重载和减少驻留需求。测试中把背景设为红色，在 Linux、Windows 和浏览器中检查绿色地表是否出现透出背景的裂缝。虚拟高度场的 134,217,728 个三角形表示源分辨率，实际绘制量由当前分块决定。

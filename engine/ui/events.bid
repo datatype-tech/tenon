@@ -1,0 +1,99 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+
+// A byte is an application-defined command. Bindings, drag state and the
+// fixed-capacity FIFO survive copies of Focus, including the input loop's copy.
+var Events() => {
+    private var buttons=c.numbers();
+    private var spans=c.doubles();
+    private var pending=c.numbers();
+    private var options=c.numbers();
+
+    var clear() => {
+        buttons.clear(); spans.clear(); options.clear();
+        options.push(0); options.push(-1); options.push(0); options.push(0);
+        if (pending.length()==0) for (i in 0..16) pending.push(0);
+    }
+    var add() => {
+        if (options.length()==0) this.clear();
+        for (k in 0..5) buttons.push(0);
+        spans.push(0.0); spans.push(0.0);
+    }
+    private var valid(index) => index>=0 && index<buttons.length()/5;
+    var bind(index,accept,left,right) => {
+        if (!this.valid(index)) return false;
+        for (v in [accept,left,right]) if (v<0 || v>255) return false;
+        buttons.set(index*5,accept);
+        buttons.set(index*5+1,left); buttons.set(index*5+2,right);
+        return true;
+    }
+    private var range(index,x,w) => {
+        if (!this.valid(index) || !(w>0.0 && math.finite(x+w))) return false;
+        spans.set(index*2,x); spans.set(index*2+1,w);
+        return true;
+    }
+    var slider(index,x,w,base,steps) => {
+        if (base<=0 || steps<=0 || base>255 || steps>255-base || !this.range(index,x,w)) return false;
+        buttons.set(index*5+3,base);
+        buttons.set(index*5+4,steps);
+        return true;
+    }
+    var selector(index,x,w) => {
+        if (!this.range(index,x,w)) return false;
+        buttons.set(index*5+3,-1);
+        return true;
+    }
+    var post(code) => {
+        if (code<=0 || code>255) return false;
+        if (options.length()==0) this.clear();
+        const size=options.get(3);
+        if (size==16) return false;
+        pending.set((options.get(2)+size)%16,code);
+        options.set(3,size+1);
+        return true;
+    }
+    var back(code) => {
+        if (options.length()==0 || code<0 || code>255) return false;
+        options.set(0,code);
+        return true;
+    }
+    var modal() => options.length()!=0 && options.get(0)>0;
+    var cancel() => this.modal() && this.post(options.get(0));
+    var trigger(index,delta) => {
+        if (!this.valid(index)) return false;
+        return this.post(buttons.get(index*5+(delta<0 ? 1 : (delta>0 ? 2 : 0))));
+    }
+    var press(index,x) => {
+        if (!this.valid(index)) return false;
+        options.set(1,-1);
+        if (buttons.get(index*5+3)==0) return true;
+        const u=x-spans.get(index*2);
+        return u>=-6.0 && u<=spans.get(index*2+1)+6.0;
+    }
+    var click(index,x) => {
+        if (!this.valid(index)) return false;
+        if (buttons.get(index*5+3)!=-1) return this.trigger(index,0);
+        if (!this.press(index,x)) return false;
+        return this.trigger(index,x<spans.get(index*2)+0.5*spans.get(index*2+1) ? -1 : 1);
+    }
+    var drag(index,x,release) => {
+        if (!this.valid(index) || buttons.get(index*5+3)<=0 || !math.finite(x)) return false;
+        const u=math.max(0.0,math.min(1.0,(x-spans.get(index*2))/spans.get(index*2+1)));
+        const v=buttons.get(index*5+3)+num(math.round(u*buttons.get(index*5+4)));
+        if (v!=options.get(1)) {
+            const size=options.get(3);
+            const tail=(options.get(2)+size+15)%16;
+            if (size!=0 && pending.get(tail)==options.get(1)) pending.set(tail,v);
+            else if (!this.post(v)) return true;
+        }
+        options.set(1,release ? -1 : v);
+        return true;
+    }
+    var consume() => {
+        if (options.length()==0 || options.get(3)==0) return 0;
+        const head=options.get(2);
+        options.set(2,(head+1)%16);
+        options.set(3,options.get(3)-1);
+        return pending.get(head);
+    }
+}

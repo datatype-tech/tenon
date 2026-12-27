@@ -1,0 +1,79 @@
+private var m = import("std.math");
+
+var add(a, b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
+var sub(a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+var mul(a, k) => [a[0]*k, a[1]*k, a[2]*k];
+var dot(a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+var cross(a, b) => [
+    a[1]*b[2]-a[2]*b[1],
+    a[2]*b[0]-a[0]*b[2],
+    a[0]*b[1]-a[1]*b[0]
+];
+var unit(a) => {
+    const d = dot(a, a);
+    if (d < 1e-24) return [0.0, 0.0, 0.0];
+    return mul(a, 1.0/m.sqrt(d));
+}
+
+var radians(degrees) => degrees * m.pi / 180.0;
+var tangent(degrees) => m.sin(radians(degrees)) / m.cos(radians(degrees));
+
+// Row-major affine 3x4 matrices, column vectors, +Y up.
+var identity() => [1.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0, 0.0,0.0,1.0,0.0];
+var point(t, v) => [
+    t[0]*v[0]+t[1]*v[1]+t[2]*v[2]+t[3],
+    t[4]*v[0]+t[5]*v[1]+t[6]*v[2]+t[7],
+    t[8]*v[0]+t[9]*v[1]+t[10]*v[2]+t[11]
+];
+
+var compose(a, b) => {
+    var result = identity();
+    for (i in 0..3) {
+        const j = i*4;
+        for (k in 0..4)
+            result[j+k] = a[j]*b[k] + a[j+1]*b[4+k] + a[j+2]*b[8+k];
+        result[j+3] += a[j+3];
+    }
+    return result;
+}
+
+// Local XYZ Euler angles in degrees, then translation.
+var transform(p, rot, size) => {
+    const x = radians(rot[0]);
+    const y = radians(rot[1]);
+    const z = radians(rot[2]);
+    const cx = m.cos(x); const sx = m.sin(x);
+    const cy = m.cos(y); const sy = m.sin(y);
+    const cz = m.cos(z); const sz = m.sin(z);
+    return [
+        cz*cy*size[0], (cz*sy*sx-sz*cx)*size[1], (cz*sy*cx+sz*sx)*size[2], p[0],
+        sz*cy*size[0], (sz*sy*sx+cz*cx)*size[1], (sz*sy*cx-cz*sx)*size[2], p[1],
+        -sy*size[0], cy*sx*size[1], cy*cx*size[2], p[2]
+    ];
+}
+
+var normal_matrix(t) => {
+    const x = [t[0],t[4],t[8]];
+    const y = [t[1],t[5],t[9]];
+    const z = [t[2],t[6],t[10]];
+    const nx = cross(y,z);
+    const ny = cross(z,x);
+    const nz = cross(x,y);
+    const k = dot(nx,x)<0.0 ? -1.0 : 1.0;
+    return [nx[0]*k,ny[0]*k,nz[0]*k,0.0, nx[1]*k,ny[1]*k,nz[1]*k,0.0,
+            nx[2]*k,ny[2]*k,nz[2]*k,0.0];
+}
+
+var inverse(t) => {
+    const x=[t[0],t[4],t[8]];
+    const y=[t[1],t[5],t[9]];
+    const z=[t[2],t[6],t[10]];
+    const p=[t[3],t[7],t[11]];
+    const determinant=dot(x,cross(y,z));
+    if (m.abs(determinant)<1e-16) return identity();
+    const nx=mul(cross(y,z),1.0/determinant);
+    const ny=mul(cross(z,x),1.0/determinant);
+    const nz=mul(cross(x,y),1.0/determinant);
+    return [nx[0],nx[1],nx[2],-dot(nx,p),ny[0],ny[1],ny[2],-dot(ny,p),
+            nz[0],nz[1],nz[2],-dot(nz,p)];
+}

@@ -1,0 +1,71 @@
+private var api=import("native.terrain");
+private var m=import("engine.core.math3");
+
+// Sides follow the upward winding of the XZ grid. A coarser tile borrows
+// the exact shared vertex from its half-size neighbor along this edge.
+private var midpoint(cut,k,side,i) => {
+    const size=cut.sizes.get(k);
+    if (size<=8) return -1;
+    const offset=i*(size/8);
+    const u=cut.x.get(k)+(side==0 ? -1 : (side==2 ? size : offset));
+    const v=cut.z.get(k)+(side==3 ? -1 : (side==1 ? size : offset));
+    const other=cut.find(u,v);
+    if (other<0 || cut.sizes.get(other)*2!=size) return -1;
+    const odd=(i*2+1)%8;
+    const x=side==0 ? 8 : (side==2 ? 0 : odd);
+    const z=side==3 ? 8 : (side==1 ? 0 : odd);
+    return cut.page.get(other)*81+z*9+x;
+}
+
+var request(f,cut) => {
+    var seams=0;
+    for (k in cut.leaves) {
+        if (api.request(f,cut.x.get(k),cut.z.get(k),cut.sizes.get(k))!=1) return false;
+        // A balanced half-edge is either four split cells or four plain cells.
+        for (side in 0..4) for (i in [0,4]) if (midpoint(cut,k,side,i)>=0) seams+=4;
+    }
+    return api.load(f,seams)==1;
+}
+
+private var sample(f,k) => [api.read(f,k,0),api.read(f,k,1),api.read(f,k,2),
+                             api.read(f,k,3),api.read(f,k,4),api.read(f,k,5)];
+private var p(a) => [a[0],a[1],a[2]];
+private var n(a) => [a[3],a[4],a[5]];
+private var triangle(mesh,a,b,c,size) => {
+    const status=mesh.moving(p(a),p(b),p(c),n(a),n(b),n(c),p(a),p(b),p(c));
+    if (status!=1) return status==2;
+    return mesh.uv(a[0]/size+0.5,a[2]/size+0.5,b[0]/size+0.5,b[2]/size+0.5,
+                   c[0]/size+0.5,c[2]/size+0.5);
+}
+
+private var cell(mesh,cut,k,x,z,size) => {
+    const f=mesh.frame;
+    const start=cut.page.get(k)*81+z*9+x;
+    const mid=[x==0 ? midpoint(cut,k,0,z) : -1, z==7 ? midpoint(cut,k,1,x) : -1,
+               x==7 ? midpoint(cut,k,2,z) : -1, z==0 ? midpoint(cut,k,3,x) : -1];
+    const a=sample(f,start);
+    const c=sample(f,start+10);
+    if (mid[0]<0 && mid[1]<0 && mid[2]<0 && mid[3]<0)
+        return triangle(mesh,a,sample(f,start+9),c,size) && triangle(mesh,c,sample(f,start+1),a,size);
+    const q=m.mul(m.add(p(a),p(c)),0.5);
+    const up=m.unit(m.add(n(a),n(c)));
+    const center=[q[0],q[1],q[2],up[0],up[1],up[2]];
+    const corners=[0,9,10,1,0];
+    for (j in 0..4) {
+        const left=sample(f,start+corners[j]);
+        const right=sample(f,start+corners[j+1]);
+        if (mid[j]<0) {
+            if (!triangle(mesh,center,left,right,size)) return false;
+        } else {
+            const v=sample(f,mid[j]);
+            if (!triangle(mesh,center,left,v,size) || !triangle(mesh,center,v,right,size)) return false;
+        }
+    }
+    return true;
+}
+
+var draw(mesh,cut,size) => {
+    for (k in cut.leaves) for (z in 0..8) for (x in 0..8)
+        if (!cell(mesh,cut,k,x,z,size)) return false;
+    return true;
+}

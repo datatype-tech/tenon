@@ -1,0 +1,69 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var motion=import("engine.animation.motion");
+private var c=import("std.collections");
+
+private var value(rig,label) => {
+    const s=rig.skeleton;
+    for (i in 0..s.targets.length()) {
+        if (s.targets.get(i)==label) return rig.pose.get(s.count()*10+i);
+    }
+    return -1.0;
+}
+
+private var displacement() => {
+    var rig=import("engine.animation.rig").Rig();
+    rig.skeleton.names.push("Root");
+    rig.skeleton.parents.push(-1);
+    rig.skeleton.fixed.push(false);
+    for (v in [0.0,0.0,0.0,0.0,0.0,0.0,1.0,1.0,1.0,1.0]) {
+        rig.skeleton.rest.push(v);
+        rig.pose.push(v);
+    }
+    var names=c.strings(); names.push("Move");
+    var span=c.doubles(); span.push(1.0);
+    var rng=c.numbers(); rng.push(0); rng.push(8);
+    var channels=c.numbers();
+    for (v in [0,0,1,0,3,2,0,0]) channels.push(v);
+    var times=c.doubles(); times.push(0.0); times.push(1.0);
+    var points=c.doubles();
+    for (v in [0.0,0.0,0.0,2.0,1.0,0.0]) points.push(v);
+    test.assert(rig.clips.append(0,0,names,span,rng,channels,times,points),"motion track");
+    var root=motion.RootMotion();
+    test.assert(!root.bind(rig,"Move","Missing") && root.bind(rig,"Move","Root"),"root channel");
+    rig.sample(0,2.25,true);
+    test.assert(root.extract(rig,0.75,2.25,true,false) && root.delta[0]==3.0 &&
+        root.delta[1]==0.0 && rig.pose.get(0)==0.0 && rig.pose.get(1)==0.25,"unwrap and remove");
+    test.assert(root.extract(rig,0.25,-0.25,true,true) && root.delta[0]== -1.0 &&
+        root.delta[1]== -0.5,"reverse loop");
+}
+
+var main() => {
+    displacement();
+    var doc=import("engine.assets.gltf").Import(import("std.process").arg(1));
+    test.assert(doc.error=="","load");
+    var rig=doc.scene.rig;
+    const s=rig.skeleton;
+    var mask=import("engine.animation.mask").Mask();
+    test.assert(mask.reset(s,0.0) && mask.branch(s,"Spine",1.0,2) &&
+        mask.branch(s,"ArmL",0.0,0),"mask branches");
+    test.assert(mask.weight(s.bone("ArmL"))==0.0 && mask.weight(s.bone("HandR"))==1.0 &&
+        mask.weight(s.bone("Chest"))>0.6 && mask.weight(s.bone("Chest"))<0.7,"feather and exclude");
+    const knee=s.bone("KneeR")*10+3;
+    rig.sample(rig.clips.find("Run"),0.2,true);
+    const before=rig.pose.get(knee);
+    test.assert(rig.masked(rig.clips.find("Salute"),0.35,false,mask,0.8,true) &&
+        before==rig.pose.get(knee),"leg held");
+    const head=s.bone("Head");
+    test.assert(motion.aim(rig,head,[1.3,1.9,2.4],0.35,0.1,0.7) &&
+        rig.commit(doc.scene),"model space gaze");
+    var face=import("engine.animation.face_track").FaceTrack();
+    test.assert(!face.cue("Smile",0.0,0.0,0.2,0.5) && !face.syllable("bad",0.2,0.1,1.0),"bad cue");
+    test.assert(face.syllable("O",0.5,0.31,1.0) && face.syllable("E",0.5,0.31,1.0) &&
+        face.cue("BrowUp",0.0,0.5,1.0,0.76),"speech");
+    rig.reset();
+    test.assert(face.apply(rig,0.5,1.0) && value(rig,"O")==0.5 && value(rig,"E")==0.5 &&
+        math.abs(value(rig,"BrowUp")-0.76)<1e-6,"coarticulation");
+    doc.scene.release();
+    return test.report();
+}

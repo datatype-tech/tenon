@@ -1,0 +1,45 @@
+// Actors receive the generation-checked owner handle on each dispatch. The same
+// behavior can be reused under different world transforms, including offscreen.
+@interface
+var Behavior() => {
+    var begin(owner,scene);
+    var tick(owner,scene,events,dt);
+    var draw(owner,scene);
+    var end(owner,scene);
+}
+
+private var Empty() => {
+    var begin(owner,scene) => true;
+    var tick(owner,scene,events,dt) => true;
+    var draw(owner,scene) => true;
+    var end(owner,scene) => {}
+}
+
+var Actor() => {
+    private var id= -1;
+    private var impl=Behavior(Empty());
+    var active() => id>0;
+    var begin(scene,owner,script) => {
+        if (id>0 || owner<=0 || !scene.world.valid(owner)) return false;
+        impl=Behavior(script);
+        if (!impl.begin(owner,scene)) {
+            impl.end(owner,scene);
+            return false;
+        }
+        id=owner;
+        return true;
+    }
+    var tick(scene,events,dt) => {
+        if (id<0) return false;
+        if (!scene.world.valid(id)) { this.end(scene); return false; }
+        return dt>0.0 && dt<=0.25 && impl.tick(id,scene,events,dt);
+    }
+    var draw(scene) => {
+        if (id<0 || !scene.world.valid(id)) return false;
+        return !scene.world.visible(id) || impl.draw(id,scene);
+    }
+    var end(scene) => {
+        if (id>0) impl.end(id,scene);
+        id= -1;
+    }
+}

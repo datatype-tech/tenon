@@ -1,0 +1,59 @@
+private var api=import("native.texture");
+private var math=import("std.math");
+
+private var linear(v) => {
+    const x=double(v)/255.0;
+    return x<=0.04045 ? x/12.92 : math.pow((x+0.055)/1.055,2.4);
+}
+
+private var average(a,b,c,d,srgb) => {
+    if (!srgb) return (a+b+c+d+2)/4;
+    const x=(linear(a)+linear(b)+linear(c)+linear(d))*0.25;
+    const y=x<=0.0031308 ? x*12.92 : 1.055*math.pow(x,1.0/2.4)-0.055;
+    return num(y*255.0+0.5);
+}
+
+private var downsample(id,x,y,w,h,base,srgb) => {
+    const i=base+y*w+x;
+    const j=x+1<w ? i+1 : i;
+    const stride=y+1<h ? w : 0;
+    const a=api.read(id,i);
+    const b=api.read(id,j);
+    const c=api.read(id,i+stride);
+    const d=api.read(id,j+stride);
+    if (a<0 || b<0 || c<0 || d<0) return -1;
+    var packed=0;
+    for (unit in [1,256,65536,16777216]) {
+        const v=average(a/unit%256,b/unit%256,c/unit%256,d/unit%256,srgb && unit<16777216);
+        packed+=v*unit;
+    }
+    return packed;
+}
+
+// Average base and emissive maps in linear light. Keep alpha, normals and
+// packed material channels linear. Odd sizes replicate the last source texel.
+var generate(id) => {
+    while (true) {
+        var w=api.pending(id,0);
+        if (w<=0) return w==0;
+        var h=api.pending(id,1);
+        const srgb=api.pending(id,2)!=0;
+        var base=0;
+        while (w>1 || h>1) {
+            const next=base+w*h;
+            const nw=(w+1)/2;
+            const nh=(h+1)/2;
+            for (y in 0..nh) {
+                for (x in 0..nw) {
+                    const value=downsample(id,x*2,y*2,w,h,base,srgb);
+                    if (api.write(id,next+y*nw+x,value)==0) return false;
+                }
+            }
+            base=next;
+            w=nw;
+            h=nh;
+        }
+        if (api.commit(id)!=1) return false;
+    }
+    return false;
+}

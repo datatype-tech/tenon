@@ -1,0 +1,116 @@
+private var api=import("native.rays");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+
+private var wrap(x,mode) => {
+    if (mode==1) return s.clamp(x,0.0,1.0);
+    if (mode==2) return 1.0-math.abs(2.0*(x*0.5-math.floor(x*0.5))-1.0);
+    return x-math.floor(x);
+}
+private var border(i,n,mode) => {
+    if (i<0) return mode==0 ? n-1 : 0;
+    if (i>=n) return mode==0 ? 0 : n-1;
+    return i;
+}
+private var linear(c,srgb) => {
+    const v=double(c%256)/255.0;
+    if (!srgb) return v;
+    return v<=0.04045 ? v/12.92 : math.pow((v+0.055)/1.055,2.4);
+}
+private var fetch(frame,t,x,y,srgb) => {
+    const i=border(x,t[1],t[3]%4);
+    const j=border(y,t[2],t[3]/4%4);
+    const raw=api.texel(frame,t[0]+t[1]*j+i);
+    return [linear(raw,srgb),linear(raw/256,srgb),linear(raw/65536,srgb)];
+}
+private var level(frame,t,coord,srgb) => {
+    const u=wrap(coord[0],t[3]%4)*t[1];
+    const v=wrap(coord[1],t[3]/4%4)*t[2];
+    if (t[3]/16%2!=0) return fetch(frame,t,num(u),num(v),srgb);
+    const i=num(math.floor(u-0.5));
+    const j=num(math.floor(v-0.5));
+    const a=s.mix(fetch(frame,t,i,j,srgb),fetch(frame,t,i+1,j,srgb),u-0.5-i);
+    const b=s.mix(fetch(frame,t,i,j+1,srgb),fetch(frame,t,i+1,j+1,srgb),u-0.5-i);
+    return s.mix(a,b,v-0.5-j);
+}
+private var coarse(t) => [t[0]+t[1]*t[2],(t[1]+1)/2,(t[2]+1)/2,t[3]];
+
+private var second(flags) => flags/16777216%2!=0;
+private var rotate(frame,index,slot,u,v) => {
+    const x=u*api.mapping(frame,index,slot,2);
+    const y=v*api.mapping(frame,index,slot,3);
+    const c=api.mapping(frame,index,slot,4);
+    const r=api.mapping(frame,index,slot,5);
+    return [x*c-y*r,x*r+y*c];
+}
+
+var mapped(frame,index,slot,coord,footprints) => {
+    const w=api.map_info(frame,index,slot,1);
+    if (w<=0) return slot==3 ? [0.5,0.5,1.0] : [1.0,1.0,1.0];
+    const srgb=slot==0 || slot==2;
+    var t=[api.map_info(frame,index,slot,0),w,api.map_info(frame,index,slot,2),
+           api.map_info(frame,index,slot,3)];
+    const alternate=second(t[3]);
+    var uv=alternate ? [coord[2],coord[3]] : [coord[0],coord[1]];
+    var span=footprints[alternate ? 1 : 0]*math.sqrt(double(t[1])*t[2]);
+    if (t[3]/128%2!=0) {
+        const q=rotate(frame,index,slot,uv[0],uv[1]);
+        uv=[api.mapping(frame,index,slot,0)+q[0],api.mapping(frame,index,slot,1)+q[1]];
+        span*=math.sqrt(math.abs(api.mapping(frame,index,slot,2)*api.mapping(frame,index,slot,3)));
+    }
+    if (t[3]/16%2!=0 || span<=1.0) return level(frame,t,uv,srgb);
+    while (span>=2.0 && (t[1]>1 || t[2]>1)) {
+        t=coarse(t);
+        span*=0.5;
+    }
+    const fine=level(frame,t,uv,srgb);
+    if (t[1]==1 && t[2]==1) return fine;
+    return s.mix(fine,level(frame,coarse(t),uv,srgb),math.log(span)/math.log(2.0));
+}
+var sample(frame,index,slot,uv,footprint) =>
+    mapped(frame,index,slot,[uv[0],uv[1],0.0,0.0],[footprint,footprint]);
+
+var strength(frame,index,slot) => {
+    const flags=api.map_info(frame,index,slot,3);
+    return flags/32%2==1 ? double(flags/256%65536)/1024.0 : 1.0;
+}
+
+private var vertex(id,i) => [api.vertex(id,i,0),api.vertex(id,i,1),api.vertex(id,i,2)];
+private var axis(id,i,base) => [api.vertex(id,i,base)-api.vertex(id,0,base),
+                                api.vertex(id,i,base+1)-api.vertex(id,0,base+1)];
+private var det2(a,b) => a[0]*b[1]-a[1]*b[0];
+
+var details(ctx,index,uv,n,ng,dir,t) => {
+    const id=ctx.frame;
+    const a=m.sub(vertex(id,1),vertex(id,0));
+    const b=m.sub(vertex(id,2),vertex(id,0));
+    var u=axis(id,1,12); var v=axis(id,2,12);
+    var width=2.0*math.sqrt(m.dot(ctx.camera.up,ctx.camera.up))/ctx.height;
+    if (!ctx.camera.ortho) width*=t;
+    const area=math.max(1e-16,math.abs(m.dot(m.cross(a,b),dir)));
+    var result=[n[0],n[1],n[2],width*math.sqrt(math.abs(det2(u,v))/area),0.0];
+    const flags=api.map_info(id,index,3,3);
+    if (api.map_info(id,index,0,3)/67108864%2!=0) {
+        const r=axis(id,1,14); const z=axis(id,2,14);
+        result[4]=width*math.sqrt(math.abs(det2(r,z))/area);
+        if (second(flags)) { u=r; v=z; }
+    }
+    if (api.map_info(id,index,3,1)==0) return result;
+    if (flags/128%2!=0) {
+        u=rotate(id,index,3,u[0],u[1]);
+        v=rotate(id,index,3,v[0],v[1]);
+    }
+    const det=det2(u,v);
+    if (math.abs(det)<1e-12) return result;
+    const dx=m.mul(m.sub(m.mul(a,v[1]),m.mul(b,u[1])),1.0/det);
+    const tangent=m.unit(m.sub(dx,m.mul(n,m.dot(n,dx))));
+    if (m.dot(tangent,tangent)<0.5) return result;
+    var bitangent=m.cross(n,tangent);
+    if (m.dot(m.cross(a,b),n)*det<0.0) bitangent=m.mul(bitangent,-1.0);
+    const q=m.sub(m.mul(mapped(id,index,3,uv,[result[3],result[4]]),2.0),[1.0,1.0,1.0]);
+    const tilt=m.add(m.mul(tangent,q[0]),m.mul(bitangent,q[1]));
+    const normal=m.unit(m.add(m.mul(tilt,strength(id,index,3)),m.mul(n,q[2])));
+    if (m.dot(normal,ng)>0.0) for (i in 0..3) result[i]=normal[i];
+    return result;
+}

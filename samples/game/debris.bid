@@ -1,0 +1,65 @@
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var sim=import("engine.physics.world");
+private const count=18;
+private const shape=[0.162,0.105,0.174];
+private const zero=[0.0,0.0,0.0];
+
+var Debris() => {
+    private var visual=c.numbers();
+    private var bodies=c.numbers();
+    private var age=c.numbers();
+    private var index=0;
+
+    var setup(scene,material) => {
+        for (i in 0..count) {
+            const name="Shard"+import("std.json").from_integer(i).encode();
+            const id=scene.add(name,0,"box",material,zero,zero,shape);
+            visual.push(id);
+            bodies.push(0);
+            age.push(0);
+            scene.world.show(id,false);
+        }
+    }
+
+    private var retire(tree,physics,i) => {
+        if (bodies.get(i)!=0) physics.remove(bodies.get(i));
+        bodies.set(i,0);
+        tree.show(visual.get(i),false);
+    }
+
+    var clear(tree,physics) => {
+        for (i in 0..count) this.retire(tree,physics,i);
+        index=0;
+    }
+
+    var burst(tree,physics,power,p) => {
+        for (k in 0..6) {
+            const i=index%count;
+            index++;
+            this.retire(tree,physics,i);
+            const a=math.pi*k/3.0+0.8;
+            const v=[math.cos(a),0.8+0.28*(k%3),math.sin(a)];
+            const center=m.add(p,m.mul(v,0.29));
+            const body=physics.box(sim.dynamic,center,shape,0.16);
+            if (body<=0) continue;
+            physics.velocity(body,m.mul(v,power),[5.4,13.2-k,-3.8*k]);
+            bodies.set(i,body);
+            age.set(i,80+k*5);
+            tree.show(visual.get(i),true);
+        }
+    }
+
+    var update(tree,physics) => {
+        for (i in 0..count) {
+            const body=bodies.get(i);
+            if (body==0) continue;
+            age.set(i,age.get(i)-1);
+            if (age.get(i)<=0) { this.retire(tree,physics,i); continue; }
+            const size=m.mul(shape,math.min(1.0,age.get(i)*0.05));
+            if (!tree.set_local(visual.get(i),physics.transform(body,size))) return false;
+        }
+        return true;
+    }
+}

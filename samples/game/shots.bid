@@ -1,0 +1,49 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var route=import("samples.game.route");
+
+const limit=20;
+var Pool() => {
+    var x=c.doubles();
+    var y=c.doubles();
+    var vx=c.doubles();
+    var vy=c.doubles();
+    var owner=c.numbers();
+    var life=c.numbers();
+
+    var init() => {
+        for (i in 0..limit) {
+            x.push(0.0); y.push(0.0);
+            vx.push(0.0); vy.push(0.0);
+            owner.push(-1);
+            life.push(0);
+        }
+    }
+    var fire(actor,px,py,dx,dy,speed) => {
+        const k=speed/math.sqrt(math.max(1e-8,dx*dx+dy*dy));
+        for (i in 0..limit) {
+            if (life.get(i)>0) continue;
+            x.set(i,px);
+            y.set(i,py);
+            vx.set(i,k*dx);
+            vy.set(i,k*dy);
+            owner.set(i,actor);
+            life.set(i,actor<0 ? 48 : 150);
+            return true;
+        }
+        return false;
+    }
+
+    var advance(i) => {
+        x.set(i,x.get(i)+vx.get(i)/60.0);
+        y.set(i,y.get(i)+vy.get(i)/60.0);
+        life.set(i,life.get(i)-1);
+    }
+
+    var reflect(i) => {
+        owner.set(i,-1);
+        vx.set(i,-vx.get(i)*2.2);
+        vy.set(i,-vy.get(i)*2.2);
+        life.set(i,56);
+    }
+}

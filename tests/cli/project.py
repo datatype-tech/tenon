@@ -1,0 +1,107 @@
+"""Build and execute the generated games exactly as a user would, outside the SDK."""
+import json
+import os
+from pathlib import Path
+import subprocess
+
+from common import EXE, check, png
+
+
+def cli(where, *args, expect=0, exe=EXE):
+    env = dict(os.environ, VK_DRIVER_FILES="/missing-icd", SDL_VIDEODRIVER="invalid")
+    p = subprocess.run([exe, *map(str, args)], cwd=where, env=env, text=True,
+                       capture_output=True, timeout=150)
+    assert p.returncode == expect, (args, p.returncode, p.stdout, p.stderr)
+    return p.stdout + p.stderr
+
+
+def project(root):
+    assert cli(root, "--version").startswith("Tenon 0.1.0")
+    doctor = json.loads(cli(root, "doctor", "--json"))
+    assert doctor["ok"] and doctor["targets"][0]["target"] == "linux"
+    cli(root, "doctor", "--target", "invalid", expect=2)
+    cli(root, "doctor", "my-project", expect=2)
+    name = "2 worlds 中文 $(echo nope)"
+    game = root / name
+    cli(root, "init", name)
+    assert all((game / f).is_file() for f in ("bid.mod", "main.bid", "game.bid"))
+    assert not list(game.glob("*.cpp"))
+    cli(root, "init", name, expect=2)
+    cli(game, "check")
+    cli(game, "build")
+    binary = game / "build/game"
+    assert binary.read_bytes()[:4] == b"\x7fELF"
+    # A second launch rebuilds edited game code. No shell is involved.
+    code = game / "game.bid"
+    code.write_text(code.read_text().replace("First light", "Source changed"))
+    (game / ".tenon/sdk").unlink()
+    log = cli(root, "run", name, "--", "--demo", "--headless", "--backend", "cpu", "--frames",
+              12, "--width", 96, "--height", 54, "-o", "test image.png")
+    assert "Source changed" in log, log
+    png(root / "test image.png", 96, 54)
+    cli(root, "--backend", "cpu", "--headless", "--width", 0, exe=binary, expect=2)
+    cli(root, "init", "oops", "--template", "bad", expect=2)
+    assert not (root / "oops").exists()
+    cli(root, "check", "absent", expect=2)
+    cli(root, "build", name, "--typo", expect=2)
+
+
+def crossing(root):
+    game = root / "Crossing"
+    cli(root, "init", "--template", "crossing", game)
+    assert (game / "game/mission.bid").is_file()
+    cli(root, "check", game)
+    log = cli(game, "run", "--release", "--", "--headless", "--backend", "cpu",
+              "--demo", "--frames", 30, "--width", 80, "--height", 45, "-o", "run.png")
+    assert "Ember Crossing" in log
+    png(game / "run.png", 80, 45)
+
+
+def package(root):
+    import shutil
+    project = root / "Game 中文"
+    cli(root, "init", project)
+    assets = project / "assets"
+    assets.mkdir()
+    (assets / "story.txt").write_text("过桥")
+    target = root / "new package"
+    marker = assets / "outside"
+    marker.symlink_to(root)
+    cli(root, "package", project, "-o", target, expect=1)
+    assert not target.exists()
+    marker.unlink()
+    cli(root, "package", project, "-o", target)
+    cli(root, "package", project, "-o", target, expect=2)
+    shutil.rmtree(project)
+    moved = target.rename(root / "play here")
+    assert not list(moved.rglob("*.bid"))
+    assert not any(item.is_symlink() for item in moved.rglob("*"))
+    assert (moved / "assets/story.txt").read_text() == "过桥"
+    assert (moved / "share/tenon/licenses/Jolt/LICENSE").is_file()
+    for name in ("libtenon_native.so", "libembree4.so.4", "libtbb.so.12", "libphonon.so"):
+        assert (moved / "lib" / name).is_file()
+    binary = moved / "bin/game"
+    deps = subprocess.check_output(["readelf", "-d", binary], text=True)
+    assert "[$ORIGIN/../lib]" in deps, deps
+    cli(root, "--demo", "--headless", "--backend", "cpu", "--frames", 2, "--width", 96,
+        "--height", 54, "-o", "play.png", exe=binary)
+    png(root / "play.png", 96, 54)
+
+
+def voyage(root):
+    dest = root / "浪潮"
+    cli(root, "init", dest, "--template", "voyage")
+    assert (dest / "game/course.bid").is_file()
+    intro = dest / "assets/Intro.json"
+    radio = dest / "assets/Harbor.json"
+    assert radio.is_file() and "Cape Light" in radio.read_text()
+    assert intro.is_file() and "Beyond the breakwater." in intro.read_text()
+    intro.write_text('{"version":1,"duration":1,"markers":[[0,"bell"]]}')
+    cli(root, "check", dest)
+    out = cli(dest, "run", "--", "--headless", "--backend", "cpu", "--demo", "--intro", "--frames", 750,
+              "--width", 144, "--height", 80, "--quality", "live", "-o", "sea.png")
+    assert "won | gates 5/5 | race ticks 485" in out, out
+    png(dest / "sea.png", 144, 80)
+
+
+check(dict(project=project, project_voyage=voyage, project_game=crossing, project_package=package))

@@ -1,0 +1,168 @@
+#ifndef TENON_CPU_LIGHT_HPP
+#define TENON_CPU_LIGHT_HPP
+#include "../../rays.h"
+#include "parallel.hpp"
+#include "mapped.hpp"
+#include "rock.hpp"
+#include "../vector.hpp"
+#include <algorithm>
+#include <cmath>
+#include <embree4/rtcore.h>
+
+extern "C" {
+RTCScene cpu_scene(Bvh* bvh);
+}
+
+namespace tenon {
+struct Surface {
+    V base, diffuse, specular, emission;
+    float rough, metal, occlusion;
+    double alpha2;
+    void load(const Material& m, float ao = 1) {
+        occlusion = ao;
+        base = xyz(m.color);
+        emission = xyz(m.emission);
+        rough = m.emission.w;
+        metal = m.color.w;
+        diffuse = base * (0.31831 * (1 - 0.81 * metal));
+        specular = mix({0.042, 0.042, 0.042}, base, metal);
+        double a = std::max(0.075, double(rough) * rough);
+        alpha2 = a * a;
+    }
+};
+
+// Only immutable scene data are shared. Embree hit records and occlusion rays
+// stay on the stack, independent of the scalar last-hit state in native.rays.
+struct Lighting {
+    const Scene& s;
+    const Vertex* vertices;
+    RTCScene tree;
+    const uint32_t* pixels;
+    Surface surfaces[MAX_MATERIALS];
+    bool mapped[MAX_MATERIALS]{};
+    explicit Lighting(const Frame& f)
+        : s(f.scene), vertices(f.vertices), tree(cpu_scene(f.bvh)), pixels(f.texels) {
+        for (unsigned k = 0; k < f.material_count; ++k) {
+            surfaces[k].load(s.materials[k]);
+            for (auto t : s.materials[k].maps)
+                mapped[k] |= t.width > 0;
+        }
+    }
+
+    static RTCRay ray(V p, V d, float near, float far) {
+        return {float(p.x), float(p.y), float(p.z), near, float(d.x), float(d.y),
+                float(d.z), 0,          far,        ~0u,  0,          0};
+    }
+
+    bool hit(V p, V d, float near, float far, Hit& out) const {
+        RTCRayHit h{};
+        h.ray = ray(p, d, near, far);
+        h.hit.geomID = RTC_INVALID_GEOMETRY_ID;
+        rtcIntersect1(tree, &h);
+        if (h.hit.geomID == RTC_INVALID_GEOMETRY_ID)
+            return false;
+        const Vertex* v = vertices + 3 * h.hit.primID;
+        float u = h.hit.u, w = h.hit.v;
+        V n = unit(xyz(v[0].normal) * (1 - u - w) + xyz(v[1].normal) * u + xyz(v[2].normal) * w);
+        out = {p + d * h.ray.tfar,
+               dot(n, d) > 0 ? n * (-1) : n,
+               h.ray.tfar,
+               v[0].normal.w,
+               unsigned(v[0].position.w),
+               v,
+               u,
+               w};
+        return true;
+    }
+
+    bool blocked(V p, V d, float far) const {
+        RTCRay r = ray(p, d, 0.001f, far);
+        rtcOccluded1(tree, &r);
+        return r.tfar < 0;
+    }
+
+    float alpha(const Hit& h) const {
+        const Texture* t = s.materials[h.material].maps;
+        if (!(t->flags & MAP_BLEND))
+            return 1;
+        return opacity(pixels, t, s.mapping[h.material], map_barycentric(h.triangle, h.u, h.v));
+    }
+    double visibility(V p, V d, float far) const {
+        if (!(s.options & 4))
+            return blocked(p, d, far) ? 0 : 1;
+        double power = 1;
+        float near = .001f;
+        for (int i = 0; i < 24 && near < far; ++i) {
+            Hit h;
+            if (!hit(p, d, near, far, h))
+                return power;
+            power *= 1 - alpha(h);
+            if (power < .0001)
+                return 0;
+            near = h.t + std::max(.00001f, h.t * 1e-6f);
+        }
+        return power;
+    }
+
+    Surface surface(Hit& hit, V incoming, bool patterns = true) const {
+        const Material& base = s.materials[hit.material];
+        bool rock = patterns && base.surface.z >= 4;
+        if (!mapped[hit.material] && !rock)
+            return surfaces[hit.material];
+        Material mat = base;
+        float occlusion = mapped[hit.material] ? apply_maps(mat, hit, s, pixels, incoming) : 1;
+        if (rock)
+            mat.color = geology(mat, hit.p).vec(mat.color.w);
+        Surface out;
+        out.load(mat, occlusion);
+        return out;
+    }
+    V direct(Hit& hit, V incoming) const {
+        const Surface m = surface(hit, incoming);
+        return direct(hit, incoming, m);
+    }
+    V direct(const Hit& hit, V incoming, const Surface& m) const {
+        V color = m.emission;
+        for (unsigned i = 0; i < s.light_count; ++i) {
+            const Light& l = s.lights[i];
+            V direction = xyz(l.direction) * (-1);
+            double power = 1;
+            float far = 1e5f;
+            if (l.position.w > 0) {
+                V offset = xyz(l.position) - hit.p;
+                double length2 = dot(offset, offset);
+                if (length2 < 1e-5 || length2 > double(l.energy.w) * l.energy.w)
+                    continue;
+                double dist = std::sqrt(length2);
+                direction = offset * (1.0 / dist);
+                power = 1.0 / std::max(0.05, length2);
+                far = float(dist);
+                if (l.position.w >= 2) {
+                    double cosine = -dot(direction, xyz(l.direction));
+                    if (l.position.w == 3)
+                        power *= std::max(0.0, cosine);
+                    else {
+                        double a =
+                            std::clamp((cosine - l.cone.y) / (l.cone.x - l.cone.y), 0.0, 1.0);
+                        power *= a * a * (3 - 2 * a);
+                    }
+                }
+            }
+            double nl = dot(hit.n, direction);
+            if (nl <= 0 || power <= 0)
+                continue;
+            if (!i) {
+                power *= visibility(hit.p, direction, far);
+                if (power <= 0)
+                    continue;
+            }
+            double nh = std::max(0.0, dot(hit.n, unit(direction - incoming)));
+            double w = 1 + nh * nh * (m.alpha2 - 1);
+            double spec = std::min(5.0, 0.07958 * m.alpha2 / (w * w));
+            color = color + (m.diffuse + m.specular * spec) * xyz(l.energy) * (nl * power);
+        }
+        return color;
+    }
+};
+} // namespace tenon
+#endif

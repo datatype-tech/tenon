@@ -1,0 +1,89 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var abs(x) => x<0 ? -x : x;
+
+// Positive integer travel cost per cell. Zero blocks entry. The dimensions
+// and revision live alongside the cells so a copied grid sees edits too.
+var Grid() => {
+    private var cells=c.numbers();
+    private var meta=c.numbers();
+    var init() => { meta.push(0); meta.push(0); meta.push(0); }
+    var width() => meta.get(0);
+    var height() => meta.get(1);
+    var version() => meta.get(2);
+    var size() => cells.length();
+    private var edited() => meta.set(2,this.version()+1);
+
+    var build(w,h) => {
+        if (w<1 || h<1 || w>1048576 || h>1048576 || w*h>1048576) return false;
+        cells.clear();
+        for (i in 0..w*h) cells.push(1);
+        meta.set(0,w);
+        meta.set(1,h);
+        this.edited();
+        return true;
+    }
+    var index(x,y) => x<0 || x>=this.width() || y<0 || y>=this.height() ? -1 : y*this.width()+x;
+    var valid(i) => i>=0 && i<this.size();
+    var x(i) => this.valid(i) ? i%this.width() : -1;
+    var y(i) => this.valid(i) ? i/this.width() : -1;
+    var cost(i) => this.valid(i) ? cells.get(i) : 0;
+
+    var set(x,y,value) => {
+        const i=this.index(x,y);
+        if (i<0 || value<0 || value>255) return false;
+        if (cells.get(i)!=value) {
+            cells.set(i,value);
+            this.edited();
+        }
+        return true;
+    }
+
+    // Paint cells intersecting the circle, including the corners. Adding
+    // the agent's radius to r produces clearance for a moving disk.
+    var disk(cx,cy,r,value) => {
+        if (!(r>=0.0 && r<=2e6 && math.abs(cx)<=4e6 && math.abs(cy)<=4e6) ||
+            value<0 || value>255 || this.size()==0) return false;
+        const left=math.max(0,num(math.floor(cx-r))-1);
+        const top=math.max(0,num(math.floor(cy-r))-1);
+        const right=math.min(this.width()-1,num(math.floor(cx+r)));
+        const bottom=math.min(this.height()-1,num(math.floor(cy+r)));
+        var changed=false;
+        for (var y=top;y<=bottom;y++) for (var x=left;x<=right;x++) {
+            const dx=math.max(0.0,math.abs(x+0.5-cx)-0.5);
+            const dy=math.max(0.0,math.abs(y+0.5-cy)-0.5);
+            const i=this.index(x,y);
+            if (dx*dx+dy*dy<=r*r && cells.get(i)!=value) {
+                cells.set(i,value);
+                changed=true;
+            }
+        }
+        if (changed) this.edited();
+        return true;
+    }
+
+    // A center-to-center supercover using integer crossing times. At a
+    // corner both side cells must be traversable, as in the path search.
+    private var allowed(x,y,limit) => {
+        const v=this.cost(this.index(x,y));
+        return v>0 && v<=limit;
+    }
+    var clear(a,b,limit) => {
+        if (this.cost(a)==0 || this.cost(a)>limit || this.cost(b)==0) return false;
+        var x=this.x(a); var y=this.y(a);
+        const u=this.x(b); const v=this.y(b);
+        const dx=abs(u-x); const dy=abs(v-y);
+        const sx=u>x ? 1 : -1; const sy=v>y ? 1 : -1;
+        var tx=dy; var ty=dx;
+        while (x!=u || y!=v) {
+            const order=tx-ty;
+            if (order==0 && (!this.allowed(x+sx,y,limit) || !this.allowed(x,y+sy,limit)))
+                return false;
+            if (order<=0) { x+=sx; tx+=2*dy; }
+            if (order>=0) { y+=sy; ty+=2*dx; }
+            if (!this.allowed(x,y,limit)) return false;
+        }
+        return true;
+    }
+    var visible(a,b) => this.clear(a,b,255);
+}

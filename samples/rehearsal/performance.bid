@@ -1,0 +1,81 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var q=import("engine.animation.quaternion");
+private var ramp(a,b,t) => import("engine.render.cpu.sampling").smooth(a,b,t);
+
+// A ten-second continuous take. All poses and effects are evaluated from absolute time.
+var Performance() => {
+    private var hair=import("samples.rehearsal.hair").Hair();
+    private var sequence=import("engine.animation.montage").Montage();
+    private var t=0.0;
+    private var repeat=true;
+    private var actor= -1;
+    private var head= -1;
+    private var offset=0.0;
+    private var height=0.0;
+
+    var begin(scene,clip,once) => {
+        repeat=!once;
+        actor=scene.world.find("Courier");
+        const rig=scene.rig;
+        head=rig.skeleton.bone("Head");
+        return actor>0 && head>=0 && hair.begin(scene,actor,0) &&
+            sequence.add(rig,"Idle",1.60,1.0,0.0,true) &&
+            sequence.add(rig,"Salute",1.80,1.12,0.26,false) &&
+            sequence.add(rig,"Guard",0.90,1.0,0.24,true) &&
+            sequence.add(rig,"Hit",0.42,0.82,0.075,false) &&
+            sequence.add(rig,"Dash",0.50,0.84,0.13,false) &&
+            sequence.add(rig,"Fire",0.50,0.82,0.115,false) &&
+            sequence.add(rig,"Guard",0.48,1.0,0.18,true) &&
+            sequence.add(rig,"Jump",0.34,1.0,0.125,false) &&
+            sequence.add(rig,"Glide",0.48,1.0,0.16,true) &&
+            sequence.add(rig,"Land",0.42,0.84,0.075,false) &&
+            sequence.add(rig,"Idle",0.52,1.0,0.18,true) &&
+            sequence.add(rig,"Victory",1.80,0.88,0.26,false) &&
+            sequence.add(rig,"Idle",0.24,1.0,0.23,true);
+    }
+
+    private var expression(rig) => {
+        var face=import("engine.animation.expressions").Expressions();
+        const battle=ramp(3.30,3.76,t)-ramp(7.21,7.72,t);
+        face.gaze=0.83*(ramp(0.12,0.25,t)-ramp(0.51,0.62,t))-0.73*
+            (ramp(0.60,0.69,t)-ramp(0.84,0.98,t))+battle*0.43;
+        face.surprise=ramp(0.23,0.41,t)-ramp(0.58,0.87,t);
+        face.focus=battle;
+        face.smile=ramp(0.79,1.35,t)-ramp(3.19,3.52,t);
+        face.apply(rig);
+        const blink=ramp(0.71,0.79,t)-ramp(0.81,0.93,t);
+        const wink=ramp(1.23,1.35,t)-ramp(1.48,1.58,t);
+        if (blink>0.0) rig.morph("BlinkR",blink);
+        if (blink+wink>0.0) rig.morph("BlinkL",blink+wink);
+        rig.morph("O",0.58*face.surprise);
+        const tilt=0.14*math.sin(4.1*t)*(1.0-ramp(1.2,1.61,t));
+        return rig.turn(head,q.axis_angle([0.0,1.0,0.0],face.gaze*0.21),1.0) &&
+            rig.turn(head,q.axis_angle([0.0,0.0,1.0],tilt),1.0);
+    }
+
+    var body(scene,time) => {
+        t=sequence.time(time,repeat);
+        const rig=scene.rig;
+        if (!sequence.sample(rig,t,repeat) || !this.expression(rig)) return false;
+        const flight=math.max(0.0,math.min(1.0,(t-6.28)/0.74));
+        height=2.84*flight*(1.0-flight);
+        offset=0.5*(ramp(4.72,5.13,t)-ramp(6.28,7.02,t));
+        const facing=12.0+26.0*ramp(1.36,2.21,t)+18.0*ramp(3.1,3.8,t)-
+            76.0*ramp(6.24,7.0,t)+32.0*ramp(7.13,7.92,t);
+        const xform=m.transform([offset,height,0.0],[0.0,facing,0.0],[1.0,1.0,1.0]);
+        return scene.world.set_local(actor,xform);
+    }
+    var finish(scene) => scene.rig.commit(scene) && hair.sample(scene,t) && import("samples.rehearsal.cues").effects(scene,t);
+    var pose(scene,time) => this.body(scene,time) && this.finish(scene);
+
+    var camera(view) => {
+        const full=ramp(1.34,2.70,t)-ramp(8.94,10.0,t);
+        const far=ramp(3.40,4.12,t)-ramp(7.24,8.04,t);
+        const pan=0.12+full*(0.89*math.sin((t-1.9)*0.80));
+        view.entity= -1;
+        view.eye=[pan,1.84-full*0.34+height*0.27,1.80+2.89*full+0.80*far];
+        view.target=[offset*0.75,1.81-0.66*full+height*0.87,0.0];
+        return view;
+    }
+}

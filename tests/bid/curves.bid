@@ -1,0 +1,58 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var rt=import("native.render");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+private var clip(track) => "{\"version\":1,\"duration\":3,\"properties\":["+track+"]}";
+
+var main() => {
+    var keys=import("engine.animation.curves").Curves();
+    test.assert(!keys.key(0.0,zero,"linear") && keys.track() && !keys.track() &&
+        !keys.key(1.0,zero,"linear") && !keys.key(0.0,zero,"bad"),"track validation");
+    test.assert(keys.key(0.0,zero,"linear") && keys.key(0.1,one,"cubic") &&
+        keys.key(2.0,[1.2,1.4,2.0],"cubic") && keys.key(2.5,zero,"step") &&
+        !keys.key(2.5,one,"linear"),"monotone times");
+    var good=true;
+    var prev=0.0;
+    for (i in 0..250) {
+        const v=keys.value(0,i*0.01);
+        if (v[0]<prev || v[0]>1.2) good=false;
+        prev=v[0];
+    }
+    test.assert(good && !keys.cut && keys.value(0,2.5)[0]==0.0 && keys.cut,"no overshoot, hard cut");
+    test.assert(keys.value(0,1.0)[0]>1.0 && keys.cut,"rewind");
+    var scene=import("engine.render.scene").Scene();
+    scene.camera.eye=[0.0,0.0,4.0]; scene.camera.target=zero;
+    scene.zenith=zero; scene.horizon=zero; scene.ground=zero;
+    const index=scene.material(zero,0.0,0.0);
+    const id=scene.add("Sign",0,"box",index,zero,zero,one);
+    scene.add("Copy",0,"box",index,[3.0,0.0,0.0],zero,one);
+    const lamp=scene.world.spawn("Lamp",0);
+    test.assert(scene.bind_light(lamp,0,[1.0,0.0,0.12],zero,1e6,0.0,0.0,0.0),"lamp");
+    var film=import("engine.cinematic.film").Film();
+    const light="[\"Lamp\",\"light\",[[0,[0,0,0],\"linear\"],[2,[5,7,9],\"smooth\"]]]";
+    const glow="[\"Sign\",\"emission\",[[0,[1,0,0],\"linear\"],[2,[0,0,1],\"linear\"]]]";
+    const alpha="[\"Sign\",\"opacity\",[[0,0,\"linear\"],[2,1,\"linear\"]]]";
+    const rough="[\"Sign\",\"roughness\",[[0,0,\"linear\"],[1.5,0.9,\"step\"]]]";
+    for (track in [alpha.replace("Sign","Bad"),light.replace("Lamp","Sign"),alpha.replace("opacity","blur"),
+        glow.replace("emission","color").replace("[1,0,0]","[2,0,0]"),alpha.replace("[2,1","[2,2"),
+        alpha.replace("[2,1","[4,1"),alpha+","+alpha.replace("Sign","Copy")])
+        test.assert(!film.read(scene,clip(track),true) && film.error.starts_with("properties["),"reject "+track);
+    test.assert(film.read(scene,clip(glow+","+alpha+","+light+","+rough),true),"load");
+    const frame=rt.create(0,-1);
+    var c=import("engine.render.capture").Capture();
+    c.width=64; c.height=64; c.spp=1; c.bounces=0; c.denoise=false;
+    test.assert(film.timeline.seek(1.0) && film.pose(scene,frame) && c.render(frame,scene),"play");
+    const revision=rt.revision(frame);
+    const value=rt.sample(frame,32,32,0,0);
+    test.assert(math.abs(value-0.375)<0.001 && scene.lights.resolved.get(7)==2.5 &&
+        scene.materials.get(4)==0.0 && scene.materials.get(9)==0.5,"interpolate and composite");
+    test.assert(film.timeline.advance(0.51) && film.pose(scene,frame) && film.properties.cut &&
+        c.render(frame,scene) && scene.materials.get(4)==0.9,"step");
+    test.assert(film.timeline.seek(1.0) && film.pose(scene,frame) && c.render(frame,scene) &&
+        rt.sample(frame,32,32,0,0)==value && rt.revision(frame)==revision,"deterministic seek");
+    scene.world.destroy(id);
+    test.assert(!film.pose(scene,frame),"stale binding");
+    scene.release(); rt.destroy(frame);
+    return test.report();
+}

@@ -1,0 +1,114 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var route=import("samples.game.route");
+private var bolts=import("samples.game.shots");
+
+var Combat() => {
+    var hp=c.numbers();
+    var ready=c.numbers();
+    var flash=c.numbers();
+    var shots=bolts.Pool();
+    var kills=0;
+
+    var init() => {
+        for (i in 0..route.count) {
+            hp.push(i==5 ? 7 : (i>2 ? 3 : 2));
+            ready.push(42+3*i);
+            flash.push(0);
+        }
+    }
+
+    private var target(r,time,axis) => {
+        if (math.abs(axis)>0.03) return axis*0.86;
+        var nearest=8.5;
+        var slope=0.0;
+        for (i in 0..route.count) {
+            const dx=(route.post[i]-r.x)*r.face;
+            if (hp.get(i)<=0 || dx<0.0 || dx>nearest) continue;
+            nearest=dx;
+            slope=(route.sentry_y(i,time)-r.y-0.9)/math.max(dx,0.38);
+        }
+        return math.max(-1.05,math.min(1.05,slope));
+    }
+
+    private var attack(r,time,cmd,events) => {
+        const slope=this.target(r,time,cmd.aim);
+        r.aim=math.max(-0.84,math.min(0.84,slope));
+        if (cmd.fire && r.cool==0 && r.hurt==0 && r.dash==0 && !r.guarding) {
+            r.cool=18;
+            r.windup=5;
+            r.trigger=true;
+        }
+        if (r.windup>0) {
+            r.windup--;
+            if (r.windup==0) {
+                const x=r.x+0.42*r.face;
+                const y=r.y+0.9+slope*0.42;
+                shots.fire(-1,x,y,r.face,slope,16.0);
+                events.emit("bolt",x,y,r.face);
+            }
+        }
+        return r;
+    }
+
+    private var patrol(r,time,events) => {
+        for (i in 0..route.count) {
+            if (hp.get(i)<=0) continue;
+            if (flash.get(i)>0) flash.set(i,flash.get(i)-1);
+            const x=route.post[i];
+            const dx=r.x-x;
+            const y=route.sentry_y(i,time);
+            if (math.abs(dx)>7.25) continue;
+            ready.set(i,ready.get(i)-1);
+            if (ready.get(i)==19) events.emit("charge",x,y,i);
+            if (ready.get(i)>0) continue;
+            const dy=r.y+0.81-y;
+            const boss=i==route.count-1;
+            ready.set(i,boss ? 62 : 101);
+            shots.fire(i,x,y,dx,dy,boss ? 5.8 : 4.5);
+            if (boss && hp.get(i)<=4) {
+                shots.fire(i,x,y,dx,dy+1.62,5.1);
+                shots.fire(i,x,y,dx,dy-1.62,5.1);
+            }
+            events.emit("enemy",x,y,i);
+        }
+    }
+
+    private var check(i,px,py,time,events) => {
+        for (j in 0..route.count) {
+            const dx=px-route.post[j];
+            if (hp.get(j)<=0 || math.abs(dx)>0.92) continue;
+            const dy=py-route.sentry_y(j,time);
+            const radius=j==5 ? 0.777 : 0.548;
+            if (dx*dx+dy*dy>radius*radius) continue;
+            shots.life.set(i,0);
+            hp.set(j,hp.get(j)-1);
+            flash.set(j,8);
+            if (hp.get(j)==0) {
+                kills++;
+                events.emit("blast",route.post[j],route.sentry_y(j,time),j);
+            } else events.emit("spark",px,py,j);
+            return;
+        }
+    }
+
+    var tick(player,time,cmd,events) => {
+        var r=this.attack(player,time,cmd,events);
+        this.patrol(r,time,events);
+        for (i in 0..bolts.limit) {
+            if (shots.life.get(i)<=0) continue;
+            shots.advance(i);
+            const x=shots.x.get(i);
+            const y=shots.y.get(i);
+            if (shots.owner.get(i)<0) this.check(i,x,y,time,events);
+            else if (math.abs(x-r.x)<0.36 && math.abs(y-r.y-0.81)<0.72) {
+                const direction=shots.vx.get(i)<0.0 ? -1.0 : 1.0;
+                const parry=r.guarding && r.face*direction<0.0 && r.safe==0 && r.dash==0;
+                r.damage(events,direction,false);
+                if (parry) shots.reflect(i);
+                else shots.life.set(i,0);
+            }
+        }
+        return r;
+    }
+}

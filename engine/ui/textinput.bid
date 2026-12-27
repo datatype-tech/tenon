@@ -1,0 +1,102 @@
+private var api=import("native.platform");
+private var chars=import("std.string");
+private var editor=import("engine.ui.editor");
+private var math=import("std.math");
+
+const committed=1;
+const composing=2;
+const accept=14;
+const cancel=15;
+const previous=16;
+const next=17;
+
+// A single-line edit session owns the platform input only between focus()
+// and stop(). Composition is a preview. It never goes into the undo history.
+var Session() => {
+    var line=editor.Line();
+    var preedit="";
+    var mark=0;
+    var active=false;
+    private var highlighted="";
+    private var left= -1;
+    private var right= -1;
+    private var content="";
+
+    var reset(value,limit) => {
+        this.stop();
+        return line.reset(value,limit);
+    }
+    var focus(x,y,h) => {
+        if (api.writing(active ? 2 : 1,x,y,h)!=1) return false;
+        active=true;
+        this.selection();
+        return true;
+    }
+    var stop() => {
+        preedit="";
+        highlighted=""; left= -1; right= -1; content="";
+        mark=0;
+        if (active) api.writing(0,0.0,0.0,0.0);
+        active=false;
+    }
+    var selection() => {
+        if (!active) return;
+        if (left==line.start() && right==line.end() && content==line.value()) return;
+        left=line.start(); right=line.end(); content=line.value();
+        const s=line.selected();
+        if (s!=highlighted) {
+            api.clipboard(0,s);
+            highlighted=s;
+        }
+    }
+    var apply(code,value,position) => {
+        const key=code%256;
+        const shift=code/256%2==1;
+        const word=code/512%2==1;
+        if (key==composing) {
+            preedit=editor.clean(value);
+            mark=position<0 ? preedit.length() : math.min(preedit.length(),position);
+            return committed;
+        }
+        if (key==cancel) {
+            preedit=""; mark=0;
+            line.cancel();
+            return cancel;
+        }
+        if (key==committed) {
+            preedit=""; mark=0;
+            line.insert(value);
+        } else if (preedit!="") return committed;
+        else if (key==3 || key==4) line.move(key==3 ? -1 : 1,shift,word);
+        else if (key==5 || key==6) line.place(key==5 ? 0 : line.count(),shift);
+        else if (key==7 || key==8) line.erase(key==7 ? -1 : 1,word);
+        else if (key==9) line.all();
+        else if (key==10 || key==11) {
+            if (active && line.anchor()!=line.caret() && api.clipboard(1,line.selected())==1 &&
+                key==11) line.cut();
+        } else if (key==12) line.undo();
+        else if (key==13) line.redo();
+        else if (key==18) line.cut();
+        else if (key>=accept && key<=next) return key;
+        return committed;
+    }
+    var poll() => {
+        if (!active) return 0;
+        const code=api.edit();
+        if (code==0) return 0;
+        var s="";
+        if (code==committed || code==composing) {
+            var batch="";
+            var v=api.scalar();
+            while (v!=0) {
+                batch+=chars.from_codepoint(v);
+                if (batch.bytes()>=96) { s+=batch; batch=""; }
+                v=api.scalar();
+            }
+            s+=batch;
+        }
+        const event=this.apply(code,s,api.mark());
+        this.selection();
+        return event;
+    }
+}

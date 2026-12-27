@@ -1,0 +1,37 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+
+// Fit a rigid waterline to bow, stern, port and starboard. Averaging samples
+// across the hull keeps short wavelets from snapping the mast side to side.
+var Hull() => {
+    var length=2.4;
+    var beam=0.79;
+    var draft=0.0;
+    var center=[0.0,0.0,0.0];
+    var forward=[1.0,0.0,0.0];
+    var normal=[0.0,1.0,0.0];
+    var side=[0.0,0.0,1.0];
+
+    var sample(waves,x,z,heading,t) => {
+        if (!(length>0.01 && length<1e5 && beam>0.01 && beam<1e5 &&
+            math.finite(x+z+heading+t+draft))) return false;
+        const a=m.radians(heading);
+        const dx=math.cos(a); const dz= -math.sin(a);
+        const u=length*0.39; const v=beam*0.42;
+        const bow=waves.buoy(x+dx*u,z+dz*u,t)[1];
+        const stern=waves.buoy(x-dx*u,z-dz*u,t)[1];
+        const left=waves.buoy(x-dz*v,z+dx*v,t)[1];
+        const right=waves.buoy(x+dz*v,z-dx*v,t)[1];
+        center=[x,(bow+stern+left+right)*0.25-draft,z];
+        forward=m.unit([2.0*u*dx,bow-stern,2.0*u*dz]);
+        normal=m.unit(m.cross([-2.0*v*dz,left-right,2.0*v*dx],forward));
+        side=m.cross(forward,normal);
+        return true;
+    }
+
+    var transform(scale) => [
+        forward[0]*scale,normal[0]*scale,side[0]*scale,center[0],
+        forward[1]*scale,normal[1]*scale,side[1]*scale,center[1],
+        forward[2]*scale,normal[2]*scale,side[2]*scale,center[2]
+    ];
+}

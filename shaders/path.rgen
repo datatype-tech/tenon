@@ -1,0 +1,23 @@
+#version 460
+#extension GL_EXT_ray_tracing : require
+#extension GL_GOOGLE_include_directive : require
+#include "scene.glsl"
+#include "surface.glsl"
+#include "texture.glsl"
+
+layout(set=0, binding=0) uniform accelerationStructureEXT world;
+layout(std430, set=0, binding=1) readonly buffer Geometry { Vertex vertices[]; };
+layout(std430, set=0, binding=3) writeonly buffer Film { Pixel pixels[]; };
+layout(location=0) rayPayloadEXT vec4 hit;
+
+void queryRay(vec3 origin, vec3 dir, float lo, float hi, bool anyHit) {
+    uint flags=(s.options&2u)!=0u ? gl_RayFlagsNoneEXT : gl_RayFlagsOpaqueEXT;
+    if (anyHit) flags|=gl_RayFlagsTerminateOnFirstHitEXT;
+    traceRayEXT(world,flags,255,0,0,0,origin,lo,dir,hi,0);
+}
+#include "cutout.glsl"
+#include "integrator.glsl"
+
+void main() {
+    tracePixel(gl_LaunchIDEXT.xy);
+}

@@ -1,0 +1,150 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var s=import("engine.render.cpu.sampling");
+private var api=import("native.rays");
+private var clouds=import("engine.weather.clouds");
+private const white=[1.0,1.0,1.0];
+
+var valid(name) => {
+    for (key in ["auto","off","clear","sunset","cloudy","rain","storm","snow","fog"])
+        if (name==key) return true;
+    return false;
+}
+
+var Sky() => {
+    var style="auto";
+    var day=import("engine.weather.daylight").Clock();
+    var parallel=true;
+    var wind= -1.0;
+    var speed=8.0;
+    var time=0.0;
+    var cover=0.3;
+    var mist=[0.67,0.81,0.94];
+    var haze=[0.44,0.66,0.83];
+    var top=[0.038,0.23,0.55];
+    var light=[1.0,0.92,0.76];
+    var sun=[0.3,0.4,-0.8660254];
+    var grade=white;
+    var density=0.008;
+    var fog_start=2.6;
+    var flash=0.0;
+    var wet=0.0;
+    var snow=false;
+    var active=false;
+
+    var configure(default_style,lights) => {
+        if (style=="auto") {
+            style=default_style;
+            if (day.hour>=0.0 && (style=="sunset" || style=="auto" || style=="off")) style="clear";
+        }
+        if (style=="off" && day.hour>=0.0) return false;
+        if (!valid(style) || !(time>=0.0 && time<=1.1e8 && wind>=-1.0 && wind<=85.0)) return false;
+        active=style!="off" && style!="auto";
+        wet=0.0; snow=false; flash=0.0; grade=white;
+        if (style=="sunset") {
+            top=[0.049,0.16,0.37];
+            mist=[1.18,0.57,0.28];
+            haze=[0.48,0.46,0.56];
+            light=[1.7,0.75,0.24];
+            grade=[1.0,0.94,0.88];
+            density=0.006;
+            cover=0.55;
+        } else if (style=="fog" || style=="rain" || style=="storm" || style=="cloudy" || style=="snow") {
+            const storm=style=="storm";
+            snow=style=="snow";
+            wet=storm ? 1.0 : (style=="rain" ? 0.52 : 0.0);
+            cover=storm ? 1.0 : 0.88;
+            density=style=="fog" ? 0.094 : (storm ? 0.046 : 0.025);
+            grade=storm ? [0.21,0.29,0.45] : [0.56,0.69,0.81];
+            top=storm ? [0.014,0.032,0.071] : [0.14,0.23,0.34];
+            mist=storm ? [0.14,0.21,0.33] : [0.55,0.68,0.79];
+            haze=storm ? [0.052,0.099,0.154] : [0.31,0.41,0.49];
+            light=m.mul(grade,0.24);
+            if (storm) {
+                const t=time-math.floor(time/5.6)*5.6;
+                flash=3.3*math.exp(-48.0*math.abs(t-1.2))+1.85*math.exp(-29.0*math.abs(t-1.38));
+                grade=m.add(grade,m.mul([0.51,0.69,0.9],flash));
+            }
+        }
+        speed=import("engine.weather.wind").speed(style,wind);
+        if (!day.sample(time,cover)) return false;
+        if (day.active) {
+            const neutral=s.smooth(0.59,0.94,cover)*0.84;
+            top=day.tint([0.0014,0.0052,0.017],[0.041,0.097,0.29],top);
+            haze=day.tint([0.014,0.04,0.085],s.mix([0.45,0.29,0.34],haze,neutral),haze);
+            mist=day.tint([0.034,0.064,0.112],s.mix([1.58,0.46,0.128],mist,neutral),mist);
+            light=day.glow;
+            sun=day.direction;
+        } else this.orient(lights);
+        return true;
+    }
+    var orient(lights) => {
+        if (!day.active && lights.length()>=14 && lights.get(0)==0.0) sun=m.mul(s.read(lights,4),-1.0);
+    }
+    var ground() => day.tint([0.0028,0.0074,0.013],[0.089,0.042,0.025],[0.132,0.132,0.146]);
+
+    private var lunar(d,facing) => {
+        if (day.stars<=0.0 || facing<=0.999799) return 1.0;
+        const axis=math.abs(sun[1])<0.98 ? [0.0,1.0,0.0] : [0.0,0.0,1.0];
+        const east=m.unit(m.cross(axis,sun));
+        const u=m.dot(d,east)*53.0;
+        const v=m.dot(d,m.cross(sun,east))*53.0;
+        const rim=math.sqrt(s.clamp(1.0-u*u-v*v,0.0,1.0));
+        const albedo=clouds.noise(3.8*u+7.42,3.8*v)+0.38*clouds.noise(15.0*u,15.0*v);
+        const surface=(0.25+0.68*s.smooth(0.37,0.92,albedo))*(0.62+0.38*rim);
+        return 1.0-day.stars*(1.0-surface);
+    }
+    var sky(d,disc) => {
+        const up=s.clamp(d[1],0.0,1.0);
+        const u=math.pow(up,0.53);
+        const facing=s.clamp(m.dot(d,sun),0.0,1.0);
+        const rim=math.pow(facing,4.0);
+        const horizon=s.mix(haze,mist,0.46+0.54*rim);
+        var rgb=s.mix(horizon,top,s.clamp(u*1.17,0.0,1.0));
+        const glow=(0.19*rim+0.65*math.pow(facing,64.0)+1.9*math.pow(facing,670.0))*(1.0-wet);
+        var intensity=glow;
+        if (disc && cover<0.8 && facing>0.999799)
+            intensity+=20.0*s.smooth(0.999799,0.999865,facing)*this.lunar(d,facing);
+        rgb=m.add(rgb,m.mul(light,intensity));
+        if (day.stars>0.0) rgb=m.add(rgb,m.mul([0.54,0.75,1.13],
+            import("engine.weather.daylight").starlight(d,day.stars)));
+        if (flash>0.0) rgb=m.add(rgb,m.mul([0.28,0.43,0.74],flash));
+        return rgb;
+    }
+
+    var fog(d) => {
+        const k=s.clamp(0.8*m.dot(d,sun)+0.2,0.0,1.0);
+        return s.mix(haze,mist,0.18+0.62*k*k);
+    }
+
+    var apply(ctx) => {
+        if (!active) return true;
+        const f=ctx.frame;
+        const c=ctx.camera;
+        if (ctx.beams.length()>0 && api.secondary(f)==0) return false;
+        for (y in 0..ctx.height) {
+            const row=m.add(c.forward,m.mul(c.up,1.0-(2*y+1.0)/ctx.height));
+            for (x in 0..ctx.width) {
+                const i=y*ctx.width+x;
+                const z=api.read(f,i,3,0);
+                const d=c.ortho ? c.forward : m.unit(m.add(row,m.mul(c.right,(2*x+1.0)/ctx.width-1.0)));
+                var rgb=white;
+                if (z<=0.0) {
+                    rgb=clouds.layer(this,d,this.sky(d,true));
+                } else {
+                    const base=import("engine.render.filter").sample3(f,i,0,0);
+                    const distance=z/math.max(0.01,m.dot(d,c.forward));
+                    const fog=1.0-math.exp(-density*math.max(0.0,distance-fog_start));
+                    rgb=s.mix(s.times(base,grade),this.fog(d),fog);
+                }
+                if (ctx.beams.length()>0) {
+                    const origin=c.ortho ? m.add(c.eye,m.add(m.sub(row,c.forward),
+                        m.mul(c.right,(2*x+1.0)/ctx.width-1.0))) : c.eye;
+                    rgb=import("engine.weather.beams").integrate(ctx,this,origin,d,z,rgb);
+                }
+                if (api.rgb(f,i,0,rgb[0],rgb[1],rgb[2])==0) return false;
+            }
+        }
+        return true;
+    }
+}

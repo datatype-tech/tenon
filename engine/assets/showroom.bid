@@ -1,0 +1,25 @@
+private var gltf=import("engine.assets.gltf");
+private var lib=import("engine.assets.library");
+
+var Preview() => {
+    var scene=import("engine.render.scene").Scene();
+    var error="";
+    var init(name,lod) => {
+        const file=lib.lookup(name,lod);
+        if (file=="") { error="unknown built-in model "+name; return; }
+        var model=gltf.Import(file);
+        error=model.error;
+        if (error!="") return;
+        scene=model.scene;
+        scene.zenith=[0.035,0.093,0.155];
+        scene.horizon=[0.095,0.177,0.248];
+        scene.ground=[0.012,0.030,0.062];
+        scene.sun([-0.5,-0.28,-0.85],[1.05,1.35,1.55],0.0);
+        scene.sun([-0.45,-0.43,0.85],[3.0,3.85,4.6],0.0);
+        if (name=="builtin:Courier") {
+            scene.camera.eye=[1.55,1.59,4.22];
+            scene.camera.target=[0.0,1.16,0.0];
+            scene.camera.fov=35.0;
+        }
+    }
+}

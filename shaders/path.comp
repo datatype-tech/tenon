@@ -1,0 +1,18 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "scene.glsl"
+#include "surface.glsl"
+#include "texture.glsl"
+
+layout(local_size_x=8,local_size_y=8) in;
+layout(std430, set=0, binding=1) readonly buffer Geometry { Vertex vertices[]; };
+layout(std430, set=0, binding=3) writeonly buffer Film { Pixel pixels[]; };
+vec4 hit;
+#include "cutout.glsl"
+#include "traversal.glsl"
+#include "integrator.glsl"
+
+void main() {
+    uvec2 local=gl_GlobalInvocationID.xy;
+    if (all(lessThan(local,tile.size))) tracePixel(local);
+}

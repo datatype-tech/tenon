@@ -1,0 +1,116 @@
+// All three lanterns share the same glTF geometry and materials.
+level Courtyard {
+    entity Camera {
+        type = camera;
+        pos = 2.4, 2.1, 8.3;
+        target = 0, 1.10, 0;
+        fov = 28;
+        aperture = 0.038; focus = 8.4;
+    }
+    entity Night {
+        type = sky;
+        zenith = 0.034, 0.084, 0.18;
+        horizon = 0.045, 0.12, 0.21;
+        ground = 0.018, 0.022, 0.034;
+    }
+    entity Moon {
+        type = sun; direction = 0.25, -0.95, 0.72;
+        color = 0.52, 0.88, 1.0; intensity = 1.1; angle = 4;
+    }
+    entity Pool {
+        type = plane; size = 40, 1, 40;
+        color = 0.014, 0.047, 0.10; roughness = 0.06; metallic = 0.52;
+    }
+    entity Screen {
+        pos = -1.27, 0, -4.4; rot = 0, 16, 0;
+        entity Back {
+            type = box; pos = 0, 2.6, 0; size = 18, 5.6, 0.18;
+            color = 0.014, 0.13, 0.21; pattern = stone; tint = 0.076, 0.31, 0.36;
+        }
+        entity Wash {
+            type = point; pos = 0.1, 4.6, 1.6;
+            color = 0.42, 0.93, 1; intensity = 6; radius = 1.1;
+        }
+        entity Disc {
+            type = cylinder; pos = -0.18, 1.98, 0.14; rot = 90, 0, 0; size = 3.27, 0.065, 3.27;
+            color = 0.19, 0.48, 0.53; emission = 0.024, 0.085, 0.105;
+        }
+        entity Bronze {
+            type = ring; pos = -0.18, 1.98, 0.16; rot = 90, 0, 0; size = 3.32, 0.13, 3.32;
+            color = 1, 0.58, 0.2; metallic = 0.83; roughness = 0.26; emission = 0.15, 0.074, 0.016;
+        }
+        entity Sill {
+            type = box; pos = 0, 0.18, 0.28; size = 15, 0.46, 0.55;
+            color = 0.078, 0.055, 0.043; pattern = wood; tint = 0.33, 0.08, 0.02;
+        }
+        entity Lintel {
+            type = box; pos = 0, 3.82, 0.23; size = 15, 0.3, 0.36;
+            color = 0.12, 0.024, 0.013; pattern = wood; tint = 0.28, 0.061, 0.015;
+        }
+        entity PostA { type=cylinder; pos=-5.5,2,0.26; size=0.42,5,0.42; color=0.38,0.046,0.01; }
+        entity PostB { type=cylinder; pos=-2.35,2,0.26; size=0.42,5,0.42; color=0.38,0.046,0.01; }
+        entity PostC { type=cylinder; pos=2.35,2,0.26; size=0.42,5,0.42; color=0.38,0.046,0.01; }
+        entity PostD { type=cylinder; pos=5.5,2,0.26; size=0.42,5,0.42; color=0.38,0.046,0.01; }
+        entity Strip { type=box; pos=0,0.4,0.51; size=15,0.034,0.1; color=1,0.47,0.084; metallic=0.87; }
+        entity BandL { type=cylinder; pos=-2.35,0.58,0.26; size=0.46,0.19,0.46; color=0.97,0.47,0.094; metallic=0.7; }
+        entity BandR { type=cylinder; pos=2.35,0.58,0.26; size=0.46,0.19,0.46; color=0.97,0.47,0.094; metallic=0.7; }
+        entity RibL { type=box; pos=-4.98,2,0.26; size=0.085,3.5,0.1; color=0.43,0.12,0.03; }
+        entity RibR { type=box; pos=4.98,2,0.26; size=0.085,3.5,0.1; color=0.43,0.12,0.03; }
+        entity Key {
+            type = point; pos = 3.2, 3.1, 6.6; color = 1, 0.71, 0.48;
+            intensity = 3.3; radius = 0.62;
+        }
+    }
+    entity East {
+        pos = -2.65, 0, -0.5;
+        entity EastStone {
+            type = cylinder; pos = 0, 0.135, 0; size = 1.73, 0.31, 1.73;
+            color = 0.13, 0.14, 0.17; pattern = stone; tint = 0.04, 0.06, 0.12;
+        }
+        entity EastLamp {
+            type = model; src = "../models/Lantern.gltf";
+            pos = 0, 0.29, 0; rot = 0, 32, 0; size = 0.82, 0.82, 0.82;
+        }
+        entity EastGlow {
+            type = point; pos = 0, 1.15, 0.61; color = 1, 0.29, 0.062;
+            intensity = 1.45; radius = 0.3;
+        }
+    }
+    entity Center {
+        pos = 0, 0, 0.4;
+        entity Stone {
+            type = cylinder; pos = 0, 0.09, 0; size = 2.1, 0.22, 2.1;
+            color = 0.065, 0.108, 0.16; pattern = stone; tint = 0.23, 0.26, 0.29;
+        }
+        entity Inlay {
+            type = cylinder; pos = 0, 0.217, 0; size = 1.84, 0.034, 1.84;
+            metallic = 0.85; roughness = 0.23; color = 0.95, 0.52, 0.13;
+        }
+        entity Stand {
+            type = cylinder; pos = 0, 0.31, 0; size = 1.8, 0.152, 1.8;
+            color = 0.084, 0.11, 0.14; roughness = 0.27;
+        }
+        entity Lantern {
+            type = model; src = "../models/Lantern.gltf"; pos = 0, 0.386, 0;
+        }
+        entity Glow {
+            type = point; pos = 0.15, 1.42, 0.72;
+            color = 1, 0.32, 0.062; intensity = 2.6; radius = 0.38;
+        }
+    }
+    entity West {
+        pos = 2.1, 0, -1.1;
+        entity WestStone {
+            type = cylinder; pos = 0, 0.09, 0; size = 1.48, 0.22, 1.48;
+            color = 0.13, 0.14, 0.17; pattern = stone; tint = 0.04, 0.06, 0.12;
+        }
+        entity WestLamp {
+            type = model; src = "../models/Lantern.gltf";
+            pos = 0, 0.2, 0; rot = 0, -13, 0; size = 0.68, 0.68, 0.68;
+        }
+        entity WestGlow {
+            type = point; pos = 0, 0.91, 0.51;
+            color = 1, 0.29, 0.062; intensity = 1.2; radius = 0.24;
+        }
+    }
+}

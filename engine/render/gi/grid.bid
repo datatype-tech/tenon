@@ -1,0 +1,122 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+private var api=import("native.rays");
+private var light=import("engine.render.gi.indirect");
+private var filter=import("engine.render.filter");
+private const zero=[0.0,0.0,0.0];
+
+private var Point() => {
+    var p=zero;
+    var n=zero;
+    var size=0.0;
+    var init(ctx,x,y,offset,pixel) => {
+        const i=y*ctx.width+x;
+        const z=api.read(ctx.frame,i,3,0);
+        if (z<=0.0) return;
+        const c=ctx.camera;
+        const scale=c.ortho ? 1.0 : z;
+        const u=(2*x+1+2.0*offset[0])/ctx.width-1.0;
+        const v=1.0-(2*y+1+2.0*offset[1])/ctx.height;
+        const delta=m.add(m.mul(c.right,u),m.mul(c.up,v));
+        p=m.add(m.add(c.eye,m.mul(c.forward,z)),m.mul(delta,scale));
+        n=m.unit(filter.sample3(ctx.frame,i,4,0));
+        if (m.dot(n,c.ortho ? c.forward : m.sub(p,c.eye))>0.0) n=m.mul(n,-1.0);
+        size=pixel*scale;
+    }
+}
+
+// Ten doubles per probe. The capture keeps capacity across frames, but never
+// reuses irradiance after lights, materials, geometry or the camera change.
+var Grid() => {
+    private var data=import("std.collections").doubles();
+    private var width=0;
+    private var height=0;
+    private var spacing=0;
+    private var pixel=0.0;
+    private var rays=0;
+    private var offset=[0.0,0.0];
+
+    private var fill(ctx) => {
+        data.clear();
+        for (y in 0..height) for (x in 0..width) {
+            const u=math.min(ctx.width-1,x*spacing+spacing/2);
+            const v=math.min(ctx.height-1,y*spacing+spacing/2);
+            const hit=Point(ctx,u,v,offset,pixel);
+            const rgb=hit.size>0.0 ? light.gather(ctx,hit.p,hit.n,hit.size,rays) : zero;
+            for (a in hit.p) data.push(a);
+            for (a in hit.n) data.push(a);
+            data.push(hit.size);
+            for (a in rgb) data.push(a);
+        }
+    }
+
+    private var interpolate(ctx,hit,x,y) => {
+        const u=double(x-spacing/2)/spacing;
+        const v=double(y-spacing/2)/spacing;
+        const ix=num(math.floor(u));
+        const iy=num(math.floor(v));
+        const tolerance=0.0008+hit.size*spacing*0.2;
+        var sum=zero;
+        var total=0.0;
+        for (var j=iy;j<=iy+1;j++) for (var i=ix;i<=ix+1;i++) {
+            if (i<0 || j<0 || i>=width || j>=height) continue;
+            const k=(j*width+i)*10;
+            if (data.get(k+6)<=0.0) continue;
+            const cosine=m.dot(s.read(data,k+3),hit.n);
+            if (cosine<0.7) continue;
+            const gap=math.abs(m.dot(m.sub(hit.p,s.read(data,k)),hit.n));
+            if (gap>tolerance) continue;
+            const w=(1.0-math.abs(u-i))*(1.0-math.abs(v-j))*cosine*cosine*(1.0-gap/tolerance);
+            sum=m.add(sum,m.mul(s.read(data,k+7),w));
+            total+=w;
+        }
+        if (total>0.06) return m.mul(sum,1.0/total);
+        // Silhouettes and narrow gaps must not borrow light from a different plane.
+        return light.gather(ctx,hit.p,hit.n,hit.size,math.min(6,rays));
+    }
+
+    private var compose(ctx,world,x,y) => {
+        const f=ctx.frame;
+        const i=y*ctx.width+x;
+        const object=num(api.read(f,i,14,0));
+        if (object<=1) return true;
+        // mesh.object_id packs each non-root slot and the low generation bits.
+        const slot=(object-2)%(import("engine.core.hierarchy").stride-1)+1;
+        const id=world.handle(slot);
+        if (id<0 || import("engine.render.mesh").object_id(id)!=object) return false;
+        const k=world.material(id)*16;
+        if (k<0 || k+5>=ctx.materials.length()) return false;
+        const hit=Point(ctx,x,y,offset,pixel);
+        if (hit.size<=0.0) return true;
+        const base=filter.sample3(f,i,8,0);
+        var rgb=filter.sample3(f,i,0,0);
+        const metal=ctx.materials.get(k+3);
+        const diffuse=(1.0-metal)*(1.0-ctx.materials.get(k+5));
+        if (diffuse>0.001) {
+            const bounce=this.interpolate(ctx,hit,x,y);
+            rgb=m.add(rgb,m.mul(s.times(base,bounce),0.96*diffuse));
+        }
+        const rough=api.read(f,i,7,0);
+        if (rough<0.55) rgb=m.add(rgb,light.glossy(ctx,hit.p,hit.n,hit.size,base,metal,rough));
+        return api.rgb(f,i,0,rgb[0],rgb[1],rgb[2])==1;
+    }
+
+    var render(ctx,world,pitch,samples,shift) => {
+        const status=api.probes(ctx.frame,pitch,samples);
+        if (status!=2) return status==1;
+        spacing=pitch;
+        rays=samples;
+        offset=shift;
+        width=(ctx.width+pitch-1)/pitch;
+        height=(ctx.height+pitch-1)/pitch;
+        pixel=2.0*math.sqrt(m.dot(ctx.camera.up,ctx.camera.up))/ctx.height;
+        this.fill(ctx);
+        for (y in 0..ctx.height) for (x in 0..ctx.width)
+            if (!this.compose(ctx,world,x,y)) return false;
+        return true;
+    }
+}
+
+var report(frame) => print("Tenon | GI cells {num} | reused {num} | updated {num} | transport rays {num} | pending {num} | new {num}\n",
+    api.grid(frame,0),api.grid(frame,1),api.grid(frame,2),api.grid(frame,3),api.grid(frame,4),api.grid(frame,5));

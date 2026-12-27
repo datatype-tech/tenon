@@ -1,0 +1,126 @@
+private var math=import("std.math");
+private var ui=import("engine.ui.canvas");
+private var motion=import("engine.ui.animation");
+private var layout=import("engine.ui.layout");
+private var meter=import("engine.ui.widgets");
+private var label=import("engine.ui.counter");
+private const dark=0x081922;
+private const navy=0x103444;
+private const gold=0xffcc72;
+private const bright=0xfff4d7;
+private const cyan=0x7bebe2;
+private const red=0xfe684b;
+
+var Hud() => {
+    var fonts=import("engine.ui.fonts").Fonts();
+    var zh=true;
+    var menu=import("samples.game.menu").Menu();
+    private var energy=motion.Spring();
+    private var toast= -1;
+    private var points=0;
+    private var badge="";
+    private var fresh= -1;
+    private var timer=label.Counter(""," s");
+    private var score=label.Counter("SCORE   ","");
+    private var bonus=label.Counter("+","");
+    var tick(g) => {
+        menu.tick(g);
+        if (g.phase!="running") return;
+        if (g.ticks==0) { energy.reset(1.0); toast= -1; }
+        energy.step(g.player.charge,6.0,1.0/60.0);
+        for (i in 0..g.events.size()) {
+            const name=g.events.kind(i);
+            if (name!="seal" && name!="parry" && name!="blast") continue;
+            badge=name;
+            toast=g.ticks;
+            fresh=name=="seal" ? num(g.events.value(i)) : -1;
+            points=name=="seal" ? 125 : (name=="blast" ? 85 : 0);
+        }
+    }
+
+    private var notification(c,g) => {
+        if (toast<0 || g.ticks>=toast+70) return;
+        const t=(g.ticks-toast)/60.0;
+        const u=motion.window(t,-0.06,1.15,0.21);
+        const card=c.layer(c.center*2.0-65.0+18.0*(1.0-u),51.0,u);
+        card.fade(-65.0,-10.0,33.0,18.0,dark,0,217);
+        card.rect(-32.0,-10.0,86.0,18.0,dark,217);
+        const en=points==0 ? "PARRY" : (badge=="seal" ? "BEACON" : "SENTRY");
+        const cn=points==0 ? "完美格挡" : (badge=="seal" ? "点亮信标" : "击破哨卫");
+        this.caption(card,en,cn,points==0 ? 40.0 : 10.0,2.0,8.0,2,bright);
+        if (points>0) card.text(fonts.latin,bonus.read(points),48.0,2.0,9.0,2,gold,255);
+    }
+
+    private var caption(c,en,cn,x,y,h,align,color) => {
+        if (zh) c.text(fonts.han,cn,x,y,h+1.0,align,color,255);
+        else c.text(fonts.latin,en,x,y,h,align,color,255);
+    }
+
+    private var status(c,g) => {
+        const edge=c.center*2.0;
+        const r=g.player;
+        c.rounded(9.0,9.0,102.0,29.0,3.0,dark,218);
+        c.rounded(9.0,12.0,1.5,23.0,0.75,gold,255);
+        for (i in 0..5) {
+            const x=25.0+17.0*i;
+            c.diamond(x,20.0,6.2,navy,255);
+            c.diamond(x,20.0,4.6,r.hp>i ? red : 0x345562,255);
+            if (r.hp>i) c.diamond(x-0.8,18.5,1.2,bright,238);
+        }
+        meter.meter(c,layout.Box(19.0,29.0,82.0,3.4),energy.value,navy,r.sprint==0 ? cyan : 0x508190);
+        c.rounded(c.center-28.0,9.0,56.0,21.0,4.0,dark,211);
+        meter.meter(c,layout.Box(c.center-20.0,26.0,40.0,1.2),g.remaining()/90.0,navy,g.remaining()<15 ? red : gold);
+        c.text(fonts.latin,timer.read(g.remaining()),c.center,24.0,12.0,1,
+               g.remaining()<15 ? red : bright,255);
+        c.rounded(edge-119.0,9.0,110.0,29.0,3.0,dark,218);
+        for (i in 0..6) {
+            const x=edge-104.0+i*16.0;
+            const pulse=i==fresh ? 2.5*(1.0-motion.out((g.ticks-toast)/32.0)) : 0.0;
+            c.diamond(x,18.0,4.0+pulse,g.lit.get(i) ? gold : 0x49626e,255);
+            if (!g.lit.get(i)) c.diamond(x,18.0,2.4,dark,255);
+        }
+        c.text(fonts.latin,score.read(g.points),edge-64.0,33.0,8.0,1,bright,255);
+        this.notification(c,g);
+        if (g.muted) c.text(fonts.latin,"MUTE",23.0,50.0,8.0,0,gold,255);
+        const boss=g.foes.hp.get(5);
+        if (r.x>39.75 && boss>0) {
+            c.rect(c.center-58.0,37.0,116.0,17.0,dark,216);
+            this.caption(c,"GATE GUARDIAN","守门者",c.center,47.0,8.0,1,gold);
+            c.rect(c.center-55.0,50.0,110.0*boss/7.0,2.0,red,255);
+        }
+        if (g.warning>0) {
+            c.rounded(c.center-51.0,c.bottom-54.0,102.0,18.0,3.0,0x81291c,218+num(30.0*math.sin(g.warning*0.35)));
+            meter.meter(c,layout.Box(c.center-47.0,c.bottom-39.0,94.0,1.4),g.warning/66.0,dark,gold);
+            this.caption(c,"ARTILLERY","炮击预警",c.center,c.bottom-41.5,10.0,1,bright);
+        }
+        if (r.x>48.06 && !g.unlocked()) {
+            c.rect(c.center-85.0,67.0,170.0,19.0,dark,224);
+            this.caption(c,"Find the missing beacons","还有信标遗落在桥上",c.center,80.0,9.0,1,gold);
+        }
+    }
+
+    private var guide(c) => {
+        const x=c.center;
+        c.rounded(x-199.0,244.0,398.0,18.0,3.0,dark,212);
+        const keys=["A D","SPACE","J","K","L","P"];
+        const labels=["Move","Jump","Fire","Dash","Block","Pause"];
+        const han=["移动","跳跃","射击","冲刺","格挡","暂停"];
+        for (i in 0..6) {
+            const offset=[-174.0,-101.0,-33.0,26.0,85.0,147.0];
+            const a=x+offset[i];
+            c.text(fonts.latin,keys[i],a,256.0,8.0,2,gold,255);
+            this.caption(c,labels[i],han[i],a+5.0,256.0,8.0,0,bright);
+        }
+    }
+
+    var paint(frame,w,h,g,impact) => {
+        const c=ui.Canvas(frame,w,h);
+        if (impact>0.03) c.rect(0.0,0.0,c.center*2.0,c.bottom,red,num(70.0*impact));
+        if (g.phase!="running") menu.draw(c,fonts,zh,g);
+        else this.status(c,g);
+        if (g.phase=="running" && g.ticks<236) {
+            const alpha=motion.window(double(g.ticks),-10.0,236.0,25.0);
+            this.guide(c.layer(0.0,c.bottom-270.0+6.0*(1.0-alpha),alpha));
+        }
+    }
+}

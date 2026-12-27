@@ -1,0 +1,84 @@
+private var api=import("native.rays");
+private var s=import("engine.render.cpu.sampling");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var light=import("engine.render.cpu.preview_light");
+
+// Opaque surfaces use one primary hit and key shadow. Alpha layers shade in depth order.
+// The first three lights are cached once per frame, materials once per visible run.
+var reference(ctx) => {
+    const lens=ctx.camera;
+    const id=ctx.frame;
+    const sky=ctx.horizon;
+    const p=lens.eye;
+    var key=light.Source(ctx.lights,0);
+    key.blended=ctx.blended;
+    const rim=light.Source(ctx.lights,14);
+    const fill=light.Source(ctx.lights,28);
+    const count=ctx.lights.length();
+    var h=light.Surface();
+    const du=m.mul(lens.right,2.0/ctx.width);
+    for (y in 0..ctx.height) {
+        const dy=m.mul(lens.up,1.0-(2.0*y+1.0)/ctx.height);
+        const row=m.add(lens.forward,m.sub(dy,lens.right));
+        for (x in 0..ctx.width) {
+            const i=y*ctx.width+x;
+            const d=m.unit(m.add(row,m.mul(du,x+0.5)));
+            const t=s.cast(id,p,d,lens.near,lens.far,1);
+            if (t<0.0) {
+                if (api.pixel(id,i,sky[0],sky[1],sky[2],0.0,0.0,0.0,0.0,0.0,
+                    0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)==0) return false;
+                continue;
+            }
+            const object=api.hit(id,7);
+            var point=m.add(p,m.mul(d,t));
+            const n=h.resolve(ctx,p,d,t,point);
+            const z=m.dot(d,lens.forward)*t;
+            const rough=h.rough;
+            const base=h.base;
+            const a=ctx.blended ? api.hit(id,19) : 1.0;
+            var rgb=m.add(h.emit,m.mul(h.base,h.occlusion*(0.092+0.041*n[1])));
+            rgb=m.add(rgb,key.apply(id,point,d,n,h,true));
+            rgb=m.add(rgb,rim.apply(id,point,d,n,h,false));
+            rgb=m.add(rgb,fill.apply(id,point,d,n,h,false));
+            for (var j=42;j<count;j+=14) {
+                const extra=light.Source(ctx.lights,j);
+                rgb=m.add(rgb,extra.apply(id,point,d,n,h,false));
+            }
+            if (a<1.0) {
+                var remain=1.0-a;
+                rgb=m.mul(rgb,a);
+                var previous=t;
+                for (layer in 1..17) {
+                    if (remain<0.0001) break;
+                    const start=previous+math.max(1e-5,previous*1e-6);
+                    previous=s.cast(id,p,d,start,lens.far,1);
+                    if (previous<0.0) { rgb=m.add(rgb,m.mul(sky,remain)); break; }
+                    point=m.add(p,m.mul(d,previous));
+                    const normal=h.resolve(ctx,p,d,previous,point);
+                    const opacity=layer==16 ? 1.0 : api.hit(id,19);
+                    var lit=m.add(h.emit,m.mul(h.base,h.occlusion*(0.092+0.041*normal[1])));
+                    lit=m.add(lit,key.apply(id,point,d,normal,h,true));
+                    lit=m.add(lit,rim.apply(id,point,d,normal,h,false));
+                    lit=m.add(lit,fill.apply(id,point,d,normal,h,false));
+                    for (var j=42;j<count;j+=14) {
+                        const extra=light.Source(ctx.lights,j);
+                        lit=m.add(lit,extra.apply(id,point,d,normal,h,false));
+                    }
+                    rgb=m.add(rgb,m.mul(lit,remain*opacity));
+                    remain*=1.0-opacity;
+                }
+            }
+            if (api.pixel(id,i,rgb[0],rgb[1],rgb[2],z,n[0],n[1],n[2],rough,base[0],
+                base[1],base[2],0.0,0.0,0.0,object,0.0)==0) return false;
+        }
+    }
+    return import("engine.render.cpu.local_volumes").apply(ctx);
+}
+
+// Embree can shade independent scanlines in parallel. Keep the scalar Bid path
+// available to compare the packed film and to service unsupported camera modes.
+var render(ctx) => {
+    if (api.preview(ctx.frame)==1) return import("engine.render.cpu.local_volumes").apply(ctx);
+    return reference(ctx);
+}

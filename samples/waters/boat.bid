@@ -1,0 +1,43 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var rock=import("samples.waters.stone");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+
+private var canvas(s,parent,mat,name,start,width,dy,height) => {
+    const g=s.geometry;
+    const root=g.vertices();
+    for (j in 0..=12) for (i in 0..=8) {
+        const u=double(i)/8;
+        const v=double(j)/12;
+        const x=start+u*width*(1.0-v*0.985);
+        const z=0.29*math.sin(u*math.pi)*(1.0-v);
+        const y=dy+v*height+0.08*u;
+        const dx=0.91*math.cos(u*math.pi)/width;
+        g.vertex([x,y,z],m.unit([-dx,0.12,1.0]));
+        if (i==0 || j==0) continue;
+        const k=root+j*9+i;
+        g.face(k-10,k-9,k);
+        g.face(k,k-1,k-10);
+    }
+    return rock.part(s,name,mat,parent,zero,zero,one);
+}
+
+var build(s) => {
+    const wine=s.material([0.39,0.037,0.012],0.21,0.44);
+    const timber=s.material([0.083,0.038,0.013],0.18,0.52);
+    const ivory=s.surface([0.98,0.81,0.56],0.0,0.71,0.0,1.4,[0.24,0.116,0.035],0,1.0,zero,0.0);
+    const red=s.surface([0.94,0.113,0.026],0.0,0.66,0.0,1.4,[0.16,0.026,0.005],0,1.0,zero,0.0);
+    s.sunlit(ivory);
+    s.sunlit(red);
+    const boat=s.add("Ketch",0,"group",0,zero,zero,one);
+    import("samples.waters.hull").build(s,boat,wine,timber,ivory);
+    s.add("Spar",boat,"box",timber,[0.1,2.05,0.0],zero,[0.051,3.43,0.053]);
+    s.add("Boom",boat,"box",timber,[-0.64,0.85,0.01],zero,[1.68,0.065,0.062]);
+    const thread=s.material([0.51,0.29,0.12],0.03,0.81);
+    const cord=s.material([0.34,0.026,0.012],0.02,0.76);
+    if (!import("samples.waters.canvas").build(s,boat,"MainSail",ivory,thread,cord,0.045,-1.39,0.88,2.62) ||
+        !import("samples.waters.canvas").build(s,boat,"Jib",red,cord,-1,0.2,1.22,0.7,2.52)) return -1;
+    canvas(s,boat,red,"Pennon",0.08,-0.58,3.56,0.19);
+    return boat;
+}

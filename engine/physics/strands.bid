@@ -1,0 +1,68 @@
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+
+// Guide points are authored in bone space and simulated in the parent model.
+// The root and the first tangent follow the attachment exactly.
+var Strands() => {
+    var solver=import("engine.physics.cloth").Cloth();
+    private var starts=c.numbers();
+    private var points=c.doubles();
+    private var widths=c.doubles();
+    var stiffness=72.0;
+    var count() => starts.length();
+    var first(i) => starts.get(i);
+    var end(i) => i+1<this.count() ? starts.get(i+1) : solver.count();
+    var width(i) => widths.get(i);
+    private var local(i) => [points.get(3*i),points.get(3*i+1),points.get(3*i+2)];
+
+    var guide(root,tip,bow,radius,segments) => {
+        const line=m.sub(tip,root);
+        if (!(radius>0.0 && radius<=1.0 && segments>=3 && segments<=64 && m.dot(line,line)>1e-10 &&
+            math.finite(m.dot(root,root)+m.dot(tip,tip)+m.dot(bow,bow)))) return false;
+        // Disallow a folded or zero-length guide before changing solver storage.
+        var prev=root;
+        for (j in 1..=segments) {
+            const u=double(j)/segments;
+            const p=m.add(m.add(root,m.mul(line,u)),m.mul(bow,4.0*u*(1.0-u)));
+            const d=m.sub(p,prev);
+            if (!(m.dot(d,d)>1e-14 && m.dot(d,line)>0.0)) return false;
+            prev=p;
+        }
+        starts.push(solver.count());
+        widths.push(radius);
+        for (j in 0..=segments) {
+            const u=double(j)/segments;
+            const p=m.add(m.add(root,m.mul(line,u)),m.mul(bow,4.0*u*(1.0-u)));
+            for (v in p) points.push(v);
+            const k=solver.vertex(p,j<2 ? 0.0 : 1.0);
+            if (j>0 && !solver.elastic(k-1,k,0.000001)) return false;
+            if (j>1 && !solver.elastic(k-2,k,0.00051)) return false;
+        }
+        return true;
+    }
+
+    var reset(pose) => {
+        solver.reset();
+        for (i in 0..solver.count()) if (!solver.place(i,m.point(pose,this.local(i)))) return false;
+        return true;
+    }
+    var tick(pose,wind,dt,time) => {
+        if (!(dt>=1e-6 && dt<=0.05 && stiffness>=0.0 && math.finite(stiffness+time+m.dot(wind,wind))))
+            return false;
+        for (i in 0..this.count()) {
+            const start=this.first(i);
+            const stop=this.end(i);
+            for (var j=start;j<stop;j++) {
+                const goal=m.point(pose,this.local(j));
+                if (j<start+2) {
+                    if (!solver.pin(j,goal)) return false;
+                } else {
+                    const u=double(j-start)/(stop-start-1);
+                    if (!solver.attract(j,goal,stiffness*(1.2-0.8*u),dt)) return false;
+                }
+            }
+        }
+        return solver.step(dt,wind,time);
+    }
+}

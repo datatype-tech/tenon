@@ -1,0 +1,70 @@
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var links=import("engine.core.hierarchy");
+
+private var read(data,i) => {
+    var value=m.identity();
+    for (k in 0..12) value[k]=data.get(i*12+k);
+    return value;
+}
+private var store(data,i,t) => {
+    for (k in 0..12) data.set(i*12+k,t[k]);
+}
+
+var Transforms() => {
+    private var matrices=c.doubles();
+    private var previous=c.doubles();
+    private var composed=c.doubles();
+    private var recorded=c.bools();
+    private var versions=c.numbers();
+    private var stack=c.numbers();
+
+    var reset(i) => {
+        if (i==recorded.length()) {
+            recorded.push(false);
+            versions.push(-1);
+            for (k in 0..12) {
+                matrices.push(0.0);
+                previous.push(0.0);
+                composed.push(0.0);
+            }
+        }
+        recorded.set(i,false);
+        versions.set(i,-1);
+        store(matrices,i,m.identity());
+    }
+    var set(i,t) => {
+        for (k in 0..12) {
+            if (!math.finite(t[k])) return false;
+        }
+        store(matrices,i,t);
+        return true;
+    }
+    var local(i) => read(matrices,i);
+
+    // Resolve an entire chain iteratively, stopping at the nearest current
+    // ancestor. Reuse the scratch stack even for very deep imported trees.
+    var resolve(id,tree,version) => {
+        stack.clear();
+        var p=id;
+        while (p>=0 && versions.get(links.slot(p))!=version) {
+            stack.push(links.slot(p));
+            p=tree.parent(p);
+        }
+        var result=p<0 ? m.identity() : read(composed,links.slot(p));
+        for (var j=stack.length()-1;j>=0;j--) {
+            const i=stack.get(j);
+            result=m.compose(result,read(matrices,i));
+            store(composed,i,result);
+            versions.set(i,version);
+        }
+        return result;
+    }
+    var remembered(i) => recorded.get(i);
+    var last(i) => read(previous,i);
+    var record(i,t) => {
+        store(previous,i,t);
+        recorded.set(i,true);
+    }
+}

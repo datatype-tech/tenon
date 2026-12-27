@@ -1,0 +1,130 @@
+private var motion=import("engine.ui.animation");
+private var layout=import("engine.ui.layout");
+private var math=import("std.math");
+private const ink=0x04212b;
+private const amber=0xffcf7a;
+private const paper=0xfff2d8;
+private const sea=0x82e3d4;
+
+const open=1;
+const close=2;
+const volume=16;
+const toggle_motion=4;
+const language=5;
+const weather_back=6;
+const weather_next=7;
+const softer=8;
+const louder=9;
+
+private var weather=import("engine.gameplay.preferences").climates;
+private const chinese=["默认","晴朗","黄昏","多云","雨天","雷暴","飞雪","雾天","关闭"];
+private const english=["Default","Clear","Sunset","Cloudy","Rain","Storm","Snow","Fog","Off"];
+
+var Panel() => {
+    private var form=import("engine.ui.form").Form();
+    private var body=layout.Box(0.0,0.0,0.0,0.0);
+    private var entry=motion.Spring();
+    private var level=motion.Spring();
+    private var switch_arc=motion.Spring();
+    private var percent=import("engine.ui.counter").Counter("","%");
+    private var climate=0;
+    private var initial="auto";
+    private var prefs=import("engine.gameplay.preferences").Preferences();
+    private var gain=10;
+    var brand="E M B E R   /   0 1";
+    var active=false;
+    var shake=true;
+    var zh=true;
+    var loudness() => gain*0.1;
+    var style() => climate==0 ? initial : weather[climate];
+
+    var setup(options,viewport) => {
+        initial=options.capture.weather.style;
+        prefs=options.game.preferences;
+        climate=prefs.climate;
+        gain=prefs.level;
+        shake=prefs.shake;
+        zh=options.game.chinese;
+        body=viewport.anchor(0.1,0.5,247.0,229.0);
+        level.reset(this.loudness());
+        switch_arc.reset(shake ? 1.0 : 0.0);
+    }
+    private var row(i) => layout.Box(body.x+12.0,body.y+44.0,body.w-24.0,130.0).cell(i,4,4.0,true);
+    private var button() => layout.Box(body.x+12.0,body.y+187.0,body.w-24.0,28.0);
+    var show(focus) => {
+        active=true;
+        entry.reset(0.0);
+        focus.clear();
+        for (name in ["volume","weather","language","motion"]) focus.add(name,this.row(focus.count()),true);
+        focus.add("back",this.button(),true);
+        const e=focus.events;
+        const track=form.track(this.row(0));
+        e.bind(0,louder,softer,louder);
+        e.slider(0,track.x,track.w,volume,10);
+        e.bind(1,weather_next,weather_back,weather_next);
+        e.bind(2,language,language,language);
+        e.selector(1,track.x,track.w);
+        e.selector(2,track.x,track.w);
+        e.bind(3,toggle_motion,toggle_motion,toggle_motion);
+        e.bind(4,close,0,0);
+        e.back(close);
+    }
+
+    var forecast(style) => {
+        for (i in 0..weather.length()) if (weather[i]==style) { climate=i; return true; }
+        return false;
+    }
+    var cycle() => { climate=(climate+1)%weather.length(); }
+    var command(code) => {
+        if (!active) return;
+        if (code==close) {
+            if (!prefs.commit(gain,shake,zh,climate))
+                import("std.io").write_error("Tenon: could not save settings\n");
+            active=false;
+        }
+        if (code==toggle_motion) shake=!shake;
+        if (code==language) zh=!zh;
+        if (code==weather_back) climate=(climate+weather.length()-1)%weather.length();
+        if (code==weather_next) this.cycle();
+        if (code==softer) gain=math.max(0,gain-1);
+        if (code==louder) gain=math.min(10,gain+1);
+        if (code>=volume && code<=volume+10) gain=code-volume;
+    }
+    var tick() => {
+        if (!active) return;
+        entry.step(1.0,3.7,1.0/60.0);
+        level.step(this.loudness(),6.4,1.0/60.0);
+        switch_arc.step(shake ? 1.0 : 0.0,6.5,1.0/60.0);
+    }
+
+    var draw(canvas,fonts,focus) => {
+        const font=zh ? fonts.han : fonts.latin;
+        const x=body.x; const y=body.y;
+        const k=entry.value;
+        canvas.rect(0.0,0.0,2.0*canvas.center,canvas.bottom,0x00111a,num(87.0*k));
+        const c=canvas.layer(0.0,0.0,0.67+0.33*k);
+        c.rounded(x+1.0,y+3.0,body.w,body.h,8.0,0x010b12,128);
+        c.rounded(x,y,body.w,body.h,8.0,0x508080,231);
+        c.rounded(x+0.7,y+0.7,body.w-1.4,body.h-1.4,7.3,ink,251);
+        c.diamond(x+18.0,y+22.0,5.8,amber,245);
+        c.diamond(x+18.0,y+22.0,3.55,ink,245);
+        c.diamond(x+18.0,y+22.0,1.18,amber,245);
+        c.text(font,zh ? "设置" : "Settings",x+31.0,y+28.0,17.0,0,paper,254);
+        c.text(fonts.latin,brand,x+body.w-15.0,y+24.0,6.7,2,sea,220);
+        c.fade(x+12.0,y+36.0,(body.w-24.0)*k,0.65,sea,187,30);
+        const b=this.row(0);
+        form.label(c,b,focus,"volume",font,zh ? "音量" : "Volume");
+        form.slider(c,b,level.value,focus.selected()=="volume");
+        c.text(fonts.latin,percent.read(gain*10),form.track(b).x-10.0,b.y+b.h*0.5+2.9,8.0,2,sea,250);
+        const a=this.row(1);
+        form.label(c,a,focus,"weather",font,zh ? "天气" : "Weather");
+        form.selector(c,a,font,fonts.latin,zh ? chinese[climate] : english[climate],focus.selected()=="weather");
+        const lang=this.row(2);
+        form.label(c,lang,focus,"language",font,zh ? "语言" : "Language");
+        form.selector(c,lang,font,fonts.latin,zh ? "简体中文" : "English",focus.selected()=="language");
+        const move=this.row(3);
+        form.label(c,move,focus,"motion",font,zh ? "镜头震动" : "Camera shake");
+        form.toggle(c,move,switch_arc.value,shake);
+        form.theme.button(c,this.button(),focus,"back",fonts.latin,font,zh ? "返回" : "Back","ESC",k);
+    }
+}

@@ -31,12 +31,12 @@ body:
     attributes:
       label: Area
       options:
-        - Rendering / Mortis
+        - Rendering / CPU / Vulkan / GL
         - Scene, assets, world model
         - Runtime ABI
         - Input
         - TML
-        - TenonScript (separate repository)
+        - Bid games / cross-platform exports
         - Tooling, CLI, editor
         - Performance
         - Documentation

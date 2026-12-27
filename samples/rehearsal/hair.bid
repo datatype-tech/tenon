@@ -1,0 +1,76 @@
+private var motion=import("engine.animation.motion");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+
+var Hair() => {
+    private var group=import("engine.render.groom").Groom();
+    private var head= -1;
+    private var time=0.0;
+    private var last_speed=0.0;
+    var wind_load=1.0;
+
+    var begin(scene,owner,lod) => {
+        head=scene.rig.skeleton.bone("Head");
+        if (head<0 || owner<=0) return false;
+        const dark=scene.material([0.038,0.013,0.022],0.1,0.42);
+        const umber=scene.material([0.093,0.026,0.013],0.08,0.39);
+        const rim=scene.material([0.148,0.054,0.027],0.12,0.46);
+        const n=lod==0 ? 7 : (lod==1 ? 5 : 3);
+        const segments=lod==0 ? 8 : 5;
+        // The side locks part around the eyes. The tips move independently
+        // against a head collider even when the braid roots rotate together.
+        for (sign in [-1.0,1.0]) {
+            for (i in 0..n) {
+                const u=double(i)/n;
+                const x=0.238+0.057*math.sin(u*math.pi);
+                const root=[sign*x,0.404-0.034*u,0.135-0.298*u];
+                const drop=0.369+0.139*u+0.032*math.sin(4.5*i+sign);
+                const tip=[sign*(x+0.049-0.041*u),root[1]-drop,root[2]+0.083-0.226*u];
+                const bow=[sign*(0.024+0.017*u),0.0,0.036];
+                const color=i%3==0 ? dark : (i%3==1 ? umber : rim);
+                if (!group.guide(root,tip,bow,0.026-0.007*u,segments,color)) return false;
+            }
+        }
+        const guides=group.hair;
+        group.hair.solver.iterations=3;
+        group.hair.solver.damping=0.913;
+        group.hair.solver.turbulence=0.17;
+        group.hair.stiffness=102.0;
+        if (!guides.reset(motion.joint(scene.rig,head))) return false;
+        return group.build(scene,owner,"Locks",lod==0 ? 5 : 3);
+    }
+    private var colliders(pose) => {
+        const shapes=group.hair.solver.bodies;
+        shapes.clear();
+        return shapes.capsule(m.point(pose,[0.0,0.145,0.0]),m.point(pose,[0.0,0.30,0.0]),0.282);
+    }
+
+    var tick(rig,dt,speed,reset) => {
+        const pose=motion.joint(rig,head);
+        if (reset) {
+            time=0.0;
+            last_speed=speed;
+            if (!group.hair.reset(pose)) return false;
+        }
+        time+=dt;
+        const inertia=math.min(9.0,math.max(-9.0,(last_speed-speed)*3.0));
+        const wind=[0.84*math.sin(time*3.4)*wind_load,0.41*math.sin(time*6.1)*wind_load,inertia-0.77*speed];
+        group.hair.solver.turbulence=0.17*wind_load;
+        last_speed=speed;
+        return this.colliders(pose) && group.hair.tick(pose,wind,dt,time);
+    }
+
+    // Seekable takes use a short fixed warm-up window at the sampled pose.
+    // The result is independent of previous captures and --from-frame.
+    var sample(scene,t) => {
+        const pose=motion.joint(scene.rig,head);
+        if (!group.hair.reset(pose) || !this.colliders(pose)) return false;
+        for (i in 0..12) {
+            const phase=t-(11-i)/60.0;
+            const breeze=[1.48*math.sin(phase*3.7),0.0,-1.93+0.8*math.cos(phase*2.3)];
+            if (!group.hair.tick(pose,breeze,1.0/60.0,phase)) return false;
+        }
+        return this.draw(scene);
+    }
+    var draw(scene) => group.update(scene.geometry);
+}

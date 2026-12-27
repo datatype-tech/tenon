@@ -1,0 +1,113 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private const g=9.81;
+
+// Linearized shallow water on a staggered grid. Each face transports one
+// signed volume between two cells. Dry cells and domain walls are impermeable.
+var Basin() => {
+    private var bed=c.doubles();
+    private var h=c.doubles();
+    private var flux_x=c.doubles();
+    private var flux_z=c.doubles();
+    private var bubbles=c.doubles();
+    private var width=0;
+    private var height=0;
+    private var dx=1.0;
+    private var deepest=0.0;
+    var friction=0.98;
+
+    var build(nx,nz,spacing,depth) => {
+        if (nx<3 || nz<3 || nx>1024 || nz>1024 || nx*nz>262144 ||
+            !(spacing>=0.005 && spacing<=100.0 && depth>=0.0 && depth<=100.0)) return false;
+        width=nx; height=nz; dx=spacing; deepest=depth;
+        bed.clear(); h.clear(); flux_x.clear(); flux_z.clear(); bubbles.clear();
+        for (i in 0..nx*nz) {
+            bed.push(depth);
+            h.push(0.0); flux_x.push(0.0); flux_z.push(0.0); bubbles.push(0.0);
+        }
+        return true;
+    }
+    private var valid(x,z) => x>=0 && z>=0 && x<width && z<height;
+    var reset() => {
+        for (i in 0..h.length()) {
+            h.set(i,0.0); flux_x.set(i,0.0); flux_z.set(i,0.0); bubbles.set(i,0.0);
+        }
+    }
+    var depth(x,z,value) => {
+        if (!this.valid(x,z) || !(value>=0.0 && value<=100.0)) return false;
+        const i=z*width+x;
+        bed.set(i,value);
+        deepest=math.max(deepest,value);
+        if (value==0.0) {
+            h.set(i,0.0);
+            flux_x.set(i,0.0); flux_z.set(i,0.0);
+            if (x>0) flux_x.set(i-1,0.0);
+            if (z>0) flux_z.set(i-width,0.0);
+            bubbles.set(i,0.0);
+        }
+        return true;
+    }
+    var level(x,z) => this.valid(x,z) ? h.get(z*width+x) : 0.0;
+    var foam(x,z) => this.valid(x,z) ? bubbles.get(z*width+x) : 0.0;
+    var volume() => {
+        var sum=0.0;
+        for (value in h) sum+=value;
+        return sum*dx*dx;
+    }
+
+    // Inject momentum instead of adding height. A splash must not add water.
+    var splash(x,z,radius,strength) => {
+        if (!(radius>=0.5 && radius<=1024.0 && math.abs(strength)<=100.0 &&
+              x>=0.0 && x<width && z>=0.0 && z<height)) return false;
+        const lx=math.max(0,num(math.floor(x-radius)));
+        const lz=math.max(0,num(math.floor(z-radius)));
+        const hx=math.min(width-1,num(math.ceil(x+radius)));
+        const hz=math.min(height-1,num(math.ceil(z+radius)));
+        for (var j=lz;j<=hz;j++) for (var i=lx;i<=hx;i++) {
+            const k=j*width+i;
+            if (bed.get(k)<=0.0) continue;
+            const u=(i-x)/radius; const v=(j-z)/radius;
+            const w=math.max(0.0,1.0-u*u-v*v);
+            const f=strength*w*w;
+            if (i+1<width && bed.get(k+1)>0.0) flux_x.set(k,flux_x.get(k)+f*(u+0.5/radius));
+            if (j+1<height && bed.get(k+width)>0.0) flux_z.set(k,flux_z.get(k)+f*(v+0.5/radius));
+            bubbles.set(k,math.min(1.0,bubbles.get(k)+math.abs(f)));
+        }
+        return true;
+    }
+
+    private var step(dt) => {
+        const loss=math.exp(-friction*dt);
+        const drag=math.exp(-1.58*dt);
+        const stride=dt/dx;
+        for (i in 0..h.length()) {
+            const d=bed.get(i);
+            if (d<=0.0) continue;
+            if (i%width<width-1) {
+                const q=g*stride*math.min(d,bed.get(i+1))*(h.get(i)-h.get(i+1));
+                flux_x.set(i,(flux_x.get(i)+q)*loss);
+            }
+            if (i+width<h.length()) {
+                const q=g*stride*math.min(d,bed.get(i+width))*(h.get(i)-h.get(i+width));
+                flux_z.set(i,(flux_z.get(i)+q)*loss);
+            }
+        }
+        for (i in 0..h.length()) {
+            if (bed.get(i)<=0.0) continue;
+            const left=i%width>0 ? flux_x.get(i-1) : 0.0;
+            const above=i>=width ? flux_z.get(i-width) : 0.0;
+            const dh=stride*(left+above-flux_x.get(i)-flux_z.get(i));
+            h.set(i,h.get(i)+dh);
+            const crest=math.max(0.0,math.abs(dh)-dt*0.16);
+            bubbles.set(i,math.min(1.0,bubbles.get(i)*drag+crest*2.0));
+        }
+    }
+    var tick(seconds) => {
+        if (width==0 || !(seconds>=0.0 && seconds<=5.0 && friction>=0.0 && friction<=100.0)) return false;
+        if (seconds==0.0 || deepest==0.0) return true;
+        const count=math.max(1,num(math.ceil(math.sqrt(g*deepest)*seconds/(0.59*dx))));
+        if (count>4096) return false;
+        for (i in 0..count) this.step(seconds/count);
+        return true;
+    }
+}

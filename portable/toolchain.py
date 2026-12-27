@@ -1,0 +1,148 @@
+"""Link Bid object files with the matching host, runtime and built-in decoders."""
+import concurrent.futures
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+from cache import bid_key, cached, checked_directory, content, signature
+
+
+def tool(name, default):
+    exe = shutil.which(os.environ.get(name, default))
+    if not exe:
+        raise ValueError(f"{default} is required (or set {name})")
+    return Path(exe).absolute()
+
+
+def check(args, work):
+    subprocess.run(args, cwd=work, check=True)
+
+
+def output(args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def locate(sdk, bid, build):
+    portable = sdk / "portable"
+    paths = build / "tenon.portable"
+    configured = paths.read_text().splitlines() if paths.exists() else []
+    def find(key, file, candidates):
+        if os.environ.get(key):
+            candidates = [Path(os.environ[key]).resolve()]
+        for base in candidates:
+            if (base / file).is_file():
+                return base
+        raise ValueError(f"Cannot find {file}. Set {key} to its directory")
+    installed = portable / "include"
+    fallback = sdk / "build/_deps"
+    includes = []
+    for i, (name, header) in enumerate([("stb", "stb_image.h"), ("cgltf", "cgltf.h")]):
+        roots = [installed] + [Path(p) for p in configured[i:i+1]] + [fallback / (name + "-src")]
+        includes.append(find("TENON_" + name.upper() + "_DIR", header, roots))
+    runtime = find("TENON_BID_RUNTIME", "runtime.h",
+                   [portable / "bidrt", bid.resolve().parent.parent / "runtime"] +
+                   [Path(p) for p in configured[2:3]])
+    return runtime, includes, [Path(p) for p in configured[3:4]]
+
+
+class Compiler:
+    def __init__(self, sdk, project, build, target, bid):
+        self.bid = tool("BID", bid)
+        self.sdk, self.target = sdk, target
+        self.cache = project / "build" / ".tenon-objects" / target
+        self.runtime, self.includes, self.sdl = locate(sdk, self.bid, build)
+        self.lib = sdk / "portable/lib"
+        if not self.lib.is_dir():
+            self.lib = build / "lib"
+        self.src = sdk / "portable/src"
+        self.common = ["-O3", "-std=gnu17", "-DTENON_PORTABLE=1", "-ffunction-sections",
+                       "-fdata-sections", "-fno-math-errno", "-fno-trapping-math"]
+        self.common += ["-I" + str(p) for p in (self.src, sdk / "native", self.runtime)]
+        for inc in self.includes:
+            self.common.extend(["-isystem", str(inc)])
+        self.abis = {"web": "wasm32-wasi", "windows": "windows-x64", "linux": "linux-x64"}
+        self.nm = tool("TENON_NM", "llvm-nm-18")
+        if target == "web":
+            self.common.append("-Dbid_alloc=port_arena_alloc")
+            self.sysroot = Path(os.getenv("TENON_WASI_SYSROOT", "/usr")).resolve()
+            self.cc = [tool("TENON_WASM_CC", "clang-18"), "--target=wasm32-wasi",
+                       "--sysroot=" + str(self.sysroot)]
+            self.ld = tool("TENON_WASM_LD", "wasm-ld-18")
+            self.opt = tool("TENON_WASM_OPT", "wasm-opt")
+        elif target == "windows":
+            self.cc = [tool("TENON_WIN_CC", "x86_64-w64-mingw32-gcc")]
+        else:
+            self.cc = [tool("CC", "cc")]
+
+    def game(self, work, project, release):
+        checked_directory(self.cache.parent.parent, self.target)
+        flags = ["--target", self.abis[self.target], "--num64", "-O2" if release else "-O1"]
+        cached(self.cache, "bid-release" if release else "bid-dev", work, work / "game.o",
+               lambda: bid_key(self.bid, flags, project),
+               lambda: check([self.bid, "obj", project, *flags, "-o", "game.o"], work))
+        symbols = output([self.nm, "-u", work / "game.o"])
+        return {line.split()[-1] for line in symbols.splitlines() if line.strip()}
+
+    def host(self, work):
+        # All resources are repacked on every build.
+        sources = sorted(self.src.glob("*.c"))
+        platform = {"web.c": "web", "windows.c": "windows",
+                    "disk.c": "linux windows", "options.c": "linux windows", "desktop.c": "linux windows"}
+        sources = [s for s in sources if self.target in platform.get(s.name, "windows" if s.name.endswith("_win.c") else self.target).split()]
+        sources += sorted((self.sdk / "portable/audio").glob("*.c"))
+        if self.target != "web":
+            sources.append(self.sdk / "native/audio/wave.c")
+        if self.target == "windows":
+            sources += sorted((self.sdk / "portable/gl").glob("*.c"))
+        sources += sorted((self.sdk / "native/assets").glob("*.c"))
+        sources += [self.runtime / (name + ".c") for name in ("collections", "math", "text")]
+        headers = [self.runtime / "runtime.h", self.runtime / "core.c", self.includes[1] / "cgltf.h"]
+        headers += [self.includes[0] / name for name in ("stb_image.h", "stb_truetype.h", "stb_image_write.h", "stb_vorbis.c")]
+        headers += sorted(self.src.glob("*.h")) + sorted((self.sdk / "native").rglob("*.h"))
+        signature = hashlib.sha256(repr((self.cc, self.common, output([self.cc[0], "--version"]))).encode())
+        for header in headers:
+            signature.update(header.read_bytes())
+        checked_directory(self.cache.parent.parent, self.target)
+
+        def compile_one(source):
+            key = signature.copy()
+            key.update(source.read_bytes())
+            obj = self.cache / (source.stem + "-" + key.hexdigest()[:24] + ".o")
+            if obj.is_file() and not obj.is_symlink() and os.environ.get("TENON_NO_CACHE") != "1":
+                return obj
+            temp = work / obj.name
+            check(self.cc + self.common + ["-c", source, "-o", temp], work)
+            if os.environ.get("TENON_NO_CACHE") == "1":
+                return temp
+            temp.replace(obj)
+            return obj
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+            return list(pool.map(compile_one, sources))
+
+    def link(self, work, out, objects):
+        check(self.cc + self.common + ["-c", "index.c", "-o", "index.o"], work)
+        check(self.cc + ["-c", "assets.s", "-o", "assets.o"], work)
+        inputs = ["game.o", "index.o", "assets.o", *objects]
+        if self.target == "web":
+            wasm = self.sysroot / "lib/wasm32-wasi"
+            rt = Path(output([self.cc[0], "--print-resource-dir"])) / "lib/wasi/libclang_rt.builtins-wasm32.a"
+            check([self.ld, "--fatal-warnings", "--no-entry", "--export=__main_void", "-z", "stack-size=4194304",
+                   "--gc-sections", *inputs, wasm / "libm.a", wasm / "libc.a", rt, "-o", "sync.wasm"], work)
+            flags = ["--enable-bulk-memory", "--enable-sign-ext", "--enable-mutable-globals",
+                     "--asyncify", "--pass-arg=asyncify-imports@tenon.next", "-O2"]
+            def wasm_key():
+                key = signature(self.opt, flags)
+                key.update(content(work / "sync.wasm"))
+                return key.digest()
+            cached(self.cache, "asyncify", work, out / "game.wasm", wasm_key,
+                   lambda: check([self.opt, "sync.wasm", *flags, "-o", out / "game.wasm"], work))
+        elif self.target == "windows":
+            check(self.cc + ["-static", "-s", "-Wl,--gc-sections", "-Wl,--stack,16777216", "-Wl,--no-insert-timestamp",
+                             *inputs, "-lopengl32", "-lgdi32", "-luser32", "-lwinmm", "-lxinput9_1_0", "-limm32",
+                             "-o", out / "game.exe"], work)
+        else:
+            check(self.cc + ["-s", "-Wl,--gc-sections", *inputs,
+                             self.lib / "libtenon_sdl_player.a", self.lib / "libSDL3.a",
+                             "-l:libGL.so.1", "-lm", "-ldl", "-pthread", "-o", out / "game"], work)

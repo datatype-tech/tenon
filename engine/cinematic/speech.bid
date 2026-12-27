@@ -1,0 +1,120 @@
+private var c=import("std.collections");
+private var f=import("engine.cinematic.format");
+private var audio=import("engine.audio.mixer");
+private var path=import("std.path");
+private var math=import("std.math");
+
+private var allowed(name) => {
+    const low=name.lower();
+    if ((!low.ends_with(".wav") && !low.ends_with(".ogg")) || name.bytes()>1024 ||
+        name.contains("\\") || name.contains(":") || name.starts_with("/") ||
+        name.contains("//") || name.contains("/./") || name.starts_with("./") ||
+        ("/"+name).contains("/../")) return false;
+    for (i in 0..name.bytes()) if (name.byte_at(i)<32) return false;
+    return true;
+}
+
+// Single-speaker dialogue or off-screen narration. No mixer and no file
+// handle is kept by load(). At runtime only the current sound is resident.
+var Speech() => {
+    private var files=c.strings();
+    private var times=c.doubles();
+    private var stops=c.doubles();
+    private var levels=c.doubles();
+    private var amounts=c.doubles();
+    private var baked=c.numbers();
+    private var lips=import("engine.animation.lips").Lips();
+    private var device= -1;
+    private var active= -1;
+    private var clip= -1;
+    private var voice= -1;
+    private var last= -1.0;
+    private var rate=1.0;
+    private var total=0.0;
+    var count() => files.length();
+    var animated() => lips.count()>0;
+    private var add(mixer,row,folder,duration,skeleton) => {
+        if (!f.array(row,4) || !f.scalar(row.at(0)) || !f.text(row.at(1)) ||
+            !f.scalar(row.at(2)) || !f.scalar(row.at(3))) return false;
+        const start=row.at(0).number();
+        const name=row.at(1).string();
+        const power=row.at(2).number();
+        const gain=row.at(3).number();
+        if (start<0.0 || start>=duration || !allowed(name) ||
+            (this.count()>0 && stops.get(this.count()-1)>start+1e-9) ||
+            power<0.0 || power>1.0 || gain<0.0 || gain>4.0 ||
+            (power>0.0 && !lips.supports(skeleton))) return false;
+        const file=path.join(folder,name);
+        const handle=mixer.load(file);
+        if (handle<=0) return false;
+        const length=mixer.duration(handle);
+        if (!(length>0.0 && total+length<=300.0 && start+length<=duration+1e-9)) return false;
+        const key=power==0.0 ? -1 : lips.bake(mixer,handle);
+        if ((key<0 && power>0.0) || !mixer.unload(handle)) return false;
+        total+=length;
+        times.push(start); stops.push(start+length);
+        amounts.push(power); baked.push(key);
+        files.push(file); levels.push(gain);
+        return true;
+    }
+    var load(rows,folder,duration,skeleton) => {
+        if (rows.length()==0) return "";
+        if (rows.length()>256 || folder=="" || this.count()>0) return "speech track or base directory";
+        var mixer=audio.Mixer();
+        if (!mixer.open(audio.stereo,false)) return "speech decoder";
+        var error="";
+        for (i in 0..rows.length()) {
+            if (!this.add(mixer,rows.at(i),folder,duration,skeleton)) {
+                error="speech["+import("std.json").from_integer(i).encode()+"]";
+                break;
+            }
+        }
+        mixer.close();
+        return error;
+    }
+    var index(t) => {
+        var a=0;
+        var b=this.count();
+        while (a<b) {
+            const mid=(a+b)/2;
+            if (times.get(mid)<=t) a=mid+1;
+            else b=mid;
+        }
+        return a>0 && t<stops.get(a-1) ? a-1 : -1;
+    }
+    var apply(rig,t) => {
+        const i=this.index(t);
+        return i<0 || baked.get(i)<0 || lips.apply(rig,baked.get(i),t-times.get(i),amounts.get(i));
+    }
+    var stop(mixer) => {
+        if (voice>0 && device==mixer.id) mixer.stop(voice,0.0);
+        if (clip>0 && device==mixer.id) mixer.unload(clip);
+        active= -1; clip= -1; voice= -1; device= -1;
+    }
+    var sync(mixer,t,paused) => this.sync_rate(mixer,t,paused,1.0);
+    var sync_rate(mixer,t,paused,speed) => {
+        if (!(speed>=0.125 && speed<=4.0)) return false;
+        if (this.count()==0) return true;
+        if (!math.finite(t) || t<0.0 || mixer.id<=0) return false;
+        const i=paused ? -1 : this.index(t);
+        const jump=speed!=rate || t<last || t-last>0.08;
+        rate=speed;
+        last=t;
+        if (i!=active || device!=mixer.id) this.stop(mixer);
+        if (i<0 || levels.get(i)==0.0) return true;
+        if (active==i && !jump) return true;
+        if (clip<=0) {
+            clip=mixer.load(files.get(i));
+            if (clip<=0) return false;
+            device=mixer.id;
+        }
+        if (!mixer.playing(voice)) voice=mixer.play(clip,audio.dialogue,false,levels.get(i),speed);
+        else if (!mixer.pitch(voice,speed)) return false;
+        if (voice<=0 || !mixer.seek(voice,t-times.get(i))) {
+            this.stop(mixer);
+            return false;
+        }
+        active=i;
+        return true;
+    }
+}

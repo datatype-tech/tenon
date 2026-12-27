@@ -1,0 +1,89 @@
+private var m=import("engine.core.math3");
+private var c=import("std.collections");
+private var json=import("std.json");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+
+// Tapered elliptical strips around each guide. Parallel transport along a
+// strand prevents adjacent rings from flipping when a guide curls.
+var Groom() => {
+    var hair=import("engine.physics.strands").Strands();
+    private var base=c.numbers();
+    private var colors=c.numbers();
+    private var sides=4;
+    private var sealed=false;
+    var guide(root,tip,bow,radius,segments,material) => {
+        if (sealed || material<0 || !hair.guide(root,tip,bow,radius,segments)) return false;
+        colors.push(material);
+        return true;
+    }
+
+    var build(scene,parent,label,detail) => {
+        if (sealed || hair.count()==0 || detail<3 || detail>10 || !scene.world.valid(parent)) return false;
+        const geo=scene.geometry;
+        sides=detail;
+        for (i in 0..hair.count()) {
+            if (colors.get(i)>=scene.material_count()) return false;
+            base.push(geo.vertices());
+            const n=hair.end(i)-hair.first(i);
+            for (j in 0..n) {
+                for (v in 0..sides) geo.vertex_uv(zero,zero,double(v)/sides,double(j)/(n-1));
+            }
+        }
+        for (mat in 0..scene.material_count()) {
+            const before=geo.triangles();
+            for (i in 0..hair.count()) {
+                if (colors.get(i)!=mat) continue;
+                const n=hair.end(i)-hair.first(i);
+                for (j in 0..(n-1)) {
+                    const begin=base.get(i)+j*sides;
+                    for (v in 0..sides) {
+                        const a=begin+v;
+                        const b=begin+(v+1)%sides;
+                        if (!geo.face(a,b,a+sides) || !geo.face(a+sides,b,b+sides)) return false;
+                    }
+                }
+            }
+            if (geo.triangles()==before) continue;
+            const id=scene.world.spawn(label+json.from_integer(mat).encode(),parent);
+            const part=geo.finish_part();
+            if (part<0 || id<0 || !scene.world.set_geometry(id,"model",mat) ||
+                !scene.world.set_property(id,"part",json.from_integer(part))) return false;
+        }
+        sealed=true;
+        return this.update(geo);
+    }
+
+    var update(geo) => {
+        if (!sealed || base.length()!=hair.count()) return false;
+        const data=hair.solver;
+        for (i in 0..hair.count()) {
+            const start=hair.first(i);
+            const stop=hair.end(i);
+            const n=stop-start;
+            var across=[1.0,0.0,0.0];
+            for (j in 0..n) {
+                const p=data.at(start+j);
+                const prev=data.at(start+math.max(0,j-1));
+                const next=data.at(start+math.min(n-1,j+1));
+                const tangent=m.unit(m.sub(next,prev));
+                if (m.dot(tangent,tangent)<0.5) return false;
+                if (math.abs(m.dot(across,tangent))>0.999)
+                    across=math.abs(tangent[2])<0.9 ? [0.0,0.0,1.0] : [0.0,1.0,0.0];
+                const side=m.unit(m.cross(tangent,across));
+                across=m.cross(side,tangent);
+                const u=double(j)/(n-1);
+                const r=hair.width(i)*(1.0-0.975*u*u);
+                for (k in 0..sides) {
+                    const angle=2.0*math.pi*k/sides;
+                    const a=m.mul(across,math.cos(angle));
+                    const b=m.mul(side,math.sin(angle));
+                    const normal=m.unit(m.add(m.mul(a,0.54),b));
+                    const pos=m.add(p,m.mul(m.add(a,m.mul(b,0.54)),r));
+                    geo.deform(base.get(i)+j*sides+k,pos,normal);
+                }
+            }
+        }
+        return true;
+    }
+}

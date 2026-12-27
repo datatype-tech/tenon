@@ -1,0 +1,69 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var smooth(x) => { const t=math.max(0.0,math.min(1.0,x)); return t*t*(3.0-2.0*t); }
+private const vowels=["A","E","I","O","U"];
+
+// Timed blend shapes with independent anticipation and release. Evaluate
+// after the body pose. Overlapping vowels share one mouth opening budget.
+var FaceTrack() => {
+    private var names=c.strings();
+    private var keys=c.doubles();
+    private var speech=c.numbers();
+    var count() => names.length();
+    var cue(name,start,peak,stop,power) => {
+        if (name=="" || !(start>=0.0 && start<peak && peak<stop && stop<=86400.0 &&
+                         power>=0.0 && power<=1.0)) return false;
+        var index= -1;
+        for (i in 0..5) if (name==vowels[i]) index=i;
+        names.push(name);
+        speech.push(index);
+        for (v in [start,peak,stop,power]) keys.push(v);
+        return true;
+    }
+    var syllable(vowel,center,length,power) => {
+        for (v in vowels) {
+            if (v==vowel) return this.cue(v,math.max(0.0,center-length*0.46),center,center+length*0.54,power);
+        }
+        return false;
+    }
+    private var weight(i,t) => {
+        const k=i*4;
+        const a=keys.get(k);
+        const b=keys.get(k+1);
+        const d=keys.get(k+2);
+        if (t<=a || t>=d) return 0.0;
+        return keys.get(k+3)*smooth(t<b ? (t-a)/(b-a) : (d-t)/(d-b));
+    }
+    var apply(rig,time,amount) => {
+        if (!math.finite(time) || !(amount>=0.0 && amount<=1.0)) return false;
+        if (amount==0.0) return true;
+        var mouth=[0.0,0.0,0.0,0.0,0.0];
+        var sum=0.0;
+        var speaking=false;
+        for (i in 0..this.count()) {
+            const v=speech.get(i);
+            if (v<0) continue;
+            const w=this.weight(i,time);
+            mouth[v]+=w;
+            sum+=w;
+            speaking=true;
+        }
+        const s=rig.skeleton;
+        for (i in 0..s.targets.length()) {
+            const name=s.targets.get(i);
+            var target= -1.0;
+            if (speaking) {
+                for (k in 0..5) if (name==vowels[k]) target=mouth[k]/math.max(1.0,sum);
+            }
+            for (k in 0..this.count()) {
+                if (speech.get(k)<0 && name==names.get(k))
+                    target=math.max(target,this.weight(k,time));
+            }
+            if (target<0.0 || (target==0.0 && sum==0.0)) continue;
+            const key=s.count()*10+i;
+            const base=rig.pose.get(key);
+            rig.pose.set(key,base+amount*(target-base));
+        }
+        return true;
+    }
+}

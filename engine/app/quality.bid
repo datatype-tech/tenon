@@ -1,0 +1,20 @@
+// Resolve presets after parsing so a manual sample count, filter or path
+// depth has the same effect on either side of --quality.
+var Overrides() => {
+    var samples=false;
+    var filter=false;
+    var depth=false;
+    var resolve(o) => {
+        var c=o.capture;
+        const preview=o.game.quality=="live";
+        if (!o.play && preview) {
+            if (!samples) c.spp=1;
+            if (!filter) c.denoise=false;
+            if (!depth) c.bounces=0;
+        }
+        if (c.probes) c.bounces=0;
+        const automatic=o.play && o.game.quality=="auto" && o.window && !o.bounded;
+        c.live=(preview || automatic) && o.aov_dir=="" && o.upscaler!="dlss" && o.upscaler!="temporal";
+        return c;
+    }
+}

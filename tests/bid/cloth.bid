@@ -1,0 +1,46 @@
+private var test=import("std.test");
+private var cloth=import("engine.physics.cloth");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+
+var Script() => {
+    var log=import("std.collections").strings();
+    var begin(owner,scene) => { log.push("begin"); return true; }
+    var tick(owner,scene,events,dt) => { log.push("tick"); return true; }
+    var draw(owner,scene) => { log.push("draw"); return true; }
+    var end(owner,scene) => { log.push("end"); }
+}
+
+var main() => {
+    var patch=cloth.Cloth();
+    const anchor=patch.vertex(zero,0.0);
+    const free=patch.vertex([1.0,0.0,0.0],1.0);
+    test.assert(!patch.connect(free,2,1.0) && patch.connect(anchor,free,1.0),"constraint");
+    test.assert(patch.impulse([0.6,0.0,0.0],1.4,[0.0,0.12,0.13]),"impulse");
+    var ok=true;
+    for (k in 0..180) ok=ok && patch.step(1.0/60.0,zero,k/60.0);
+    const p=patch.at(free);
+    test.assert(ok && math.abs(m.dot(p,p)-1.0)<1e-5,"length");
+    test.assert(m.dot(patch.at(anchor),patch.at(anchor))==0.0,"pinned");
+    test.assert(!patch.step(0.11,zero,0.0),"invalid step");
+    patch.reset();
+    test.assert(patch.at(free)[0]==1.0 && patch.at(free)[1]==0.0,"reset");
+
+    var scene=import("engine.render.scene").Scene();
+    const id=scene.world.spawn("Actor",0);
+    var script=Script();
+    var actor=import("engine.gameplay.actor").Actor();
+    const events=import("engine.gameplay.events").Queue();
+    test.assert(actor.begin(scene,id,script) && !actor.begin(scene,id,script),"single begin");
+    test.assert(actor.tick(scene,events,1.0/60.0) && actor.draw(scene),"callbacks");
+    scene.world.show(id,false);
+    test.assert(actor.draw(scene) && script.log.length()==3,"hidden");
+    scene.world.destroy(id);
+    const other=scene.world.spawn("New",0);
+    test.assert(scene.world.visible(other) && !actor.tick(scene,events,0.01),"generation");
+    actor.end(scene);
+    test.assert(script.log.length()==4 && script.log.get(3)=="end","one teardown");
+    scene.release();
+    return test.report();
+}

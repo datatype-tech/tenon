@@ -1,0 +1,59 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var mix(a,b,t) => m.add(m.mul(a,1.0-t),m.mul(b,t));
+private var luma(q) => m.dot(q,[0.2126,0.7152,0.0722]);
+
+// A non-temporal, vendor-independent spatial provider. Bilinear weights on flat
+// patches, with gradients steering the reconstruction along diagonal edges.
+var Spatial() => {
+    var supported() => true;
+    var release() => {}
+    var evaluate(frame) => {
+        const w=frame.source_width;
+        const h=frame.source_height;
+        if (w==frame.output_width && h==frame.output_height) return true;
+        const sx=double(w)/frame.output_width;
+        const sy=double(h)/frame.output_height;
+        for (y in 0..frame.output_height) {
+            const v=math.max(0.0,(y+0.5)*sy-0.5);
+            const top=num(v);
+            const bottom=math.min(top+1,h-1);
+            const fy=v-top;
+            for (x in 0..frame.output_width) {
+                const u=math.max(0.0,(x+0.5)*sx-0.5);
+                const left=num(u);
+                const right=math.min(left+1,w-1);
+                const fx=u-left;
+                const a=frame.color(left,top);
+                const b=frame.color(right,top);
+                const c=frame.color(left,bottom);
+                const d=frame.color(right,bottom);
+                const normal=mix(mix(a,b,fx),mix(c,d,fx),fy);
+                const ad=math.abs(luma(a)-luma(d));
+                const bc=math.abs(luma(b)-luma(c));
+                const edge=math.abs(ad-bc)/(ad+bc+0.08);
+                const weight=edge*math.min(fx,1.0-fx)*math.min(fy,1.0-fy)*2.0;
+                const guide=ad<bc ? mix(a,d,(fx+fy)*0.5) : mix(b,c,(fy-fx+1.0)*0.5);
+                if (!frame.put(x,y,mix(normal,guide,weight))) return false;
+            }
+        }
+        return true;
+    }
+}
+
+// Integrate the entire internal HDR image, including water, sky, shafts,
+// lens effects and the look. The HUD is then drawn at its final size.
+var reduce(frame) => {
+    if (frame.output_width<1 || frame.output_height<1) return false;
+    const n=frame.source_width/frame.output_width;
+    if (n<2 || n>4 || n*frame.output_width!=frame.source_width ||
+        n*frame.output_height!=frame.source_height) return false;
+    const mode=import("native.rays").reduce(frame.handle,n);
+    if (mode!=2) return mode==1;
+    for (y in 0..frame.output_height) for (x in 0..frame.output_width) {
+        var sum=[0.0,0.0,0.0];
+        for (dy in 0..n) for (dx in 0..n) sum=m.add(sum,frame.color(x*n+dx,y*n+dy));
+        if (!frame.put(x,y,m.mul(sum,1.0/(n*n)))) return false;
+    }
+    return true;
+}

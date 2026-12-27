@@ -1,0 +1,134 @@
+private var cost=import("engine.render.clusters.cost");
+private var c=import("std.collections");
+private var indexed=import("native.mesh");
+
+// A scene owns the decoded geometry. Uploading a new transform does not
+// require the original asset file or a live native decoder.
+var Geometry() => {
+    var transient=import("engine.render.transient").Batch();
+    private var data=c.doubles();
+    private var history=c.doubles();
+    private var animated=c.bools();
+    private var changed=c.numbers();
+    private var indices=c.numbers();
+    private var ranges=c.numbers();
+    private var edits=c.numbers();
+    private var cache=c.numbers();
+    private var lod=import("engine.render.clusters.hierarchy").Tree();
+    var version() => transient.version()+(edits.length()==0 ? 0 : edits.get(0));
+
+    var vertices() => data.length()/cost.stride;
+    var triangles() => indices.length()/3;
+    var vertex(p,n) => this.vertex_uv(p,n,0.0,0.0);
+    var vertex_uv(p,n,u,v) => this.vertex_uvs(p,n,u,v,0.0,0.0);
+    var vertex_uvs(p,n,u,v,u1,v1) => {
+        animated.push(false);
+        for (x in p) history.push(x);
+        for (value in [p[0],p[1],p[2],n[0],n[1],n[2],u,v,u1,v1]) data.push(value);
+    }
+    private var read(i) => [data.get(i),data.get(i+1),data.get(i+2)];
+    var position(i) => this.read(i*cost.stride);
+    var normal(i) => this.read(i*cost.stride+3);
+    var deform(index,p,n) => {
+        if (edits.length()==0) edits.push(1);
+        else edits.set(0,edits.get(0)+1);
+        if (!animated.get(index)) {
+            lod.invalidate();
+            animated.set(index,true);
+            changed.push(index);
+        }
+        for (i in 0..3) {
+            data.set(index*cost.stride+i,p[i]);
+            data.set(index*cost.stride+3+i,n[i]);
+        }
+    }
+    var remember() => {
+        for (index in changed) {
+            for (i in 0..3) history.set(index*3+i,data.get(index*cost.stride+i));
+        }
+    }
+    var face(a,b,c) => {
+        const count=this.vertices();
+        if (a<0 || a>=count || b<0 || b>=count || c<0 || c>=count) return false;
+        if (a==b || b==c || c==a) return true;
+        if (this.triangles()>=524288) return false;
+        indices.push(a*cost.stride);
+        indices.push(b*cost.stride);
+        indices.push(c*cost.stride);
+        return true;
+    }
+
+    var finish_part() => {
+        const start=ranges.length()==0 ? 0 : ranges.get(ranges.length()-1);
+        if (start==indices.length()) return -1;
+        ranges.push(indices.length());
+        return ranges.length()-1;
+    }
+
+    // Resolve a part-local triangle corner to its shared vertex index.
+    var element(part,corner) => {
+        if (part<0 || part>=ranges.length() || corner<0) return -1;
+        const start=part==0 ? 0 : ranges.get(part-1);
+        if (corner>=ranges.get(part)-start) return -1;
+        return indices.get(start+corner)/cost.stride;
+    }
+    private var send(frame,index) => {
+        const k=index*cost.stride;
+        const j=index*3;
+        return indexed.vertex_uvs(frame,index,data.get(k),data.get(k+1),data.get(k+2),data.get(k+3),
+            data.get(k+4),data.get(k+5),data.get(k+6),data.get(k+7),data.get(k+8),data.get(k+9),
+            history.get(j),history.get(j+1),history.get(j+2),animated.get(index) ? 1 : 0)==1;
+    }
+
+    // A frame can switch scenes. Compare the native token as well as the
+    // handle and topology before reusing its immutable vertex and index data.
+    var upload(frame) => {
+        if (indices.length()==0 || indexed.accelerated()==0) return true;
+        if (cache.length()==4 && cache.get(0)==frame && cache.get(1)==indexed.token(frame) &&
+            cache.get(2)==data.length() && cache.get(3)==indices.length()) {
+            for (index in changed) if (!this.send(frame,index)) return false;
+            return true;
+        }
+        cache.clear();
+        const token=indexed.allocate(frame,this.vertices(),this.triangles());
+        if (token<=0) return false;
+        for (i in 0..this.vertices()) if (!this.send(frame,i)) return false;
+        for (var i=0;i<indices.length();i+=3)
+            if (indexed.face(frame,i/3,indices.get(i)/cost.stride,indices.get(i+1)/cost.stride,indices.get(i+2)/cost.stride)!=1)
+                return false;
+        for (v in [frame,token,data.length(),indices.length()]) cache.push(v);
+        return true;
+    }
+
+    private var matrix(id,slot,t) => indexed.matrix(id,slot,t[0],t[1],t[2],t[3],t[4],t[5],t[6],t[7],
+        t[8],t[9],t[10],t[11])==1;
+
+    var submit(mesh,part) => {
+        if (part<0 || part>=ranges.length()) return false;
+        const start=part==0 ? 0 : ranges.get(part-1);
+        if (indexed.accelerated()==0) {
+            return import("engine.render.clusters.stream").submit(lod,mesh,data,history,
+                indices,animated,part,start,ranges.get(part));
+        }
+        return this.submit_indexed(mesh,part);
+    }
+    private var matrices(mesh) => {
+        const id=mesh.frame;
+        return this.matrix(id,0,mesh.world) && this.matrix(id,1,mesh.normals) &&
+            this.matrix(id,2,mesh.previous);
+    }
+    var submit_cut(mesh,part,send) => {
+        if (part<0 || part>=ranges.length()) return false;
+        const start=part==0 ? 0 : ranges.get(part-1);
+        const r=import("engine.render.clusters.stream").select(lod,mesh,data,indices,animated,
+            part,start,ranges.get(part));
+        if (r==2) return this.matrices(mesh) && send(mesh,lod.selected);
+        return r==1 && this.submit_indexed(mesh,part);
+    }
+    var submit_indexed(mesh,part) => {
+        if (part<0 || part>=ranges.length()) return false;
+        const start=part==0 ? 0 : ranges.get(part-1);
+        const id=mesh.frame;
+        return this.matrices(mesh) && indexed.submit(id,start/3,ranges.get(part)/3,mesh.material,mesh.object)==1;
+    }
+}

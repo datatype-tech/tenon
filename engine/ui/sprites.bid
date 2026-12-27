@@ -1,0 +1,120 @@
+private var fb=import("native.screen");
+private var math=import("std.math");
+private var layout=import("engine.ui.layout");
+
+const once=0;
+const loop=1;
+const pingpong=2;
+
+// An owning sheet can be loaded or painted once at initialization. Regions
+// borrow its generation-checked handle. Replacing a sheet invalidates old views.
+var Sheet() => {
+    private var handle=0;
+    var width=0;
+    var height=0;
+    var valid() => handle>0 && fb.dimension(handle,0)>0;
+    var close() => {
+        fb.dispose(handle);
+        handle=0; width=0; height=0;
+    }
+    private var replace(result) => {
+        if (result<=0) return false;
+        this.close();
+        handle=result;
+        width=fb.dimension(handle,0);
+        height=fb.dimension(handle,1);
+        return true;
+    }
+    var load(path) => this.replace(fb.image(path));
+    var create(w,h) => w>0 && h>0 && w<=8192 && h<=8192 && this.replace(fb.sheet(w,h));
+    var put(x,y,tint,a) => x>=0 && y>=0 && x<width && y<height && a>=0 && a<=255 &&
+        fb.texel(handle,x,y,tint,a)==1;
+    var region(x,y,w,h) => {
+        const ok=x>=0 && y>=0 && w>0 && h>0 && w<=width-x && h<=height-y;
+        return Region(ok ? handle : 0,x,y,w,h);
+    }
+    var whole() => this.region(0,0,width,height);
+    var tile(index,w,h) => {
+        if (index<0 || w<=0 || h<=0 || w>width || h>height) return Region(0,0,0,0,0);
+        const across=width/w;
+        if (index>=across*(height/h)) return Region(0,0,0,0,0);
+        return this.region((index%across)*w,(index/across)*h,w,h);
+    }
+}
+
+var Region() => {
+    private var handle=0;
+    private var u=0;
+    private var v=0;
+    var width=0;
+    var height=0;
+    var tint=0xffffff;
+    var smooth=true;
+    var flip_x=false;
+    var flip_y=false;
+    var init(id,x,y,w,h) => { handle=id; u=x; v=y; width=w; height=h; }
+    var valid() => handle>0 && fb.dimension(handle,0)>0;
+    private var flags() => (smooth ? 1 : 0)+(flip_x ? 2 : 0)+(flip_y ? 4 : 0);
+    var draw(canvas,box,alpha) => handle>0 &&
+        canvas.blit(handle,u,v,width,height,box,tint,alpha,this.flags());
+    var fit(canvas,box,alpha) => {
+        if (width<=0 || height<=0) return false;
+        const k=math.min(box.w/width,box.h/height);
+        return this.draw(canvas,box.anchor(0.5,0.5,k*width,k*height),alpha);
+    }
+    // Border sizes are in source pixels. A small panel proportionally
+    // compresses margins so that opposite corners never overlap.
+    var panel(canvas,box,l,t,r,b,pixel_size,alpha) => {
+        if (!this.valid() || l<0 || t<0 || r<0 || b<0 || l>=width-r || t>=height-b ||
+            !(pixel_size>0.0 && pixel_size<=1e6 && box.w>=0.0 && box.h>=0.0)) return false;
+        const kx=l+r>0 ? math.min(pixel_size,box.w/(l+r)) : pixel_size;
+        const ky=t+b>0 ? math.min(pixel_size,box.h/(t+b)) : pixel_size;
+        const x=[box.x,box.x+(flip_x ? r : l)*kx,box.x+box.w-(flip_x ? l : r)*kx,box.x+box.w];
+        const y=[box.y,box.y+(flip_y ? b : t)*ky,box.y+box.h-(flip_y ? t : b)*ky,box.y+box.h];
+        const sx=[0,l,width-r,width];
+        const sy=[0,t,height-b,height];
+        for (j in 0..3) for (i in 0..3) {
+            const m=flip_x ? 2-i : i;
+            const n=flip_y ? 2-j : j;
+            const w=sx[m+1]-sx[m];
+            const h=sy[n+1]-sy[n];
+            if (w<=0 || h<=0 || x[i]>=x[i+1] || y[j]>=y[j+1]) continue;
+            const dest=layout.Box(x[i],y[j],x[i+1]-x[i],y[j+1]-y[j]);
+            if (!canvas.blit(handle,u+sx[m],v+sy[n],w,h,dest,tint,alpha,this.flags())) return false;
+        }
+        return true;
+    }
+}
+
+// Integer ticks per frame keep the atlas animation seekable during replay.
+// Durations may vary, including holds on a key pose.
+var Strip() => {
+    private var frames=import("std.collections").numbers();
+    private var ends=import("std.collections").numbers();
+    var duration() => ends.length()==0 ? 0 : ends.get(ends.length()-1);
+    var add(tile,ticks) => {
+        if (tile<0 || ticks<1 || ticks>1000000 || ends.length()>=4096) return false;
+        frames.push(tile);
+        ends.push(this.duration()+ticks);
+        return true;
+    }
+    var period(mode) => {
+        const n=ends.length();
+        if (mode!=pingpong || n<=2) return this.duration();
+        return this.duration()+ends.get(n-2)-ends.get(0);
+    }
+    var frame(tick,mode) => {
+        if (ends.length()==0 || tick<0 || mode<0 || mode>2) return -1;
+        const length=this.duration();
+        var time=mode==once ? math.min(length-1,tick) : tick%this.period(mode);
+        if (time>=length) time=ends.get(ends.length()-2)-1-(time-length);
+        var lo=0;
+        var hi=ends.length()-1;
+        while (lo<hi) {
+            const mid=(lo+hi)/2;
+            if (time<ends.get(mid)) hi=mid;
+            else lo=mid+1;
+        }
+        return frames.get(lo);
+    }
+}

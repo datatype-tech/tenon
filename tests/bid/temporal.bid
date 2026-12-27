@@ -1,0 +1,72 @@
+private var test=import("std.test");
+private var rt=import("native.render");
+private var rays=import("native.rays");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var color(frame,x,y,k) => rt.sample(frame,x,y,0,k);
+private var near(a,b) => math.abs(a-b)<0.0001;
+
+var main() => {
+    const mode=import("std.process").arg(1);
+    const frame=rt.create(mode=="cpu" ? 0 : (mode=="compute" ? 3 : 1),-1);
+    if (frame==0) return 77;
+    if (frame<0) return 1;
+    const zero=[0.0,0.0,0.0];
+    const one=[1.0,1.0,1.0];
+    var scene=import("engine.render.scene").Scene();
+    scene.camera.eye=[0.0,0.0,3.0];
+    scene.camera.target=zero;
+    scene.camera.ortho_height=2.0;
+    const red=scene.surface(one,0.0,0.5,0.0,1.5,[1.0,0.0,0.0],0,1.0,zero,0.0);
+    const blue=scene.surface(one,0.0,0.5,0.0,1.5,[0.0,0.0,0.75],0,1.0,zero,0.0);
+    const box=scene.add("Red",0,"box",red,zero,zero,[0.66,0.72,0.74]);
+    scene.add("Blue",0,"box",blue,[0.0,0.0,-1.0],zero,[6.0,6.0,0.35]);
+    var c=import("engine.render.capture").Capture();
+    c.width=65;
+    c.height=41;
+    c.scale=0.5;
+    c.spp=1;
+    c.bounces=0;
+    c.denoise=false;
+    test.assert(c.stage.attach(import("engine.render.temporal").Temporal()),"temporal provider");
+    c.stage.temporal=true;
+    test.assert(c.render(frame,scene) && near(color(frame,32,20,0),1.0),"first resolved frame");
+    test.assert(!math.finite(rays.read(frame,0,0,3)),"first frame has no prior");
+    const edge=rt.sample(frame,11,10,7,0);
+    for (i in 0..8) {
+        test.assert(c.render(frame,scene) && near(color(frame,32,20,0),1.0),"static accumulation");
+        test.assert(near(rt.sample(frame,11,10,7,0),edge),"unjittered object ID");
+    }
+    test.assert(near(rays.read(frame,20*65+32,0,3),1.0),"previous resolved image");
+    const shift=m.transform([0.89,0.0,0.0],zero,[0.66,0.72,0.74]);
+    test.assert(scene.world.set_local(box,shift) && c.render(frame,scene),"move foreground");
+    test.assert(near(color(frame,32,20,0),0.0) && near(color(frame,32,20,2),0.75),
+                "no trail on uncovered background");
+    test.assert(near(color(frame,50,20,0),1.0),"reproject foreground");
+    scene.camera.eye=[0.89,0.0,3.0];
+    scene.camera.target=[0.89,0.0,0.0];
+    test.assert(c.render(frame,scene) && near(color(frame,32,20,0),1.0),"camera motion");
+    test.assert(rt.reset_history(frame)==1 && c.render(frame,scene) &&
+        !math.finite(rays.read(frame,0,0,3)) && c.stage.jitter[0]==0.0,"camera cut");
+    c.width=66;
+    test.assert(c.render(frame,scene) && !math.finite(rays.read(frame,0,0,3)) &&
+                c.stage.jitter[0]==0.0,"resize output only");
+    c.scale=1.0;
+    test.assert(c.render(frame,scene) && near(color(frame,33,20,0),1.0),"native size temporal AA");
+    scene.atmosphere.enabled=true;
+    scene.atmosphere.start=0.0;
+    scene.atmosphere.extinction=3.0;
+    test.assert(c.render(frame,scene) && color(frame,33,20,0)<0.25,"start mist");
+    scene.atmosphere.enabled=false;
+    test.assert(c.render(frame,scene) && near(color(frame,33,20,0),1.0),"no ghost from last mist frame");
+    scene.world.destroy(scene.world.find("Blue"));
+    scene.zenith=zero; scene.horizon=zero; scene.ground=zero;
+    test.assert(c.render(frame,scene) && near(color(frame,0,0,1),0.0),"dark sky");
+    scene.zenith=one; scene.horizon=one; scene.ground=one;
+    test.assert(c.render(frame,scene) && near(color(frame,0,0,1),1.0),"sky changed without geometry upload");
+    c.stage.close();
+    test.assert(!c.stage.temporal && c.render(frame,scene),"provider release");
+    scene.release();
+    rt.destroy(frame);
+    return test.report();
+}

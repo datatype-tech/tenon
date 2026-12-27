@@ -1,0 +1,135 @@
+private var reader=import("native.gltf");
+private var scene_module=import("engine.render.scene");
+private var world=import("engine.core.world");
+private var model=import("engine.assets.model");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var json=import("std.json");
+private var strings=import("std.string");
+
+private var decimal(n) => json.from_integer(n).encode();
+
+private var label(id,node) => {
+    const hex="0123456789abcdef";
+    var text="";
+    for (i in 0..256) {
+        const byte=reader.name_byte(id,node,i);
+        if (byte<0) return strings.from_hex(text);
+        text=text+hex.at(byte/16)+hex.at(byte%16);
+    }
+    return "";
+}
+
+var unique(tree,requested) => {
+    if (tree.find(requested)<0) return requested;
+    var i=tree.capacity();
+    var name=requested+"_"+decimal(i);
+    while (tree.find(name)>=0) { i++; name=requested+"_"+decimal(i); }
+    return name;
+}
+
+// A root of zero means a standalone scene. Models placed under a level
+// entity contribute only their meshes and leave the level's optics intact.
+var Decoder() => {
+    var scene=scene_module.Scene();
+    var rig=import("engine.animation.rig").Rig();
+    var shared_material= -1;
+    private var bounds=model.Bounds();
+    private var has_camera=false;
+    private var has_light=false;
+
+    private var optics(id,node,entity) => {
+        const lens=reader.camera(id,node,0);
+        const lamp=reader.light(id,node,0);
+        if (lens==0.0 && lamp==0.0) return;
+        if (lens!=0.0 && !has_camera) {
+            has_camera=true;
+            scene.camera.entity=entity;
+            scene.camera.follow(scene.world);
+            if (lens==1.0) scene.camera.fov=reader.camera(id,node,1)*180.0/math.pi;
+            else scene.camera.ortho_height=reader.camera(id,node,1);
+            scene.camera.near_clip=math.max(1e-6,reader.camera(id,node,2));
+            scene.camera.far_clip=reader.camera(id,node,3);
+        }
+        if (lamp==0.0) return;
+        has_light=true;
+        const rgb=[reader.light(id,node,1),reader.light(id,node,2),reader.light(id,node,3)];
+        const distance=reader.light(id,node,4);
+        scene.bind_light(entity,num(lamp)-1,[0.0,0.0,-1.0],rgb,distance,0.0,
+            reader.light(id,node,5)*180.0/math.pi,reader.light(id,node,6)*180.0/math.pi);
+    }
+
+    private var decode(id,root,first) => {
+        if (first+reader.materials(id)+1>256) return "too many materials";
+        const start=scene.geometry.triangles();
+        const vertex=scene.geometry.vertices();
+        if (shared_material<0) model.materials(id,scene);
+        var entities=import("std.collections").numbers();
+        var tree=scene.world;
+        const prefix=root==0 ? "" : tree.name(root)+"_";
+        for (i in 0..reader.nodes(id)) {
+            const parent=reader.parent(id,i);
+            if (parent< -1 || parent>=i) return "invalid node hierarchy";
+            const original=label(id,i);
+            const suffix=world.valid_name(original) ? original : "Node_"+decimal(i);
+            const name=unique(tree,prefix+suffix);
+            const child=tree.spawn(name,parent<0 ? root : entities.get(parent));
+            if (child<0) return "too many nodes";
+            entities.push(child);
+            if (original!="") tree.set_property(child,"label",json.from_string(original));
+            var local=m.identity();
+            for (k in 0..12) local[k]=reader.transform(id,i,k);
+            if (!tree.set_local(child,local)) return "invalid transform for "+name;
+            if (root==0 && (reader.camera(id,i,0)!=0.0 || reader.light(id,i,0)!=0.0))
+                this.optics(id,i,child);
+            const count=reader.parts(id,i);
+            for (part in 0..count) {
+                var entity=child;
+                if (count>1) entity=tree.spawn(unique(tree,name+"_part"+decimal(part)),child);
+                if (entity<0 || !model.primitive(id,i,part,scene,entity,bounds,first,root==0))
+                    return "unsupported or invalid mesh in "+name;
+            }
+        }
+        if (scene.geometry.triangles()==start) return "no triangles in selected scene";
+        const motion=rig.load(id,entities,scene,vertex);
+        if (motion!="") return motion;
+        if (root!=0) return "";
+        scene.rig=rig;
+        if (!has_camera) {
+            const center=bounds.center();
+            const r=bounds.radius();
+            scene.camera.fov=38.0;
+            scene.camera.eye=m.add(center,[r*0.48,r*0.64,r*3.1]);
+            scene.camera.target=center;
+            scene.camera.near_clip=math.max(0.000001,r*0.0001);
+            scene.camera.far_clip=math.min(1e7,math.max(1.0,r*12.0));
+        }
+        if (!has_light) scene.sun([0.6,-1.0,-0.7],[2.6,2.3,2.1],3.0);
+        return "";
+    }
+
+    var append(path,root) => {
+        const handle=reader.open(path);
+        if (handle<=0) return path+": invalid or unsupported glTF 2.0 file";
+        const first=shared_material<0 ? scene.material_count() : shared_material;
+        var reason=this.decode(handle,root,first);
+        if (reason=="" && shared_material<0 && import("native.texture").read_gltf(scene.images(),handle,path,first)==0)
+            reason="invalid texture or unsupported UV set";
+        if (reason=="" && shared_material<0 && !import("engine.assets.mipmaps").generate(scene.images()))
+            reason="failed to prepare texture mips";
+        reader.close(handle);
+        return reason=="" ? "" : path+": "+reason;
+    }
+}
+
+var Import() => {
+    var scene=scene_module.Scene();
+    var error="";
+
+    var init(path) => {
+        var decoder=Decoder();
+        error=decoder.append(path,0);
+        if (error=="") scene=decoder.scene;
+        else decoder.scene.release();
+    }
+}

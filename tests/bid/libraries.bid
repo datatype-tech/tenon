@@ -1,0 +1,34 @@
+private var native=import("native.api");
+private var rt=import("native.render");
+private var test=import("std.test");
+private var fs=import("std.fs");
+private var math=import("std.math");
+
+var main() => {
+    test.assert(native.jolt_abi_ok()==1,"Jolt ABI");
+    test.assert(native.jolt_box_mass(1.0,2.0,3.0,5.0)==30.0,"Jolt mass");
+    test.assert(native.sdl_version()>=3000000 && native.sdl_init(0)==1,"SDL3");
+    test.assert(native.sdl_ticks_ns()>=0,"SDL ticks");
+    native.sdl_quit();
+    test.assert(native.steam_audio_init()==1,"Steam Audio");
+    test.assert(math.abs(native.steam_audio_attenuation(2.0,1.0)-0.5)<0.0001,"distance gain");
+    native.steam_audio_release();
+    test.assert(native.steam_audio_attenuation(2.0,1.0)<0.0,"release");
+    const font="/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+    if (fs.exists(font)) {
+        test.assert(native.font_glyph_index(font,65)>0,"FreeType");
+        test.assert(native.font_text_width(font,"Tenon",16)>0.0,"HarfBuzz");
+    }
+    test.assert(native.stb_width("missing.file")==0,"stb invalid file");
+    if (import("std.process").arg(1)=="OFF") test.assert(native.vk_version()==0,"CPU-only");
+    else test.assert(native.vk_version()>0,"Vulkan loader");
+    test.assert(rt.create(-1,-1)<0 && rt.create(0,1)<0,"invalid renderer");
+    var ids=import("std.collections").numbers();
+    for (i in 0..16) ids.push(rt.create(0,-1));
+    test.assert(ids.get(15)>0 && rt.create(0,-1)<0,"frame pool");
+    for (id in ids) rt.destroy(id);
+    const next=rt.create(0,-1);
+    test.assert(next!=ids.get(0) && rt.clear(ids.get(0))==0,"frame generation");
+    rt.destroy(next);
+    return test.report();
+}

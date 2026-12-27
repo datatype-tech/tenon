@@ -1,0 +1,88 @@
+private var m=import("engine.core.math3");
+private var io=import("std.io");
+private var time=import("std.time");
+private var platform=import("native.platform");
+private var viewer=import("engine.platform.viewer");
+private var output=import("engine.app.output");
+
+private var fail(message) => {
+    io.write_error("Tenon: "+message+"\n");
+    return false;
+}
+
+// Both modes use the same camera, renderer, tone mapping and output paths.
+var render(id,options,scene,block,clip) => {
+    var take=import("engine.app.take").Take();
+    if (!take.begin(scene,clip,options)) return fail("cannot start animation");
+    var fonts=import("engine.ui.fonts").Fonts();
+    if (options.scene=="prologue" || take.custom.ready) {
+        if (options.game.hud && !fonts.open(import("engine.assets.library").root()+"/game/fonts"))
+            return fail("font loading failed");
+    }
+    const ok=play(id,options,scene,block,take,fonts);
+    fonts.close();
+    return ok;
+}
+
+private var play(id,options,scene,block,take,fonts) => {
+    const cinematic=options.scene=="prologue" && !take.custom.ready;
+    var capture=options.capture;
+    capture.stage.seconds=1.0/options.fps;
+    const start=time.monotonic();
+    const base=scene.world.local(block);
+
+    const interactive=options.window && !options.bounded;
+    var controller=viewer.Viewer();
+    if (options.window) controller.bind();
+    var last=start;
+    var i=options.first;
+    if (i>0 && options.aov_dir!="") i--;
+    while (interactive || i<options.frames) {
+        if (options.window) {
+            const now=time.monotonic();
+            const angle=controller.angle;
+            const distance=controller.distance;
+            if (!controller.poll(now-last)) {
+                if (controller.failed) return fail("window refresh failed");
+                break;
+            }
+            last=now;
+            if (interactive && capture.weather.day.hour<0.0 && capture.weather.style=="auto" && scene.climate=="off" && !take.animated && !take.custom.ready && i>0 && options.orbit==0.0 && options.spin==0.0 && capture.history==0.0 && !capture.stage.temporal &&
+                angle==controller.angle && distance==controller.distance) {
+                time.sleep(0.016);
+                continue;
+            }
+        }
+        const t=options.start_time+(interactive ? time.elapsed(start) : double(i)/options.fps);
+        capture.profile.start();
+        if (!take.sample(scene,id,t,options)) return fail("cannot evaluate animation");
+        scene.camera=take.view;
+        capture.weather.time=take.custom.ready ? take.custom.timeline.time : t;
+        capture.orbit=options.orbit*i+controller.angle;
+        capture.zoom=controller.distance;
+        if (i>0 && block>0 && options.spin!=0.0) {
+            const rot=m.transform([0.0,0.0,0.0],[0.0,options.spin*i,0.0],[1.0,1.0,1.0]);
+            if (!scene.world.set_local(block,m.compose(base,rot))) return fail("invalid transform");
+        }
+        if (!options.stable) capture.seed=(options.capture.seed+i)%2147483648;
+        if (!capture.render(id,scene)) return fail("capture failed");
+        if (take.custom.ready && options.game.hud && !take.custom.overlay(id,capture,fonts,options.game.chinese))
+            return fail("cannot draw cinematic overlay");
+        if (cinematic && options.game.hud && !take.film.overlay(id,capture,fonts,options.game.chinese,false))
+            return fail("cannot draw subtitles");
+        if (i>=options.first && options.sequence!="" && !output.frame(id,options,i)) return false;
+        if (options.window && !capture.present(id,0,false))
+            return fail("display failed");
+        i++;
+    }
+    if (i==0) return true;
+    if (!output.save(id,options)) return false;
+    capture.profile.report();
+    if (capture.profile.enabled && capture.radiance) import("engine.render.gi.grid").report(id);
+    if (scene.terrain.enabled()) import("engine.render.terrain").report(id);
+    if (capture.detail>0.0) import("engine.render.detail").report(id);
+    print("Tenon | {num}x{num} | {num} samples/pixel | {num} frame(s) | {double} s | {str}\n",
+        capture.width,capture.height,capture.spp*capture.aa*capture.aa*capture.supersample*capture.supersample,
+        i,time.elapsed(start),options.output);
+    return true;
+}

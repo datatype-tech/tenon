@@ -1,0 +1,49 @@
+private var io=import("std.io");
+var list(scene) => {
+    const actors=scene.timeline;
+    if (actors.count()>0) {
+        print("Tenon | {num} animated actors | {num} vertices | {num} triangles\n",
+            actors.count(),scene.geometry.vertices(),scene.geometry.triangles());
+        for (i in 0..actors.count()) {
+            for (var k=actors.first(i);k<actors.end(i);k++)
+                print("{str} {str}/{str}  {double} s\n",actors.current(i)==k ? "*" : " ",
+                      actors.labels.get(i),actors.clips.names.get(k),actors.clips.duration.get(k));
+        }
+        return;
+    }
+    const rig=scene.rig;
+    const tracks=rig.clips;
+    var unique=import("std.collections").bools();
+    var joints=0;
+    for (i in 0..rig.skeleton.count()) unique.push(false);
+    for (node in rig.binding.joints) {
+        if (!unique.get(node)) joints++;
+        unique.set(node,true);
+    }
+    print("Tenon | {num} clips | {num} joints | {num} morph targets | {num} vertices | {num} triangles\n",
+        tracks.count(),joints,rig.skeleton.targets.length(),
+        scene.geometry.vertices(),scene.geometry.triangles());
+    for (i in 0..tracks.count())
+        print("  {str}  {double} s\n",tracks.names.get(i),tracks.duration.get(i));
+    for (name in rig.skeleton.targets) print("  morph {str}\n",name);
+}
+var select(scene,options) => {
+    if (options.clip=="bind") return -1;
+    const actors=scene.timeline;
+    if (actors.count()>0) {
+        if (options.clip=="") return actors.current(0);
+        for (i in 0..actors.count()) {
+            const prefix=actors.labels.get(i)+"/";
+            if (options.clip.starts_with(prefix) &&
+                actors.play(i,options.clip.slice(prefix.length(),options.clip.length()))) return actors.current(i);
+        }
+        if (actors.play(0,options.clip)) return actors.current(0);
+        io.write_error("Tenon: unknown actor or clip "+options.clip+"\n");
+        return -2;
+    }
+    if (options.clip=="") return scene.rig.clips.count()>0 ? 0 : -1;
+    const index=scene.rig.clips.find(options.clip);
+    if (index>=0) return index;
+    io.write_error("Tenon: unknown animation clip "+options.clip+"\n");
+    return -2;
+}

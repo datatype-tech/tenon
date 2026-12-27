@@ -1,0 +1,37 @@
+private var fs=import("std.fs");
+private var json=import("std.json");
+private var test=import("std.test");
+private var save=import("engine.gameplay.saves");
+
+var main() => {
+    const dir=import("std.process").arg(1);
+    const file=dir+"/chapter.json";
+    if (fs.exists(file)) fs.remove(file);
+    var slots=save.Slots(dir);
+    test.assert(!slots.exists("chapter"),"empty slot");
+    const data=json.object().put("title",json.from_string("第一章")).put("hp",json.from_integer(5));
+    for (bad in ["","..","../elsewhere","out\\side","x.json","/etc"]) {
+        test.assert(!slots.exists(bad) && !slots.put(bad,1,data),"unsafe slot");
+    }
+    test.assert(!slots.put("chapter",0,data) && !slots.put("chapter",1,json.null()),"reject invalid schema");
+    test.assert(slots.put("chapter",4,data),"first save");
+    test.assert(slots.get("chapter",3).kind()=="null","reject mismatched schema");
+    const read=slots.get("chapter",4);
+    test.assert(read.get("title").string()=="第一章" && read.get("hp").integer()==5,"round trip");
+    test.assert(slots.put("chapter",4,data.put("hp",json.from_integer(3))),"replace");
+    test.assert(slots.get("chapter",4).get("hp").integer()==3 && !fs.exists(file+".new"),"replace complete");
+    var best=save.Best();
+    best.load(dir,"chapter",true);
+    test.assert(!best.submit(720) && slots.get("chapter",4).get("hp").integer()==3,"protect incompatible save");
+    fs.write(file,"{damaged}");
+    best.load(dir,"chapter",true);
+    test.assert(!best.submit(720) && fs.read(file)=="{damaged}","protect malformed save");
+    fs.remove(file);
+    best.load(dir,"chapter",true);
+    test.assert(best.submit(501) && !best.submit(502) && best.submit(485),"fastest wins");
+    best.load(dir,"chapter",false);
+    test.assert(best.value==485 && !best.submit(20) && best.submit(1618),"highest score");
+    test.assert(import("engine.ui.counter").race_time(485)=="8.08 s","clock rounding");
+    fs.remove(file);
+    return test.report();
+}

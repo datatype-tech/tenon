@@ -1,0 +1,80 @@
+private var rt=import("native.effects");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+
+private var rgb(a,i) => [a.get(i),a.get(i+1),a.get(i+2)];
+private var smooth(a,b,x) => {
+    const t=math.min(1.0,math.max(0.0,(x-a)/(b-a)));
+    return t*t*(3.0-2.0*t);
+}
+
+private var scatter(scene,p) => {
+    var light=m.add([0.08,0.08,0.08],m.mul(scene.horizon,0.5));
+    const a=scene.lights.resolved;
+    for (var i=0;i<a.length();i+=14) {
+        const kind=num(a.get(i));
+        var f=0.14;
+        if (kind!=0) {
+            const delta=m.sub(p,rgb(a,i+1));
+            const r=m.dot(delta,delta);
+            if (math.sqrt(r)>a.get(i+10)) continue;
+            f/=math.max(0.16,r);
+            const cos=m.dot(m.unit(delta),rgb(a,i+4));
+            if (kind==2) f*=smooth(a.get(i+13),a.get(i+12),cos);
+            if (kind==3) f*=math.max(0.0,cos);
+        }
+        light=m.add(light,m.mul(rgb(a,i+7),f));
+    }
+    for (k in 0..3) light[k]=math.min(8.0,light[k]);
+    return light;
+}
+
+var upload(frame,scene) => {
+    if (rt.begin(frame)==0 || !scene.lights.upload(frame,scene.world)) return false;
+    scene.effects.volumes.clear();
+    scene.effects.bounds.clear();
+    const a=scene.effects.data;
+    const n=scene.effects.active();
+    for (i in 0..n) {
+        const j=i*24;
+        if (a.get(j+8)!=3.0 || scene.lights.resolved.length()>=32*14) continue;
+        const k=1.0-a.get(j+6)/a.get(j+7);
+        const energy=m.mul(rgb(a,j+9),k*k*a.get(j+17));
+        if (!scene.lights.submit(frame,1,rgb(a,j),[0.0,-1.0,0.0],energy,
+                                 5.0+a.get(j+16),0.0,1.0,1.0)) return false;
+    }
+    for (var base=0;base<n;base+=16) {
+        var lo=[1e9,1e9,1e9];
+        var hi=[-1e9,-1e9,-1e9];
+        for (var i=base;i<math.min(n,base+16);i++) {
+            const j=i*24;
+            const pos=rgb(a,j);
+            const vel=rgb(a,j+3);
+            const axis=m.unit(vel);
+            const t=a.get(j+6)/a.get(j+7);
+            const k=smooth(0.0,1.0,t);
+            var col=m.add(m.mul(rgb(a,j+9),1.0-k),m.mul(rgb(a,j+12),k));
+            const radius=math.max(0.001,a.get(j+15)*(1.0-t)+a.get(j+16)*t);
+            var alpha=a.get(j+17)*(1.0-smooth(0.18,1.0,t));
+            if (a.get(j+8)==0.0) {
+                const illumination=scatter(scene,pos);
+                for (q in 0..3) col[q]*=illumination[q];
+            } else alpha=-alpha;
+            const speed=math.sqrt(m.dot(vel,vel));
+            const ratio=math.max(0.01,radius/(radius+speed*a.get(j+23)));
+            for (x in [pos[0],pos[1],pos[2],radius,axis[0],axis[1],axis[2],ratio,
+                       col[0],col[1],col[2],alpha]) scene.effects.volumes.push(x);
+            if (rt.put(frame,pos[0],pos[1],pos[2],radius,axis[0],axis[1],axis[2],ratio,
+                       col[0],col[1],col[2],alpha)==0) return false;
+            for (q in 0..3) {
+                lo[q]=math.min(lo[q],pos[q]-radius/ratio);
+                hi[q]=math.max(hi[q],pos[q]+radius/ratio);
+            }
+        }
+        const center=m.mul(m.add(lo,hi),0.5);
+        const half=m.mul(m.sub(hi,lo),0.5);
+        for (x in [center[0],center[1],center[2],m.dot(half,half)]) scene.effects.bounds.push(x);
+        if (rt.bound(frame,base/16,center[0],center[1],center[2],m.dot(half,half))==0) return false;
+    }
+    return true;
+}

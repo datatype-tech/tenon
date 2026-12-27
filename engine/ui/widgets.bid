@@ -1,0 +1,57 @@
+private var motion=import("engine.ui.animation");
+private var math=import("std.math");
+
+var meter(c,box,value,track,ink) => {
+    const radius=box.h*0.5;
+    c.rounded(box.x,box.y,box.w,box.h,radius,track,236);
+    c.rounded(box.x,box.y,box.w*motion.unit(value),box.h,radius,ink,255);
+}
+
+var Theme() => {
+    var ink=0x092329;
+    var text=0xfff4d7;
+    var accent=0xffcd78;
+    var surface=0x133942;
+    var highlight=0x82f0dc;
+
+    var button(c,box,focus,key,latin,font,label,hint,amount) => {
+        const active=focus.selected()==key;
+        const pressed=focus.pressed()==key;
+        const k=motion.unit(amount);
+        const b=box.inset(pressed ? 1.0 : 0.0,pressed ? 1.0 : 0.0);
+        const fg=active ? ink : text;
+        c.rounded(b.x,b.y+1.6,b.w,b.h,3.0,0x000807,108);
+        c.rounded(b.x,b.y,b.w,b.h,3.0,active ? accent : surface,active ? 251 : 186);
+        if (active) {
+            c.fade(b.x+2.0,b.y,b.w-4.0,b.h,0xfff2bd,num(52.0*k),0);
+            c.rounded(b.x+0.3,b.y+3.0,1.4,b.h-6.0,0.7,text,212);
+        } else c.rounded(b.x+0.3,b.y+3.0,1.4,b.h-6.0,0.7,highlight,92);
+        const x=b.x+12.0+2.0*k;
+        const mid=b.y+b.h*0.5;
+        c.diamond(x,mid,3.6,active ? ink : highlight,239);
+        c.diamond(x,mid,1.5,active ? accent : ink,246);
+        const h=math.min(10.0,b.h*0.42);
+        c.fit(font,label,x+10.0,mid+h*0.35,h,b.w-70.0,0,fg,255);
+        const key_w=math.max(15.0,c.measure(latin,hint,6.7)+9.0);
+        const key_x=b.x+b.w-key_w-7.0;
+        c.rounded(key_x,mid-5.9,key_w,11.8,2.0,ink,active ? 42 : 130);
+        c.text(latin,hint,key_x+key_w*0.5,mid+2.35,6.7,1,active ? ink : accent,255);
+    }
+
+    var tag(c,box,font,label,size) => {
+        c.rounded(box.x,box.y,box.w,box.h,2.6,ink,224);
+        c.fit(font,label,box.x+box.w*0.5,box.y+(box.h+size*0.7)*0.5,
+              size,box.w-8.0,1,text,255);
+    }
+}
+
+// Single-font convenience API. Paragraph supports mixed-script runs and reveal.
+var wrap(canvas,font,text,size,width) => {
+    var rows=import("std.collections").strings();
+    var layout=import("engine.ui.paragraph").Paragraph();
+    var fonts=import("engine.ui.fonts").Fonts();
+    fonts.han=font; fonts.latin=font;
+    if (!layout.layout(canvas,fonts,text,size,width)) return rows;
+    for (i in 0..layout.rows()) rows.push(layout.row(i));
+    return rows;
+}

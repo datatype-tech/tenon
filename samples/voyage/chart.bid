@@ -1,0 +1,40 @@
+private var math=import("std.math");
+private var chart=import("engine.ui.chart");
+private var rocks=import("samples.voyage.guide");
+private var course=import("samples.voyage.course");
+private var ui=import("engine.ui.layout");
+
+var draw(c,g,font,zh) => {
+    const x=12.0;
+    const y=c.bottom*0.5-49.0;
+    const gold=0xffcd75;
+    const foam=0x89ebdf;
+    const text=0xfff7e6;
+    c.rounded(x,y,69.0,98.0,4.0,0x041e2c,220);
+    c.fit(font,zh ? "引航" : "PILOT",x+7.0,y+12.0,7.8,37.0,0,foam,255);
+    c.disk(x+59.0,y+9.0,2.0,g.guide.braking ? gold : foam,255);
+    var m=chart.Chart();
+    if (!m.fit(ui.Box(x+6.0,y+16.0,57.0,76.0),-12.5,-24.75,25.0,34.0)) return;
+    const clip=m.area.clip(c);
+    clip.rect(0.0,0.0,m.area.w,m.area.h,0x1b5562,132);
+    for (i in 1..4) {
+        clip.rect(m.area.w*i/4.0,0.0,0.57,m.area.h,foam,29);
+        clip.rect(0.0,m.area.h*i/4.0,m.area.w,0.57,foam,29);
+    }
+    for (i in 0..rocks.count) {
+        const reef=rocks.reef(i);
+        const p=m.point(reef[0],reef[1]);
+        clip.disk(p[0],p[1],reef[2]*m.scale,0x638989,235);
+    }
+    m.dots(clip,g.x,g.z,g.guide.x,g.guide.z,g.time/31.0,gold);
+    for (i in 0..course.count) {
+        const p=m.point(course.east[i],course.north[i]);
+        const color=i==g.gate ? gold : (i<g.gate ? foam : 0x568c98);
+        clip.diamond(p[0],p[1],i==g.gate ? 3.2 : 2.0,color,255);
+        if (i>=g.gate) clip.diamond(p[0],p[1],1.0,0x041e2c,247);
+    }
+    const p=m.point(g.x,g.z);
+    clip.disk(p[0],p[1],3.3,0x031826,245);
+    clip.disk(p[0]+4.0*math.sin(g.angle),p[1]-4.0*math.cos(g.angle),1.08,text,255);
+    clip.disk(p[0],p[1],2.0,text,255);
+}

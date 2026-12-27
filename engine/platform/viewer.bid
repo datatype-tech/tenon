@@ -1,0 +1,47 @@
+private var actions=import("engine.platform.actions");
+private var math=import("std.math");
+private var input=import("native.platform");
+
+var Viewer() => {
+    private var map=actions.Actions();
+    private var yaw=0;
+    private var zoom=0;
+    private var quit=0;
+    private var drag=0;
+    var angle=0.0;
+    var distance=1.0;
+    var failed=false;
+
+    var bind() => {
+        yaw=map.action("turn");
+        zoom=map.action("zoom");
+        quit=map.action("quit");
+        drag=map.action("drag");
+        map.key(yaw,"A",-1.0);
+        map.key(yaw,"D",1.0);
+        map.key(yaw,"Left",-1.0);
+        map.key(yaw,"Right",1.0);
+        map.key(zoom,"W",-1.0);
+        map.key(zoom,"S",1.0);
+        map.key(zoom,"Up",-1.0);
+        map.key(zoom,"Down",1.0);
+        map.key(quit,"Escape",1.0);
+        map.button(quit,2,1,1.0);
+        map.button(drag,1,1,1.0);
+        map.stick(yaw,0,1.0,0.15);
+        map.stick(zoom,1,1.0,0.15);
+    }
+    var poll(delta) => {
+        const status=input.poll();
+        failed=status<0;
+        if (status!=1) return false;
+        map.update();
+        if (map.held(quit) || map.pressed(quit)) return false;
+        const step=math.min(0.1,delta);
+        angle+=map.value(yaw)*65.0*step;
+        if (map.held(drag)) angle-=input.axis(1,2)*0.25;
+        const rate=map.value(zoom)*step-input.axis(1,5)*0.09;
+        distance=math.max(0.15,math.min(10.0,distance*math.exp(rate)));
+        return true;
+    }
+}

@@ -1,0 +1,50 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+
+private var outside(c,p,z,r,axis) => {
+    const len=math.sqrt(m.dot(axis,axis));
+    const distance=math.abs(m.dot(p,axis))/len;
+    const edge=c.ortho ? len+r : z*len+r*math.sqrt(1.0+len*len);
+    return distance>edge;
+}
+
+// Score a tile in raster pixels. Tall cliffs can overlap the eye even when
+// the surface is distant, so bound the refinement using the center distance.
+var View() => {
+    var camera=import("engine.render.cpu.context").Lens(0,0);
+    var world=m.identity();
+    var size=1.0;
+    var spacing=1.0;
+    var scale=1.0;
+    var focal=1.0;
+    var y=0.0;
+    var height=0.0;
+    var target=0.0;
+
+    var init(frame,t,extent,cells,low,high,error) => {
+        camera=import("engine.render.cpu.context").Lens(frame,0);
+        world=t;
+        size=extent;
+        spacing=extent/cells;
+        height=high-low;
+        y=(low+high)*0.5;
+        target=6.0*error;
+        var sum=0.0;
+        for (i in 0..12) if (i%4!=3) sum+=t[i]*t[i];
+        scale=math.sqrt(sum);
+        focal=0.5*import("native.mesh").budget(frame,1)/math.sqrt(m.dot(camera.up,camera.up));
+    }
+
+    var score(x,z,length) => {
+        const c=camera;
+        const w=length*spacing;
+        const q=[(x+0.5*length)*spacing-0.5*size,y,(z+0.5*length)*spacing-0.5*size];
+        const p=m.sub(m.point(world,q),c.eye);
+        const r=0.5*scale*math.sqrt(2.0*w*w+height*height);
+        const d=m.dot(p,c.forward);
+        if (d+r<c.near || d-r>c.far || outside(c,p,d,r,c.right) || outside(c,p,d,r,c.up))
+            return 0.0;
+        const depth=c.ortho ? 1.0 : math.max(c.near,math.max(d-r,math.sqrt(m.dot(p,p))*0.42));
+        return w*scale*focal/(8.0*target*depth);
+    }
+}

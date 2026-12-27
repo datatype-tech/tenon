@@ -1,0 +1,68 @@
+private var c=import("std.collections");
+
+// Keep common combining marks, variation selectors and joined emoji together.
+// Use indices into the original string, never allocate a visible prefix per tick.
+private var extend(x) => (x>=0x300 && x<=0x36f) || (x>=0x1ab0 && x<=0x1aff) ||
+    (x>=0x1dc0 && x<=0x1dff) || (x>=0x20d0 && x<=0x20ff) ||
+    (x>=0xfe00 && x<=0xfe0f) || (x>=0xfe20 && x<=0xfe2f) ||
+    (x>=0xe0100 && x<=0xe01ef) || (x>=0x1f3fb && x<=0x1f3ff) ||
+    x==0x3099 || x==0x309a || x==0x200d;
+private var regional(x) => x>=0x1f1e6 && x<=0x1f1ff;
+private var east(x) => (x>=0x2e80 && x<=0x9fff) || (x>=0x1100 && x<=0x11ff) ||
+    (x>=0xac00 && x<=0xd7af) || (x>=0xf900 && x<=0xfaff) ||
+    (x>=0xff01 && x<=0xffef) || (x>=0x20000 && x<=0x323af);
+private var line(x) => x==10 || x==13 || x==0x2028 || x==0x2029;
+
+var opening(x) => x==40 || x==91 || x==123 || x==0x2018 || x==0x201c || x==0xff08 ||
+    x==0x3008 || x==0x300a || x==0x300c || x==0x300e || x==0x3010;
+var closing(x) => x==33 || x==41 || x==44 || x==46 || x==58 || x==59 ||
+    x==63 || x==93 || x==125 || x==0x2019 || x==0x201d || x==0x2026 ||
+    x==0x3001 || x==0x3002 || x==0xff01 || x==0xff09 || x==0xff0c ||
+    x==0xff1a || x==0xff1b || x==0xff1f || x==0x3009 || x==0x300b ||
+    x==0x300d || x==0x300f || x==0x3011;
+
+var Units() => {
+    private var codes=c.numbers();
+    private var bytes=c.numbers();
+    private var starts=c.numbers();
+    var text="";
+    var count() => codes.length();
+    var at(i) => codes.get(i);
+    var offset(i) => bytes.get(i);
+    var slice(a,b) => text.slice(starts.get(a),starts.get(b));
+    var newline(i) => line(codes.get(i));
+    var han(i) => east(codes.get(i));
+    var space(i) => codes.get(i)==32 || codes.get(i)==0x3000;
+    var split(i) => {
+        const a=codes.get(i-1);
+        const b=codes.get(i);
+        return !opening(a) && !closing(b) &&
+            (this.space(i-1) || this.space(i) || a==45 || east(a) || east(b));
+    }
+    var scan(value) => {
+        text="";
+        codes.clear(); bytes.clear(); starts.clear();
+        if (value.bytes()>4096) return false;
+        text=value;
+        var flags=0;
+        var prev= -1;
+        var byte=0;
+        const length=text.length();
+        for (i in 0..length) {
+            const x=text.codepoint(i);
+            const joined=(prev==13 && x==10) || (!line(x) && !line(prev) &&
+                (extend(x) || prev==0x200d || (regional(x) && flags%2==1)));
+            if (i==0 || !joined) {
+                starts.push(i);
+                bytes.push(byte);
+                codes.push(x);
+            }
+            flags=regional(x) ? flags+1 : 0;
+            byte+=x<128 ? 1 : (x<2048 ? 2 : (x<65536 ? 3 : 4));
+            prev=x;
+        }
+        starts.push(length);
+        bytes.push(byte);
+        return byte==value.bytes();
+    }
+}

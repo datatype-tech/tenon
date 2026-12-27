@@ -1,0 +1,122 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var route=import("samples.game.route");
+private var battle=import("engine.effects.battle");
+private var bolts=import("samples.game.shots");
+private const zero=[0.0,0.0,0.0];
+private const unit=[1.0,1.0,1.0];
+
+private var glow(scene,rgb) => scene.surface([0.1,0.1,0.1],0.0,0.6,0.0,1.5,rgb,0,1.0,zero,0.0);
+
+var CombatView() => {
+    var shake=0.0;
+    var impact=0.0;
+    private var shells=c.numbers();
+    private var warning=0;
+    private var shield=0;
+    private var ice=0;
+    private var flame=0;
+    private var chips=import("samples.game.debris").Debris();
+    private var drift=import("engine.effects.emitter").Emitter();
+    private var ember=import("engine.effects.emitter").Emitter();
+
+    var setup(scene) => {
+        ice=glow(scene,[0.13,4.15,5.8]);
+        flame=glow(scene,[6.2,0.156,0.038]);
+        const debris=scene.material([0.62,0.278,0.052],0.52,0.34);
+        chips.setup(scene,debris);
+        for (i in 0..bolts.limit) {
+            const name="Bolt"+import("std.json").from_integer(i).encode();
+            shells.push(scene.add(name,0,"box",ice,zero,zero,unit));
+        }
+        warning=scene.add("Danger",0,"ring",flame,zero,zero,unit);
+        shield=scene.add("Guard",0,"ring",ice,zero,zero,unit);
+        scene.effects.wind([0.18,0.0,-0.17],-1.4);
+        drift.velocity=[0.49,0.68,0.0];
+        drift.color=[0.08,0.166,0.238];
+        drift.end_color=[0.16,0.197,0.22];
+        drift.radius=0.184;
+        drift.end_radius=0.61;
+        drift.lifetime=1.48;
+        drift.density=0.32;
+        ember.kind=1;
+        ember.color=[4.2,1.02,0.1];
+        ember.end_color=[1.8,0.22,0.04];
+        ember.lifetime=1.3;
+        ember.spread=1.5;
+        ember.radius=0.042;
+        ember.end_radius=0.011;
+        ember.stretch=0.045;
+    }
+
+    private var consume(scene,g,i) => {
+        const kind=g.events.kind(i);
+        const p=g.events.position(i);
+        const val=g.events.value(i);
+        const fx=scene.effects;
+        if (kind=="blast" || kind=="shell") {
+            const k=kind=="blast" && val==5.0 ? 1.24 : 0.79;
+            battle.explosion(fx,p,k);
+            chips.burst(scene.world,g.physics,3.0*k,p);
+            shake=0.125*k;
+        }
+        if (kind=="hit") { shake=0.126; impact=1.0; }
+        if (kind=="seal") {
+            battle.sparks(fx,p,[0.0,0.67,0.0],10,2.31);
+            battle.flash(fx,p,0.41,[1.6,2.14,1.2]);
+        }
+        if (kind=="dash" || kind=="parry" || kind=="spark" || kind=="hit")
+            battle.sparks(fx,p,[0.0,0.48,0.0],7,3.2);
+        if (kind=="bolt" || kind=="enemy") battle.flash(fx,p,0.52,
+            kind=="bolt" ? [0.35,3.82,4.85] : [4.71,0.58,0.07]);
+        if (kind=="land" || kind=="jump") battle.dust(fx,p,[-0.84*val,0.56,0.0]);
+        if (kind=="won") battle.sparks(fx,p,[0.0,3.64,0.0],32,5.24);
+        if (kind=="running" && g.ticks==0) {
+            fx.clear(37);
+            chips.clear(scene.world,g.physics);
+            shake=0.0;
+            impact=0.0;
+            drift.reset();
+            ember.reset();
+        }
+    }
+
+    var tick(scene,g) => {
+        const dt=1.0/60.0;
+        shake*=0.84;
+        impact*=0.89;
+        for (i in 0..g.events.size()) this.consume(scene,g,i);
+        const r=g.player;
+        const plume=route.right[route.segment(r.x)]-0.48;
+        drift.stream(scene.effects,[plume,-0.52,-1.46],4.7,dt);
+        ember.stream(scene.effects,[plume,-0.28,-1.46],4.1,dt);
+        if (r.dash>0) ember.stream(scene.effects,[r.x,r.y+0.7,0.0],34.0,dt);
+        return g.physics.advance(dt,1) && chips.update(scene.world,g.physics) && scene.effects.tick(dt);
+    }
+
+    var update(tree,g) => {
+        const shots=g.foes.shots;
+        for (i in 0..bolts.limit) {
+            const id=shells.get(i);
+            tree.show(id,shots.life.get(i)>0);
+            if (shots.life.get(i)<=0) continue;
+            const p=[shots.x.get(i),shots.y.get(i),0.28];
+            const a=import("native.trig").atan2(shots.vy.get(i),shots.vx.get(i));
+            const friendly=shots.owner.get(i)<0;
+            const size=friendly ? [0.53,0.086,0.08] : [0.262,0.181,0.124];
+            tree.set_geometry(id,"box",friendly ? ice : flame);
+            tree.set_local(id,m.transform(p,[23.0,0.0,a*180.0/math.pi],size));
+        }
+        tree.show(warning,g.warning>0);
+        if (g.warning>0) {
+            const y=route.heights[route.segment(g.danger)];
+            const radius=1.98-0.36*math.sin(g.warning*0.31);
+            tree.set_local(warning,m.transform([g.danger,y+0.06,0.0],zero,[radius,0.06,radius]));
+        }
+        const r=g.player;
+        tree.show(shield,r.guarding);
+        if (r.guarding) tree.set_local(shield,m.transform([r.x+0.54*r.face,r.y+0.87,0.2],
+            [0.0,28.0,90.0],[1.73,0.064,1.36]));
+    }
+}

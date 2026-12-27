@@ -1,0 +1,153 @@
+private var search=import("samples.showcase.search");
+private var catalog=import("samples.showcase.catalog");
+private var ui=import("engine.ui.animation");
+private var math=import("std.math");
+private var box=import("engine.ui.layout");
+private const ink=0x071a23;
+private const paper=0xfff6df;
+private const gold=0xffc769;
+private const foam=0x84e4ce;
+const previous=81;
+const next=82;
+const play=83;
+const weather=84;
+const rate=85;
+const back=86;
+const forward=87;
+const day=88;
+const seek=110;
+
+var Panel() => {
+    var finder=search.Search();
+    private var viewport=import("engine.ui.canvas").Canvas(0,410,270);
+    var fonts=import("engine.ui.fonts").Fonts();
+    private var focus=import("engine.ui.focus").Focus();
+    private var zh=true;
+    private var shown=false;
+    private var name=0;
+    private var times=import("samples.showcase.time").Labels();
+    private var hover=import("engine.ui.animation").Spring();
+    private var add(key,x,y,w,h,command) => {
+        const i=focus.count();
+        return focus.add(key,box.Box(x,y,w,h),true) && focus.events.bind(i,command,previous,next);
+    }
+    var open(cfg) => {
+        shown=cfg.game.hud;
+        finder.configure(cfg);
+        if (!shown) return true;
+        zh=cfg.game.chinese;
+        focus=cfg.game.menu;
+        viewport=import("engine.ui.canvas").Canvas(0,cfg.capture.width,cfg.capture.height);
+        if (!fonts.open(import("engine.assets.library").root()+"/game/fonts")) return false;
+        name=zh ? fonts.han : fonts.latin;
+        return this.bind();
+    }
+    private var bind() => {
+        focus.clear();
+        const c=viewport;
+        const x=c.center-174.0; const y=c.bottom-46.0;
+        return this.add("play",x+33.0,y+2.0,31.0,30.0,play) &&
+            this.add("prev",x+5.0,y+2.0,27.0,30.0,previous) &&
+            this.add("next",x+65.0,y+2.0,27.0,30.0,next) &&
+            this.add("time",x+96.0,y+2.0,144.0,30.0,play) &&
+            focus.events.bind(3,play,back,forward) && focus.events.slider(3,x+102.0,132.0,seek,100) &&
+            this.add("rate",x+302.0,y+2.0,41.0,30.0,rate) &&
+            this.add("sky",2.0*c.center-82.0,13.0,68.0,24.0,weather) &&
+            this.add("day",2.0*c.center-152.0,13.0,64.0,24.0,day) &&
+            this.add("search",2.0*c.center-182.0,13.0,24.0,24.0,search.open);
+    }
+    var search_input(cmd) => {
+        if (cmd==search.open && !finder.active && !finder.begin(fonts)) return false;
+        if (cmd==search.close || (cmd>=search.pick && cmd<search.pick+catalog.pages)) {
+            finder.stop();
+            return !shown || this.bind();
+        }
+        return !shown || finder.tick(fonts);
+    }
+    var tick() => {
+        if (shown) hover.step(focus.pressed()=="play" ? 0.78 : 1.0,20.0,1.0/60.0);
+    }
+    private var badge(c,index,style,automatic,age) => {
+        const fade=ui.out(math.min(1.0,(age+8.0)/28.0));
+        const tag=c.layer(14.0-5.0*(1.0-fade),13.0,fade);
+        tag.rounded(0.0,0.0,126.0,36.0,6.0,ink,210);
+        tag.text(fonts.latin,catalog.serial[index],18.0,19.0,13.0,1,gold,255);
+        for (i in 0..catalog.pages)
+            tag.rect(7.0+2.5*i,24.7,1.5,2.6,i==index ? gold : paper,i==index ? 255 : 118);
+        tag.rect(35.0,7.0,0.5,22.0,paper,53);
+        tag.fit(name,catalog.title(index,zh),42.0,16.0,zh ? 11.6 : 10.4,78.0,0,paper,255);
+        tag.fit(name,catalog.feature(index,zh),42.0,27.0,zh ? 7.5 : 6.4,78.0,0,foam,239);
+        const sky=c.layer(c.center*2.0-82.0,13.0,1.0);
+        const active=focus.selected()=="sky";
+        sky.rounded(0.0,0.0,68.0,24.0,6.0,active ? gold : ink,active ? 238 : 210);
+        sky.rounded(5.0,5.0,14.0,14.0,3.0,active ? ink : paper,active ? 215 : 36);
+        sky.text(fonts.latin,"K",12.0,14.8,7.4,1,active ? paper : gold,255);
+        if (automatic) sky.disk(62.0,6.0,1.35,active ? ink : foam,255);
+        sky.fit(name,catalog.sky(style,zh),42.0,15.3,zh ? 9.1 : 7.7,39.0,1,active ? ink : paper,255);
+    }
+    private var clock(c,running,time) => {
+        const dial=c.layer(2.0*c.center-152.0,13.0,1.0);
+        const active=focus.selected()=="day";
+        const tint=active ? ink : (running ? foam : paper);
+        dial.rounded(0.0,0.0,64.0,24.0,6.0,active ? gold : ink,active ? 238 : 210);
+        const minutes=num(math.floor(1440.0*time))%1440;
+        const a=(running ? time : 0.09)*2.0*math.pi;
+        dial.disk(13.0,12.0,6.3,tint,230);
+        dial.disk(13.0,12.0,5.3,active ? gold : ink,255);
+        dial.line(13.0,12.0,13.0,8.0,1.0,tint,255);
+        dial.line(13.0,12.0,13.0+3.9*math.sin(a),12.0-3.9*math.cos(a),1.2,tint,255);
+        if (!running) dial.fit(name,zh ? "昼夜" : "Cycle",40.0,15.1,zh ? 9.1 : 7.7,39.0,1,tint,255);
+        else {
+            const label=times.clock(minutes);
+            dial.text(fonts.latin,label,40.0,15.1,8.4,1,tint,255);
+        }
+    }
+    private var arrow(c,x,sign,key) => {
+        const a=focus.selected()==key;
+        if (a) c.disk(x,17.0,10.2,gold,48);
+        c.line(x-sign*1.8,13.6,x+sign*1.65,17.0,1.25,a ? gold : paper,245);
+        c.line(x-sign*1.8,20.4,x+sign*1.65,17.0,1.25,a ? gold : paper,245);
+    }
+    private var bar(c,t,period,paused,speed) => {
+        c.rounded(0.0,1.0,348.0,34.0,9.0,ink,58);
+        c.rounded(0.0,0.0,348.0,34.0,9.0,ink,222);
+        this.arrow(c,18.5,-1.0,"prev"); this.arrow(c,78.5,1.0,"next");
+        const radius=9.5+2.1*hover.value;
+        c.disk(48.5,17.0,radius,focus.selected()=="play" ? gold : paper,255);
+        if (paused) {
+            for (i in 0..9) {
+                const h=(9-i)*0.51;
+                c.rect(45.7+i*0.81,17.0-h,0.85,h*2.0,ink,255);
+            }
+        } else {
+            c.rounded(45.2,12.9,2.2,8.2,0.6,ink,255);
+            c.rounded(49.6,12.9,2.2,8.2,0.6,ink,255);
+        }
+        const p=ui.unit(t/period);
+        c.rounded(102.0,16.0,132.0,2.0,1.0,paper,73);
+        c.rounded(102.0,16.0,132.0*p,2.0,1.0,foam,238);
+        for (i in 0..11) c.rect(101.7+13.2*i,22.2,0.6,i%5==0 ? 2.8 : 1.6,paper,82);
+        const x=102.0+132.0*p;
+        c.disk(x,17.0,focus.selected()=="time" ? 4.2 : 3.3,paper,250);
+        c.text(fonts.latin,times.now(t),245.0,19.6,7.8,0,paper,242);
+        c.text(fonts.latin,times.total(period),268.0,19.6,6.6,0,paper,145);
+        const active=focus.selected()=="rate";
+        c.rounded(305.0,7.0,35.0,20.0,4.0,active ? gold : foam,active ? 225 : 31);
+        c.text(fonts.latin,catalog.labels[speed],322.5,19.8,7.7,1,active ? ink : foam,254);
+    }
+    var draw(id,capture,film,index,style,automatic,age,t,period,paused,speed,cycle) => {
+        if (!shown) return true;
+        if (!capture.display(id,0)) return false;
+        const c=import("engine.ui.canvas").Canvas(id,capture.width,capture.height);
+        if (film.ready) {
+            const safe=c.crop(0.0,0.0,c.center*2.0,c.bottom-34.0);
+            film.timeline.captions.draw(safe,fonts,t,zh);
+        }
+        this.badge(c,index,style,automatic,age);
+        this.clock(c,cycle,t/period);
+        search.icon(c,2.0*c.center-182.0,13.0,focus.selected()=="search");
+        this.bar(c.layer(c.center-174.0,c.bottom-46.0,1.0),t,period,paused,speed);
+        return !finder.active || finder.draw(c,fonts);
+    }
+    var close() => { finder.stop(); fonts.close(); }
+}

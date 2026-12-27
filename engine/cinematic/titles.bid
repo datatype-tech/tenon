@@ -1,0 +1,70 @@
+private var c=import("std.collections");
+private var motion=import("engine.ui.animation");
+private var math=import("std.math");
+
+// Titles are resolved onto the display after reconstruction. No text enters
+// the motion vectors, temporal history or linear PFM buffers.
+var Captions() => {
+    private var starts=c.doubles();
+    private var page=import("engine.ui.paragraph").Paragraph();
+    private var previous= -1;
+    private var language=false;
+    private var frame_width=0;
+    private var frame_height=0;
+    private var latin_font=0;
+    private var han_font=0;
+    private var stops=c.doubles();
+    private var en=c.strings();
+    private var zh=c.strings();
+    var count() => starts.length();
+    var add(start,stop,latin,han) => {
+        if (!(start>=0.0 && stop>start && stop<=86400.0) || latin=="" || han=="" ||
+            (this.count()>0 && start<stops.get(this.count()-1))) return false;
+        starts.push(start); stops.push(stop); en.push(latin); zh.push(han);
+        return true;
+    }
+    var index(time) => {
+        for (i in 0..this.count()) if (time>=starts.get(i) && time<stops.get(i)) return i;
+        return -1;
+    }
+    var draw(canvas,fonts,time,chinese) => {
+        const i=this.index(time);
+        if (i<0) return;
+        const fade=math.min(0.18,(stops.get(i)-starts.get(i))*0.28);
+        const a=motion.window(time,starts.get(i),stops.get(i),fade);
+        const size=chinese ? 11.8 : 10.0;
+        if (previous!=i || language!=chinese || frame_width!=canvas.width ||
+            frame_height!=canvas.height || latin_font!=fonts.latin || han_font!=fonts.han) {
+            previous=i;
+            language=chinese;
+            frame_width=canvas.width; frame_height=canvas.height;
+            latin_font=fonts.latin; han_font=fonts.han;
+            const label=chinese ? zh.get(i) : en.get(i);
+            page.layout(canvas,fonts,label,size,canvas.center*1.74-26.0);
+        }
+        const w=math.min(canvas.center*1.74,page.width+26.0);
+        const pages=(page.rows()+2)/3;
+        const section=math.min(pages-1,num((time-starts.get(i))*pages/(stops.get(i)-starts.get(i))));
+        const rows=math.min(3,page.rows()-section*3);
+        const dy=(rows-1)*15.0;
+        const c=canvas.layer(canvas.center,canvas.bottom-31.0+2.5*(1.0-a)-dy,a);
+        c.rounded(-w*0.5,-12.0,w,18.0+dy,3.0,0x010b13,166);
+        page.draw(c,0.0,1.0,15.0,1,0xfff5dc,255,section*3,rows,page.count());
+    }
+}
+
+var transport(c,fonts,zh,paused) => {
+    const x=c.center*2.0-12.0;
+    const key=paused ? "P" : "Enter";
+    const text=zh ? (paused ? "继续" : "跳过") : (paused ? "Resume" : "Skip");
+    c.text(zh ? fonts.han : fonts.latin,text,x,11.2,zh ? 7.6 : 6.8,2,0xffe2ad,226);
+    c.text(fonts.latin,key,x-(zh ? 21.0 : (paused ? 36.0 : 22.0)),11.2,6.8,2,0xffce76,226);
+}
+
+var bars(c,amount,fade) => {
+    const w=c.center*2.0;
+    const b=17.0*motion.unit(amount);
+    c.rect(0.0,0.0,w,b,0x01070c,255);
+    c.rect(0.0,c.bottom-b,w,b,0x01070c,255);
+    if (fade>0.0) c.rect(0.0,0.0,w,c.bottom,0x01070c,num(255.0*motion.unit(fade)));
+}

@@ -1,0 +1,26 @@
+private var math=import("std.math");
+private var s=import("engine.render.cpu.sampling");
+
+// A level road follows the summit. Drop the ground into a valley behind
+// the gate and raise a succession of more distant, overlapping ridges.
+var height(x,z) => {
+    const d=math.sqrt(x*x+z*z);
+    const spine=x+1.7-z*0.38;
+    const edge=math.max(math.abs(spine)-2.5,-z-2.7);
+    const shoulder=s.smooth(0.0,7.4,edge);
+    const wave=math.sin(0.61*x-0.42*z)+math.cos(0.72*z)+math.sin(0.39*x+0.51*z);
+    const bluff= -8.4*shoulder+0.65*wave*shoulder-0.07*math.max(0.0,z-5.1);
+    const folds=math.abs(math.sin(0.156*x+0.038*z)+0.64*math.sin(0.29*z-0.065*x));
+    const knolls=math.cos(0.32*x+0.084*z)+math.sin(0.14*z-0.31*x);
+    const peaks=math.min(1.0,d/93.0);
+    const range= -9.0+folds*(6.9+10.0*peaks)+2.3*knolls+0.41*wave;
+    const t=s.smooth(13.0,33.0,d);
+    return bluff*(1.0-t)+range*t;
+}
+
+var Mountains() => {
+    var sample(x,z) => {
+        const h=0.045;
+        return [height(x,z),height(x-h,z)-height(x+h,z),2.0*h,height(x,z-h)-height(x,z+h)];
+    }
+}

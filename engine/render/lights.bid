@@ -1,0 +1,100 @@
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var rt=import("native.render");
+
+// A negative handle marks a fixed world-space light. Scene nodes store
+// local data so that reparenting and animation also affect the light.
+var Lights() => {
+    private var nodes=c.numbers();
+    private var params=c.doubles();
+    private var fog=c.doubles();
+    var beams=c.doubles();
+    var darkness=0.0;
+    // A night-only light fades in as the sun sets. Attach to an animated
+    // node to sweep the beam without editing the submitted frame.
+    var scattering(index,gain,night) => {
+        if (index<0 || index>=nodes.length() || !(gain>=0.0 && gain<=64.0)) return false;
+        const kind=num(params.get(index*14));
+        if (kind!=1 && (kind!=2 || params.get(index*14+13)<0.0001)) return false;
+        fog.set(index,night ? -gain : gain);
+        return true;
+    }
+    var resolved=c.doubles();
+    var day=import("engine.weather.daylight").Clock();
+    var submit(frame,kind,p,d,e,range,radius,inner,outer) => {
+        if (rt.light(frame,kind,p[0],p[1],p[2],d[0],d[1],d[2],e[0],e[1],e[2],
+                     range,radius,inner,outer)==0) return false;
+        for (x in [double(kind),p[0],p[1],p[2],d[0],d[1],d[2],e[0],e[1],e[2],
+                   range,radius,inner,outer]) resolved.push(x);
+        return true;
+    }
+    var length() => nodes.length();
+
+    var find(id) => {
+        for (i in 0..nodes.length()) if (id>0 && nodes.get(i)==id) return i;
+        return -1;
+    }
+    var energy(index,rgb) => {
+        if (index<0 || index>=nodes.length() || rgb.length()!=3) return false;
+        for (v in rgb) if (!(v>=0.0 && v<=1e6)) return false;
+        for (k in 0..3) params.set(index*14+7+k,rgb[k]);
+        return true;
+    }
+
+    var add(id,kind,p,d,energy,range,radius,inner,outer) => {
+        nodes.push(id);
+        fog.push(0.0);
+        for (v in [double(kind),p[0],p[1],p[2],d[0],d[1],d[2],energy[0],energy[1],energy[2],
+                   range,radius,kind==3 ? inner : math.cos(m.radians(inner)),
+                   kind==3 ? outer : math.cos(m.radians(outer))])
+            params.push(v);
+    }
+
+    var upload(frame,world) => {
+        resolved.clear(); beams.clear();
+        const a=params;
+        var primary= -1;
+        if (day.active) {
+            var scale=5.9;
+            for (i in 0..nodes.length()) {
+                const id=nodes.get(i);
+                if (a.get(i*14)!=0.0 || (id>=0 && !world.visible(id))) continue;
+                primary=i;
+                scale=math.max(a.get(i*14+7),math.max(a.get(i*14+8),a.get(i*14+9)));
+                break;
+            }
+            const direction=m.mul(day.direction,-1.0);
+            if (!this.submit(frame,0,[0.0,0.0,0.0],direction,m.mul(day.power,scale),
+                1e6,0.009,1.0,1.0)) return false;
+        }
+        for (i in 0..nodes.length()) {
+            if (i==primary) continue;
+            const id=nodes.get(i);
+            if (id>=0 && !world.visible(id)) continue;
+            const gain=fog.get(i);
+            if (gain<0.0 && darkness<=0.00001) continue;
+            const j=14*i;
+            const kind=num(a.get(j));
+            var p=[a.get(j+1),a.get(j+2),a.get(j+3)];
+            var d=[a.get(j+4),a.get(j+5),a.get(j+6)];
+            if (id>=0) {
+                const t=world.transform(id);
+                p=m.point(t,p);
+                d=m.sub(m.point(t,d),m.point(t,[0.0,0.0,0.0]));
+            }
+            d=kind==1 ? [0.0,-1.0,0.0] : m.unit(d);
+            var energy=[a.get(j+7),a.get(j+8),a.get(j+9)];
+            if (gain<0.0) energy=m.mul(energy,darkness);
+            if (day.active && kind==0) energy=m.mul(energy,day.fill);
+            if (!this.submit(frame,kind,p,d,energy,a.get(j+10),a.get(j+11),a.get(j+12),a.get(j+13)))
+                return false;
+            if (gain!=0.0) {
+                const slot=resolved.length()/14-1;
+                if (import("native.environment").scatter(frame,slot,math.abs(gain))!=1) return false;
+                beams.push(double(slot)); beams.push(math.abs(gain));
+            }
+        }
+        return true;
+    }
+}

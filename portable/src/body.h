@@ -1,0 +1,35 @@
+#ifndef TENON_PORTABLE_BODY_H
+#define TENON_PORTABLE_BODY_H
+#include "physics.h"
+#include <math.h>
+#include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { WORLD_CAPACITY = 16, BODY_CAPACITY = 4096 };
+typedef struct {
+    int64_t key;
+    int shape, motion;
+    bool supported;
+    double p[3], q[4], v[3], omega[3], rotation[3][3];
+    double half[3], extent[3], inertia[3], inverse, friction, restitution;
+} Body;
+typedef struct {
+    int64_t id, hit;
+    int count;
+    double gravity[3];
+    Body* list;
+    int capacity;
+    double rest;
+    struct Scratch* scratch;
+} Space;
+Space* port_space(int64_t id);
+void port_orientation(Body* b);
+
+static inline double length2(const double* v) {
+    return v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+}
+static inline bool valid3(double x, double y, double z) {
+    return fabs(x) <= 1e6 && fabs(y) <= 1e6 && fabs(z) <= 1e6;
+}
+#endif

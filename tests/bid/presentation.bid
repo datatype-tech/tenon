@@ -1,0 +1,25 @@
+private var rt=import("native.render");
+private var window=import("native.platform");
+private var test=import("std.test");
+
+var main() => {
+    var scene=import("samples.studio").build();
+    var image=import("engine.render.capture").Capture();
+    image.width=123;
+    image.height=71;
+    image.spp=2;
+    test.assert(window.poll()<0,"no implicit window");
+    const id=rt.create(import("std.process").arg(1)=="vulkan" ? 1 : 0,-1);
+    if (id==0) return 77;
+    if (id<0 || !scene.upload(id) || !image.render(id,scene)) return 1;
+    test.assert(window.open(image.width,image.height,"Tenon")==1,"SDL window");
+    test.assert(window.poll()==1,"SDL input initialized");
+    for (channel in 0..8) {
+        image.exposure=-0.3;
+        test.assert(image.present(id,channel,true),"SDL byte-for-byte RGB readback");
+    }
+    window.close();
+    test.assert(window.poll()<0,"SDL input released");
+    rt.destroy(id);
+    return test.report();
+}

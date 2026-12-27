@@ -1,0 +1,94 @@
+private var director=import("engine.animation.director");
+private var catalog=import("samples.showcase.catalog");
+private var math=import("std.math");
+private var lib=import("engine.assets.library");
+private var wind=import("engine.weather.wind");
+
+// This game has only one resident scene. All camera movements start from
+// the authored lens so repeated draws, scrubbing and playback agree.
+var Exhibit() => {
+    var scene=import("engine.render.scene").Scene();
+    var film=import("engine.cinematic.film").Film();
+    var period=1.0;
+    var style="auto";
+    var climate_index=0;
+    private var lens=import("engine.render.camera").Camera();
+    private var control=director.Director(director.Playback());
+    private var current= -1;
+    private var reset=true;
+    private var error(reason) => {
+        import("std.io").write_error("Showcase: "+reason+"\n");
+        return false;
+    }
+    var open(index,weather,strength,lod) => {
+        const name=catalog.scenes[index];
+        const load=import("engine.app.load").Selection(name,lod);
+        if (load.error!="") return this.error(load.error);
+        scene=load.scene;
+        current=index;
+        period=catalog.lengths[index]/60.0;
+        lens=scene.camera;
+        style=catalog.climate(index,weather);
+        var climate=import("engine.weather.sky").Sky();
+        climate.style=style;
+        climate.wind=strength;
+        if (!climate.configure(scene.climate,scene.lights.resolved)) return false;
+        climate_index=catalog.style_index(climate.style);
+        var clip= -1;
+        if (name=="rehearsal") {
+            const custom=lib.project()+"/Watch.json";
+            const file=import("std.fs").exists(custom) ? custom : lib.root()+"/timelines/Watch.json";
+            if (!film.load(scene,file,false)) return this.error(film.error);
+            period=film.timeline.duration;
+            return true;
+        }
+        if (name=="gallery") return true;
+        if (name=="ocean")
+            control=director.Director(import("samples.waters.coast").Direction(lod,climate.speed));
+        if (name=="river" || name=="falls")
+            control=director.Director(import("samples.waters.current").Direction(name=="falls",lod,climate));
+        if (name=="burst" || name=="ichor")
+            control=director.Director(import("samples.waters.burst").Direction(lod,name=="ichor"));
+        if (name=="wind" || name=="ridge") {
+            clip=scene.rig.clips.find("Salute");
+            if (clip<0) return this.error(name+" is missing Salute");
+            if (name=="wind") control=director.Director(import("samples.wind.direction").Direction(
+                wind.pressure(climate.style,strength)));
+        }
+        return control.begin(scene,clip,false);
+    }
+    var jump() => { reset=true; }
+    var pose(frame,t,zoom,with_panel) => {
+        if (reset && import("native.render").reset_history(frame)==0) return false;
+        reset=false;
+        var view=lens;
+        if (film.ready) {
+            if (!film.timeline.sample(t) || !film.pose(scene,frame)) return false;
+            view=film.timeline.camera(view);
+        } else if (catalog.scenes[current]=="gallery") {
+            const angle=t*math.pi*2.0/period;
+            view.eye=[3.4*math.sin(angle),3.35+0.45*math.cos(angle),9.7+0.9*math.cos(angle)];
+        } else {
+            if (!control.pose(scene,t)) return false;
+            view=control.camera(view);
+            // Leave the lighthouse and pennant clear of the title in the wide view.
+            if (current==0 && with_panel) {
+                view.target[0]= -1.93;
+                view.fov=43.5;
+            }
+        }
+        view.fov=math.max(13.0,math.min(78.0,view.fov*zoom));
+        scene.camera=view;
+        return true;
+    }
+    var draw(frame,capture,t,cycle) => {
+        capture.weather.time=t;
+        capture.weather.style=cycle && style=="off" ? "clear" : style;
+        if (cycle) {
+            capture.weather.day.hour=0.0;
+            capture.weather.day.period=period;
+        }
+        return capture.render(frame,scene);
+    }
+    var close() => { scene.release(); }
+}

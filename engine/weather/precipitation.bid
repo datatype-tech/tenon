@@ -1,0 +1,97 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var s=import("engine.render.cpu.sampling");
+private var api=import("native.rays");
+private var f=import("engine.render.filter");
+
+private var project(ctx,p) => {
+    const c=ctx.camera;
+    const z=m.dot(p,c.forward);
+    const k=c.ortho ? 1.0 : math.max(0.05,z);
+    return [(1.0+m.dot(p,c.right)/(k*m.dot(c.right,c.right)))*0.5*ctx.width-0.5,
+            (1.0-m.dot(p,c.up)/(k*m.dot(c.up,c.up)))*0.5*ctx.height-0.5,z];
+}
+
+private var stamp(ctx,x,y,z,radius,color,opacity) => {
+    const size=num(math.ceil(radius));
+    const min_y=math.max(0,num(y)-size);
+    const max_y=math.min(ctx.height-1,num(y)+size);
+    const min_x=math.max(0,num(x)-size);
+    const max_x=math.min(ctx.width-1,num(x)+size);
+    for (var j=min_y;j<=max_y;j++) for (var i=min_x;i<=max_x;i++) {
+        const q=(x-i)*(x-i)+(y-j)*(y-j);
+        if (q>radius*radius) continue;
+        const index=j*ctx.width+i;
+        const depth=api.read(ctx.frame,index,3,0);
+        if (depth>0.0 && depth<z) continue;
+        const k=opacity*(1.0-q/(radius*radius));
+        const rgb=s.mix(f.sample3(ctx.frame,index,0,0),color,k);
+        if (api.rgb(ctx.frame,index,0,rgb[0],rgb[1],rgb[2])==0) return false;
+    }
+    return true;
+}
+
+private var line(ctx,a,b,r,color,opacity) => {
+    const dx=b[0]-a[0];
+    const dy=b[1]-a[1];
+    const n=math.min(128,num(math.ceil(math.max(math.abs(dx),math.abs(dy)))));
+    for (i in 0..=n) {
+        const u=double(i)/math.max(1,n);
+        if (!stamp(ctx,a[0]+dx*u,a[1]+dy*u,a[2]+(b[2]-a[2])*u,r,color,opacity)) return false;
+    }
+    return true;
+}
+
+private var bolt(ctx,w) => {
+    if (w.flash<0.18) return true;
+    const k=num(math.floor(w.time/5.6))*321;
+    const tint=[2.4,3.1,5.2];
+    var p=[ctx.width*(0.19+0.61*s.uniform(k+725)),-1.0,480.0];
+    for (i in 0..29) {
+        const q=[p[0]+ctx.height*0.046*(s.uniform(k+i)-0.46),p[1]+ctx.height*0.017,480.0];
+        if (!line(ctx,p,q,1.0+ctx.height*0.008,tint,w.flash*0.011) ||
+            !line(ctx,p,q,0.95+ctx.height*0.0005,tint,math.min(0.75,w.flash*0.24))) return false;
+        p=q;
+    }
+    return true;
+}
+
+private var wrap(x) => x-32.0*math.floor(x/32.0+0.5);
+
+// Advect a repeating volume in world space, then project with the actual lens.
+// The depth test keeps drops behind the foreground out of the final image.
+var draw(ctx,w) => {
+    if (w.wet<=0.0 && !w.snow) return true;
+    if (!bolt(ctx,w)) return false;
+    const c=ctx.camera;
+    const density=w.snow ? 0.85 : w.wet;
+    const count=num((7200.0+math.min(8800.0,0.025*ctx.width*ctx.height))*density);
+    const color=m.mul([0.77,0.89,1.0],1.2+w.flash*0.5);
+    const focal=0.5*ctx.height/math.sqrt(m.dot(c.up,c.up));
+    for (i in 0..count) {
+        const key=74201+i*9;
+        const a=s.uniform(key+3);
+        const vx=w.speed*(0.29+0.16*a);
+        const vy=w.snow ? -0.8-1.2*a : -9.0-7.2*a;
+        const vz=w.speed*0.06;
+        const drift=w.snow ? 0.41*math.sin(key+w.time*1.85) : 0.0;
+        const v=[wrap(s.uniform(key)*32.0+vx*w.time-c.eye[0]+drift),
+                 wrap(s.uniform(key+1)*32.0+vy*w.time-c.eye[1]),
+                 wrap(s.uniform(key+2)*32.0+vz*w.time-c.eye[2]-drift)];
+        const z=m.dot(v,c.forward);
+        if (z<math.max(0.72,c.near) || z>math.min(15.5,c.far)) continue;
+        const p=project(ctx,v);
+        if (p[0]<-6.0 || p[1]<-6.0 || p[0]>ctx.width+6.0 || p[1]>ctx.height+6.0) continue;
+        const k=focal/(c.ortho ? 1.0 : z);
+        const fade=s.smooth(0.8,2.6,z)*(1.0-s.smooth(10.0,15.5,z));
+        if (w.snow) {
+            const r=math.min(5.0,0.74+k*0.014);
+            if (!stamp(ctx,p[0],p[1],z,r,color,0.76*fade)) return false;
+        } else {
+            const tail=project(ctx,m.sub(v,m.mul([vx,vy,vz],0.007)));
+            const r=math.min(2.1,0.71+0.002*k);
+            if (!line(ctx,p,tail,r,color,0.165*fade)) return false;
+        }
+    }
+    return true;
+}

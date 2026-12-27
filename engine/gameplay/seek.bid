@@ -1,0 +1,12 @@
+// While a saved command is being reconstructed, game logic and audio voices
+// still advance. Device output, file samples and persistent writes are muted.
+private var restoring=false;
+var active() => restoring;
+
+var step(game,command) => {
+    if (restoring) return false;
+    restoring=true;
+    const ok=game.step(command) && game.audio(800);
+    restoring=false;
+    return ok;
+}

@@ -1,0 +1,65 @@
+private var m=import("engine.core.math3");
+private var sk=import("engine.animation.skeleton");
+
+private var palette(world,entities,b) => {
+    var mesh=-1;
+    var inverse=m.identity();
+    for (i in 0..b.joints.length()) {
+        const j=b.joints.get(i);
+        const node=b.meshes.get(i);
+        if (mesh!=node) {
+            mesh=node;
+            inverse=m.inverse(world.transform(entities.get(mesh)));
+        }
+        const bone=world.transform(entities.get(j));
+        const bind=sk.read_matrix(b.inverse,i*12);
+        const t=m.compose(m.compose(inverse,bone),bind);
+        for (k in 0..12) b.palette.set(i*12+k,t[k]);
+    }
+}
+
+private var morph(b,pose) => {
+    if (b.morphs.length()==0) return b.bind;
+    const out=b.working;
+    for (i in 0..b.bind.length()) out.set(i,b.bind.get(i));
+    for (var i=0;i<b.morphs.length();i+=2) {
+        const value=pose.get(b.morphs.get(i));
+        if (value==0.0) continue;
+        const start=b.morphs.get(i+1);
+        for (k in 0..6) out.set(start+k,out.get(start+k)+value*b.delta.get(i*3+k));
+    }
+    return out;
+}
+
+var apply(scene,skeleton,b,pose) => {
+    if (!skeleton.apply(scene.world,pose)) return false;
+    return deform(scene,skeleton.entities,b,pose);
+}
+
+var deform(scene,entities,b,pose) => {
+    palette(scene.world,entities,b);
+    const source=morph(b,pose);
+    const geo=scene.geometry;
+    for (i in 0..b.vertices.length()) {
+        var p=sk.vec(source,i*6);
+        var n=sk.vec(source,i*6+3);
+        const first=b.offsets.get(i);
+        const end=b.offsets.get(i+1);
+        if (first!=end) {
+            var t=sk.read_matrix(b.palette,b.links.get(first)*12);
+            if (first+1<end) {
+                const a=b.weights.get(first);
+                for (k in 0..12) t[k]*=a;
+                for (var j=first+1;j<end;j++) {
+                    const index=b.links.get(j)*12;
+                    const weight=b.weights.get(j);
+                    for (k in 0..12) t[k]+=weight*b.palette.get(index+k);
+                }
+            }
+            p=m.point(t,p);
+            n=m.point(m.normal_matrix(t),n);
+        }
+        geo.deform(b.vertices.get(i),p,m.unit(n));
+    }
+    return true;
+}

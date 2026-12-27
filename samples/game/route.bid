@@ -1,0 +1,26 @@
+private var space=import("engine.physics.world");
+private var math=import("std.math");
+
+const count=6;
+const exit=51.25;
+const left=[-3.0,9.2,17.4,25.6,33.7,41.8];
+const right=[7.6,15.7,24.0,32.0,40.0,56.5];
+const heights=[0.0,0.43,-0.16,0.24,0.76,0.12];
+const signal=[3.6,12.85,20.1,28.75,36.9,48.45];
+const post=[6.25,14.45,22.85,30.25,39.4,46.6];
+
+var segment(x) => {
+    for (i in 0..count) if (x<=right[i]) return i;
+    return count-1;
+}
+var build(physics) => {
+    if (!physics.open([0.0,-18.2,0.0])) return false;
+    for (i in 0..count) {
+        const w=right[i]-left[i];
+        const p=[left[i]+w*0.5,heights[i]-0.5,0.0];
+        if (physics.box(space.fixed,p,[w,1.0,2.1],0.0)==0) return false;
+    }
+    return true;
+}
+var beacon_y(i,time) => heights[i]+0.97+0.104*math.sin(time*2.45+i*1.73);
+var sentry_y(i,time) => heights[i]+1.42+0.38*math.sin(time*2.78+i*1.61);

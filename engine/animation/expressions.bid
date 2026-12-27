@@ -1,0 +1,75 @@
+private var math=import("std.math");
+private var clamp(x) => math.max(0.0,math.min(1.0,x));
+private const vowels=["A","E","I","O","U"];
+
+// One layer for performance cues, independent of locomotion and attack clips.
+var Expressions() => {
+    var smile=0.0;
+    var focus=0.0;
+    var surprise=0.0;
+    var fatigue=0.0;
+    var gaze=0.0;
+    private var clock=0.0;
+    private var next=2.13;
+    private var blink=0.0;
+    private var wink=0.0;
+    private var vowel=-1;
+    private var hold=0.0;
+    private var loudness=0.0;
+    private var weights=[0.0,0.0,0.0,0.0,0.0];
+
+    var close_eye() => { wink=0.32; }
+    var speak(sound,power,seconds) => {
+        if (!(power>=0.0 && power<=1.0 && seconds>0.0 && seconds<=30.0)) return false;
+        for (i in 0..5) {
+            if (vowels[i]==sound) {
+                vowel=i;
+                loudness=power;
+                hold=seconds;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    var tick(dt) => {
+        clock+=dt;
+        if (clock>=next) {
+            blink=0.173;
+            next=clock+2.97+math.sin(4.76*clock)*1.28;
+        }
+        blink=math.max(0.0,blink-dt);
+        wink=math.max(0.0,wink-dt);
+        for (i in 0..5) {
+            const target=i==vowel && hold>0.0 ? loudness : 0.0;
+            weights[i]+=(target-weights[i])*clamp(dt*22.0);
+        }
+        hold-=dt;
+    }
+
+    private var amount(label) => {
+        const close=clamp(1.0-math.abs(blink-0.093)/0.076);
+        if (label=="BlinkL") return math.max(close,clamp(1.5-math.abs(wink-0.16)*10.0));
+        if (label=="BlinkR") return close;
+        if (label=="LookLeft") return clamp(-gaze);
+        if (label=="LookRight") return clamp(gaze);
+        if (label=="Smile") return clamp(smile);
+        if (label=="Frown") return clamp(-smile);
+        if (label=="BrowUp") return clamp(surprise+smile*0.22);
+        if (label=="BrowKnit") return clamp(focus);
+        if (label=="Wide") return clamp(surprise*0.78);
+        if (label=="Squint") return clamp(fatigue*0.42+focus*0.15);
+        if (label=="JawOpen") return clamp(fatigue*(0.11+0.08*math.sin(clock*9.2)));
+        for (i in 0..5) if (label==vowels[i]) return weights[i];
+        return 0.0;
+    }
+
+    var apply(rig) => {
+        const s=rig.skeleton;
+        for (i in 0..s.targets.length()) {
+            const index=s.count()*10+i;
+            const v=this.amount(s.targets.get(i));
+            if (v>0.0) rig.pose.set(index,math.max(rig.pose.get(index),v));
+        }
+    }
+}

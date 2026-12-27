@@ -1,0 +1,26 @@
+private var fx=import("engine.effects.battle");
+private var m=import("engine.core.math3");
+
+var effects(scene,time) => {
+    const pool=scene.effects;
+    pool.clear(339);
+    if (time>=4.30 && time<5.13) {
+        fx.sparks(pool,[0.39,1.29,0.26],[1.25,1.4,0.65],16,3.2);
+        fx.flash(pool,[0.39,1.29,0.26],1.7,[18.0,3.2,0.41]);
+        return pool.tick(time-4.30);
+    }
+    if (time>=5.345 && time<6.15) {
+        const node=scene.world.find("Courier_Cylinder");
+        if (node<0) return false;
+        const tip=m.point(scene.world.transform(node),[0.0,-0.17,0.0]);
+        fx.flash(pool,tip,2.9,[5.4,17.0,24.0]);
+        fx.sparks(pool,tip,[3.2,0.45,1.7],12,1.65);
+        return pool.tick(time-5.345);
+    }
+    if (time>=7.03 && time<7.76) {
+        fx.dust(pool,[-0.15,0.06,0.02],[-1.5,0.29,0.04]);
+        fx.dust(pool,[0.15,0.06,0.02],[1.5,0.29,0.04]);
+        return pool.tick(time-7.03);
+    }
+    return true;
+}

@@ -1,0 +1,43 @@
+private var std=import("std");
+private var json=import("std.json");
+private var math=import("std.math");
+
+var array(a,n) => a.kind()=="array" && a.length()==n;
+var scalar(x) => x.kind()=="number" && math.finite(x.number());
+var text(x) => x.kind()=="string" && std.result(x.string()).ok && x.string()!="" && x.string().bytes()<=4096;
+var vector(x) => array(x,3) && scalar(x.at(0)) && scalar(x.at(1)) && scalar(x.at(2));
+var vec(x) => [x.at(0).number(),x.at(1).number(),x.at(2).number()];
+var boolean(x) => x.kind()=="boolean";
+var list(x) => x.kind()=="array" && x.length()<=4096;
+var optional(doc,name) => {
+    const found=std.result(doc.get(name));
+    return found.ok && found.value.kind()!="null" ? found.value : json.array();
+}
+var allowed(doc) => {
+    var keys=import("std.collections").set();
+    for (i in 0..doc.length()) {
+        const key=doc.key(i);
+        if (keys.has(key)) return false;
+        keys.add(key);
+        if (key=="version" || key=="duration" || key=="bars" || key=="fade") continue;
+        if (key!="camera" && key!="captions" && key!="clips" && key!="face" &&
+            key!="objects" && key!="markers" && key!="speech" && key!="properties" &&
+            key!="tracking" && key!="shake" && key!="look") return false;
+        if (!list(doc.get(key))) return false;
+    }
+    return true;
+}
+var header(doc) => doc.kind()=="object" && allowed(doc) &&
+    scalar(doc.get("version")) && doc.get("version").number()==1.0 &&
+    scalar(doc.get("duration")) && doc.get("duration").number()>0.0 &&
+    doc.get("duration").number()<=86400.0;
+var lens(a) => (array(a,7) || (array(a,8) && scalar(a.at(7)))) &&
+    scalar(a.at(0)) && vector(a.at(1)) && vector(a.at(2)) &&
+    scalar(a.at(3)) && scalar(a.at(4)) && scalar(a.at(5)) && boolean(a.at(6));
+var pose(a) => array(a,6) && scalar(a.at(0)) && vector(a.at(1)) && vector(a.at(2)) &&
+    vector(a.at(3)) && boolean(a.at(4)) && boolean(a.at(5));
+var caption(a) => array(a,4) && scalar(a.at(0)) && scalar(a.at(1)) && text(a.at(2)) && text(a.at(3));
+var cue(a) => array(a,5) && text(a.at(0)) && scalar(a.at(1)) && scalar(a.at(2)) &&
+    scalar(a.at(3)) && scalar(a.at(4));
+var clip(a) => array(a,5) && text(a.at(0)) && scalar(a.at(1)) && scalar(a.at(2)) &&
+    scalar(a.at(3)) && boolean(a.at(4));

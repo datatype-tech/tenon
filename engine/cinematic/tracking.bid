@@ -1,0 +1,91 @@
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var fmt=import("engine.cinematic.format");
+private var ease=import("engine.ui.animation");
+
+private var mode(name) => name=="aim" ? 1 : (name=="focus" ? 2 : (name=="both" ? 3 :
+    (name=="follow" ? 4 : 0)));
+
+// The local anchor is transformed *after* the actor's animation. Only the
+// resulting world-space point survives until camera sampling. No frame-to-frame
+// integration is involved, even during an interrupted focus pull.
+var Tracking() => {
+    private var targets=c.numbers();
+    private var modes=c.numbers();
+    private var keys=c.doubles();
+    private var at(i,k) => keys.get(7*i+k);
+    private var active= -1;
+    private var weight=0.0;
+    private var point=[0.0,0.0,0.0];
+    var cut=false;
+    var count() => targets.length();
+    var add(world,row,duration) => {
+        if (this.count()>=1024 || !fmt.array(row,7) || !fmt.text(row.at(0)) ||
+            !fmt.scalar(row.at(1)) || !fmt.scalar(row.at(2)) || !fmt.scalar(row.at(3)) ||
+            !fmt.vector(row.at(4)) || !fmt.scalar(row.at(5)) || !fmt.text(row.at(6))) return false;
+        const target=world.find(row.at(0).string());
+        const anchor=fmt.vec(row.at(4));
+        const start=row.at(1).number();
+        const stop=row.at(2).number();
+        const fade=row.at(3).number();
+        const amount=row.at(5).number();
+        const action=mode(row.at(6).string());
+        if (target<=0 || action==0 || !(start>=0.0 && start<stop && stop<=duration && fade>=0.0 &&
+            fade*2.0<=stop-start && amount>0.0 && amount<=1.0)) return false;
+        if (this.count()>0 && this.at(this.count()-1,1)>start) return false;
+        for (v in anchor) if (!(math.abs(v)<=1e8)) return false;
+        targets.push(target); modes.push(action);
+        keys.push(start); keys.push(stop); keys.push(fade); keys.push(amount);
+        for (v in anchor) keys.push(v);
+        return true;
+    }
+    private var find(t) => {
+        var lo=0;
+        var hi=this.count();
+        while (lo<hi) {
+            const mid=(lo+hi)/2;
+            if (this.at(mid,1)<=t) lo=mid+1;
+            else hi=mid;
+        }
+        return lo<this.count() && this.at(lo,0)<=t ? lo : -1;
+    }
+    var resolve(world,t) => {
+        const i=this.find(t);
+        cut=active!=i && ((active>=0 && this.at(active,2)==0.0) || (i>=0 && this.at(i,2)==0.0));
+        active=i;
+        if (i<0) return true;
+        const id=targets.get(i);
+        if (!world.valid(id)) return false;
+        weight=ease.window(t,this.at(i,0),this.at(i,1),this.at(i,2))*this.at(i,3);
+        point=m.point(world.transform(id),[this.at(i,4),this.at(i,5),this.at(i,6)]);
+        return math.finite(m.dot(point,point));
+    }
+    var apply(view) => {
+        if (active<0 || weight<=0.0) return view;
+        const action=modes.get(active);
+        const prior=m.sub(view.target,view.eye);
+        const delta=m.mul(m.sub(point,view.target),weight);
+        if (action==4) {
+            view.eye=m.add(view.eye,delta);
+            view.target=m.add(view.target,delta);
+            return view;
+        }
+        if (action!=2) {
+            const aim=m.add(prior,delta);
+            const side=m.cross(aim,view.up);
+            if (m.dot(side,side)>1e-10) {
+                view.target=m.add(view.target,delta);
+                view.up=m.unit(m.cross(side,aim));
+            }
+        }
+        if (action!=1) {
+            const forward=m.unit(m.sub(view.target,view.eye));
+            // Focus is the signed depth of the focal plane, not a slant distance.
+            const depth=m.dot(m.sub(point,view.eye),forward);
+            const old=view.focus>0.0 ? view.focus : math.sqrt(m.dot(prior,prior));
+            if (depth>view.near_clip) view.focus=old+weight*(depth-old);
+        }
+        return view;
+    }
+}

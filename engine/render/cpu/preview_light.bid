@@ -1,0 +1,136 @@
+private var api=import("native.rays");
+private var s=import("engine.render.cpu.sampling");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+
+var Surface() => {
+    var key= -1;
+    var base=zero;
+    var rough=0.0;
+    var emit=zero;
+    var albedo=zero;
+    var specular=zero;
+    var alpha2=0.0;
+    var occlusion=1.0;
+
+    var kind=0;
+    private var metal=0.0;
+    private var tint=zero;
+    private var color=zero;
+    private var scale=1.0;
+    private var amount=0.0;
+
+    var sample(p) => {
+        const value=import("engine.render.cpu.surface").geology(kind,p,scale);
+        base=s.mix(color,tint,s.clamp(value*amount,0.0,1.0));
+        albedo=m.mul(base,0.31831*(1.0-0.81*metal));
+        specular=s.mix([0.042,0.042,0.042],base,metal);
+    }
+    var load(a,k) => {
+        kind=num(a.get(k+10));
+        if (kind>=4) {
+            color=s.read(a,k);
+            scale=a.get(k+11);
+            tint=s.read(a,k+12);
+            amount=a.get(k+15);
+        }
+        key=k;
+        occlusion=1.0;
+        base=s.read(a,k);
+        metal=a.get(k+3);
+        rough=a.get(k+4);
+        emit=s.read(a,k+7);
+        this.finish();
+    }
+    private var finish() => {
+        albedo=m.mul(base,0.31831*(1.0-0.81*metal));
+        specular=s.mix([0.042,0.042,0.042],base,metal);
+        const alpha=math.max(0.075,rough*rough);
+        alpha2=alpha*alpha;
+    }
+
+    // A cached material is valid until the next hit uses a texture.
+    var resolve(ctx,origin,d,t,point) => {
+        const id=ctx.frame;
+        const index=num(api.hit(id,3));
+        var normal=zero;
+        if (ctx.maps.get(index)>0) {
+            const contact=import("engine.render.cpu.surface").Contact(ctx,origin,d,t);
+            key= -1;
+            kind=0;
+            base=contact.color;
+            rough=contact.rough;
+            metal=contact.metal;
+            emit=contact.emission;
+            occlusion=contact.occlusion;
+            this.finish();
+            normal=contact.n;
+        } else {
+            if (index*16!=key) this.load(ctx.materials,index*16);
+            if (kind>=4) this.sample(point);
+            normal=m.unit([api.hit(id,4),api.hit(id,5),api.hit(id,6)]);
+        }
+        return m.dot(normal,d)>0.0 ? m.mul(normal,-1.0) : normal;
+    }
+}
+
+var Source() => {
+    var blended=false;
+    private var visibility(frame,p,d,limit) => {
+        var start=0.001;
+        var weight=1.0;
+        for (i in 0..24) {
+            const t=s.cast(frame,p,d,start,limit,1);
+            if (t<0.0) break;
+            weight*=1.0-api.hit(frame,19);
+            if (weight<0.0001) return 0.0;
+            start=t+math.max(1e-5,t*1e-6);
+        }
+        return weight;
+    }
+    var type= -1;
+    var position=zero;
+    var axis=zero;
+    var energy=zero;
+    var range2=0.0;
+    var inner=0.0;
+    var outer=0.0;
+    var init(lights,i) => {
+        if (i>=lights.length()) return;
+        type=num(lights.get(i));
+        position=s.read(lights,i+1);
+        axis=m.mul(s.read(lights,i+4),-1.0);
+        energy=s.read(lights,i+7);
+        const limit=lights.get(i+10);
+        range2=limit*limit;
+        inner=lights.get(i+12);
+        outer=lights.get(i+13);
+    }
+    var apply(frame,p,d,n,h,shadow) => {
+        if (type<0) return zero;
+        var dir=axis;
+        var power=1.0;
+        var distance=1e5;
+        if (type>0) {
+            dir=m.sub(position,p);
+            const r=m.dot(dir,dir);
+            if (r>range2 || r<0.00001) return zero;
+            distance=math.sqrt(r);
+            dir=m.mul(dir,1.0/distance);
+            power=1.0/math.max(0.05,r);
+            if (type==2) power*=s.smooth(outer,inner,m.dot(dir,axis));
+            if (type==3) power*=math.max(0.0,m.dot(dir,axis));
+        }
+        const nl=m.dot(n,dir);
+        if (nl<=0.0 || power<=0.0) return zero;
+        if (shadow && blended) power*=this.visibility(frame,p,dir,distance);
+        else if (shadow && api.blocked(frame,p[0],p[1],p[2],dir[0],dir[1],dir[2],
+                                  0.001,distance)==1) return zero;
+        const nh=math.max(0.0,m.dot(n,m.unit(m.sub(dir,d))));
+        const w=1.0+nh*nh*(h.alpha2-1.0);
+        const spec=math.min(5.0,0.07958*h.alpha2/(w*w));
+        const value=m.mul(m.add(h.albedo,m.mul(h.specular,spec)),nl*power);
+        return s.times(value,energy);
+    }
+}

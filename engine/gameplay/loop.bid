@@ -1,0 +1,122 @@
+private var platform=import("native.platform");
+private var input=import("engine.gameplay.command");
+private var output=import("engine.app.output");
+private var time=import("std.time");
+private var math=import("std.math");
+
+@interface
+var Game() => {
+    var begin(options);
+    var step(command);
+    var pilot();
+    var audio(samples);
+    var live(seconds);
+    var draw(frame,capture);
+    var stats();
+    var end(success);
+}
+
+var Loop() => {
+    private var controls=import("engine.gameplay.controls").Controls();
+    private var tape=import("engine.gameplay.replay").Tape();
+    private var samples=0;
+    private var steps=0;
+    private var frames=0;
+    private var rendered=0;
+    private var elapsed=0.0;
+
+    private var tick(game,options) => {
+        const cfg=options.game;
+        var code=controls.consume();
+        var ui=cfg.menu.events.consume();
+        if (cfg.replay!="") {
+            code=cfg.tape.next();
+            ui=cfg.tape.action();
+        } else if (cfg.demo) code=game.pilot().encode();
+        if (cfg.demo) ui=0;
+        if (cfg.record!="" && !tape.record(code,ui)) return false;
+        var cmd=input.Command();
+        if (!cmd.decode(code)) return false;
+        cmd.ui=ui;
+        steps++;
+        return game.step(cmd);
+    }
+
+    // Integer sample boundaries avoid accumulating frame-rate conversion errors.
+    // A replay and a live simulation consume the same 800 samples per fixed tick.
+    private var advance(game,options,end) => {
+        while (samples<end) {
+            if (samples%800==0 && !this.tick(game,options)) return false;
+            const n=math.min(end-samples,800-samples%800);
+            if (!options.window && !game.audio(n)) return false;
+            samples+=n;
+        }
+        return true;
+    }
+
+    var run(id,game,options) => {
+        var capture=options.capture;
+        const cfg=options.game;
+        const interactive=options.window && !options.bounded && !cfg.demo && cfg.replay=="";
+        const window=options.window;
+        if (!tape.start(game,cfg,cfg.record!="",(i,total)=>window ? platform.poll() : 1)) return false;
+        if (options.window) controls.bind();
+        const start=time.monotonic();
+        var last=start;
+        var clock=0.0;
+        while (interactive || frames<options.frames) {
+            var target=num(math.round((frames+1)*48000.0/options.fps));
+            if (cfg.replay!="") {
+                if (samples>=cfg.tape.ticks*800) break;
+                target=math.min(target,cfg.tape.ticks*800);
+            }
+            if (options.window) {
+                const state=controls.poll(cfg.menu,capture.width,capture.height);
+                if (state<0) return false;
+                if (state==0) break;
+                const now=time.monotonic();
+                const stride=math.min(0.35,now-last);
+                last=now;
+                if (interactive) {
+                    clock+=stride;
+                    if (frames>0 && clock<1.0/60.0) { time.sleep(0.001); continue; }
+                    const ticks=math.max(1,num(clock*60.0));
+                    clock=math.max(0.0,clock-ticks/60.0);
+                    target=samples+ticks*800;
+                }
+                if (frames>0 && !interactive) {
+                    const delay=frames/options.fps-time.elapsed(start);
+                    if (delay>0.0) time.sleep(delay);
+                }
+            }
+            if (!this.advance(game,options,target)) return false;
+            if (options.window && !game.live(0.24)) return false;
+            const final=frames+1==options.frames ||
+                (cfg.replay!="" && samples==cfg.tape.ticks*800);
+            if (options.window || (options.sequence!="" && frames>=options.first) || final ||
+                ((capture.history>0.0 || capture.stage.temporal) && frames>=options.first) ||
+                (options.aov_dir!="" && frames+2==options.frames)) {
+                if (!options.stable) capture.seed=(options.capture.seed+frames)%2147483648;
+                capture.weather.time=double(samples+cfg.resume_tick*800)/48000.0;
+                capture.stage.seconds=1.0/options.fps;
+                capture.profile.start();
+                if (!game.draw(id,capture)) return false;
+                if (frames>=options.first && options.sequence!="" && !output.frame(id,options,frames)) return false;
+                if (options.window && !capture.present(id,0,false)) return false;
+                rendered++;
+            }
+            frames++;
+        }
+        if (frames==0) return true;
+        if (cfg.record!="" && !tape.save(cfg.record)) return false;
+        const export_file=!interactive || cfg.save || options.aov_dir!="";
+        if (export_file && !output.save(id,options)) return false;
+        elapsed=time.elapsed(start);
+        game.stats();
+        capture.profile.report();
+        if (capture.detail>0.0 && rendered>0) import("engine.render.detail").report(id);
+        print("Tenon | {num} ticks | {num} frames drawn | {num}x{num} | {double} s | {str}\n",
+              steps,rendered,capture.width,capture.height,elapsed,export_file ? options.output : "window");
+        return true;
+    }
+}

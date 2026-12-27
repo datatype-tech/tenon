@@ -1,0 +1,16 @@
+private var runtime=import("engine.gameplay.loop");
+
+private var fail(message) => import("std.io").write_error("Tenon: "+message+"\n");
+
+var start(options,entry) => {
+    var ctx=import("engine.app.context").Context(options);
+    const ready=ctx.open();
+    if (ready!=0) { ctx.close(); return ready; }
+    var game=runtime.Game(entry);
+    var runner=runtime.Loop();
+    var ok=game.begin(ctx.options) && runner.run(ctx.id,game,ctx.options);
+    ok=game.end(ok) && ok;
+    ctx.close();
+    if (!ok) fail("game session failed");
+    return ok ? 0 : 1;
+}

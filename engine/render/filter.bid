@@ -1,0 +1,103 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var api=import("native.rays");
+private var peak(a) => math.max(a[0],math.max(a[1],a[2]));
+
+var sample3(frame,i,k,source) => [
+    api.read(frame,i,k,source),api.read(frame,i,k+1,source),api.read(frame,i,k+2,source)
+];
+
+private var denoise(frame,w,h,x,y,radius,detail) => {
+    const index=y*w+x;
+    const z=api.read(frame,index,3,0);
+    const a=sample3(frame,index,0,0);
+    if (z<=0.0) return a;
+    const id=api.read(frame,index,14,0);
+    const n=sample3(frame,index,4,0);
+    const color=sample3(frame,index,8,0);
+    var total=1.0;
+    var sum=a;
+    const intensity=peak(a);
+    var strongest=0.0;
+    var second=0.0;
+    var count=0;
+    for (var j=math.max(0,y-2);j<=math.min(h-1,y+2);j++) {
+        for (var i=math.max(0,x-2);i<=math.min(w-1,x+2);i++) {
+            const k=j*w+i;
+            if (k==index || api.read(frame,k,14,0)!=id) continue;
+            const dz=math.abs(api.read(frame,k,3,0)-z)/math.max(0.02,z*0.035);
+            const da=m.sub(sample3(frame,k,8,0),color);
+            const dn=math.max(0.0,1.0-m.dot(n,sample3(frame,k,4,0)));
+            const b=sample3(frame,k,0,0);
+            const dc=m.sub(a,b);
+            const contrast=m.dot(dc,dc)/(0.025+m.dot(a,a)+m.dot(b,b));
+            const dist=(x-i)*(x-i)+(y-j)*(y-j);
+            const edge=dz+dn*32.0+24.0*m.dot(da,da);
+            const light=peak(b);
+            if (edge<1.3) {
+                second=math.max(second,math.min(light,strongest));
+                strongest=math.max(strongest,light);
+                count++;
+            }
+            const clamp=math.min(1.0,(0.075+2.35*intensity)/(light+0.00001));
+            const weight=math.exp(-radius*dist-edge-detail*contrast)*clamp;
+            total+=weight;
+            sum=m.add(sum,m.mul(b,weight));
+        }
+    }
+    // Require several neighbors on the same surface. Thin features, silhouette
+    // pixels and contiguous lights retain their own high radiance.
+    if (count>=7 && total>1.16 && intensity>second*2.5+0.12) {
+        const limit=0.07+second*1.65;
+        sum=m.sub(sum,m.mul(a,1.0-limit/intensity));
+    }
+    return m.mul(sum,1.0/total);
+}
+
+var spatial(frame,w,h,count) => {
+    const radius=0.32+math.min(count*0.015,0.6);
+    const detail=math.min(0.4+count*0.15,3.0);
+    for (y in 0..h) {
+        for (x in 0..w) {
+            const c=denoise(frame,w,h,x,y,radius,detail);
+            if (api.rgb(frame,y*w+x,1,c[0],c[1],c[2])==0) return false;
+        }
+    }
+    return api.resolve(frame)==1;
+}
+
+var matches(frame,i,k,depth) => {
+    if (api.read(frame,i,14,0)!=api.read(frame,k,14,1) ||
+        math.abs(depth-api.read(frame,k,3,1))>math.max(0.01,depth*0.02) ||
+        m.dot(sample3(frame,i,4,0),sample3(frame,k,4,1))<0.95) return false;
+    const d=m.sub(sample3(frame,i,8,0),sample3(frame,k,8,1));
+    return m.dot(d,d)<0.04 && math.abs(api.read(frame,i,7,0)-api.read(frame,k,7,1))<0.15;
+}
+
+var temporal(frame,w,h,weight,volumes) => {
+    if (weight<=0.0 || api.mode(frame)==0) return true;
+    for (index in 0..(w*h)) {
+        const z=api.read(frame,index,15,0);
+        if (z<=0.0) continue;
+        const u=index%w+api.read(frame,index,12,0);
+        const v=index/w+api.read(frame,index,13,0);
+        if (!(u>=-1.0 && v>=-1.0 && u<w && v<h)) continue;
+        const left=num(math.floor(u));
+        const top=num(math.floor(v));
+        const now=sample3(frame,index,0,0);
+        var color=now;
+        for (var j=top;j<=top+1;j++) {
+            for (var i=left;i<=left+1;i++) {
+                if (i<0 || j<0 || i>=w || j>=h) continue;
+                const area=(1.0-math.abs(u-i))*(1.0-math.abs(v-j));
+                const k=j*w+i;
+                if (area<=0.0 || !matches(frame,index,k,z)) continue;
+                const delta=m.sub(sample3(frame,k,0,1),now);
+                if (volumes && m.dot(delta,delta)>0.04) continue;
+                color=m.add(color,m.mul(delta,weight*area));
+            }
+        }
+        if (api.rgb(frame,index,0,color[0],color[1],color[2])==0) return false;
+    }
+    return true;
+}

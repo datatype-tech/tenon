@@ -1,0 +1,89 @@
+private var test=import("std.test");
+private var form=import("engine.ui.form");
+private var settings=import("samples.game.settings");
+private var replay=import("engine.gameplay.replay");
+private var cmd=import("engine.gameplay.command");
+
+var main() => {
+    const row=import("engine.ui.layout").Box(0.0,0.0,200.0,30.0);
+    const span=form.Form().track(row);
+    var focus=import("engine.ui.focus").Focus();
+    test.assert(focus.add("volume",row,true) && focus.add("disabled",row,false),"add rows");
+    const e=focus.events;
+    test.assert(!e.slider(0,0.0,0.0,16,10) && !e.slider(0,0.0,1.0,254,2) &&
+        !e.bind(1,-1,1,1) && !e.bind(2,0,0,0),"invalid event binding");
+    test.assert(e.slider(0,span.x,span.w,16,10) && e.bind(0,9,8,9),"slider");
+    focus.pointer(15.0,10.0,true,true);
+    test.assert(e.consume()==0 && focus.pressed()=="","label click does not mute");
+    focus.pointer(span.x+0.51*span.w,16.0,true,false);
+    test.assert(e.consume()==21 && focus.pressed()=="volume","capture track");
+    focus.pointer(span.x,16.0,false,false);
+    focus.pointer(-40.0,92.0,false,false);
+    focus.pointer(500.0,92.0,false,true);
+    test.assert(e.consume()==26 && e.consume()==0 && focus.pressed()=="","coalesced drag off row");
+    test.assert(focus.adjust(-1) && focus.activate() && e.consume()==8 && e.consume()==9,"keyboard");
+    test.assert(e.bind(1,8,8,8) && !focus.shortcut("disabled"),"disabled shortcut");
+    test.assert(e.selector(0,span.x,span.w),"picker");
+    focus.pointer(span.x,10.0,true,true);
+    focus.pointer(span.x+span.w,10.0,true,true);
+    test.assert(e.consume()==8 && e.consume()==9,"two pointer directions");
+    for (i in 1..17) test.assert(e.post(i),"capacity");
+    test.assert(!e.post(17),"bounded");
+    for (i in 1..17) test.assert(e.consume()==i,"fifo order");
+    test.assert(e.consume()==0 && !e.post(256),"empty");
+
+    const pad=import("engine.ui.pad").Pad();
+    test.assert(pad.hint("A D","前后") && !pad.hint("","空") && !pad.hint("F","多\n行"),"hint labels");
+    test.assert(!pad.button("upper","pause","P","Pause") && !pad.button("left","other","?","Unknown"),
+        "reject unbound controls");
+    test.assert(pad.button("left","left","◀","上一场") && pad.button("left","right","▶","下一场") &&
+        !pad.button("left","back","B","Back"),"two motion buttons");
+    test.assert(pad.button("primary","jump","J","Jump") && !pad.button("primary","fire","F","Fire") &&
+        pad.button("right","guard","G","Guard") && pad.button("right","aim-up","+","Zoom in") &&
+        pad.button("right","aim-down","−","Zoom out") && !pad.button("right","mute","M","Mute"),
+        "primary and up to four actions");
+    var cfg=import("engine.app.options").Options();
+    cfg.game.chinese=true;
+    cfg.game.settings=true;
+    cfg.capture.weather.style="rain";
+    var menu=import("samples.game.menu").Menu();
+    menu.setup(cfg);
+    const shared=cfg.game.menu;
+    menu.command(shared.events.consume());
+    test.assert(menu.panel.active && shared.events.modal() && shared.count()==5,"auto open");
+    test.assert(menu.panel.style()=="rain" && menu.panel.zh && menu.panel.shake,"defaults");
+    shared.adjust(-1);
+    menu.command(shared.events.consume());
+    test.assert(menu.panel.loudness()==0.9,"lower volume");
+    shared.move(1);
+    shared.adjust(-1);
+    menu.command(shared.events.consume());
+    test.assert(menu.panel.style()=="off","previous weather");
+    shared.adjust(1);
+    menu.command(shared.events.consume());
+    test.assert(menu.panel.style()=="rain","back to command line weather");
+    shared.move(1);
+    shared.activate();
+    menu.command(shared.events.consume());
+    shared.move(1);
+    shared.activate();
+    menu.command(shared.events.consume());
+    test.assert(!menu.panel.zh && !menu.panel.shake,"toggles");
+    shared.events.cancel();
+    menu.command(shared.events.consume());
+    test.assert(!menu.panel.active && !shared.events.modal() && shared.selected()=="settings","restore focus");
+    test.assert(shared.shortcut("settings") && shared.events.consume()==settings.open,"shortcut");
+
+    const file=import("std.process").arg(1);
+    const value=cmd.Command().encode();
+    var tape=replay.Tape();
+    tape.intro=true;
+    test.assert(!tape.record(value,256) && !tape.record(cmd.limit,1),"reject invalid event");
+    for (i in [0,0,1,1,2,255]) test.assert(tape.record(value,i),"record");
+    test.assert(tape.save(file),"save");
+    var read=replay.Tape();
+    test.assert(read.load(file) && read.intro && read.ticks==6,"open recorded timeline");
+    for (i in [0,0,1,1,2,255]) test.assert(read.next()==value && read.action()==i,"round trip");
+    test.assert(read.next()==-1,"end");
+    return test.report();
+}

@@ -1,0 +1,139 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var s=import("engine.render.cpu.sampling");
+private var rock=import("samples.waters.stone");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+private const across=12;
+private const high=18;
+private const stride=across+1;
+private const count=stride*(high+1);
+
+private var emit(g,build,index,p,n) => {
+    if (build) g.vertex(p,n);
+    else g.deform(index,p,n);
+}
+
+// Tension goes to zero along the free edge, and the sewn panels
+// straighten along their battens. Keep the same topology during seeks.
+private var sheet(g,root,build,start,width,bottom,height,time,pressure) => {
+    const sign=width<0.0 ? -1.0 : 1.0;
+    for (j in 0..=high) {
+        const v=double(j)/high;
+        const chord=width*(1.0-v*0.985);
+        const a=5.2*time-3.4*v;
+        const fill=0.19*pressure*(1.0+0.19*math.sin(a)+0.12*math.sin(1.7*a));
+        const bend=0.007*math.sin(v*12*math.pi-0.8);
+        const wrinkle=0.013*pressure*(0.5+0.5*math.cos(7.3*v+2.1*time));
+        for (i in 0..=across) {
+            const u=double(i)/across;
+            const x=start+u*chord;
+            const y=bottom+v*height+0.04*u*width;
+            const phase=9.3*time+u*2.4-v*5.6;
+            const free=u*u*u*u*0.039*pressure;
+            const arch=math.sin(u*math.pi);
+            const fold=21.2*u-7.3*v+phase*0.42;
+            const camber=fill+bend+wrinkle*math.sin(fold);
+            const z=math.abs(chord)*(camber*arch+free*math.sin(phase));
+            const dx=sign*(math.pi*camber*math.cos(u*math.pi)+
+                wrinkle*22.208*math.cos(fold)*arch+2.4*free*math.cos(phase));
+            const dy=(0.264*math.cos(v*12*math.pi-0.8)-9.65*wrinkle*math.cos(fold))*arch;
+            const n=m.unit([-dx,z/height-math.abs(chord)*dy/height,1.0]);
+            const index=root+j*stride+i;
+            emit(g,build,index,[x,y,z],n);
+            if (!build || i==0 || j==0) continue;
+            g.face(index-stride-1,index-stride,index);
+            g.face(index,index-1,index-stride-1);
+        }
+    }
+}
+
+// Bind trim to the animated surface by barycentric coordinates. This
+// avoids a second cloth simulation or rigid decals floating in the wind.
+private var attach(g,root,build,index,u,v,thickness) => {
+    const x=u*across; const y=v*high;
+    const i=math.min(across-1,num(x)); const j=math.min(high-1,num(y));
+    const a=root+j*stride+i;
+    const b=a+stride+1;
+    const c=a+(x-i>y-j ? 1 : stride);
+    const wa=1.0-math.max(x-i,y-j);
+    const wb=math.min(x-i,y-j);
+    const wc=1.0-wa-wb;
+    const p=m.add(m.mul(g.position(a),wa),m.add(m.mul(g.position(b),wb),m.mul(g.position(c),wc)));
+    const n=m.unit(m.add(m.mul(g.normal(a),wa),m.add(m.mul(g.normal(b),wb),m.mul(g.normal(c),wc))));
+    emit(g,build,index,m.add(p,m.mul(n,thickness)),n);
+}
+
+private var trim(g,root,begin,build) => {
+    var at=begin;
+    for (j in 0..6) {
+        const v=j/6.0;
+        for (i in 0..=across) {
+            const u=double(i)/across;
+            attach(g,root,build,at,u,v,0.002);
+            attach(g,root,build,at+1,u,v+(j==0 ? 0.013 : 0.004),0.002);
+            if (i>0 && build) {
+                g.face(at-2,at,at+1);
+                g.face(at-2,at+1,at-1);
+            }
+            at+=2;
+        }
+    }
+    for (j in 0..=high) {
+        const v=double(j)/high;
+        attach(g,root,build,at,0.979,v,0.002);
+        attach(g,root,build,at+1,1.0,v,0.002);
+        if (j>0 && build) {
+            g.face(at-2,at-1,at+1);
+            g.face(at-2,at+1,at);
+        }
+        at+=2;
+    }
+    return at;
+}
+
+private var compass(g,root,begin,build) => {
+    // A four-point star in a stitched ring on the mainsail.
+    const v=0.403;
+    attach(g,root,build,begin,0.49,v,0.015);
+    for (i in 0..16) {
+        const a=math.pi*i/8.0;
+        const r=i%4==0 ? 0.201 : (i%2==0 ? 0.104 : 0.064);
+        const y=v+math.sin(a)*r*0.382;
+        const u=(0.49*(1.0-v*0.985)+math.cos(a)*r*0.603)/(1.0-y*0.985);
+        attach(g,root,build,begin+1+i,u,y,0.015);
+    }
+    if (build) for (i in 0..16) g.face(begin,begin+1+(i+1)%16,begin+1+i);
+    for (i in 0..=28) {
+        const a=math.pi*i/14.0;
+        const j=begin+17+i*2;
+        for (k in 0..2) {
+            const r=k==0 ? 0.155 : 0.168;
+            const y=v+math.sin(a)*r*0.32;
+            const u=(0.49*(1.0-v*0.985)+math.cos(a)*r*0.603)/(1.0-y*0.985);
+            attach(g,root,build,j+k,u,y,0.011);
+        }
+        if (build && i>0) { g.face(j-2,j,j+1); g.face(j-2,j+1,j-1); }
+    }
+}
+
+var build(scene,parent,name,material,border,badge,x,width,y,height) => {
+    const g=scene.geometry;
+    const root=g.vertices();
+    sheet(g,root,true,x,width,y,height,0.0,1.0);
+    if (rock.part(scene,name,material,parent,zero,zero,one)<0) return false;
+    const next=trim(g,root,root+count,true);
+    if (rock.part(scene,name+"Trim",border,parent,zero,zero,one)<0) return false;
+    if (badge<0) return true;
+    compass(g,root,next,true);
+    return rock.part(scene,name+"Rose",badge,parent,zero,zero,one)>0;
+}
+
+var pose(g,root,x,width,y,height,time,pressure,badge) => {
+    const end=root+count+12*stride+2*(high+1)+(badge ? 75 : 0);
+    if (root<0 || end>g.vertices()) return false;
+    sheet(g,root,false,x,width,y,height,time,pressure);
+    const next=trim(g,root,root+count,false);
+    if (badge) compass(g,root,next,false);
+    return true;
+}

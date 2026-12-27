@@ -1,0 +1,186 @@
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var tree=import("engine.core.world");
+private var cameras=import("engine.render.camera");
+private var mesh=import("engine.render.mesh");
+private var rt=import("native.render");
+private var texture=import("native.texture");
+
+var Scene() => {
+    var atmosphere=import("engine.render.atmosphere").Atmosphere();
+    var timeline=import("engine.animation.timeline").Timeline();
+    var rig=import("engine.animation.rig").Rig();
+    var effects=import("engine.effects.particles").Particles();
+    var world=tree.World();
+    var geometry=import("engine.render.geometry").Geometry();
+    var camera=cameras.Camera();
+    var climate="off";
+    var wind_load=1.0;
+    var fog_start=2.6;
+    var water=import("engine.fluid.water").Water();
+    var terrain=import("engine.render.terrain").Terrain();
+    var zenith=[0.20,0.36,0.63];
+    var horizon=[0.82,0.83,0.90];
+    var ground=[0.16,0.14,0.12];
+    var materials=c.doubles();
+    var lights=import("engine.render.lights").Lights();
+    // Shared like the material list, including when a loader receives a copy of Scene.
+    private var atlas=c.numbers();
+    private var submitted=c.numbers();
+    private var uploaded=c.doubles();
+    private var changed=c.bools();
+
+    var images() => {
+        if (atlas.length()==0) {
+            const handle=texture.create();
+            if (handle<=0) return handle;
+            atlas.push(handle);
+        }
+        return atlas.get(0);
+    }
+    var bind_images(frame) => atlas.length()==0 || texture.attach(atlas.get(0),frame)!=0;
+    var alpha(material,mode,value,cutoff) => {
+        const code=mode=="opaque" ? 0 : (mode=="mask" ? 1 : (mode=="blend" ? 2 : -1));
+        if (material<0 || material>=this.material_count() || code<0 ||
+            !(value>=0.0 && value<=1.0 && cutoff>=0.0 && cutoff<=1.0)) return false;
+        const result=texture.alpha(this.images(),material,code,value,cutoff);
+        if (result==1 && material<changed.length()) changed.set(material,true);
+        return result!=0;
+    }
+    var map(material,slot,path) => {
+        if (material<0 || material>=this.material_count()) return false;
+        const atlas_id=this.images();
+        if (texture.load(atlas_id,material,slot,path)!=1 ||
+            !import("engine.assets.mipmaps").generate(atlas_id)) return false;
+        submitted.clear();
+        return true;
+    }
+    var release() => {
+        if (atlas.length()>0) texture.release(atlas.get(0));
+        atlas.clear();
+        submitted.clear();
+    }
+
+    // Painted bounce light may follow the sun, while true emitters (lamps,
+    // windows, fire) keep their authored radiance at night. Never scale the
+    // source table in place, it can be shared by several cameras and shots.
+    private var tints=c.numbers();
+    var sunlit(index) => {
+        if (index<0 || index>=this.material_count()) return false;
+        for (i in 0..tints.length()) if (tints.get(i)==index) return true;
+        tints.push(index);
+        return true;
+    }
+    var daylight(sky) => {
+        if (!sky.day.active) return;
+        lights.day=sky.day;
+        lights.darkness=1.0-sky.day.daylight;
+        zenith=sky.top;
+        horizon=sky.haze;
+        ground=sky.ground();
+        atmosphere.enabled=false;
+        if (tints.length()==0) return;
+        var local=c.doubles();
+        for (i in 0..materials.length()) local.push(materials.get(i));
+        for (i in 0..tints.length()) {
+            const base=tints.get(i)*16+7;
+            if (base+2>=local.length()) continue;
+            for (k in 0..3) local.set(base+k,materials.get(base+k)*sky.day.fill);
+        }
+        materials=local;
+    }
+
+    var material_count() => materials.length()/16;
+    var surface(rgb,metal,rough,transmit,ior,emit,pattern,scale,tint,amount) => {
+        const index=this.material_count();
+        if (index>=256) return -1;
+        for (v in [rgb[0],rgb[1],rgb[2],metal,rough,transmit,ior,emit[0],emit[1],emit[2],
+                   double(pattern),scale,tint[0],tint[1],tint[2],amount]) materials.push(v);
+        return index;
+    }
+    var material(rgb,metal,rough) => {
+        return this.surface(rgb,metal,rough,0.0,1.5,[0.0,0.0,0.0],0,1.0,rgb,0.0);
+    }
+
+    var light(kind,position,direction,energy,range,radius,inner,outer) => {
+        lights.add(-1,kind,position,direction,energy,range,radius,inner,outer);
+    }
+    var bind_light(id,kind,direction,energy,range,radius,inner,outer) => {
+        if (!world.valid(id)) return false;
+        lights.add(id,kind,[0.0,0.0,0.0],direction,energy,range,radius,inner,outer);
+        return true;
+    }
+    var sun(direction,rgb,angle) => {
+        this.light(0,[0.0,0.0,0.0],direction,rgb,1e6,m.tangent(angle),0.0,0.0);
+    }
+    var rect(position,direction,energy,range,width,height) => {
+        this.light(3,position,direction,energy,range,0.0,width,height);
+    }
+    var point(position,rgb,range,radius) => {
+        this.light(1,position,[0.0,-1.0,0.0],rgb,range,radius,0.0,0.0);
+    }
+    var add(name,parent,kind,material,position,rotation,size) => {
+        const id=world.spawn(name,parent);
+        if (id<0) return -1;
+        if (!world.set_local(id,m.transform(position,rotation,size)) ||
+            (kind!="group" && !world.set_geometry(id,kind,material))) {
+            world.destroy(id);
+            return -1;
+        }
+        return id;
+    }
+
+    private var set_sky(frame) => rt.sky(frame,zenith[0],zenith[1],zenith[2],
+        horizon[0],horizon[1],horizon[2],ground[0],ground[1],ground[2])==1;
+
+    private var current(frame) => submitted.length()==7 && submitted.get(0)==frame &&
+                                   submitted.get(1)==rt.revision(frame);
+
+    var sync(frame) => {
+        if (!this.current(frame) || submitted.get(2)!=world.version() ||
+            submitted.get(3)!=materials.length() || submitted.get(4)!=lights.length() ||
+            submitted.get(5)!=geometry.version() || submitted.get(6)!=terrain.version())
+            return this.upload(frame);
+        // Upload changed constants and alpha state without rebuilding the BVH
+        // or resending mesh vertices and atlas pixels.
+        const a=materials;
+        for (k in 0..this.material_count()) {
+            const i=k*16;
+            var dirty=changed.get(k);
+            for (j in 0..16) if (uploaded.get(i+j)!=a.get(i+j)) { dirty=true; break; }
+            if (!dirty) continue;
+            const maps=atlas.length()==0 ? 0 : atlas.get(0);
+            if (rt.revise(frame,maps,k,a.get(i),a.get(i+1),a.get(i+2),a.get(i+3),a.get(i+4),
+                    a.get(i+5),a.get(i+6),a.get(i+7),a.get(i+8),a.get(i+9),num(a.get(i+10)),
+                    a.get(i+11),a.get(i+12),a.get(i+13),a.get(i+14),a.get(i+15))<0)
+                return false;
+            changed.set(k,false);
+            for (j in 0..16) uploaded.set(i+j,a.get(i+j));
+        }
+        return this.set_sky(frame);
+    }
+
+    var upload(frame) => {
+        if (materials.length()%16!=0 || materials.length()>4096) return false;
+        if (!this.current(frame) && rt.reset_history(frame)==0) return false;
+        if (rt.clear(frame)==0 || !this.set_sky(frame)) return false;
+        const a=materials;
+        for (var i=0;i<a.length();i+=16) {
+            if (rt.material(frame,a.get(i),a.get(i+1),a.get(i+2),a.get(i+3),a.get(i+4),
+                    a.get(i+5),a.get(i+6),a.get(i+7),a.get(i+8),a.get(i+9),num(a.get(i+10)),
+                    a.get(i+11),a.get(i+12),a.get(i+13),a.get(i+14),a.get(i+15))<0)
+                return false;
+        }
+
+        if (!this.bind_images(frame)) return false;
+        if (!mesh.upload(frame,world,geometry) || !terrain.upload(frame,world)) return false;
+        submitted.clear();
+        uploaded.clear();
+        changed.clear();
+        for (i in 0..this.material_count()) changed.push(false);
+        for (i in 0..a.length()) uploaded.push(a.get(i));
+        for (n in [frame,rt.revision(frame),world.version(),materials.length(),lights.length(),geometry.version(),terrain.version()])
+            submitted.push(n);
+        return true;
+    }
+}

@@ -1,0 +1,24 @@
+private var engine=import("engine.render.scene");
+
+var build() => {
+    var s=engine.Scene();
+    const zero=[0.0,0.0,0.0];
+    const tile=s.surface([0.48,0.50,0.56],0.0,0.52,0.0,1.5,zero,1,0.62,[0.16,0.16,0.18],0.65);
+    const jade=s.material([0.015,0.36,0.31],0.15,0.22);
+    const copper=s.material([0.94,0.35,0.11],0.94,0.19);
+    const glass=s.surface([0.72,0.92,0.99],0.0,0.065,1.0,1.49,zero,0,1.0,zero,0.0);
+    const wood=s.surface([0.60,0.26,0.09],0.0,0.43,0.0,1.5,zero,2,1.5,[0.27,0.09,0.025],0.84);
+    s.add("Floor",0,"plane",tile,zero,zero,[40.0,1.0,40.0]);
+    const group=s.add("Display",0,"group",0,zero,[0.0,-10.0,0.0],[1.0,1.0,1.0]);
+    s.add("Base",group,"box",wood,[0.0,0.25,0.0],zero,[2.2,0.5,1.85]);
+    s.add("Ball",group,"sphere",jade,[0.0,1.34,0.0],zero,[1.68,1.68,1.68]);
+    s.add("Ring",group,"torus",copper,[-1.92,0.95,0.18],[76.0,12.0,0.0],[1.92,1.92,1.92]);
+    s.add("Glass",group,"sphere",glass,[1.95,0.71,0.35],zero,[1.42,1.42,1.42]);
+    s.sun([0.62,-1.0,-0.48],[3.2,2.85,2.42],4.5);
+    s.point([2.5,3.5,-1.5],[11.0,16.0,25.0],18.0,0.2);
+    s.light(2,[-3.0,4.0,3.0],[3.0,-3.0,-3.0],[18.0,13.0,9.0],15.0,0.25,20.0,38.0);
+    s.camera.eye=[3.0,2.9,7.5];
+    s.camera.target=[0.0,1.0,0.0];
+    s.camera.fov=31.0;
+    return s;
+}

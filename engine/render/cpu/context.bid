@@ -1,0 +1,90 @@
+private var api=import("native.rays");
+private var math=import("std.math");
+private var c=import("std.collections");
+
+private var read(id,prev,i) => [api.camera(id,prev,i),api.camera(id,prev,i+1),api.camera(id,prev,i+2)];
+
+var Lens() => {
+    var eye=[0.0,0.0,0.0];
+    var right=[0.0,0.0,0.0];
+    var up=[0.0,0.0,0.0];
+    var forward=[0.0,0.0,0.0];
+    var ortho=false;
+    var aperture=0.0;
+    var focus=0.0;
+    var near=0.0;
+    var far=0.0;
+    var init(frame,prev) => {
+        eye=read(frame,prev,0);
+        right=read(frame,prev,4);
+        up=read(frame,prev,8);
+        forward=read(frame,prev,12);
+        ortho=api.camera(frame,prev,3)>0.0;
+        aperture=api.camera(frame,prev,16);
+        focus=api.camera(frame,prev,17);
+        near=api.camera(frame,prev,18);
+        far=api.camera(frame,prev,19);
+    }
+}
+
+var Context() => {
+    var frame=0;
+    var width=0;
+    var height=0;
+    var samples=0;
+    var aa=0;
+    var jitter=[0.0,0.0];
+    var bounces=0;
+    var seed=0;
+    var history=0;
+    var materials=c.doubles();
+    var maps=c.numbers();
+    var lights=c.doubles();
+    var beams=c.doubles();
+    var volumes=c.doubles();
+    var bounds=c.doubles();
+    var has_smoke=false;
+    var transmissive=false;
+    var blended=false;
+    var zenith=[0.0,0.0,0.0];
+    var horizon=[0.0,0.0,0.0];
+    var ground=[0.0,0.0,0.0];
+    var camera=Lens(0,0);
+    var previous=Lens(0,0);
+    var configure(id,scene,options) => {
+        maps.clear();
+        has_smoke=false;
+        transmissive=false;
+        blended=false;
+        frame=id;
+        width=options.width;
+        height=options.height;
+        aa=options.aa;
+        jitter=options.stage.jitter;
+        samples=options.spp*aa*aa;
+        bounces=options.bounces;
+        seed=options.seed;
+        history=api.mode(frame);
+        materials=scene.materials;
+        lights=scene.lights.resolved;
+        beams=scene.lights.beams;
+        volumes=scene.effects.volumes;
+        bounds=scene.effects.bounds;
+        for (var i=11;i<volumes.length();i+=12) if (volumes.get(i)>0.0) has_smoke=true;
+        for (i in 0..scene.material_count()) {
+            if (materials.get(i*16+5)>0.0 && materials.get(i*16+3)<1.0) transmissive=true;
+            if (api.map_info(id,i,0,3)/134217728%2!=0) blended=true;
+            var flags=0;
+            for (slot in 0..5) {
+                const w=api.map_info(id,i,slot,1);
+                if (w>0) flags++;
+            }
+            maps.push(flags);
+        }
+        zenith=scene.zenith;
+        horizon=scene.horizon;
+        ground=scene.ground;
+        camera=Lens(id,0);
+        previous=Lens(id,1);
+    }
+}

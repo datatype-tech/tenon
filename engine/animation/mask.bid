@@ -1,0 +1,31 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+
+// Weights are independent of the current pose. A branch can fade in over
+// several descendants, and a later branch can exclude an accessory or limb.
+var Mask() => {
+    private var values=c.doubles();
+    var count() => values.length();
+    var weight(index) => index<0 || index>=this.count() ? 0.0 : values.get(index);
+    var reset(skeleton,amount) => {
+        if (!(amount>=0.0 && amount<=1.0)) return false;
+        values.clear();
+        for (i in 0..skeleton.count()) values.push(amount);
+        return true;
+    }
+    var branch(skeleton,bone,amount,feather) => {
+        const root=skeleton.bone(bone);
+        if (root<0 || skeleton.count()!=this.count() || !(amount>=0.0 && amount<=1.0) || feather<0)
+            return false;
+        for (i in 0..this.count()) {
+            var node=i;
+            var depth=0;
+            while (node>=0 && node!=root) { node=skeleton.parents.get(node); depth++; }
+            if (node!=root) continue;
+            const k=math.min(1.0,(depth+1.0)/(1.0+feather));
+            const old=values.get(i);
+            values.set(i,old+(amount-old)*k);
+        }
+        return true;
+    }
+}

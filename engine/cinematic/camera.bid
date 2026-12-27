@@ -1,0 +1,85 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var c=import("std.collections");
+private const stride=10;
+
+// Each key starts either a new shot or a smooth camera move within its shot.
+// Hermite tangents stop at cuts and at extrema, including a focus pull.
+var Track() => {
+    private var times=c.doubles();
+    private var shots=c.numbers();
+    private var values=c.doubles();
+    var count() => times.length();
+    var key(time,eye,target,fov,focus,aperture,cut) =>
+        this.rolled(time,eye,target,fov,focus,aperture,cut,0.0);
+    var rolled(time,eye,target,fov,focus,aperture,cut,roll) => {
+        const index=this.count();
+        const forward=m.sub(target,eye);
+        const horizontal=forward[0]*forward[0]+forward[2]*forward[2];
+        if (!(time>=0.0 && time<=86400.0 && fov>0.0 && fov<179.0 && focus>=0.0 &&
+              aperture>=0.0 && math.abs(roll)<=36000.0 && horizontal>1e-10 && math.finite(m.dot(forward,forward)+focus+aperture)) ||
+            (index>0 && time<=times.get(index-1))) return false;
+        times.push(time);
+        shots.push(cut || index==0 ? index : shots.get(index-1));
+        for (v in eye) values.push(v);
+        for (v in target) values.push(v);
+        values.push(fov); values.push(focus); values.push(aperture); values.push(roll);
+        return true;
+    }
+
+    private var before(t) => {
+        var left=0;
+        var right=this.count();
+        while (right-left>1) {
+            const mid=(right+left)/2;
+            if (times.get(mid)<=t) left=mid;
+            else right=mid;
+        }
+        return left;
+    }
+    var shot(t) => this.count()==0 ? -1 : shots.get(this.before(t));
+    private var at(i,k) => values.get(i*stride+k);
+    private var slope(i,k) => {
+        if (i==0 || i+1>=this.count() || shots.get(i-1)!=shots.get(i+1)) return 0.0;
+        const a=(this.at(i,k)-this.at(i-1,k))/(times.get(i)-times.get(i-1));
+        const b=(this.at(i+1,k)-this.at(i,k))/(times.get(i+1)-times.get(i));
+        if (a*b<=0.0 || !math.finite(a) || !math.finite(b)) return 0.0;
+        return 2.0/(1.0/a+1.0/b);
+    }
+    var sample(view,t) => {
+        if (this.count()==0 || !math.finite(t)) return view;
+        const i=this.before(t);
+        const blend=i+1<this.count() && shots.get(i)==shots.get(i+1);
+        const dt=blend ? times.get(i+1)-times.get(i) : 0.0;
+        const u=blend ? math.max(0.0,(t-times.get(i))/dt) : 0.0;
+        var v=[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0];
+        for (k in 0..stride) {
+            v[k]=this.at(i,k);
+            if (blend) v[k]=import("engine.animation.clips").hermite(v[k],this.at(i+1,k),
+                this.slope(i,k),this.slope(i+1,k),u,dt);
+        }
+        view.entity= -1;
+        view.ortho_height=0.0;
+        view.eye=[v[0],v[1],v[2]];
+        view.target=[v[3],v[4],v[5]];
+        var forward=m.sub(view.target,view.eye);
+        const world_up=[0.0,1.0,0.0];
+        var side=m.cross(forward,world_up);
+        // A move may pass directly over its aim point, even if both keys are valid.
+        if (m.dot(side,side)<1e-12) {
+            const basis=[this.at(i,3)-this.at(i,0),this.at(i,4)-this.at(i,1),this.at(i,5)-this.at(i,2)];
+            side=m.cross(basis,world_up);
+            if (m.dot(forward,forward)<1e-12) {
+                forward=basis;
+                view.target=m.add(view.eye,basis);
+            }
+        }
+        const up=m.unit(m.cross(side,forward));
+        const a=m.radians(v[9]);
+        view.up=m.add(m.mul(up,math.cos(a)),m.mul(m.unit(side),math.sin(a)));
+        view.fov=v[6];
+        view.focus=v[7];
+        view.aperture=v[8];
+        return view;
+    }
+}

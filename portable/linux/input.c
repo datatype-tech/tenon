@@ -1,0 +1,136 @@
+#include "text_sdl.h"
+#include "desktop.h"
+#include <SDL3/SDL.h>
+
+static SDL_Gamepad* pad;
+static const int keys[SDL_SCANCODE_COUNT] = {[SDL_SCANCODE_LEFT] = LEFT_KEY,
+                                             [SDL_SCANCODE_A] = LEFT_KEY,
+                                             [SDL_SCANCODE_RIGHT] = RIGHT_KEY,
+                                             [SDL_SCANCODE_D] = RIGHT_KEY,
+                                             [SDL_SCANCODE_UP] = UP_KEY | UP_JUMP,
+                                             [SDL_SCANCODE_W] = JUMP,
+                                             [SDL_SCANCODE_I] = AIM_UP,
+                                             [SDL_SCANCODE_DOWN] = DOWN_KEY,
+                                             [SDL_SCANCODE_S] = AIM_DOWN,
+                                             [SDL_SCANCODE_SPACE] = JUMP,
+                                             [SDL_SCANCODE_J] = FIRE,
+                                             [SDL_SCANCODE_K] = DASH,
+                                             [SDL_SCANCODE_LSHIFT] = DASH,
+                                             [SDL_SCANCODE_L] = GUARD,
+                                             [SDL_SCANCODE_RETURN] = ACCEPT,
+                                             [SDL_SCANCODE_P] = PAUSE_KEY,
+                                             [SDL_SCANCODE_R] = RESTART,
+                                             [SDL_SCANCODE_M] = MUTE_KEY,
+                                             [SDL_SCANCODE_ESCAPE] = BACK_KEY | EXIT_KEY,
+                                             [SDL_SCANCODE_TAB] = NEXT_KEY,
+                                             [SDL_SCANCODE_F2] = SETTINGS,
+                                             [SDL_SCANCODE_BACKSPACE] = BACK_KEY};
+SDL_Window* port_window(void);
+void port_close_pad(void) {
+    SDL_CloseGamepad(pad);
+    pad = NULL;
+}
+static int controller(void) {
+    input.move = input.aim = 0;
+    if (!pad || !SDL_GetKeyboardFocus())
+        return 0;
+    int x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX);
+    int y = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
+    int mask = 0;
+    input.move = x;
+    input.aim = -SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY);
+    if (x < -15000)
+        mask |= SLIDE_LEFT;
+    if (x > 15000)
+        mask |= SLIDE_RIGHT;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT))
+        mask |= LEFT_KEY;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT))
+        mask |= RIGHT_KEY;
+    if (y < -9400 || SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP))
+        mask |= UP_KEY;
+    if (y > 9400 || SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN))
+        mask |= DOWN_KEY;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_SOUTH))
+        mask |= JUMP;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_EAST))
+        mask |= GUARD | BACK_KEY;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_WEST) ||
+        SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 6553)
+        mask |= FIRE;
+    if (SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 6553)
+        mask |= GUARD;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER))
+        mask |= DASH;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_NORTH))
+        mask |= PAUSE_KEY;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_START))
+        mask |= ACCEPT;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK))
+        mask |= SETTINGS;
+    return mask;
+}
+void port_poll(void) {
+    SDL_Event e;
+    SDL_Window* w = port_window();
+    int width = 0, height = 0;
+    SDL_GetWindowSize(w, &width, &height);
+    Box2 bounds = port_letterbox(width, height);
+    while (SDL_PollEvent(&e)) {
+        if (text_event(&e))
+            continue;
+        switch (e.type) {
+        case SDL_EVENT_QUIT:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            input.running = false;
+            break;
+        case SDL_EVENT_GAMEPAD_ADDED:
+            if (!pad)
+                pad = SDL_OpenGamepad(e.gdevice.which);
+            break;
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            if (pad && e.gdevice.which == SDL_GetGamepadID(pad))
+                port_close_pad();
+            break;
+        case SDL_EVENT_KEY_DOWN:
+            if (e.key.repeat)
+                break;
+            if (e.key.scancode == SDL_SCANCODE_F11) {
+                input.fullscreen = !input.fullscreen;
+                SDL_SetWindowFullscreen(w, input.fullscreen);
+            }
+            if ((unsigned)e.key.scancode < SDL_SCANCODE_COUNT)
+                input.edge |= keys[e.key.scancode];
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            if (input.mouse & FIRE)
+                input.edge |= RELEASE;
+            input.mouse = 0;
+            break;
+        case SDL_EVENT_MOUSE_MOTION:
+            port_mouse(e.motion.x, e.motion.y, bounds);
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            if (e.button.button == SDL_BUTTON_RIGHT)
+                port_button(GUARD, e.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
+            if (e.button.button == SDL_BUTTON_LEFT) {
+                port_button(FIRE, e.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
+                port_mouse(e.button.x, e.button.y, bounds);
+                input.edge |= e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? PRESS : RELEASE;
+            }
+            break;
+        }
+    }
+    input.held = 0;
+    int n = 0;
+    const bool* pressed = SDL_GetKeyboardState(&n);
+    if (text_active())
+        n = 0;
+    for (int i = 0; i < low(SDL_SCANCODE_COUNT, n); ++i)
+        if (pressed[i])
+            input.held |= keys[i];
+    int k = controller();
+    input.edge |= k & ~input.controller;
+    input.controller = k;
+}

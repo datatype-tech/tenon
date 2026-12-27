@@ -1,0 +1,141 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var air=import("engine.weather.wind");
+private var ui=import("engine.ui.animation");
+
+var Voyage() => {
+    private var scene=import("samples.waters.coast").build();
+    private var sea=import("engine.fluid.ocean").Ocean();
+    private var vessel=import("samples.waters.rigging").Ketch();
+    private var marks=import("samples.voyage.markers").Marks();
+    private var hud=import("samples.voyage.instruments").Instruments();
+    private var sound=import("samples.voyage.sound").Sound();
+    private var game=import("samples.voyage.course").Course();
+    private var film=import("engine.cinematic.film").Film();
+    private var wind= -1.0;
+    private var breeze=8.0;
+    private var last= -1.0;
+    private var scene_cut=true;
+    private var opening=0;
+
+    private var storyboard() => {
+        const library=import("engine.assets.library");
+        const custom=library.project()+"/Intro.json";
+        const path=import("std.fs").exists(custom) ? custom : library.root()+"/timelines/Voyage.json";
+        if (film.load(scene,path,true)) return true;
+        import("std.io").write_error("Voyage: "+path+" "+film.error+"\n");
+        return false;
+    }
+    private var buttons(pad,zh) => {
+        return pad.hint("A D",zh ? "转向" : "Steer") && pad.hint("Space",zh ? "加速" : "Boost") &&
+            pad.hint("J",zh ? "制动" : "Brake") && pad.hint("K",zh ? "天气" : "Weather") &&
+            pad.hint("L",zh ? "领航" : "Pilot") && pad.hint("F2",zh ? "设置" : "Settings") &&
+            pad.button("left","left","◀",zh ? "向左舵" : "Turn left") &&
+            pad.button("left","right","▶",zh ? "向右舵" : "Turn right") &&
+            pad.button("right","fire","J",zh ? "制动" : "Brake") &&
+            pad.button("right","dash","☀",zh ? "切换天气" : "Change weather") &&
+            pad.button("right","guard","L",zh ? "自动领航" : "Pilot") &&
+            pad.button("primary","jump","⇈",zh ? "加速或确认" : "Boost or confirm");
+    }
+    var begin(cfg) => {
+        if (!this.buttons(cfg.game.pad,cfg.game.chinese)) return false;
+        wind=cfg.capture.weather.wind;
+        breeze=air.speed(cfg.capture.weather.style,wind);
+        const lod=cfg.lod<0 ? (cfg.capture.height>=720 ? 1 : 2) : cfg.lod;
+        if (!vessel.begin(scene) || !marks.build(scene) || !sea.build(scene,lod,breeze)) return false;
+        if (cfg.game.intro && !this.storyboard()) return false;
+        if (!cfg.game.intro) film.timeline.skip();
+        return hud.setup(cfg) && sound.open(cfg);
+    }
+
+    var pilot() => film.timeline.ended ? game.autopilot() : import("engine.gameplay.command").Command();
+    var step(input) => {
+        if (input.mute) sound.muted=!sound.muted;
+        if (!film.timeline.ended) {
+            const previous=film.timeline.time;
+            if (input.start || input.jump || input.reset) {
+                film.timeline.skip();
+                film.timeline.paused=false;
+            }
+            else {
+                if (input.pause) film.timeline.paused=!film.timeline.paused;
+                if (!film.timeline.paused) opening++;
+                if (!film.timeline.advance(opening/60.0-film.timeline.time)) return false;
+                for (cue in film.timeline.fired) sound.cue(cue);
+            }
+            if (sound.ready && !film.speech.sync(sound.mix,previous,
+                film.timeline.paused || film.timeline.ended)) return false;
+            sound.tick(game,1.0,film.timeline.paused);
+            if (film.timeline.ended) { scene_cut=true; hud.tick(game.phase); }
+            return true;
+        }
+        const modal=hud.modal();
+        if (hud.command(input.ui)) {
+            const start=import("engine.gameplay.command").Command();
+            start.start=true;
+            game.tick(start,air.pressure(hud.panel.style(),wind));
+            scene_cut=true;
+            sound.cue("bell");
+        } else if (!modal && !hud.modal()) {
+            if (input.dash) hud.panel.cycle();
+            const style=hud.panel.style();
+            const pressure=air.pressure(style,wind);
+            const old=game.phase;
+            game.tick(input,pressure);
+            if (old!="won" && game.phase=="won") hud.best.submit(game.elapsed);
+            if (input.reset || (old!="running" && old!="paused" && game.phase=="running")) scene_cut=true;
+        }
+        breeze=air.speed(hud.panel.style(),wind);
+        hud.tick(game.phase);
+        sound.tick(game,hud.panel.loudness(),hud.panel.active || game.phase=="paused");
+        return true;
+    }
+    private var camera(t,aspect) => {
+        var view=scene.camera;
+        if (!film.timeline.ended) return film.timeline.camera(view);
+        view.focus=0.0; view.aperture=0.0; view.up=[0.0,1.0,0.0];
+        const finish=ui.smooth(game.finish/96.0);
+        const move=game.phase=="title" ? 1.0 : finish;
+        const dx=math.sin(game.angle);
+        const wave=hud.panel.shake ? game.impact*0.0043*math.sin(t*93.0) : 0.0;
+        const pan=move*(4.1+0.49*math.sin(t*0.51));
+        const width=math.max(0.0,1.26-aspect);
+        view.eye=[game.x-1.28*dx+pan+wave,3.8-1.14*move+0.1*math.sin(t),game.z+7.48];
+        view.target=[game.x+1.84*dx-1.81*move,1.02+0.81*move,game.z-3.68+2.19*move];
+        view.fov=43.1-2.6*move+16.0*width+game.boost*0.062;
+        if (move>0.0) {
+            view.target[0]-=move*1.84*math.min(1.0,aspect);
+            view.eye[0]+=0.16*move;
+        }
+        return view;
+    }
+
+    var draw(id,capture) => {
+        const t=(game.time+opening)/60.0;
+        capture.weather.time=t;
+        capture.weather.style=hud.panel.style();
+        if (breeze!=last) {
+            if (!sea.waves.ocean(breeze)) return false;
+            scene_cut=true; last=breeze;
+        }
+        if (scene_cut && import("native.render").reset_history(id)==0) return false;
+        scene_cut=false;
+        scene.water.wakes.clear();
+        film.timeline.shake.enabled=hud.panel.shake;
+        if (!import("samples.waters.lighthouse").turn(scene,t)) return false;
+        if (!sea.pose(scene,t) || !marks.pose(scene,sea.waves,game,t) ||
+            !vessel.pose(scene,sea,t,game.x,game.z,game.heading(),game.vx,game.vz,breeze) ||
+            (!film.timeline.ended && !film.pose(scene,id))) return false;
+        scene.camera=this.camera(t,double(capture.width)/capture.height);
+        return capture.render(id,scene) && hud.draw(id,capture,game,scene.camera,film);
+    }
+    var stats() => print("Voyage | {str} | gates {num}/5 | race ticks {num}\n",game.phase,game.gate,game.elapsed);
+    var audio(samples) => sound.advance(samples);
+    var live(seconds) => sound.pump(seconds);
+    var end(ok) => {
+        scene.release();
+        hud.fonts.close();
+        hud.dials.close();
+        return sound.close(ok);
+    }
+}

@@ -1,0 +1,167 @@
+:root {
+  font: 14px/1.35 system-ui, "Microsoft YaHei", sans-serif;
+  color: #f5f2df;
+  background: #07151c;
+  --accent: #ffcd7b;
+  --ratio: 1.777778;
+  --trim: 156px;
+  --space: clamp(12px, 3.5vw, 56px);
+}
+* { box-sizing: border-box }
+body {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: radial-gradient(85% 70% at 46% 37%, #15343c 0, #081920 63%, #051218 100%);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+main {
+  width: min(calc(100% - (2 * var(--space))), calc((100svh - var(--trim)) * var(--ratio)), 1440px);
+  max-width: 100%;
+  min-width: min(300px,100%);
+}
+header, footer, nav, .hints, .brand, .touch, .touch div {
+  display: flex;
+  align-items: center;
+}
+header { min-height: 64px; gap: 18px }
+h1 {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 1rem;
+  font-weight: 550;
+  border-left: 1px solid #34545a;
+  color: #cadfdd;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.brand { color: var(--accent); gap: 12px; letter-spacing: 0.24em; font-size: 13px; font-weight: 780 }
+.brand span { width: 14px; height: 14px; transform: rotate(45deg); border: 3px solid; margin-left: 3px }
+nav { margin-left: auto; gap: 4px }
+button {
+  display: grid;
+  place-items: center;
+  color: #c9e3e2;
+  width: 40px;
+  height: 40px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: 700 16px system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: none;
+}
+button:hover { background: #1c3940; color: white }
+button:active, button.pressed { background: #36565a; color: var(--accent) }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+button svg { fill: none; width: 19px; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
+#pause svg { stroke-width: 3 }
+.off, [aria-pressed=true] .on, [hidden] { display: none !important }
+[aria-pressed=true] .off { display: block !important }
+.viewport { position: relative; background: #061217; box-shadow: 0 20px 55px #0006, 0 0 0 1px #52747355 }
+canvas { width: 100%; height: auto; display: block; outline: none; touch-action: none }
+#status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  color: #d6e6e3;
+  text-align: center;
+  padding: 20px;
+  background: #06141bf5;
+  overflow-wrap: anywhere;
+}
+#status i { width: 26px; height: 26px; border: 4px solid #24434a; border-top-color: var(--accent); transform: rotate(45deg) }
+@media (prefers-reduced-motion: no-preference) {
+  #status i { animation: spin 1.35s cubic-bezier(.45,0,.55,1) infinite }
+  @keyframes spin { to { transform: rotate(405deg) } }
+}
+footer { min-height: 68px; color: #afc7c8; font-size: 12px }
+.hints { gap: 5px; flex-wrap: wrap }
+kbd { border: 1px solid #335058; padding: 3px 7px; border-radius: 5px; font: 600 11px system-ui }
+.hints span { margin: 0 15px 0 3px }
+.touch { width: 100%; justify-content: space-between; display: none }
+.touch div { gap: min(1.7vw, 10px) }
+.touch button { width: clamp(40px, 11vw, 62px); height: clamp(44px, 12vw, 58px); background: #18383e; border: 1px solid #28545b }
+.touch button.primary { background: var(--accent); color: #07212a; font-size: 25px }
+.touch button.pressed { background: #6be8df; color: #052024 }
+@media (pointer: coarse), (max-width: 680px) {
+  :root { --space: 10px; --trim: 144px }
+  header { min-height: 53px; gap: 10px }
+  h1 { padding-left: 10px; font-size: 12px }
+  nav { gap: 0 }
+  nav button { width: 35px }
+  .brand { font-size: 11px; gap: 9px }
+  .hints { display: none }
+  .touch { display: flex }
+}
+:fullscreen main { width: min(100%, calc(100dvh * var(--ratio))); }
+:fullscreen header, :fullscreen footer { display: none }
+@media (max-height: 480px) and (orientation: landscape), (pointer: coarse) {
+  :fullscreen footer { position: fixed; inset: auto 10px 0; display: flex; opacity: .8 }
+  :fullscreen .hints { display: none }
+  :fullscreen .touch { display: flex }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  main { width: min(100%, calc(100svh * var(--ratio))) }
+  header { z-index: 2; position: fixed; top: 2px; right: 4px; min-height: 0 }
+  nav { background: #03121ba8; border-radius: 8px }
+  .brand, h1, .hints { display: none }
+  footer { position: fixed; inset: auto 7px 0; opacity: .8 }
+  .touch { display: flex }
+  .touch button { width: 46px; height: 46px }
+  footer, .touch { pointer-events: none }
+  .touch button { pointer-events: auto }
+}
+
+#world { position: absolute; inset: 0; pointer-events: none }
+.viewport canvas:first-child { position: relative; z-index: 1 }
+#status { z-index: 2 }
+
+header { position: relative; z-index: 4 }
+#library {
+  position: absolute; z-index: 5; right: 0; top: calc(100% - 6px);
+  width: min(232px, 96vw); max-height: calc(100svh - 78px); overflow: auto; padding: 6px; background: #0c242e; border-radius: 10px;
+  box-shadow: 0 9px 41px #0007; border: 1px solid #37585e;
+}
+#library button { width: 100%; justify-items: start; font-size: 13px; padding: 0 12px }
+#library button:disabled { cursor: default; color: #66898f; background: none }
+#library #fresh { border-top: 1px solid #285056; color: var(--accent) }
+output {
+  position: absolute; top: 5%; left: 50%; transform: translateX(-50%);
+    max-width: 75%; text-align: center; font-size: clamp(11px, 1.3vw, 14px);
+  z-index: 3; border-radius: 6px; padding: 9px 15px; font-weight: 600;
+  color: #05171f; background: var(--accent); pointer-events: none;
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  header { position: fixed }
+  #library { top: 100%; max-height: calc(100svh - 57px); overflow: auto }
+}
+@media (max-width: 410px) { h1 { font-size: 11px } header { gap: 6px } }
+
+#wave:not([hidden]) { display: block; padding: 11px 12px; color: var(--accent); font-size: 13px }
+#wave:focus-visible { outline: 2px solid var(--accent) }
+#audio:disabled { opacity: .45; cursor: default }
+
+#takeover { border-block: 1px solid #285056; padding-block: 12px 5px }
+#takeover label { font-size: 12px; margin-inline: 12px; display: flex; justify-content: space-between }
+#clock { color: var(--accent); font-variant-numeric: tabular-nums }
+#seek { width: calc(100% - 24px); margin: 4px 12px 0; height: 25px; accent-color: var(--accent) }
+#seek:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+#library #continue { background: #21454a; color: #acfff0 }
+#library #continue:hover { background: #326167 }
+
+#tenon-input {
+    position: fixed; width: 1px; padding: 0; border: 0; margin: 0;
+    overflow: hidden; font-size: 16px; opacity: 0; pointer-events: none;
+}

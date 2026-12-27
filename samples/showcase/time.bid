@@ -1,0 +1,40 @@
+private var data=import("std.collections");
+private var decimal(i) => import("std.json").from_integer(i).encode();
+private var two(n) => (n<10 ? "0" : "")+decimal(n);
+
+// A repeating shot should not allocate the same counter label on every draw.
+// Limit the table for custom films. The common case spans 6 to 9 seconds.
+var Labels() => {
+    private var solar=data.strings();
+    private var position=data.strings();
+    private var duration="";
+    private var period= -1;
+    private var previous= -1;
+    private var recent="";
+
+    var clock(minutes) => {
+        const i=minutes%1440;
+        while (solar.length()<=i) solar.push("");
+        if (solar.get(i)=="") solar.set(i,two(i/60)+":"+two(i%60));
+        return solar.get(i);
+    }
+    private var code(v) => two(v/10)+"."+decimal(v%10);
+    var now(t) => {
+        const v=num(import("std.math").floor(t*10.0));
+        if (v>=3600) {
+            if (v!=previous) { previous=v; recent=this.code(v); }
+            return recent;
+        }
+        while (position.length()<=v) position.push("");
+        if (position.get(v)=="") position.set(v,this.code(v));
+        return position.get(v);
+    }
+    var total(t) => {
+        const v=num(import("std.math").floor(t*10.0));
+        if (v!=period) {
+            duration="/ "+this.now(t);
+            period=v;
+        }
+        return duration;
+    }
+}

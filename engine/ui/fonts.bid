@@ -1,0 +1,20 @@
+private var api=import("native.screen");
+
+var Fonts() => {
+    var latin=0;
+    var han=0;
+    var open(folder) => {
+        this.close();
+        latin=api.font(folder+"/DejaVuSans-Bold.ttf");
+        han=api.font(folder+"/DroidSansFallbackFull.ttf");
+        if (latin>0 && han>0) return true;
+        this.close();
+        return false;
+    }
+    var close() => {
+        api.release(latin);
+        api.release(han);
+        latin=0;
+        han=0;
+    }
+}

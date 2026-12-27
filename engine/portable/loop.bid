@@ -1,0 +1,139 @@
+private var api=import("native.portable");
+private var frame=import("engine.portable.frame");
+private var input=import("engine.gameplay.command");
+private var math=import("std.math");
+private var io=import("std.io");
+
+private var Config() => {
+    var capture=frame.Capture();
+    var game=import("engine.app.play").Settings();
+    var window=true;
+    var lod=2;
+    var read() => {
+        capture.width=api.option(0); capture.height=api.option(1);
+        game.demo=api.option(2)==1;
+        game.language_set=api.option(3)>=0;
+        game.chinese=api.option(3)!=1;
+        game.hud=api.option(4)==0;
+        game.intro=api.option(5)==1;
+        capture.weather.wind=api.option(6)<0 ? -1.0 : api.option(6)/1000000.0;
+        const code=api.option(7);
+        game.weather_set=code>=0;
+        if (code>=0 && code<frame.styles.length()) capture.weather.style=frame.styles[code];
+        lod=api.option(8);
+        game.muted=api.option(9)==1;
+        game.settings=api.option(10)==1;
+        if (api.option(11)==1) game.record="record.tnr";
+        if (api.option(12)==1) game.replay="replay.tnr";
+        if (api.option(13)==1) game.save_dir="saves";
+        window=api.option(15)==0;
+        if (api.option(16)==1) game.audio="record.wav";
+        game.layout=api.option(17);
+        game.live_audio=api.option(18)==0;
+        if (api.option(19)==1) game.resume="replay.tnr";
+        game.resume_tick=api.option(20);
+        capture.detail=api.option(21)/1000000.0;
+        const error=game.check(window);
+        if (error!="") io.write_error("Tenon: "+error+"\n");
+        if (error=="") capture.weather=game.prepare(capture.weather);
+        return error=="";
+    }
+}
+
+private var down(bits,mask) => bits/mask%2!=0;
+// Bid quantizes the final values once, after applying the deadzone.
+private var stick(value,zone) => {
+    const x=math.min(1.0,math.abs(value/32767.0));
+    return math.max(0.0,(x-zone)/(1.0-zone))*(value<0 ? -1.0 : 1.0);
+}
+private var controls(config,first) => {
+    var cmd=input.Command();
+    const held=api.input(0);
+    const edge=first ? api.input(1) : 0;
+    const focus=config.game.menu;
+    const modal=focus.count()>0;
+    const sub=focus.events.modal();
+    const confirm=down(edge,256) || down(edge,16);
+    cmd.move=(down(held,2) ? 1.0 : 0.0)-(down(held,1) ? 1.0 : 0.0);
+    cmd.aim=(down(held,524288) ? 1.0 : 0.0)-(down(held,1048576) ? 1.0 : 0.0);
+    if (!modal && cmd.move==0.0) cmd.move=stick(api.input(4),0.16);
+    if (cmd.aim==0.0) cmd.aim=stick(api.input(5),0.17);
+    cmd.reset=down(edge,1024) && !sub;
+    cmd.mute=down(edge,2048);
+    if (!modal) {
+        cmd.jump=down(edge,16) || down(edge,2097152);
+        cmd.fire=down(held,32) || down(edge,32);
+        cmd.guard=down(held,128) || down(edge,128);
+        cmd.dash=down(edge,64);
+        cmd.start=down(edge,256);
+        cmd.pause=down(edge,512);
+        return cmd;
+    }
+    if (sub && (down(edge,4096) || down(edge,512))) focus.events.cancel();
+    else {
+        if (down(edge,4)) focus.move(-1);
+        if (down(edge,8) || down(edge,8192)) focus.move(1);
+        if (down(edge,1) || down(edge,4194304)) focus.adjust(-1);
+        if (down(edge,2) || down(edge,8388608)) focus.adjust(1);
+        if (down(edge,16384) && !focus.shortcut("settings")) focus.shortcut("search");
+        const view=config.capture;
+        const canvas=import("engine.ui.canvas").Canvas(0,view.width,view.height);
+        const click=focus.pointer(canvas.local_x(api.input(2)),canvas.local_y(api.input(3)),
+            down(edge,32768),down(edge,65536));
+        if (confirm && click=="") focus.activate();
+        const key=confirm ? focus.selected() : click;
+        cmd.start=key=="start";
+        cmd.mute=cmd.mute || key=="mute";
+        cmd.pause=!sub && down(edge,512);
+        cmd.dash=!sub && down(edge,64);
+    }
+    return cmd;
+}
+
+private var run(game,cfg) => {
+    var capture=cfg.capture;
+    var ticks=0;
+    const replay=cfg.game.replay!="";
+    const automatic=cfg.game.record!="";
+    const track=automatic || api.option(11)==2;
+    var recorded=import("engine.gameplay.replay").Tape();
+    if (!recorded.start(game,cfg.game,track,api.progress)) return false;
+    while (!replay || ticks<cfg.game.tape.ticks) {
+        const budget=api.pump();
+        if (budget<0) return false;
+        const edge=api.input(1);
+        if (budget==0 || (down(edge,131072) && !cfg.game.menu.events.modal())) break;
+        const steps=replay ? math.min(budget,cfg.game.tape.ticks-ticks) : budget;
+        for (i in 0..steps) {
+            var cmd=input.Command();
+            if (replay) {
+                if (!cmd.decode(cfg.game.tape.next())) return false;
+                cmd.ui=cfg.game.tape.action();
+            } else {
+                const raw=cfg.game.demo ? game.pilot() : controls(cfg,i==0);
+                if (!cmd.decode(raw.encode())) return false;
+                cmd.ui=cfg.game.demo ? 0 : cfg.game.menu.events.consume();
+            }
+            if (track && !recorded.record(cmd.encode(),cmd.ui)) return false;
+            if (!game.step(cmd) || (!cfg.window && cfg.game.audio!="" && !game.audio(800))) return false;
+            ticks++;
+        }
+        if (track && down(edge,262144) && !recorded.save("record.tnr"))
+            io.write_error("Tenon: cannot save replay\n");
+        capture.weather.time=(ticks+cfg.game.resume_tick)/60.0;
+        if ((cfg.window && !game.live(0.09)) || !game.draw(1,capture) || api.show()!=1) return false;
+    }
+    if (automatic && ticks>0 && !recorded.save(cfg.game.record)) return false;
+    game.stats();
+    return true;
+}
+
+var launch(entry,title) => {
+    if (api.open(title)!=1) return 1;
+    var cfg=Config();
+    if (!cfg.read()) { api.close(); return 2; }
+    var game=import("engine.gameplay.loop").Game(entry);
+    const ok=game.begin(cfg) && cfg.game.pad.publish(api.pad) && run(game,cfg);
+    const done=game.end(ok);
+    return api.close()==1 && ok && done ? 0 : 1;
+}

@@ -1,0 +1,39 @@
+private var fs=import("std.fs");
+private var paths=import("std.path");
+
+var base() => {
+    const hex="0123456789abcdef";
+    var bytes="";
+    for (i in 0..4096) {
+        const b=import("native.platform").base_byte(i);
+        if (b<0) return import("std.string").from_hex(bytes);
+        bytes=bytes+hex.at(b/16)+hex.at(b%16);
+    }
+    return "";
+}
+
+// Same location relative to build/game and a packaged bin/game.
+var project() => paths.join(base(),"../assets");
+
+var checkout(binary) => {
+    if (binary=="") return "";
+    const marker=paths.join(binary,"../tenon.source");
+    if (fs.exists(marker)) {
+        const source=import("std").result(fs.read(marker));
+        if (source.ok && paths.is_absolute(source.value) && fs.exists(source.value+"/bid.mod")) return source.value;
+    }
+    return paths.join(binary,"../..");
+}
+
+var root() => {
+    const override=import("std").result(import("std.process").env("TENON_ASSETS"));
+    if (override.ok && override.value!="") return override.value;
+    const binary=base();
+    for (candidate in ["../share/tenon/samples","../.tenon/sdk/samples"]) {
+        const dir=paths.join(binary,candidate);
+        if (binary!="" && fs.is_dir(paths.join(dir,"library"))) return dir;
+    }
+    const source=paths.join(checkout(binary),"samples");
+    if (binary!="" && fs.is_dir(paths.join(source,"library"))) return source;
+    return "samples";
+}

@@ -1,0 +1,87 @@
+private var m=import("engine.core.math3");
+private var ui=import("engine.ui.animation");
+private var math=import("std.math");
+
+private var shots(cam) =>
+    cam.key(0.0,[-2.73,1.20,5.63],[0.0,1.27,0.0],35.0,6.1,0.0,true) &&
+    cam.key(1.46,[-1.12,1.65,4.70],[0.0,1.28,0.0],32.0,4.8,0.0,false) &&
+    cam.key(1.52,[0.76,1.94,2.03],[0.0,1.81,0.0],29.0,1.96,0.0,true) &&
+    cam.key(3.46,[1.13,1.77,1.68],[0.0,1.78,0.0],30.0,1.82,0.0,false) &&
+    cam.key(3.5,[2.60,1.23,4.67],[0.1,1.24,0.0],33.0,5.1,0.0,true) &&
+    cam.key(4.30,[2.02,1.35,4.48],[0.15,1.22,0.0],33.0,4.7,0.0,false) &&
+    cam.key(4.80,[1.35,1.30,4.07],[0.37,1.30,0.0],34.0,4.2,0.0,false) &&
+    cam.key(5.16,[2.69,1.12,1.77],[0.57,1.48,0.21],38.0,2.3,0.0,true) &&
+    cam.key(5.94,[2.22,1.36,2.65],[0.56,1.41,0.10],40.0,2.8,0.0,false) &&
+    cam.key(6.02,[-1.88,1.15,5.83],[0.19,1.53,0.0],38.0,5.8,0.0,true) &&
+    cam.key(7.12,[-0.54,1.02,5.23],[0.0,1.11,0.0],36.0,5.0,0.0,false) &&
+    cam.key(7.74,[0.15,1.63,4.36],[0.0,1.22,0.0],36.0,4.3,0.0,false) &&
+    cam.key(7.80,[0.72,1.74,2.67],[0.0,1.68,0.0],35.0,2.4,0.0,true) &&
+    cam.key(10.0,[0.32,1.86,2.21],[0.0,1.78,0.0],33.0,2.0,0.0,false);
+
+private var words(face) => {
+    const centers=[1.76,1.94,2.21,2.44,2.78,2.98,3.19,8.09,8.32,8.54,8.87,9.12];
+    const vowels=["O","E","I","U","A","I","O","A","I","A","O","E"];
+    for (i in 0..12) {
+        if (!face.syllable(vowels[i],centers[i],0.35,0.55+0.16*math.sin(i*2.8))) return false;
+    }
+    return face.cue("BrowUp",1.58,2.12,2.68,0.83) && face.cue("BlinkL",2.58,2.65,2.74,1.0) &&
+        face.cue("BlinkR",2.58,2.65,2.74,1.0) && face.cue("Squint",3.30,4.3,5.88,0.69) &&
+        face.cue("Frown",4.24,4.42,4.66,0.77) && face.cue("Smile",7.83,9.03,9.92,0.96);
+}
+
+// Shared by offline rendering and the game's skippable intro.
+var Prologue() => {
+    var timeline=import("engine.cinematic.sequence").Sequence();
+    private var performance=import("samples.rehearsal.performance").Performance();
+    private var face=import("engine.animation.face_track").FaceTrack();
+    private var neck= -1;
+    private var head= -1;
+    private var actor= -1;
+
+    var begin(scene,once) => {
+        timeline.duration=10.0;
+        timeline.loop=!once;
+        actor=scene.world.find("Courier");
+        const s=scene.rig.skeleton;
+        neck=s.bone("Neck");
+        head=s.bone("Head");
+        return actor>0 && neck>=0 && head>=0 && shots(timeline.cameras) && words(face) &&
+            performance.begin(scene,0,true) &&
+            timeline.captions.add(0.28,1.43,"The last watchfire is out.","最后一座烽台也熄了。") &&
+            timeline.captions.add(1.62,3.42,"I can still see the bridge.","桥还在。我看得见。") &&
+            timeline.captions.add(7.89,9.52,"I'll carry the flame.","这盏灯，我来送。") &&
+            timeline.marker(0.25,"seal") && timeline.marker(4.30,"hit") &&
+            timeline.marker(5.345,"bolt") && timeline.marker(6.28,"jump") &&
+            timeline.marker(7.03,"land") && timeline.marker(8.06,"won");
+    }
+    var pose(scene,frame) => {
+        const t=timeline.time;
+        if (!performance.body(scene,t)) return false;
+        const rig=scene.rig;
+        const view=timeline.camera(scene.camera);
+        const target=m.point(m.inverse(scene.world.transform(actor)),view.eye);
+        const weight=0.26*ui.window(t,1.45,3.47,0.34)+0.43*ui.window(t,7.73,9.98,0.45);
+
+        return face.apply(rig,t,0.94) &&
+            import("engine.animation.motion").aim(rig,neck,target,0.4,0.2,weight*0.45) &&
+            import("engine.animation.motion").aim(rig,head,target,0.55,0.29,weight) &&
+            performance.finish(scene) && timeline.prepare(frame);
+    }
+    var camera(view) => {
+        var cam=timeline.camera(view);
+        const t=timeline.time;
+        const shock=0.031*ui.window(t,4.27,4.58,0.08)+0.024*ui.window(t,5.32,5.64,0.07);
+        cam.eye=m.add(cam.eye,[shock*math.sin(77.0*t),shock*math.cos(115.0*t),0.0]);
+        return cam;
+    }
+    var overlay(id,capture,fonts,zh,interactive) => {
+        if (!capture.display(id,0)) return false;
+        const c=import("engine.ui.canvas").Canvas(id,capture.width,capture.height);
+        const t=timeline.time;
+        const fade=1.0-ui.window(t,-0.06,10.0,0.35);
+        import("engine.cinematic.titles").bars(c,1.0,fade);
+        timeline.captions.draw(c,fonts,t,zh);
+        if (interactive) import("engine.cinematic.titles").transport(c,fonts,zh,timeline.paused);
+        return true;
+    }
+}

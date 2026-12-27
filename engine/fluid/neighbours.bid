@@ -1,0 +1,84 @@
+private var m=import("engine.core.math3");
+private var c=import("std.collections");
+private var math=import("std.math");
+private var s=import("engine.render.cpu.sampling");
+
+// A padded uniform grid. Process each unordered neighbourhood pair exactly
+// once, independent of particle index or grid occupancy.
+var Pairs() => {
+    private var heads=c.numbers();
+    private var next=c.numbers();
+    private var touched=c.numbers();
+    private var offsets=c.numbers();
+    private var origin=[0.0,0.0,0.0];
+    private var nx=0;
+    private var ny=0;
+    private var nz=0;
+    private var scale=0.0;
+    var ids=c.numbers();
+    var first=c.numbers();
+    var data=c.doubles();
+
+    var configure(lo,hi,h) => {
+        if (!(h>=0.001 && h<=100.0)) return false;
+        const span=m.sub(hi,lo);
+        for (d in span) if (!(d>h && d<=h*2046.0)) return false;
+        const x=3+num(math.ceil(span[0]/h));
+        const y=3+num(math.ceil(span[1]/h));
+        const z=3+num(math.ceil(span[2]/h));
+        if (x*y*z>2000000) return false;
+        nx=x; ny=y; nz=z;
+        scale=1.0/h;
+        origin=lo;
+        heads.clear(); offsets.clear(); touched.clear();
+        for (i in 0..nx*ny*nz) heads.push(-1);
+        for (i in 0..27) offsets.push(i%3-1+nx*((i/3)%3-1+ny*(i/9-1)));
+        return true;
+    }
+
+    private var cell(p) => {
+        const q=m.mul(m.sub(p,origin),scale);
+        const x=math.max(1,math.min(nx-2,num(q[0])+1));
+        const y=math.max(1,math.min(ny-2,num(q[1])+1));
+        const z=math.max(1,math.min(nz-2,num(q[2])+1));
+        return x+nx*(y+ny*z);
+    }
+
+    var gather(pos,rho,near) => {
+        for (k in touched) heads.set(k,-1);
+        first.clear(); next.clear(); ids.clear(); data.clear(); touched.clear();
+        for (i in 0..pos.length()/3) {
+            const p=s.read(pos,3*i);
+            const home=this.cell(p);
+            first.push(ids.length());
+            var local=0.0; var local_near=0.0;
+            for (d in offsets) {
+                var j=heads.get(home+d);
+                while (j>=0) {
+                    const offset=m.sub(p,s.read(pos,3*j));
+                    const r2=m.dot(offset,offset)*scale*scale;
+                    if (r2<1.0) {
+                        if (ids.length()>=500000) return false;
+                        const r=math.sqrt(r2);
+                        const q=1.0-r;
+                        const n=r>1e-8 ? m.mul(offset,scale/r) : [1.0,0.0,0.0];
+                        ids.push(j);
+                        data.push(n[0]); data.push(n[1]); data.push(n[2]); data.push(q);
+                        const f=q*q;
+                        local+=f; rho.set(j,rho.get(j)+f);
+                        local_near+=f*q; near.set(j,near.get(j)+f*q);
+                    }
+                    j=next.get(j);
+                }
+            }
+            // The grid contains only earlier particles. i cannot yet have
+            // appeared as the other member of a pair.
+            rho.set(i,local); near.set(i,local_near);
+            next.push(heads.get(home));
+            if (heads.get(home)<0) touched.push(home);
+            heads.set(home,i);
+        }
+        first.push(ids.length());
+        return true;
+    }
+}

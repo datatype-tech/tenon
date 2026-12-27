@@ -1,0 +1,62 @@
+private var c=import("std.collections");
+
+const stride=65536;
+var slot(id) => id%stride;
+
+// The world validates handles before changing links. Live links hold full
+// generation-checked handles. Released slots reuse next as a free list.
+var Hierarchy() => {
+    private var parents=c.numbers();
+    private var first=c.numbers();
+    private var next=c.numbers();
+    private var previous=c.numbers();
+    private var free=c.numbers();
+
+    var init() => { free.push(-1); }
+    var parent(id) => parents.get(slot(id));
+    var child(id) => first.get(slot(id));
+    var sibling(id) => next.get(slot(id));
+    var acquire() => {
+        const head=free.get(0);
+        if (head>=0) {
+            free.set(0,next.get(head));
+            next.set(head,-1);
+            return head;
+        }
+        if (parents.length()==stride) return -1;
+        parents.push(-1);
+        first.push(-1);
+        next.push(-1);
+        previous.push(-1);
+        return parents.length()-1;
+    }
+    private var detach(id) => {
+        const i=slot(id);
+        const parent=parents.get(i);
+        const left=previous.get(i);
+        const right=next.get(i);
+        if (left>=0) next.set(slot(left),right);
+        else if (parent>=0) first.set(slot(parent),right);
+        if (right>=0) previous.set(slot(right),left);
+        previous.set(i,-1);
+        next.set(i,-1);
+        parents.set(i,-1);
+    }
+    var link(id,parent) => {
+        this.detach(id);
+        if (parent<0) return;
+        const i=slot(id);
+        const head=first.get(slot(parent));
+        parents.set(i,parent);
+        next.set(i,head);
+        if (head>=0) previous.set(slot(head),id);
+        first.set(slot(parent),id);
+    }
+    var recycle(id) => {
+        this.detach(id);
+        const i=slot(id);
+        first.set(i,-1);
+        next.set(i,free.get(0));
+        free.set(0,i);
+    }
+}

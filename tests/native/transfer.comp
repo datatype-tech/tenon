@@ -1,0 +1,14 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x=1,local_size_y=1) in;
+layout(set=0,binding=0) uniform texture2D film;
+layout(set=0,binding=1) uniform texture2D depth;
+layout(set=0,binding=2) uniform texture2D velocity;
+layout(set=0,binding=3,rgba32f) writeonly uniform image2D result;
+void main() {
+    // Diagnostic packing only. Pass all three sampled surfaces through the exact GPU path.
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 p = q / 2;
+    imageStore(result,q,vec4(texelFetch(film,p,0).x,texelFetch(depth,p,0).x,
+                             texelFetch(velocity,p,0).xy));
+}

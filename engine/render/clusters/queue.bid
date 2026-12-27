@@ -1,0 +1,61 @@
+private var c=import("std.collections");
+
+// Min-heap with a tie break by original index. No dependence on a
+// platform's iteration order or allocation addresses.
+var Queue() => {
+    private var scores=c.doubles();
+    private var starts=c.numbers();
+    private var ends=c.numbers();
+    var count=0;
+    var clear() => {
+        starts.clear();
+        ends.clear();
+        scores.clear();
+        count=0;
+    }
+    private var before(a,b) => scores.get(a)<scores.get(b) ||
+        (scores.get(a)==scores.get(b) && starts.get(a)<starts.get(b));
+    private var swap(a,b) => {
+        const key=scores.get(a);
+        const v=starts.get(a);
+        const u=ends.get(a);
+        scores.set(a,scores.get(b));
+        starts.set(a,starts.get(b));
+        ends.set(a,ends.get(b));
+        scores.set(b,key);
+        starts.set(b,v);
+        ends.set(b,u);
+    }
+    var push(a,b,loss) => {
+        if (count<starts.length()) {
+            starts.set(count,a);
+            ends.set(count,b);
+            scores.set(count,loss);
+        } else {
+            starts.push(a);
+            ends.push(b);
+            scores.push(loss);
+        }
+        var i=count;
+        count++;
+        while (i>0 && this.before(i,(i-1)/2)) {
+            this.swap(i,(i-1)/2);
+            i=(i-1)/2;
+        }
+    }
+    var first() => starts.get(0);
+    var last() => ends.get(0);
+    var loss() => scores.get(0);
+    var pop() => {
+        count--;
+        this.swap(0,count);
+        var i=0;
+        while (i*2+1<count) {
+            var child=i*2+1;
+            if (child+1<count && this.before(child+1,child)) child++;
+            if (!this.before(child,i)) break;
+            this.swap(child,i);
+            i=child;
+        }
+    }
+}

@@ -1,0 +1,36 @@
+private var math=import("std.math");
+
+// Orthographic map in logical units. Preserve aspect, clip markers and
+// provide the inverse mapping for pointer-driven waypoint selection.
+var Chart() => {
+    var area=import("engine.ui.layout").Box(0.0,0.0,0.0,0.0);
+    private var ox=0.0;
+    private var oy=0.0;
+    var scale=1.0;
+    var fit(bounds,left,top,width,height) => {
+        if (!(bounds.w>0.0 && bounds.h>0.0 && width>0.0 && height>0.0 &&
+            math.finite(left+top+width+height+bounds.x+bounds.y+bounds.w+bounds.h))) return false;
+        const k=math.min(bounds.w/width,bounds.h/height);
+        if (!(k>=1e-6 && k<=1e6)) return false;
+        scale=k;
+        area=bounds.anchor(0.5,0.5,width*k,height*k);
+        ox=left; oy=top;
+        return true;
+    }
+    var point(x,y) => [(x-ox)*scale,(y-oy)*scale];
+    var unproject(px,py) => [ox+(px-area.x)/scale,oy+(py-area.y)/scale];
+
+    // Coordinates are relative to area.clip(canvas). Dots form a moving
+    // direction indicator even when an endpoint is outside the map.
+    var dots(canvas,x,y,tx,ty,phase,color) => {
+        const a=this.point(x,y); const b=this.point(tx,ty);
+        const u=b[0]-a[0]; const v=b[1]-a[1];
+        const length=math.sqrt(u*u+v*v);
+        if (!(length>=1.0 && math.finite(length+phase))) return;
+        const count=math.min(128.0,math.ceil(length/4.0));
+        for (var i=0;i<num(count);i++) {
+            const f=(i+phase-math.floor(phase))/count;
+            canvas.disk(a[0]+f*u,a[1]+f*v,0.76,color,229);
+        }
+    }
+}

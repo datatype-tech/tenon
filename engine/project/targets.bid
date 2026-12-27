@@ -1,0 +1,63 @@
+private var fs=import("std.fs");
+private var path=import("std.path");
+private var cli=import("engine.project.sdk");
+private var base() => import("engine.assets.library").base();
+
+var valid(name) => name=="web" || name=="windows" || name=="linux" || name=="linux-live" || name=="all";
+
+var doctor(sdk,target,json) => {
+    var args=import("std.collections").strings();
+    args.push("-B");
+    args.push(sdk.root+"/portable/doctor.py");
+    args.push("--bid"); args.push(sdk.compiler);
+    args.push("--engine-build"); args.push(path.join(base(),".."));
+    args.push("--library"); args.push(sdk.library);
+    args.push("--target"); args.push(target);
+    if (json) args.push("--json");
+    return cli.call("python3",args);
+}
+
+var compile(sdk,dir,target,check,release) => {
+    if (!fs.exists(dir+"/main.bid") || !fs.exists(dir+"/bid.mod"))
+        return cli.error("no Bid project at "+dir+" (use tenon init)");
+    var args=import("std.collections").strings();
+    args.push("-B");
+    args.push(sdk.root+"/portable/build.py");
+    args.push(dir); args.push(target=="linux-live" ? "linux" : target);
+    args.push("--bid"); args.push(sdk.compiler);
+    args.push("--engine-build"); args.push(path.join(base(),".."));
+    if (check) args.push("--check");
+    if (release) args.push("--release");
+    return cli.call("python3",args);
+}
+
+var package(sdk,dir,dest,target) => {
+    if (target=="linux") return import("engine.project.bundle").export_game(sdk,dir,dest);
+    var args=import("std.collections").strings();
+    args.push("-DTENON_PROJECT="+dir);
+    args.push("-DTENON_OUTPUT="+dest);
+    args.push("-DTENON_SDK="+sdk.root);
+    args.push("-DTENON_LIB="+path.join(base(),"../lib"));
+    args.push("-DTENON_TARGET="+target);
+    args.push("-P"); args.push(sdk.root+"/cmake/ExportTargets.cmake");
+    const status=cli.call("cmake",args);
+    if (status==0) print("Game ready in {str}\n",dest);
+    return status;
+}
+
+var launch(sdk,dir,target,pass) => {
+    if (target=="linux-live") return cli.call(dir+"/build/linux-live/game",pass);
+    if (target=="linux") return cli.call(dir+"/build/game",pass);
+    var args=import("std.collections").strings();
+    var tool="python3";
+    if (target=="web") {
+        args.push("-B"); args.push(sdk.root+"/portable/serve.py");
+        args.push(dir+"/build/web");
+    } else {
+        const wine=import("std").result(import("std.process").env("TENON_WINE"));
+        tool=wine.ok && wine.value!="" ? wine.value : (fs.exists("/usr/lib/wine/wine64") ? "/usr/lib/wine/wine64" : "wine");
+        args.push(dir+"/build/windows/game.exe");
+    }
+    for (item in pass) args.push(item);
+    return cli.call(tool,args);
+}

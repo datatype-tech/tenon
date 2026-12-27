@@ -1,0 +1,57 @@
+private var units=import("engine.ui.units");
+private var math=import("std.math");
+
+// A command advances one edge at most. All timing is on the simulation clock.
+// Layout, fonts, frame rate and the number of draw calls never affect choices.
+var Dialogue() => {
+    var script=import("engine.cinematic.script").Script();
+    private var words=units.Units();
+    private var deadlines=import("std.collections").numbers();
+    private var index= -1;
+    var visible=0;
+    var elapsed=0;
+    var zh=false;
+    var signal="";
+    var active() => index>=0;
+    var ready() => index>=0 && visible==words.count();
+    var id() => index<0 ? "" : script.id(index);
+    var speaker() => index<0 ? "" : script.speaker(index,zh);
+    var text() => index<0 ? "" : words.text;
+    var count() => index<0 ? 0 : script.choices(index);
+    var caption(i) => i<0 || i>=this.count() ? "" : script.caption(index,i,zh);
+
+    private var enter(node) => {
+        index=node;
+        visible=0; elapsed=0;
+        deadlines.clear();
+        if (index<0) return;
+        words.scan(script.text(index,zh));
+        var next=1;
+        for (i in 0..words.count()) {
+            deadlines.push(next);
+            if (units.closing(words.at(i)) || words.newline(i)) next+=8;
+            else if (!words.space(i)) next+=words.han(i) ? 4 : 2;
+        }
+    }
+    var start(chinese) => {
+        zh=chinese;
+        signal="";
+        this.enter(script.start);
+        return this.active();
+    }
+    var stop() => { signal=""; this.enter(-1); }
+    var tick(steps) => {
+        signal="";
+        if (index<0 || steps<=0) return;
+        elapsed=math.min(elapsed+math.min(steps,86400),86400);
+        while (visible<words.count() && elapsed>=deadlines.get(visible)) visible++;
+    }
+    var reveal() => { if (index>=0) visible=words.count(); }
+    var choose(i) => {
+        signal="";
+        if (!this.ready() || i<0 || i>=this.count()) return false;
+        signal=script.signal(index,i);
+        this.enter(script.target(index,i));
+        return true;
+    }
+}

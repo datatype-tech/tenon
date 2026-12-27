@@ -1,0 +1,99 @@
+#include "geometry.h"
+#include "gpu.h"
+#include "render.h"
+_Static_assert(sizeof(Point) == VERTEX_SIZE && sizeof(Face) == 12, "packed vertex stream");
+static Point* points;
+static Face* triangles;
+static int used, count, capacity, faces;
+
+void port_begin_geometry(void) {
+    used = count = 0;
+}
+void port_free_geometry(void) {
+    port_clear_order();
+    free(points);
+    free(triangles);
+    port_free_models();
+    port_free_pages();
+    points = NULL;
+    triangles = NULL;
+    capacity = faces = 0;
+    port_begin_geometry();
+}
+int port_count(void) {
+    return count;
+}
+void port_face(int a, int b, int c) {
+    triangles[count++] = (Face){a, b, c};
+}
+
+bool port_reserve(int n) {
+    if ((unsigned)n > MAX_TRIANGLES)
+        return false;
+    if (count + n > MAX_TRIANGLES)
+        return false;
+    if (used + n * 3 > capacity) {
+        int size = low(MAX_TRIANGLES * 3, high(used + n * 3, high(4096, capacity * 2)));
+        Point* list = realloc(points, size * sizeof(Point));
+        if (!list)
+            return false;
+        points = list;
+        capacity = size;
+    }
+    if (count + n > faces) {
+        int size = low(MAX_TRIANGLES, high(count + n, high(4096, faces * 2)));
+        Face* list = realloc(triangles, size * sizeof(Face));
+        if (!list)
+            return false;
+        triangles = list;
+        faces = size;
+    }
+    return true;
+}
+
+int port_liquid_id(int object) {
+    for (int i = 0; i < view.waters; ++i)
+        if (view.water[i].object == object)
+            return i + 1;
+    return 0;
+}
+int port_emit(Corner v, int material, int water) {
+    Point* dest = points + used;
+    dest->data = v;
+    dest->material = material;
+    dest->water = water;
+    return used++;
+}
+int32_t tenon_rt_triangle(int64_t id, int32_t material, int32_t object, double ax, double ay,
+                          double az, double bx, double by, double bz, double cx, double cy,
+                          double cz, double anx, double any, double anz, double bnx, double bny,
+                          double bnz, double cnx, double cny, double cnz, double pax, double pay,
+                          double paz, double pbx, double pby, double pbz, double pcx, double pcy,
+                          double pcz) {
+    if (id != 1 || material < 0 || material >= view.materials || !port_reserve(1))
+        return 0;
+    int water = port_liquid_id(object);
+    triangles[count++] = (Face){used, used + 1, used + 2};
+    port_emit((Corner){vec(ax, ay, az), vec(anx, any, anz), ax, ay, 0, 0}, material, water);
+    port_emit((Corner){vec(bx, by, bz), vec(bnx, bny, bnz), bx, by, 0, 0}, material, water);
+    port_emit((Corner){vec(cx, cy, cz), vec(cnx, cny, cnz), cx, cy, 0, 0}, material, water);
+    return 1;
+}
+int32_t tenon_rt_coordinates2(int64_t id, double ax, double ay, double az, double aw, double bx,
+                              double by, double bz, double bw, double cx, double cy, double cz,
+                              double cw) {
+    if (id != 1 || used < 3)
+        return 0;
+    const float uv[][4] = {{ax, ay, az, aw}, {bx, by, bz, bw}, {cx, cy, cz, cw}};
+    for (int i = 0; i < 3; i++) {
+        Corner* q = &points[used - 3 + i].data;
+        q->u = uv[i][0];
+        q->v = uv[i][1];
+        q->u1 = uv[i][2];
+        q->v1 = uv[i][3];
+    }
+    return 1;
+}
+int port_draw_geometry(void) {
+    return port_resolve(points, used, triangles, count);
+}

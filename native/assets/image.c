@@ -1,0 +1,109 @@
+#include "atlas.h"
+#include "../api.h"
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef TENON_PORTABLE
+#include "resources.h"
+#define STBI_NO_STDIO
+#endif
+#define STB_IMAGE_STATIC
+#define STB_IMAGE_IMPLEMENTATION
+#include <stb_image.h>
+
+#ifndef TENON_PORTABLE
+static int32_t image_info(const char* path, int index) {
+    int data[3];
+    return stbi_info(path, &data[0], &data[1], &data[2]) ? data[index] : 0;
+}
+
+int32_t tenon_stb_width(const char* path) {
+    return image_info(path, 0);
+}
+
+int32_t tenon_stb_height(const char* path) {
+    return image_info(path, 1);
+}
+
+int32_t tenon_stb_channels(const char* path) {
+    return image_info(path, 2);
+}
+
+int32_t tenon_stb_is_hdr(const char* path) {
+    return stbi_is_hdr(path);
+}
+
+#endif
+bool decode_image(Atlas* atlas, Texture* out, const char* path, const uint8_t* bytes, int length, bool srgb) {
+    int w, h, n;
+#ifdef TENON_PORTABLE
+    if (path)
+        bytes = port_asset(path, &length);
+    int ok = bytes && stbi_info_from_memory(bytes, length, &w, &h, &n);
+#else
+    int ok = path ? stbi_info(path, &w, &h, &n) : stbi_info_from_memory(bytes, length, &w, &h, &n);
+#endif
+    if (!ok || w <= 0 || h <= 0 || (int64_t)w * h > MAX_TEXELS - atlas->count)
+        return false;
+    size_t size_needed = mip_size(w, h);
+    if (size_needed > MAX_TEXELS - atlas->count || atlas->pending >= MAX_MATERIALS * MAP_COUNT)
+        return false;
+    int width = w, height = h;
+    uint8_t* pixels =
+#ifndef TENON_PORTABLE
+        path ? stbi_load(path, &w, &h, &n, 4) :
+#endif
+        stbi_load_from_memory(bytes, length, &w, &h, &n, 4);
+    if (!pixels || width != w || height != h) {
+        stbi_image_free(pixels);
+        return false;
+    }
+    uint32_t end = atlas->count + (uint32_t)size_needed;
+    if (end > atlas->capacity) {
+        uint32_t size = atlas->capacity ? atlas->capacity : 1024;
+        while (size < end)
+            size *= 2;
+        uint32_t* next = realloc(atlas->pixels, (size_t)size * 4);
+        if (!next) {
+            stbi_image_free(pixels);
+            return false;
+        }
+        atlas->pixels = next;
+        atlas->capacity = size;
+    }
+    memcpy(atlas->pixels + atlas->count, pixels, 4u * w * h);
+    stbi_image_free(pixels);
+    atlas->queue[atlas->pending++] =
+        (DecodedImage){atlas->count, (uint32_t)w, (uint32_t)h, (uint32_t)size_needed, srgb};
+    *out = (Texture){atlas->count, (uint32_t)w, (uint32_t)h, 0};
+    atlas->count = end;
+    return true;
+}
+
+#include "sprite.h"
+#include "../screen.h"
+
+int64_t tenon_screen_image(const char* path) {
+    if (!path || !*path)
+        return 0;
+    int w, h, n;
+#ifdef TENON_PORTABLE
+    int length;
+    const uint8_t* bytes = port_asset(path, &length);
+    int ok = bytes && stbi_info_from_memory(bytes, length, &w, &h, &n);
+#else
+    int ok = stbi_info(path, &w, &h, &n);
+#endif
+    if (!ok || w <= 0 || h <= 0 || w > 8192 || h > 8192 || (int64_t)w * h > 16777216)
+        return 0;
+    int width = w, height = h;
+#ifdef TENON_PORTABLE
+    uint8_t* pixels = stbi_load_from_memory(bytes, length, &w, &h, &n, 4);
+#else
+    uint8_t* pixels = stbi_load(path, &w, &h, &n, 4);
+#endif
+    int64_t result = pixels && w == width && h == height ? sprite_adopt(pixels, w, h) : 0;
+    if (!result)
+        stbi_image_free(pixels);
+    return result;
+}

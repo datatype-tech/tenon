@@ -1,0 +1,55 @@
+private var route=import("samples.game.route");
+private var json=import("std.json");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+
+private var Emblem() => {
+    var tile(i,j,w,h) => {
+        if (i==w-1 && (j==1 || j==h-2)) return -1;
+        const diamond=math.abs(i-w/2)+math.abs(j-h/2);
+        return i==0 || diamond<=1 ? 1 : 0;
+    }
+}
+
+var Flags() => {
+    private var banners=import("engine.physics.fabric").Panels();
+    private var time=0.0;
+
+    private var panel(scene,owner,section,pole,gold) => {
+        const text=json.from_integer(section).encode();
+        const x=route.right[section]-0.26;
+        const y=route.heights[section];
+        const z= -0.896;
+        const mast=scene.add("Spear"+text,owner,"box",pole,[x,y+1.27,z],zero,[0.069,2.54,0.069]);
+        const head=scene.add("Head"+text,owner,"box",gold,[x,y+2.62,z],[0.0,0.0,45.0],[0.148,0.148,0.148]);
+        return mast>0 && head>0 && banners.add(scene.geometry,[x,y+2.42,z],
+            [1.143,0.0,0.0],[0.0,-0.68,0.0],10,6,"left")>=0;
+    }
+    var begin(owner,scene) => {
+        const pole=scene.material([0.135,0.054,0.021],0.21,0.68);
+        const gold=scene.material([0.88,0.47,0.11],0.49,0.44);
+        const red=scene.material([0.71,0.032,0.012],0.02,0.74);
+        banners.cloth.iterations=3;
+        banners.cloth.damping=0.95;
+        banners.cloth.turbulence=1.23;
+        for (i in [0,2,4]) if (!this.panel(scene,owner,i,pole,gold)) return false;
+        return banners.layer(scene,owner,"Silk",red,Emblem(),0) &&
+            banners.layer(scene,owner,"Embroidery",gold,Emblem(),1);
+    }
+    var tick(owner,scene,events,dt) => {
+        time+=dt;
+        for (i in 0..events.size()) {
+            const label=events.kind(i);
+            if (label=="restart") { banners.cloth.reset(); time=0.0; }
+            if (label=="blast" || label=="shell")
+                banners.cloth.impulse(events.position(i),4.4,[0.023,0.135,-0.19]);
+        }
+        const wind=[17.7+4.7*math.sin(time*1.75),6.2,1.9*math.sin(time*1.13)];
+        banners.cloth.turbulence=1.23*scene.wind_load;
+        return banners.cloth.step(dt,import("engine.core.math3").mul(wind,scene.wind_load),time);
+    }
+    var draw(owner,scene) => banners.update(scene.geometry);
+    var end(owner,scene) => {
+        if (scene.world.valid(owner)) scene.world.destroy(owner);
+    }
+}

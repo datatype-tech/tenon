@@ -1,0 +1,90 @@
+private var math=import("std.math");
+private var trig=import("native.trig");
+private const density=4.0;
+const count=9;
+
+// Navigation and collision use one shoreline description. R includes
+// clearance for the boat, plus a small steering margin in the chart.
+var reef(i) => i==0 ? [-7.82,-12.3,5.56] :
+    [6.38+0.68*(i-1),1.32-1.33*(i-1),1.35];
+
+var Guide() => {
+    private var map=import("engine.navigation.grid").Grid();
+    private var path=import("engine.navigation.path").Search();
+    private var target= -1;
+    private var waypoint= -1;
+    private var age=0;
+    var x=0.0;
+    var z=0.0;
+    var braking=false;
+    var active=false;
+    var detour=false;
+
+    var reset() => { active=false; target= -1; waypoint= -1; age=0; detour=false; }
+    private var chart() => {
+        if (map.size()!=0) return true;
+        if (!map.build(96,130)) return false;
+        for (i in 0..count) {
+            const r=reef(i);
+            if (!map.disk((r[0]+12.0)*density,(r[1]+24.0)*density,(r[2]+0.26)*density,0))
+                return false;
+        }
+        return true;
+    }
+
+    private var cell(u,v) => {
+        const col=math.min(map.width()-1,math.max(0,num(math.floor((u+12.0)*density))));
+        const row=math.min(map.height()-1,math.max(0,num(math.floor((v+24.0)*density))));
+        const start=map.index(col,row);
+        if (map.cost(start)>0) return start;
+        // A collision can leave the hull in the clearance band.
+        var best= -1;
+        var distance=1000.0;
+        for (var j=row-5;j<=row+5;j++) for (var i=col-5;i<=col+5;i++) {
+            const candidate=map.index(i,j);
+            if (map.cost(candidate)==0) continue;
+            const a=(i+0.5)/density-12.0-u;
+            const b=(j+0.5)/density-24.0-v;
+            const d=a*a+b*b;
+            if (d<distance) { distance=d; best=candidate; }
+        }
+        return best;
+    }
+
+    private var route(u,v,tx,tz) => {
+        const a=this.cell(u,v);
+        const b=this.cell(tx,tz);
+        x=tx; z=tz; detour=false;
+        if (map.visible(a,b)) { target= -1; return true; }
+        if (target!=b || (age>=45 && path.status()!="running")) {
+            age=0; target=b; waypoint= -1;
+            if (!path.begin(map,a,b)) return false;
+        }
+        age++;
+        if (path.advance(96)!="found") return false;
+        waypoint= -1;
+        for (var j=path.length()-1;j>=0;j--) {
+            const id=path.node(j);
+            if (!map.visible(a,id)) continue;
+            if (j==0 && path.length()>1) break;
+            waypoint=id;
+            break;
+        }
+        if (waypoint<0) { target= -1; return false; }
+        x=(map.x(waypoint)+0.5)/density-12.0;
+        z=(map.y(waypoint)+0.5)/density-24.0;
+        detour=true;
+        return true;
+    }
+
+    var steer(u,v,angle,turn,tx,tz) => {
+        active=true;
+        if (!this.chart() || !this.route(u,v,tx,tz)) {
+            braking=true; return 0.0;
+        }
+        const delta=trig.atan2(x-u,v-z)-angle;
+        const error=trig.atan2(math.sin(delta),math.cos(delta));
+        braking=math.abs(error)>0.83;
+        return math.max(-1.0,math.min(1.0,error*2.85-turn*0.27));
+    }
+}

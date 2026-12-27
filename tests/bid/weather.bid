@@ -1,0 +1,91 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var rt=import("native.render");
+private var sky=import("engine.weather.sky");
+private var c=import("std.collections");
+private var proc=import("std.process");
+private var api=import("native.environment");
+
+private var compare(id,scene,capture,style,time) => {
+    capture.weather.style=style;
+    capture.weather.time=time;
+    capture.weather.parallel=false;
+    scene.atmosphere.parallel=false; scene.camera.grade.parallel=false;
+    if (!capture.render(id,scene)) return false;
+    const expected=c.doubles();
+    for (y in 0..capture.height) for (x in 0..capture.width) for (k in 0..3)
+        expected.push(rt.sample(id,x,y,0,k));
+    capture.weather.parallel=true;
+    scene.atmosphere.parallel=true; scene.camera.grade.parallel=true;
+    if (!capture.render(id,scene)) return false;
+    var mean=0.0;
+    var peak=0.0;
+    for (y in 0..capture.height) for (x in 0..capture.width) for (k in 0..3) {
+        const value=rt.sample(id,x,y,0,k);
+        if (!math.finite(value)) return false;
+        const e=math.abs(value-expected.get((y*capture.width+x)*3+k));
+        peak=math.max(peak,e);
+        mean+=e;
+    }
+    mean/=expected.length();
+    print("Outdoor {str} mean deviation {double}, max {double}\n",style,mean,peak);
+    return peak<0.002 && mean<0.000005;
+}
+
+var main() => {
+    const id=rt.create(proc.arg(1)=="vulkan" ? 1 : (proc.arg(1)=="compute" ? 3 : 0),-1);
+    if (id==0) return 77;
+    if (id<0) return 1;
+    var capture=import("engine.render.capture").Capture();
+    capture.spp=1; capture.bounces=0; capture.denoise=false;
+    capture.width=115; capture.height=67;
+    test.assert(api.apply(id,0)==0 && api.begin(id,1,0.0,0.0,0.1,0.2,0.1,0.001,1.0)==0,
+        "a film is required");
+    var scene=import("samples.waters.coast").build();
+    var coast=import("samples.waters.coast").Direction(2,7.6);
+    test.assert(coast.begin(scene,-1,false) && coast.pose(scene,0.68),"ocean sample");
+    for (mode in ["off","clear","sunset","rain","storm","fog","snow","cloudy"]) {
+        test.assert(compare(id,scene,capture,mode,1.2),"identical outdoor shading "+mode);
+    }
+    for (h in [0.0,12.0,17.6,18.4]) {
+        capture.weather.day.hour=h;
+        test.assert(compare(id,scene,capture,"auto",0.28),"solar lighting and ocean");
+    }
+    scene.camera.grade.vignette=0.46;
+    scene.camera.grade.bloom=0.48;
+    scene.camera.grade.exposure=0.27;
+    scene.camera.grade.contrast=1.08;
+    scene.camera.grade.saturation=0.71;
+    scene.camera.grade.temperature=0.28;
+    test.assert(compare(id,scene,capture,"clear",0.42),"grade reference and fast path");
+    capture.weather.day.hour= -1.0;
+    capture.weather.style="invalid";
+    test.assert(!capture.render(id,scene),"reject invalid style");
+    capture.weather.style="clear";
+    capture.weather.wind=86.0;
+    test.assert(!capture.render(id,scene),"reject excessive wind");
+    capture.weather.wind=8.0;
+    scene.release();
+    var valley=import("samples.waters.valley").build(true,2);
+    var current=import("samples.waters.current").Direction(true,2,capture.weather);
+    test.assert(current.begin(valley,-1,false) && current.pose(valley,0.16),"falls sample");
+    test.assert(compare(id,valley,capture,"clear",0.16),"curtain, foam, mist and shallow water");
+    test.assert(!valley.water.add(0,1,[0.0,0.1,0.2],[1.0,0.0,0.0],0.0,0.0,0.58,0.0),
+        "invalid water surface");
+    valley.release();
+    var night=import("samples.wind.stage").Stage(2);
+    test.assert(night.error=="","night setup "+night.error);
+    if (night.error!="") { rt.destroy(id); return test.report(); }
+    night.scene.atmosphere.wind= -0.87;
+    night.scene.atmosphere.parallax=0.043;
+    night.scene.camera.eye[0]= -0.12;
+    for (v in [0.0,0.52]) {
+        night.scene.atmosphere.bloom=v;
+        test.assert(compare(id,night.scene,capture,"off",1.7),"moon, starfield, mist and bloom");
+    }
+    capture.width=191; capture.height=141;
+    test.assert(compare(id,night.scene,capture,"snow",0.7),"night under snow");
+    night.scene.release();
+    rt.destroy(id);
+    return test.report();
+}

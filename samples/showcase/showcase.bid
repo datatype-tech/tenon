@@ -1,0 +1,152 @@
+private var math=import("std.math");
+private var exhibits=import("samples.showcase.exhibit");
+private var catalog=import("samples.showcase.catalog");
+private var search=import("samples.showcase.search");
+private var controls=import("samples.showcase.panel");
+
+var Showcase() => {
+    private var region=import("engine.core.domain").Domain();
+    private var empty=exhibits.Exhibit();
+    private var view=empty;
+    private var window=controls.Panel();
+    private var sound=import("samples.showcase.sound").Sound();
+    private var ticks=0;
+    private var age=0;
+    private var page= -1;
+    private var style=0;
+    private var speed=0;
+    private var elapsed=0;
+    private var length=1;
+    private var paused=false;
+    private var cycle=false;
+    private var held=false;
+    private var hud=false;
+    private var shake=true;
+    private var lod=2;
+    private var wind= -1.0;
+    private var zoom=1.0;
+
+    private var unload() => {
+        if (!region.ready()) return true;
+        if (sound.ready) view.film.speech.stop(sound.mix);
+        view.close();
+        view=empty;
+        return region.close();
+    }
+    private var change(k) => {
+        if (!this.unload() || !region.begin()) return false;
+        const i=(k+catalog.pages)%catalog.pages;
+        view=exhibits.Exhibit();
+        const opened=view.open(i,style,wind,lod);
+        if (!region.leave() || !opened) return false;
+        view.film.timeline.shake.enabled=shake;
+        if (i!=page) sound.select(i,page<0);
+        page=i;
+        length=math.max(1,num(math.round(view.period*240.0)));
+        elapsed=0; age=0; zoom=1.0;
+        return true;
+    }
+    private var buttons(pad,zh) => {
+        return pad.hint("A D",zh ? "换景" : "Scene") && pad.hint("I S",zh ? "变焦" : "Zoom") &&
+            pad.hint("P",zh ? "播放或暂停" : "Play / pause") && pad.hint("K",zh ? "天气" : "Weather") &&
+            pad.hint("R",zh ? "重放" : "Rewind") && pad.hint("Tab Enter",zh ? "选择" : "Select") &&
+            pad.hint("F2",zh ? "搜索" : "Search") &&
+            pad.button("left","left","◀",zh ? "上一场" : "Previous scene") &&
+            pad.button("left","right","▶",zh ? "下一场" : "Next scene") &&
+            pad.button("right","aim-down","−",zh ? "拉远" : "Zoom out") &&
+            pad.button("right","aim-up","+",zh ? "推近" : "Zoom in") &&
+            pad.button("right","dash","☀",zh ? "切换天气" : "Change weather") &&
+            pad.button("primary","pause","Ⅱ",zh ? "播放或暂停" : "Play or pause");
+    }
+    var begin(cfg) => {
+        if (!this.buttons(cfg.game.pad,cfg.game.chinese)) return false;
+        hud=cfg.game.hud;
+        shake=cfg.game.preferences.shake;
+        wind=cfg.capture.weather.wind;
+        style=catalog.style_index(cfg.capture.weather.style);
+        lod=cfg.lod<0 ? (cfg.capture.height>=720 ? 1 : 2) : cfg.lod;
+        return window.open(cfg) && sound.open(cfg) &&
+            this.change(cfg.game.intro ? catalog.captioned : 0);
+    }
+    var pilot() => {
+        var command=import("engine.gameplay.command").Command();
+        if (ticks>0 && ticks%180==0) command.move=1.0;
+        return command;
+    }
+    private var seek(position) => {
+        elapsed=math.min(length-1,math.max(0,position));
+        paused=true;
+        view.jump();
+    }
+    private var command(input) => {
+        const cmd=input.ui;
+        const horizontal=math.abs(input.move)>0.48;
+        var delta=cmd==controls.previous ? -1 : (cmd==controls.next ? 1 : 0);
+        if (cmd==0 && !held && horizontal) delta=input.move>0.0 ? 1 : -1;
+        held=horizontal;
+        if (delta!=0 && !this.change(page+delta)) return false;
+        if (input.reset) { this.seek(0); paused=false; zoom=1.0; }
+        if (cmd==controls.weather || input.dash) {
+            style=(style+1)%catalog.weather.length();
+            if (style!=0 && style==view.climate_index) style=(style+1)%catalog.weather.length();
+            const before=elapsed;
+            const lens=zoom;
+            if (!this.change(page)) return false;
+            zoom=lens;
+            elapsed=math.min(length-1,before);
+        }
+        if (cmd==controls.day) {
+            cycle=!cycle;
+            view.jump();
+        }
+        if (input.mute) sound.muted=!sound.muted;
+        if (cmd==controls.play || input.pause || input.start || input.jump) paused=!paused;
+        if (cmd==controls.rate) speed=(speed+1)%catalog.speeds.length();
+        if (cmd>=controls.seek && cmd<=controls.seek+100)
+            this.seek(num(math.round(length*(cmd-controls.seek)/100.0)));
+        if (cmd==controls.back || cmd==controls.forward)
+            this.seek(elapsed+(cmd==controls.forward ? 1 : -1)*math.max(4,length/100));
+        zoom=math.min(1.5,math.max(0.46,zoom-input.aim*0.014));
+        return true;
+    }
+    var step(input) => {
+        const cmd=input.ui;
+        const browsing=window.finder.active || cmd==search.open;
+        if (browsing) {
+            if (!window.search_input(cmd)) return false;
+            if (cmd>=search.pick && cmd<search.pick+catalog.pages && !this.change(cmd-search.pick))
+                return false;
+        } else if (!this.command(input)) return false;
+        const frozen=paused || browsing;
+        sound.update(frozen);
+        if (sound.ready && view.film.ready &&
+            !view.film.speech.sync_rate(sound.mix,elapsed/240.0,frozen,catalog.speeds[speed]*0.25))
+            return false;
+        if (!frozen) {
+            elapsed+=catalog.speeds[speed];
+            if (elapsed>=length) { elapsed=elapsed%length; view.jump(); }
+        }
+        ticks++; age++; window.tick();
+        return true;
+    }
+    var draw(frame,capture) => {
+        const t=elapsed/240.0;
+        if (!region.enter()) return false;
+        const ready=view.pose(frame,t,zoom,hud);
+        // Capture owns growable, shared renderer caches for the entire game.
+        // Never grow those collections inside the current exhibit's domain.
+        if (!region.leave() || !ready) return false;
+        return view.draw(frame,capture,t,cycle) && window.draw(frame,capture,view.film,page,
+            cycle && ((style==0 && view.climate_index<=2) || view.climate_index==8) ? 1 : view.climate_index,
+            style==0,age,t,view.period,paused,speed,cycle);
+    }
+    var audio(samples) => sound.advance(samples);
+    var live(seconds) => sound.pump(seconds);
+    var stats() => print("Showcase | {str} | {num} ticks | {num} / {num}\n",
+        catalog.scenes[page],ticks,page+1,catalog.pages);
+    var end(ok) => {
+        window.close();
+        const release=this.unload();
+        return sound.close(ok && release) && release;
+    }
+}

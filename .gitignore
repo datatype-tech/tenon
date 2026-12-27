@@ -1,44 +1,7 @@
-# Local agent instructions and AI tooling state
-AGENTS.md
-CLAUDE.md
-GEMINI.md
-AGENT.md
-.cursorrules
-.cursor/
-.windsurf/
-.claude/
-.codex/
-.aider*
-.github/copilot-instructions.md
-.github/instructions/
-# Any other assistant prompt file, wherever it appears
-*AGENTS*.md
-*CLAUDE*.md
-*GEMINI*.md
-PROMPT*.md
-*prompt*.md
-*.prompt
-.specstory/
-.copilot/
-.continue/
-
-# CMake build output and local configuration
 /build/
 /build-*/
 /cmake-build-*/
 /CMakeUserPresets.json
-/build-deps/
-
-# Downloaded upstream trees, tool SDKs and compiled dependency installations
-/third_party/*/
-
-# Design writing and planning stay outside the repository (site and workspace)
-/docs/
-/*Architecture.md
-/*Vision.md
-/DESIGN.md
-/TODO.md
-/SceneAndAssets.md
-/InputAndGameplay.md
-/io/TML.md
-/render/DLSSIntegration.md
+/tenon.png
+/tenon-game.png
+__pycache__/

@@ -1,0 +1,19 @@
+// Embed the validated SPIR-V binary as read-only, aligned data in the ELF library.
+.section .rodata
+.balign 4
+.global tenon_spv_@symbol@
+.hidden tenon_spv_@symbol@
+.type tenon_spv_@symbol@, @object
+tenon_spv_@symbol@:
+.incbin "@spv@"
+.Lend:
+.size tenon_spv_@symbol@, .Lend - tenon_spv_@symbol@
+
+.balign 8
+.global tenon_spv_@symbol@_size
+.hidden tenon_spv_@symbol@_size
+.type tenon_spv_@symbol@_size, @object
+tenon_spv_@symbol@_size:
+.quad .Lend - tenon_spv_@symbol@
+.size tenon_spv_@symbol@_size, 8
+.section .note.GNU-stack,"",@progbits

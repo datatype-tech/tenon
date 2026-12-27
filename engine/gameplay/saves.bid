@@ -1,0 +1,68 @@
+private var std=import("std");
+private var fs=import("std.fs");
+private var json=import("std.json");
+
+private var key(name) => {
+    if (name.bytes()<1 || name.bytes()>64) return false;
+    for (i in 0..name.bytes()) {
+        const c=name.byte_at(i);
+        if ((c<'a' || c>'z') && (c<'A' || c>'Z') && (c<'0' || c>'9') && c!='_' && c!='-') return false;
+    }
+    return true;
+}
+
+// Versioning belongs to the game. A malformed or newer slot can be detected
+// without replacing it. Keys cannot escape the selected directory.
+var Slots() => {
+    var directory="";
+    var init(dir) => { directory=dir; }
+    var enabled() => directory!="";
+    private var path(name) => directory+"/"+name+".json";
+    var exists(name) => this.enabled() && key(name) && fs.exists(this.path(name));
+    var put(name,version,data) => {
+        if (!this.enabled() || !key(name) || version<1 || data.kind()!="object") return false;
+        if (import("engine.gameplay.seek").active()) return true;
+        const doc=json.object().put("version",json.from_integer(version)).put("data",data);
+        const text=doc.encode();
+        return text.bytes()<=1048576 && import("engine.gameplay.persistence").commit(this.path(name),text);
+    }
+    var get(name,version) => {
+        if (version<1 || !this.exists(name)) return json.null();
+        const file=std.result(fs.read(this.path(name)));
+        if (!file.ok || file.value.bytes()>1048576) return json.null();
+        const parsed=std.result(json.parse(file.value));
+        if (!parsed.ok || parsed.value.kind()!="object") return json.null();
+        const id=std.result(parsed.value.get("version").integer());
+        if (!id.ok || id.value!=version) return json.null();
+        const data=parsed.value.get("data");
+        return data.kind()=="object" ? data : json.null();
+    }
+}
+
+var Best() => {
+    private var slots=Slots("");
+    private var name="";
+    private var minimize=false;
+    private var writable=false;
+    var value=0;
+    var load(folder,slot,smaller) => {
+        slots=Slots(folder); name=slot; minimize=smaller;
+        value=0;
+        writable=slots.enabled() && key(slot);
+        if (!writable || !slots.exists(slot)) return;
+        const data=slots.get(slot,1);
+        const n=std.result(data.get("best").integer());
+        writable=n.ok && n.value>0 && n.value<=2147483647;
+        if (writable) value=n.value;
+    }
+    var submit(n) => {
+        if (n<=0 || n>2147483647 || !writable || (value>0 && (minimize ? n>=value : n<=value))) return false;
+        if (!slots.put(name,1,json.object().put("best",json.from_integer(n)))) {
+            import("std.io").write_error("Tenon: could not save "+name+"\n");
+            writable=false;
+            return false;
+        }
+        value=n;
+        return true;
+    }
+}

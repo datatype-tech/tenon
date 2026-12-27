@@ -1,0 +1,58 @@
+private var test=import("std.test");
+private var rt=import("native.render");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+private var near(a,b) => math.abs(a-b)<0.000001;
+private var same(a,b) => m.dot(m.sub(a,b),m.sub(a,b))<1e-12;
+private var clip(action) => "{\"version\":1,\"duration\":4,\"camera\":[[0,[0,0,5],[0,0,0],35,7,0,true,30]],"+
+    "\"tracking\":[[\"Lamp\",0,2,0.25,[0,1,0],1,\""+action+"\"]],"+
+    "\"shake\":[[2,4,5,0.03,0.3,0.5]]}";
+
+var main() => {
+    var camera=import("engine.cinematic.camera").Track();
+    test.assert(!camera.rolled(0.0,[0.0,0.0,1.0],zero,50.0,1.0,0.0,true,37000.0),"roll bounds");
+    test.assert(camera.rolled(0.0,[0.0,0.0,1.0],zero,50.0,1.0,0.0,true,0.0) &&
+        camera.rolled(1.0,[0.0,0.0,-1.0],zero,50.0,1.0,0.0,false,180.0),"orbit through target");
+    const base=import("engine.render.camera").Camera();
+    const v=camera.sample(base,0.5);
+    test.assert(same(v.up,[1.0,0.0,0.0]) && !same(v.target,v.eye),"roll and coincident lens guard");
+    var scene=import("engine.render.scene").Scene();
+    const root=scene.world.spawn("Rail",0);
+    const source=scene.world.spawn("Lamp",root);
+    scene.world.set_local(root,m.transform([1.0,0.0,2.0],zero,one));
+    scene.world.set_local(source,m.transform([2.0,0.0,0.0],zero,one));
+    const frame=rt.create(0,-1);
+    var film=import("engine.cinematic.film").Film();
+    for (bad in [clip("no"),clip("aim").replace("Lamp","missing"),
+        clip("focus").replace("0.25","1.1"),clip("both").replace("2,4,5","2,4,0"),
+        clip("aim").replace("0.03","-1"),clip("both").replace("true,30","true,false")])
+        test.assert(!film.read(scene,bad,false),"invalid cue");
+    for (mode in ["aim","follow","focus","both"]) {
+        test.assert(film.read(scene,clip(mode),false) && film.timeline.seek(1.0) &&
+            film.pose(scene,frame),"resolve "+mode);
+        const a=film.timeline.camera(base);
+        test.assert(same(a.target,mode=="focus" ? zero : [3.0,1.0,2.0]),"world target "+mode);
+        test.assert(same(a.eye,mode=="follow" ? [3.0,1.0,7.0] : [0.0,0.0,5.0]),"eye "+mode);
+        const depth=mode=="focus" ? 3.0 : (mode=="both" ? math.sqrt(19.0) : 7.0);
+        test.assert(near(a.focus,depth) && near(m.dot(a.up,m.sub(a.target,a.eye)),0.0),"focal plane");
+    }
+    scene.world.set_local(root,m.transform([0.0,0.0,3.0],zero,one));
+    test.assert(film.timeline.seek(0.125) && film.pose(scene,frame) &&
+        same(film.timeline.camera(base).target,[1.0,0.5,1.5]),"same-frame movement and 50% ease");
+    film.timeline.seek(2.75); film.pose(scene,frame);
+    const shot=film.timeline.camera(base);
+    film.timeline.seek(3.91); film.pose(scene,frame);
+    film.timeline.seek(2.75); film.pose(scene,frame);
+    const seek=film.timeline.camera(base);
+    test.assert(same(shot.eye,seek.eye) && same(shot.up,seek.up) && same(shot.target,seek.target),
+        "repeated vibration is identical");
+    film.timeline.shake.enabled=false;
+    const still=film.timeline.camera(base);
+    test.assert(!same(still.eye,shot.eye) && near(still.up[0],0.5),"motion preference");
+    scene.world.destroy(source);
+    test.assert(film.timeline.seek(1.0) && !film.pose(scene,frame),"removed target");
+    scene.release(); rt.destroy(frame);
+    return test.report();
+}

@@ -1,0 +1,102 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var abs(x) => x<0 ? -x : x;
+
+// Budgeted A* over an eight-connected weighted grid. The octile estimate
+// assumes unit terrain cost, so each node is settled at most once.
+var Search() => {
+    private var grid=import("engine.navigation.grid").Grid();
+    private var open=import("engine.navigation.heap").Queue();
+    private var stamp=c.numbers();
+    private var distance=c.numbers();
+    private var parent=c.numbers();
+    private var path=c.numbers();
+    private var epoch=0;
+    private var version=0;
+    private var goal= -1;
+    private var state="idle";
+    var expanded=0;
+    var status() => version==grid.version() ? state : "stale";
+    var length() => this.status()=="found" ? path.length() : 0;
+    var node(i) => i<0 || i>=this.length() ? -1 : path.get(path.length()-1-i);
+    var cost() => this.length()==0 ? -1 : distance.get(goal);
+
+    private var estimate(id) => {
+        const x=abs(id%grid.width()-goal%grid.width());
+        const y=abs(id/grid.width()-goal/grid.width());
+        return 10*math.max(x,y)+4*math.min(x,y);
+    }
+
+    var begin(map,from,to) => {
+        grid=map;
+        version=grid.version();
+        path.clear();
+        expanded=0;
+        state="invalid";
+        if (!grid.valid(from) || !grid.valid(to)) return false;
+        if (grid.cost(from)==0 || grid.cost(to)==0) { state="blocked"; return false; }
+        while (stamp.length()<grid.size()) {
+            stamp.push(0); distance.push(0); parent.push(-1);
+        }
+        epoch++;
+        goal=to;
+        open.reset(grid.size());
+        stamp.set(from,epoch);
+        distance.set(from,0);
+        parent.set(from,-1);
+        open.offer(from,0,this.estimate(from),true);
+        state="running";
+        return true;
+    }
+
+    private var visit(id) => {
+        const x=id%grid.width();
+        const y=id/grid.width();
+        const base=distance.get(id);
+        for (var dy= -1;dy<=1;dy++) for (var dx= -1;dx<=1;dx++) {
+            const next=grid.index(x+dx,y+dy);
+            const weight=grid.cost(next);
+            if (weight==0 || stamp.get(next)== -epoch) continue;
+            const diagonal=dx!=0 && dy!=0;
+            if (diagonal && (grid.cost(id+dx)==0 || grid.cost(id+dy*grid.width())==0)) continue;
+            const cost=base+(diagonal ? 14 : 10)*weight;
+            const fresh=stamp.get(next)!=epoch;
+            if (!fresh && distance.get(next)<=cost) continue;
+            stamp.set(next,epoch);
+            distance.set(next,cost);
+            parent.set(next,id);
+            open.offer(next,cost,this.estimate(next),fresh);
+        }
+    }
+
+    var advance(budget) => {
+        if (this.status()!="running" || budget<1) return this.status();
+        for (var step=0;step<budget && open.count>0;step++) {
+            const id=open.take();
+            stamp.set(id,-epoch);
+            expanded++;
+            if (id==goal) {
+                var p=id;
+                while (p>=0) { path.push(p); p=parent.get(p); }
+                state="found";
+                return state;
+            }
+            this.visit(id);
+        }
+        if (open.count==0) state="blocked";
+        return state;
+    }
+
+    // Keep the optimal grid path intact. The caller can steer to the
+    // farthest visible waypoint without cutting through a costly patch.
+    var waypoint(index,lookahead) => {
+        const start=this.node(index);
+        if (start<0 || lookahead<1) return -1;
+        const n=this.length();
+        const end=index+math.min(n-1-index,lookahead);
+        for (var i=end;i>index+1;i--) {
+            if (grid.clear(start,this.node(i),1)) return i;
+        }
+        return math.min(index+1,n-1);
+    }
+}

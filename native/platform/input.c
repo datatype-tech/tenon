@@ -1,0 +1,146 @@
+#include "text_sdl.h"
+#include "../platform.h"
+#include "input.h"
+#include <string.h>
+
+enum { HELD = 1, PRESSED = 2, RELEASED = 4, MOUSE_CODES = 9 };
+static SDL_Gamepad* pad;
+static uint8_t keys[SDL_SCANCODE_COUNT], mouse[MOUSE_CODES], buttons[SDL_GAMEPAD_BUTTON_COUNT];
+static float axes[6];
+
+void input_connect(void) {
+    if (pad)
+        return;
+    int count = 0;
+    SDL_JoystickID* ids = SDL_GetGamepads(&count);
+    if (!ids)
+        return;
+    for (int i = 0; i < count && !pad; ++i)
+        pad = SDL_OpenGamepad(ids[i]);
+    SDL_free(ids);
+}
+
+void input_reset(void) {
+    if (pad)
+        SDL_CloseGamepad(pad);
+    pad = NULL;
+    memset(keys, 0, sizeof(keys));
+    memset(mouse, 0, sizeof(mouse));
+    memset(buttons, 0, sizeof(buttons));
+    memset(axes, 0, sizeof(axes));
+}
+
+static void transition(uint8_t* state, bool down) {
+    if (down && !(*state & HELD))
+        *state |= HELD | PRESSED;
+    if (!down && (*state & HELD))
+        *state = (*state & ~HELD) | RELEASED;
+}
+
+static void release(uint8_t* data, size_t size) {
+    for (size_t i = 0; i < size; ++i)
+        transition(data + i, false);
+}
+
+int32_t tenon_platform_poll(void) {
+    if (!window_active())
+        return -1;
+    for (size_t i = 0; i < sizeof(keys); ++i)
+        keys[i] &= HELD;
+    for (size_t i = 0; i < sizeof(mouse); ++i)
+        mouse[i] &= HELD;
+    for (size_t i = 0; i < sizeof(buttons); ++i)
+        buttons[i] &= HELD;
+    for (int i = 2; i < 6; ++i)
+        axes[i] = 0;
+    if (text_active())
+        release(keys, sizeof(keys));
+    SDL_Event event;
+    bool active = true;
+    while (SDL_PollEvent(&event)) {
+        if (text_event(&event))
+            continue;
+        switch (event.type) {
+        case SDL_EVENT_WINDOW_EXPOSED:
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+            if (!window_refresh(false))
+                return -1;
+            break;
+        case SDL_EVENT_QUIT:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            active = false;
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            release(keys, sizeof(keys));
+            release(mouse, sizeof(mouse));
+            axes[0] = axes[1] = -1;
+            break;
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_KEY_UP:
+            if (!event.key.repeat && (unsigned)event.key.scancode < SDL_SCANCODE_COUNT)
+                transition(keys + event.key.scancode, event.key.down);
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            axes[0] = event.button.x;
+            axes[1] = event.button.y;
+            if (event.button.button < MOUSE_CODES)
+                transition(mouse + event.button.button, event.button.down);
+            break;
+        case SDL_EVENT_MOUSE_MOTION:
+            axes[0] = event.motion.x;
+            axes[1] = event.motion.y;
+            axes[2] += event.motion.xrel;
+            axes[3] += event.motion.yrel;
+            break;
+        case SDL_EVENT_MOUSE_WHEEL: {
+            float sign = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1 : 1;
+            axes[4] += sign * event.wheel.x;
+            axes[5] += sign * event.wheel.y;
+            break;
+        }
+        case SDL_EVENT_GAMEPAD_ADDED:
+            input_connect();
+            break;
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            if (pad && event.gdevice.which == SDL_GetGamepadID(pad)) {
+                SDL_CloseGamepad(pad);
+                pad = NULL;
+                release(buttons, sizeof(buttons));
+                input_connect();
+            }
+            break;
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        case SDL_EVENT_GAMEPAD_BUTTON_UP:
+            if (pad && event.gbutton.which == SDL_GetGamepadID(pad) &&
+                event.gbutton.button < SDL_GAMEPAD_BUTTON_COUNT)
+                transition(buttons + event.gbutton.button, event.gbutton.down);
+            break;
+        }
+    }
+    return active;
+}
+
+int32_t tenon_platform_scancode(const char* name) {
+    return name ? (int32_t)SDL_GetScancodeFromName(name) : 0;
+}
+
+int32_t tenon_platform_button(int32_t device, int32_t code) {
+    if (device == 0 && (unsigned)code < sizeof(keys))
+        return keys[code];
+    if (device == 1 && (unsigned)code < sizeof(mouse))
+        return mouse[code];
+    if (device == 2 && (unsigned)code < sizeof(buttons))
+        return buttons[code];
+    return 0;
+}
+
+double tenon_platform_axis(int32_t device, int32_t code) {
+    if (device == 1 && (unsigned)code < 6)
+        return axes[code];
+    if (device == 2 && pad && (unsigned)code < SDL_GAMEPAD_AXIS_COUNT) {
+        int v = SDL_GetGamepadAxis(pad, (SDL_GamepadAxis)code);
+        return v / (v < 0 ? 32768.0 : 32767.0);
+    }
+    return 0;
+}

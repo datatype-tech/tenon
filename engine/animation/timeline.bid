@@ -1,0 +1,81 @@
+private var c=import("std.collections");
+private var sk=import("engine.animation.skeleton");
+
+// Each actor has an independent clock and pose. Only immutable materials are shared
+// between animated instances, never vertices or the previous frame's deformation.
+var Timeline() => {
+    var clips=import("engine.animation.clips").Clips();
+    var labels=c.strings();
+    private var roots=c.numbers();
+    private var selected=c.numbers();
+    private var ranges=c.numbers();
+    private var speed=c.doubles();
+    private var offset=c.doubles();
+    private var repeat=c.bools();
+    private var binding=import("engine.animation.binding").Binding();
+    private var entities=c.numbers();
+    private var nodes=c.numbers();
+    private var rest=c.doubles();
+    private var pose=c.doubles();
+
+    var count() => roots.length();
+    var first(actor) => ranges.get(actor);
+    var end(actor) => ranges.get(actor+1);
+    var current(actor) => selected.get(actor);
+    var find(actor,label) => {
+        if (actor<0 || actor>=this.count()) return -1;
+        for (var i=this.first(actor);i<this.end(actor);i++)
+            if (clips.names.get(i)==label) return i;
+        return -1;
+    }
+
+    var add(world,root,rig,label,rate,start,looping) => {
+        if (!world.valid(root)) return "invalid animation owner";
+        const key=rig.clips.find(label);
+        if (key<0) return "unknown animation clip "+label;
+        if (!(rate>=-100.0 && rate<=100.0 && start>=0.0 && start<=1e8))
+            return "invalid clip speed or offset";
+        const node=entities.length();
+        const base=rest.length();
+        const clip=clips.count();
+        if (!rig.clips.copy_to(clips,node,base)) return "too many animation keys";
+        const skeleton=rig.skeleton;
+        for (i in 0..skeleton.count()) {
+            entities.push(skeleton.entities.get(i));
+            nodes.push(skeleton.fixed.get(i) ? -1 : base+i*10);
+        }
+        for (v in skeleton.rest) { rest.push(v); pose.push(v); }
+        binding.append(rig.binding,node,base);
+        roots.push(root);
+        labels.push(world.name(root));
+        if (ranges.length()==0) ranges.push(0);
+        ranges.push(clips.count());
+        selected.push(clip+key);
+        speed.push(rate);
+        offset.push(start);
+        repeat.push(looping);
+        return "";
+    }
+
+    var play(actor,label) => {
+        const key=this.find(actor,label);
+        return key>=0 && selected.set(actor,key);
+    }
+
+    var sample(scene,time,once) => {
+        if (this.count()==0) return true;
+        for (i in 0..rest.length()) pose.set(i,rest.get(i));
+        const world=scene.world;
+        for (i in 0..this.count()) {
+            if (!world.valid(roots.get(i))) continue;
+            const t=offset.get(i)+time*speed.get(i);
+            if (!clips.sample(pose,selected.get(i),t,repeat.get(i) && !once)) return false;
+        }
+        for (i in 0..entities.length()) {
+            const key=nodes.get(i);
+            const entity=entities.get(i);
+            if (key>=0 && world.valid(entity) && !sk.write_node(world,entity,pose,key)) return false;
+        }
+        return import("engine.animation.skinning").deform(scene,entities,binding,pose);
+    }
+}

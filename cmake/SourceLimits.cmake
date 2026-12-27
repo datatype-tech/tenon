@@ -1,0 +1,20 @@
+# Check maintained sources, excluding dependencies and generated build products.
+get_filename_component(root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+file(GLOB_RECURSE sources RELATIVE "${root}"
+    "${root}/portable/*" "${root}/engine/*" "${root}/native/*" "${root}/samples/*"
+    "${root}/templates/*" "${root}/shaders/*" "${root}/tests/*" "${root}/tools/*" "${root}/cmake/*")
+list(APPEND sources main.bid CMakeLists.txt)
+foreach(source IN LISTS sources)
+    if(NOT source MATCHES "\\.(bid|bind|c|cpp|h|hpp|S|S\\.in|glsl|vert|frag|mjs|js|css|html|rgen|rchit|rahit|rmiss|comp|cmake|sh|py|tnm|tml|gltf)$|^CMakeLists.txt$")
+        continue()
+    endif()
+    file(READ "${root}/${source}" code)
+    string(REGEX MATCHALL "\n" newlines "${code}")
+    list(LENGTH newlines lines)
+    if(NOT code STREQUAL "" AND NOT code MATCHES "\n$")
+        math(EXPR lines "${lines} + 1")
+    endif()
+    if(lines GREATER 200)
+        message(SEND_ERROR "${source} has ${lines} lines. Split it into files of at most 200 lines.")
+    endif()
+endforeach()

@@ -1,0 +1,135 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+private var bsdf=import("engine.render.cpu.bsdf");
+private var api=import("native.rays");
+private var noise=import("engine.weather.clouds");
+private const white=[1.0,1.0,1.0];
+
+// Unpolarized Fresnel reflectance for the air and water interface.
+var reflectance(cosine,ior) => {
+    const cosi=s.clamp(cosine,0.0,1.0);
+    const cost=math.sqrt(1.0-(1.0-cosi*cosi)/(ior*ior));
+    const rs=(cosi-ior*cost)/(cosi+ior*cost);
+    const rp=(ior*cosi-cost)/(ior*cosi+cost);
+    return 0.5*(rs*rs+rp*rp);
+}
+
+var attenuation(coeff,depth) => [math.exp(-coeff[0]*depth),math.exp(-coeff[1]*depth),math.exp(-coeff[2]*depth)];
+
+private var ring(p,t) => {
+    const x=1.85*p[0];
+    const z=1.85*p[2];
+    const k=num(math.floor(x))+4099*num(math.floor(z));
+    const u=x-math.floor(x)-0.33-0.34*s.uniform(k);
+    const v=z-math.floor(z)-0.33-0.34*s.uniform(k+37);
+    const r=math.sqrt(u*u+v*v);
+    const age=t*2.65+s.uniform(k+18);
+    const q=age-math.floor(age);
+    const a=r-0.32*q;
+    const amp=0.19*math.sin(a*96.0)*math.exp(-a*a*470.0)*(1.0-q)/(r+0.001);
+    return [u*amp,0.0,v*amp];
+}
+
+// Capillary waves are evaluated at the hit position, below the mesh spacing.
+private var ripple(p,surface,w,depth) => {
+    const x=p[0];
+    const z=p[2]-w.time*surface.flow;
+    const amp=(0.008+0.00175*w.speed)*(1.0-s.smooth(24.0,104.0,depth));
+    const a=math.sin(8.7*x+16.0*z-9.6*w.time+1.4*math.cos(2.0*x+z));
+    const b=math.sin(36.0*x-10.5*z-12.8*w.time);
+    const c=math.cos(23.0*x+30.0*z+10.3*w.time+1.4*b);
+    const n=m.mul([0.7*a+0.6*b+0.35*c,0.0,1.15*a-0.33*b+0.4*c],amp);
+    if (w.wet>0.0 && depth<24.0) return m.add(n,m.mul(ring(p,w.time),w.wet));
+    return n;
+}
+
+private var object_light(ctx,dir,t,w) => {
+    const id=ctx.frame;
+    const k=num(api.hit(id,3))*16;
+    var base=s.read(ctx.materials,k);
+    var emit=s.read(ctx.materials,k+7);
+    var n=m.unit([api.hit(id,4),api.hit(id,5),api.hit(id,6)]);
+    var ao=1.0;
+    if (ctx.maps.get(k/16)>0) {
+        const g=import("engine.render.cpu.surface").Contact(ctx,ctx.camera.eye,dir,t);
+        base=g.color;
+        emit=g.emission;
+        n=g.n;
+        ao=g.occlusion;
+    }
+    const ndl=m.dot(n,w.sun)*(m.dot(dir,n)<0.0 ? 1.0 : -1.0);
+    const sun=m.mul(w.light,1.14*math.max(0.0,ndl));
+    var rgb=m.add(emit,s.times(base,m.add(sun,m.mul(w.mist,0.38*ao))));
+    if (w.active && t>5.0) rgb=s.mix(rgb,w.fog(dir),1.0-math.exp(-w.density*(t-5.0)));
+    return rgb;
+}
+
+private var environment(ctx,p,n,d,w,object) => {
+    const reflected=s.reflect(d,n);
+    const t=s.cast(ctx.frame,m.add(p,m.mul(n,0.0015)),reflected,0.006,ctx.camera.far,1);
+    if (t>=0.0 && num(api.hit(ctx.frame,7))!=object) return object_light(ctx,reflected,t,w);
+    if (!w.active) return import("engine.render.cpu.surface").sky(ctx,reflected);
+    const k=math.max(0.0,m.dot(reflected,w.sun));
+    const visibility=t>=0.0 ? 1.0-s.smooth(0.08,0.71,t) : 1.0;
+    const glare=visibility*(15.0*math.pow(k,1040.0)+2.2*math.pow(k,123.0))*(1.0-0.94*w.wet);
+    const rgb=w.sky(reflected,false);
+    return m.add(m.mul(rgb,0.71+0.29*visibility),m.mul(w.light,glare));
+}
+
+private var foam(surf,p,t,w,depth,air) => {
+    const u=p[0];
+    const v=p[2]-w.time*surf.flow;
+    const shore=1.0-s.smooth(0.04,0.74,t);
+    const crest=s.smooth(0.335,0.64,p[1]-surf.level);
+    const wave=surf.kind==1 ? crest : 0.0;
+    var factor=math.max(air,math.max(shore,wave));
+    if (surf.kind==2) {
+        const e=(p[2]-surf.impact)*0.73;
+        const whitewater=math.exp(-e*e)*math.exp(-0.17*u*u);
+        factor=math.max(factor,whitewater+0.12*math.sin(u*17.0+v));
+    }
+    if (factor<0.025 || depth>55.0) return 0.0;
+    const q=noise.noise(u*5.7,v*5.3)+0.43*noise.noise(u*22.4,v*18.2);
+    return surf.foam*s.smooth(0.64,1.08,q+factor*0.32)*s.smooth(0.03,0.65,factor);
+}
+
+var shade(ctx,p,n,d,w,surf,depth,object,wakes) => {
+    if (m.dot(n,d)>0.0) n=m.mul(n,-1.0);
+    const v=wakes.count()>0 && depth<85.0 ? wakes.sample(object,p,w.time) : [0.0,0.0,0.0];
+    const fine=m.unit(m.add(n,m.add(ripple(p,surf,w,depth),[v[0],0.0,v[2]])));
+    if (m.dot(fine,d)<-0.001) n=fine;
+    const nv=s.clamp(-m.dot(d,n),0.0,1.0);
+    const reflected=environment(ctx,p,n,d,w,object);
+    const dir=bsdf.refract(d,n,1.0/1.333);
+    const t=s.cast(ctx.frame,m.sub(p,m.mul(n,0.0015)),dir,0.004,ctx.camera.far,1);
+    const distance=t<0.0 || num(api.hit(ctx.frame,7))==object ? 1000.0 : t;
+    const tr=attenuation(surf.absorption,distance);
+    var color=m.mul(surf.tint,w.day.fill*(0.76+0.45*math.max(0.0,m.dot(n,w.sun))));
+    if (t>=0.0 && s.peak(tr)>0.002) {
+        const q=m.add(p,m.mul(dir,t));
+        const a=math.sin(q[0]*5.2+q[2]*3.1+w.time*2.9)+math.sin(q[2]*7.1-w.time*3.5);
+        const caustic=0.74+0.64*math.exp(-14.0*a*a);
+        const bed=m.mul(object_light(ctx,dir,t,w),caustic);
+        color=m.add(s.times(color,m.sub(white,tr)),s.times(bed,tr));
+    }
+    color=s.mix(color,reflected,reflectance(nv,1.333));
+    const bubbles=foam(surf,p,distance,w,depth,v[1]);
+    return s.mix(color,m.add(m.mul([0.57,0.72,0.75],w.day.fill),m.mul(w.light,0.34)),bubbles);
+}
+
+var curtain(ctx,p,n,d,w,surf) => {
+    const h=math.max(0.0,surf.level-p[1]);
+    const t=math.sqrt(2.0*h/9.81)-w.time;
+    const x=p[0]+0.015*math.sin(h*3.2-8.4*w.time);
+    const fine=noise.noise(53.0*x,6.7*t);
+    const coarse=noise.noise(7.5*x,3.3*t);
+    const band=noise.noise(2.72*x+0.24*coarse,t*3.1);
+    const sheet=s.smooth(0.19,0.92,0.16*coarse+0.13*fine+0.74*band+0.045*h);
+    const air=s.smooth(0.0,0.95,h*0.21);
+    const q=s.clamp(0.056+0.343*coarse+0.274*fine+0.48*sheet+0.045*air,0.0,1.0);
+    const scatter=s.mix(surf.tint,m.add([0.43,0.66,0.73],m.mul(w.mist,0.44)),q*q);
+    const light=math.abs(m.dot(n,w.sun));
+    const sparkle=0.75*s.smooth(0.67,0.83,fine)*air;
+    return m.mul(scatter,w.day.fill*(0.49+0.91*light+0.31*fine+sparkle)*(0.51+0.57*coarse));
+}

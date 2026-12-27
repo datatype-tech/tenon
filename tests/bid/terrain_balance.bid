@@ -1,0 +1,44 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var c=import("engine.render.land.cut");
+
+// A narrow point of interest near a page corner forces long balancing chains.
+private var Focus() => {
+    var score(x,z,n) => {
+        const dx=x+0.5*n-32771.0;
+        const dz=z+0.5*n-32765.0;
+        return 1.01+1000.0*n/(1.0+math.sqrt(dx*dx+dz*dz));
+    }
+}
+
+private var valid(cut,resolution,budget) => {
+    if (cut.leaves.length()<1 || cut.leaves.length()>budget) return false;
+    var area=0;
+    for (node in cut.leaves) {
+        const u=cut.x.get(node);
+        const v=cut.z.get(node);
+        const n=cut.sizes.get(node);
+        if (n<8 || u%n!=0 || v%n!=0 || cut.find(u,v)!=node ||
+            cut.find(u+n-1,v+n-1)!=node || cut.leaves.get(cut.page.get(node))!=node) return false;
+        area+=n*n;
+        for (other in [cut.find(u-1,v),cut.find(u+n,v),cut.find(u,v-1),cut.find(u,v+n)]) {
+            if (other<0) continue;
+            const size=cut.sizes.get(other);
+            if (size>2*n || n>2*size) return false;
+        }
+    }
+    return area==resolution*resolution && cut.find(-1,0)==-1 && cut.find(resolution,0)==-1;
+}
+
+var main() => {
+    var cut=c.Cut();
+    const view=Focus();
+    for (limit in [1,2,3,4,7,10,16,43,64,67,99,123,256,511,1024,2048]) {
+        test.assert(cut.build(view,1048576,limit) && valid(cut,1048576,limit),
+            "full coverage, budget and 2:1 neighbors");
+    }
+    test.assert(cut.build(view,8,2048) && valid(cut,8,2048) && cut.leaves.length()==1,
+        "single leaf after a large cut");
+    test.assert(!cut.build(view,128,0),"empty page budget");
+    return test.report();
+}

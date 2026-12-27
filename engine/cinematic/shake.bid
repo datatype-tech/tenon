@@ -1,0 +1,62 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var f=import("engine.cinematic.format");
+private var envelope=import("engine.ui.animation");
+private var wave(t,phase) => 0.6*math.sin(t+phase)+0.27*math.sin(1.627*t+3.7*phase)+
+    0.13*math.sin(2.341*t-0.6*phase);
+
+// Bounded camera-local translation, pan, tilt and roll with no integrated
+// velocity or random state. Replaying the same instant produces the same shot.
+var Shake() => {
+    var enabled=true;
+    private var cues=import("std.collections").doubles();
+    var count() => cues.length()/6;
+    var add(row,duration) => {
+        if (this.count()>=128 || !f.array(row,6)) return false;
+        for (i in 0..6) if (!f.scalar(row.at(i))) return false;
+        const start=row.at(0).number();
+        const end=row.at(1).number();
+        const frequency=row.at(2).number();
+        const travel=row.at(3).number();
+        const angle=row.at(4).number();
+        const fade=row.at(5).number();
+        if (!(start>=0.0 && end>start && end<=duration && frequency>0.0 && frequency<=60.0 &&
+              travel>=0.0 && travel<=10.0 && angle>=0.0 && angle<=30.0 && fade>0.0 &&
+              2.0*fade<=end-start)) return false;
+        for (i in 0..6) cues.push(row.at(i).number());
+        return true;
+    }
+    var apply(view,time) => {
+        if (!enabled || cues.length()==0) return view;
+        var tx=0.0; var ty=0.0;
+        var pan=0.0; var tilt=0.0; var roll=0.0;
+        var used=false;
+        for (var k=0;k<cues.length();k+=6) {
+            const start=cues.get(k);
+            const end=cues.get(k+1);
+            if (time<=start || time>=end) continue;
+            const s=envelope.window(time,start,end,cues.get(k+5));
+            const w=2.0*math.pi*(time-start)*cues.get(k+2);
+            const d=cues.get(k+3)*s;
+            const a=m.radians(cues.get(k+4))*s;
+            tx+=d*wave(w,0.71*k);
+            ty+=d*wave(1.13*w,1.17+0.31*k);
+            pan+=a*wave(0.84*w,1.52+0.283*k);
+            tilt+=a*wave(1.16*w,3.91+0.59*k);
+            roll+=a*0.56*wave(0.76*w,2.61+0.41*k);
+            used=true;
+        }
+        if (!used) return view;
+        const delta=m.sub(view.target,view.eye);
+        const length=math.sqrt(m.dot(delta,delta));
+        const forward=m.unit(delta);
+        const side=m.unit(m.cross(forward,view.up));
+        const up=m.cross(side,forward);
+        view.eye=m.add(view.eye,m.add(m.mul(side,tx),m.mul(up,ty)));
+        const f=m.unit(m.add(forward,m.add(m.mul(side,pan),m.mul(up,tilt))));
+        view.target=m.add(view.eye,m.mul(f,length));
+        const axis=m.unit(m.cross(f,up));
+        view.up=m.add(m.mul(m.cross(axis,f),math.cos(roll)),m.mul(axis,math.sin(roll)));
+        return view;
+    }
+}

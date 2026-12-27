@@ -1,0 +1,35 @@
+// Shared by the engine CLI, the game launcher and independent Bid projects.
+var check(o,headless) => {
+    if (o.timeline!="" && (o.play || o.list_clips)) return "--timeline is for render and snapshot";
+    if (o.timeline=="" && o.scene=="prologue" && (o.clip!="" || o.ortho>0.0))
+        return "prologue uses a directed perspective camera and character performance";
+    if (o.play && (o.scene!="studio" || o.clip!="" || o.block!="" || o.start_time!=0.0 ||
+                   o.list_clips || o.once || o.orbit!=0.0 || o.fov>0.0 || o.ortho>0.0 ||
+                   o.aperture>=0.0 || o.focus>=0.0))
+        return "scene, lens and clip options belong to render";
+    if (o.sequence!="" && o.window && !o.bounded && !o.game.demo && o.game.replay=="")
+        return "specify --frames to limit window sequence output";
+    if (o.first>0 && (o.first>=o.frames || o.sequence=="" || o.window))
+        return "--from-frame requires a headless sequence and an index below --frames";
+    if (headless && o.window) return "choose either --headless or --window";
+    if (!o.output.ends_with(".png") && !o.output.ends_with(".pfm"))
+        return "output filename must end in .png or .pfm";
+    const c=o.capture;
+    if (!c.weather.day.valid()) return "solar settings require --hour 0..24";
+    if (c.weather.day.hour>=0.0 && c.weather.style=="off") return "--hour requires active weather";
+    if (c.gi_budget!=0 && !c.radiance) return "--gi-budget needs --gi radiance";
+    if (o.upscaler=="dlss" && (c.width<32 || c.height<32 || c.scale<0.333))
+        return "DLSS requires at least 32x32 output and render scale 0.333 to 1.0";
+    if (c.supersample>1 && (o.upscaler!="off" || c.scale!=1.0))
+        return "--supersample requires native resolution without an upscaler";
+    if (c.supersample>1 && (c.internal(c.width)>8192 || c.internal(c.height)>8192 ||
+        c.internal(c.width)*c.internal(c.height)>33177600)) return "supersampled film exceeds 8192 per side or 33177600 pixels";
+    if (c.scale!=1.0 && o.upscaler=="off") return "--render-scale needs an upscaler";
+    if (o.manual && o.preset) return "--resolution conflicts with --width or --height";
+    if (c.width*c.height>33177600) return "maximum 33177600 pixels";
+    if (c.spp*c.aa*c.aa>4096) return "spp * ssaa^2 exceeds 4096";
+    if (o.fov>0.0 && o.ortho>0.0) return "--fov and --ortho are mutually exclusive";
+    if (o.backend==0 && (o.require_gpu || o.device>=0 || o.vendor!="any"))
+        return "--vendor, --device and --require-gpu apply only to Vulkan";
+    return "";
+}

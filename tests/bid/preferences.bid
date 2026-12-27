@@ -1,0 +1,39 @@
+private var test=import("std.test");
+private var fs=import("std.fs");
+private var prefs=import("engine.gameplay.preferences");
+private var tape=import("engine.gameplay.replay");
+private var json=import("std.json");
+
+var main() => {
+    const dir=import("std.process").arg(1)+"/pref-case";
+    if (!fs.exists(dir)) fs.mkdir(dir);
+    const path=dir+"/settings.json";
+    if (fs.exists(path)) fs.remove(path);
+    var start=prefs.Preferences();
+    test.assert(start.open(dir) && start.header()=="" && !fs.exists(path),"fresh profile");
+    test.assert(!start.commit(12,false,true,0) && !start.commit(7,false,true,9),"reject range");
+    test.assert(start.commit(3,false,false,5) && fs.exists(path) && !fs.exists(path+".new"),"store");
+    const old=fs.read(path);
+    fs.mkdir(path+".new");
+    test.assert(!start.commit(4,false,false,5) && fs.read(path)==old,"failed commit keeps last good settings");
+    fs.remove(path+".new");
+    test.assert(start.commit(4,false,false,5) && fs.read(path)!=old,"same value retries after failure");
+    test.assert(start.commit(3,false,false,5),"restore");
+    const saved=fs.read(path);
+    var other=prefs.Preferences();
+    test.assert(other.open(dir) && other.level==3 && !other.shake && !other.chinese && other.climate==5,"load");
+    other.wind=2.56;
+    other.style="rain";
+    const head=other.header();
+    test.assert(head!="" && start.restore(head) && start.wind==2.56 && start.style=="rain","preset");
+    start.commit(10,true,true,0);
+    test.assert(fs.read(path)==saved,"replay cannot overwrite preferences");
+    for (bad in ["","[]","{}","true","null",head.replace("2.56","99"),head.replace("rain","xyz")])
+        test.assert(!start.restore(bad),"reject broken preset");
+    fs.write(path,"{broken");
+    var invalid=prefs.Preferences();
+    test.assert(!invalid.open(dir) && invalid.commit(7,false,true,2) && fs.read(path)=="{broken","keep damage");
+    fs.remove(path);
+    fs.remove(dir);
+    return test.report();
+}

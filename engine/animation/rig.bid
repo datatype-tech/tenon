@@ -1,0 +1,103 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var sk=import("engine.animation.skeleton");
+private var q=import("engine.animation.quaternion");
+
+private var copy(src,dest) => {
+    for (i in 0..src.length()) dest.set(i,src.get(i));
+}
+
+var Rig() => {
+    var skeleton=sk.Skeleton();
+    var clips=import("engine.animation.clips").Clips();
+    var binding=import("engine.animation.binding").Binding();
+    var pose=c.doubles();
+    private var second=c.doubles();
+    private var saved=c.doubles();
+
+    var load(id,entities,scene,start) => {
+        if (!skeleton.read(id,entities)) return "invalid bone or morph data";
+        if (!clips.read(id,skeleton)) return "invalid animation sampler";
+        if (!binding.read(id,skeleton,scene.geometry,start)) return "invalid skin or weights";
+        for (v in skeleton.rest) {
+            pose.push(v);
+            second.push(v);
+            saved.push(v);
+        }
+        if ((binding.vertices.length()>0 || clips.count()>0) && !this.commit(scene))
+            return "invalid bind pose";
+        return "";
+    }
+
+    var reset() => { copy(skeleton.rest,pose); }
+    var sample(clip,time,loop) => {
+        this.reset();
+        return clips.sample(pose,clip,time,loop);
+    }
+    var morph(label,amount) => {
+        if (!(amount>=-2.0 && amount<=2.0)) return false;
+        var found=false;
+        for (i in 0..skeleton.targets.length()) {
+            if (skeleton.targets.get(i)==label) {
+                pose.set(skeleton.count()*10+i,amount);
+                found=true;
+            }
+        }
+        return found;
+    }
+    var turn(node,rotation,amount) => {
+        if (node<0 || node>=skeleton.count() || skeleton.fixed.get(node) ||
+            !(amount>=0.0 && amount<=1.0)) return false;
+        const start=node*10+3;
+        const a=q.read(pose,start);
+        q.write(pose,start,q.slerp(a,q.multiply(a,rotation),amount));
+        return true;
+    }
+    var snapshot() => { copy(pose,saved); }
+    var crossfade(alpha) => this.mix(saved,-1,1.0-alpha,false);
+
+    // Overlay an entire subtree. Additive tracks are relative to the bind pose.
+    var layer(clip,time,loop,root,weight,additive) => {
+        if (clip<0 || root< -1 || root>=skeleton.count()) return false;
+        copy(skeleton.rest,second);
+        return clips.sample(second,clip,time,loop) && this.mix(second,root,weight,additive);
+    }
+    var masked(clip,time,loop,mask,amount,additive) => {
+        if (mask.count()!=skeleton.count() || !(amount>=0.0 && amount<=1.0)) return false;
+        copy(skeleton.rest,second);
+        if (!clips.sample(second,clip,time,loop)) return false;
+        for (i in 0..skeleton.count()) {
+            const weight=mask.weight(i)*amount;
+            if (weight>0.0) this.blend_node(i,second,weight,additive);
+        }
+        return true;
+    }
+    private var mix(other,root,weight,additive) => {
+        if (!(weight>=0.0 && weight<=1.0)) return false;
+        if (weight==0.0) return true;
+        for (i in 0..skeleton.count()) {
+            if (root<0 || skeleton.inside(i,root)) this.blend_node(i,other,weight,additive);
+        }
+        return true;
+    }
+    private var blend_node(i,other,weight,additive) => {
+        const rest=skeleton.rest;
+        const base=i*10;
+        const j=base+3;
+        const a=q.read(pose,j);
+        var b=q.read(other,j);
+        if (additive) b=q.multiply(a,q.multiply(q.inverse(q.read(rest,j)),b));
+        q.write(pose,j,q.slerp(a,b,weight));
+        for (field in [0,1,2,7,8,9]) {
+            const k=base+field;
+            const d=other.get(k)-(additive ? rest.get(k) : pose.get(k));
+            pose.set(k,pose.get(k)+weight*d);
+        }
+        for (var m=skeleton.offsets.get(i);m<skeleton.offsets.get(i+1);m++) {
+            const k=skeleton.count()*10+m;
+            const d=other.get(k)-(additive ? rest.get(k) : pose.get(k));
+            pose.set(k,pose.get(k)+weight*d);
+        }
+    }
+    var commit(scene) => import("engine.animation.skinning").apply(scene,skeleton,binding,pose);
+}

@@ -1,0 +1,161 @@
+private var std=import("std");
+private var json=import("std.json");
+private var math=import("std.math");
+private var f=import("engine.cinematic.format");
+private var ui=import("engine.ui.animation");
+private var n(i) => json.from_integer(i).encode();
+
+// A reusable data-driven cutscene. Load resolves clip, morph and entity
+// names up front. Only the typed tracks are traversed during playback.
+var Film() => {
+    var timeline=import("engine.cinematic.sequence").Sequence();
+    var objects=import("engine.cinematic.objects").Objects();
+    var body=import("engine.animation.montage").Montage();
+    var face=import("engine.animation.face_track").FaceTrack();
+    var properties=import("engine.cinematic.properties").Properties();
+    var speech=import("engine.cinematic.speech").Speech();
+    var bars=true;
+    var fade=0.0;
+    var ready=false;
+    var error="";
+    private var fail(msg) => { ready=false; error=msg; return false; }
+    private var scene_tracks(scene,doc) => {
+        const poses=f.optional(doc,"objects");
+        for (i in 0..poses.length()) {
+            const element=poses.at(i);
+            if (!f.array(element,2) || !f.text(element.at(0)) || !f.list(element.at(1)) ||
+                element.at(1).length()==0 || !objects.track(scene.world,element.at(0).string()))
+                return this.fail("objects["+n(i)+"] name or keys");
+            const keys=element.at(1);
+            for (j in 0..keys.length()) {
+                const a=keys.at(j);
+                if (!f.pose(a) || a.at(0).number()>timeline.duration ||
+                    !objects.key(a.at(0).number(),f.vec(a.at(1)),f.vec(a.at(2)),f.vec(a.at(3)),
+                        a.at(4).boolean(),a.at(5).boolean())) return this.fail("objects["+n(i)+"] key "+n(j));
+            }
+        }
+        const cams=f.optional(doc,"camera");
+        for (i in 0..cams.length()) {
+            const a=cams.at(i);
+            if (!f.lens(a) || a.at(0).number()>timeline.duration ||
+                !timeline.cameras.rolled(a.at(0).number(),f.vec(a.at(1)),f.vec(a.at(2)),a.at(3).number(),
+                    a.at(4).number(),a.at(5).number(),a.at(6).boolean(),
+                    a.length()==8 ? a.at(7).number() : 0.0)) return this.fail("camera["+n(i)+"]");
+        }
+        const targets=f.optional(doc,"tracking");
+        const shake=f.optional(doc,"shake");
+        if ((targets.length()>0 || shake.length()>0) && cams.length()==0)
+            return this.fail("camera keys required for tracking or shake");
+        for (i in 0..targets.length())
+            if (!timeline.tracking.add(scene.world,targets.at(i),timeline.duration))
+                return this.fail("tracking["+n(i)+"]");
+        for (i in 0..shake.length())
+            if (!timeline.shake.add(shake.at(i),timeline.duration)) return this.fail("shake["+n(i)+"]");
+        return true;
+    }
+    private var performance(scene,doc) => {
+        const clips=f.optional(doc,"clips");
+        for (i in 0..clips.length()) {
+            const a=clips.at(i);
+            if (!f.clip(a) || !body.add(scene.rig,a.at(0).string(),a.at(1).number(),
+                a.at(2).number(),a.at(3).number(),a.at(4).boolean())) return this.fail("clips["+n(i)+"]");
+        }
+        if (clips.length()>0 && math.abs(body.duration-timeline.duration)>1e-6)
+            return this.fail("clip lengths must add up to duration");
+        const expressions=f.optional(doc,"face");
+        for (i in 0..expressions.length()) {
+            const a=expressions.at(i);
+            if (!f.cue(a) || a.at(3).number()>timeline.duration ||
+                !face.cue(a.at(0).string(),a.at(1).number(),a.at(2).number(),
+                          a.at(3).number(),a.at(4).number())) return this.fail("face["+n(i)+"]");
+            var found=false;
+            for (key in scene.rig.skeleton.targets) if (key==a.at(0).string()) { found=true; break; }
+            if (!found) return this.fail("unknown shape "+a.at(0).string());
+        }
+        return true;
+    }
+    private var titles(doc) => {
+        const lines=f.optional(doc,"captions");
+        for (i in 0..lines.length()) {
+            const a=lines.at(i);
+            if (!f.caption(a) || a.at(1).number()>timeline.duration ||
+                !timeline.captions.add(a.at(0).number(),a.at(1).number(),a.at(2).string(),a.at(3).string()))
+                return this.fail("captions["+n(i)+"]");
+        }
+        const marks=f.optional(doc,"markers");
+        for (i in 0..marks.length()) {
+            const a=marks.at(i);
+            if (!f.array(a,2) || !f.scalar(a.at(0)) || !f.text(a.at(1)) ||
+                !timeline.marker(a.at(0).number(),a.at(1).string())) return this.fail("markers["+n(i)+"]");
+        }
+        return true;
+    }
+
+    private var parse(scene,source,once,folder) => {
+        if (source.bytes()>1048576) return this.fail("timeline exceeds 1 MiB");
+        const parsed=std.result(json.parse(source));
+        if (!parsed.ok) return this.fail("JSON at byte "+n(json.error_offset()));
+        const doc=parsed.value;
+        if (!f.header(doc)) return this.fail("timeline header or unsupported field");
+        timeline=import("engine.cinematic.sequence").Sequence();
+        objects=import("engine.cinematic.objects").Objects();
+        body=import("engine.animation.montage").Montage();
+        face=import("engine.animation.face_track").FaceTrack();
+        properties=import("engine.cinematic.properties").Properties();
+        speech=import("engine.cinematic.speech").Speech();
+        timeline.loop=!once;
+        timeline.duration=doc.get("duration").number();
+        bars=true; fade=0.0; ready=false;
+        for (i in 0..doc.length()) {
+            const key=doc.key(i);
+            if (key=="bars") {
+                if (!f.boolean(doc.get(key))) return this.fail("bars");
+                bars=doc.get(key).boolean();
+            }
+            if (key=="fade") {
+                if (!f.scalar(doc.get(key))) return this.fail("fade");
+                fade=doc.get(key).number();
+                if (fade<0.0 || fade*2.0>timeline.duration) return this.fail("fade out of range");
+            }
+        }
+        if (!this.scene_tracks(scene,doc) || !this.performance(scene,doc) || !this.titles(doc)) return false;
+        if (!timeline.look.load(f.optional(doc,"look"),timeline.duration)) return this.fail("look tracks");
+        const prop=properties.load(scene,f.optional(doc,"properties"),timeline.duration);
+        if (prop!="") return this.fail(prop);
+        const msg=speech.load(f.optional(doc,"speech"),folder,timeline.duration,scene.rig.skeleton);
+        if (msg!="") return this.fail(msg);
+        ready=true; error="";
+        return true;
+    }
+    var read(scene,source,once) => this.parse(scene,source,once,"");
+    var load(scene,path,once) => {
+        const file=std.result(import("std.fs").read(path));
+        if (!file.ok) return this.fail("cannot read "+path);
+        const dir=import("std.path").dirname(path);
+        return this.parse(scene,file.value,once,dir=="" ? "." : dir);
+    }
+    var animated() => body.count()>0 || face.count()>0 || speech.animated();
+    var pose(scene,id) => {
+        if (!ready) return false;
+        const t=timeline.time;
+        if (this.animated()) {
+            if (body.count()==0) scene.rig.reset();
+            else if (!body.sample(scene.rig,t,timeline.loop)) return false;
+            if (!speech.apply(scene.rig,t) || !face.apply(scene.rig,t,1.0) ||
+                !scene.rig.commit(scene)) return false;
+        }
+        if (!objects.apply(scene.world,t) || !properties.apply(scene,t)) return false;
+        if (!timeline.tracking.resolve(scene.world,t)) return false;
+        if (objects.cut || properties.cut || timeline.tracking.cut) timeline.cut=true;
+        return timeline.prepare(id);
+    }
+    var overlay(id,capture,fonts,zh) => {
+        if (!ready || !capture.display(id,0)) return false;
+        const canvas=import("engine.ui.canvas").Canvas(id,capture.width,capture.height);
+        const t=timeline.time;
+        const cover=fade>0.0 ? 1.0-ui.window(t,0.0,timeline.duration,fade) : 0.0;
+        import("engine.cinematic.titles").bars(canvas,bars ? 1.0 : 0.0,cover);
+        timeline.captions.draw(canvas,fonts,t,zh);
+        return true;
+    }
+}

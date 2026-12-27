@@ -1,0 +1,44 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+
+// Sample in absolute time so a cut, a seek and offline frame ranges yield the same pose.
+var Montage() => {
+    private var keys=c.numbers();
+    private var starts=c.doubles();
+    private var rates=c.doubles();
+    private var fades=c.doubles();
+    private var cycles=c.bools();
+    var duration=0.0;
+    var count() => keys.length();
+
+    var add(rig,label,length,rate,fade,cycle) => {
+        const clip=rig.clips.find(label);
+        if (clip<0 || !(length>0.0 && length<=86400.0 && rate>0.0 && rate<=100.0 &&
+                        fade>=0.0 && fade<=length)) return false;
+        keys.push(clip);
+        starts.push(duration);
+        rates.push(rate);
+        fades.push(fade);
+        cycles.push(cycle);
+        duration+=length;
+        return true;
+    }
+    var time(seconds,loop) => loop && duration>0.0 ? seconds-duration*math.floor(seconds/duration) :
+        math.min(duration,math.max(0.0,seconds));
+
+    var sample(rig,seconds,loop) => {
+        if (keys.length()==0 || !math.finite(seconds)) return false;
+        const t=this.time(seconds,loop);
+        var i=keys.length()-1;
+        while (i>0 && starts.get(i)>t) i--;
+        const local=t-starts.get(i);
+        const fade=fades.get(i);
+        if (!rig.sample(keys.get(i),local*rates.get(i),cycles.get(i))) return false;
+        if (local>=fade || (i==0 && !loop)) return true;
+        const prev=i==0 ? keys.length()-1 : i-1;
+        const prev_time=(i==0 ? t+duration : t)-starts.get(prev);
+        const f=local/fade;
+        return rig.layer(keys.get(prev),prev_time*rates.get(prev),cycles.get(prev),-1,
+                         1.0-f*f*(3.0-2.0*f),false);
+    }
+}

@@ -1,0 +1,27 @@
+# Bid name                  C symbol                        ABI
+stb_width                   tenon_stb_width                 i32(str)
+stb_height                  tenon_stb_height                i32(str)
+stb_channels                tenon_stb_channels              i32(str)
+stb_is_hdr                  tenon_stb_is_hdr                i32(str)
+
+sdl_version                 tenon_sdl_version               i32()
+sdl_init                    tenon_sdl_init                  i32(i32)
+sdl_ticks_ns                tenon_sdl_ticks_ns              i64()
+sdl_quit                    tenon_sdl_quit                  void()
+
+steam_audio_init            tenon_steam_audio_init          i32()
+steam_audio_attenuation     tenon_steam_audio_attenuation   f64(f64,f64)
+steam_audio_release         tenon_steam_audio_release       void()
+
+vk_version                  tenon_vk_version                i32()
+vk_device_count             tenon_vk_device_count           i32()
+vk_list_devices             tenon_vk_list_devices           i32()
+vk_vendor                   tenon_vk_vendor                 i32(i32)
+vk_device_type              tenon_vk_device_type            i32(i32)
+vk_ray_tracing              tenon_vk_ray_tracing            i32(i32)
+
+jolt_abi_ok                 tenon_jolt_abi_ok               i32()
+jolt_box_mass               tenon_jolt_box_mass             f64(f64,f64,f64,f64)
+
+font_glyph_index            tenon_font_glyph_index          i32(str,i32)
+font_text_width             tenon_font_text_width           f64(str,str,i32)

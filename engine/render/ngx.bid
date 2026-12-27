@@ -1,0 +1,29 @@
+private var api=import("native.dlss");
+private var math=import("std.math");
+
+// Halton (2,3) in render pixels. A complete phase covers approximately
+// eight samples per output pixel, including non-integral render scales.
+private var radical(i,base) => {
+    var result=0.0;
+    var weight=1.0;
+    var k=i;
+    while (k>0) {
+        weight/=base;
+        result+=(k%base)*weight;
+        k=k/base;
+    }
+    return result;
+}
+
+var offset(index,scale) => {
+    const phases=math.max(8,num(math.round(8.0/(scale*scale))));
+    const k=index%phases+1;
+    return [radical(k,2)-0.5,radical(k,3)-0.5];
+}
+
+var DLSS() => {
+    var supported() => api.compiled()==1;
+    var evaluate(packet) => api.evaluate(packet.handle,packet.seconds,packet.reset ? 1 : 0)==1;
+    // The NGX handle lives with the frame's Vulkan device, including partial startups.
+    var release() => {}
+}

@@ -1,0 +1,17 @@
+private var names=import("engine.core.world");
+
+// Block names are unique across a world. Validate both generation and
+// name before using a cached slot, including when switching worlds.
+var NodePath() => {
+    private var name="";
+    private var cached=-1;
+    var init(text) => {
+        const label=text.starts_with("$") ? text.slice(1,text.length()) : text;
+        if (names.valid_name(label)) name=label;
+    }
+    var resolve(world) => {
+        if (name=="") return -1;
+        if (!world.valid(cached) || world.name(cached)!=name) cached=world.find(name);
+        return cached;
+    }
+}

@@ -1,0 +1,38 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+
+// A zero length capsule is a sphere. All coordinates are in the solver's space.
+var Colliders() => {
+    private var shapes=c.doubles();
+    var count() => shapes.length()/8;
+    var clear() => { shapes.clear(); }
+    var capsule(a,b,radius) => {
+        const d=m.sub(b,a);
+        const length=m.dot(d,d);
+        if (!(radius>0.0 && math.finite(m.dot(a,a)+length+radius)) || this.count()>=128) return false;
+        for (v in [a[0],a[1],a[2],d[0],d[1],d[2],length>1e-16 ? 1.0/length : 0.0,radius])
+            shapes.push(v);
+        return true;
+    }
+    var sphere(center,radius) => this.capsule(center,center,radius);
+    var project(p,skin) => {
+        for (var i=0;i<shapes.length();i+=8) {
+            const a=[shapes.get(i),shapes.get(i+1),shapes.get(i+2)];
+            const d=[shapes.get(i+3),shapes.get(i+4),shapes.get(i+5)];
+            const t=math.max(0.0,math.min(1.0,m.dot(m.sub(p,a),d)*shapes.get(i+6)));
+            const center=m.add(a,m.mul(d,t));
+            const offset=m.sub(p,center);
+            const length=m.dot(offset,offset);
+            const r=shapes.get(i+7)+skin;
+            if (length>=r*r) continue;
+            var n=m.unit(offset);
+            if (length<1e-16) {
+                n=m.unit(m.cross(d,[0.0,1.0,0.0]));
+                if (m.dot(n,n)<0.5) n=[1.0,0.0,0.0];
+            }
+            p=m.add(center,m.mul(n,r));
+        }
+        return p;
+    }
+}

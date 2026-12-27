@@ -1,0 +1,130 @@
+private var test=import("std.test");
+private var rt=import("native.render");
+private var api=import("native.rays");
+private var proc=import("std.process");
+private const zero=[0.0,0.0,0.0];
+private const white=[1.0,1.0,1.0];
+
+private var second(id,c) => {
+    var room=import("engine.render.scene").Scene();
+    room.camera.eye=[0.0,0.0,1.0];
+    room.camera.target=zero;
+    room.camera.ortho_height=1.5;
+    room.zenith=zero; room.ground=zero; room.horizon=zero;
+    const matte=room.material(white,0.0,1.0);
+    const red=room.surface(zero,0.0,1.0,0.0,1.5,[3.0,0.0,0.0],0,1.0,zero,0.0);
+    room.add("Screen",0,"box",matte,zero,zero,[3.0,8.0,0.04]);
+    const bounce=room.add("Reflector",0,"box",matte,[0.0,0.0,1.8],zero,[12.0,8.0,0.04]);
+    // Coplanar emitter on the right. Its photons can only reach the screen
+    // by way of the diffuse reflector behind the camera.
+    room.add("Side",0,"box",red,[3.5,0.0,-0.03],zero,[4.0,8.0,0.04]);
+    test.assert(c.gi("probes") && c.render(id,room) && rt.sample(id,28,22,0,0)<0.0001,"one bounce");
+    test.assert(c.gi("radiance") && c.render(id,room),"second transport");
+    const indirect=rt.sample(id,28,22,0,0);
+    test.assert(indirect>0.025 && rt.sample(id,28,22,0,2)<0.0001,"multiple diffuse transport");
+    room.world.destroy(bounce);
+    test.assert(c.render(id,room) && rt.sample(id,28,22,0,0)<0.001,"no stale second bounce");
+    room.release();
+}
+
+private var motion(id,c) => {
+    var s=import("engine.render.scene").Scene();
+    s.camera.eye=[0.0,0.0,1.0];
+    s.camera.target=zero;
+    s.camera.ortho_height=1.5;
+    s.zenith=zero; s.horizon=zero; s.ground=zero;
+    const screen=s.material(white,0.0,1.0);
+    const glow=s.surface(zero,0.0,1.0,0.0,1.5,[3.0,0.0,0.0],0,1.0,zero,0.0);
+    s.add("Wall",0,"box",screen,zero,zero,[8.0,8.0,0.04]);
+    const size=[8.0,8.0,0.05];
+    const light=s.add("Glow",0,"box",glow,[0.0,0.0,1.6],zero,size);
+    const m=import("engine.core.math3");
+    c.live=true; c.gi_budget=189;
+    test.assert(c.render(id,s) && api.grid(id,5)==1134 && api.grid(id,4)==0,"cold start");
+    const initial=rt.sample(id,28,22,0,0);
+    test.assert(initial>1.6 && api.relight(id,8,32,-1)==0 && api.relight(id,8,32,1135)==0,
+        "budget limits");
+    test.assert(s.world.set_local(light,m.transform([10.0,0.0,1.6],zero,size)) &&
+        c.render(id,s) && api.grid(id,2)==189 && api.grid(id,4)==945,"bounded refresh");
+    for (i in 1..6) test.assert(c.render(id,s) && api.grid(id,4)==945-i*189,"finish pending cells");
+    const settled=rt.sample(id,28,22,0,0);
+    test.assert(settled<initial*0.25 && c.render(id,s) && api.grid(id,2)==0,"static convergence");
+    test.assert(rt.reset_history(id)==1 && c.render(id,s) && api.grid(id,5)==1134 &&
+        rt.sample(id,28,22,0,0)==settled,"cut refresh agrees with settled cache");
+    for (i in 0..8) {
+        s.world.set_local(light,m.transform([i*0.1,0.0,1.6],zero,size));
+        test.assert(c.render(id,s) && api.grid(id,2)==189,"continuous motion");
+    }
+    s.materials.set(16*glow+7,0.0);
+    test.assert(c.render(id,s) && api.grid(id,5)==1134 && api.grid(id,4)==0 &&
+        rt.sample(id,28,22,0,0)==0.0,"no lag on material change");
+    s.release();
+}
+
+var main() => {
+    const backend=proc.arg(1);
+    const id=rt.create(backend=="vulkan" ? 1 : backend=="compute" ? 3 : 0,-1);
+    if (id==0) return 77;
+    if (id<0) return 1;
+    var c=import("engine.render.capture").Capture();
+    c.width=57; c.height=45; c.spp=1; c.denoise=false; c.bounces=0;
+    var s=import("engine.render.scene").Scene();
+    s.camera.eye=[0.0,0.0,1.0];
+    s.camera.target=zero;
+    s.camera.ortho_height=1.5;
+    s.zenith=zero; s.ground=zero; s.horizon=zero;
+    const matte=s.material(white,0.0,0.99);
+    const red=s.surface(zero,0.0,1.0,0.0,1.5,[1.0,0.0,0.0],0,1.0,zero,0.0);
+    const blue=s.surface(zero,0.0,1.0,0.0,1.5,[0.0,0.0,1.0],0,1.0,zero,0.0);
+    s.add("Target",0,"box",matte,zero,zero,[4.0,4.0,0.04]);
+    const light=s.add("Glow",0,"box",red,[0.0,0.0,1.6],zero,[8.0,8.0,0.05]);
+    test.assert(!c.gi("unknown") && api.radiance(id,6,8)==0 && api.grid(id,0)==0,"validation");
+    test.assert(c.gi("radiance") && c.render(id,s),"world cache");
+    const total=api.grid(id,0);
+    const first=rt.sample(id,28,22,0,0);
+    test.assert(first>0.65 && rt.sample(id,28,22,0,1)<0.0001,"red from behind camera");
+    test.assert(total==1134 && api.grid(id,2)==total && api.grid(id,3)==96*total,"initial grid");
+    test.assert(c.render(id,s) && api.grid(id,1)==total && api.grid(id,3)==0 &&
+        rt.sample(id,28,22,0,0)==first,"static reuse");
+    s.camera.eye[0]=0.26; s.camera.target[0]=0.26;
+    test.assert(c.render(id,s) && api.grid(id,2)==63 && api.grid(id,1)==total-63,
+        "one near slab reload, coarse stable");
+    s.world.set_geometry(light,"box",blue);
+    test.assert(c.render(id,s) && api.grid(id,2)==total && rt.sample(id,28,22,0,0)<0.0001 &&
+        rt.sample(id,28,22,0,2)>0.65,"geometry changed");
+    const version=rt.revision(id);
+    s.materials.set(blue*16+8,1.0);
+    s.materials.set(blue*16+9,0.0);
+    test.assert(c.render(id,s) && api.grid(id,2)==total && rt.sample(id,28,22,0,2)<0.0001 &&
+        rt.sample(id,28,22,0,1)>0.65 && rt.revision(id)==version,"edit emission without geometry rebuild");
+    s.world.destroy(light);
+    test.assert(c.render(id,s) && rt.sample(id,28,22,0,1)<0.0001,"deleted emitter");
+    s.zenith=white; s.horizon=white; s.ground=white;
+    test.assert(c.render(id,s) && api.grid(id,2)==total && rt.sample(id,28,22,0,2)>0.7,"sky changed");
+    c.live=true;
+    test.assert(c.render(id,s) && api.grid(id,3)==32*total,"new sampling budget");
+    c.live=false;
+    s.release();
+    second(id,c);
+    motion(id,c);
+    var alpha=import("engine.render.scene").Scene();
+    alpha.camera.eye=[0.0,0.0,4.0];
+    alpha.camera.target=zero;
+    alpha.zenith=zero; alpha.ground=zero; alpha.horizon=zero;
+    const pane=alpha.surface(zero,0.0,1.0,0.0,1.5,[1.0,0.0,0.0],0,1.0,zero,0.0);
+    alpha.add("Plate",0,"box",pane,zero,zero,[3.0,3.0,0.25]);
+    test.assert(c.gi("path") && c.render(id,alpha) && rt.sample(id,28,22,0,0)==1.0,"solid");
+    const stable=rt.revision(id);
+    test.assert(!alpha.alpha(pane,"missing",0.5,0.0) && !alpha.alpha(pane,"blend",1.1,0.0) &&
+        !alpha.alpha(pane,"mask",1.0,-0.5) && !alpha.alpha(1,"blend",0.5,0.0),"bad settings");
+    test.assert(alpha.alpha(pane,"blend",0.5,0.0) && c.render(id,alpha) &&
+        rt.sample(id,28,22,0,0)==0.75 && rt.revision(id)==stable,"two blended sides");
+    test.assert(alpha.alpha(pane,"mask",0.25,0.5) && c.render(id,alpha) &&
+        rt.sample(id,28,22,0,0)==0.0 && rt.revision(id)==stable,"switch to mask");
+    test.assert(alpha.alpha(pane,"opaque",0.0,0.0) && c.render(id,alpha) &&
+        rt.sample(id,28,22,0,0)==1.0 && rt.revision(id)==stable,"restore opaque");
+    alpha.release();
+    rt.destroy(id);
+    test.assert(api.grid(id,0)==-1,"released frame");
+    return test.report();
+}

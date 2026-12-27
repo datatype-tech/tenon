@@ -1,0 +1,74 @@
+private var paths=import("std.path");
+private var gltf=import("engine.assets.gltf");
+private var names=import("engine.core.name_index");
+private var std=import("std");
+
+// Level loading only appends entities. Each decoded document therefore owns
+// one parent-first span, separate from any hand-written children of its root.
+var Instances() => {
+    // A director may take over the first actor and drive its rig procedurally.
+    var lead=import("engine.animation.rig").Rig();
+    private var files=names.Index();
+    private var materials=names.Index();
+    private var spans=import("std.collections").numbers();
+
+    private var duplicate(tree,root,span) => {
+        const original=spans.get(span);
+        const start=spans.get(span+1);
+        const end=spans.get(span+2);
+        const offset=tree.capacity()-start;
+        const prefix=tree.name(original).length();
+        for (i in start..end) {
+            const parent=tree.parent(i);
+            const name=tree.name(i);
+            const requested=tree.name(root)+name.slice(prefix,name.length());
+            const id=tree.spawn(gltf.unique(tree,requested),parent==original ? root : parent+offset);
+            if (id<0 || !tree.set_local(id,tree.local(i))) return "cannot create model instance";
+            const props=tree.properties(i);
+            const label=std.result(props.get("label"));
+            if (label.ok) tree.set_property(id,"label",label.value);
+            if (tree.kind(i)=="model") {
+                tree.set_geometry(id,"model",tree.material(i));
+                tree.set_property(id,"part",props.get("part"));
+            }
+        }
+        return "";
+    }
+
+    var place(scene,root,folder,src) => {
+        const builtin=src.starts_with("builtin:");
+        if (!builtin && !src.ends_with(".gltf") && !src.ends_with(".glb"))
+            return "model src must name a .gltf or .glb file";
+        var fields=import("engine.tml.fields").Fields(scene.world.properties(root));
+        const clip=fields.text("clip","");
+        const speed=fields.number("speed",1.0);
+        const offset=fields.number("offset",0.0);
+        const loop=fields.flag("loop",true);
+        const lod=fields.number("lod",0.0);
+        if (fields.error!="") return fields.error;
+        if (lod!=0.0 && lod!=1.0 && lod!=2.0) return "lod must be 0, 1 or 2";
+        if (!builtin && fields.has("lod")) return "lod requires a built-in model";
+        if (clip=="" && (fields.has("speed") || fields.has("offset") || fields.has("loop")))
+            return "animation timing needs a clip";
+        const file=builtin ? import("engine.assets.library").lookup(src,num(lod)) :
+            (paths.is_absolute(src) ? src : paths.join(folder,src));
+        if (file=="") return "unknown built-in model "+src;
+        const index=files.get(file);
+        if (index>=0 && clip=="") return this.duplicate(scene.world,root,index);
+        const first=scene.world.capacity();
+        var decoder=gltf.Decoder();
+        decoder.scene=scene;
+        decoder.shared_material=materials.get(file);
+        const first_material=scene.material_count();
+        const error=decoder.append(file,root);
+        if (error!="") return error;
+        if (decoder.shared_material<0) materials.put(file,first_material);
+        if (clip!="" && scene.timeline.count()==0) lead=decoder.rig;
+        if (clip!="") return scene.timeline.add(scene.world,root,decoder.rig,clip,speed,offset,loop);
+        files.put(file,spans.length());
+        spans.push(root);
+        spans.push(first);
+        spans.push(scene.world.capacity());
+        return "";
+    }
+}

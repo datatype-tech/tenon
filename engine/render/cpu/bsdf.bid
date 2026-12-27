@@ -1,0 +1,58 @@
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+private var math=import("std.math");
+private const one=[1.0,1.0,1.0];
+
+var fresnel(base,cosine) => {
+    const x=1.0-s.clamp(cosine,0.0,1.0);
+    return m.add(base,m.mul(m.sub(one,base),x*x*x*x*x));
+}
+var refract(d,n,eta) => {
+    const c=m.dot(n,d);
+    const k=1.0-eta*eta*(1.0-c*c);
+    if (k<0.0) return [0.0,0.0,0.0];
+    return m.sub(m.mul(d,eta),m.mul(n,eta*c+math.sqrt(k)));
+}
+
+// GGX distribution, height-correlated visibility and diffuse albedo.
+var evaluate(n,view,light,h,f0,spread,rough) => {
+    const half=m.unit(m.add(light,view));
+    const nv=math.max(m.dot(n,view),0.0001);
+    const nl=math.max(m.dot(n,light),0.0);
+    const nh=math.max(m.dot(n,half),0.0);
+    const alpha=math.max(s.clamp(spread*0.35,0.003,1.0),rough*rough);
+    const a2=alpha*alpha;
+    const b=nh*nh*(a2-1.0)+1.0;
+    const d=a2/(math.pi*b*b);
+    const g=0.5/math.max(1e-5,nl*math.sqrt(nv*nv*(1.0-a2)+a2)+nv*math.sqrt(nl*nl*(1.0-a2)+a2));
+    const f=fresnel(f0,m.dot(view,half));
+    const diffuse=(1.0-h.metal)*(1.0-h.transmission)/math.pi;
+    const kd=m.mul(s.times(m.sub(one,f),h.color),diffuse);
+    return m.mul(m.add(kd,m.mul(f,d*g)),nl);
+}
+
+// Sample the GGX distribution of microfacets visible from the incident ray.
+var specular(d,n,rough,base,seed) => {
+    const a=math.max(0.0001,rough*rough);
+    const v=m.mul(d,-1.0);
+    const nv=math.max(0.00001,m.dot(n,v));
+    const stretched=m.unit(m.add(m.mul(v,a),m.mul(n,(1.0-a)*nv)));
+    const axis=m.cross(n,stretched);
+    const x=m.dot(axis,axis)<1e-10 ? s.local(n,1.0,0.0,0.0) : m.unit(axis);
+    const y=m.cross(stretched,x);
+    const p=s.disk(seed);
+    const t=0.5*(1.0+m.dot(n,stretched));
+    const py=(1.0-t)*math.sqrt(math.max(0.0,1.0-p[0]*p[0]))+t*p[1];
+    const z=math.sqrt(math.max(0.0,1.0-p[0]*p[0]-py*py));
+    var h=m.add(m.add(m.mul(x,p[0]),m.mul(y,py)),m.mul(stretched,z));
+    h=m.unit(m.add(m.mul(h,a),m.mul(n,(1.0-a)*math.max(0.0,m.dot(n,h)))));
+    if (rough<0.001) h=n;
+    const l=s.reflect(d,h);
+    const nl=math.max(0.0,m.dot(n,l));
+    const aa=a*a;
+    const gv=math.sqrt(nv*nv*(1.0-aa)+aa);
+    const gl=math.sqrt(nl*nl*(1.0-aa)+aa);
+    const g=nl*(nv+gv)/math.max(1e-9,nl*gv+nv*gl);
+    const w=m.mul(fresnel(base,m.dot(v,h)),g);
+    return [l[0],l[1],l[2],w[0],w[1],w[2]];
+}

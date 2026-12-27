@@ -1,0 +1,172 @@
+private var api=import("native.rays");
+// Provider boundary lives after HDR resolve and before tone mapping, UI and export.
+// A provider may map the frame handle to a vendor resource bridge. No SDK is bundled.
+@interface
+var Provider() => {
+    var supported();
+    var evaluate(packet);
+    var release();
+}
+
+var Frame() => {
+    var handle=0;
+    var source_width=0;
+    var source_height=0;
+    var output_width=0;
+    var output_height=0;
+    var jitter=[0.0,0.0];
+    var motion_scale=[1.0,1.0];
+    var seconds=0.0;
+    var exposure=0.0;
+    var near=0.0;
+    var far=0.0;
+    var fov=0.0;
+    var ortho=false;
+    var reset=true;
+    var still=0;
+    var index=0;
+    var camera(component,previous) => api.camera(handle,previous ? 1 : 0,component);
+    var normal(x,y) => import("engine.render.filter").sample3(handle,y*source_width+x,4,0);
+    var roughness(x,y) => api.read(handle,y*source_width+x,7,0);
+    var specular_distance(x,y) => api.read(handle,y*source_width+x,11,0);
+    // Separate from input film and temporal history, linear HDR, row-major RGB.
+    var prior(x,y) => import("engine.render.filter").sample3(handle,y*output_width+x,0,3);
+    var begin_output() => api.target(handle,output_width,output_height)==1;
+    var put(x,y,rgb) => x>=0 && x<output_width && y>=0 && y<output_height &&
+        api.output(handle,y*output_width+x,rgb[0],rgb[1],rgb[2])==1;
+    // Current to previous in pixels. Depth is positive linear camera depth.
+    var color(x,y) => import("engine.render.filter").sample3(handle,y*source_width+x,0,0);
+    var depth(x,y) => import("native.rays").read(handle,y*source_width+x,3,0);
+    var motion(x,y) => {
+        const i=y*source_width+x;
+        return [import("native.rays").read(handle,i,12,0),import("native.rays").read(handle,i,13,0)];
+    }
+}
+
+var Passthrough() => {
+    var supported() => true;
+    var evaluate(packet) => packet.source_width>packet.output_width ?
+        import("engine.render.spatial").reduce(packet) :
+        packet.source_width==packet.output_width && packet.source_height==packet.output_height;
+    var release() => {}
+}
+
+var DLSS() => import("engine.render.ngx").DLSS();
+
+var Stage() => {
+    var provider=Provider(Passthrough());
+    // Render callbacks receive Capture by value. Keep the session cursor shared across copies.
+    private var state=import("std.collections").numbers();
+    private var illumination=import("std.collections").doubles();
+    var seconds=1.0/60.0;
+    var index() => state.length()>0 ? state.get(0) : 0;
+    var temporal=false;
+    var ngx=false;
+    private var scale=1.0;
+    private var static_scene=false;
+    var target_width=0;
+    var target_height=0;
+    var jitter=[0.0,0.0];
+    var configure(options) => {
+        if (options.upscaler=="dlss") {
+            if (options.backend==0 || options.vendor=="amd" || !this.attach(DLSS())) {
+                import("std.io").write_error("Tenon: DLSS provider unavailable. Requires a Vulkan NVIDIA device and an NGX build.\n");
+                return 77;
+            }
+            scale=options.capture.scale;
+            temporal=true;
+            ngx=true;
+        }
+        if (options.upscaler=="temporal") {
+            var method=import("engine.render.temporal").Temporal();
+            if (options.history_set) { method.weight=options.capture.history; method.adaptive=false; }
+            if (!this.attach(method)) return 1;
+            temporal=true;
+        }
+        if (options.upscaler=="spatial" &&
+            !this.attach(import("engine.render.spatial").Spatial())) return 1;
+        return 0;
+    }
+    var attach(candidate) => {
+        var next=Provider(candidate);
+        if (!next.supported()) return false;
+        provider.release();
+        provider=next;
+        temporal=false;
+        ngx=false;
+        jitter=[0.0,0.0];
+        state.clear();
+        illumination.clear();
+        return true;
+    }
+    // Dynamic lights and sky updates do not necessarily invalidate the geometry.
+    // Require two consecutive clean frames before using the stationary estimator.
+    var observe(scene) => {
+        const lights=scene.lights.resolved;
+        const clean=!scene.atmosphere.enabled && !scene.camera.grade.active() && scene.effects.active()==0;
+        static_scene=clean && illumination.length()==9+lights.length();
+        if (!clean) { illumination.clear(); return; }
+        const a=scene.zenith;
+        const b=scene.horizon;
+        const c=scene.ground;
+        const sky=[a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]];
+        for (k in 0..9) if (static_scene && illumination.get(k)!=sky[k]) static_scene=false;
+        if (static_scene) {
+            for (k in 0..lights.length())
+                if (lights.get(k)!=illumination.get(k+9)) { static_scene=false; break; }
+        }
+        if (static_scene) return;
+        illumination.clear();
+        for (v in sky) illumination.push(v);
+        for (v in lights) illumination.push(v);
+    }
+    private var reset_needed(id,w,h) => this.index()==0 || state.get(1)!=id ||
+        state.get(2)!=w || state.get(3)!=h || api.mode(id)==0;
+    var prepare(id) => {
+        if (temporal) {
+            const phase=this.reset_needed(id,target_width,target_height) ? 0 : this.index();
+            jitter=ngx ? import("engine.render.ngx").offset(phase,scale) :
+                import("engine.render.temporal").offset(phase);
+        }
+        return api.jitter(id,jitter[0],jitter[1],ngx ? -1 : (temporal ? 1 : 0))==1;
+    }
+    private var still_view(id) => {
+        if (!static_scene || api.mode(id)!=1) return false;
+        for (k in 0..20) if (api.camera(id,0,k)!=api.camera(id,1,k)) return false;
+        return true;
+    }
+    var resolve(id,w,h,camera,exposure) => {
+        var packet=Frame();
+        packet.handle=id;
+        packet.source_width=w;
+        packet.source_height=h;
+        packet.output_width=target_width>0 ? target_width : w;
+        packet.output_height=target_height>0 ? target_height : h;
+        packet.seconds=seconds;
+        packet.jitter=jitter;
+        packet.exposure=exposure;
+        packet.near=camera.near_clip;
+        packet.far=camera.far_clip;
+        packet.fov=camera.fov;
+        packet.ortho=camera.ortho_height>0.0;
+        packet.index=this.index();
+        packet.reset=this.reset_needed(id,packet.output_width,packet.output_height);
+        if (temporal && !ngx && !packet.reset && this.still_view(id)) packet.still=state.get(4)+1;
+        if (temporal || w!=packet.output_width || h!=packet.output_height) {
+            if (!packet.begin_output()) return false;
+        }
+        if (!provider.evaluate(packet)) return false;
+        state.clear();
+        for (n in [packet.index+1,id,packet.output_width,packet.output_height,packet.still]) state.push(n);
+        return true;
+    }
+    var close() => {
+        provider.release();
+        temporal=false;
+        ngx=false;
+        jitter=[0.0,0.0];
+        provider=Provider(Passthrough());
+        state.clear();
+        illumination.clear();
+    }
+}

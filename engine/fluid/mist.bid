@@ -1,0 +1,63 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+private var api=import("native.rays");
+private var f=import("engine.weather.clouds");
+
+// Integrated ellipsoidal spray. Truncate every interval at the first opaque
+// depth and advect the density through the volume without moving the emitter.
+var Plume() => {
+    private var volume=import("std.collections").doubles();
+    var set(center,extent,tint,strength) => {
+        if (!(strength>=0.0 && strength<=100.0)) return false;
+        for (x in center) if (!(math.abs(x)<=1e6)) return false;
+        for (x in extent) if (!(x>=0.001 && x<=1e5)) return false;
+        for (x in tint) if (!(x>=0.0 && x<=1000.0)) return false;
+        volume.clear();
+        for (x in center) volume.push(x);
+        for (x in extent) volume.push(1.0/x);
+        for (x in tint) volume.push(x);
+        volume.push(strength);
+        return true;
+    }
+    var clear() => { volume.clear(); }
+    var apply(ctx,w) => {
+        if (volume.length()==0) return true;
+        const lens=ctx.camera;
+        const id=ctx.frame;
+        const center=s.read(volume,0);
+        const scale=s.read(volume,3);
+        const color=m.mul(s.read(volume,6),w.day.fill);
+        const amp=volume.get(9);
+        const o=m.sub(lens.eye,center);
+        const base=s.times(o,scale);
+        const t=w.time;
+        for (y in 0..ctx.height) {
+            const v=m.mul(lens.up,1.0-(2.0*y+1.0)/ctx.height);
+            for (x in 0..ctx.width) {
+                const offset=m.add(v,m.mul(lens.right,(2.0*x+1.0)/ctx.width-1.0));
+                const d=lens.ortho ? lens.forward : m.add(lens.forward,offset);
+                const p=lens.ortho ? s.times(m.add(o,offset),scale) : base;
+                const q=s.times(d,scale);
+                const a=m.dot(q,q);
+                const b=m.dot(p,q);
+                const disc=b*b-a*(m.dot(p,p)-1.0);
+                if (disc<=0.0) continue;
+                const index=y*ctx.width+x;
+                const z=api.read(id,index,3,0);
+                const near=math.max(lens.near,(-b-math.sqrt(disc))/a);
+                const far=math.min(z>0.0 ? z : lens.far,(-b+math.sqrt(disc))/a);
+                if (near>=far) continue;
+                const u=m.add(p,m.mul(q,(near+far)*0.5));
+                const roll=f.noise(u[0]*3.8-t*0.048*w.speed,u[1]*2.3-t*1.15);
+                const small=f.noise(u[0]*10.6+roll+u[2]*1.5,u[1]*5.2-t*2.45);
+                const k=s.clamp(1.0-m.dot(u,u),0.0,1.0);
+                const opacity=1.0-math.exp(-amp*k*k*(far-near)*(0.25+0.86*roll+0.51*small));
+                const c=import("engine.render.filter").sample3(id,index,0,0);
+                const rgb=s.mix(c,color,opacity);
+                if (api.rgb(id,index,0,rgb[0],rgb[1],rgb[2])==0) return false;
+            }
+        }
+        return true;
+    }
+}

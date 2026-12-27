@@ -1,0 +1,56 @@
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+private var math=import("std.math");
+
+private var integral(t,c) => t*(c*c+t*t*(0.2*t*t-(2.0/3.0)*c));
+
+// Integrate a compact radial density over the part of this ray inside
+// the ellipsoid, clipped against the closest surface and the near plane.
+var optical(a,j,p,dir,near,far) => {
+    var delta=m.sub(p,s.read(a,j));
+    var d=dir;
+    const ratio=a.get(j+7);
+    if (ratio<1.0) {
+        const axis=s.read(a,j+4);
+        delta=m.add(delta,m.mul(axis,(ratio-1.0)*m.dot(axis,delta)));
+        d=m.add(d,m.mul(axis,(ratio-1.0)*m.dot(axis,d)));
+    }
+    const inv=1.0/m.dot(d,d);
+    const at=-m.dot(delta,d)*inv;
+    const closest=m.add(delta,m.mul(d,at));
+    const radius=a.get(j+3);
+    const c=1.0-m.dot(closest,closest)/(radius*radius);
+    if (c<=0.0) return 0.0;
+    const span=math.sqrt(c);
+    const factor=math.sqrt(inv);
+    const k=1.0/(factor*radius);
+    const lo=math.max(-span,(near-at)*k);
+    const hi=math.min(span,(far-at)*k);
+    if (lo>=hi) return 0.0;
+    return math.max(0.0,integral(hi,c)-integral(lo,c))*(15.0/16.0)*factor;
+}
+
+var segment(ctx,p,d,near,far,shadow) => {
+    const bounds=ctx.bounds;
+    const a=ctx.volumes;
+    var total=0.0;
+    var sum=[0.0,0.0,0.0];
+    for (var i=0;i<bounds.length();i+=4) {
+        const delta=m.sub(s.read(bounds,i),p);
+        const q=m.sub(delta,m.mul(d,s.clamp(m.dot(delta,d),near,far)));
+        if (m.dot(q,q)>bounds.get(i+3)) continue;
+        const start=i*48;
+        const end=math.min(start+192,a.length());
+        for (var j=start;j<end;j+=12) {
+            const density=a.get(j+11);
+            if (shadow && density<=0.0) continue;
+            const tau=math.abs(density)*optical(a,j,p,d,near,far);
+            total+=tau;
+            if (tau>0.0 && !shadow) sum=m.add(sum,m.mul(s.read(a,j+8),tau));
+        }
+    }
+    if (total==0.0) return [0.0,0.0,0.0,1.0];
+    const trans=math.exp(-total);
+    const source=m.mul(sum,(1.0-trans)/total);
+    return [source[0],source[1],source[2],trans];
+}

@@ -1,0 +1,119 @@
+private var std=import("std");
+private var io=import("std.io");
+private var code=import("engine.gameplay.command");
+private var n(x) => import("std.json").from_integer(x).encode();
+private const header="TENON 1 60";
+
+// A plain text run of identical 60 Hz commands is stored as length * limit + command.
+var Tape() => {
+    private var runs=import("std.collections").numbers();
+    // Config objects are copied by Bid. Keep the playhead with the shared run storage.
+    private var cursor=import("std.collections").numbers();
+    private var events=import("std.collections").numbers();
+    private var extended=false;
+    var ticks=0;
+    var intro=false;
+    var profile="";
+    // A branch starts with exactly the original prefix. Include UI bytes,
+    // the initial conditions and intro so the new recording stands alone.
+    var start(game,cfg,track,progress) => {
+        intro=cfg.intro;
+        if (track) profile=cfg.preferences.header();
+        if (cfg.resume=="") return true;
+        for (i in 0..cfg.resume_tick) {
+            if (i%120==0 && progress(i,cfg.resume_tick)!=1) return false;
+            const raw=cfg.tape.next();
+            var cmd=code.Command();
+            if (!cmd.decode(raw)) return false;
+            cmd.ui=cfg.tape.action();
+            cfg.menu.events.consume();
+            if (track && !this.record(raw,cmd.ui)) return false;
+            if (!import("engine.gameplay.seek").step(game,cmd)) return false;
+        }
+        return progress(cfg.resume_tick,cfg.resume_tick)==1;
+    }
+    var append(value) => this.record(value,0);
+    var record(value,action) => {
+        if (action<0 || action>255 || value<0 || value>=code.limit || ticks>=21600000) return false;
+        extended=extended || action!=0;
+        const last=runs.length()-1;
+        if (last>=0 && runs.get(last)%code.limit==value && action==events.get(last)) runs.set(last,runs.get(last)+code.limit);
+        else { runs.push(code.limit+value); events.push(action); }
+        ticks++;
+        return true;
+    }
+    var action() => cursor.length()==3 ? cursor.get(2) : 0;
+    var next() => {
+        if (cursor.length()==0) return -1;
+        const index=cursor.get(0);
+        if (index>=runs.length()) return -1;
+        const v=runs.get(index);
+        cursor.set(2,events.get(index));
+        const offset=cursor.get(1)+1;
+        if (offset==v/code.limit) { cursor.set(0,index+1); cursor.set(1,0); }
+        else cursor.set(1,offset);
+        return v%code.limit;
+    }
+    private var parse(stream) => {
+        const format=io.read_line(stream);
+        const has_settings=format=="TENON 4 60" || format=="TENON 4 60 INTRO";
+        profile="";
+        if (has_settings) {
+            const value=std.result(io.read_line(stream));
+            var prefs=import("engine.gameplay.preferences").Preferences();
+            if (!value.ok || !prefs.restore(value.value)) return false;
+            profile=value.value;
+        }
+        extended=has_settings || format=="TENON 3 60" || format=="TENON 3 60 INTRO";
+        intro=format=="TENON 4 60 INTRO" || format=="TENON 2 60 INTRO" || format=="TENON 3 60 INTRO";
+        if (!intro && !extended && format!=header) return false;
+        while (true) {
+            const line=std.result(io.read_line(stream));
+            if (!line.ok) return false;
+            const text=line.value;
+            if (io.eof(stream) && text=="") break;
+            if (text.bytes()<1 || text.bytes()>(extended ? 17 : 15)) return false;
+            var value=0;
+            for (i in 0..text.bytes()) {
+                const digit=text.byte_at(i)-'0';
+                if (digit<0 || digit>9) return false;
+                value=value*10+digit;
+            }
+            events.push(extended ? value%256 : 0);
+            if (extended) value/=256;
+            if (value<code.limit) return false;
+            ticks+=value/code.limit;
+            if (ticks>21600000) return false;
+            runs.push(value);
+        }
+        return ticks>0;
+    }
+    var load(path) => {
+        const file=std.result(io.open(path,"r"));
+        if (!file.ok) return false;
+        runs.clear(); events.clear();
+        ticks=0; cursor.clear(); cursor.push(0); cursor.push(0); cursor.push(0);
+        const ok=this.parse(file.value);
+        return io.close(file.value) && ok;
+    }
+    var save(path) => {
+        if (ticks<=0) return false;
+        if (profile!="") {
+            var prefs=import("engine.gameplay.preferences").Preferences();
+            if (profile.contains("\n") || profile.contains("\r") || !prefs.restore(profile)) return false;
+            extended=true;
+        }
+        const persistence=import("engine.gameplay.persistence");
+        const file=std.result(io.open(persistence.stage(path),"w"));
+        if (!file.ok) return false;
+        var format=intro ? "TENON 2 60 INTRO" : header;
+        if (extended) format=intro ? "TENON 3 60 INTRO" : "TENON 3 60";
+        if (profile!="") format=(intro ? "TENON 4 60 INTRO\n" : "TENON 4 60\n")+profile;
+        var ok=io.put(file.value,format+"\n");
+        for (i in 0..runs.length()) {
+            const v=extended ? runs.get(i)*256+events.get(i) : runs.get(i);
+            ok=ok && io.put(file.value,n(v)+"\n");
+        }
+        return persistence.replace(path,io.close(file.value) && ok);
+    }
+}

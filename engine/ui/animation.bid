@@ -1,0 +1,25 @@
+private var math=import("std.math");
+var unit(v) => math.min(1.0,math.max(0.0,v));
+var smooth(t) => { const u=unit(t); return u*u*(3.0-2.0*u); }
+var out(t) => { const v=1.0-unit(t); return 1.0-v*v*v; }
+var window(t,start,stop,fade) => {
+    if (fade<=0.0) return t>=start && t<stop ? 1.0 : 0.0;
+    return smooth((t-start)/fade)*smooth((stop-t)/fade);
+}
+
+// Closed-form critically damped spring. Retargeting preserves velocity.
+var Spring() => {
+    var value=0.0;
+    var speed=0.0;
+    var reset(x) => { value=x; speed=0.0; }
+    var step(goal,frequency,dt) => {
+        if (!(frequency>0.0 && frequency<=1000.0 && dt>0.0 && math.finite(dt+goal))) return value;
+        const omega=2.0*math.pi*frequency;
+        const offset=value-goal;
+        const slope=speed+omega*offset;
+        const decay=math.exp(-omega*math.min(dt,10.0));
+        value=goal+(offset+slope*dt)*decay;
+        speed=(speed-omega*slope*dt)*decay;
+        return value;
+    }
+}

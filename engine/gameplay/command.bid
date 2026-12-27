@@ -1,0 +1,58 @@
+private var math=import("std.math");
+
+private var axis(x) => num(math.floor(127.5+127.0*math.max(-1.0,math.min(1.0,x))));
+const limit=255*255*256;
+
+// A tick always consumes a quantized command, including live input. Replays do not
+// depend on frame cadence, window dimensions, keyboard layout or device hotplug.
+var Command() => {
+    // Stored as a separate replay byte so version 1 and 2 command bits are unchanged.
+    var ui=0;
+    var move=0.0;
+    var aim=0.0;
+    var jump=false;
+    var fire=false;
+    var dash=false;
+    var guard=false;
+    var start=false;
+    var pause=false;
+    var reset=false;
+    var mute=false;
+
+    var encode() => {
+        var bits=0;
+        if (jump) bits+=1;
+        if (fire) bits+=2;
+        if (dash) bits+=4;
+        if (guard) bits+=8;
+        if (start) bits+=16;
+        if (pause) bits+=32;
+        if (reset) bits+=64;
+        if (mute) bits+=128;
+        return (bits*255+axis(aim))*255+axis(move);
+    }
+    var decode(value) => {
+        if (value<0 || value>=limit) return false;
+        ui=0;
+        move=double(value%255-127)/127.0;
+        aim=double((value/255)%255-127)/127.0;
+        const b=value/65025;
+        jump=b%2==1;
+        fire=b/2%2==1;
+        dash=b/4%2==1;
+        guard=b/8%2==1;
+        start=b/16%2==1;
+        pause=b/32%2==1;
+        reset=b/64%2==1;
+        mute=b/128%2==1;
+        return true;
+    }
+    var clear_edges() => {
+        jump=false;
+        dash=false;
+        start=false;
+        pause=false;
+        reset=false;
+        mute=false;
+    }
+}

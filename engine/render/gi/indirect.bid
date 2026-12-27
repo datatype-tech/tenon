@@ -1,0 +1,56 @@
+private var c=import("engine.render.cpu.preview_light");
+private var s=import("engine.render.cpu.sampling");
+private var m=import("engine.core.math3");
+private var api=import("native.rays");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+
+// All directions are in world space. A miss samples the environment and a hit
+// uses the same direct-light model as the live renderer, even outside the view.
+var trace(ctx,p,d) => {
+    const t=s.cast(ctx.frame,p,d,0.0002,ctx.camera.far,1);
+    if (t<0.0) {
+        const a=math.pow(math.min(1.0,math.abs(d[1])),0.55);
+        return s.mix(ctx.horizon,d[1]>0.0 ? ctx.zenith : ctx.ground,a);
+    }
+    const f=ctx.frame;
+    const q=m.add(p,m.mul(d,t));
+    var h=c.Surface();
+    const n=h.resolve(ctx,p,d,t,q);
+    var rgb=h.emit;
+    for (var j=0;j<ctx.lights.length();j+=14) {
+        const source=c.Source(ctx.lights,j);
+        rgb=m.add(rgb,source.apply(f,q,d,n,h,j==0));
+    }
+    return [math.min(rgb[0],32.0),math.min(rgb[1],32.0),math.min(rgb[2],32.0)];
+}
+
+// A cosine-weighted Fibonacci hemisphere avoids a random phase on every frame.
+var gather(ctx,p,n,size,count) => {
+    const axis=math.abs(n[1])>0.95 ? [1.0,0.0,0.0] : [0.0,1.0,0.0];
+    const u=m.unit(m.cross(axis,n));
+    const v=m.cross(n,u);
+    const origin=m.add(p,m.mul(n,math.max(0.0004,0.025*size)));
+    var sum=zero;
+    for (k in 0..count) {
+        const q=(k+0.5)/count;
+        const r=math.sqrt(q);
+        const phi=2.399963229728653*k;
+        const a=m.add(m.mul(u,r*math.cos(phi)),m.mul(v,r*math.sin(phi)));
+        const d=m.add(a,m.mul(n,math.sqrt(1.0-q)));
+        sum=m.add(sum,trace(ctx,origin,d));
+    }
+    return m.mul(sum,1.0/count);
+}
+
+var glossy(ctx,p,n,size,base,metal,rough) => {
+    const lens=ctx.camera;
+    const d=lens.ortho ? lens.forward : m.unit(m.sub(p,lens.eye));
+    const nv=s.clamp(-m.dot(d,n),0.0,1.0);
+    const f0=s.mix([0.04,0.04,0.04],base,metal);
+    const f=s.mix(f0,[1.0,1.0,1.0],math.pow(1.0-nv,5.0));
+    const origin=m.add(p,m.mul(n,math.max(0.0004,0.02*size)));
+    const tint=trace(ctx,origin,m.add(d,m.mul(n,2.0*nv)));
+    const a=1.0-rough/0.55;
+    return m.mul(s.times(tint,f),a*a);
+}

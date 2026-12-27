@@ -1,0 +1,151 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var cost=import("engine.render.clusters.cost");
+
+private var corner(i,j) => i-i%3+(i+j)%3;
+
+// Corner adjacency is rebuilt after each pass. Heads and marks are reset only
+// for the current cluster so a small piece never scans an entire character.
+var Reducer() => {
+    private var head=c.numbers();
+    private var next=c.numbers();
+    private var vertices=c.numbers();
+    private var target=c.numbers();
+    private var used=c.bools();
+    private var degree=c.numbers();
+    private var uses=c.numbers();
+    private var shared=c.numbers();
+    private var ring=c.numbers();
+    private var neighbors=c.numbers();
+    private var queue=import("engine.render.clusters.queue").Queue();
+    var faces=c.numbers();
+
+    private var link(length) => {
+        for (v in vertices) head.set(v/cost.stride,-1);
+        vertices.clear();
+        next.clear();
+        queue.clear();
+        for (i in 0..length) {
+            const v=faces.get(i);
+            const k=v/cost.stride;
+            while (head.length()<=k) {
+                head.push(-1);
+                degree.push(0);
+                target.push(0);
+                used.push(false);
+                uses.push(0);
+                shared.push(-1);
+            }
+            if (head.get(k)<0) {
+                vertices.push(v);
+                target.set(k,v);
+                degree.set(k,0);
+                used.set(k,false);
+            }
+            degree.set(k,degree.get(k)+1);
+            next.push(head.get(k));
+            head.set(k,i);
+        }
+    }
+
+    // The common link must consist of exactly the two opposite vertices.
+    // A third shared neighbor could turn an edge flip into overlapping faces.
+    private var compatible(to) => {
+        if (degree.get(to/cost.stride)>32) return false;
+        var count=0;
+        for (var i=head.get(to/cost.stride);i>=0;i=next.get(i)) {
+            for (j in 1..3) {
+                const v=faces.get(corner(i,j))/cost.stride;
+                if (uses.get(v)!=0 && shared.get(v)!=to) {
+                    shared.set(v,to);
+                    count++;
+                }
+            }
+        }
+        return count==2;
+    }
+
+    private var candidate(data,from) => {
+        const k=from/cost.stride;
+        if (degree.get(k)<4 || degree.get(k)>32) return;
+        ring.clear();
+        neighbors.clear();
+        for (var i=head.get(k);i>=0;i=next.get(i)) {
+            for (j in 1..3) {
+                const v=faces.get(corner(i,j));
+                ring.push(v);
+                if (uses.get(v/cost.stride)==0) neighbors.push(v);
+                uses.set(v/cost.stride,uses.get(v/cost.stride)+1);
+            }
+        }
+        var closed=neighbors.length()==degree.get(k);
+        for (v in neighbors) if (uses.get(v/cost.stride)!=2) closed=false;
+        if (closed) {
+            var best=1e30;
+            var chosen=from;
+            for (to in neighbors) {
+                if (!this.compatible(to)) continue;
+                const loss=cost.loss(data,ring,from,to);
+                if (loss>=0.0 && loss<best) { best=loss; chosen=to; }
+            }
+            if (chosen!=from) queue.push(from,chosen,best);
+        }
+        for (v in neighbors) { uses.set(v/cost.stride,0); shared.set(v/cost.stride,-1); }
+    }
+
+    private var collapse(length,goal) => {
+        var count=0;
+        var maximum=0.0;
+        while (queue.count>0 && length>goal+6*count) {
+            const a=queue.first()/cost.stride;
+            const b=queue.last();
+            const loss=queue.loss();
+            queue.pop();
+            if (used.get(a) || used.get(b/cost.stride)) continue;
+            used.set(a,true);
+            target.set(a,b);
+            for (var i=head.get(a);i>=0;i=next.get(i)) {
+                used.set(faces.get(corner(i,1))/cost.stride,true);
+                used.set(faces.get(corner(i,2))/cost.stride,true);
+            }
+            maximum=math.max(maximum,loss);
+            count++;
+        }
+        return maximum;
+    }
+
+    private var compact(length) => {
+        var n=0;
+        for (var i=0;i<length;i+=3) {
+            const a=target.get(faces.get(i)/cost.stride);
+            const b=target.get(faces.get(i+1)/cost.stride);
+            const d=target.get(faces.get(i+2)/cost.stride);
+            if (a==b || a==d || b==d) continue;
+            faces.set(n,a);
+            faces.set(n+1,b);
+            faces.set(n+2,d);
+            n+=3;
+        }
+        return n;
+    }
+
+    // Sizes are expressed in indices. Keep capacity and rewrite the front
+    // of the work list on each pass, then publish only the live prefix.
+    var simplify(data) => {
+        var length=faces.length();
+        const goal=3*math.max(48,num((length/3)*0.48));
+        var bound=0.0;
+        for (pass in 0..5) {
+            if (length<=goal) break;
+            this.link(length);
+            for (v in vertices) this.candidate(data,v);
+            const delta=this.collapse(length,goal);
+            if (delta<=0.0) break;
+            const reduced=this.compact(length);
+            if (reduced==0 || reduced>=length) break;
+            bound+=delta;
+            length=reduced;
+        }
+        return [double(length),bound];
+    }
+}

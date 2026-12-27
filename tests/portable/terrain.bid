@@ -1,0 +1,78 @@
+private var math=import("std.math");
+private var tile=import("tenon.native.terrain");
+private var mesh=import("tenon.native.mesh");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+
+private var Hill() => {
+    var sample(x,z) => {
+        const a=0.23*x;
+        const b=0.35*z;
+        return [math.cos(a)*math.cos(b),0.23*math.sin(a)*math.cos(b),1.0,0.35*math.cos(a)*math.sin(b)];
+    }
+}
+
+// The high-density panel lies outside both views. It can cast a shadow,
+// but should never require full detail with a positive error threshold.
+private var panel(scene,mat) => {
+    const geo=scene.geometry;
+    for (j in 0..33) for (i in 0..33) {
+        const u=i/32.0;
+        const v=j/32.0;
+        geo.vertex_uv([u,v,0.0],[0.0,0.0,1.0],u,v);
+        if (i>0 && j>0) {
+            const k=33*j+i;
+            if (!geo.face(k-34,k-33,k) || !geo.face(k,k-1,k-34)) return false;
+        }
+    }
+    const id=scene.add("Mesh",0,"model",mat,[2.0,41.0,18.0],zero,one);
+    return scene.world.set_property(id,"part",import("std.json").from_integer(geo.finish_part()));
+}
+
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    private var frame_no=0;
+    var begin(cfg) => {
+        const mat=scene.material([0.01,0.64,0.14],0.0,0.76);
+        const h=scene.add("Hill",0,"terrain",mat,zero,zero,one);
+        scene.camera.eye=[6.0,12.0,10.0];
+        scene.camera.target=[6.0,0.0,9.0];
+        scene.camera.fov=61.0;
+        scene.zenith=[1.0,0.0,0.0];
+        scene.ground=scene.zenith;
+        scene.horizon=scene.zenith;
+        scene.sun([0.76,-1.0,-0.18],[2.3,2.3,2.3],0.02);
+        return panel(scene,mat) && scene.terrain.attach(h,Hill(),256.0,8192,-1.0,1.0,100,1.0);
+    }
+    var step(command) => true;
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(f,capture) => {
+        frame_no++;
+        if (frame_no==3) scene.camera.eye[0]=6.07;
+        if (frame_no==4) {
+            scene.camera.eye=[-71.0,6.0,-80.0];
+            scene.camera.target=[-71.0,0.0,-81.0];
+        }
+        if (frame_no==5) scene.terrain.invalidate();
+        if (frame_no==6) capture.detail=64.0;
+        if (!capture.render(f,scene)) return false;
+        import("tenon.engine.render.terrain").report(f);
+        import("tenon.engine.render.detail").report(f);
+        const pages=tile.metric(f,1);
+        const hits=tile.metric(f,3);
+        if (tile.metric(f,0)!=134217728 || pages>100 || hits+tile.metric(f,4)!=pages ||
+            tile.metric(f,2)>100 || mesh.metric(f,0)!=2048) return false;
+        if ((capture.detail>0.0)!=(mesh.metric(f,6)>0)) return false;
+        if (frame_no==1 && (hits!=0 || tile.metric(f,7)<=0 || tile.metric(f,6)<=pages*128)) return false;
+        if (frame_no==2 && hits!=pages) return false;
+        if (frame_no==3 && hits<1) return false;
+        if (frame_no==4 && tile.metric(f,5)<1) return false;
+        if (frame_no==5 && hits!=0) return false;
+        if (frame_no==6 && pages>=100) return false;
+        return true;
+    }
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Paged hill | {num} frames\n",frame_no);
+    var end(ok) => { scene.release(); return true; }
+}

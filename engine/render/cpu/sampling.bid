@@ -1,0 +1,46 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+
+const stride=2654435769;
+const far=1000000.0;
+private const span=4294967296;
+
+// Arithmetic permutation shared with GLSL. Each dimension has a fixed
+// address so skipping a shadow ray never changes later bounce samples.
+var hash(x) => {
+    var n=(x%span+span)%span;
+    n=(n*747796405+2891336453)%span;
+    n=((n+n/65536)*1597334677+3812015801)%span;
+    n=((n+n/32768)*668265263+374761393)%span;
+    return n;
+}
+var uniform(seed) => double(hash(seed)/256)/16777216.0;
+var disk(seed) => {
+    const r=math.sqrt(uniform(seed));
+    const a=math.pi*2.0*uniform(seed+stride);
+    return [r*math.cos(a),r*math.sin(a)];
+}
+
+var local(n,x,y,z) => {
+    const axis=math.abs(n[1])<0.99 ? [0.0,1.0,0.0] : [1.0,0.0,0.0];
+    const tangent=m.unit(m.cross(axis,n));
+    return m.add(m.add(m.mul(tangent,x),m.mul(m.cross(n,tangent),y)),m.mul(n,z));
+}
+var cosine(n,seed) => {
+    const d=disk(seed);
+    return local(n,d[0],d[1],math.sqrt(math.max(0.0,1.0-d[0]*d[0]-d[1]*d[1])));
+}
+
+var read(a,i) => [a.get(i),a.get(i+1),a.get(i+2)];
+var times(a,b) => [a[0]*b[0],a[1]*b[1],a[2]*b[2]];
+var clamp(x,a,b) => math.max(a,math.min(b,x));
+var peak(v) => math.max(v[0],math.max(v[1],v[2]));
+var mix(a,b,t) => m.add(m.mul(a,1.0-t),m.mul(b,t));
+var reflect(d,n) => m.sub(d,m.mul(n,2.0*m.dot(d,n)));
+var offset(p) => math.max(0.00015,peak([math.abs(p[0]),math.abs(p[1]),math.abs(p[2])])*0.000002);
+var smooth(a,b,t) => {
+    const f=clamp((t-a)/(b-a),0.0,1.0);
+    return f*f*(3.0-2.0*f);
+}
+var cast(frame,p,d,near,limit,detail) =>
+    import("native.rays").cast(frame,p[0],p[1],p[2],d[0],d[1],d[2],near,limit,detail);

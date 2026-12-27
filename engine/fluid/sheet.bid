@@ -1,0 +1,29 @@
+private var json=import("std.json");
+private const zero=[0.0,0.0,0.0];
+
+// One continuous indexed surface. Positions and normals may change without
+// replacing the index buffer, so motion vectors track individual vertices.
+var Sheet() => {
+    var width=0;
+    var height=0;
+    var start=0;
+    var entity= -1;
+    var index(x,y) => start+y*(width+1)+x;
+    var build(scene,name,material,nx,ny) => {
+        if (nx<1 || ny<1 || nx>2048 || ny>2048 || material<0 || entity>=0 ||
+            scene.geometry.triangles()+2*nx*ny>524288) return false;
+        width=nx; height=ny;
+        const g=scene.geometry;
+        start=g.vertices();
+        for (j in 0..=ny) for (i in 0..=nx) {
+            g.vertex_uv(zero,[0.0,1.0,0.0],double(i)/nx,double(j)/ny);
+            if (i==0 || j==0) continue;
+            const a=this.index(i-1,j-1);
+            if (!g.face(a,a+nx+1,a+nx+2) || !g.face(a+nx+2,a+1,a)) return false;
+        }
+        const part=g.finish_part();
+        if (part<0) return false;
+        entity=scene.add(name,0,"model",material,zero,zero,[1.0,1.0,1.0]);
+        return entity>0 && scene.world.set_property(entity,"part",json.from_integer(part));
+    }
+}

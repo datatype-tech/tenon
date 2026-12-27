@@ -1,0 +1,60 @@
+private var c=import("std.collections");
+private var s=import("engine.render.cpu.sampling");
+private var m=import("engine.core.math3");
+
+// Geometry whose topology changes every frame. Each vertex carries the
+// material point's previous position, independent of the transient vertex ID.
+var Batch() => {
+    private var vertices=c.doubles();
+    private var faces=c.numbers();
+    private var ranges=c.numbers();
+    private var changes=c.numbers();
+    var version() => changes.length()==0 ? 0 : changes.get(0);
+    private var touch() => {
+        if (changes.length()==0) changes.push(1);
+        else changes.set(0,changes.get(0)+1);
+    }
+    var clear() => {
+        vertices.clear(); faces.clear(); ranges.clear();
+        this.touch();
+    }
+    var count() => vertices.length()/9;
+    var triangles() => faces.length()/3;
+    var index(face,corner) => faces.get(3*face+corner)/9;
+    var position(i) => s.read(vertices,9*i);
+    var normal(i) => s.read(vertices,9*i+3);
+
+    var vertex(p,n,v,seconds) => {
+        const index=this.count();
+        if (index>=1572864) return -1;
+        const last=m.sub(p,m.mul(v,seconds));
+        for (x in p) vertices.push(x);
+        for (x in n) vertices.push(x);
+        for (x in last) vertices.push(x);
+        return index;
+    }
+    var face(a,b,d) => {
+        if (a<0 || b<0 || d<0 || a>=this.count() || b>=this.count() || d>=this.count() ||
+            this.triangles()>=524288) return false;
+        faces.push(a*9); faces.push(b*9); faces.push(d*9);
+        return true;
+    }
+    var finish() => {
+        ranges.push(faces.length());
+        this.touch();
+        return ranges.length()-1;
+    }
+    var draw(mesh,part) => {
+        if (part<0 || part>=ranges.length()) return false;
+        const start=part==0 ? 0 : ranges.get(part-1);
+        const end=ranges.get(part);
+        const a=vertices;
+        for (var k=start;k<end;k+=3) {
+            const i=faces.get(k); const j=faces.get(k+1); const l=faces.get(k+2);
+            const ok=mesh.moving(s.read(a,i),s.read(a,j),s.read(a,l),s.read(a,i+3),s.read(a,j+3),
+                s.read(a,l+3),s.read(a,i+6),s.read(a,j+6),s.read(a,l+6));
+            if (ok!=1 && ok!=2) return false;
+        }
+        return true;
+    }
+}

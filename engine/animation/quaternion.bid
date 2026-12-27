@@ -1,0 +1,64 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var trig=import("native.trig");
+const identity=[0.0,0.0,0.0,1.0];
+
+var dot(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3];
+
+var unit(q) => {
+    const d=dot(q,q);
+    if (d<1e-20) return identity;
+    const k=1.0/math.sqrt(d);
+    return [q[0]*k,q[1]*k,q[2]*k,q[3]*k];
+}
+
+var read(a,i) => [a.get(i),a.get(i+1),a.get(i+2),a.get(i+3)];
+var write(a,i,q) => { for (k in 0..4) a.set(i+k,q[k]); }
+
+var multiply(a,b) => [
+    a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],
+    a[3]*b[1]+a[1]*b[3]+a[2]*b[0]-a[0]*b[2],
+    a[3]*b[2]+a[2]*b[3]+a[0]*b[1]-a[1]*b[0],
+    a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]
+];
+var inverse(q) => [-q[0],-q[1],-q[2],q[3]];
+var axis_angle(axis,radians) => {
+    const v=m.mul(m.unit(axis),math.sin(radians*0.5));
+    return unit([v[0],v[1],v[2],math.cos(radians*0.5)]);
+}
+var between(a,b) => {
+    const x=m.unit(a);
+    const y=m.unit(b);
+    const w=1.0+m.dot(x,y);
+    if (w<1e-8) {
+        const axis=math.abs(x[0])<0.9 ? [1.0,0.0,0.0] : [0.0,1.0,0.0];
+        return axis_angle(m.cross(axis,x),math.pi);
+    }
+    const v=m.cross(x,y);
+    return unit([v[0],v[1],v[2],w]);
+}
+var slerp(a,b,t) => {
+    const d=dot(a,b);
+    const sign=d<0.0 ? -1.0 : 1.0;
+    var u=1.0-t;
+    var v=t;
+    if (math.abs(d)<0.9995) {
+        const theta=trig.acos(math.abs(d));
+        const k=1.0/math.sin(theta);
+        u=math.sin(u*theta)*k;
+        v=math.sin(v*theta)*k;
+    }
+    v*=sign;
+    return unit([a[0]*u+b[0]*v,a[1]*u+b[1]*v,a[2]*u+b[2]*v,a[3]*u+b[3]*v]);
+}
+
+var matrix(p,rotation,scale) => {
+    const q=unit(rotation);
+    const x=q[0];
+    const y=q[1];
+    const z=q[2];
+    const w=q[3];
+    return [(1.0-2.0*(y*y+z*z))*scale[0],2.0*(x*y-w*z)*scale[1],2.0*(x*z+w*y)*scale[2],p[0],
+            2.0*(x*y+w*z)*scale[0],(1.0-2.0*(x*x+z*z))*scale[1],2.0*(y*z-w*x)*scale[2],p[1],
+            2.0*(x*z-w*y)*scale[0],2.0*(y*z+w*x)*scale[1],(1.0-2.0*(x*x+y*y))*scale[2],p[2]];
+}

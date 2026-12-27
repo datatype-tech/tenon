@@ -1,0 +1,86 @@
+private var path=import("std.path");
+private var io=import("std.io");
+private var fs=import("std.fs");
+
+private var fail(message) => {
+    io.write_error("Tenon: "+message+"\n");
+    return false;
+}
+
+private var filename(options,i) => {
+    const passes=["depth","motion","normal","albedo","roughness","specular_distance","id"];
+    return path.join(options.aov_dir,passes[i]+"."+options.aov_format);
+}
+
+private var absolute(name) => {
+    if (path.is_absolute(name)) return path.normalize(name);
+    return path.normalize(path.join(fs.cwd(),name));
+}
+
+var folder(dir) => {
+    if (dir=="" || fs.is_dir(dir)) return true;
+    var pending=import("std.collections").strings();
+    var current=dir;
+    while (!fs.is_dir(current)) {
+        pending.push(current);
+        const parent=path.dirname(current);
+        if (parent==current) return fail("cannot access directory "+dir);
+        current=parent;
+    }
+    for (var i=pending.length()-1;i>=0;i--) {
+        const name=pending.get(i);
+        const created=import("std").result(fs.mkdir(name));
+        if (!created.ok && !fs.is_dir(name)) return fail("cannot create directory "+name);
+    }
+    return true;
+}
+
+var prepare(options) => {
+    if (options.play) {
+        if (!folder(options.game.save_dir)) return false;
+        for (extra in [options.game.audio,options.game.record])
+            if (extra!="" && !folder(path.dirname(extra))) return false;
+    }
+    if (!folder(path.dirname(options.output)) || !folder(options.sequence)) return false;
+    if (options.sequence!="" && absolute(path.dirname(options.output))==absolute(options.sequence)) {
+        const file=path.basename(options.output);
+        if (file.starts_with("frame_") && file.length()==16) {
+            var n=0;
+            for (i in 6..12) {
+                const digit=file.byte_at(i)-'0';
+                if (digit<0 || digit>9) { n=options.frames; break; }
+                n=n*10+digit;
+            }
+            if (n<options.frames-1) return fail("the final output would overwrite a sequence frame");
+        }
+    }
+    const dir=options.aov_dir;
+    if (dir=="") return true;
+    const color=absolute(options.output);
+    for (i in 0..7) {
+        if (color==absolute(filename(options,i)))
+            return fail("the color output would overwrite an AOV");
+    }
+    return folder(dir);
+}
+
+var frame(id,options,index) => {
+    const text=import("std.json").from_integer(index).encode();
+    const suffix=options.output.ends_with(".pfm") ? ".pfm" : ".png";
+    const name="frame_"+"0".repeat(6-text.length())+text+suffix;
+    const file=path.join(options.sequence,name);
+    if (!options.capture.save(id,file,0)) return fail("cannot write "+file);
+    return true;
+}
+
+var save(id,options) => {
+    const c=options.capture;
+    if (!c.save(id,options.output,0)) return fail("cannot write "+options.output);
+    if (options.aov_dir!="") {
+        for (i in 0..7) {
+            const file=filename(options,i);
+            if (!c.save(id,file,i+1)) return fail("cannot write "+file);
+        }
+    }
+    return true;
+}

@@ -1,0 +1,133 @@
+private var catalog=import("samples.showcase.catalog");
+private var box=import("engine.ui.layout");
+private var input=import("engine.ui.textinput");
+private var math=import("std.math");
+private var decimal(i) => import("std.json").from_integer(i).encode();
+private const ink=0x071a23;
+private const paper=0xfff6df;
+private const gold=0xffc769;
+private const foam=0x84e4ce;
+const open=89;
+const close=90;
+const pick=91;
+
+var matches(i,query) => {
+    if (i<0 || i>=catalog.pages) return false;
+    const q=query.trim().lower();
+    return q=="" || q==decimal(i+1) || q=="0"+decimal(i+1) ||
+        catalog.scenes[i].contains(q) || catalog.title(i,true).contains(q) ||
+        catalog.title(i,false).lower().contains(q) || catalog.feature(i,true).contains(q) ||
+        catalog.feature(i,false).lower().contains(q);
+}
+
+var icon(c,x,y,active) => {
+    const tint=active ? ink : paper;
+    c.rounded(x,y,24.0,24.0,6.0,active ? gold : ink,active ? 238 : 210);
+    c.disk(x+10.5,y+10.5,5.5,tint,255);
+    c.disk(x+10.5,y+10.5,4.1,active ? gold : ink,255);
+    c.line(x+14.0,y+14.0,x+18.0,y+18.0,1.65,tint,255);
+}
+
+var Search() => {
+    private var footer=import("engine.ui.paragraph").Paragraph();
+    private var field=import("engine.ui.field").Field();
+    private var results=import("std.collections").numbers();
+    private var c=import("engine.ui.canvas").Canvas(0,410,270);
+    private var menu=import("engine.ui.focus").Focus();
+    private var zh=true;
+    private var font=0;
+    private var x=0.0;
+    private var y=0.0;
+    private var box_text=box.Box(0.0,0.0,240.0,22.0);
+    private var live=false;
+    private var query="";
+    private var counter="";
+    private var size=11.5;
+    var active=false;
+
+    var configure(cfg) => {
+        menu=cfg.game.menu;
+        zh=cfg.game.chinese;
+        live=cfg.window && !cfg.game.demo && cfg.game.replay=="";
+        c=import("engine.ui.canvas").Canvas(0,cfg.capture.width,cfg.capture.height);
+        x=c.center-132.0; y=0.5*c.bottom-102.0;
+        box_text=box.Box(x+19.0,y+30.0,226.0,22.0);
+    }
+    private var tile(i) => box.Box(x+12.0+82.0*(i%3),y+62.0+40.0*(i/3),76.0,35.0);
+    private var update() => {
+        results.clear(); menu.clear();
+        query=field.value();
+        for (i in 0..catalog.pages) if (matches(i,query)) {
+            const row=results.length();
+            results.push(i);
+            if (!menu.add(catalog.scenes[i],this.tile(row),true) ||
+                !menu.events.bind(row,pick+i,0,0)) return false;
+        }
+        counter=decimal(results.length())+" / 9";
+        return menu.add("close",box.Box(x+232.0,y+3.0,22.0,22.0),true) &&
+            menu.events.bind(results.length(),close,0,0) && menu.events.back(close) &&
+            menu.add("query",box_text,true);
+    }
+    var begin(fonts) => {
+        active=true;
+        font=zh ? fonts.han : fonts.latin;
+        const help=zh ? "上下键选择     回车进入     Esc 返回" : "Arrows to select      Enter to open      Esc to return";
+        return (font<=0 || footer.single(c,fonts,help,zh ? 8.3 : 7.4)) &&
+            field.reset("",64) && this.update();
+    }
+    var stop() => { field.stop(); active=false; }
+    private var choose() => {
+        if (menu.selected()=="close" && results.length()>0) return menu.shortcut("close");
+        for (i in 0..results.length()) {
+            const k=results.get(i);
+            if (menu.selected()==catalog.scenes[k]) return menu.shortcut(catalog.scenes[k]);
+        }
+        return results.length()==0 || menu.events.post(pick+results.get(0));
+    }
+    // The text is transient. Only opening, closing and the absolute destination
+    // are written to the game's input tape, never the contents of the field.
+    var tick(fonts) => {
+        field.tick();
+        if (!live || import("engine.gameplay.seek").active()) return true;
+        field.pointer(c,fonts,box_text,size,menu,"query");
+        if (!field.focus(c,fonts,box_text,size)) return false;
+        for (i in 0..64) {
+            const event=field.poll();
+            if (event==0) break;
+            if (event==input.cancel) return menu.events.cancel();
+            if (event==input.accept) return this.choose();
+            if (event==input.previous || event==input.next) menu.move(event==input.next ? 1 : -1);
+            if (query!=field.value() && !this.update()) return false;
+        }
+        return true;
+    }
+    var draw(canvas,fonts) => {
+        canvas.rect(0.0,0.0,2.0*c.center,c.bottom,0x02101d,126);
+        const panel=canvas.layer(x,y,1.0);
+        panel.rounded(0.0,2.0,264.0,204.0,10.0,0x02101d,122);
+        panel.rounded(0.0,0.0,264.0,204.0,10.0,ink,247);
+        panel.text(font,zh ? "场景检索" : "Find a scene",13.0,18.0,10.3,0,paper,255);
+        panel.text(fonts.latin,counter,225.0,17.0,7.8,2,foam,238);
+        const tint=menu.selected()=="close" ? gold : paper;
+        panel.line(239.0,10.0,247.0,18.0,1.25,tint,255);
+        panel.line(247.0,10.0,239.0,18.0,1.25,tint,255);
+        panel.rounded(12.0,28.0,240.0,26.0,5.0,foam,184);
+        panel.rounded(12.7,28.7,238.6,24.6,4.5,0x0c2932,255);
+        const hint=zh ? "搜索名称、编号或效果…" : "Name, number or effect…";
+        if (!field.draw(canvas,fonts,box_text,size,hint,paper,foam,true)) return false;
+        if (results.length()==0)
+            panel.text(font,zh ? "没有匹配的场景" : "No matching scenes",132.0,117.0,10.0,1,paper,180);
+        for (i in 0..results.length()) {
+            const row=this.tile(i);
+            const k=results.get(i);
+            const on=menu.selected()==catalog.scenes[k];
+            const tile=canvas.layer(row.x,row.y,1.0);
+            tile.rounded(0.0,0.0,row.w,row.h,4.5,on ? gold : foam,on ? 255 : 23);
+            tile.text(fonts.latin,catalog.serial[k],6.0,12.6,6.5,0,on ? ink : gold,231);
+            tile.fit(font,catalog.title(k,zh),18.0,13.0,zh ? 10.4 : 8.6,53.0,0,on ? ink : paper,255);
+            tile.fit(font,catalog.feature(k,zh),6.0,26.2,zh ? 8.3 : 7.0,64.0,0,on ? ink : foam,214);
+        }
+        footer.draw(panel,132.0,194.0,0.0,1,paper,168,0,1,footer.count());
+        return true;
+    }
+}

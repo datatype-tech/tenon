@@ -1,0 +1,53 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var api=import("native.rays");
+private var color(frame,i) => import("engine.render.filter").sample3(frame,i,0,0);
+private var saturate(x) => math.min(1.0,math.max(0.0,x));
+private var coc(z,power,inverse) => power*((z>0.0 ? 1.0/z : 0.0)-inverse);
+
+// For live frames only. Use the signed blur radius of each neighbor to
+// limit foreground bleeding. Accumulate in HDR before tone mapping or UI.
+private var gather(frame,w,h,power,inverse) => {
+    const limit=math.min(14.0,h*0.022);
+    var taps=import("std.collections").doubles();
+    for (i in 0..20) {
+        const r=math.sqrt((i+0.5)/20.0);
+        const a=2.39996323*i;
+        taps.push(r*math.cos(a)); taps.push(r*math.sin(a)); taps.push(r);
+    }
+    for (y in 0..h) for (x in 0..w) {
+        const i=y*w+x;
+        const c=color(frame,i);
+        const size=coc(api.read(frame,i,3,0),power,inverse);
+        const radius=math.min(math.abs(size),limit);
+        var value=c;
+        if (radius>0.65) {
+            var sum=c;
+            var total=1.0;
+            for (var k=0;k<60;k+=3) {
+                const u=x+num(math.floor(taps.get(k)*radius+0.5));
+                const v=y+num(math.floor(taps.get(k+1)*radius+0.5));
+                if (u<0 || u>=w || v<0 || v>=h) continue;
+                const j=v*w+u;
+                const other=coc(api.read(frame,j,3,0),power,inverse);
+                const reach=size>0.0 && other<size ? radius : math.abs(other);
+                const weight=saturate(reach-radius*taps.get(k+2)+0.65);
+                sum=m.add(sum,m.mul(color(frame,j),weight));
+                total+=weight;
+            }
+            const blend=saturate(2.0*(radius-0.65));
+            value=m.add(m.mul(c,1.0-blend),m.mul(sum,blend/total));
+        }
+        if (api.rgb(frame,i,1,value[0],value[1],value[2])!=1) return false;
+    }
+    return true;
+}
+
+var apply(frame,w,h,view,aperture) => {
+    if (aperture==0.0) return true;
+    const power=aperture*h*0.5/m.tangent(view.fov*0.5);
+    const focus=api.camera(frame,0,17);
+    if (!(focus>0.0 && math.finite(focus))) return false;
+    const mode=api.lens(frame,power,1.0/focus);
+    return (mode==1 || (mode==2 && gather(frame,w,h,power,1.0/focus))) && api.resolve(frame)==1;
+}

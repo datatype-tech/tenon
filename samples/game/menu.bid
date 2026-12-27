@@ -1,0 +1,128 @@
+private var settings=import("samples.game.settings");
+private var layout=import("engine.ui.layout");
+private var motion=import("engine.ui.animation");
+private var math=import("std.math");
+private var label=import("engine.ui.counter");
+private const ivory=0xfff3d4;
+private const amber=0xffcf7a;
+private const mist=0x8ae5da;
+private const ink=0x041821;
+
+var Menu() => {
+    var panel=settings.Panel();
+    var best=import("engine.gameplay.saves").Best();
+    private var record=label.Counter("BEST   ","");
+    var focus=import("engine.ui.focus").Focus();
+    private var theme=import("engine.ui.widgets").Theme();
+    private var stack=layout.Box(0.0,0.0,0.0,0.0);
+    private var phase="";
+    private var slide=motion.Spring();
+    private var choice=motion.Spring();
+    private var visible=true;
+    private var score=label.Counter("SCORE   ","");
+    private var kills=label.Counter(""," / 6   KO");
+
+    var setup(options) => {
+        const c=import("engine.ui.canvas").Canvas(0,options.capture.width,options.capture.height);
+        focus=options.game.menu;
+        best.load(options.game.save_dir,"crossing",false);
+        visible=options.game.hud;
+        panel.setup(options,layout.viewport(c));
+        stack=layout.viewport(c).anchor(0.102,0.5,148.0,77.0);
+        stack.y=c.bottom*0.5+26.0;
+        this.change(options.game.intro ? "intro" : "title");
+        if (options.game.settings) focus.events.post(settings.open);
+    }
+    private var change(name) => {
+        phase=name;
+        panel.active=false;
+        focus.clear();
+        choice.reset(0.0);
+        slide.reset(0.0);
+        if (name=="running" || name=="intro" || !visible) return;
+        focus.add("start",stack.cell(0,3,3.0,true),true);
+        focus.add("mute",stack.cell(1,3,3.0,true),true);
+        focus.add("settings",stack.cell(2,3,3.0,true),true);
+        focus.events.bind(2,settings.open,0,0);
+    }
+    var command(code) => {
+        if (panel.active) {
+            panel.command(code);
+            if (!panel.active) {
+                this.change(phase);
+                focus.move(-1);
+            }
+        } else if (code==settings.open && phase!="running" && phase!="intro") panel.show(focus);
+    }
+
+    var tick(g) => {
+        panel.tick();
+        if (phase!=g.phase && g.phase=="won") best.submit(g.points);
+        if (phase!=g.phase) this.change(g.phase);
+        slide.step(1.0,2.17,1.0/60.0);
+        choice.step(focus.selected()=="mute" ? 1.0 : (focus.selected()=="settings" ? 2.0 : 0.0),5.8,1.0/60.0);
+    }
+
+    private var mark(c,font,x,y) => {
+        c.diamond(x+4.0,y-3.5,6.0,amber,232);
+        c.diamond(x+4.0,y-3.5,4.0,ink,255);
+        c.diamond(x+4.0,y-3.5,1.65,amber,255);
+        c.text(font,"T E N O N",x+17.0,y-0.7,7.5,0,amber,250);
+        c.fade(x+72.0,y-4.0,72.0,0.62,amber,175,0);
+    }
+    private var title(c,fonts,zh,x,y) => {
+        c.text(fonts.han,"烬 渡",x-1.8,y+2.0,45.0,0,0x010e16,198);
+        c.text(fonts.han,"烬 渡",x-2.4,y,45.0,0,ivory,255);
+        c.rounded(x+115.0,y-33.0,12.0,27.0,1.25,0xc43d27,246);
+        c.text(fonts.han,"烽",x+121.0,y-22.0,9.0,1,ivory,255);
+        c.text(fonts.han,"火",x+121.0,y-10.0,9.0,1,ivory,255);
+        c.text(fonts.latin,"E M B E R    C R O S S I N G",x,y+16.0,8.0,0,amber,255);
+        if (zh) {
+            c.text(fonts.han,"点亮六座信标，击破守门者。",x,y+36.0,9.7,0,ivory,244);
+        } else {
+            c.fit(fonts.latin,"Light six beacons. Defeat the guardian.",x,y+36.0,8.0,152.0,0,ivory,244);
+        }
+    }
+    private var result(c,fonts,zh,x,y,g) => {
+        const won=g.phase=="won";
+        const pause=g.phase=="paused";
+        const cn=pause ? "暂停" : (won ? "烽火已传" : "折戟桥头");
+        const en=pause ? "PAUSED" : (won ? "DELIVERED" : "FALLEN");
+        const color=won || pause ? ivory : 0xff9379;
+        c.fit(zh ? fonts.han : fonts.latin,zh ? cn : en,x,y,32.0,157.0,0,color,255);
+        c.text(fonts.latin,score.read(g.points),x,y+18.0,10.0,0,amber,255);
+        for (i in 0..6) {
+            c.diamond(x+4.0+13.0*i,y+33.0,4.0,g.lit.get(i) ? mist : 0x3b6167,255);
+            c.diamond(x+4.0+13.0*i,y+33.0,1.7,ink,240);
+        }
+        c.text(fonts.latin,kills.read(g.foes.kills),x+91.0,y+36.0,8.0,0,mist,255);
+    }
+
+    var draw(canvas,fonts,zh,g) => {
+        if (panel.active) { panel.draw(canvas,fonts,focus); return; }
+        const x=stack.x;
+        const y=stack.y-56.0;
+        const right=x+199.0;
+        const h=canvas.bottom;
+        canvas.rect(0.0,0.0,x+39.0,h,ink,236);
+        canvas.fade(x+39.0,0.0,83.0,h,ink,236,205);
+        canvas.fade(x+122.0,0.0,right-x-122.0,h,ink,205,0);
+        const c=canvas.layer(-9.0*(1.0-slide.value),0.0,0.78+0.22*slide.value);
+        this.mark(c,fonts.latin,x,y-59.0);
+        if (g.phase=="title") this.title(c,fonts,zh,x,y);
+        else this.result(c,fonts,zh,x,y,g);
+        const title=g.phase=="title";
+        const pause=g.phase=="paused";
+        const first=zh ? (title ? "启程" : (pause ? "继续" : "再战")) :
+                         (title ? "Start" : (pause ? "Resume" : "Retry"));
+        const audio=zh ? (g.muted ? "开启声音" : "静音") : (g.muted ? "Enable audio" : "Mute");
+        const font=zh ? fonts.han : fonts.latin;
+        theme.button(canvas,stack.cell(0,3,3.0,true),focus,"start",fonts.latin,font,first,"ENTER",1.0-choice.value);
+        theme.button(canvas,stack.cell(1,3,3.0,true),focus,"mute",fonts.latin,font,audio,"M",1.0-math.abs(choice.value-1.0));
+        theme.button(canvas,stack.cell(2,3,3.0,true),focus,"settings",fonts.latin,font,zh ? "设置" : "Settings",
+            "F2",choice.value-1.0);
+        if (best.value>0) canvas.text(fonts.latin,record.read(best.value),x+149.0,h-16.0,7.0,2,amber,241);
+        canvas.text(fonts.latin,"ESC",x,h-16.0,7.0,0,amber,232);
+        canvas.text(font,zh ? "退出" : "Exit",x+21.0,h-16.0,7.8,0,ivory,215);
+    }
+}

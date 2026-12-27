@@ -1,0 +1,5 @@
+// Windows replaces a sibling file, the browser replaces one localStorage key.
+var commit(file,text) => import("std.fs").write(file,text);
+// The portable stream commits atomically on close.
+var stage(file) => file;
+var replace(file,ok) => ok;

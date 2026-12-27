@@ -1,0 +1,81 @@
+private var reader=import("native.gltf");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var json=import("std.json");
+
+var Bounds() => {
+    private var data=import("std.collections").doubles();
+
+    var init() => {
+        for (x in [1e30,1e30,1e30,-1e30,-1e30,-1e30]) data.push(x);
+    }
+    private var lo() => [data.get(0),data.get(1),data.get(2)];
+    private var hi() => [data.get(3),data.get(4),data.get(5)];
+
+    var include(p) => {
+        for (i in 0..3) {
+            data.set(i,math.min(data.get(i),p[i]));
+            data.set(i+3,math.max(data.get(i+3),p[i]));
+        }
+    }
+    var center() => m.mul(m.add(this.lo(),this.hi()),0.5);
+    var radius() => {
+        const span=m.sub(this.hi(),this.lo());
+        return 0.5*math.sqrt(m.dot(span,span));
+    }
+}
+
+private var faces(id,geometry,mode,base) => {
+    const n=reader.indices(id);
+    if (n<3 || (mode==4 && n%3!=0)) return false;
+    var a=0;
+    var b=0;
+    for (k in 0..n) {
+        const index=reader.index(id,k);
+        if (index<0) return false;
+        const c=index+base;
+        if (k==0) a=c;
+        else if (k==1) b=c;
+        else {
+            if (mode==4 && k%3==0) a=c;
+            else if (mode==4 && k%3==1) b=c;
+            else if (mode==5 && k%2==1) {
+                if (!geometry.face(b,a,c)) return false;
+            } else if (!geometry.face(a,b,c)) return false;
+            if (mode==5) a=b;
+            if (mode!=4) b=c;
+        }
+    }
+    return true;
+}
+
+var primitive(id,node,part,scene,entity,bounds,first,fit) => {
+    const mode=reader.select_part(id,node,part);
+    if (mode<4 || mode>6) return false;
+    var geometry=scene.geometry;
+    const base=geometry.vertices();
+    const t=fit ? scene.world.transform(entity) : m.identity();
+    for (i in 0..reader.vertices(id)) {
+        const p=[reader.component(id,i,0),reader.component(id,i,1),reader.component(id,i,2)];
+        const n=[reader.component(id,i,3),reader.component(id,i,4),reader.component(id,i,5)];
+        geometry.vertex_uvs(p,n,reader.component(id,i,6),reader.component(id,i,7),
+                             reader.component(id,i,8),reader.component(id,i,9));
+        if (fit) bounds.include(m.point(t,p));
+    }
+    if (!faces(id,geometry,mode,base)) return false;
+    const key=geometry.finish_part();
+    return key>=0 && scene.world.set_geometry(entity,"model",first+reader.part_material(id)) &&
+           scene.world.set_property(entity,"part",json.from_integer(key));
+}
+
+var materials(id,scene) => {
+    const zero=[0.0,0.0,0.0];
+    for (i in 0..reader.materials(id)) {
+        const color=[reader.material(id,i,0),reader.material(id,i,1),reader.material(id,i,2)];
+        const emit=[reader.material(id,i,7),reader.material(id,i,8),reader.material(id,i,9)];
+        scene.surface(color,reader.material(id,i,3),reader.material(id,i,4),reader.material(id,i,5),
+                      reader.material(id,i,6),emit,0,1.0,zero,0.0);
+    }
+    // glTF primitives without a material use default metallic-roughness factors.
+    scene.material([1.0,1.0,1.0],1.0,1.0);
+}

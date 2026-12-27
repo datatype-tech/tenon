@@ -1,0 +1,58 @@
+private var fmt=import("engine.cinematic.format");
+private var grade=import("engine.render.grade");
+private var c=import("std.collections");
+
+// Single-value tracks can span several solar days. Wrap the hours only
+// after interpolation so [23.5,24.5] crosses midnight in the right direction.
+var Look() => {
+    private var keys=c.numbers();
+    private var curves=import("engine.animation.curves").Curves();
+    var count() => keys.length();
+    var load(tracks,duration) => {
+        for (i in 0..tracks.length()) {
+            const entry=tracks.at(i);
+            if (!fmt.array(entry,2) || !fmt.text(entry.at(0)) || !fmt.list(entry.at(1))) return false;
+            const k=grade.channel(entry.at(0).string());
+            if (k<0 || entry.at(1).length()==0 || !curves.track()) return false;
+            for (j in 0..keys.length()) if (keys.get(j)==k) return false;
+            keys.push(k);
+            const points=entry.at(1);
+            for (j in 0..points.length()) {
+                const a=points.at(j);
+                if (!fmt.array(a,3) || !fmt.scalar(a.at(0)) || !fmt.scalar(a.at(1)) ||
+                    !fmt.text(a.at(2)) || a.at(0).number()>duration) return false;
+                const x=a.at(1).number();
+                if (!grade.bounded(k,x) || !curves.key(a.at(0).number(),[x,0.0,0.0],a.at(2).string()))
+                    return false;
+            }
+        }
+        return true;
+    }
+    var cuts(t) => {
+        var cut=false;
+        for (i in 0..keys.length()) {
+            curves.value(i,t);
+            if (curves.cut) cut=true;
+        }
+        return cut;
+    }
+    var apply(camera,t) => {
+        for (i in 0..keys.length()) camera.grade.set(keys.get(i),curves.value(i,t)[0]);
+        return camera;
+    }
+}
+
+var Overrides() => {
+    private var data=c.doubles();
+    var option(key,value) => {
+        if (!key.starts_with("--")) return false;
+        const k=grade.channel(key.slice(2,key.length()));
+        if (k<=0 || k==6 || !grade.bounded(k,value)) return false;
+        data.push(double(k)); data.push(value);
+        return true;
+    }
+    var apply(camera) => {
+        for (var i=0;i<data.length();i+=2) camera.grade.set(num(data.get(i)),data.get(i+1));
+        return camera;
+    }
+}

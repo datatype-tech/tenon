@@ -1,0 +1,31 @@
+#ifndef TENON_PHYSICS_API_H
+#define TENON_PHYSICS_API_H
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Jolt world and body handles, used on the owning simulation thread.
+ * shape 0 box (full extents), 1 sphere (radius), 2 capsule (radius, cylinder length).
+ * motion 0 static, 1 dynamic, 2 kinematic. Ray fraction in [0,1], -1 on miss. */
+int64_t tenon_physics_open(double gx, double gy, double gz);
+void tenon_physics_close(int64_t world);
+int32_t tenon_physics_step(int64_t world, double dt, int32_t substeps);
+int64_t tenon_physics_create(int64_t world, int32_t shape, int32_t motion, double x, double y,
+                             double z, double u, double v, double w, double mass,
+                             double friction, double restitution);
+int32_t tenon_physics_destroy(int64_t world, int64_t body);
+int32_t tenon_physics_velocity(int64_t world, int64_t body, double x, double y, double z,
+                               double ax, double ay, double az);
+int32_t tenon_physics_impulse(int64_t world, int64_t body, double x, double y, double z);
+int32_t tenon_physics_place(int64_t world, int64_t body, double x, double y, double z, double qx,
+                            double qy, double qz, double qw);
+double tenon_physics_read(int64_t world, int64_t body, int32_t field);
+double tenon_physics_ray(int64_t world, double x, double y, double z, double dx, double dy,
+                         double dz, int32_t layer);
+int64_t tenon_physics_hit(int64_t world);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

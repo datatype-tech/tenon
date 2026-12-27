@@ -1,0 +1,63 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var cost=import("engine.render.clusters.cost");
+private var api=import("native.mesh");
+
+// Bound the spectral norm of a possibly sheared model matrix.
+private var stretch(t) => {
+    var col=0.0;
+    var row=0.0;
+    for (i in 0..3) {
+        const k=4*i;
+        row=math.max(row,math.abs(t[k])+math.abs(t[k+1])+math.abs(t[k+2]));
+        col=math.max(col,math.abs(t[i])+math.abs(t[i+4])+math.abs(t[i+8]));
+    }
+    return math.sqrt(row*col);
+}
+
+private var outside(c,p,z,radius,axis) => {
+    const length=math.sqrt(m.dot(axis,axis));
+    const distance=math.abs(m.dot(p,axis))/length;
+    const limit=c.ortho ? length+radius : z*length+radius*math.sqrt(1.0+length*length);
+    return distance>limit;
+}
+
+// Return the number of emitted clusters, simplified clusters and offscreen proxies.
+private var visit(tree,index,c,world,scale,pixels,threshold) => {
+    const nodes=tree.nodes;
+    const left=nodes.get(index+2);
+    var inner=0;
+    var off=0;
+    if (left>=0) {
+        const center=cost.read(tree.bounds,index);
+        const p=m.sub(m.point(world,center),c.eye);
+        const radius=tree.bounds.get(index+3)*scale;
+        const z=m.dot(p,c.forward);
+        const hidden=z+radius<c.near || z-radius>c.far ||
+            outside(c,p,z,radius,c.right) || outside(c,p,z,radius,c.up);
+        const depth=c.ortho ? 1.0 : math.max(c.near,z-radius);
+        if (!hidden && tree.bounds.get(index+4)*scale*pixels>threshold*depth) {
+            const a=visit(tree,left,c,world,scale,pixels,threshold);
+            const b=visit(tree,nodes.get(index+3),c,world,scale,pixels,threshold);
+            return [a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+        }
+        // Mirror, shadow and indirect rays can see objects outside the frustum.
+        inner=1;
+        if (hidden) off=1;
+    }
+    const end=nodes.get(index+1);
+    for (var i=nodes.get(index);i<end;i++) tree.selected.push(tree.faces.get(i));
+    return [1,inner,off];
+}
+
+var choose(tree,mesh,index,threshold,total,built) => {
+    tree.selected.clear();
+    const lens=import("engine.render.cpu.context").Lens(mesh.frame,0);
+    const height=api.budget(mesh.frame,1);
+    const pixels=0.5*height/math.sqrt(m.dot(lens.up,lens.up));
+    const t=mesh.world;
+    const counts=visit(tree,index,lens,t,stretch(t),pixels,threshold);
+    const saved=total-tree.selected.length()/3;
+    return api.record(mesh.frame,total,tree.nodes.get(index+4),counts[0],counts[1],
+                      0,built,saved,counts[2])==1;
+}

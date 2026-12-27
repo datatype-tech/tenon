@@ -1,0 +1,121 @@
+private var math=import("std.math");
+private var asset=import("engine.assets.library");
+private var io=import("std.io");
+
+var Crossing() => {
+    private var intro=import("samples.game.intro").Intro();
+    private var game=import("samples.game.mission").Mission();
+    private var stage=import("samples.game.set").Set();
+    private var vfx=import("samples.game.combat_view").CombatView();
+    private var direction=import("samples.game.direction").Direction();
+    private var sound=import("samples.game.sound").Sound();
+    private var hud=import("samples.game.hud").Hud();
+    private var overlay=true;
+    private var wind= -1.0;
+    private var hair=import("samples.rehearsal.hair").Hair();
+    private var flags=import("engine.gameplay.actor").Actor();
+
+    private var fail(reason) => {
+        io.write_error("Ember Crossing: "+reason+"\n");
+        return false;
+    }
+
+    private var buttons(pad,zh) => {
+        return pad.hint("A D",zh ? "移动" : "Move") && pad.hint("Space",zh ? "跳跃" : "Jump") &&
+            pad.hint("J",zh ? "射击" : "Fire") && pad.hint("K",zh ? "冲刺" : "Dash") &&
+            pad.hint("L",zh ? "防御" : "Guard") && pad.hint("F2",zh ? "设置" : "Settings") &&
+            pad.button("left","left","◀",zh ? "向左" : "Move left") &&
+            pad.button("left","right","▶",zh ? "向右" : "Move right") &&
+            pad.button("right","fire","J",zh ? "射击" : "Fire") &&
+            pad.button("right","dash","K",zh ? "冲刺" : "Dash") &&
+            pad.button("right","guard","L",zh ? "防御" : "Guard") &&
+            pad.button("primary","jump","⤒",zh ? "跳跃或确认" : "Jump or confirm");
+    }
+    var begin(options) => {
+        if (!this.buttons(options.game.pad,options.game.chinese)) return false;
+        if (!game.open()) return this.fail("cannot create collision world");
+        const cfg=options.game;
+        const folder=asset.root()+"/game";
+        const lod=options.lod<0 ? asset.detail(options.capture.height*0.255,-1) : options.lod;
+        stage.setup(lod);
+        if (stage.error!="") return this.fail(stage.error);
+        vfx.setup(stage.scene);
+        if (!hair.begin(stage.scene,stage.hero,lod)) return this.fail("cannot initialize hair");
+        const owner=stage.scene.world.spawn("SignalFlags",0);
+        if (!flags.begin(stage.scene,owner,import("samples.game.flags").Flags()))
+            return this.fail("cannot attach flag behavior");
+        if (options.capture.live) stage.scene.atmosphere.bloom=0.0;
+        game.muted=cfg.muted;
+        overlay=cfg.hud;
+        wind=options.capture.weather.wind;
+        hud.zh=cfg.chinese;
+        hud.menu.setup(options);
+        if (cfg.intro && !intro.begin(options,lod)) return this.fail("cannot load intro");
+        if (overlay && !hud.fonts.open(folder+"/fonts")) return this.fail("font loading failed");
+        if (!sound.open(folder+"/audio",cfg.layout,options.window && cfg.live_audio,cfg.audio))
+            return this.fail("cannot open audio or record "+cfg.audio);
+        return true;
+    }
+    var pilot() => {
+        if (intro.active) return import("engine.gameplay.command").Command();
+        return import("samples.game.pilot").command(game);
+    }
+    var step(command) => {
+        if (intro.active) {
+            if (command.mute) game.muted=!game.muted;
+            if (!intro.tick(command,game.events,sound)) return false;
+            sound.tick(game);
+            sound.mix.paused=intro.paused;
+            if (!intro.active) { intro.close(); hud.tick(game); }
+            return true;
+        }
+        hud.menu.command(command.ui);
+        hud.zh=hud.menu.panel.zh;
+        sound.gain=hud.menu.panel.loudness();
+        stage.scene.wind_load=import("engine.weather.wind").pressure(hud.menu.panel.style(),wind);
+        hair.wind_load=stage.scene.wind_load;
+        if (!game.tick(command) || !direction.tick(stage.scene.rig,game)) return false;
+        if (game.phase!="paused" && !hair.tick(stage.scene.rig,1.0/60.0,
+            math.abs(game.player.vx),game.phase=="running" && game.ticks==0)) return this.fail("hair simulation");
+        if (game.phase!="paused" && !vfx.tick(stage.scene,game)) return false;
+        if (game.phase!="paused" && !flags.tick(stage.scene,game.events,1.0/60.0)) return false;
+        hud.tick(game);
+        sound.tick(game);
+        return true;
+    }
+
+    var audio(samples) => sound.advance(samples);
+    var live(seconds) => sound.pump(seconds);
+
+    var draw(id,capture) => {
+        if (intro.active) return intro.draw(id,capture,hud.fonts);
+        capture.weather.style=hud.menu.panel.style();
+        stage.scene=direction.camera(game,stage.scene,hud.menu.panel.shake ? vfx.shake : 0.0,
+            double(capture.width)/capture.height);
+        if (!stage.layout(game,direction.angle,direction.time)) return this.fail("skin upload");
+        vfx.update(stage.scene.world,game);
+        if (!hair.draw(stage.scene)) return this.fail("hair upload failed");
+        if (!flags.draw(stage.scene)) return this.fail("cloth upload failed");
+        if (!capture.render(id,stage.scene)) return this.fail("render failed");
+        if (overlay) {
+            if (!capture.display(id,0)) return false;
+            hud.paint(id,capture.width,capture.height,game,vfx.impact);
+        }
+        return true;
+    }
+
+    var stats() => {
+        print("Ember Crossing | {str} | tick {num} | hp {num} | seals {num}/6 | enemies {num}/6 | score {num}\n",
+              game.phase,game.ticks,game.player.hp,game.seals,game.foes.kills,game.points);
+    }
+
+    var end(success) => {
+        const ok=sound.close(success);
+        hud.fonts.close();
+        intro.close();
+        flags.end(stage.scene);
+        game.close();
+        stage.scene.release();
+        return ok;
+    }
+}

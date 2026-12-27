@@ -1,0 +1,130 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var s=import("engine.render.cpu.sampling");
+private var f=import("engine.weather.clouds");
+private var stone=import("samples.waters.stone");
+private var json=import("std.json");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+
+var path(falls) => {
+    var p=import("engine.fluid.channel").Channel();
+    if (!falls) {
+        p.add(-44.0,-4.6,0.94,4.1,1.85);
+        p.add(-31.0,3.4,0.73,3.9,1.85);
+        p.add(-22.0,2.6,0.56,3.6,1.85);
+        p.add(-16.5,-0.6,0.38,3.8,1.85);
+    }
+    p.add(-10.5,0.0,0.12,4.3,1.85);
+    p.add(-7.0,0.0,0.03,4.7,1.85);
+    p.add(-2.5,0.82,-0.14,4.2,1.85);
+    p.add(3.2,-0.62,-0.34,3.4,1.85);
+    p.add(9.8,1.6,-0.55,4.5,1.85);
+    p.add(21.0,1.1,-0.66,3.6,1.85);
+    return p;
+}
+
+var Bank() => {
+    private var channel=import("engine.fluid.channel").Channel();
+    private var steep=false;
+    var init(falls) => {
+        channel=path(falls);
+        steep=falls;
+    }
+
+    var height(x,z) => {
+        const p=channel.at(z);
+        const u=math.abs(x-p[0]);
+        const d=u-p[2]*0.71;
+        const coast=1.5*s.smooth(-1.65,0.58,d)+2.9*s.smooth(0.0,4.3,d);
+        const shelf=steep ? 5.78*s.smooth(9.18,10.97,-z) : 0.0;
+        const cliff=s.smooth(2.0,14.0,d);
+        const rise=cliff*(2.5+5.1*f.noise(x*0.16,z*0.14));
+        const detail=f.noise(x*0.84,z*0.74)+0.36*f.noise(x*3.4,z*3.5)-0.58;
+        const shore=detail*(0.21+0.74*s.smooth(-2.0,0.0,d));
+        return p[1]-1.08+shore+coast+rise+shelf;
+    }
+    var sample(x,z) => {
+        const y=this.height(x,z);
+        return [y,y-this.height(x+0.048,z),0.048,y-this.height(x,z+0.048)];
+    }
+}
+
+private var tree(scene,k,base,height,bark,pine) => {
+    const g=scene.geometry;
+    const tag=json.from_integer(k).encode();
+    const p=m.add(base,[0.0,-0.25,0.0]);
+    const trunk=scene.add("Timber"+tag,0,"box",bark,m.add(p,[0.0,height*0.34,0.0]),zero,
+                          [0.051*height,height*0.72,0.051*height]);
+    for (layer in 0..7) {
+        const y=0.17+0.1*layer;
+        const r=0.203-0.018*layer;
+        const a=layer*2.63+k;
+        for (j in 0..9) {
+            const phi=a+j*math.pi*2.0/9.0;
+            const x=math.cos(phi);
+            const z=math.sin(phi);
+            const q=r*(0.67+s.uniform(k*173+layer*9+j)*0.46);
+            const d=math.sin(phi*5.0)*0.052;
+            const n=m.unit([x,0.58,z]);
+            const b=g.vertices();
+            g.vertex([x*q+d*z,y-d,z*q-d*x],n);
+            g.vertex([x*q-d*z,y-d,z*q+d*x],n);
+            g.vertex([0.0,y+0.26,0.0],n);
+            g.vertex([0.0,y+0.07,0.0],m.mul(n,-1.0));
+            g.face(b,b+2,b+1);
+            g.face(b,b+1,b+3);
+            if (j>0) g.face(b-3,b+2,b);
+            if (j==8) g.face(b+1,b+2,b-32);
+        }
+    }
+    return trunk>0 && stone.part(scene,"Fir"+tag,pine,0,p,zero,[height,height,height])>0;
+}
+
+var build(falls,lod) => {
+    var scene=import("engine.render.scene").Scene();
+    scene.climate="clear";
+    scene.camera.eye=falls ? [0.85,2.26,4.3] : [-0.38,1.83,6.78];
+    scene.camera.target=falls ? [-0.44,2.09,-7.45] : [0.12,1.58,-6.47];
+    scene.camera.fov=falls ? 42.0 : 43.0;
+    scene.horizon=[0.61,0.79,0.84]; scene.zenith=[0.12,0.34,0.62];
+    scene.sun([0.64,-0.72,-0.41],[4.74,4.41,3.64],1.6);
+    scene.sun([-0.26,-0.37,0.58],[0.59,0.82,1.24],16.0);
+    const grass=stone.leaves(scene,[0.204,0.303,0.072],[0.032,0.072,0.034],1.29);
+    const slate=stone.mineral(scene,[0.176,0.178,0.129],[0.012,0.024,0.028],1.38);
+    const damp=stone.mineral(scene,[0.221,0.21,0.168],[0.028,0.038,0.037],0.97);
+    const bark=scene.material([0.094,0.05,0.029],0.0,0.81);
+    const fir=stone.leaves(scene,[0.023,0.137,0.069],[0.006,0.013,0.019],1.76);
+    const green=stone.leaves(scene,[0.078,0.21,0.068],[0.016,0.045,0.02],1.1);
+    const entity=scene.add("Valley",0,"terrain",grass,zero,zero,one);
+    const bank=Bank(falls);
+    const course=path(falls);
+    scene.terrain.attach(entity,bank,128.0,8192,-3.0,21.0,lod==0 ? 295 : 145,1.0);
+    for (i in 0..79) {
+        const z=8.0-s.uniform(i+941)*35.0;
+        const q=course.at(z);
+        const side=i%2==0 ? 1.0 : -1.0;
+        const x=q[0]+side*(q[2]*0.78+0.92*s.uniform(i+1900)-0.55);
+        const y=bank.height(x,z);
+        const a=0.26+0.83*s.uniform(i+933);
+        stone.rock(scene,i,i%3==0 ? damp : slate,[x,y-0.13,z],[a,a*0.96,a*0.89],
+            [i*1.48,i*31.0,i*7.73]);
+    }
+    if (falls) {
+        for (i in 0..25) {
+            const x=(i%2==0 ? -1.0 : 1.0)*(2.3+s.uniform(i+912)*4.54);
+            const z=-9.7-s.uniform(i*957)*2.24;
+            const h=1.84+s.uniform(i+747)*2.6;
+            stone.rock(scene,100+i,i%2==0 ? slate : damp,[x,h-0.4,z],[1.79,h*0.96,2.36],
+                [0.0,56.2*i,0.0]);
+        }
+    }
+    for (i in 0..75) {
+        const z=5.3-39.1*s.uniform(i+31);
+        const q=course.at(z);
+        const x=q[0]+(i%2==0 ? -1.0 : 1.0)*(q[2]+0.26+6.3*s.uniform(i*119));
+        const h=2.14+4.61*s.uniform(i+9);
+        tree(scene,i,[x,bank.height(x,z),z],h,bark,i%3==1 ? green : fir);
+    }
+    return scene;
+}

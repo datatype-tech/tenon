@@ -1,0 +1,117 @@
+private var math=import("std.math");
+
+var Settings() => {
+    var sample="";
+    var title="Tenon  /  Ember Crossing";
+    var pad=import("engine.ui.pad").Pad();
+    var menu=import("engine.ui.focus").Focus();
+    var demo=false;
+    var intro=false;
+    var settings=false;
+    var save=false;
+    var hud=true;
+    var chinese=true;
+    var language_set=false;
+    var weather_set=false;
+    var preferences=import("engine.gameplay.preferences").Preferences();
+    var muted=false;
+    var live_audio=true;
+    var quality="auto";
+    var audio="";
+    var save_dir="";
+    var record="";
+    var replay="";
+    var resume="";
+    var resume_tick=0;
+    var layout=0;
+    var tape=import("engine.gameplay.replay").Tape();
+
+    var flag(key) => {
+        if (key=="--demo") demo=true;
+        else if (key=="--settings") settings=true;
+        else if (key=="--intro") intro=true;
+        else if (key=="--no-hud") hud=false;
+        else if (key=="--mute") muted=true;
+        else if (key=="--no-audio") live_audio=false;
+        else return false;
+        return true;
+    }
+    var value(key,text) => {
+        if (key=="--game") {
+            if (text!="crossing" && text!="voyage" && text!="showcase") return false;
+            sample=text;
+            title=sample=="showcase" ? "Tenon  /  Showcase" :
+                  (sample=="voyage" ? "Tenon  /  Voyage" : "Tenon  /  Ember Crossing");
+            return true;
+        }
+        if (key=="--quality") {
+            quality=text;
+            return text=="auto" || text=="live" || text=="trace";
+        }
+        if (key=="--save-dir" && text!="") { save_dir=text; return true; }
+        if (key=="--record") { record=text; return text.ends_with(".tnr"); }
+        if (key=="--replay") { replay=text; return text.ends_with(".tnr"); }
+        if (key=="--resume" && resume=="") { resume=text; return text.ends_with(".tnr"); }
+        if (key=="--resume-tick" && resume_tick==0) {
+            if (text.bytes()<1 || text.bytes()>8) return false;
+            for (i in 0..text.bytes()) {
+                const digit=text.byte_at(i)-'0';
+                if (digit<0 || digit>9) return false;
+                resume_tick=resume_tick*10+digit;
+            }
+            return resume_tick>0 && resume_tick<=21600000;
+        }
+        if (key=="--audio-out") { audio=text; return text.ends_with(".wav"); }
+        if (key=="--lang") { language_set=true; chinese=text=="zh"; return chinese || text=="en"; }
+        if (key=="--layout") {
+            if (text=="headphones") layout=0;
+            else if (text=="stereo") layout=2;
+            else if (text=="5.1") layout=6;
+            else if (text=="7.1") layout=8;
+            else return false;
+            return true;
+        }
+        return false;
+    }
+
+    var check(window) => {
+        if (settings && (demo || intro || replay!="" || resume!="" || !hud)) return "--settings needs the normal game menu";
+        if (demo && replay!="") return "choose either --demo or --replay";
+        if (replay!="" && record!="") return "recording and replay are mutually exclusive";
+        if (audio!="" && (window || !live_audio)) return "--audio-out needs --headless and audio enabled";
+        if (resume!="" && replay!="") return "choose either --resume or --replay";
+        if (resume_tick!=0 && resume=="") return "--resume-tick needs --resume";
+        const path=resume!="" ? resume : replay;
+        if (path!="" && !tape.load(path)) return "invalid input replay "+path;
+        if (path!="") {
+            if (resume_tick>tape.ticks) return "resume tick is beyond the recorded session";
+            if (resume!="" && resume_tick==0) resume_tick=tape.ticks;
+            if (intro && !tape.intro) return "replay was recorded without an intro";
+            intro=tape.intro;
+        }
+        return "";
+    }
+
+    var prepare(sky) => {
+        if (!demo && replay=="" && resume=="" && save_dir!="") {
+            if (!preferences.open(save_dir))
+                import("std.io").write_error("Tenon: settings file is incompatible, keeping it unchanged\n");
+        }
+        if (language_set) preferences.chinese=chinese;
+        if (weather_set) preferences.climate=0;
+        preferences.style=sky.style;
+        preferences.wind=sky.wind;
+        if ((replay!="" || resume!="") && tape.profile!="") preferences.restore(tape.profile);
+        if (resume!="" && !demo && save_dir!="" && !preferences.attach(save_dir))
+            import("std.io").write_error("Tenon: settings file is incompatible, keeping it unchanged\n");
+        chinese=preferences.chinese;
+        sky.style=preferences.style;
+        sky.wind=preferences.wind;
+        return sky;
+    }
+    var duration(fps) => {
+        if (replay!="") return num(math.ceil(tape.ticks*fps/60.0));
+        if (demo && (sample=="showcase" || title=="Tenon Showcase")) return num(math.ceil(27.0*fps));
+        return demo ? num(math.ceil((intro ? 24.0 : 14.0)*fps)) : 1;
+    }
+}

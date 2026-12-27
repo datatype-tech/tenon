@@ -1,0 +1,41 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+
+const stride=10;
+var read(data,i) => [data.get(i),data.get(i+1),data.get(i+2)];
+
+private var area(data,a,b,c) => (data.get(b+6)-data.get(a+6))*(data.get(c+7)-data.get(a+7))-
+    (data.get(b+7)-data.get(a+7))*(data.get(c+6)-data.get(a+6));
+
+// Vertices are byte-independent offsets into the ten-component Bid vertex list.
+// Keep the exact endpoint, UV seam and normal of the surviving vertex.
+var loss(data,ring,from,to) => {
+    const a=read(data,from);
+    const b=read(data,to);
+    const d=m.sub(b,a);
+    const alignment=m.dot(m.unit(read(data,from+3)),m.unit(read(data,to+3)));
+    const bend=1.0-math.max(0.0,math.min(1.0,alignment));
+    var worst=0.0;
+    for (var i=0;i<ring.length();i+=2) {
+        const j=ring.get(i);
+        const k=ring.get(i+1);
+        const q=read(data,j);
+        const edge=m.sub(read(data,k),q);
+        const old=m.cross(edge,m.sub(a,q));
+        const original=m.dot(old,old);
+        if (original<1e-22) return -1.0;
+        const height=m.dot(old,d);
+        worst=math.max(worst,height*height/original);
+        if (j==to || k==to) continue;
+        const next=m.cross(edge,m.sub(b,q));
+        const size=m.dot(next,next);
+        const agreement=m.dot(old,next);
+        if (size<original*0.0025 || agreement<=0.0 || agreement*agreement<0.36*original*size)
+            return -1.0;
+        for (shift in [0,2]) {
+            const uv=area(data,from+shift,j+shift,k+shift);
+            if (math.abs(uv)>1e-12 && area(data,to+shift,j+shift,k+shift)*uv<=0.0) return -1.0;
+        }
+    }
+    return math.sqrt(worst+m.dot(d,d)*(0.0016+0.15*bend));
+}

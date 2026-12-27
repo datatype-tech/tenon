@@ -1,0 +1,56 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "scene.glsl"
+
+layout(local_size_x=8, local_size_y=8) in;
+layout(std430, set=0, binding=3) readonly buffer Pixels { Pixel pixels[]; };
+layout(std430, set=0, binding=4) writeonly buffer Result { vec4 outputColor[]; };
+
+float peak(vec3 x) { return max(max(x.x,x.y),x.z); }
+
+void main() {
+    uvec2 p = gl_GlobalInvocationID.xy;
+    if (any(greaterThanEqual(p, tile.size))) return;
+    uint index = p.y*tile.size.x+p.x;
+    Pixel center = pixels[index];
+    float depth = center.colorDepth.w;
+    vec3 color = center.colorDepth.rgb;
+    float total = 1.0;
+    float intensity = peak(color);
+    float strongest = 0.0, second = 0.0;
+    int support = 0;
+    if (depth > 0.0) {
+        for (int dy=-2; dy<=2; dy++) for (int dx=-2; dx<=2; dx++) {
+            ivec2 q = ivec2(p)+ivec2(dx,dy);
+            if ((dx==0 && dy==0) || any(lessThan(q,ivec2(0))) ||
+                any(greaterThanEqual(q,ivec2(tile.size)))) continue;
+            Pixel other = pixels[q.y*int(tile.size.x)+q.x];
+            if (other.motionId.z!=center.motionId.z) continue;
+            float dz = abs(other.colorDepth.w-depth)/max(0.02,depth*0.035);
+            vec3 da = other.albedoDistance.rgb-center.albedoDistance.rgb;
+            float dn = max(0.0, 1.0-dot(center.normalRoughness.xyz,other.normalRoughness.xyz));
+            vec3 a = center.colorDepth.rgb, b = other.colorDepth.rgb;
+            vec3 dc = a-b;
+            float contrast = dot(dc,dc)/(0.025+dot(a,a)+dot(b,b));
+            float count = float(s.samples*s.aa*s.aa);
+            float radius = 0.32 + min(count*0.015,0.6);
+            float detail = min(0.4+count*0.15,3.0);
+            float edge = dz+dn*32.0+24.0*dot(da,da);
+            float light = peak(b);
+            if (edge<1.3) {
+                second = max(second,min(light,strongest));
+                strongest = max(strongest,light);
+                support++;
+            }
+            float bound = min(1.0,(0.075+2.35*intensity)/(light+0.00001));
+            float w = exp(-radius*float(dx*dx+dy*dy)-edge-detail*contrast)*bound;
+            color += other.colorDepth.rgb*w;
+            total += w;
+        }
+    }
+    if (support>=7 && total>1.16 && intensity>second*2.5+0.12) {
+        float limit = 0.07+second*1.65;
+        color -= center.colorDepth.rgb*(1.0-limit/intensity);
+    }
+    outputColor[index] = vec4(color/total, depth);
+}

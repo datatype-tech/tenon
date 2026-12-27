@@ -1,0 +1,67 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private const vowels=["A","E","I","O","U"];
+private const step=960;
+
+// Coarticulation is baked into the track. Sampling after an arbitrary seek
+// needs only two consecutive frames, regardless of the clip length.
+var Lips() => {
+    private var shapes=c.doubles();
+    private var offsets=c.numbers();
+    private var lengths=c.doubles();
+    private var analyzer=import("engine.animation.spectrum").Spectrum();
+    var count() => offsets.length();
+    var supports(skeleton) => {
+        for (name in skeleton.targets) for (key in vowels) if (name==key) return true;
+        return false;
+    }
+    var bake(mixer,clip) => {
+        const duration=mixer.duration(clip);
+        if (!(duration>0.0 && duration<=300.0)) return -1;
+        const frames=num(math.round(duration*48000.0));
+        const windows=(frames+step-1)/step;
+        var raw=c.doubles();
+        for (i in 0..windows) {
+            const v=analyzer.window(mixer.id,clip,i*step,math.min(frames-i*step,step));
+            for (x in v) raw.push(x);
+        }
+        offsets.push(shapes.length());
+        lengths.push(duration);
+        // Begin opening just before a loud vowel and ease out over 60 ms.
+        const weights=[0.05,0.12,0.19,0.26,0.23,0.11,0.04];
+        for (i in 0..windows) {
+            for (k in 0..5) {
+                var sum=0.0;
+                for (j in 0..7) {
+                    const t=i+j-2;
+                    if (t>=0 && t<windows) sum+=weights[j]*raw.get(t*5+k);
+                }
+                shapes.push(sum);
+            }
+        }
+        for (k in 0..5) shapes.push(0.0);
+        return this.count()-1;
+    }
+    var apply(rig,line,time,power) => {
+        if (line<0 || line>=this.count() || !(power>=0.0 && power<=1.0) ||
+            !(time>=0.0 && time<=lengths.get(line))) return false;
+        const cursor=time*50.0;
+        const frame=num(math.floor(cursor));
+        const index=offsets.get(line)+5*frame;
+        const remain=(lengths.get(line)-time)*50.0;
+        const amount=remain>0.0 ? (cursor-frame)/math.min(1.0,remain+cursor-frame) : 1.0;
+        const s=rig.skeleton;
+        for (i in 0..s.targets.length()) {
+            const name=s.targets.get(i);
+            for (k in 0..5) if (name==vowels[k]) {
+                var shape=0.0;
+                if (remain>0.0) {
+                    const a=shapes.get(index+k);
+                    shape=a+(shapes.get(index+k+5)-a)*amount;
+                }
+                rig.pose.set(s.count()*10+i,shape*power);
+            }
+        }
+        return true;
+    }
+}

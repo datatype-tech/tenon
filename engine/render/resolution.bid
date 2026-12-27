@@ -1,0 +1,41 @@
+// Width and height presets for 16:9 delivery. DCI is listed separately.
+var width(name) => {
+    const key=name.lower();
+    if (key=="1k") return 1024;
+    if (key=="720p") return 1280;
+    if (key=="1080p") return 1920;
+    if (key=="dci2k") return 2048;
+    if (key=="2k" || key=="1440p") return 2560;
+    if (key=="3k") return 3072;
+    if (key=="4k" || key=="2160p") return 3840;
+    if (key=="dci4k") return 4096;
+    if (key=="5k") return 5120;
+    if (key=="6k") return 6144;
+    if (key=="8k" || key=="4320p") return 7680;
+    return 0;
+}
+
+var height(name) => {
+    if (name.lower()=="dci2k") return 1080;
+    if (name.lower()=="dci4k") return 2160;
+    return width(name)*9/16;
+}
+
+var plan(c,frames,backend) => {
+    const w=c.internal(c.width);
+    const h=c.internal(c.height);
+    const pixels=w*h;
+    const temporal=c.stage.temporal && !c.stage.ngx;
+    const target=temporal ? c.width*c.height*(frames>1 ? 32 : 16) :
+        ((!c.stage.ngx && w==c.width && h==c.height) ? 0 : c.width*c.height*16);
+    const samples=c.spp*c.aa*c.aa;
+    const history=(temporal || (c.history>0.0 && !c.stage.ngx)) && frames>1 ? 64 : 0;
+    const filter=(backend==0 || backend==3) && c.denoise ? 16 : 0;
+    const mib=double(pixels*(64+history+filter)+target)/1048576.0;
+    print("Tenon | plan | {num}x{num} | {num} samples/pixel | {num} frame(s)\n",
+        c.width,c.height,samples*c.supersample*c.supersample,frames);
+    if (target!=0) print("Render and AOV dimensions: {num}x{num}\n",w,h);
+    print("Camera samples/frame: {num} | Host film buffers: {double} MiB\n",pixels*samples,mib);
+    print("Excludes scene, device buffers, display and export. No frames rendered.\n");
+    return 0;
+}

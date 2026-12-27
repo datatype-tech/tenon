@@ -1,0 +1,151 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var units=import("engine.ui.units");
+
+// Cache line breaks and font runs for the complete string. Revealing more of a
+// run changes neither a line's alignment nor any other line's starting point.
+var Paragraph() => {
+    var content=units.Units();
+    private var first=c.numbers();
+    private var last=c.numbers();
+    private var widths=c.doubles();
+    private var offsets=c.numbers();
+    private var runs=c.numbers();
+    private var positions=c.doubles();
+    private var size=0.0;
+    var width=0.0;
+    var rows() => first.length();
+    var count() => content.count();
+    var row(i) => content.slice(first.get(i),last.get(i));
+    var start(i) => first.get(i);
+    var end(i) => last.get(i);
+    var line(visible) => {
+        var i=0;
+        while (i+1<this.rows() && visible>first.get(i+1)) i++;
+        return i;
+    }
+    private var extent(canvas,font,a,b) =>
+        canvas.extent(font,content.text,content.offset(a),content.offset(b),size);
+    private var group(a,b) => {
+        var k=a+1;
+        while (k<b && content.han(k)==content.han(a)) k++;
+        return k;
+    }
+    private var pixels(canvas,fonts,a,b) => {
+        var x=0.0;
+        while (a<b) {
+            const end=this.group(a,b);
+            const font=content.han(a) ? fonts.han : fonts.latin;
+            x+=this.extent(canvas,font,a,end);
+            a=end;
+        }
+        return x;
+    }
+
+    private var fit(canvas,fonts,a,b,limit) => {
+        // Exponential search keeps long single-paragraph documents cheap,
+        // even if the available width is only a handful of characters.
+        var lo=a;
+        var hi=a+1;
+        while (hi<b && this.pixels(canvas,fonts,a,hi)<=limit) {
+            lo=hi;
+            hi=math.min(b,a+2*(hi-a));
+        }
+        if (hi==b && this.pixels(canvas,fonts,a,b)<=limit) return b;
+        while (hi>lo+1) {
+            const mid=(lo+hi)/2;
+            if (this.pixels(canvas,fonts,a,mid)<=limit) lo=mid;
+            else hi=mid;
+        }
+        if (lo<=a+1) return a+1;
+        for (i in 0..lo-a) if (content.split(lo-i)) return lo-i;
+        return lo;
+    }
+    private var add(canvas,fonts,a,b) => {
+        first.push(a); last.push(b); offsets.push(positions.length());
+        var x=0.0;
+        while (a<b) {
+            const end=this.group(a,b);
+            const font=content.han(a) ? fonts.han : fonts.latin;
+            positions.push(x);
+            runs.push(a); runs.push(end); runs.push(font);
+            x+=this.extent(canvas,font,a,end);
+            a=end;
+        }
+        widths.push(x);
+        width=math.max(width,x);
+    }
+    var layout(canvas,fonts,value,height,limit) => {
+        first.clear(); last.clear(); widths.clear(); offsets.clear();
+        runs.clear(); positions.clear();
+        size=height;
+        width=0.0;
+        if (!content.scan(value) || !(size>0.0 && limit>0.0 && math.finite(size+limit))) return false;
+        var a=0;
+        const n=content.count();
+        while (a<n) {
+            var end=a;
+            while (end<n && !content.newline(end)) end++;
+            if (a==end) this.add(canvas,fonts,a,a);
+            while (a<end) {
+                const stop=this.fit(canvas,fonts,a,end,limit);
+                var b=stop;
+                while (b>a && content.space(b-1)) b--;
+                this.add(canvas,fonts,a,b);
+                a=stop;
+                while (a<end && content.space(a)) a++;
+            }
+            a=end+1;
+        }
+        if (n>0 && content.newline(n-1)) this.add(canvas,fonts,n,n);
+        offsets.push(positions.length());
+        return true;
+    }
+
+    // A text field preserves trailing whitespace. Use byte ranges in the
+    // shaped font runs for both the selection extents and pointer placement.
+    var single(canvas,fonts,value,height) => {
+        first.clear(); last.clear(); widths.clear(); offsets.clear();
+        runs.clear(); positions.clear();
+        size=height;
+        width=0.0;
+        if (!(size>0.0 && math.finite(size)) || !content.scan(value)) return false;
+        this.add(canvas,fonts,0,content.count());
+        offsets.push(positions.length());
+        return true;
+    }
+    var advance(canvas,i) => {
+        if (i<=0) return 0.0;
+        if (i>=content.count()) return width;
+        for (j in 0..positions.length()) {
+            if (i<=runs.get(j*3+1))
+                return positions.get(j)+this.extent(canvas,runs.get(j*3+2),runs.get(j*3),i);
+        }
+        return width;
+    }
+    var nearest(canvas,x) => {
+        var lo=0;
+        var hi=content.count();
+        if (x<=0.0) return 0;
+        if (x>=width) return hi;
+        while (lo+1<hi) {
+            const mid=(lo+hi)/2;
+            if (this.advance(canvas,mid)<x) lo=mid;
+            else hi=mid;
+        }
+        return x*2.0<this.advance(canvas,lo)+this.advance(canvas,hi) ? lo : hi;
+    }
+    var draw(canvas,x,y,leading,align,color,alpha,top,amount,visible) => {
+        if (top<0 || amount<=0 || visible<=0) return;
+        for (i in top..math.min(this.rows(),top+amount)) {
+            const origin=x-widths.get(i)*0.5*align;
+            for (j in offsets.get(i)..offsets.get(i+1)) {
+                const a=runs.get(j*3);
+                if (a>=visible) return;
+                const b=math.min(runs.get(j*3+1),visible);
+                canvas.run(runs.get(j*3+2),content.text,content.offset(a),content.offset(b),
+                    origin+positions.get(j),y+(i-top)*leading,size,0,color,alpha);
+            }
+        }
+    }
+}

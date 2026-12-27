@@ -1,0 +1,79 @@
+private var api=import("native.portable");
+private var mesh=import("engine.render.mesh");
+private var math=import("std.math");
+
+private var byte(x) => num(255.0*math.min(1.0,math.sqrt(math.max(0.0,x))));
+private var rgb(p) => byte(p[0])*65536+byte(p[1])*256+byte(p[2]);
+const styles=["off","clear","sunset","cloudy","rain","storm","snow","fog"];
+
+private var subset(instance,indices) => {
+    const stride=import("engine.render.clusters.cost").stride;
+    if (api.subset(instance.material,instance.object,indices.length()/3)!=1) return false;
+    for (var i=0;i<indices.length();i+=3) {
+        if (api.element(indices.get(i)/stride,indices.get(i+1)/stride,indices.get(i+2)/stride)!=1)
+            return false;
+    }
+    return true;
+}
+var Capture() => {
+    var detail=0.0;
+    var live=true;
+    var width=0;
+    var height=0;
+    var weather=import("engine.weather.sky").Sky();
+
+    private var environment(scene) => {
+        const view=scene.camera;
+        const p=view.eye;
+        const q=view.target;
+        const up=view.up;
+        if (api.camera(p[0],p[1],p[2],q[0],q[1],q[2],up[0],up[1],up[2],view.fov,view.ortho_height)!=1)
+            return false;
+        if (view.aperture!=0.0 && api.lens(view.aperture,view.focus)!=1) return false;
+        const g=view.grade;
+        const w=g.climate(weather,scene.climate,scene.lights.resolved);
+        if (w.style=="") return false;
+        if (g.active() && api.grade(g.exposure,g.contrast,g.saturation,g.temperature,g.vignette,g.bloom)!=1)
+            return false;
+        scene.daylight(w);
+        if (!import("engine.effects.submit").upload(1,scene)) return false;
+        var sky=0;
+        for (i in 0..styles.length()) if (styles[i]==w.style) sky=i;
+        if (sky==0 && scene.atmosphere.enabled && weather.style!="off") sky=8;
+        const top=w.active ? w.top : scene.zenith;
+        const horizon=w.active ? w.mist : scene.horizon;
+        if (api.sky(sky,w.time,w.speed,rgb(top),rgb(horizon),rgb(scene.ground))!=1 ||
+            import("native.environment").begin(1,w.active ? 1 : 0,w.time,w.speed,w.wet,w.cover,
+                w.flash,w.density,w.fog_start)!=1) return false;
+        if (w.day.active && import("native.environment").cycle(1,w.day.stars,w.day.fill,w.light[0],w.light[1],w.light[2])!=1)
+            return false;
+        const a=scene.materials;
+        for (var i=0;i<a.length();i+=16) {
+            if (api.material(i/16,a.get(i),a.get(i+1),a.get(i+2),a.get(i+3),a.get(i+4),
+                a.get(i+7),a.get(i+8),a.get(i+9))!=1) return false;
+        }
+        return scene.water.upload(1) && scene.bind_images(1);
+    }
+    var render(frame,scene) => {
+        if (!this.environment(scene) || import("native.mesh").view(frame,width,height,detail)<1)
+            return false;
+        const g=scene.geometry;
+        const world=scene.world;
+        if (!g.upload(frame)) return false;
+        for (i in 1..world.capacity()) {
+            const id=world.handle(i);
+            if (id<0 || !world.visible(id)) continue;
+            const kind=world.kind(id);
+            if (kind=="group" || kind=="terrain") continue;
+            const pose=world.transform(id);
+            const b=mesh.Mesh(frame,id,world.material(id),pose,pose);
+            var ok=false;
+            if (kind=="model") ok=g.submit_cut(b,world.part(id),subset);
+            else if (kind=="transient") ok=g.transient.draw(b,world.part(id));
+            else ok=mesh.primitive(b,kind);
+            if (!ok) return false;
+        }
+        return scene.terrain.upload(frame,world) && api.finish()==1;
+    }
+    var display(id,channel) => id==1 && channel==0;
+}

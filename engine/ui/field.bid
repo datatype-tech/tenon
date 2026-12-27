@@ -1,0 +1,111 @@
+private var math=import("std.math");
+private var layout=import("engine.ui.paragraph");
+
+var Field() => {
+    var edit=import("engine.ui.textinput").Session();
+    private var base=layout.Paragraph();
+    private var composing=layout.Paragraph();
+    private var placeholder=layout.Paragraph();
+    private var dirty=true;
+    private var scroll=0.0;
+    private var blink=0;
+    private var scale=0.0;
+    private var height=0.0;
+    private var latin=0;
+    private var han=0;
+    private var down=false;
+    private var last= -1;
+
+    var reset(value,limit) => {
+        scroll=0.0; blink=0; scale=0.0; down=false; last= -1;
+        return edit.reset(value,limit);
+    }
+    var value() => edit.line.value();
+    var poll() => {
+        const action=edit.poll();
+        if (action!=0) blink=0;
+        return action;
+    }
+    var tick() => { blink=(blink+1)%60; }
+    var stop() => edit.stop();
+
+    private var prepare(c,fonts,size) => {
+        const update=scale!=c.scale || height!=size || han!=fonts.han || latin!=fonts.latin;
+        if (update) dirty=true;
+        if (update || base.content.text!=this.value())
+            if (!base.single(c,fonts,this.value(),size)) return false;
+        if (update || composing.content.text!=edit.preedit)
+            if (!composing.single(c,fonts,edit.preedit,size)) return false;
+        scale=c.scale; height=size; han=fonts.han; latin=fonts.latin;
+        return true;
+    }
+    private var caret(c) => {
+        if (edit.preedit=="") return base.advance(c,edit.line.caret());
+        if (edit.mark==edit.preedit.length()) return base.advance(c,edit.line.start())+composing.width;
+        const b=edit.preedit.slice(0,edit.mark).bytes();
+        var i=0;
+        while (i<composing.count() && composing.content.offset(i)<b) i++;
+        return base.advance(c,edit.line.start())+composing.advance(c,i);
+    }
+    private var track(c,box) => {
+        const caret=this.caret(c);
+        const width=math.max(0.0,box.w-2.0);
+        var total=base.width;
+        if (edit.preedit!="")
+            total+=composing.width+base.advance(c,edit.line.start())-base.advance(c,edit.line.end());
+        scroll=math.max(0.0,math.min(math.min(scroll,total-width),caret));
+        scroll=math.max(scroll,caret-width);
+        return caret-scroll;
+    }
+    var focus(c,fonts,box,size) => {
+        if (!this.prepare(c,fonts,size)) return false;
+        const x=box.x+this.track(c,box);
+        return edit.focus(c.u(x),c.v(box.y),math.min(1.0,box.h*c.scale/c.height));
+    }
+    var pointer(c,fonts,box,size,focus,key) => {
+        if (focus.pointer_id()==last) return false;
+        last=focus.pointer_id();
+        if (edit.preedit!="" || key=="" || focus.drag_key()!=key) { down=false; return false; }
+        if (!this.prepare(c,fonts,size)) return false;
+        if (!down) edit.line.place(base.nearest(c,focus.origin_x()-box.x+scroll),false);
+        down=focus.pressed()==key;
+        const x=focus.current_x()-box.x+scroll;
+        edit.line.place(base.nearest(c,x),true);
+        this.track(c,box);
+        edit.selection();
+        blink=0;
+        return true;
+    }
+    var draw(canvas,fonts,box,size,hint,ink,accent,selected) => {
+        if (!this.prepare(canvas,fonts,size)) return false;
+        const c=canvas.crop(box.x,box.y,box.w,box.h);
+        const y=(box.h+size*0.68)*0.5;
+        const at=this.track(canvas,box);
+        const a=base.advance(canvas,edit.line.start())-scroll;
+        const b=base.advance(canvas,edit.line.end())-scroll;
+        const h=math.min(size*1.22,box.h);
+        const top=0.5*(box.h-h);
+        if (edit.preedit!="") {
+            const left=c.crop(0.0,0.0,math.max(0.0,a),box.h);
+            const x=a+composing.width;
+            const right=c.crop(x,0.0,math.max(0.0,box.w-x),box.h);
+            base.draw(left,-scroll,y,0.0,0,ink,255,0,1,base.count());
+            composing.draw(c,a,y,0.0,0,accent,255,0,1,composing.count());
+            c.rect(a,top+h-0.8,composing.width,0.8,accent,235);
+            base.draw(right,-scroll-b,y,0.0,0,ink,255,0,1,base.count());
+        } else {
+            if (a<b) c.rect(a,top,b-a,h,accent,88);
+            if (this.value()=="") {
+                if (dirty || placeholder.content.text!=hint) {
+                    if (!placeholder.single(c,fonts,hint,size)) return false;
+                    dirty=false;
+                }
+                placeholder.draw(c,1.0,y,0.0,0,ink,132,0,1,placeholder.count());
+            }
+            else base.draw(c,-scroll,y,0.0,0,ink,255,0,1,base.count());
+        }
+        if (selected && (blink<34 || edit.preedit!=""))
+            c.rect(at,top,math.max(1.0/c.scale,0.85),h,accent,255);
+        return true;
+    }
+}

@@ -1,0 +1,157 @@
+private var math=import("std.math");
+private var c=import("std.collections");
+private var sk=import("engine.animation.skeleton");
+private var q=import("engine.animation.quaternion");
+private var rotate=import("engine.animation.ik").rotate;
+
+// Imported glTF nodes need not be in parent-first order. Resolve it once,
+// then reuse the rotation buffers for each sample.
+private var Chain() => {
+    var s=sk.Skeleton();
+    var pose=c.doubles();
+    var order=c.numbers();
+    var rest=c.doubles();
+    var world=c.doubles();
+    private var depth=c.numbers();
+    private var stack=c.numbers();
+    var parent(index) => index<0 ? q.identity : q.read(world,index*4);
+    var store(id,local) => {
+        const p=this.parent(s.parents.get(id));
+        q.write(world,4*id,q.unit(q.multiply(p,local)));
+    }
+    var build(rig) => {
+        s=rig.skeleton; pose=rig.pose;
+        if (s.count()==0 || s.rest.length()!=pose.length() ||
+            pose.length()!=10*s.count()+s.targets.length()) return false;
+        order.clear(); rest.clear(); world.clear(); depth.clear(); stack.clear();
+        for (i in 0..s.count()) {
+            depth.push(0); stack.push(0);
+            for (k in 0..4) world.push(0.0);
+        }
+        for (i in 0..s.count()) {
+            var top=0; var node=i;
+            while (node>=0) {
+                if (node>=s.count() || depth.get(node)==1) return false;
+                if (depth.get(node)==2) break;
+                depth.set(node,1);
+                stack.set(top,node); top++;
+                node=s.parents.get(node);
+            }
+            while (top>0) {
+                top--; node=stack.get(top);
+                order.push(node); depth.set(node,2);
+                this.store(node,q.read(s.rest,10*node+3));
+            }
+        }
+        for (v in world) rest.push(v);
+        return true;
+    }
+    var sample() => {
+        for (i in order) this.store(i,q.read(pose,10*i+3));
+    }
+}
+
+// Move a TRS animation between rigs in the same model-space convention.
+// Unmapped bones retain their local animation. Scale and bone lengths always
+// come from the destination. Only the selected root accepts translation.
+var Retarget() => {
+    private var source=Chain();
+    private var dest=Chain();
+    private var bones=c.numbers();
+    private var shapes=c.numbers();
+    private var root= -1;
+    private var scale=1.0;
+    private var ready=false;
+    var bind(from,to) => {
+        ready=false;
+        root= -1;
+        if (!source.build(from) || !dest.build(to)) return false;
+        bones.clear(); shapes.clear();
+        const a=source.s; const b=dest.s;
+        for (i in 0..b.count()) {
+            const name=b.names.get(i);
+            const j=name=="" ? -1 : a.bone(name);
+            bones.push(j>=0 && !a.fixed.get(j) && !b.fixed.get(i) ? j : -1);
+        }
+        for (i in 0..b.targets.length()) {
+            const name=b.targets.get(i);
+            var selected= -1;
+            for (j in 0..a.targets.length()) {
+                if (name!="" && a.targets.get(j)==name) { selected=j; break; }
+            }
+            shapes.push(selected);
+        }
+        ready=true;
+        return true;
+    }
+    var bone(from,to) => {
+        if (!ready) return false;
+        const a=source.s.bone(from); const b=dest.s.bone(to);
+        if (a<0 || b<0 || source.s.fixed.get(a) || dest.s.fixed.get(b)) return false;
+        return bones.set(b,a);
+    }
+    var morph(from,to) => {
+        if (!ready || from=="" || to=="") return false;
+        var match= -1;
+        for (i in 0..source.s.targets.length()) if (source.s.targets.get(i)==from) {match=i; break;}
+        if (match<0) return false;
+        var found=false;
+        for (i in 0..dest.s.targets.length()) if (dest.s.targets.get(i)==to) {
+            shapes.set(i,match); found=true;
+        }
+        return found;
+    }
+    var motion(name,ratio) => {
+        if (!ready || !(ratio>=0.0 && ratio<=1e4)) return false;
+        const i=dest.s.bone(name);
+        if (i<0 || bones.get(i)<0) return false;
+        root=i; scale=ratio;
+        return true;
+    }
+
+    private var move_root(weight) => {
+        const src=bones.get(root);
+        const a=source.s.parents.get(src);
+        const b=dest.s.parents.get(root);
+        const rotation=q.multiply(q.inverse(dest.parent(b)),source.parent(a));
+        const data=source.pose;
+        const delta=import("engine.core.math3").sub(sk.vec(data,10*src),sk.vec(source.s.rest,10*src));
+        const moved=rotate(rotation,delta);
+        for (i in 0..3) {
+            const k=root*10+i;
+            const base=dest.pose.get(k);
+            const target=dest.s.rest.get(k)+moved[i]*scale;
+            dest.pose.set(k,base+(target-base)*weight);
+        }
+    }
+    var apply(weight,face) => {
+        if (!ready || !(weight>=0.0 && weight<=1.0)) return false;
+        if (weight==0.0) return true;
+        source.sample();
+        for (i in dest.order) {
+            const src=bones.get(i);
+            const k=10*i+3;
+            const current=q.read(dest.pose,k);
+            var local=current;
+            if (src>=0) {
+                const delta=q.multiply(q.read(source.world,src*4),q.inverse(q.read(source.rest,src*4)));
+                const target=q.multiply(delta,q.read(dest.rest,i*4));
+                const parent=dest.parent(dest.s.parents.get(i));
+                local=q.unit(q.multiply(q.inverse(parent),target));
+                q.write(dest.pose,k,q.slerp(current,local,weight));
+            }
+            // Convert children against the unblended parent to avoid applying
+            // the partial weight again at each level of the chain.
+            dest.store(i,local);
+        }
+        if (root>=0) this.move_root(weight);
+        if (face) for (i in 0..shapes.length()) {
+            const j=shapes.get(i);
+            if (j<0) continue;
+            const k=10*dest.s.count()+i;
+            const base=dest.pose.get(k);
+            dest.pose.set(k,base+(source.pose.get(10*source.s.count()+j)-base)*weight);
+        }
+        return true;
+    }
+}

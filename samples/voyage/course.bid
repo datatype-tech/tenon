@@ -1,0 +1,118 @@
+private var chart=import("samples.voyage.guide");
+private var math=import("std.math");
+private var trig=import("native.trig");
+private var s=import("engine.render.cpu.sampling");
+private var cmd=import("engine.gameplay.command");
+
+const count=5;
+const east=[-1.91,1.84,2.67,0.43,-1.32];
+const north=[2.25,-1.11,-6.57,-10.87,-16.32];
+const limit=36*60;
+
+var Course() => {
+    var guide=chart.Guide();
+    var phase="title";
+    var time=0;
+    var elapsed=0;
+    var gate=0;
+    var start=0;
+    var finish=0;
+    var x= -3.88;
+    var z=6.54;
+    var angle=0.33;
+    var speed=0.0;
+    var vx=0.0;
+    var vz=0.0;
+    var charge=1.0;
+    var turn=0.0;
+    var impact=0;
+    var boost=0;
+    var passed= -100;
+    var destination() => math.min(gate,count-1);
+    var heading() => 90.0-angle*180.0/math.pi;
+    var distance() => {
+        const dx=east[this.destination()]-x;
+        const dz=north[this.destination()]-z;
+        return math.sqrt(dx*dx+dz*dz);
+    }
+    private var restart() => {
+        x= -3.88; z=6.54; angle=0.33;
+        guide.reset();
+        elapsed=0; gate=0; start=time; finish=0;
+        speed=0.0; turn=0.0; vx=0.0; vz=0.0;
+        impact=0; charge=1.0; boost=0; passed= -100;
+        phase="running";
+    }
+
+    private var rock(cx,cz,radius) => {
+        const dx=x-cx; const dz=z-cz;
+        const d=math.sqrt(dx*dx+dz*dz);
+        if (d>=radius) return;
+        const nx=d>1e-7 ? dx/d : 1.0;
+        const nz=d>1e-7 ? dz/d : 0.0;
+        x=cx+nx*radius; z=cz+nz*radius;
+        const dot=vx*nx+vz*nz;
+        if (dot>=0.0) return;
+        if (impact==0 && dot< -0.47) impact=23;
+        vx-=1.26*nx*dot; vz-=1.26*nz*dot;
+        speed*=0.91;
+        turn+=0.027*(nx*math.cos(angle)+nz*math.sin(angle));
+    }
+
+    var tick(input,wind) => {
+        if (input.reset) { this.restart(); return; }
+        if (phase=="paused") {
+            if (input.pause || input.start) phase="running";
+            return;
+        }
+        if (phase=="running" && input.pause) { phase="paused"; return; }
+        time++;
+        if (phase!="running") {
+            if (input.start || input.jump) this.restart();
+            else if (phase=="won" || phase=="lost") finish++;
+            return;
+        }
+        elapsed++;
+        if (impact>0) impact--;
+        if (boost>0) boost--;
+        if (input.jump && charge>=0.99) { boost=59; charge=0.0; }
+        if (boost==0) charge=math.min(1.0,charge+0.0072);
+        var steering=input.move;
+        if (input.guard && math.abs(input.move)<0.18)
+            steering=guide.steer(x,z,angle,turn,east[gate],north[gate]);
+        else if (guide.active) guide.reset();
+        turn+=(steering*1.94-turn)*0.114;
+        angle+=turn/60.0;
+        const cruise=1.55+0.89*wind+0.23*math.sin(angle+0.51);
+        const target=input.fire || (guide.active && guide.braking) ? 0.23 : cruise+(boost>0 ? 1.56 : 0.0);
+        speed+=(target-speed)*0.056;
+        vx+=(speed*math.sin(angle)-vx)*0.17;
+        vz+=(-speed*math.cos(angle)-vz)*0.17;
+        x+=vx/60.0; z+=vz/60.0;
+        for (i in 0..chart.count) {
+            const r=chart.reef(i);
+            this.rock(r[0],r[1],r[2]);
+        }
+        if (x< -12.0 || x>12.0 || z< -24.0 || z>8.5) {
+            x=s.clamp(x,-12.0,12.0); z=s.clamp(z,-24.0,8.5);
+            speed*=0.87;
+        }
+        if (this.distance()<1.35) {
+            gate++; passed=time;
+            if (gate>=count) phase="won";
+        }
+        if (elapsed>=limit && phase=="running") phase="lost";
+        if (phase!="running") { boost=0; vx=0.0; vz=0.0; speed=0.0; }
+    }
+
+    var autopilot() => {
+        var input=cmd.Command();
+        if (phase=="title" || phase=="paused") input.start=true;
+        if (phase!="running") return input;
+        const delta=trig.atan2(east[gate]-x,z-north[gate])-angle;
+        const err=trig.atan2(math.sin(delta),math.cos(delta));
+        input.move=s.clamp(2.8*err-0.26*turn,-1.0,1.0);
+        input.jump=charge>=0.99 && math.abs(err)<0.24 && this.distance()>2.8;
+        return input;
+    }
+}

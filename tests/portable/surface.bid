@@ -1,0 +1,41 @@
+private const zero=[0.0,0.0,0.0];
+private var layout=import("tenon.engine.ui.layout");
+
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    private var stamp=import("tenon.engine.ui.sprites").Sheet();
+    private var tick=0;
+    var begin(cfg) => {
+        const project=import("tenon.engine.assets.library").project();
+        if (import("std.fs").exists(project+"/badge.png")) {
+            if (!stamp.load(project+"/badge.png") || stamp.width!=384 || stamp.height!=216) return false;
+        }
+        scene.camera.eye=[0.0,2.45,5.1];
+        scene.camera.target=[0.0,0.0,0.0];
+        scene.camera.fov=43.0;
+        scene.sun([0.1,-1.0,0.1],[2.1,2.1,2.1],0.025);
+        const red=scene.material([0.95,0.017,0.016],0.0,0.9);
+        const blue=scene.material([0.01,0.012,1.0],0.0,0.9);
+        const water=scene.material([0.01,0.12,0.16],0.0,0.7);
+        const jetty=scene.material([0.13,0.35,0.32],0.0,0.64);
+        const floor=cfg.game.demo ? blue : red;
+        scene.add("Bed",0,"box",floor,[0.0,-0.72,0.0],zero,[50.0,0.5,50.0]);
+        scene.add("Breakwater",0,"box",jetty,[0.0,0.5,0.0],zero,[0.74,1.4,0.74]);
+        const stream=scene.add("Pool",0,"box",water,[0.0,-0.05,0.0],zero,[42.0,0.1,42.0]);
+        return scene.water.add(stream,1,[0.01,0.084,0.12],[0.52,0.32,0.34],0.0,0.18,0.5,0.0);
+    }
+    var step(command) => { tick++; return true; }
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(frame,capture) => {
+        scene.camera.eye[0]=0.42*import("std.math").sin(tick/8.0);
+        if (!capture.render(frame,scene)) return false;
+        if (!stamp.valid()) return true;
+        const c=import("tenon.engine.ui.canvas").Canvas(frame,capture.width,capture.height);
+        const panel=c.crop(10.0,10.0,100.0,56.25);
+        return stamp.whole().draw(panel,layout.Box(0.0,0.0,100.0,56.25),255);
+    }
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Pool | {num} ticks\n",tick);
+    var end(ok) => { stamp.close(); scene.release(); return true; }
+}

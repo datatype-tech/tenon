@@ -1,0 +1,36 @@
+private var pool=import("native.arena");
+private var test=import("std.test");
+private var c=import("std.collections");
+
+var main() => {
+    if (pool.supported()==0) return 77;
+    var parent=c.strings();
+    parent.push("根".repeat(1024));
+    const a=pool.create();
+    const b=pool.create();
+    test.assert(a>0 && b>0 && a!=b && pool.blocks(a)==0 && pool.blocks(b)==0,"empty child");
+    test.assert(pool.enter(a)==1 && pool.enter(b)==0 && pool.drop(a)==0 && pool.create()==0 &&
+        pool.leave(b)==0,"reject nesting, wrong owner and active destruction");
+    const text="水".repeat(9800);
+    test.assert(pool.blocks(a)>0 && pool.blocks(b)==0 && pool.leave(a)==1,"child owns allocations");
+    test.assert(pool.enter(b)==1 && text.length()==9800 && parent.get(0).bytes()==3072,"read owner");
+    var other="旗".repeat(222);
+    test.assert(pool.leave(b)==1 && pool.blocks(b)>0 && pool.blocks(a)>0,"detached");
+    test.assert(pool.drop(a)==1 && pool.drop(a)==0 && pool.enter(a)==0 && pool.blocks(a)==-1 &&
+        other.bytes()==666,"independent release");
+    test.assert(pool.enter(b)==1 && other.at(4)=="旗" && pool.leave(b)==1 &&
+        pool.drop(b)==1 && parent.get(0).length()==1024,"resume and restore");
+    var ids=c.numbers();
+    for (i in 0..32) ids.push(pool.create());
+    test.assert(ids.get(31)>0 && pool.create()==0 && pool.enter(a)==0,"generation and limits");
+    var ok=true;
+    for (i in 0..32) if (pool.drop(ids.get(i))!=1) ok=false;
+    test.assert(ok && pool.leave(0)==0,"release table");
+    for (i in 0..1000) {
+        const id=pool.create();
+        if (pool.enter(id)!=1 || "x".repeat(i+1).bytes()!=i+1 ||
+            pool.blocks(id)<1 || pool.leave(id)!=1 || pool.drop(id)!=1) ok=false;
+    }
+    test.assert(ok && parent.get(0).at(0)=="根","1000 lifetime changes");
+    return test.report();
+}

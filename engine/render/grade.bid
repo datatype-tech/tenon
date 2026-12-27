@@ -1,0 +1,80 @@
+private var math=import("std.math");
+private var api=import("native.rays");
+private var s=import("engine.render.cpu.sampling");
+private var m=import("engine.core.math3");
+private const fields=["exposure","contrast","saturation","temperature","vignette","bloom","hour","fog"];
+private const low=[-12.0,0.25,0.0,-1.0,0.0,0.0,0.0,0.0];
+private const high=[12.0,2.0,3.0,1.0,1.0,2.0,240.0,1.0];
+
+var channel(name) => {
+    for (i in 0..fields.length()) if (name==fields[i]) return i;
+    return -1;
+}
+var bounded(i,value) => i>=0 && i<fields.length() && value>=low[i] && value<=high[i];
+
+// Stored on a camera by value. Changing lenses or jumping between shots
+// never overwrites the constant look on the original scene camera.
+var Grade() => {
+    var exposure=0.0;
+    var contrast=1.0;
+    var saturation=1.0;
+    var temperature=0.0;
+    var vignette=0.0;
+    var bloom=0.0;
+    var hour= -1.0;
+    var fog= -1.0;
+    var parallel=true;
+
+    var active() => exposure!=0.0 || contrast!=1.0 || saturation!=1.0 ||
+        temperature!=0.0 || vignette!=0.0 || bloom!=0.0;
+    var valid() => bounded(0,exposure) && bounded(1,contrast) && bounded(2,saturation) &&
+        bounded(3,temperature) && bounded(4,vignette) && bounded(5,bloom) &&
+        (hour== -1.0 || bounded(6,hour)) && (fog== -1.0 || bounded(7,fog));
+    var set(k,x) => {
+        if (!bounded(k,x)) return false;
+        if (k==0) exposure=x;
+        if (k==1) contrast=x;
+        if (k==2) saturation=x;
+        if (k==3) temperature=x;
+        if (k==4) vignette=x;
+        if (k==5) bloom=x;
+        if (k==6) hour=x;
+        if (k==7) fog=x;
+        return true;
+    }
+    var climate(w,style,lights) => {
+        if (!this.valid()) { w.style=""; return w; }
+        if (w.day.hour<0.0 && hour>=0.0 && w.style!="off")
+            w.day.hour=hour-24.0*math.floor(hour/24.0);
+        if (!w.configure(style,lights)) { w.style=""; return w; }
+        if (fog>=0.0) w.density=fog;
+        return w;
+    }
+
+    // Grade linear light about middle grey. The tint adjusts red/blue
+    // independently of the luminance used by the saturation control.
+    var apply(id,width,height,highlights,scratch) => {
+        if (!this.active()) return true;
+        const mode=parallel ? import("native.environment").grade(id,exposure,contrast,
+            saturation,temperature,vignette,bloom) : 2;
+        if (mode!=2) return mode==1;
+        if (bloom>0.0 && !import("engine.render.bloom").apply(id,width,height,bloom,highlights,scratch))
+            return false;
+        const scale=math.pow(2.0,exposure);
+        const gain=[math.pow(2.0,0.47*temperature),1.0,math.pow(2.0,-0.68*temperature)];
+        const weights=[0.2126,0.7152,0.0722];
+        for (y in 0..height) for (x in 0..width) {
+            const i=y*width+x;
+            const c=s.times(import("engine.render.filter").sample3(id,i,0,0),gain);
+            const l=math.max(0.0,m.dot(c,weights));
+            const u=(2.0*x+1.0)/width-1.0;
+            const v=(2.0*y+1.0)/height-1.0;
+            const edge=1.0-vignette*s.smooth(0.085,1.68,u*u+v*v);
+            const power=scale*edge*math.pow(s.clamp(l/0.18,0.001,1000.0),contrast-1.0);
+            var rgb=[0.0,0.0,0.0];
+            for (k in 0..3) rgb[k]=math.max(0.0,l+saturation*(c[k]-l))*power;
+            if (api.rgb(id,i,0,rgb[0],rgb[1],rgb[2])!=1) return false;
+        }
+        return true;
+    }
+}

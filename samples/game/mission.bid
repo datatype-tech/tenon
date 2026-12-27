@@ -1,0 +1,122 @@
+private var math=import("std.math");
+private var route=import("samples.game.route");
+private var runner=import("samples.game.runner");
+private var combat=import("samples.game.combat");
+private var c=import("std.collections");
+
+var Mission() => {
+    var physics=import("engine.physics.world").Space();
+    var events=import("engine.gameplay.events").Queue();
+    var player=runner.Runner();
+    var foes=combat.Combat();
+    var lit=c.bools();
+    var seals=0;
+    var points=0;
+    var stage=0;
+    var checkpoint=0;
+    var phase="title";
+    var ticks=0;
+    var elapsed=0.0;
+    var clock=0;
+    var transition=0;
+    var warning=0;
+    var danger=0.0;
+    var muted=false;
+
+    var open() => {
+        if (!route.build(physics)) return false;
+        for (i in 0..route.count) lit.push(false);
+        return true;
+    }
+    var close() => { physics.close(); }
+    var remaining() => 90-(ticks/60);
+    var unlocked() => seals==route.count && foes.hp.get(route.count-1)==0;
+    private var switch_to(name) => {
+        phase=name;
+        transition=0;
+        events.emit(name,player.x,player.y,points);
+    }
+    private var restart() => {
+        player=runner.Runner();
+        foes=combat.Combat();
+        for (i in 0..route.count) lit.set(i,false);
+        ticks=0; elapsed=0.0; seals=0; points=0; stage=0;
+        warning=0; checkpoint=0; danger=0.0;
+        events.emit("restart",0.0,0.0,0);
+        this.switch_to("running");
+    }
+
+    private var bombard() => {
+        if (stage<1) return;
+        if (warning>0) {
+            warning--;
+            if (warning==0) {
+                const i=route.segment(danger);
+                const y=route.heights[i];
+                events.emit("shell",danger,y+0.22,i);
+                const dx=player.x-danger;
+                if (math.abs(dx)<1.03 && player.y<y+1.2)
+                    player.damage(events,dx<0.0 ? -1.0 : 1.0,false);
+            }
+        } else if (ticks%171==0) {
+            warning=66;
+            danger=player.x+0.23*player.vx;
+            events.emit("warning",danger,route.heights[route.segment(danger)],0);
+        }
+    }
+
+    private var collect() => {
+        for (i in 0..route.count) {
+            if (lit.get(i) || math.abs(route.signal[i]-player.x)>0.68 ||
+                math.abs(player.y+0.91-route.beacon_y(i,elapsed))>1.09) continue;
+            lit.set(i,true);
+            seals++;
+            points+=125;
+            if (i==2 || i==4) player.hp=math.min(5,player.hp+1);
+            events.emit("seal",route.signal[i],route.beacon_y(i,elapsed),i);
+        }
+    }
+
+    var tick(cmd) => {
+        events.clear();
+        clock++;
+        transition++;
+        if (cmd.mute) muted=!muted;
+        if (cmd.reset || (phase!="running" && phase!="paused" && (cmd.start || cmd.jump))) {
+            this.restart();
+            return true;
+        }
+        if (cmd.start || cmd.pause) {
+            if (phase=="running") this.switch_to("paused");
+            else if (phase=="paused") this.switch_to("running");
+            return true;
+        }
+        if (phase!="running") return true;
+        ticks++;
+        elapsed=double(ticks)/60.0;
+        player.tick(cmd,physics,events);
+        if (player.y< -2.38) {
+            player.damage(events,0.0,true);
+            player.respawn(checkpoint);
+            events.emit("return",player.x,player.y,checkpoint);
+        }
+        const region=route.segment(player.x);
+        if (player.grounded && player.x>=route.left[region]+0.18)
+            checkpoint=math.max(region,checkpoint);
+        stage=math.max(stage,checkpoint/2);
+        const kills=foes.kills;
+        player=foes.tick(player,elapsed,cmd,events);
+        points+=(foes.kills-kills)*85;
+        this.bombard();
+        if (player.hp<=0 || ticks>=5400) {
+            this.switch_to("lost");
+            return true;
+        }
+        this.collect();
+        if (this.unlocked() && player.x>=route.exit && player.grounded) {
+            points+=player.hp*50+this.remaining()*2;
+            this.switch_to("won");
+        }
+        return true;
+    }
+}

@@ -1,0 +1,148 @@
+private var level=import("engine.tml.level");
+private var fields=import("engine.tml.fields");
+private var m=import("engine.core.math3");
+private var render=import("engine.render.scene");
+private var mesh=import("engine.render.mesh");
+
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+
+var LevelScene() => {
+    var scene=render.Scene();
+    var error="";
+    private var has_camera=false;
+    private var has_sky=false;
+    private var visible=0;
+    private var folder="";
+    private var models=import("engine.assets.instances").Instances();
+
+    private var geometry(f,id,kind) => {
+        const rgb=f.vec("color",[0.6,0.6,0.6]);
+        const metal=f.number("metallic",0.0);
+        const rough=f.number("roughness",0.5);
+        const transmit=f.number("transmission",0.0);
+        const ior=f.number("ior",1.5);
+        const emit=f.vec("emission",zero);
+        const pattern=f.text("pattern","none");
+        const scale=f.number("scale",1.0);
+        const tint=f.vec("tint",rgb);
+        const amount=f.number("amount",1.0);
+        if (f.error!="") return f.error;
+        if (!mesh.supported(kind)) return "unknown mesh "+kind;
+        var code=0;
+        if (pattern=="tile") code=1;
+        else if (pattern=="wood") code=2;
+        else if (pattern=="stone") code=3;
+        else if (pattern=="strata") code=4;
+        else if (pattern=="moss") code=5;
+        else if (pattern!="none") return "unknown pattern "+pattern;
+        const mat=scene.surface(rgb,metal,rough,transmit,ior,emit,code,scale,tint,amount);
+        if (mat<0) return "too many materials";
+        const maps=["albedo_map","metal_rough_map","emissive_map","normal_map","occlusion_map"];
+        for (i in 0..5) {
+            const file=f.text(maps[i],"");
+            if (f.error!="") return f.error;
+            if (file!="" && !scene.map(mat,i,import("std.path").join(folder,file)))
+                return "cannot load "+maps[i]+" "+file;
+        }
+        if (f.has("alpha") || f.has("opacity") || f.has("cutoff")) {
+            const mode=f.text("alpha",f.has("cutoff") ? "mask" : "blend");
+            const opacity=f.number("opacity",1.0);
+            const cutoff=f.number("cutoff",0.5);
+            if (f.error!="") return f.error;
+            if (!scene.alpha(mat,mode,opacity,cutoff)) return "invalid alpha mode, opacity or cutoff";
+        }
+        if (!scene.world.set_geometry(id,kind,mat)) return "invalid geometry";
+        visible++;
+        return "";
+    }
+
+    private var light(f,kind,id) => {
+        const d=f.vec("direction",[0.0,-1.0,0.0]);
+        const rgb=m.mul(f.vec("color",one),f.number("intensity",1.0));
+        const range=f.number("range",1000.0);
+        const radius=f.number("radius",0.0);
+        const angle=f.number("angle",0.5);
+        const inner=f.number("inner",15.0);
+        const outer=f.number("outer",30.0);
+        if (f.error!="") return f.error;
+        if (kind=="sun") {
+            if (angle<0.0 || angle>=90.0) return "invalid sun angle";
+            scene.bind_light(id,0,d,rgb,1e6,m.tangent(angle),0.0,0.0);
+        } else if (kind=="rect") {
+            const w=f.number("width",1.0);
+            const h=f.number("height",1.0);
+            if (f.error!="" || w<=0.0 || h<=0.0) return "invalid area light";
+            scene.bind_light(id,3,d,rgb,range,0.0,w,h);
+        } else if (kind=="spot") {
+            if (inner<0.0 || inner>=outer || outer>180.0) return "invalid spotlight angles";
+            scene.bind_light(id,2,d,rgb,range,radius,inner,outer);
+        } else scene.bind_light(id,1,d,rgb,range,radius,0.0,0.0);
+        return "";
+    }
+
+    private var entity(id) => {
+        var f=fields.Fields(scene.world.properties(id));
+        const kind=f.text("type","group");
+        const shape=f.text("mesh",mesh.supported(kind) ? kind : "");
+        const pos=m.point(scene.world.local(id),zero);
+        const rot=f.vec("rot",zero);
+        const size=f.vec("size",one);
+        if (f.error!="") return f.error;
+        if (size[0]==0.0 || size[1]==0.0 || size[2]==0.0) return "zero scale";
+        if (!scene.world.set_local(id,m.transform(pos,rot,size))) return "invalid transform";
+        if (kind=="model" || shape=="model") {
+            const src=f.text("src","");
+            if (f.error!="") return f.error;
+            const reason=models.place(scene,id,folder,src);
+            if (reason=="") visible++;
+            return reason;
+        }
+        if (kind=="sky") {
+            if (has_sky) return "multiple skies";
+            has_sky=true;
+            scene.zenith=f.vec("zenith",scene.zenith);
+            scene.horizon=f.vec("horizon",scene.horizon);
+            scene.ground=f.vec("ground",scene.ground);
+        } else if (kind=="camera") {
+            if (has_camera) return "multiple cameras";
+            has_camera=true;
+            scene.camera.entity=id;
+            scene.camera.fixed_target=f.has("target");
+            scene.camera.fixed_up=f.has("up");
+            scene.camera.target=f.vec("target",zero);
+            scene.camera.up=f.vec("up",one);
+            scene.camera.follow(scene.world);
+            scene.camera.fov=f.number("fov",scene.camera.fov);
+            scene.camera.ortho_height=f.number("ortho",0.0);
+            scene.camera.focus=f.number("focus",0.0);
+            scene.camera.aperture=f.number("aperture",0.0);
+            scene.camera.near_clip=f.number("near",scene.camera.near_clip);
+            scene.camera.far_clip=f.number("far",scene.camera.far_clip);
+        } else if (kind=="light" || kind=="point" || kind=="sun" || kind=="spot" || kind=="rect") {
+            return this.light(f,kind,id);
+        } else if (shape!="") return this.geometry(f,id,shape);
+        return f.error;
+    }
+
+    var init(text,filename) => {
+        var document=level.Level(text,filename);
+        error=document.error;
+        if (error!="") return;
+        scene.world=document.world;
+        folder=import("std.path").dirname(filename);
+        // Process only declarations. Model children are populated by the decoder.
+        const count=scene.world.capacity();
+        for (i in 1..count) {
+            const message=this.entity(i);
+            if (message!="") {
+                error=filename+": "+scene.world.name(i)+": "+message;
+                scene.release();
+                scene=render.Scene();
+                return;
+            }
+        }
+        if (scene.timeline.count()>0) scene.rig=models.lead;
+        if (visible==0) error=filename+": no renderable geometry";
+    }
+}

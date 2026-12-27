@@ -1,0 +1,76 @@
+#include "../render.h"
+#include "../assets/atlas.h"
+#include <string.h>
+
+static bool vec_ok(Vec4 v, float lo, float hi) {
+    return v.x >= lo && v.y >= lo && v.z >= lo && v.x <= hi && v.y <= hi && v.z <= hi;
+}
+
+static int32_t paint(int64_t id, int64_t atlas, int32_t slot, double r, double g, double b,
+                     double metal, double rough, double transmission, double ior, double er,
+                     double eg, double eb, int32_t pattern, double scale, double pr, double pg,
+                     double pb, double amount) {
+    Frame* f = rt_frame(id);
+    Material m = {{r, g, b, metal},
+                  {er, eg, eb, rough},
+                  {transmission, ior, pattern, scale},
+                  {pr, pg, pb, amount},
+                  {{0, 0, 0, 0}}};
+    const Atlas* maps = atlas ? get_atlas(atlas) : NULL;
+    if (!f || (atlas && !maps) ||
+        (slot < 0 ? f->material_count == MAX_MATERIALS : (uint32_t)slot >= f->material_count) ||
+        !vec_ok(m.color, 0, 1) || !vec_ok(m.pattern, 0, 1) || !vec_ok(m.emission, 0, 1e4f) ||
+        !(metal >= 0 && metal <= 1 && rough >= 0 && rough <= 1 && transmission >= 0 &&
+          transmission <= 1 && ior >= 1 && ior <= 4 && pattern >= 0 && pattern <= 5 && scale > 0 &&
+          scale <= 1e4 && amount >= 0 && amount <= 1))
+        return -1;
+    if (slot < 0) {
+        f->scene.transmissive += m.surface.x > 0 && m.color.w < 1;
+        f->scene.materials[f->material_count] = m;
+        return (int32_t)f->material_count++;
+    }
+    // Reuse the acceleration structure, vertex uploads and texture pixels.
+    // Lighting caches must still observe changes to the material constants.
+    Material* old = &f->scene.materials[slot];
+    f->scene.transmissive -= old->surface.x > 0 && old->color.w < 1;
+    f->scene.transmissive += m.surface.x > 0 && m.color.w < 1;
+    memcpy(m.maps, old->maps, sizeof(m.maps));
+    *old = m;
+    if (maps) {
+        Vec4* mask = &f->scene.mapping[slot][0].rotation_mask;
+        Vec4 alpha = maps->mapping[slot][0].rotation_mask;
+        mask->z = alpha.z;
+        mask->w = alpha.w;
+        unsigned prior = old->maps[0].flags;
+        unsigned mode = maps->maps[slot][0].flags & MAP_ALPHA;
+        if ((prior & MAP_ALPHA) != mode) {
+            old->maps[0].flags = (prior & ~MAP_ALPHA) | mode;
+            f->masked = f->blended = false;
+            for (uint32_t i = 0; i < f->material_count; ++i) {
+                unsigned flags = f->scene.materials[i].maps[0].flags;
+                f->masked |= (flags & MAP_ALPHA) != 0;
+                f->blended |= (flags & MAP_BLEND) != 0;
+            }
+        }
+    }
+    f->shading++;
+    return slot;
+}
+
+int32_t tenon_rt_material(int64_t id, double r, double g, double b, double metal, double rough,
+                          double transmission, double ior, double er, double eg, double eb,
+                          int32_t pattern, double scale, double pr, double pg, double pb,
+                          double amount) {
+    return paint(id, 0, -1, r, g, b, metal, rough, transmission, ior, er, eg, eb, pattern, scale,
+                 pr, pg, pb, amount);
+}
+
+int32_t tenon_rt_revise(int64_t id, int64_t atlas, int32_t slot, double r, double g, double b,
+                        double metal, double rough, double transmission, double ior, double er,
+                        double eg, double eb, int32_t pattern, double scale, double pr, double pg,
+                        double pb, double amount) {
+    if (slot < 0)
+        return -1;
+    return paint(id, atlas, slot, r, g, b, metal, rough, transmission, ior, er, eg, eb, pattern,
+                 scale, pr, pg, pb, amount);
+}

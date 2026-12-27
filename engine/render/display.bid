@@ -1,0 +1,47 @@
+private var canvas=import("native.screen");
+private var r=import("native.rays");
+private var math=import("std.math");
+
+private var channel(x) => num(math.min(1.0,math.max(0.0,x))*255.0+0.5);
+private var encode(v,tone) => {
+    var x=math.max(0.0,v);
+    if (tone==1) x=x*(2.51*x+0.03)/(x*(2.43*x+0.59)+0.14);
+    if (tone==2) x=x/(1.0+x);
+    if (x>=1.0) return 255;
+    return channel(x<=0.0031308 ? 12.92*x : 1.055*math.pow(x,1.0/2.4)-0.055);
+}
+
+private var rgb(id,i,pass,gain,tone) => {
+    if (pass==0 || pass==4) {
+        const k=pass==4 ? 8 : 0;
+        const a=encode(gain*r.read(id,i,k,pass==0 ? 2 : 0),tone);
+        const b=encode(gain*r.read(id,i,k+1,pass==0 ? 2 : 0),tone);
+        const c=encode(gain*r.read(id,i,k+2,pass==0 ? 2 : 0),tone);
+        return a*65536+b*256+c;
+    }
+    if (pass==3) {
+        return channel(0.5+0.5*r.read(id,i,4,0))*65536+
+               channel(0.5+0.5*r.read(id,i,5,0))*256+channel(0.5+0.5*r.read(id,i,6,0));
+    }
+    if (pass==2) {
+        return channel(0.5+r.read(id,i,12,0)/64.0)*65536+channel(0.5+r.read(id,i,13,0)/64.0)*256;
+    }
+    if (pass==7) return (num(r.read(id,i,14,0))*2654435761)%16777216;
+    var v=r.read(id,i,pass==1 ? 3 : (pass==5 ? 7 : 11),0);
+    if (pass!=5) v=v>0.0 ? 1.0/(1.0+v*0.2) : 0.0;
+    return channel(v)*65793;
+}
+
+// Staging is cached per completed frame, AOV and display transform. UI is applied once
+// to these bytes, never to linear film, temporal history, model textures or PFM exports.
+var prepare(id,width,height,pass,exposure,tone) => {
+    const state=canvas.begin(id,width,height,pass,exposure,tone);
+    if (state!=1) return state==2;
+    if ((pass==0 || pass==4) && canvas.color(id)==1) return canvas.finish(id)==1;
+    const gain=pass==4 ? 1.0 : math.pow(2.0,exposure);
+    const mode=pass==4 ? 0 : tone;
+    for (i in 0..(width*height)) {
+        if (canvas.put(id,i,rgb(id,i,pass,gain,mode))==0) return false;
+    }
+    return canvas.finish(id)==1;
+}

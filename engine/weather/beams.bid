@@ -1,0 +1,86 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+private var api=import("native.rays");
+
+// Clip to a finite range sphere and the spot cone before sampling. Moving
+// the samples toward the source resolves a narrow shaft even at long range.
+private var scatter(ctx,w,index,eye,d,near,far) => {
+    const a=ctx.lights;
+    const i=index*14;
+    const offset=m.sub(eye,s.read(a,i+1));
+    const axis=s.read(a,i+4);
+    const range=a.get(i+10);
+    const spread=a.get(i+11);
+    const outer=a.get(i)==2.0 ? a.get(i+13) : 0.0;
+    const b=m.dot(offset,d); const q=m.dot(offset,offset);
+    const h=m.dot(offset,axis); const v=m.dot(d,axis);
+    const closest=math.max(0.0,q-b*b);
+    const disc=range*range-closest;
+    if (disc<=0.0) return 0.0;
+    near=math.max(near,-b-math.sqrt(disc));
+    far=math.min(far,-b+math.sqrt(disc));
+    if (near>=far) return 0.0;
+    if (outer>0.0) {
+        if (v>0.0) near=math.max(near,-h/v);
+        else if (v<0.0) far=math.min(far,-h/v);
+        else if (h<=0.0) return 0.0;
+        const k=outer*outer;
+        const r=v*v-k;
+        const l=h*v-k*b;
+        const c=h*h-k*q;
+        const delta=l*l-r*c;
+        if (math.abs(r)<1e-10) {
+            if (l>0.0) near=math.max(near,-0.5*c/l);
+            else if (l<0.0) far=math.min(far,-0.5*c/l);
+            else if (c<0.0) return 0.0;
+        } else if (delta<=0.0) {
+            if (r<0.0) return 0.0;
+        } else {
+            const center= -l/r;
+            const half=math.sqrt(delta)/math.abs(r);
+            if (r<0.0) {
+                near=math.max(near,center-half);
+                far=math.min(far,center+half);
+            } else if (v>0.0) near=math.max(near,center+half);
+            else far=math.min(far,center-half);
+        }
+        if (near>=far) return 0.0;
+    }
+    const radius=math.sqrt(closest+math.max(0.04,spread*spread));
+    const first=(near+b)/(radius+math.abs(near+b));
+    const step=((far+b)/(radius+math.abs(far+b))-first)/6.0;
+    var sum=0.0;
+    for (j in 0..6) {
+        const u=first+(j+0.5)*step;
+        const t=1.0-math.abs(u);
+        const x=radius*u/t;
+        const at=x-b;
+        const r2=math.max(1e-6,q-b*b+x*x);
+        const dist=math.sqrt(r2);
+        const spot=outer>0.0 ? s.smooth(outer,a.get(i+12),(h+v*at)/dist) : 1.0;
+        if (spot<=0.0) continue;
+        if (dist>0.005) {
+            const p=m.add(eye,m.mul(d,at));
+            const dir=m.mul(m.add(offset,m.mul(d,at)),-1.0/dist);
+            if (api.blocked(ctx.frame,p[0],p[1],p[2],dir[0],dir[1],dir[2],0.001,dist-0.002)!=0) continue;
+        }
+        const edge=math.max(0.0,1.0-r2/(range*range));
+        const p=math.max(0.4356,1.1156+0.68*x/dist);
+        const phase=0.070377/(p*math.sqrt(p));
+        const trans=math.exp(-w.density*(dist+math.max(0.0,at-w.fog_start)));
+        sum+=w.density*phase*trans*edge*edge*spot*step/(radius*(t*t+u*u));
+    }
+    return sum;
+}
+
+var integrate(ctx,w,origin,d,z,rgb) => {
+    const lens=ctx.camera;
+    const far=z>0.0 ? math.min(lens.far,z/math.max(0.001,m.dot(d,lens.forward))) : lens.far;
+    for (var k=0;k<ctx.beams.length();k+=2) {
+        const i=num(ctx.beams.get(k));
+        const factor=scatter(ctx,w,i,origin,d,lens.near,far)*ctx.beams.get(k+1);
+        rgb=m.add(rgb,m.mul(s.read(ctx.lights,i*14+7),factor));
+    }
+    return rgb;
+}

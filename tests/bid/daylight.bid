@@ -1,0 +1,55 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var rt=import("native.render");
+private var near(a,b) => math.abs(a-b)<1e-9;
+private const zero=[0.0,0.0,0.0];
+private const white=[1.0,1.0,1.0];
+
+var main() => {
+    var sun=import("engine.weather.daylight").Clock();
+    test.assert(sun.valid() && sun.sample(60.0,0.0) && !sun.active,"default uses authored lights");
+    sun.hour=0.0; sun.period=12.0; sun.heading=0.0; sun.latitude=0.0;
+    test.assert(sun.sample(3.0,0.0) && near(sun.direction[0],1.0) && near(sun.elevation,0.0),"east");
+    test.assert(sun.sample(6.0,0.0) && near(sun.direction[1],1.0) && sun.stars==0.0,"zenith");
+    test.assert(sun.sample(9.0,0.0) && near(sun.direction[0],-1.0) && near(sun.elevation,0.0),"west");
+    test.assert(sun.sample(12.0,0.0) && near(sun.elevation,-1.0) && near(sun.direction[1],1.0) &&
+        near(sun.stars,1.0) && sun.fill<0.1,"full moon");
+    test.assert(sun.sample(120000.0,1.0) && near(sun.local_hour,0.0) && sun.stars==0.0,"overcast midnight");
+    sun.heading=90.0;
+    test.assert(sun.sample(3.0,0.0) && near(sun.direction[2],-1.0),"north rotation");
+    sun.latitude=76.0;
+    for (k in [1.0,-1.0]) {
+        sun.declination=k*23.4;
+        for (i in 0..12) test.assert(sun.sample(double(i),0.33) &&
+            sun.elevation*k>0.0 && near(m.dot(sun.direction,sun.direction),1.0),"polar season");
+    }
+    sun.declination=91.0;
+    test.assert(!sun.sample(0.0,0.0),"declination bounds");
+    var scene=import("engine.render.scene").Scene();
+    const paint=scene.surface(white,0.0,0.4,0.0,1.0,white,0,1.0,white,0.0);
+    const bulb=scene.surface(white,0.0,0.4,0.0,1.0,white,0,1.0,white,0.0);
+    test.assert(scene.sunlit(paint) && scene.sunlit(paint) && !scene.sunlit(-1) && !scene.sunlit(2),"emission mask");
+    scene.point(zero,white,2.0,0.0);
+    scene.sun([0.0,-1.0,0.0],white,0.0);
+    var sky=import("engine.weather.sky").Sky();
+    sky.day.hour=0.0;
+    test.assert(sky.configure("off",scene.lights.resolved) && sky.active,"override inactive background");
+    var night=scene;
+    night.daylight(sky);
+    test.assert(near(night.materials.get(paint*16+7),sky.day.fill) && near(night.materials.get(bulb*16+7),1.0)
+        && near(scene.materials.get(paint*16+7),1.0),"no shared table mutation");
+    const frame=rt.create(0,-1);
+    test.assert(frame>0 && import("engine.effects.submit").upload(frame,night),"submit night scene");
+    const lamps=night.lights.resolved;
+    test.assert(lamps.length()==28 && lamps.get(0)==0.0 && near(lamps.get(7),sky.day.power[0]) &&
+        lamps.get(14)==1.0 && near(lamps.get(21),1.0),"sun is first, point light unchanged");
+    test.assert(import("engine.effects.submit").upload(frame,scene) && lamps.get(0)==1.0 &&
+        near(lamps.get(21),1.0),"authored order and power restored");
+    var room=import("engine.render.scene").Scene();
+    room.daylight(sky);
+    test.assert(import("engine.effects.submit").upload(frame,room) && room.lights.resolved.length()==14,
+        "no authored sun required");
+    rt.destroy(frame);
+    return test.report();
+}

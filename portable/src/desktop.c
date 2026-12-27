@@ -1,0 +1,128 @@
+#include "desktop.h"
+#include <runtime.h>
+#include <stdio.h>
+#include <math.h>
+#define STB_IMAGE_WRITE_STATIC
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include <stb_image_write.h>
+
+Input input = {.x = -1, .y = -1, .running = true};
+bool headless = false;
+int renderer;
+int config[OPTIONS] = {800, 450, 0, -1, 0, 0, -1, -1, 2, [EFFECTS] = 1};
+int limit, stride;
+static int ticks;
+static double clock_time, lag;
+const char* capture;
+const char *input_file, *record_file, *save_dir, *audio_file;
+
+void port_button(int code, bool pressed) {
+    if (pressed) {
+        input.edge |= code & ~input.mouse;
+        input.mouse |= code;
+    } else
+        input.mouse &= ~code;
+}
+Box2 port_letterbox(int w, int h) {
+    if (w < 1 || h < 1)
+        return (Box2){0, 0, 1, 1};
+    double s = fmin((double)w / screen.width, (double)h / screen.height);
+    int x = high(1, round(screen.width * s)), y = high(1, round(screen.height * s));
+    return (Box2){(w - x) / 2, (h - y) / 2, x, y};
+}
+void port_mouse(int x, int y, Box2 b) {
+    input.x = (int)floor((x - b.x) * (double)screen.width / b.w);
+    input.y = (int)floor((y - b.y) * (double)screen.height / b.h);
+}
+int32_t tenon_port_open(const char* title) {
+    if (!port_options() || !port_surface(config[WIDTH], config[HEIGHT]))
+        return 0;
+    if (!headless && !port_open_window(title)) {
+        port_release();
+        fputs("Tenon: cannot open the game window\n", stderr);
+        return 0;
+    }
+    return 1;
+}
+// Desktop windows have no host page or on-screen touch controls.
+int32_t tenon_port_pad(int32_t kind, int32_t mask, const char* mark, const char* label) {
+    (void)kind;
+    (void)mask;
+    (void)mark;
+    (void)label;
+    return 1;
+}
+int32_t tenon_port_option(int32_t index) {
+    return (unsigned)index < OPTIONS ? config[index] : 0;
+}
+int32_t tenon_port_input(int32_t index) {
+    int state[] = {input.held | input.controller | input.mouse,
+                   input.edge,
+                   input.x,
+                   input.y,
+                   input.move,
+                   input.aim};
+    return (unsigned)index < 6 ? state[index] : 0;
+}
+int32_t tenon_port_progress(int32_t completed, int32_t total) {
+    (void)completed;
+    (void)total;
+    if (!headless)
+        port_poll();
+    return input.running ? 1 : 0;
+}
+int32_t tenon_port_pump(void) {
+    if (limit && ticks >= limit)
+        return 0;
+    int steps = stride;
+    if (!headless && stride && limit) {
+        // Explicit stride makes an offline GL capture reproducible, even
+        // when shader compilation takes longer than a simulation tick.
+        input.edge = 0;
+        port_poll();
+        if (!input.running)
+            return 0;
+    } else if (!headless) {
+        input.edge = 0;
+        do {
+            port_poll();
+            if (!input.running)
+                return 0;
+            double now = port_seconds();
+            lag += clock_time ? fmin((now - clock_time) * 60, 8) : 1;
+            clock_time = now;
+            if (lag < 1)
+                port_idle();
+        } while (lag < 1);
+        steps = (int)lag;
+        lag -= steps;
+    }
+    if (limit)
+        steps = low(steps, limit - ticks);
+    ticks += steps;
+    return steps;
+}
+int32_t tenon_port_show(void) {
+    return headless || port_present();
+}
+
+bool port_wants_capture(void) {
+    return capture && (!limit || ticks == limit);
+}
+static int write_png(void) {
+    int n = screen.width * screen.height;
+    for (int i = 0; i < n; ++i) {
+        uint32_t p = screen.pixels[i];
+        screen.pixels[i] = (p & 0xff00ff00) | ((p & 255) << 16) | ((p >> 16) & 255);
+    }
+    return stbi_write_png(capture, screen.width, screen.height, 4, screen.pixels, screen.width * 4);
+}
+int32_t tenon_port_close(void) {
+    if (!headless)
+        port_close_window();
+    int ok = !capture || write_png();
+    if (!ok)
+        fprintf(stderr, "Tenon: cannot write %s\n", capture);
+    port_release();
+    return ok;
+}

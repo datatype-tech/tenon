@@ -1,0 +1,123 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var s=import("engine.render.cpu.sampling");
+private var m=import("engine.core.math3");
+private var water=import("engine.fluid.water");
+
+// Longitudinal coordinate is world z. The artist supplies the centre, water
+// level, half-width and flow velocity at each control section.
+var Channel() => {
+    private var sections=c.doubles();
+    var count() => sections.length()/5;
+    var first() => sections.get(0);
+    var last() => sections.get(sections.length()-5);
+    var add(z,center,level,width,speed) => {
+        if (!(math.abs(z)<=1e5 && math.abs(center)<=1e5 && math.abs(level)<=1e5 &&
+            width>0.0 && width<1e5 && math.abs(speed)<=50.0) ||
+            (this.count()>0 && z<=this.last())) return false;
+        for (v in [z,center,level,width,speed]) sections.push(v);
+        return true;
+    }
+    private var tangent(i,k) => {
+        const a=math.max(0,i-5);
+        const b=math.min(sections.length()-5,i+5);
+        return (sections.get(b+k)-sections.get(a+k))/(sections.get(b)-sections.get(a));
+    }
+    var at(z) => {
+        const n=sections.length();
+        if (n==0) return [0.0,0.0,0.0,0.0];
+        if (n==5) return [sections.get(1),sections.get(2),sections.get(3),sections.get(4)];
+        var i=0;
+        while (i+10<n && sections.get(i+5)<z) i+=5;
+        const dz=sections.get(i+5)-sections.get(i);
+        const u=s.clamp((z-sections.get(i))/dz,0.0,1.0);
+        const q=u*u*(3.0-2.0*u);
+        var result=[0.0,0.0,0.0,0.0];
+        for (k in 1..5) {
+            const a=sections.get(i+k); const b=sections.get(i+5+k);
+            const v=(1.0-q)*a+q*b+dz*u*(u-1.0)*
+                ((u-1.0)*this.tangent(i,k)+u*this.tangent(i+5,k));
+            result[k-1]=k==3 ? math.max(0.01,v) : v;
+        }
+        return result;
+    }
+}
+
+var River() => {
+    var path=Channel();
+    var sheet=import("engine.fluid.sheet").Sheet();
+    var basin=import("engine.fluid.ripples").Basin();
+    private var surface=c.doubles();
+    private var previous=import("engine.fluid.ripples").Basin();
+    var blend=1.0;
+    var history() => previous;
+
+    // Recycle two grids with identical bathymetry for bounded timeline seeks.
+    var swap() => {
+        const scratch=previous;
+        previous=basin;
+        basin=scratch;
+        basin.reset();
+    }
+    var enable_history() => {
+        const spacing=(path.last()-path.first())/sheet.height;
+        if (!previous.build(sheet.width+1,sheet.height+1,spacing,0.64)) return false;
+        for (j in 0..=sheet.height) for (i in 0..=sheet.width) {
+            const bank=math.min(i,sheet.width-i)*2.0/sheet.width;
+            previous.depth(i,j,0.14+bank*0.5);
+        }
+        return true;
+    }
+
+    var build(scene,nx,nz,fall) => {
+        if (path.count()<2 || nx<4 || nz<4) return false;
+        const spacing=(path.last()-path.first())/nz;
+        if (!basin.build(nx+1,nz+1,spacing,0.64)) return false;
+        const mat=scene.material([0.018,0.21,0.193],0.14,0.13);
+        if (!sheet.build(scene,"Current",mat,nx,nz)) return false;
+        for (j in 0..=nz) for (i in 0..=nx) {
+            const bank=math.min(i,nx-i)*2.0/nx;
+            basin.depth(i,j,0.14+bank*0.5);
+            for (k in 0..3) surface.push(0.0);
+        }
+        return scene.water.add(sheet.entity,water.river,[0.012,0.19,0.166],[0.78,0.32,0.39],
+                               0.0,1.85,0.97,fall);
+    }
+
+    var splash(x,z,radius,force) => this.impulse(basin,x,z,radius,force);
+    var impulse(target,x,z,radius,force) => {
+        const section=path.at(z);
+        const i=(0.5+(x-section[0])/(2.0*section[2]))*sheet.width;
+        const j=(z-path.first())*sheet.height/(path.last()-path.first());
+        return target.splash(i,j,radius*sheet.width/(2.0*section[2]),force);
+    }
+
+    private var point(i,j) => s.read(surface,(j*(sheet.width+1)+i)*3);
+    var pose(scene,time) => {
+        const nx=sheet.width; const nz=sheet.height;
+        const origin=double(path.first());
+        const span=double(path.last())-origin;
+        for (j in 0..=nz) {
+            const z=origin+span*double(j)/nz;
+            const q=path.at(z);
+            const v=z-q[3]*time;
+            for (i in 0..=nx) {
+                const x=q[0]+(2.0*i/nx-1.0)*q[2];
+                const ridge=math.sin(3.59*v+0.72*math.sin(3.1*x+time));
+                const r=0.026*ridge+0.014*math.cos(x*5.27+v*7.48)+0.009*math.cos(v*11.38-x*8.43);
+                const wave=basin.level(i,j);
+                const ripple=blend<1.0 ? wave*blend+(1.0-blend)*previous.level(i,j) : wave;
+                const y=q[1]+r+ripple*0.83;
+                const k=(j*(nx+1)+i)*3;
+                surface.set(k,x); surface.set(k+1,y); surface.set(k+2,z);
+            }
+        }
+        const g=scene.geometry;
+        for (j in 0..=nz) for (i in 0..=nx) {
+            const u=m.sub(this.point(math.min(i+1,nx),j),this.point(math.max(i-1,0),j));
+            const v=m.sub(this.point(i,math.min(j+1,nz)),this.point(i,math.max(j-1,0)));
+            g.deform(sheet.index(i,j),this.point(i,j),m.unit(m.cross(v,u)));
+        }
+        return true;
+    }
+}

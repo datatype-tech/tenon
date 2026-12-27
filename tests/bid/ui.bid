@@ -1,0 +1,99 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var rect=import("engine.ui.layout");
+private var fb=import("native.screen");
+private var rt=import("native.render");
+private var anim=import("engine.ui.animation");
+
+var main() => {
+    const box=rect.Box(0.0,0.0,300.0,80.0).inset(10.0,5.0);
+    const left=box.cell(0,2,20.0,false);
+    const right=box.cell(1,2,20.0,false);
+    test.assert(left.w==130.0 && right.x==160.0 && !left.contains(140.0,10.0),"row layout");
+    var chart=import("engine.ui.chart").Chart();
+    test.assert(!chart.fit(left,0.0,0.0,-1.0,2.0) &&
+        chart.fit(left,-2.0,-1.0,4.0,2.0),"chart bounds");
+    const mark=chart.point(0.75,-0.25);
+    const sample=chart.unproject(mark[0]+chart.area.x,mark[1]+chart.area.y);
+    test.assert(math.abs(sample[0]-0.75)+math.abs(sample[1]+0.25)<1e-9,"chart pointer inversion");
+    var focus=import("engine.ui.focus").Focus();
+    test.assert(focus.add("one",left,true) && focus.add("off",left,false) &&
+        !focus.add("one",right,true) && focus.add("two",right,true),"unique keys");
+    focus.move(-1);
+    test.assert(focus.selected()=="two","back wrap");
+    focus.move(1);
+    test.assert(focus.selected()=="one","skip disabled");
+    test.assert(focus.pointer(30.0,20.0,true,false)=="" && focus.pressed()=="one","capture");
+    test.assert(focus.pointer(170.0,20.0,false,true)=="" && focus.pressed()=="","cancel");
+    test.assert(focus.pointer(170.0,20.0,true,true)=="two","single poll click");
+    focus.clear();
+    test.assert(focus.selected()=="" && focus.pointer(0.0,0.0,true,true)=="","clear");
+    var a=anim.Spring();
+    var b=anim.Spring();
+    for (i in 0..12) a.step(1.0,2.0,1.0/60.0);
+    test.assert(math.abs(a.value-b.step(1.0,2.0,0.2))<1e-8,"frame rate independent");
+    test.assert(anim.window(1.5,1.0,3.0,0.25)==1.0 && anim.window(3.0,1.0,3.0,0.25)==0.0,"window");
+
+    var s=import("samples.studio").build();
+    const id=rt.create(0,-1);
+    var capture=import("engine.render.capture").Capture();
+    capture.spp=1; capture.width=410; capture.height=270; capture.bounces=0;
+    test.assert(capture.render(id,s) && capture.display(id,0),"display");
+    var c=import("engine.ui.canvas").Canvas(id,410,270);
+    c.rect(0.0,0.0,410.0,270.0,0,255);
+    const clipped=c.crop(40.0,20.0,80.0,60.0).crop(-20.0,30.0,60.0,60.0).layer(0.0,0.0,0.5);
+    clipped.rect(-100.0,-100.0,300.0,300.0,0xffffff,255);
+    test.assert(fb.get(id,60*410+39)==0 && fb.get(id,60*410+40)==0x808080 &&
+        fb.get(id,79*410+79)==0x808080 && fb.get(id,80*410+79)==0,"nested scissor and alpha");
+    test.assert(fb.fill(id,0,0,40,40,0x123456,-3)==0,"reject invalid alpha");
+    var fonts=import("engine.ui.fonts").Fonts();
+    test.assert(fonts.open(import("std.process").arg(1)),"open font pair");
+    const width=c.measure(fonts.latin,"AAAA",11.0);
+    const lines=import("engine.ui.widgets").wrap(c,fonts.latin,"AAA AAA\nAAA",11.0,width);
+    test.assert(width>10.0 && lines.length()==3 && lines.get(1)=="AAA","measured break");
+    clipped.text(fonts.han,"灯火通明",20.0,20.0,24.0,1,0xff0000,255);
+    var painted=0;
+    var overflow=0;
+    for (y in 0..100) {
+        for (x in 0..125) {
+            const rgb=fb.get(id,y*410+x);
+            if (x>=40 && x<80 && y>=50 && y<80) { if (rgb!=0x808080) painted++; }
+            else if (rgb!=0) overflow++;
+        }
+    }
+    test.assert(painted>20 && overflow==0,"glyph stamp respects clip");
+    var field=import("engine.ui.field").Field();
+    const area=rect.Box(130.0,32.0,74.0,22.0);
+    const label="Sea 航道 water";
+    test.assert(field.reset(label,40) && field.edit.apply(5,"",0)==1 &&
+        field.draw(c,fonts,area,13.0,"",0xffffff,0xffff00,true),"field, mixed script");
+    test.assert(focus.add("name",area,true),"text pointer target");
+    field.edit.apply(6,"",0);
+    field.draw(c,fonts,area,13.0,"",0xffffff,0xffff00,true);
+    focus.pointer(130.0,38.0,true,true);
+    test.assert(field.pointer(c,fonts,area,13.0,focus,"name") && field.edit.line.caret()>0,
+        "pointer respects scroll");
+    field.edit.apply(5,"",0);
+    field.draw(c,fonts,area,13.0,"",0xffffff,0xffff00,true);
+    focus.pointer(130.0,38.0,true,false);
+    test.assert(field.pointer(c,fonts,area,13.0,focus,"name") && field.edit.line.caret()==0,
+        "pointer caret");
+    focus.pointer(320.0,33.0,false,true);
+    test.assert(field.pointer(c,fonts,area,13.0,focus,"name") &&
+        field.edit.line.selected()==label,"drag selection outside clip");
+    test.assert(field.edit.apply(2,"shui",3)==1 && field.value()==label &&
+        field.edit.apply(14,"",0)==1 && field.edit.preedit=="shui" &&
+        field.draw(c,fonts,area,13.0,"",0xffffff,0xffff00,true),"preedit separate from line");
+    test.assert(field.edit.apply(1,"水",0)==1 && field.value()=="水" &&
+        field.edit.preedit=="" && field.edit.apply(14,"",0)==14,"commit");
+    field.edit.apply(12,"",0);
+    test.assert(field.edit.line.selected()==label,"undo composition");
+    field.edit.apply(18,"",0);
+    test.assert(field.value()=="" && field.edit.apply(15,"",0)==15 && field.value()==label,
+        "browser cut and cancel");
+    test.assert(fb.get(id,31*410+140)==0 && fb.get(id,40*410+204)==0,"text clip");
+    fonts.close();
+    s.release();
+    rt.destroy(id);
+    return test.report();
+}

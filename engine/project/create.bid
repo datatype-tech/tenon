@@ -1,0 +1,62 @@
+private var fs=import("std.fs");
+private var std=import("std");
+private var cli=import("engine.project.sdk");
+
+private var copy(src,dest,game) => {
+    const file=std.result(fs.read(src));
+    if (!file.ok) return false;
+    var code=file.value;
+    if (game!="") {
+        code=code.replace("import(\"samples."+game+".","import(\"game.")
+                 .replace("import(\"samples.game.","import(\"tenon.samples.game.")
+                 .replace("import(\"samples.waters.","import(\"tenon.samples.waters.")
+                 .replace("import(\"samples.wind.","import(\"tenon.samples.wind.")
+                 .replace("import(\"samples.rehearsal.","import(\"tenon.samples.rehearsal.")
+                 .replace("import(\"engine.","import(\"tenon.engine.")
+                 .replace("import(\"native.","import(\"tenon.native.");
+    }
+    return fs.write(dest,code);
+}
+
+private var starter(root,dir) =>
+    copy(root+"/templates/starter/main.bid",dir+"/main.bid","") &&
+    copy(root+"/templates/starter/game.bid",dir+"/game.bid","");
+
+private var sample(root,dir,template) => {
+    const sailing=template=="voyage";
+    const showcase=template=="showcase";
+    const module=showcase ? "showcase" : (sailing ? "voyage" : "game");
+    if (!fs.mkdir(dir+"/game")) return false;
+    const src=root+"/samples/"+module;
+    const files=std.result(fs.list(src));
+    if (!files.ok) return false;
+    for (name in files.value) {
+        if (name.ends_with(".bid") && !copy(src+"/"+name,dir+"/game/"+name,module)) return false;
+    }
+    if (showcase) return fs.mkdir(dir+"/assets") &&
+        copy(root+"/samples/timelines/Watch.json",dir+"/assets/Watch.json","") &&
+        fs.write(dir+"/main.bid",
+            "var main() => import(\"tenon.engine.app.player\").launch(\n"+
+            "    import(\"game.showcase\").Showcase(),\"Tenon Showcase\");\n");
+    if (sailing && (!fs.mkdir(dir+"/assets") ||
+        !copy(root+"/samples/timelines/Harbor.json",dir+"/assets/Harbor.json","") ||
+        !copy(root+"/samples/timelines/Voyage.json",dir+"/assets/Intro.json",""))) return false;
+    if (sailing) return fs.write(dir+"/main.bid",
+        "var main() => import(\"tenon.engine.app.player\").launch(\n"+
+        "    import(\"game.voyage\").Voyage(),\"Voyage\");\n");
+    return fs.write(dir+"/main.bid",
+        "var main() => import(\"tenon.engine.app.player\").launch(\n"+
+        "    import(\"game.crossing\").Crossing(),\"Ember Crossing\");\n");
+}
+
+var init(sdk,dir,template) => {
+    if (!fs.exists(dir) && !import("engine.app.output").folder(dir)) return 1;
+    const contents=std.result(fs.list(dir));
+    if (!contents.ok || contents.value.length()!=0) return cli.error("expected an empty directory: "+dir);
+    if (!sdk.bind(dir) || !fs.write(dir+"/bid.mod","package game 0.1.0\nrequire tenon 0.1.0 .tenon/sdk\n") ||
+        !fs.write(dir+"/.gitignore","/.tenon/\n/build/\n/tenon-game.png\n") ||
+        !(template=="starter" ? starter(sdk.root,dir) : sample(sdk.root,dir,template)))
+        return cli.error("could not initialize "+dir);
+    print("Created {str} Bid project in {str}\n",template,dir);
+    return 0;
+}

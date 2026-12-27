@@ -1,0 +1,44 @@
+private var tml=import("engine.tml.level");
+private var level=import("engine.assets.level");
+private var json=import("std.json");
+private var test=import("std.test");
+
+private var rejects(source) => {
+    var data=tml.Level(source,"Test.tnm");
+    return data.error!="" && data.world.count()==1;
+}
+
+var main() => {
+    const a="level Test {\n// 注释\n embed {from a/b.tns as b; onto $Child;}\n";
+    const b="entity Root { type=prop; pos=1,2,3; entity Child { pos=[3,0,-1];";
+    const c=" label=\"中文\"; active=true; hp = 40; tags=[one,two]; } } }";
+    const text=a+b+c;
+    var doc=tml.Level(text,"folder/Test.tnm");
+    test.assert(doc.error=="" && doc.world.count()==3,"tree ignores script directives");
+    const id=doc.world.find("Child");
+    const transform=doc.world.transform(id);
+    test.assert(transform[3]==4.0 && transform[7]==2.0 && transform[11]==2.0,"nested translation");
+    const props=doc.world.properties(id);
+    test.assert(props.length()==4 && props.get("active").boolean(),"typed attributes exclude pos");
+    test.assert(props.get("label").string()=="中文" && props.get("hp").integer()==40,"UTF-8 and integer");
+    test.assert(props.get("tags").at(1).string()=="two","array values");
+    const change=doc.edited("Child","hp",json.from_integer(52));
+    test.assert(change==text.replace("hp = 40","hp = 52"),"preserve comments and whitespace");
+    const split=" ".repeat(767)+"// split comment\nlevel Test {entity A {label=\""+"界".repeat(1024)+"\";}}";
+    var long=tml.Level(split,"Test.tnm");
+    test.assert(long.error=="" && long.world.properties(1).get("label").string().length()==1024,
+                "comment and UTF-8 token across scanner blocks");
+    test.assert(rejects("level Wrong {}"),"filename");
+    test.assert(rejects("level Test {} level Test {}"),"exactly one level");
+    test.assert(rejects("level Test {entity A {} entity A {}}"),"duplicate names");
+    test.assert(rejects("level Test {entity A {hp=1;hp=2;}}"),"duplicate field");
+    test.assert(rejects("level Test {entity A {pos=1,false,2;}}"),"typed positions");
+    test.assert(rejects("level Test {entity A {pos=1,2;}}"),"position dimensions");
+    test.assert(rejects("level Test {entity A {hp=1e999;}}"),"finite numbers");
+    test.assert(rejects("level Test {entity A {label=\"bad;}}"),"unterminated string");
+    test.assert(rejects("level Test {entity A {}"),"missing brace");
+    test.assert(rejects("level Test {entity A {hp=3}}"),"missing semicolon");
+    var result=level.LevelScene("level Test {entity A {type=box; roughness=high;}}","Test.tnm");
+    test.assert(result.error!="","invalid material field");
+    return test.report();
+}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07151c">
+  <meta name="color-scheme" content="dark">
+  <title>Tenon</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23ffcd7b' fill-rule='evenodd' d='M20 1L39 20L20 39L1 20ZM20 12L12 20L20 28L28 20Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="player.css">
+  <script type="module" src="player.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><span aria-hidden="true"></span>TENON</div>
+    <h1></h1>
+    <nav aria-label="游戏选项">
+      <button id="tapes" type="button" title="回放" aria-label="回放" aria-expanded="false" aria-controls="library">
+        <svg viewBox="0 0 24 24"><path d="M4 8l2-4h12l2 4v11H4ZM4 9h16M10 12l4 2-4 2Z"/></svg>
+      </button>
+      <button id="pause" type="button" data-key="512" aria-label="暂停或继续" title="暂停或继续 (P)">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
+      </button>
+      <button id="audio" type="button" aria-label="静音" title="静音" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="on" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg>
+      </button>
+      <button id="fullscreen" type="button" aria-label="全屏" title="全屏">
+        <svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>
+      </button>
+    </nav>
+    <div id="library" hidden>
+      <button id="save" data-key="262144" type="button">保存本局回放</button>
+      <button id="play" type="button">播放上次回放</button>
+      <div id="takeover" hidden>
+        <label for="seek"><span id="seek-title">接手时间</span><span id="clock"></span></label>
+        <input type="range" id="seek" min="1" step="1">
+        <button id="continue" type="button">从这里继续游戏</button>
+      </div>
+      <button id="export" type="button">导出 .tnr</button>
+      <button id="import" type="button">导入 .tnr</button>
+      <input id="file" type="file" accept=".tnr" hidden>
+      <a id="wave" hidden download="tenon.wav">下载本局音频 .wav</a>
+      <button id="fresh" type="button">重新开始</button>
+    </div>
+  </header>
+  <section class="viewport">
+    <canvas width="800" height="450" tabindex="0" aria-label="游戏画面"></canvas>
+    <canvas id="world" hidden aria-hidden="true"></canvas>
+    <output hidden aria-live="polite"></output>
+    <div id="status" role="status"><i></i><span>正在载入游戏…</span></div>
+  </section>
+  <footer>
+    <div class="hints"><kbd>A</kbd><kbd>D</kbd><span>移动</span>
+      <kbd>Space</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd><span>动作</span>
+      <kbd>Enter</kbd><span>确认</span><kbd>F2</kbd><span>设置</span>
+    </div>
+    <div class="touch" aria-label="触屏控制">
+      <div><button data-key="1" aria-label="向左">◀</button><button data-key="2" aria-label="向右">▶</button></div>
+      <div><button data-key="32">J</button><button data-key="64">K</button>
+        <button data-key="128">L</button><button class="primary" data-key="16" aria-label="空格">⤒</button></div>
+    </div>
+  </footer>
+</main>
+</body>
+</html>
