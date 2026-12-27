@@ -121,7 +121,7 @@ function fail(err) {
     panel.hidden = false;
     panel.querySelector('progress').hidden = true;
     document.querySelector('#retry').hidden = false;
-    status.textContent = location.protocol === 'file:' ?
+    status.textContent = location.protocol === 'file:' && !document.querySelector('script[src^="data:"]') ?
         (english ? 'Open this game through an HTTP server.' : '请通过本地 HTTP 服务打开游戏。') :
         (english ? 'Could not start game. ' : '游戏运行失败。') + err.message;
 }

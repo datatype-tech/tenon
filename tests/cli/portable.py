@@ -87,6 +87,10 @@ var main() => {
     run(cli, "package", src, "--target", "all", "-o", dest, ok=False)
     if template == "starter":
         verify(run, cli, src)
+        page = base / "游戏 demo.html"
+        run(cli, "package", src, "--target", "web", "-o", page)
+        assert page.is_file() and b'id="tenon-licenses"' in page.read_bytes()
+        env["TENON_OFFLINE"] = str(page)
         standalone = base / "Linux standalone"
         run(cli, "package", src, "--target", "linux-live", "-o", standalone)
         assert (standalone / "licenses/SDL3.txt").is_file()

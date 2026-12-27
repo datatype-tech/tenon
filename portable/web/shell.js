@@ -70,6 +70,18 @@ export function shell(canvas, query, english, inspector) {
 // Count real decoded bytes. Keep streaming compilation and avoid a second copy
 // of packed assets. A compressed response's Content-Length is not its decoded size.
 export async function loadModule(imports) {
+    const packed = document.getElementById('tenon-wasm');
+    if (packed) {
+        const text = packed.textContent;
+        packed.remove();
+        const padding = text.endsWith('==') ? 2 : (text.endsWith('=') ? 1 : 0);
+        const bytes = new Uint8Array(text.length / 4 * 3 - padding);
+        for (let i = 0; i < text.length; i += 65536) {
+            const chunk = atob(text.slice(i, i + 65536));
+            for (let j = 0; j < chunk.length; ++j) bytes[i * .75 + j] = chunk.charCodeAt(j);
+        }
+        return WebAssembly.instantiate(bytes, imports);
+    }
     const response = await fetch(new URL('./game.wasm', import.meta.url));
     if (!response.ok) throw new Error('game.wasm · HTTP ' + response.status);
     const bar = document.querySelector('progress');

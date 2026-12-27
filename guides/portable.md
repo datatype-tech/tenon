@@ -1,6 +1,6 @@
 # 用同一个 Bid 工程发布桌面和网页游戏
 
-编译主机为 Linux x86-64。网页交付一个可放入静态 HTTP 服务的目录，Windows 交付 x86-64 的 `game.exe`，Linux 可以选择完整运行时或轻量播放器。玩家无需安装 Bid、Python 或开发包。用浏览器打开游戏时需有 HTTP 服务。
+编译主机为 Linux x86-64。网页交付一个可放入静态 HTTP 服务的目录，Windows 交付 x86-64 的 `game.exe`，Linux 可以选择完整运行时或轻量播放器。玩家无需安装 Bid、Python 或开发包。单文件网页可直接双击打开。
 
 ## 准备构建主机
 
@@ -50,6 +50,14 @@ $T package build/Harbor --target all -o build/Harbor-release
 
 多次构建会复用项目 `build/.tenon-objects/` 中的对象。目标、编译选项、编译器和导入源码参与校验，未修改游戏代码时仍重新打包资源。Web 的最终优化还校验链接后的整个模块。需要对照测试时，用 `TENON_NO_CACHE=1` 跳过轻量版的缓存读取。
 
+## 独立网页文件
+
+```sh
+./build/bin/tenon package build/Harbor --target web -o build/Harbor.html
+```
+
+当 `--target web` 的目标路径以小写 `.html` 结尾时，打包器把模块、样式、图标、游戏、资源与第三方声明嵌入同一份 HTML。复制这个文件即可离线试玩。浏览器对本地文件的持久化存储支持各异，保留重要回放时请导出 `.tnr`。大项目建议发布目录版，浏览器可以边下载边编译 Wasm，避免单文件的 Base64 体积与内存开销。
+
 ## 本地网页预览
 
 ```sh
@@ -58,7 +66,7 @@ $T package build/Harbor --target all -o build/Harbor-release
 python3 -m http.server 8000 --bind 127.0.0.1 --directory build/Harbor-release/web
 ```
 
-以上任选一条。打开 [本地预览](http://127.0.0.1:8000/)，或用 [WebGL 演示](http://127.0.0.1:8000/?intro=1&demo=1&renderer=gpu&fx=2)。直接双击 HTML 的 `file://` 方式不能可靠加载 Wasm。内置预览只监听回环地址，白名单只包括游戏文件。发布时保留全部相对路径，用 `application/wasm` 提供游戏模块。首次点击或按键解锁浏览器声音。
+以上任选一条。打开 [本地预览](http://127.0.0.1:8000/)，或用 [WebGL 演示](http://127.0.0.1:8000/?intro=1&demo=1&renderer=gpu&fx=2)。目录版直接双击 index.html 的 `file://` 方式不能可靠加载 Wasm。内置预览只监听回环地址，白名单只包括游戏文件。发布时保留全部相对路径，用 `application/wasm` 提供游戏模块。首次点击或按键解锁浏览器声音。
 
 | 选项 | 用途 |
 | --- | --- |

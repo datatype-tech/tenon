@@ -60,9 +60,10 @@ $T doctor --target all
 $T init build/Harbor --template voyage
 $T check build/Harbor --target all
 $T package build/Harbor --target all -o build/Harbor-release
+$T package build/Harbor --target web -o build/Harbor.html
 ```
 
-生成的 `linux/bin/game` 提供完整 Linux 渲染器，`linux/bin/game-live` 和 `windows/game.exe` 提供轻量播放器。`web/` 包含入口页面、Wasm 模块和浏览器宿主。保留网页目录结构，使用 HTTP 在本机预览。各平台依赖、配置、存档和画质选项见[发布指南](guides/portable.md)。
+生成的 `linux/bin/game` 提供完整 Linux 渲染器，`linux/bin/game-live` 和 `windows/game.exe` 提供轻量播放器。`web/` 包含入口页面、Wasm 模块和浏览器宿主。目录版使用 HTTP 部署，单文件 `Harbor.html` 可直接双击离线试玩。网页右上角可调画质和语言，F3 打开帧调试器。各平台依赖、配置、存档和画质选项见[发布指南](guides/portable.md)。
 
 ## 选择路径
 

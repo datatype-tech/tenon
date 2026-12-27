@@ -1,3 +1,4 @@
+import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 
 // Use the real Asyncify pump, including a paused recording and a single step.
@@ -52,5 +53,18 @@ export async function debug({load, script, call, capture, result}) {
                 panel.bottom<=innerHeight && viewport.scrollWidth===innerWidth &&
                 viewport.scrollHeight===innerHeight;
         })()`));
+    }
+    if (process.env.TENON_OFFLINE) {
+        const url = pathToFileURL(process.env.TENON_OFFLINE);
+        url.search = '?width=320&demo=1&ticks=120&stride=12&renderer=software';
+        await call('Page.navigate',{url:String(url)});
+        for (let i=0; i<160; ++i) {
+            await new Promise(resolve=>setTimeout(resolve,50));
+            if (await script('location.protocol==="file:" && document.querySelector("canvas")?.dataset.frames')) break;
+        }
+        const data = await result();
+        assert.equal(data.result, 'First light | 120 ticks');
+        assert.equal(+data.frames, 10);
+        assert.ok(await script('location.protocol==="file:" && performance.getEntriesByType("resource").every(e => e.name.startsWith("data:"))'));
     }
 }
