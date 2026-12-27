@@ -142,14 +142,19 @@ bool port_probe_valid(int width, int height) {
     return px < width && py < height;
 }
 // The game may release its scene and textures before the window closes.
-static const float* last_probe;
+static float last_probe[16];
+static bool sampled;
 void port_sample_probe(void) {
-    if (px >= 0)
-        last_probe = port_probe(px, py);
+    // Store a copy. The interactive pointer can issue more queries between
+    // this frame and exit, reusing the Wasm-compatible return buffer.
+    const float* p = px >= 0 ? port_probe(px, py) : NULL;
+    sampled = p != NULL;
+    if (sampled)
+        memcpy(last_probe, p, sizeof last_probe);
 }
 void port_report_probe(void) {
     const float* p = last_probe;
-    if (!p)
+    if (!sampled)
         return;
     printf("Tenon probe | %d,%d | triangles %.0f | nodes %.0f", px, py, p[14], p[15]);
     if (p[0] < 0) {

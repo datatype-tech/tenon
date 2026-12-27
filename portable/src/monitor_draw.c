@@ -104,10 +104,13 @@ bool port_display(bool hold) {
         face = tenon_screen_font("tenon/panel/Latin.ttf");
     GraphicsPanel p = {.latin = face};
     p.scale = fminf(2.5f, fmaxf(.8f, screen.height / 640.f));
-    p.scale = fminf(p.scale, fminf(screen.width / 342.f, screen.height / 355.f));
-    p.w = panel_px(&p, CARD_W);
+    bool inspect = hold && (unsigned)input.x < (unsigned)screen.width &&
+                   (unsigned)input.y < (unsigned)screen.height;
     int extra = metrics.gpu_mask ? 22 : 0;
-    p.h = panel_px(&p, CARD_H + extra);
+    int height = CARD_H + extra + (inspect ? PROBE_HEIGHT + 8 : 0);
+    p.scale = fminf(p.scale, fminf(screen.width / 342.f, screen.height / (height + 9.f) * .85f));
+    p.w = panel_px(&p, CARD_W);
+    p.h = panel_px(&p, height);
     p.x = panel_px(&p, 18);
     p.y = screen.height / 7;
     size_t count = (size_t)p.w * p.h;
@@ -123,7 +126,9 @@ bool port_display(bool hold) {
     for (int y = 0; y < p.h; ++y)
         memcpy(original + p.w * y, start + screen.width * y, bytes);
     draw(&p, hold, extra);
-    bool ok = port_present();
+    if (inspect)
+        panel_probe(&p, CARD_H + extra + 8);
+    bool ok = inspect ? panel_mark(&p) : port_present();
     for (int y = 0; y < p.h; ++y)
         memcpy(start + screen.width * y, original + p.w * y, bytes);
     return ok;

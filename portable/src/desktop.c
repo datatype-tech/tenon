@@ -55,6 +55,7 @@ int32_t tenon_port_open(const char* title) {
 static bool poll_debug(void) {
     static bool picture;
     for (;;) {
+        int x = input.x, y = input.y;
         port_poll();
         if (!input.running)
             return false;
@@ -106,7 +107,8 @@ static bool poll_debug(void) {
             port_caption(caption);
         if (keys & (DEBUG_INFO | DEBUG_HOLD | DEBUG_STEP))
             port_metrics_pause();
-        if (hold && keys && frames && !port_display(hold))
+        bool inspect = port_debug && (input.x != x || input.y != y);
+        if (hold && (keys || inspect) && frames && !port_display(hold))
             return false;
         if (hold || (keys & DEBUG_HOLD)) {
             clock_time = 0;

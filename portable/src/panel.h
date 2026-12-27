@@ -21,6 +21,9 @@ void panel_round(const GraphicsPanel* p, int x, int y, int w, int h, int r, int 
 void panel_text(const GraphicsPanel* p, int x, int y, int size, int color, const char* s,
                 int align);
 
+enum { PROBE_HEIGHT = 136 };
+void panel_probe(const GraphicsPanel* p, int y);
+bool panel_mark(const GraphicsPanel* p);
 int port_ray_setting(void);
 void panel_override(const char* key);
 void panel_restore(void);

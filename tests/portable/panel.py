@@ -55,6 +55,16 @@ def record(name):
         ImageGrab.grab(xdisplay=os.environ["DISPLAY"]).save(Path(output) / (name + ".png"))
 
 
+def aim(xpos, ypos):
+    xt.XTestFakeMotionEvent(d, 0, xpos, ypos, 0)
+    x.XFlush(d)
+    target = xpos + (4 if xpos < 640 else -4)
+    def marker():
+        pixel = ImageGrab.grab(bbox=(target, ypos, target+1, ypos+1), xdisplay=os.environ["DISPLAY"])
+        return pixel.getpixel((0, 0)) == (243, 200, 130)
+    until(marker, "frozen pixel probe")
+
+
 def click(xpos, ypos):
     xt.XTestFakeMotionEvent(d, 0, xpos, ypos, 0)
     for down in (1, 0):
@@ -73,7 +83,7 @@ saved = Path(folder.name) / "tenon-graphics.v1"
 report = Path(folder.name) / "panel.json"
 capture = Path(folder.name) / "panel.png"
 args = ["--save-dir", folder.name, "--capture", capture, "--trace", report,
-        "--renderer", "software", "--fullscreen", "--debug", "--width", "1280",
+        "--probe", "640,320", "--renderer", "software", "--fullscreen", "--debug", "--width", "1280",
         "--height", "720", "--rays", "160", "--no-audio", "--aa", "taa", "--fx", "2",
         "--anisotropy", "4", "--lang", "en" if WIN else "zh"]
 with subprocess.Popen([*sys.argv[1:], *args]) as proc:
@@ -110,8 +120,12 @@ with subprocess.Popen([*sys.argv[1:], *args]) as proc:
         print(title(), flush=True)
         tap(0xffc3)  # F6
         until(lambda: indicator(True), "F6 hold")
-        record("win-hold" if WIN else "hold")
         paused_frame = keys.paused_count(keys.find(b"CPU RT"))
+        aim(1279, 719)
+        aim(0, 0)
+        aim(615, 280)
+        assert paused_frame == keys.paused_count(keys.find(b"CPU RT"))
+        record("win-hold" if WIN else "hold")
         tap(0xffc4)  # F7
         until(lambda: keys.paused_count(keys.find(b"CPU RT")) == paused_frame + 1, "single step")
         tap(0xffc0)  # F3 hides the graph on the frozen frame
@@ -119,6 +133,7 @@ with subprocess.Popen([*sys.argv[1:], *args]) as proc:
         clear = ImageGrab.grab(xdisplay=os.environ["DISPLAY"])
         tap(0xffc0)
         until(lambda: indicator(True), "show")
+        aim(1000, 400)
         tap(0xff1b)
         assert proc.wait(timeout=20) == 0
     finally:
