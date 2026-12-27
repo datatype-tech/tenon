@@ -162,7 +162,8 @@ int32_t tenon_rt_begin(int64_t id, int32_t width, int32_t height, int32_t sample
         f->history_pixels = f->pixels;
         f->pixels = next;
     }
-    s->options = (f->texel_count != 0) | (f->masked ? 2u : 0u) | (f->blended ? 4u : 0u);
+    s->options = (f->texel_count != 0) | (f->masked ? 2u : 0u) | (f->blended ? 4u : 0u) |
+                 (f->anisotropy << 8);
     s->width = width;
     s->height = height;
     s->samples = samples;

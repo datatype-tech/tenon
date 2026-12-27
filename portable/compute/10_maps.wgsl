@@ -50,10 +50,15 @@ fn coarser(m:Map) -> Map {
 }
 // Ray differentials use the area of a projected pixel footprint. Compute
 // mips in the original UV set so wrapping cannot produce spurious seams.
-fn mapped(m:Map,footprint:vec2f,srgb:bool) -> vec4f {
+fn mapped(m:Map,footprint:vec2f,srgb:bool,id:u32,slot:u32,du:vec4f,dv:vec4f,metric:vec3f) -> vec4f {
     var span=m.texels*select(footprint.x,footprint.y,(m.flags&256u)!=0u);
     var t=m;
+    var path=FilterPath(span,vec2f(0),1u);
     if ((m.flags&16u)!=0u) { span=1.; }
+    else if (f[12].y>1.) {
+        path=texturePath(id,slot,m.flags,m.dims,du,dv,metric,span);
+        span=path.span;
+    }
     for (var i=0;i<20;i++) {
         if (span<2.0 || all(t.dims==vec2u(1))) { break; }
         t=coarser(t);
@@ -62,7 +67,11 @@ fn mapped(m:Map,footprint:vec2f,srgb:bool) -> vec4f {
     let blend=select(0.,saturate(log2(max(span,1.))),any(t.dims!=vec2u(1)));
     var value=vec4f(0);
     for (var i=0u;i<select(1u,2u,blend>0.);i++) {
-        value+=layer(t,srgb)*select(1.-blend,blend,i>0u);
+        let amount=select(1.-blend,blend,i>0u)/f32(path.count);
+        for (var j=0u;j<path.count;j++) {
+            t.st=m.st+path.delta*(f32(j)+.5-.5*f32(path.count));
+            value+=layer(t,srgb)*amount;
+        }
         t=coarser(t);
     }
     return value;
@@ -102,10 +111,12 @@ fn unpackSurface(r:Ray,h:Hit) -> Surface {
         let cone=select(h.t,1.0,f[0].w>0.5)*f[2].w/(f[1].w*f[10].x);
         let area=max(1e-16,length(plane)*max(0.04,abs(dot(g,r.dir))));
         let span=sqrt(abs(vec2f(det(du.xy,dv.xy),det(du.zw,dv.zw)))/area)*cone;
+        var metric=vec3f(0);
+        if (f[12].y>1.) { metric=footprintMetric(ab,ac,r.dir,cone,area); }
         for (var i=0u;i<5u;i++) {
             if ((maps&(1u<<i))==0u) { continue; }
             let m=materialMap(id,i,coords);
-            let sample=mapped(m,span,i==0u || i==2u);
+            let sample=mapped(m,span,i==0u || i==2u,id,i,du,dv,metric);
             switch i {
                 case 0u: { base*=vec4f(sample.xyz,1); }
                 case 1u: { base.w*=sample.z; emission.w*=sample.y; }

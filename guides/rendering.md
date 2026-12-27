@@ -77,6 +77,7 @@
 | `--sampling`、`--seed` | stable、42 | stable 固定每个像素的随机序列，减少背景闪烁。progressive 每帧变换种子，适合累积采样 |
 | `--denoise` / `--no-denoise` | 开 | 用深度、法线、反照率和 ID 引导的空间滤波 |
 | `--denoiser` | spatial | 可选 atrous 多尺度滤波、spatial 单轮滤波或 off。photo 默认 atrous |
+| `--anisotropy` | 1 | 各向异性贴图过滤。可选 1、2、4、8、16，1 表示普通 mip 采样 |
 | `--history` | 0 | 历史颜色权重 0 到 1。时域超分采用专用历史权重，见[超分接口](upscaling.md) |
 | `--fov` / `--ortho` | 场景相机 | 透视垂直视场角或正交垂直跨度，两者互斥 |
 | `--shutter` | 0 | 运动模糊的快门角度，范围 0 到 360 度。0 关闭，180 表示半帧曝光 |

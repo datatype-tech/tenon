@@ -3,7 +3,7 @@ struct Contact {
     vec4 coordinate;
     int material;
     float id;
-    vec2 footprint;
+    MapCone footprint;
 };
 
 void surfaceDetail(inout Contact h, Vertex a, Vertex b, Vertex c, vec3 dir) {
@@ -11,9 +11,7 @@ void surfaceDetail(inout Contact h, Vertex a, Vertex b, Vertex c, vec3 dir) {
     vec4 du = b.coordinate-a.coordinate, dv = c.coordinate-a.coordinate;
     float width = 2.0*length(s.camera.up.xyz)/float(s.height);
     if (s.camera.origin.w==0.0) width *= hit.x;
-    float area = abs(dot(cross(ab,ac),dir));
-    vec2 dets = du.xz*dv.yw-du.yw*dv.xz;
-    h.footprint = width*sqrt(abs(dets)/max(1e-16,area));
+    h.footprint = projectedCone(ab,ac,dir,du,dv,width);
     uvec4 t = s.materials[h.material].maps[3];
     if (t.y==0u) return;
     vec2 u = (t.w&MAP_UV1)!=0u ? du.zw : du.xy;
@@ -52,7 +50,7 @@ Contact contact(vec3 origin, vec3 direction) {
     h.coordinate = a.coordinate*w.x+b.coordinate*w.y+c.coordinate*w.z;
     h.material = int(a.position.w);
     h.id = a.normal.w;
-    h.footprint = vec2(0.0);
+    h.footprint = MapCone(vec2(0),vec4(0),vec4(0),vec3(0));
     if ((s.options&7u)!=0u) surfaceDetail(h,a,b,c,direction);
     return h;
 }

@@ -108,15 +108,14 @@ var Contact() => {
         const uv=attr(id,12);
         if (mapped) {
             const coords=[uv[0],uv[1],uv[2],api.hit(id,15)];
-            const info=tex.details(ctx,index,coords,n,geometric,d,t);
-            n=[info[0],info[1],info[2]];
-            const span=[info[3],info[4]];
-            color=s.times(color,tex.mapped(id,index,0,coords,span));
-            const values=tex.mapped(id,index,1,coords,span);
+            const cone=tex.surface(ctx,index,coords,n,geometric,d,t);
+            n=cone.normal;
+            color=s.times(color,tex.filtered(id,index,0,coords,cone));
+            const values=tex.filtered(id,index,1,coords,cone);
             metal*=values[2];
             rough*=values[1];
-            emission=s.times(emission,tex.mapped(id,index,2,coords,span));
-            const ao=tex.mapped(id,index,4,coords,span);
+            emission=s.times(emission,tex.filtered(id,index,2,coords,cone));
+            const ao=tex.filtered(id,index,4,coords,cone);
             occlusion=1.0-tex.strength(id,index,4)*(1.0-ao[0]);
         }
         if (kind!=0) {

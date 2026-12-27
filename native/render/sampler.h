@@ -1,6 +1,7 @@
 #ifndef TENON_SAMPLER_H
 #define TENON_SAMPLER_H
 #include "cutout.h"
+#include "footprint.h"
 
 // RGB values are linearized before filtering. Alpha and data maps stay linear.
 static inline Vec4 map_value(const uint32_t* pixels, const Texture* t, int x, int y, bool srgb) {
@@ -97,7 +98,7 @@ static inline float map_amount(Texture t) {
 }
 
 static inline Vec4 map_sample(const uint32_t* pixels, const Texture* maps, const Mapping* ops,
-                              int slot, Vec4 coord, float span0, float span1) {
+                              int slot, Vec4 coord, float span0, float span1, const MapCone* cone) {
     Texture t = maps[slot];
     float u, v;
     map_coord(&t, &ops[slot], coord, &u, &v);
@@ -105,16 +106,29 @@ static inline Vec4 map_sample(const uint32_t* pixels, const Texture* maps, const
     float span = t.flags & MAP_UV1 ? span1 : span0;
     float scale = t.flags & MAP_TRANSFORM ? fabsf(ops[slot].uv.z * ops[slot].uv.w) : 1;
     span *= sqrtf(scale * t.width * t.height);
-    if (span <= 1 || (t.flags & 16))
+    if (t.flags & 16)
+        return map_level(pixels, &t, u, v, srgb);
+    float dx = 0, dy = 0;
+    const int count = cone->limit > 1 ? map_kernel(cone, &t, &ops[slot], &span, &dx, &dy) : 1;
+    if (span <= 1 && count == 1)
         return map_level(pixels, &t, u, v, srgb);
     while (span >= 2 && (t.width > 1 || t.height > 1)) {
         span *= .5f;
         map_coarser(&t);
     }
-    Vec4 a = map_level(pixels, &t, u, v, srgb);
-    if (t.width == 1 && t.height == 1)
-        return a;
-    map_coarser(&t);
-    return map_lerp(a, map_level(pixels, &t, u, v, srgb), log2f(span));
+    float blend = t.width == 1 && t.height == 1 ? 0 : log2f(fmaxf(1, span));
+    Texture next = t;
+    if (blend > 0)
+        map_coarser(&next);
+    Vec4 result = {0, 0, 0, 0};
+    for (int i = 0; i < count; i++) {
+        float offset = i + .5f - .5f * count;
+        float x = u + offset * dx, y = v + offset * dy;
+        Vec4 sample = map_level(pixels, &t, x, y, srgb);
+        if (blend > 0)
+            sample = map_lerp(sample, map_level(pixels, &next, x, y, srgb), blend);
+        result = i ? map_lerp(result, sample, 1.f / (i + 1)) : sample;
+    }
+    return result;
 }
 #endif

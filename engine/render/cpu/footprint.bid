@@ -1,0 +1,49 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+
+// Project the triangle onto the plane perpendicular to the ray. Store
+// the inverse Gram matrix once, independent of UV set and map transform.
+var Cone() => {
+    var normal=[0.0,0.0,0.0];
+    var span=[0.0,0.0];
+    var limit=1;
+    var du=[0.0,0.0];
+    var dv=[0.0,0.0];
+    var du1=[0.0,0.0];
+    var dv1=[0.0,0.0];
+    private var aa=0.0;
+    private var ab=0.0;
+    private var bb=0.0;
+
+    var project(a,b,dir,width,area) => {
+        const e=m.sub(a,m.mul(dir,m.dot(dir,a)));
+        const f=m.sub(b,m.mul(dir,m.dot(dir,b)));
+        const k=width/area;
+        aa=m.dot(f,f)*k*k;
+        ab=-m.dot(e,f)*k*k;
+        bb=m.dot(e,e)*k*k;
+    }
+
+    // Return mip width, UV step and tap count. With a limited number
+    // of taps, widen the chosen mip to avoid gaps on the major axis.
+    var path(w,h,u,v,size) => {
+        const ax=u[0]*w; const ay=u[1]*h;
+        const bx=v[0]*w; const by=v[1]*h;
+        const x=aa*ax*ax+2.0*ab*ax*bx+bb*bx*bx;
+        const y=aa*ay*ay+2.0*ab*ay*by+bb*by*by;
+        const xy=aa*ax*ay+ab*(ax*by+ay*bx)+bb*bx*by;
+        const d=x-y;
+        const major2=0.5*(x+y+math.sqrt(d*d+4.0*xy*xy));
+        const one=[size,0.0,0.0,1.0];
+        if (!(major2>1.5625 && major2>1.25*size*size && major2<1e35)) return one;
+        const major=math.sqrt(major2);
+        const minor=math.max(1.0,size*size/major);
+        const count=math.ceil(math.min(double(limit),major/minor));
+        const dx=x>=y ? major2-y : xy;
+        const dy=x>=y ? xy : major2-x;
+        const length=math.sqrt(dx*dx+dy*dy);
+        if (count<2.0 || length<1e-8) return one;
+        const gap=major/(count*length);
+        return [math.max(minor,major/count),dx*gap/w,dy*gap/h,count];
+    }
+}

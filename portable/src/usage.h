@@ -8,6 +8,7 @@ static inline void port_usage(void) {
          "  --renderer auto|gpu|software --width W --height H --lod 0..2 --fx 0..2 "
          "--detail-px 0..64 --rays auto|native|96..3840\n"
          "  --view beauty|albedo|normal|depth|roughness|metallic|ao|triangles --probe X,Y\n"
+         "  --anisotropy 1|2|4|8|16\n"
          "  --aa off|fxaa|taa|ssaa2|ssaa4 --filter-strength 0..100\n"
          "  --filter off|convex|vignette|mono|cinema|warm|cool|sepia\n"
          "  --weather auto|off|clear|sunset|cloudy|rain|storm|snow|fog --wind 0..85\n"

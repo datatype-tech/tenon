@@ -58,6 +58,7 @@ enum {
     ANTIALIAS,
     FILTER,
     FILTER_GAIN,
+    ANISOTROPY,
     OPTIONS
 };
 typedef struct {

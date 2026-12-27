@@ -88,7 +88,7 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     put(p[14], vec(view.aperture * view.focal, view.focus > 0 ? 1 / view.focus : 0, view.daylight),
         view.beams);
     put(p[15], scale(view.solar, 1 / 255.0f), view.stars);
-    put(p[12], vec(tenon_port_option(EFFECTS), view.waters, view.materials), 0);
+    put(p[12], vec(tenon_port_option(EFFECTS), tenon_port_option(ANISOTROPY), view.materials), 0);
     for (int i = 0; i < view.trails; ++i) {
         const Trail* w = view.wake + i;
         put(p[16 + 2 * i], vec(w->x, w->z, w->scale), w->power);

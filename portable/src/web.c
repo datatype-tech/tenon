@@ -1,4 +1,5 @@
 #include "gpu.h"
+#include "render.h"
 #include "../../native/pages.h"
 #include "player.h"
 #include "sound.h"
@@ -66,10 +67,13 @@ __attribute__((export_name("tenon_resize"))) int port_web_resize(int w, int h) {
 // Called only between game ticks. A newly compiled pipeline can take
 // over from the CPU without pausing or replaying any game state.
 __attribute__((export_name("tenon_video"))) int port_video(int samples, int aa, int style,
-                                                           int amount) {
+                                                           int amount, int taps) {
     if (samples < 96 || samples > 3840 || (unsigned)aa > 4 || (unsigned)style > 7 ||
-        (unsigned)amount > 100)
+        (unsigned)amount > 100 || taps < 1 || taps > 16 || (taps & (taps - 1)))
         return 0;
+    if (options[ANISOTROPY] != taps)
+        tenon_rt_reset_history(1);
+    options[ANISOTROPY] = taps;
     options[RAY_WIDTH] = samples;
     options[ANTIALIAS] = aa;
     options[FILTER] = style;

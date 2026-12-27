@@ -2,6 +2,7 @@
 #define TENON_PORTABLE_H
 #include <stdint.h>
 
+int32_t tenon_port_texture_filter(int32_t taps);
 int32_t tenon_port_graphics(int32_t aa, int32_t style, int32_t strength, double detail);
 int32_t tenon_port_open(const char *title);
 int32_t tenon_port_pad(int32_t kind, int32_t mask, const char *mark, const char *label);

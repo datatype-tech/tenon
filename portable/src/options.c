@@ -61,6 +61,13 @@ static bool option(const char* key, const char* arg) {
             fputs("Tenon: DLSS requires a full NGX client. Use --aa taa here.\n", stderr);
         return false;
     }
+    if (!strcmp(key, "--anisotropy")) {
+        int taps = 0;
+        if (!number(arg, &taps, 1, 16) || (taps & (taps - 1)))
+            return false;
+        config[ANISOTROPY] = taps;
+        return true;
+    }
     if (!strcmp(key, "--rays")) {
         if (!strcmp(arg, "native"))
             config[RAY_WIDTH] = -1;

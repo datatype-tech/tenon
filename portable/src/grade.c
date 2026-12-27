@@ -10,6 +10,13 @@ int32_t tenon_port_filmic(void) {
     photographic = true;
     return 1;
 }
+static int anisotropy = 1;
+int32_t tenon_port_texture_filter(int32_t taps) {
+    if (taps < 1 || taps > 16 || (taps & (taps - 1)))
+        return 0;
+    anisotropy = taps;
+    return 1;
+}
 static int aa = -1, style, strength = 75, detail;
 int32_t tenon_port_graphics(int32_t mode, int32_t filter, int32_t gain, double pixels) {
     if (mode < -1 || mode > 4 || (unsigned)filter > 7 || (unsigned)gain > 100 ||
@@ -26,6 +33,7 @@ void port_defaults(int32_t* options) {
     options[ANTIALIAS] = aa;
     options[FILTER] = style;
     options[FILTER_GAIN] = strength;
+    options[ANISOTROPY] = anisotropy;
     options[DETAIL_PX] = detail;
 }
 

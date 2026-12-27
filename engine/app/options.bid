@@ -119,6 +119,7 @@ var Options() => {
         const integer=std.result(parsed.value.integer());
         if (!integer.ok) return false;
         const n=integer.value;
+        if (key=="--anisotropy") { graphics.anisotropy=n; return n==1 || n==2 || n==4 || n==8 || n==16; }
         if (key=="--filter-strength") { graphics.strength=n; return n>=0 && n<=100; }
         if (key=="--gi-budget") { capture.gi_budget=n; return n>=0 && n<=1134; }
         if (key=="--seed") { capture.seed=n; return n>=0 && n<=2147483647; }

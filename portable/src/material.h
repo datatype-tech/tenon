@@ -7,6 +7,7 @@ static V3 combine(V3 a, V3 b, V3 c, float i, float j, float k) {
     return add(add(scale(a, i), scale(b, j)), scale(c, k));
 }
 typedef struct {
+    MapCone cone;
     V3 tangent, plane;
     float sign, primary, secondary;
 } MaterialFace;
@@ -40,7 +41,7 @@ static MaterialFace face_basis(const Paint* paint, const Varying* a, const Varyi
 }
 static Vec4 fetch(const Paint* m, const MaterialFace* face, int slot, Vec4 coord) {
     return map_sample(view.texels, m->texture, m->mapping, slot, coord, face->primary,
-                      face->secondary);
+                      face->secondary, &face->cone);
 }
 static V3 modulate(V3 value, Vec4 amount) {
     return vec(value.x * amount.x, value.y * amount.y, value.z * amount.z);

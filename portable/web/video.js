@@ -2,12 +2,12 @@
 // output pixel size, even if only a fraction of camera rays are requested.
 export function video(canvas, gpu, query, limit, instance, english) {
     const form = document.getElementById('display');
-    const {aa, filter, rays} = form.elements;
+    const {aa, filter, rays, anisotropy} = form.elements;
     const gain = form.elements['filter-strength'];
     const strength = document.getElementById('strength');
     const info = document.getElementById('sampling');
     const pick = (zh, en) => english ? en : zh;
-    const fields = [aa,filter,gain,rays];
+    const fields = [aa,filter,gain,rays,anisotropy];
     let key;
     function update(width) {
         const auto = gpu.rays(width,limit,rays.value==='auto');
@@ -17,15 +17,16 @@ export function video(canvas, gpu, query, limit, instance, english) {
         gain.disabled = filter.value === 'off';
         const label = canvas.dataset.renderer === 'webgpu' ? 'WebGPU' : 'Wasm';
         info.textContent = label + ' · ' + samples + ' px';
-        Object.assign(canvas.dataset,{rays:samples, aa:aa.value, filter:filter.value, strength:gain.value});
-        return [samples,aa.selectedIndex,filter.selectedIndex,+gain.value];
+        Object.assign(canvas.dataset,{rays:samples, aa:aa.value, filter:filter.value, strength:gain.value,
+            anisotropy:anisotropy.value});
+        return [samples,aa.selectedIndex,filter.selectedIndex,+gain.value,+anisotropy.value];
     }
     function init(width,game,options) {
         key = 'tenon:video:' + location.pathname + ':' + game;
         let saved = {};
         if (!limit) try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
         const mode = aa.options[options[23]]?.value || (limit ? 'off' : 'fxaa');
-        const defaults = [mode,filter.options[options[24]].value,String(options[25]),'auto'];
+        const defaults = [mode,filter.options[options[24]].value,String(options[25]),'auto',String(options[26])];
         const values = fields.map((el,i) => query.get(el.name) ?? saved[el.name] ?? defaults[i]);
         const n = Number(values[3]);
         if (Number.isInteger(n) && n >= 96 && n <= 3840 && ![...rays.options].some(o=>o.value===String(n)))

@@ -37,18 +37,6 @@ uvec4 coarser(uvec4 image) {
     return image;
 }
 
-vec3 sampleImage(uvec4 image,vec2 uv,float footprint,bool srgb) {
-    float span=footprint*sqrt(float(image.y)*float(image.z));
-    if ((image.w&16u)!=0u || span<=1.0) return mipLevel(image,uv,srgb);
-    while (span>=2.0 && (image.y>1u || image.z>1u)) {
-        image=coarser(image);
-        span*=0.5;
-    }
-    vec3 fine=mipLevel(image,uv,srgb);
-    if (image.y==1u && image.z==1u) return fine;
-    return mix(fine,mipLevel(coarser(image),uv,srgb),log2(span));
-}
-
 vec2 uvVector(Mapping op,vec2 q) {
     vec2 r=op.rotationMask.xy;
     return mat2(r,vec2(-r.y,r.x))*(q*op.uv.zw);
@@ -61,25 +49,38 @@ vec2 mapCoord(int index,int slot,uvec4 t,vec4 coord) {
     return op.uv.xy+uvVector(op,uv);
 }
 
-vec3 sampleMap(int index,int slot,uvec4 t,vec4 coord,vec2 footprint,bool srgb) {
-    float span=(t.w&MAP_UV1)!=0u ? footprint.y : footprint.x;
-    if ((t.w&MAP_TRANSFORM)!=0u) {
-        vec2 scale=s.mapping[index][slot].uv.zw;
-        span*=sqrt(abs(scale.x*scale.y));
+#include "footprint.glsl"
+
+vec3 sampleMap(int index,int slot,uvec4 t,vec4 coord,MapCone cone,bool srgb) {
+    vec2 center=mapCoord(index,slot,t,coord);
+    if ((t.w&16u)!=0u) return mipLevel(t,center,srgb);
+    FilterPath path=texturePath(index,slot,t,cone);
+    float span=path.width;
+    while (span>=2.0 && (t.y>1u || t.z>1u)) {
+        t=coarser(t);
+        span*=.5;
     }
-    return sampleImage(t,mapCoord(index,slot,t,coord),span,srgb);
+    float blend=t.y==1u && t.z==1u ? 0. : log2(max(1.,span));
+    vec3 result=vec3(0);
+    for (int i=0;i<path.count;i++) {
+        vec2 uv=center+path.delta*(float(i)+.5-.5*float(path.count));
+        vec3 c=mipLevel(t,uv,srgb);
+        if (blend>0.) c=mix(c,mipLevel(coarser(t),uv,srgb),blend);
+        result+=c;
+    }
+    return result/float(path.count);
 }
 
 float strength(uvec4 image) {
     return (image.w&32u)!=0u ? float((image.w>>8)&65535u)/1024.0 : 1.0;
 }
 
-float occlusion(int index,uvec4 t,vec4 coord,vec2 footprint) {
+float occlusion(int index,uvec4 t,vec4 coord,MapCone footprint) {
     if (t.y==0u) return 1.0;
     return 1.0-strength(t)*(1.0-sampleMap(index,4,t,coord,footprint,false).x);
 }
 
-Material sampleMaterial(int index,vec4 uv,vec2 footprint) {
+Material sampleMaterial(int index,vec4 uv,MapCone footprint) {
     Material m=s.materials[index];
     if (m.maps[0].y!=0) m.color.rgb*=sampleMap(index,0,m.maps[0],uv,footprint,true);
     if (m.maps[1].y!=0) {

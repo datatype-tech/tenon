@@ -11,6 +11,7 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"cli"))
 from cutout import glb, layers
 from textures import textured
+from anisotropy import stripes
 from PIL import Image, ImageChops, ImageStat
 
 
@@ -84,6 +85,35 @@ def filtering(project, root, cli):
             run("node",Path(__file__).with_name("browser.mjs"),project/"build/web","transforms")
 
 
+def slope(project,root,cli):
+    (project/"assets/layers.glb").write_bytes(stripes())
+    run(cli, "build", project, "--target", "linux-live", "--release")
+    game = project/"build/linux-live/game"
+    base = [game,"--ticks","1","--width","256","--height","256","--headless","--no-audio"]
+    modes = ["software","gpu"] if env.get("TENON_TEST_RENDERER")=="gpu" else ["software"]
+    for value in ("0","-1","3","32"):
+        assert subprocess.run([*base,"--anisotropy",value],env=env,timeout=20,
+                              capture_output=True).returncode != 0
+    for mode in modes:
+        for view in ["albedo","normal"]:
+            for taps in ["1","8"]:
+                path = root/f"{mode}-{view}-{taps}.png"
+                run(*base,"--renderer",mode,"--view",view,"--anisotropy",taps,"--capture",path)
+                with Image.open(path) as src:
+                    samples = ImageStat.Stat(src.convert("RGB").crop((72,122,184,134)))
+                if view=="albedo":
+                    assert samples.stddev[1]<1 and 176<samples.mean[1]<184
+                if taps=="1":
+                    assert samples.stddev[0]<1
+                else:
+                    assert samples.stddev[0]>(120 if view=="albedo" else 40)
+    if shutil.which("node") and shutil.which(os.getenv("CHROME","google-chrome")):
+        run(cli,"build",project,"--target","web","--release")
+        for mode in modes:
+            env["TENON_TEST_RENDERER"] = mode
+            run("node",Path(__file__).with_name("browser.mjs"),project/"build/web","stripes")
+
+
 def create(folder, player):
     project = folder/"Layers"
     run(player, "init", project)
@@ -109,3 +139,4 @@ if __name__ == "__main__":
                 run("xvfb-run","-a",*args,"--renderer","gpu","--fx",fx,"--capture",path)
                 check(path)
         filtering(project,root,sys.argv[1])
+        slope(project,root,sys.argv[1])

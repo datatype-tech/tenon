@@ -104,7 +104,7 @@ typedef struct {
     Detail detail;
     Climate climate;
     uint32_t* texels;
-    uint32_t texel_count;
+    uint32_t texel_count, anisotropy;
     int64_t revision;
     uint64_t shading;
     Vertex* vertices;

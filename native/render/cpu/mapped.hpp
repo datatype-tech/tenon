@@ -67,9 +67,20 @@ inline float apply_maps(Material& m, Hit& h, const Scene& s, const uint32_t* pix
         projection *= h.t;
     const float span0 = float(first.width(projection));
     const float span1 = m.maps[0].flags & MAP_SECONDARY ? float(second.width(projection)) : 0;
+    MapCone cone = {};
+    if ((s.options >> 8) > 1) {
+        const V e = a - incoming * dot(a, incoming), f = b - incoming * dot(b, incoming);
+        const double k = projection * projection / area;
+        cone.du = {q.x - p.x, q.y - p.y, q.z - p.z, q.w - p.w};
+        cone.dv = {r.x - p.x, r.y - p.y, r.z - p.z, r.w - p.w};
+        cone.aa = float(dot(f, f) * k);
+        cone.ab = float(-dot(e, f) * k);
+        cone.bb = float(dot(e, e) * k);
+        cone.limit = int(s.options >> 8);
+    }
     const Mapping* ops = s.mapping[h.material];
     auto fetch = [&](int slot) {
-        return xyz(map_sample(pixels, m.maps, ops, slot, uv, span0, span1));
+        return xyz(map_sample(pixels, m.maps, ops, slot, uv, span0, span1, &cone));
     };
     if (m.maps[0].width)
         m.color = (xyz(m.color) * fetch(0)).vec(m.color.w);

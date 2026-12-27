@@ -49,6 +49,7 @@ struct Directions {
 struct Radiance {
     tenon::indirect::Cascade grids[2]{};
     int64_t revision = -1;
+    uint32_t anisotropy = 0;
     uint64_t shading = 0;
     uint32_t count = 0;
     Light lamps[MAX_LIGHTS]{};

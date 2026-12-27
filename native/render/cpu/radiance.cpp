@@ -64,7 +64,7 @@ bool Radiance::refresh(const Frame& f, const Lighting& lights, int directions, i
     // structural change, changed illumination or a different material table
     // must be visible on the first frame, even when the allowance is small.
     bool moving = f.dirty || revision != f.revision;
-    bool reset = revision < 0 || !s.history || (moving && !budget) ||
+    bool reset = anisotropy != f.anisotropy || revision < 0 || !s.history || (moving && !budget) ||
                  materials != f.material_count || triangles != f.triangles ||
                  shading != f.shading || samples != directions ||
                  (moving && (std::memcmp(paints, s.materials, sizeof(Material) * materials) ||
@@ -140,6 +140,7 @@ bool Radiance::refresh(const Frame& f, const Lighting& lights, int directions, i
         std::memcpy(maps, s.mapping, sizeof(maps[0]) * materials);
     }
     revision = f.revision;
+    anisotropy = f.anisotropy;
     shading = f.shading;
     count = s.light_count;
     samples = directions;

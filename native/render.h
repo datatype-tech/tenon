@@ -22,6 +22,7 @@ void tenon_rt_destroy(int64_t id);
 int32_t tenon_rt_clear(int64_t id);
 /* Detect a different scene submission and discard temporal state on camera cuts. */
 int64_t tenon_rt_revision(int64_t id);
+int32_t tenon_rt_texture_filter(int64_t id, int32_t taps);
 int32_t tenon_rt_reset_history(int64_t id);
 
 /* Right and up include the projection scale. Lens distances are world units. */

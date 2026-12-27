@@ -105,7 +105,7 @@ export function inspect(canvas, engine, english, visible) {
                 budget:metric(3), reads:metric(5), readBytes:metric(6), evicted:metric(7),
                 pending:metric(8), limited:metric(9)} : undefined;
             const d = canvas.dataset;
-            const film = d.film ? {width:+d.film,height:+d.rows,coverage:+d.coverage,
+            const film = d.film ? {anisotropy:+d.anisotropy,width:+d.film,height:+d.rows,coverage:+d.coverage,
                 passes:+d.passes,cached:!!+d.cached,tracking:!!+d.tracking} : undefined;
             history.push({frame, scene:lens.scene(), film, pages, deferred, submitted:+d.submitted||0, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
                 bytes:engine().memory.buffer.byteLength,rays:+canvas.dataset.rays,

@@ -30,6 +30,7 @@ const cases = {
     surface: [12, 'Pool | 12 ticks'],
     layers: [2, 'Layers | drawn'],
     transforms: [2, 'Layers | drawn'],
+    stripes: [2, 'Layers | drawn'],
     particles: [2, 'Puffs | 2 frames'],
     terrain: [6, 'Paged hill | 6 frames'],
     starter: [120, 'First light | 120 ticks'],
@@ -95,6 +96,9 @@ await browser(gpu, async ({call,script,errors}) => {
         await gestures({call,script,load,result,capture});
     } else if (game==='showcase') {
         await book({script,call,load,result,capture,expected,ticks,gpu});
+    } else if (game==='stripes') {
+        const {stripes} = await import('./stripes.mjs');
+        await stripes({load,script,gpu});
     } else if (game==='refine') {
         const {refinement} = await import('./refine.mjs');
         await refinement({load,result,script,gpu,call});

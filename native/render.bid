@@ -18,5 +18,6 @@ var sample(a0, a1, a2, a3, a4) => _native.call("tenon_rt_sample", "f64(i64,i32,i
 var coordinates2(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12) => _native.call("tenon_rt_coordinates2", "i32(i64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64)", a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12);
 var coordinates(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) => _native.call("tenon_rt_coordinates", "i32(i64,f64,f64,f64,f64,f64,f64,f64,f64,f64)", a0, a1, a2, a3, a4, a5, a6, a7, a8, a9);
 var revision(a0) => _native.call("tenon_rt_revision", "i64(i64)", a0);
+var texture_filter(a0, a1) => _native.call("tenon_rt_texture_filter", "i32(i64,i32)", a0, a1);
 var reset_history(a0) => _native.call("tenon_rt_reset_history", "i32(i64)", a0);
 var snapshot(a0, a1) => _native.call("tenon_rt_snapshot", "i32(i64,str)", a0, a1);

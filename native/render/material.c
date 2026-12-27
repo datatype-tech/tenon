@@ -2,6 +2,18 @@
 #include "../assets/atlas.h"
 #include <string.h>
 
+// The per-frame value is packed into Scene.options for all Vulkan paths.
+int32_t tenon_rt_texture_filter(int64_t id, int32_t taps) {
+    Frame* f = rt_frame(id);
+    if (!f || taps < 1 || taps > 16 || (taps & (taps - 1)))
+        return 0;
+    if (f->anisotropy != (uint32_t)taps) {
+        f->anisotropy = taps;
+        f->completed = false;
+    }
+    return 1;
+}
+
 static bool vec_ok(Vec4 v, float lo, float hi) {
     return v.x >= lo && v.y >= lo && v.z >= lo && v.x <= hi && v.y <= hi && v.z <= hi;
 }

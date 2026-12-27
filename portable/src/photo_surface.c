@@ -24,6 +24,19 @@ PhotoSurface photo_surface(const PhotoMesh* mesh, PhotoRay ray, PhotoHit hit, fl
         float pixels =
             area * fmaxf(.04f, fabsf(dot(ray.dir, ng))) / fmaxf(1e-14f, footprint * footprint);
         MaterialFace basis = face_basis(&paint, &x, &y, &z, fmaxf(pixels, 1e-10f));
+        int limit = tenon_port_option(ANISOTROPY);
+        if (limit > 1) {
+            V3 e = sub(b.position, a.position), f = sub(c.position, a.position);
+            e = sub(e, scale(ray.dir, dot(ray.dir, e)));
+            f = sub(f, scale(ray.dir, dot(ray.dir, f)));
+            float k = footprint / fmaxf(1e-14f, area * fmaxf(.04f, fabsf(dot(ray.dir, ng))));
+            basis.cone = (MapCone){{b.u - a.u, b.v - a.v, b.u1 - a.u1, b.v1 - a.v1},
+                                   {c.u - a.u, c.v - a.v, c.u1 - a.u1, c.v1 - a.v1},
+                                   dot(f, f) * k * k,
+                                   -dot(e, f) * k * k,
+                                   dot(e, e) * k * k,
+                                   limit};
+        }
         Vec4 uv = {a.u * i + b.u * j + c.u * k, a.v * i + b.v * j + c.v * k,
                    a.u1 * i + b.u1 * j + c.u1 * k, a.v1 * i + b.v1 * j + c.v1 * k};
         if (paint.texture->flags & MAP_BLEND)

@@ -2,6 +2,7 @@
 // its Game object are compiled from the original source on every target.
 var launch_configured(entry,title,graphics) => {
     if (!graphics.valid()) return 2;
+    if (import("native.portable").texture_filter(graphics.anisotropy)!=1) return 2;
     var aa=graphics.aa_id();
     if (graphics.dlss) {
         import("std.io").write_error("Tenon: DLSS requires the full NGX client. Using portable ray tracing.\n");

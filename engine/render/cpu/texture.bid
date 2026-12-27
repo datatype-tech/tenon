@@ -1,3 +1,4 @@
+private var footprint=import("engine.render.cpu.footprint");
 private var api=import("native.rays");
 private var math=import("std.math");
 private var m=import("engine.core.math3");
@@ -46,6 +47,12 @@ private var rotate(frame,index,slot,u,v) => {
 }
 
 var mapped(frame,index,slot,coord,footprints) => {
+    var cone=footprint.Cone();
+    cone.span=footprints;
+    return filtered(frame,index,slot,coord,cone);
+}
+
+var filtered(frame,index,slot,coord,cone) => {
     const w=api.map_info(frame,index,slot,1);
     if (w<=0) return slot==3 ? [0.5,0.5,1.0] : [1.0,1.0,1.0];
     const srgb=slot==0 || slot==2;
@@ -53,13 +60,38 @@ var mapped(frame,index,slot,coord,footprints) => {
            api.map_info(frame,index,slot,3)];
     const alternate=second(t[3]);
     var uv=alternate ? [coord[2],coord[3]] : [coord[0],coord[1]];
-    var span=footprints[alternate ? 1 : 0]*math.sqrt(double(t[1])*t[2]);
+    var span=cone.span[alternate ? 1 : 0]*math.sqrt(double(t[1])*t[2]);
     if (t[3]/128%2!=0) {
         const q=rotate(frame,index,slot,uv[0],uv[1]);
         uv=[api.mapping(frame,index,slot,0)+q[0],api.mapping(frame,index,slot,1)+q[1]];
         span*=math.sqrt(math.abs(api.mapping(frame,index,slot,2)*api.mapping(frame,index,slot,3)));
     }
-    if (t[3]/16%2!=0 || span<=1.0) return level(frame,t,uv,srgb);
+    if (t[3]/16%2!=0) return level(frame,t,uv,srgb);
+    if (cone.limit>1) {
+        var a=alternate ? cone.du1 : cone.du;
+        var b=alternate ? cone.dv1 : cone.dv;
+        if (t[3]/128%2!=0) {
+            a=rotate(frame,index,slot,a[0],a[1]);
+            b=rotate(frame,index,slot,b[0],b[1]);
+        }
+        const path=cone.path(w,t[2],a,b,span);
+        const count=num(path[3]);
+        if (count>1) {
+            var sum=[0.0,0.0,0.0];
+            for (i in 0..count) {
+                const f=i+0.5-0.5*count;
+                const q=[uv[0]+path[1]*f,uv[1]+path[2]*f];
+                sum=m.add(sum,pyramid(frame,t,q,srgb,path[0]));
+            }
+            return m.mul(sum,1.0/count);
+        }
+    }
+    return pyramid(frame,t,uv,srgb,span);
+}
+
+private var pyramid(frame,image,uv,srgb,size) => {
+    if (size<=1.0) return level(frame,image,uv,srgb);
+    var t=image; var span=size;
     while (span>=2.0 && (t[1]>1 || t[2]>1)) {
         t=coarse(t);
         span*=0.5;
@@ -82,6 +114,12 @@ private var axis(id,i,base) => [api.vertex(id,i,base)-api.vertex(id,0,base),
 private var det2(a,b) => a[0]*b[1]-a[1]*b[0];
 
 var details(ctx,index,uv,n,ng,dir,t) => {
+    const cone=surface(ctx,index,uv,n,ng,dir,t);
+    const v=cone.normal;
+    return [v[0],v[1],v[2],cone.span[0],cone.span[1]];
+}
+
+var surface(ctx,index,uv,n,ng,dir,t) => {
     const id=ctx.frame;
     const a=m.sub(vertex(id,1),vertex(id,0));
     const b=m.sub(vertex(id,2),vertex(id,0));
@@ -89,11 +127,19 @@ var details(ctx,index,uv,n,ng,dir,t) => {
     var width=2.0*math.sqrt(m.dot(ctx.camera.up,ctx.camera.up))/ctx.height;
     if (!ctx.camera.ortho) width*=t;
     const area=math.max(1e-16,math.abs(m.dot(m.cross(a,b),dir)));
-    var result=[n[0],n[1],n[2],width*math.sqrt(math.abs(det2(u,v))/area),0.0];
+    var result=footprint.Cone();
+    result.normal=n;
+    result.span=[width*math.sqrt(math.abs(det2(u,v))/area),0.0];
+    result.limit=ctx.anisotropy;
+    if (result.limit>1) {
+        result.du=u; result.dv=v;
+        result.project(a,b,dir,width,area);
+    }
     const flags=api.map_info(id,index,3,3);
     if (api.map_info(id,index,0,3)/67108864%2!=0) {
         const r=axis(id,1,14); const z=axis(id,2,14);
-        result[4]=width*math.sqrt(math.abs(det2(r,z))/area);
+        result.span[1]=width*math.sqrt(math.abs(det2(r,z))/area);
+        if (result.limit>1) { result.du1=r; result.dv1=z; }
         if (second(flags)) { u=r; v=z; }
     }
     if (api.map_info(id,index,3,1)==0) return result;
@@ -108,9 +154,9 @@ var details(ctx,index,uv,n,ng,dir,t) => {
     if (m.dot(tangent,tangent)<0.5) return result;
     var bitangent=m.cross(n,tangent);
     if (m.dot(m.cross(a,b),n)*det<0.0) bitangent=m.mul(bitangent,-1.0);
-    const q=m.sub(m.mul(mapped(id,index,3,uv,[result[3],result[4]]),2.0),[1.0,1.0,1.0]);
+    const q=m.sub(m.mul(filtered(id,index,3,uv,result),2.0),[1.0,1.0,1.0]);
     const tilt=m.add(m.mul(tangent,q[0]),m.mul(bitangent,q[1]));
     const normal=m.unit(m.add(m.mul(tilt,strength(id,index,3)),m.mul(n,q[2])));
-    if (m.dot(normal,ng)>0.0) for (i in 0..3) result[i]=normal[i];
+    if (m.dot(normal,ng)>0.0) result.normal=normal;
     return result;
 }
