@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#101113">
+  <title>发布工作台 · Tenon</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/studio.css">
+  <link rel="stylesheet" href="/tasks.css">
+  <script type="module" src="/studio.js"></script>
+</head>
+<body>
+<svg hidden xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="box" viewBox="0 0 24 24"><path d="m12 3 9 5v9l-9 5-9-5V8zM3 8l9 5 9-5m-9 5v9M8 5l9 5"/></symbol>
+  <symbol id="tool" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-4-7.5M8 11l4 4 9-10"/></symbol>
+  <symbol id="out" viewBox="0 0 24 24"><path d="M11 5H4v15h15v-7M10 14 21 3m-7 0h7v7"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5m-14 6v4h18v-4"/></symbol>
+  <symbol id="view" viewBox="0 0 24 24"><path d="M20 10V4l-2 2a9 9 0 1 0 2 11M20 10h-6"/></symbol>
+</svg>
+<main>
+  <header>
+    <div class="wordmark"><img src="/mark.svg" alt="" width="24" height="24">TENON</div>
+    <span class="heading">发布工作台</span>
+    <span class="spacer"></span>
+    <span id="version"></span>
+    <button id="doctor"><svg><use href="#tool"/></svg>环境检查</button>
+  </header>
+  <section id="banner">
+    <img id="cover" hidden alt="">
+    <div class="project">
+      <span id="type">BID PROJECT</span>
+      <h1 id="title">正在载入</h1>
+      <span id="assets"></span>
+    </div>
+    <div id="scenes" hidden>
+      <select id="level" aria-label="预览关卡"></select>
+      <button id="refresh" aria-label="刷新已保存的画面" title="刷新已保存的画面"><svg><use href="#view"/></svg></button>
+      <button id="edit">编辑关卡 <svg><use href="#out"/></svg></button>
+    </div>
+  </section>
+  <div id="feedback" role="alert" hidden></div>
+  <div class="grid">
+    <div>
+      <form id="build">
+        <div class="row"><h2>发布目标</h2><span class="spacer"></span><span id="disk"></span></div>
+        <div class="choices">
+          <label><input type="radio" name="target" value="all" checked>
+            <svg><use href="#box"/></svg>全平台</label>
+          <label><input type="radio" name="target" value="web">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>Web</label>
+          <label><input type="radio" name="target" value="windows">
+            <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path fill="currentColor" stroke="none" d="M3 4.8l8-1v7H3zM13 3.6l8-1v8.2h-8zM3 12.8h8v7.4l-8-1zM13 12.8h8v8.6l-8-1z"/></svg>Windows</label>
+          <label><input type="radio" name="target" value="linux">
+            <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>Linux</label>
+          <label><input type="radio" name="target" value="video">
+            <svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-3v10l-6-3"/></svg>视频</label>
+        </div>
+        <p id="summary"></p>
+        <fieldset id="linux" hidden disabled>
+          <label>运行时<select name="linux">
+            <option value="linux">完整版 · CPU / Vulkan</option>
+            <option value="linux-live">轻量版 · 软件 / OpenGL</option>
+          </select></label>
+        </fieldset>
+        <fieldset id="movie" hidden disabled>
+          <label>容器<select name="format">
+            <option value="mp4">MP4 · H.264</option><option value="webm">WebM · VP9</option>
+          </select></label>
+          <label>分辨率<select name="width">
+            <option value="320">320 × 180</option><option value="640">640 × 360</option>
+            <option value="960">960 × 540</option><option value="1280" selected>1280 × 720</option>
+            <option value="1920">1920 × 1080</option>
+          </select></label>
+          <label>帧率<select name="fps"><option>24</option><option>25</option><option selected>30</option>
+            <option>50</option><option>60</option></select></label>
+          <label>帧数<input name="frames" type="number" min="1" max="36000" value="150" required></label>
+          <label>渲染质量<select name="quality"><option value="live">实时预览</option>
+            <option value="photo">多次反弹光追</option></select></label>
+          <label>后端<select name="backend"><option value="cpu">CPU</option>
+            <option value="auto">自动选择</option></select></label>
+          <label>输入<select name="tape"><option value="-1">演示操作</option></select></label>
+          <label class="tick"><input name="hud" type="checkbox">显示游戏界面</label>
+          <span id="duration"></span>
+        </fieldset>
+        <div class="actions row">
+          <button id="check" type="button" title="检查所选目标的源码和依赖">检查项目</button><span class="spacer"></span>
+          <button id="build-now" disabled><svg><use href="#box"/></svg><span>开始构建</span></button>
+        </div>
+        <small>仅使用已保存的文件。成品位于项目的 <code>build/releases/</code></small>
+      </form>
+      <section id="process" hidden>
+        <div class="row">
+          <span class="signal"></span><strong id="status" role="status"></strong>
+          <span id="elapsed"></span>
+          <span class="spacer"></span>
+          <button id="cancel" hidden>取消任务</button>
+        </div>
+        <div id="progress" hidden></div>
+        <div id="tools" hidden></div>
+        <details id="record"><summary>构建日志</summary><pre id="log"></pre></details>
+      </section>
+    </div>
+    <section id="library">
+      <div class="row"><h2>发布记录</h2><span class="spacer"></span>
+        <select aria-label="切换发布记录" id="history" hidden></select>
+      </div>
+      <div id="empty">
+        <svg><use href="#box"/></svg>
+        <strong>还没有发布记录</strong>
+        <p>完成构建后，可在这里试玩、下载和校验成品。</p>
+      </div>
+      <div id="files"></div>
+      <div class="links" hidden><a id="checksum">SHA-256 校验</a><a id="manifest">发布清单</a></div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

@@ -4,6 +4,8 @@
 
 游戏运行时按 F8 可拍摄[光追照片](photography.md)。在网页画面选项里也可打开摄影面板，支持点击对焦、调整光圈和曝光、下载 PNG。
 
+运行 `tenon studio 工程目录` 可打开[发布工作台](studio.md)，自动压缩、计算校验值并保留发布记录。
+
 ## 准备构建主机
 
 本次验证使用 [Bid 0.5.0 的 e3975ce 版本](https://github.com/datatype-tech/bid/blob/e3975ce475c93dc01b88645ce2457bebaa565bdb/docs/targets.md) 和 LLVM 18。仅看版本号无法确认编译器是否带有 WebAssembly 后端。以下探测会建立临时工程，编译并链接每种目标格式，结束时清理探测文件。它不验证显卡驱动。

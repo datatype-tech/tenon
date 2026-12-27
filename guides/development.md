@@ -2,6 +2,8 @@
 
 ## 创建、运行和打包项目
 
+要在本机浏览器操作，建好项目后用 `./build/bin/tenon studio build/FirstLight` 打开[发布工作台](studio.md)。
+
 以下命令从引擎源码根目录执行。已安装的 SDK 使用 `./bin/tenon`。工程目录可以包含空格或中文。`init` 需要空目录或尚不存在的目录。
 
 ```sh

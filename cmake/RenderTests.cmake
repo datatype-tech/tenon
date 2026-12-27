@@ -16,6 +16,7 @@ set_tests_properties(gi.vulkan gi.compute PROPERTIES LABELS "vulkan" SKIP_RETURN
 tenon_cli_test(debug debug)
 tenon_cli_test(inspector inspector)
 tenon_cli_test(editor editor)
+tenon_cli_test(studio studio)
 tenon_cli_test(indirect indirect indirect_vk indirect_compute indirect_settings)
 set_tests_properties(cli.indirect_vk cli.indirect_compute PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
 tenon_bid_test(weather.daylight daylight)

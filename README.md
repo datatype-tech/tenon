@@ -70,6 +70,8 @@ ctest --test-dir build --output-on-failure --parallel 2
 
 ## 一次打包三个平台
 
+运行 `./build/bin/tenon studio Garden`，在浏览器中打开[发布工作台](guides/studio.md)。可编辑关卡、检查工具、构建网页和桌面压缩包、渲染影片、试玩并下载历史版本。以下命令适合脚本和持续集成。
+
 ```sh
 T=./build/bin/tenon
 $T doctor --target all

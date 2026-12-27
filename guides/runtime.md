@@ -62,6 +62,8 @@ sudo apt-get install libvulkan1
 ./FirstLight-linux/bin/game --headless --demo --frames 12 -o shots/packaged.png
 ```
 
+要在本机浏览器选择平台和渲染影片，可运行 `./bin/tenon studio FirstLight`。操作说明在 `share/tenon/guides/studio.md`。
+
 跨平台打包需要带 Wasm 和 Windows 目标的 Bid 编译器以及各自的链接工具。用 `./bin/tenon doctor --target all` 检查，再用 `./bin/tenon package FirstLight --target all -o FirstLight-release` 生成三平台目录。完整选项见 `share/tenon/guides/portable.md`。
 
 也可以用 `bid run --root share/tenon --link lib/libtenon_native.so share/tenon/main.bid -- --backend cpu -o shots/test.png` 运行启动源码。
