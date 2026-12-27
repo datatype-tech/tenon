@@ -22,6 +22,15 @@ def require(*files):
 
 
 def link(root, args, target):
+    if target == "video":
+        encoder = tool("TENON_FFMPEG", "ffmpeg")
+        version = call(encoder, "-version").splitlines()[0]
+        for ext, video, audio in [("mp4", "libx264", "aac"), ("webm", "libvpx-vp9", "libopus")]:
+            out = root / ("probe." + ext)
+            call(encoder, "-v", "error", "-f", "lavfi", "-i", "color=s=32x32:d=0.1",
+                 "-f", "lavfi", "-i", "anullsrc=r=48000:d=0.1", "-c:v", video, "-c:a", audio, out)
+            require(out)
+        return version, "MP4 (H.264/AAC), WebM (VP9/Opus)"
     sdk = Path(__file__).resolve().parent.parent
     bid = tool("BID", args.bid)
     cmake = tool("CMAKE", "cmake")

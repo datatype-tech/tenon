@@ -93,7 +93,7 @@ var Loop() => {
             if (options.window && !game.live(0.24)) return false;
             const final=frames+1==options.frames ||
                 (cfg.replay!="" && samples==cfg.tape.ticks*800);
-            if (options.window || (options.sequence!="" && frames>=options.first) || final ||
+            if (options.movie() || options.window || (options.sequence!="" && frames>=options.first) || final ||
                 ((capture.history>0.0 || capture.stage.temporal) && frames>=options.first) ||
                 (options.aov_dir!="" && frames+2==options.frames)) {
                 if (!options.stable) capture.seed=(options.capture.seed+frames)%2147483648;
@@ -101,6 +101,7 @@ var Loop() => {
                 capture.stage.seconds=1.0/options.fps;
                 capture.profile.start();
                 if (!game.draw(id,capture)) return false;
+                if (options.movie() && !import("engine.app.movie").send(id,capture)) return false;
                 if (frames>=options.first && options.sequence!="" && !output.frame(id,options,frames)) return false;
                 if (options.window && !capture.present(id,0,false)) return false;
                 rendered++;

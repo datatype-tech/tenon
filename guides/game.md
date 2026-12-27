@@ -56,7 +56,7 @@ cmp build/ember.wav build/replay.wav
 
 从回放途中接手游戏可用 `./build/bin/tenon play --resume build/ember.tnr --resume-tick 300 --record build/new.tnr`。此例从第五秒继续操作，原记录保留。省略 `--resume-tick` 会从记录末尾继续。更多说明见[跨平台进度恢复](portable.md)。
 
-不请求逐帧导出时，无头模式会跳过不需要的图像绘制，仍处理固定步模拟和声音。启用历史混合、时域重建或 `--sequence` 时会绘制所需的中间帧。下列命令只录制前三秒，先小尺寸确认效果。
+直接生成视频可用 `tenon play --demo --quality live --video run.mp4`，见[视频导出](video.md)。不请求逐帧导出时，无头模式会跳过不需要的图像绘制，仍处理固定步模拟和声音。启用历史混合、时域重建或 `--sequence` 时会绘制所需的中间帧。下列命令只录制前三秒，先小尺寸确认效果。
 
 ```sh
 ./build/bin/tenon play --headless --demo --backend cpu --fps 24 --frames 72 \

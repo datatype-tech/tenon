@@ -1,4 +1,5 @@
 #include "../render.h"
+#include "../movie.h"
 #include "../dlss.h"
 #include "scene.h"
 #include <stdlib.h>
@@ -68,6 +69,8 @@ void tenon_rt_destroy(int64_t id) {
     Frame* f = rt_frame(id);
     if (!f)
         return;
+    if (f->movie)
+        tenon_movie_close(id, 0, NULL);
     slots[id % FRAME_SLOTS].frame = NULL;
     gpu_destroy(f->gpu);
     cpu_destroy(f->bvh);

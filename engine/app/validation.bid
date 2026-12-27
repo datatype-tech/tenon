@@ -12,8 +12,11 @@ var check(o,headless) => {
     if (o.first>0 && (o.first>=o.frames || o.sequence=="" || o.window))
         return "--from-frame requires a headless sequence and an index below --frames";
     if (headless && o.window) return "choose either --headless or --window";
-    if (!o.output.ends_with(".png") && !o.output.ends_with(".pfm"))
-        return "output filename must end in .png or .pfm";
+    if (o.movie()) {
+        const error=import("engine.app.movie").check(o);
+        if (error!="") return error;
+    } else if (!o.output.ends_with(".png") && !o.output.ends_with(".pfm"))
+        return "output filename must end in .png, .pfm, .mp4 or .webm";
     const c=o.capture;
     if (!c.weather.day.valid()) return "solar settings require --hour 0..24";
     if (c.weather.day.hour>=0.0 && c.weather.style=="off") return "--hour requires active weather";

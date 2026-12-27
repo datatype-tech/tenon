@@ -1,0 +1,19 @@
+private var cli=import("engine.project.sdk");
+
+var export_game(dir,output,pass) => {
+    var demo=true;
+    for (i in 0..pass.length()) {
+        const arg=pass.get(i);
+        if (arg=="--demo" || arg=="--replay" || arg=="--resume") demo=false;
+        if (arg=="--window" || arg=="--video" || arg=="-o" || arg=="--output" ||
+            arg=="--plan" || arg=="--help" || arg=="-h" || arg.starts_with("--list-"))
+            return cli.error("unexpected video argument "+arg);
+    }
+    if (demo) pass.push("--demo");
+    pass.push("--headless");
+    pass.push("--video");
+    pass.push(output);
+    const status=cli.call(dir+"/build/game",pass);
+    if (status==0 && !import("std.fs").exists(output)) return cli.error("game did not create a video");
+    return status;
+}

@@ -4,14 +4,17 @@ set -eu
 # Ubuntu 24.04, x86-64. Run as root, or with sudo.
 vulkan=yes
 portable=no
+video=no
 for flag in "$@"; do
     case "$flag" in
         --cpu-only) vulkan=no ;;
         --portable) portable=yes ;;
-        *) printf '%s\n' "Usage: sh tools/install-ubuntu.sh [--cpu-only] [--portable]" >&2; exit 2 ;;
+        --video) video=yes ;;
+        *) printf '%s\n' "Usage: sh tools/install-ubuntu.sh [--cpu-only] [--portable] [--video]" >&2; exit 2 ;;
     esac
 done
 set --
+if [ "$video" = yes ]; then set -- ffmpeg; fi
 if [ "$vulkan" = yes ]; then
     set -- "$@" libvulkan-dev mesa-vulkan-drivers glslang-tools spirv-tools vulkan-validationlayers
 fi

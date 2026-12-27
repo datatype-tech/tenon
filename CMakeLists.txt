@@ -51,7 +51,7 @@ add_library(tenon_native SHARED
     native/assets/document.c native/assets/motion.c native/assets/layout.c native/assets/primitive.c native/assets/properties.c
     native/audio/device.c native/audio/clip.c
     native/audio/spatial.c native/audio/wave.c
-    native/export/snapshot.c native/export/stage.c native/export/materials.c
+    native/export/movie.c native/export/encoder.c native/export/snapshot.c native/export/stage.c native/export/materials.c
     native/render/environment.c native/render/volumes.c
     native/render/terrain/pages.cpp native/render/terrain/buffer.cpp
     native/render/clusters/state.c
@@ -78,7 +78,7 @@ endif()
 add_dependencies(tenon_native tenon_source_limits)
 add_custom_target(tenon_update_bindings)
 include(cmake/DLSS.cmake)
-foreach(module api arena dlss mesh environment portable terrain render gltf platform texture effects audio rays motion physics screen traversal)
+foreach(module movie api arena dlss mesh environment portable terrain render gltf platform texture effects audio rays motion physics screen traversal)
     add_custom_command(TARGET tenon_update_bindings POST_BUILD
         COMMAND "${BID_BIND}" "native/${module}.bind" -o "native/${module}.bid"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"

@@ -1,0 +1,3 @@
+open   tenon_movie_open   i32(i64,str,str,i32,i32,f64)
+push   tenon_movie_push   i32(i64)
+close  tenon_movie_close  i32(i64,i32,str)

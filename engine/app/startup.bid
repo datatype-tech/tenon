@@ -45,6 +45,6 @@ private var run(options,scene) => {
     var ctx=import("engine.app.context").Context(options);
     var status=ctx.open();
     if (status==0 && !session.render(ctx.id,ctx.options,scene,id_to_spin,clip)) status=1;
-    ctx.close();
+    if (!ctx.close(status==0)) return 1;
     return status;
 }

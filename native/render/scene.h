@@ -104,6 +104,7 @@ typedef struct {
     struct Radiance* radiance;
     struct IndexedMesh* mesh;
     struct Terrain* terrain;
+    struct Movie* movie;
     Pixel *pixels, *history_pixels;
     Vec4* cpu_filter;
     size_t pixel_count;

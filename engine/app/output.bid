@@ -75,7 +75,7 @@ var frame(id,options,index) => {
 
 var save(id,options) => {
     const c=options.capture;
-    if (!c.save(id,options.output,0)) return fail("cannot write "+options.output);
+    if (!options.movie() && !c.save(id,options.output,0)) return fail("cannot write "+options.output);
     if (options.aov_dir!="") {
         for (i in 0..7) {
             const file=filename(options,i);

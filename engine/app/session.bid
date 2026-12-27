@@ -70,6 +70,7 @@ private var play(id,options,scene,block,take,fonts) => {
             return fail("cannot draw cinematic overlay");
         if (cinematic && options.game.hud && !take.film.overlay(id,capture,fonts,options.game.chinese,false))
             return fail("cannot draw subtitles");
+        if (options.movie() && !import("engine.app.movie").send(id,capture)) return false;
         if (i>=options.first && options.sequence!="" && !output.frame(id,options,i)) return false;
         if (options.window && !capture.present(id,0,false))
             return fail("display failed");

@@ -65,6 +65,17 @@ $T package build/Harbor --target web -o build/Harbor.html
 
 生成的 `linux/bin/game` 提供完整 Linux 渲染器，`linux/bin/game-live` 和 `windows/game.exe` 提供轻量播放器。`web/` 包含入口页面、Wasm 模块和浏览器宿主。目录版使用 HTTP 部署，单文件 `Harbor.html` 可直接双击离线试玩。网页右上角可调画质和语言，F3 打开帧调试器。各平台依赖、配置、存档和画质选项见[发布指南](guides/portable.md)。
 
+## 导出视频
+
+```sh
+T=./build/bin/tenon
+$T doctor --target video
+$T package build/Harbor --target video -o build/voyage.mp4 -- --quality live --fps 24
+$T play --game crossing --demo --quality live --fps 24 --video build/ember.webm
+```
+
+Linux 完整版可将最终画面和游戏混音直接送入 FFmpeg。用 `--replay` 重拍一局，或用 `render --frames 120 -o build/scene.mp4` 导出场景。安装与输出选项见[视频导出](guides/video.md)。
+
 ## 选择路径
 
 - [性能与复现](guides/performance.md)提供实测帧耗时、对照设置和画质开关。

@@ -9,6 +9,7 @@ var Context() => {
     var init(config) => { options=config; }
     var id=0;
     private var window=false;
+    private var movie=import("engine.app.movie").Session();
     var open() => {
         const ready=options.capture.stage.configure(options);
         if (ready!=0) return ready;
@@ -23,6 +24,10 @@ var Context() => {
                                     "Tenon: renderer initialization failed\n");
             return id==0 ? 77 : 1;
         }
+        if (options.movie()) {
+            if (!movie.open(id,options)) return 1;
+            options.game.audio=movie.wave;
+        }
         if (options.window) {
             const c=options.capture;
             const title=options.play ? options.game.title : "Tenon";
@@ -33,12 +38,14 @@ var Context() => {
         return 0;
     }
 
-    var close() => {
+    var close(success) => {
+        const ok=movie.close(success);
         options.capture.stage.close();
         if (window) platform.close();
         window=false;
         if (id>0) rt.destroy(id);
         id=0;
+        return ok;
     }
 }
 

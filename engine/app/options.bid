@@ -25,6 +25,7 @@ var Options() => {
     var scene="studio";
     var timeline="";
     var output="tenon.png";
+    var movie() => import("engine.app.movie").accepts(output);
     var aov_dir="";
     var sequence="";
     var block="";
@@ -74,7 +75,10 @@ var Options() => {
         if (key=="--lod" && text=="auto") { lod=-1; return true; }
         if (key=="--timeline" && timeline=="") { timeline=text; return text!=""; }
         if (key=="--scene") { scene=text; return true; }
-        if (key=="--output" || key=="-o") { output=text; game.save=true; return true; }
+        if (key=="--output" || key=="-o" || key=="--video") {
+            if (game.save || (key=="--video" && !import("engine.app.movie").accepts(text))) return false;
+            output=text; game.save=true; return true;
+        }
         if (key=="--sequence") { sequence=text; return true; }
         if (key=="--aov-dir") { aov_dir=text; return true; }
         if (key=="--aov-format") {
@@ -180,7 +184,7 @@ var Options() => {
             if (!this.set_option(key,value)) return issue("invalid option or value: "+key+" "+value);
         }
         if (play) {
-            if (!headless) window=true;
+            if (!headless && !this.movie()) window=true;
             const error=game.check(window);
             if (error!="") return issue(error);
             capture.weather=game.prepare(capture.weather);

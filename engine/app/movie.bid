@@ -1,0 +1,52 @@
+private var api=import("native.movie");
+private var path=import("std.path");
+private var fs=import("std.fs");
+private var io=import("std.io");
+
+var accepts(file) => file.ends_with(".mp4") || file.ends_with(".webm");
+
+private var full(name) => path.is_absolute(name) ? name : path.join(fs.cwd(),name);
+
+var check(options) => {
+    if (options.window || options.first>0) return "video uses headless output starting at frame zero";
+    if (!options.play && !options.bounded) return "specify --frames for a scene video";
+    if (options.play && !options.bounded && !options.game.demo && options.game.replay=="")
+        return "choose --demo, --replay or --frames for a game video";
+    if (options.game.audio!="" && fs.exists(options.game.audio))
+        return "choose a new --audio-out filename for video";
+    return "";
+}
+
+var Session() => {
+    private var frame=0;
+    var wave="";
+    var open(id,options) => {
+        const file=full(options.output);
+        const nonce=import("std.random").secure_hex(12);
+        const tmp=path.join(path.dirname(file),".tenon-film-"+nonce);
+        const c=options.capture;
+        if (nonce=="" || api.open(id,tmp,file,c.width,c.height,options.fps)==0) {
+            io.write_error("Tenon: cannot begin video "+file+"\n");
+            return false;
+        }
+        frame=id;
+        if (options.play && options.game.live_audio) {
+            wave=options.game.audio=="" ? path.join(tmp,"mix.wav") : full(options.game.audio);
+        }
+        return true;
+    }
+    // Called after game.end so recorded PCM headers and samples are complete.
+    var close(success) => {
+        if (frame==0) return true;
+        const result=api.close(frame,success ? 1 : 0,wave);
+        frame=0;
+        if (success && result==0) io.write_error("Tenon: FFmpeg encoding or publication failed\n");
+        return !success || result==1;
+    }
+}
+
+var send(id,capture) => {
+    if (capture.display(id,0) && api.push(id)==1) return true;
+    io.write_error("Tenon: failed to write video frame\n");
+    return false;
+}
