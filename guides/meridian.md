@@ -37,6 +37,17 @@ $T play --game meridian --replay shots/garden.tnr --no-hud --quality live \
 
 `--scene meridian` 只加载庭院。默认采用 `photo` 档，每像素 16 次采样、4 次反弹，适合离线拍摄。`--game meridian` 加入动态机关、音效和提示。演示通过相同的输入接口操控镜头，60 Hz 的 840 个逻辑步共 14 秒。影片导出需要 [FFmpeg](video.md)。回放只记录操作，拍摄时可以更改画质、输出尺寸和帧率。
 
+### 用一帧定位材质和运动
+
+下面的命令复现[帧检查器](debugging.md)截图。运行后双击 `shots/inspect.html`，按 **6** 切换到运动通道。拾取点 (391, 198) 在雕像表面，右侧能看到该位置的粗糙度和以像素计的运动向量。下方图表保留 12 帧的分阶段计时，`shots/trace.json` 可导入 Perfetto。
+
+```sh
+$T play --game meridian --headless --demo --quality live --backend cpu \
+  --fps 30 --frames 12 --width 896 --height 504 --tone filmic --exposure 0.18 \
+  --shutter 180 --pick 391,198 --no-hud --no-audio \
+  --inspect shots/inspect.html --trace shots/trace.json -o shots/frame.png
+```
+
 ## 改成自己的游戏
 
 ```sh

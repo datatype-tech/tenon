@@ -16,9 +16,10 @@ Tenon 是用 [Bid](https://github.com/datatype-tech/bid) 开发的树形游戏�
 ./bin/tenon play --game meridian --quality live
 ./bin/tenon render --scene meridian --quality photo -o atrium.png
 ./bin/tenon init Garden --template meridian
-./bin/tenon edit Garden/assets/Atrium.tnm
-./bin/tenon package Garden --target web -o Garden.html
+./bin/tenon studio Garden
 ```
+
+用浏览器打开终端显示的本机地址，选择「编辑关卡」或导出目标。也可以直接运行 `./bin/tenon edit Garden/assets/Atrium.tnm` 打开关卡，或用 `./bin/tenon package Garden --target web -o Garden.html` 生成可双击运行的网页。
 
 ## 先运行
 
@@ -70,7 +71,7 @@ ctest --test-dir build --output-on-failure --parallel 2
 
 ## 一次打包三个平台
 
-运行 `./build/bin/tenon studio Garden`，在浏览器中打开[发布工作台](guides/studio.md)。可编辑关卡、检查工具、构建网页和桌面压缩包、渲染影片、试玩并下载历史版本。以下命令适合脚本和持续集成。
+运行 `./build/bin/tenon studio 工程目录`，在浏览器中打开[发布工作台](guides/studio.md)。可编辑关卡、检查工具、构建网页和桌面压缩包、渲染影片、试玩并下载历史版本。以下命令适合脚本和持续集成。
 
 ```sh
 T=./build/bin/tenon
