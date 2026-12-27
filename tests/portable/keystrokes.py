@@ -24,6 +24,20 @@ x.XKeysymToKeycode.restype = c.c_ubyte
 xt.XTestFakeKeyEvent.argtypes = [handle,c.c_uint,c.c_int,number]
 
 
+class Attributes(c.Structure):
+    """XWindowAttributes from Xlib.h, including the fields after map_state."""
+    _fields_ = [
+        ("geometry", c.c_int * 6), ("visual", handle), ("root", number),
+        ("gravity", c.c_int * 4), ("planes", number), ("pixel", number),
+        ("save_under", c.c_int), ("colormap", number), ("map_installed", c.c_int),
+        ("map_state", c.c_int), ("masks", c.c_long * 3),
+        ("override_redirect", c.c_int), ("screen", handle),
+    ]
+
+
+x.XGetWindowAttributes.argtypes = [handle, number, c.POINTER(Attributes)]
+
+
 def find(label=b"Showcase"):
     root, parent = number(), number()
     items = c.POINTER(number)()
@@ -38,7 +52,11 @@ def find(label=b"Showcase"):
                 value = title.value
                 x.XFree(title)
                 if label in value:
-                    return items[i]
+                    # Wine can set the title before mapping the window.
+                    # XSetInputFocus requires IsViewable, including ancestors.
+                    attrs = Attributes()
+                    if x.XGetWindowAttributes(d, items[i], c.byref(attrs)) and attrs.map_state == 2:
+                        return items[i]
     finally:
         x.XFree(items)
 
