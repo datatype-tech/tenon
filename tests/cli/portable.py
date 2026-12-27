@@ -96,6 +96,8 @@ var main() => {
         run(cli, "package", src, "--target", "linux-live", "-o", standalone)
         assert (standalone / "licenses/SDL3.txt").is_file()
         assert (standalone / "game").read_bytes() == (dest / "linux/bin/game-live").read_bytes()
+    for item in ("web/game.wasm", "windows/game.exe", "linux/bin/game-live", "linux/bin/game"):
+        assert os.fsencode(sdk) not in (dest / item).read_bytes(), item
     shutil.rmtree(src)
     shutil.rmtree(sdk)
     game = dest.rename(base / "Game moved")

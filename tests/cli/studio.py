@@ -10,55 +10,16 @@ import shutil
 import signal
 import subprocess
 import sys
-import tarfile
 import time
 from urllib.parse import urlsplit, quote
-import zipfile
 
 from common import check, EXE, ROOT
 sys.path.insert(0, str(ROOT / "editor/publish"))
-from products import artifacts, compress, filename, history, options  # noqa: E402
+from products import options  # noqa: E402
 
 
 MOVIE = dict(target="video", width=320, fps=24, frames=6, backend="cpu",
              format="webm", tape=-1, quality="live", hud=True, shutter=180)
-
-
-def archives(root):
-    assert filename("...") == filename("CON") == "Game"
-    package = root / "package"
-    package.mkdir()
-    (package / "index.html").write_text("Game")
-    output = root / "releases/20260101-131722-12345678"
-    output.mkdir(parents=True)
-    for target in ("linux", "linux-live", "windows", "web"):
-        compress(package, output, "Build", target, lambda: None)
-    for target in ("linux", "linux-live"):
-        with tarfile.open(output / f"Build-{target}-x86_64.tar.gz") as data:
-            assert data.getnames() == ["Build/index.html"]
-    with zipfile.ZipFile(output / "Build-web.zip") as data:
-        assert data.namelist() == ["index.html"]
-    with zipfile.ZipFile(output / "Build-windows-x86_64.zip") as data:
-        assert data.namelist() == ["Build/index.html"]
-    row = dict(id=output.name, target="all", created="2026-01-01 13:17:22", files=artifacts(output, lambda: None))
-    meta = output / "release.json"
-    meta.write_text(json.dumps(row))
-    assert history(output.parent) == [row]
-    (output / "Build-web.zip").write_bytes(b"partial")
-    assert history(output.parent) == []
-    meta.write_text("{}")
-    assert history(output.parent) == []
-    # Same-second builds must reopen in publication order, including
-    # when the limit cuts through a group of identical timestamps.
-    newest = []
-    for i in range(22):
-        dest = output.parent / ("20260101-131723-%08x" % (40 - i))
-        dest.mkdir()
-        (dest / "run.tnr").write_text(str(i))
-        item = dict(row, target="debug", files=artifacts(dest, lambda: None), id=dest.name, created_us=400 + i)
-        (dest / "release.json").write_text(json.dumps(item))
-        newest.insert(0, item)
-    assert history(output.parent) == newest[:20]
 
 
 @contextmanager
@@ -124,7 +85,6 @@ def diagnose(request, replay):
 
 
 def studio(root):
-    archives(root)
     project = root / "午后 Game"
     subprocess.run([EXE, "init", project], check=True, timeout=10)
     scene = project / "assets/Light.tnm"

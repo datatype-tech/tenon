@@ -11,7 +11,8 @@ import tempfile
 import threading
 import time
 
-from products import options, filename, history, compress, artifacts, capture
+from archives import compress
+from products import options, filename, history, artifacts, capture
 
 TOOLS = Path(__file__).resolve().parents[2] / "portable"
 

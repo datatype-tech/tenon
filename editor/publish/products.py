@@ -3,8 +3,6 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import tarfile
-import zipfile
 
 
 TARGETS = ("web", "windows", "linux", "linux-live", "all", "video", "debug", "doctor", "check")
@@ -73,33 +71,6 @@ def filename(name):
     if not clean or re.fullmatch(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", clean, re.I):
         return "Game"
     return clean
-
-
-def contents(folder, check):
-    if folder.is_symlink() or not folder.is_dir():
-        raise ValueError("Expected a regular game package")
-    for source in sorted(folder.rglob("*")):
-        check()
-        if source.is_symlink():
-            raise ValueError(f"Unexpected link in build output {source.name}")
-        if source.is_file():
-            yield source, source.relative_to(folder)
-
-
-def compress(folder, out, name, target, check):
-    if target in ("linux", "linux-live"):
-        path = out / f"{name}-{target}-x86_64.tar.gz"
-        with tarfile.open(path, mode="x:gz", compresslevel=5) as archive:
-            for source, relative in contents(folder, check):
-                archive.add(source, arcname=str(Path(name) / relative), recursive=False)
-    else:
-        suffix = "windows-x86_64" if target == "windows" else "web"
-        path = out / f"{name}-{suffix}.zip"
-        with zipfile.ZipFile(path, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=5,
-                             strict_timestamps=False) as archive:
-            for source, relative in contents(folder, check):
-                # index.html stays at the root for static hosting.
-                archive.write(source, relative if target == "web" else Path(name) / relative)
 
 
 def artifacts(out, check):

@@ -71,6 +71,12 @@ class Compiler:
         self.common += ["-I" + str(p) for p in (self.src, sdk / "native", self.runtime)]
         for inc in self.includes:
             self.common.extend(["-isystem", str(inc)])
+        # Keep diagnostic filenames useful without embedding the developer's
+        # checkout, temporary build directory, or the SDK installation path.
+        roots = [(self.src, "portable/src"), (sdk / "native", "native"), (self.runtime, "bidrt")]
+        roots.extend((inc, "include") for inc in dict.fromkeys(self.includes))
+        for directory, label in roots:
+            self.common.append(f"-ffile-prefix-map={directory}/=tenon/{label}/")
         self.abis = {"web": "wasm32-wasi", "windows": "windows-x64", "linux": "linux-x64"}
         self.nm = tool("TENON_NM", "llvm-nm-18")
         if target == "web":
