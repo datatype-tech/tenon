@@ -128,9 +128,12 @@ private var run(game,cfg) => {
     return true;
 }
 
-var launch(entry,title) => {
+var launch(entry,title) => start(entry,title,false);
+var start(entry,title,filmic) => {
+    if (filmic && api.filmic()!=1) return 1;
     if (api.open(title)!=1) return 1;
     var cfg=Config();
+    cfg.capture.filmic=filmic;
     if (!cfg.read()) { api.close(); return 2; }
     var game=import("engine.gameplay.loop").Game(entry);
     const ok=game.begin(cfg) && cfg.game.pad.publish(api.pad) && run(game,cfg);

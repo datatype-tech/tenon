@@ -46,9 +46,9 @@ assert.match(url,/^http:\/\/127\.0\.0\.1:\d+\/$/);
 assert.equal((await fetch(url+'game.wasm',{method:'HEAD'})).headers.get('Content-Type'),'application/wasm');
 assert.equal((await fetch(url+'bid.mod')).status,404);
 await browser(gpu, async ({call,script,errors}) => {
-    async function load(width, height, query) {
+    async function load(width, height, query, fx = effects) {
         await call('Emulation.setDeviceMetricsOverride', {width,height,deviceScaleFactor:1,mobile:width<600});
-        await call('Page.navigate', {url:url + query + "&renderer=" + renderer + "&fx=" + effects});
+        await call('Page.navigate', {url:url + query + "&renderer=" + renderer + (fx===null ? "" : "&fx=" + fx)});
         for (let i=0;i<300;++i) {
             await wait(50);
             const d = await script('document.querySelector("canvas")?.dataset.frames');

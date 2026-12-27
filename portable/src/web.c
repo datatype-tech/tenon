@@ -29,6 +29,7 @@ __attribute__((export_name("tenon_stack"))) uint32_t port_stack(void) {
   return (uint32_t)suspended;
 }
 int32_t tenon_port_open(const char *title) {
+  options[EFFECTS] = port_effects_default();
   if (!browser_open(title, options, OPTIONS))
     return 0;
   if (!port_surface(options[WIDTH], options[HEIGHT]))

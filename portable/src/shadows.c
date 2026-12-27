@@ -118,5 +118,5 @@ float port_shade(V3 p, V3 slope) {
             wx.x * (d[-1] > q - slope.x) + wx.y * (d[0] > q) + wx.z * (d[1] > q + slope.x);
     }
     V3 rows = vec(values[0], values[1], values[2]);
-    return 1 - dot(wy, rows) * .42f * (1 - view.overcast);
+    return 1 - dot(wy, rows) * (1 - view.overcast);
 }

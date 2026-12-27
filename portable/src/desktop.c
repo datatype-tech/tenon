@@ -39,6 +39,7 @@ void port_mouse(int x, int y, Box2 b) {
     input.y = (int)floor((y - b.y) * (double)screen.height / b.h);
 }
 int32_t tenon_port_open(const char* title) {
+    config[EFFECTS] = port_effects_default();
     if (!port_options() || !port_surface(config[WIDTH], config[HEIGHT]))
         return 0;
     snprintf(caption, sizeof caption, "%s", title);

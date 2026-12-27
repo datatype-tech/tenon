@@ -108,7 +108,7 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     p[12][3] = (float)features;
     const TenonGrade* g = &view.grade;
     put(p[160], vec(g->gain, g->slope, g->saturation), g->vignette);
-    put(p[161], vec(g->red, g->blue, g->bloom), view.graded);
+    put(p[161], vec(g->red, g->blue, g->bloom), view.filmic ? 2 : view.graded);
     // The last rows of the same texture hold four visible particles each.
     _Static_assert(MAX_MATERIALS + 128 + (MAX_VOLUMES + 3) / 4 <= 512, "particle rows");
     _Static_assert(sizeof(Volume) == 12 * sizeof(float), "particle packing");

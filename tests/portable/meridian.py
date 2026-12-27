@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 env = dict(os.environ, WINEDEBUG="-all", VK_DRIVER_FILES="/invalid", SDL_AUDIODRIVER="dummy")
 expected = "Meridian | 840 ticks | 3/3 seals | solved"
@@ -53,6 +53,18 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
     assert (root / "live.tnr").read_bytes() == tape
     run(live, *base, "--ticks", "2", "--capture", "start.png")
     marble(root / "start.png")
+    for quality in ("1", "2"):
+        run(live, *base, "--ticks", "2", "--fx", quality, "--capture", f"fx{quality}.png")
+    assert (root / "start.png").read_bytes() == (root / "fx2.png").read_bytes()
+    assert (root / "start.png").read_bytes() != (root / "fx1.png").read_bytes()
+    if env.get("TENON_TEST_RENDERER") == "gpu" and shutil.which("xvfb-run"):
+        video = ["--ticks", "2", "--renderer", "gpu", "--no-audio", "--capture", "gl.png"]
+        run("xvfb-run", "-a", "env", "SDL_VIDEODRIVER=x11", "LIBGL_ALWAYS_SOFTWARE=1",
+            live, *base[1:], *video)
+        with Image.open(root / "start.png") as a, Image.open(root / "gl.png") as b:
+            diff = ImageChops.difference(a.convert("RGB"), b.convert("RGB"))
+            assert max(ImageStat.Stat(diff).mean) < 10
+            assert max(ImageStat.Stat(diff.crop((120, 40, 182, 132))).mean) < 11
 
     wine = shutil.which("wine") or "/usr/lib/wine/wine64"
     if Path(wine).is_file() and shutil.which("xvfb-run"):

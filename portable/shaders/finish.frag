@@ -72,6 +72,24 @@ vec3 light(vec3 c) {
     float x=smoothstep(0.78,1.0,max(max(c.r,c.g),c.b));
     return x*c*c;
 }
+// Match native/filmic.h. Roll the highlights off in luminance, then fit
+// chroma into display gamut before the sRGB transfer function.
+vec3 filmicDisplay(vec3 c) {
+    float y=dot(c,vec3(0.2126,0.7152,0.0722));
+    float gain=(1.92*y+0.10)/(y*(1.92*y+1.10)+0.175);
+    float value=y*gain;
+    float room=max(0.0,1.0-value);
+    float delta=max(c.r,max(c.g,c.b))*gain-value;
+    float chroma=1.0;
+    if(delta>0.55*room) {
+        float excess=delta-0.55*room;
+        float span=0.45*room;
+        chroma=(0.55*room+span*excess/(span+excess))/delta;
+    }
+    vec3 mapped=max(vec3(0.0),mix(vec3(value),c*gain,chroma));
+    return mix(12.92*mapped,1.055*pow(mapped,vec3(1.0/2.4))-0.055,step(0.0031308,mapped));
+}
+
 vec3 grade(vec3 color) {
     vec4 curve=f[160], tint=f[161];
     if(tint.z>0.0) {
@@ -85,13 +103,14 @@ vec3 grade(vec3 color) {
         color+=(1.0-color)*sum*(tint.z*0.43/12.0);
     }
     vec3 square=clamp(color*color,0.0,1.0);
-    vec3 c=(square/(1.1-square))*vec3(tint.x,1.0,tint.y);
+    vec3 c=tint.w>1.5 ? 0.81*square/max(1.0-square,vec3(1.0/255.0)) : square/(1.1-square);
+    c*=vec3(tint.x,1.0,tint.y);
     float y=dot(c,vec3(0.2126,0.7152,0.0722));
     vec2 p=2.0*tex-1.0;
     float edge=1.0-curve.w*smoothstep(0.085,1.68,dot(p,p));
     float gain=curve.x*edge*pow(clamp(y/0.18,0.001,1000.0),curve.y);
     c=max(vec3(0.0),mix(vec3(y),c,curve.z))*gain;
-    return sqrt(1.1*c/(1.0+c));
+    return tint.w>1.5?filmicDisplay(c):sqrt(1.1*c/(1.0+c));
 }
 void main() {
     vec3 c=pixel(vec2(0)),l=pixel(vec2(-1,0)),r=pixel(vec2(1,0));

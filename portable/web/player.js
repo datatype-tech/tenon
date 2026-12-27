@@ -61,9 +61,10 @@ const host = {
         opts.set([width, height, +demo, query.has('lang') ? +english : -1, +hide, +intro, wind,
             weather.indexOf(query.get('weather')), number('lod', 0, 2, 2), +enabled('mute'),
             +(enabled('settings') && !demo && !intro && !hide && !replay && !resume),
-            replay ? 0 : (enabled('record') ? 1 : 2), +replay, +persist, number('fx', 0, 2, 1),
+            replay ? 0 : (enabled('record') ? 1 : 2), +replay, +persist, number('fx', 0, 2, opts[14] === 2 ? 2 : 1),
             +offline, +offline, layout, +silent, +resume, resume ? number('resume-tick', 1, 21600000, 0) : 0,
             Math.round(detail*1000000)]);
+        canvas.dataset.effects = opts[14];
         canvas.width = width;
         canvas.height = height;
         document.documentElement.style.setProperty('--ratio', width / height);

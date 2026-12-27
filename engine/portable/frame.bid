@@ -18,6 +18,7 @@ private var subset(instance,indices) => {
 var Capture() => {
     var detail=0.0;
     var live=true;
+    var filmic=false;
     var width=0;
     var height=0;
     var weather=import("engine.weather.sky").Sky();
@@ -34,7 +35,7 @@ var Capture() => {
         const g=view.grade;
         const w=g.climate(weather,scene.climate,scene.lights.resolved);
         if (w.style=="") return false;
-        if (g.active() && api.grade(g.exposure,g.contrast,g.saturation,g.temperature,g.vignette,g.bloom)!=1)
+        if ((filmic || g.active()) && api.grade(g.exposure,g.contrast,g.saturation,g.temperature,g.vignette,g.bloom)!=1)
             return false;
         scene.daylight(w);
         if (!import("engine.effects.submit").upload(1,scene)) return false;

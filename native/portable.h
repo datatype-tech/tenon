@@ -20,6 +20,7 @@ int32_t tenon_port_subset(int32_t material, int32_t object, int32_t count);
 int32_t tenon_port_element(int32_t a, int32_t b, int32_t c);
 int32_t tenon_port_grade(double ev, double contrast, double saturation, double temperature,
                           double vignette, double bloom);
+int32_t tenon_port_filmic(void);
 int32_t tenon_port_finish(void);
 
 #endif

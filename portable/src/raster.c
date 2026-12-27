@@ -79,13 +79,23 @@ static void raster(Varying a, Varying b, Varying c, const Paint* paint, int wate
             }
             float alpha = 1;
             V3 rgb = combine(a.rgb, b.rgb, c.rgb, i, j, k);
-            if (!water && paint->texture &&
-                !mapped_pixel(paint, &face, &a, &b, &c, i, j, k, &rgb, &alpha))
-                continue;
+            V3 light = combine(a.shadow, b.shadow, c.shadow, i, j, k);
+            float visible = port_shade(light, slope);
+            if (!water && paint->texture) {
+                if (!mapped_pixel(paint, &face, &a, &b, &c, i, j, k, &rgb, &alpha, visible))
+                    continue;
+            } else if (!water && view.filmic) {
+                V3 p = combine(a.position, b.position, c.position, i, j, k);
+                V3 eye = view.ortho ? scale(view.forward, -1) : unit(sub(view.eye, p));
+                rgb = port_lit(paint, p, unit(rgb), eye, 1, visible);
+                if (view.fog > 0) {
+                    float z = dot(sub(p, view.eye), view.forward);
+                    rgb = mix(rgb, view.horizon, 1 - expf(-view.fog * fmaxf(0, z - 2.6f)));
+                }
+            }
             if (!translucent)
                 screen.depth[index] = depth;
-            V3 light = combine(a.shadow, b.shadow, c.shadow, i, j, k);
-            float shadow = port_shade(light, slope);
+            float shadow = !water && view.filmic ? 1 : 1 - .42f * (1 - visible);
             if (water && view.optics) {
                 V3 p = combine(a.position, b.position, c.position, i, j, k);
                 screen.pixels[index] = color(port_optics(p, unit(rgb), water, index, shadow));

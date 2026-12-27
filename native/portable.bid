@@ -16,4 +16,5 @@ var material(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) => _native.call("tenon_port
 var subset(a0, a1, a2) => _native.call("tenon_port_subset", "i32(i32,i32,i32)", a0, a1, a2);
 var element(a0, a1, a2) => _native.call("tenon_port_element", "i32(i32,i32,i32)", a0, a1, a2);
 var grade(a0, a1, a2, a3, a4, a5) => _native.call("tenon_port_grade", "i32(f64,f64,f64,f64,f64,f64)", a0, a1, a2, a3, a4, a5);
+var filmic() => _native.call("tenon_port_filmic", "i32()");
 var finish() => _native.call("tenon_port_finish", "i32()");

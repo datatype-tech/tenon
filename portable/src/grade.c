@@ -1,19 +1,41 @@
 #include "draw.h"
+#include "filmic.h"
 #include "portable.h"
 #include "workers.h"
+
+// A game selects its default before the window or WebGL context is created.
+// The host still parses its command line/query string afterwards.
+static bool photographic;
+int32_t tenon_port_filmic(void) {
+    photographic = true;
+    return 1;
+}
+int port_effects_default(void) {
+    return photographic ? 2 : 1;
+}
 
 int32_t tenon_port_grade(double ev, double contrast, double saturation, double temperature,
                          double vignette, double bloom) {
     if (!tenon_grade_init(&view.grade, ev, contrast, saturation, temperature, vignette, bloom))
         return 0;
     view.graded = true;
+    view.filmic = photographic && tenon_port_option(EFFECTS) == 2;
     return 1;
+}
+
+static float srgb(double x) {
+    double value = x <= 0.0031308 ? 12.92 * x : 1.055 * pow(x, 1.0 / 2.4) - 0.055;
+    return (float)(255 * value + 0.5);
 }
 
 // Unmap the bounded preview image to a light-like signal. 1.1 keeps a
 // clipped white finite, and the inverse leaves neutral pixels unchanged.
 static double decode(double c) {
     double x = c * c / (255.0 * 255.0);
+    // Filmic projects recover the scene-light estimate used by port_lit.
+    // One 8-bit code step bounds the inverse at clipped highlights.
+    if (view.filmic)
+        return 0.81 * x / fmax(1.0 - x, 1.0 / 255.0);
     return x / (1.1 - x);
 }
 static float encode(double x) {
@@ -61,7 +83,11 @@ static void tone(void* data, int y) {
         }
         double r = decode(c.x), g = decode(c.y), b = decode(c.z);
         tenon_grade(&view.grade, (2.0 * x + 1) / screen.width - 1, v, &r, &g, &b);
-        screen.pixels[index] = color(vec(encode(r), encode(g), encode(b)));
+        if (view.filmic) {
+            tenon_filmic(&r, &g, &b);
+            screen.pixels[index] = color(vec(srgb(r), srgb(g), srgb(b)));
+        } else
+            screen.pixels[index] = color(vec(encode(r), encode(g), encode(b)));
     }
 }
 

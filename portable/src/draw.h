@@ -84,7 +84,7 @@ typedef struct {
     float aperture, focus, stars, daylight, fog_start;
     V3 solar;
     int mode;
-    bool ortho, optics, blended, graded;
+    bool ortho, optics, blended, graded, filmic;
     TenonGrade grade;
     int transparent;
     int lights, waters, trails, materials, beams;
@@ -109,7 +109,7 @@ void port_precipitation(void);
 void port_shadow_begin(void);
 V3 port_shadow_point(V3 p);
 void port_shadow_triangle(const Corner* a, const Corner* b, const Corner* c, const Paint* paint);
-V3 port_lit(const Paint* paint, V3 pos, V3 n, V3 eye, float ao);
+V3 port_lit(const Paint* paint, V3 pos, V3 n, V3 eye, float ao, float visible);
 V3 port_shadow_slope(V3 a, V3 b, V3 c);
 float port_shade(V3 p, V3 slope);
 Varying port_project(const Corner* v, int material, int water);

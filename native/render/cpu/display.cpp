@@ -1,6 +1,6 @@
 #include "../../screen.h"
 #include "parallel.hpp"
-#include "filmic.hpp"
+#include "../../filmic.h"
 #include <algorithm>
 #include <cmath>
 extern "C" {
@@ -39,7 +39,7 @@ extern "C" int32_t tenon_screen_color(int64_t id) {
                                          : f->pixels[i].color_depth;
             double r = p.x * gain, g = p.y * gain, b = p.z * gain;
             if (tone == 3)
-                tenon::filmic(r, g, b);
+                tenon_filmic(&r, &g, &b);
             *out++ = encode(r, tone);
             *out++ = encode(g, tone);
             *out++ = encode(b, tone);
