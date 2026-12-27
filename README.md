@@ -6,6 +6,10 @@ Tenon 是用 [Bid](https://github.com/datatype-tech/bid) 开发的树形游戏�
 
 ## 子午庭 · 写实光照与视差解谜
 
+[![Tenon 引擎渲染的子午庭。大理石雕像、受光的黄铜刻度和林间庭院。](guides/media/meridian.png)](guides/meridian.md)
+
+*引擎直接输出，1280 × 720，CPU 路径追踪，每像素 48 次采样。操作方法、复现命令和 CC0 素材来源见[示例说明](guides/meridian.md)。*
+
 [《子午庭》](guides/meridian.md) 将 HDR 林间天光、大理石雕像、黄铜装置和蕨类植物放在同一个可玩的场景中。用 A / D 环绕、I / S 升降，金珠对准光环后按空格。项目包含可编辑的关卡和 Bid 游戏代码。
 
 ```sh

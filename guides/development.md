@@ -14,6 +14,7 @@
 ./build/Crossing-linux/bin/game --headless --demo --intro --backend cpu -o build/end.png
 ```
 
+- `meridian` 提供[《子午庭》](meridian.md)的完整关卡、视差谜题和环境照明。模板的共享依赖在 `tenon.assets` 中列出。
 - `showcase` 提供九个可切换的三维场景，`game/` 目录里有交互面板、镜头和声音代码。过场保存在 `assets/Watch.json`，见[交互展厅](showcase.md)。
 - `starter` 含一盏可以移动和跳跃的灯笼，修改 `game.bid` 即可。`crossing` 将《烬渡》的 Bid 游戏模块复制到 `game/`。入口只负责调用 `tenon.engine.app.player.launch`。
 - `check` 和 `build` 调用 PATH 中的 `bid`，也可以设置 `BID` 指向编译器。`run` 先构建再运行，`--` 后的参数原样传给游戏。相对输出路径基于调用时的工作目录。
