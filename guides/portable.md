@@ -26,7 +26,7 @@ cmake --build build --parallel 3
 | 目标 | 构建依赖 | 单独打包后的入口 |
 | --- | --- | --- |
 | `linux`，默认 | Bid、本机 C 链接器、Tenon 原生库 | `bin/game` |
-| `linux-live` | cc、llvm-nm-18、SDK 中的 SDL3 静态库、系统 libGL.so.1 | `game` |
+| `linux-live` | cc、llvm-nm-18、SDK 中的 SDL3 静态库 | `game` |
 | `windows` | x86_64-w64-mingw32-gcc、llvm-nm-18 | `game.exe` |
 | `web` | clang-18、wasm-ld-18、llvm-nm-18、WASI libc、wasm32 builtins、Binaryen wasm-opt | `index.html` 和同目录文件 |
 | `all` | 上述依赖的并集 | `linux/bin/game`、`linux/bin/game-live`、`windows/game.exe`、`web/index.html` |
@@ -116,7 +116,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory build/Harbor-release/we
   --replay run.tnr --fps 60 --width 480 --height 270 -o full.png
 ```
 
-Windows 的 `game.exe` 与 `game-live` 使用相同选项。F11 切换全屏。轻量版 `--headless` 使用软件绘制，`--capture` 输出最后一帧 PNG。完整 Linux 版还可导出连续帧、PFM 和辅助通道，参数见[渲染](rendering.md)。
+Windows 的 `game.exe` 与 `game-live` 使用相同选项。F11 切换全屏。轻量版 `--headless` 默认使用 CPU 光追，指定 `--renderer gpu` 时使用 Vulkan 计算光追。运行 Vulkan 版本需要对应的驱动和加载器，Linux 使用 `libvulkan.so.1`，Windows 使用 `vulkan-1.dll`。`--capture` 输出最后一帧 PNG。完整 Linux 版还可导出连续帧、PFM 和辅助通道，参数见[渲染](rendering.md)。
 
 ## 从一段输入记录继续游戏
 
