@@ -31,3 +31,14 @@ def verify(run, cli, src):
         path.write_bytes(data[:-128])
     log = build()
     assert "cached" not in log and game.read_bytes() == first, log
+
+
+def verify_bridge(run, cli, sdk):
+    interface = sdk / "share/tenon/portable/src/gpu.h"
+    original = interface.read_bytes()
+    try:
+        interface.write_bytes(original + b"\n// stale bridge\n")
+        log = run(cli, "doctor", "--target", "linux-live", "--json", ok=False)
+        assert "SDL player layout mismatch" in log, log
+    finally:
+        interface.write_bytes(original)

@@ -16,7 +16,22 @@ install(DIRECTORY native/ DESTINATION share/tenon/native FILES_MATCHING
 install(FILES "${stb_src}/stb_image.h" "${stb_src}/stb_image_write.h"
     "${stb_src}/stb_truetype.h" "${stb_src}/stb_vorbis.c" "${cgltf_src}/cgltf.h" DESTINATION share/tenon/portable/include)
 
-add_library(tenon_sdl_player STATIC
+# The game host is built later with the SDK's headers. Record the interface
+# used by the precompiled SDL bridge so mismatches fail before packaging.
+set(layout_inputs "${CMAKE_CURRENT_SOURCE_DIR}/portable/player-layout.txt")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${layout_inputs}")
+file(STRINGS "${layout_inputs}" layout_headers)
+set(layout_hashes "")
+foreach(header IN LISTS layout_headers)
+    set(source "${CMAKE_CURRENT_SOURCE_DIR}/${header}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
+    file(SHA256 "${source}" digest)
+    string(APPEND layout_hashes "${digest}")
+endforeach()
+string(SHA256 layout "${layout_hashes}")
+file(CONFIGURE OUTPUT "${generated}/player_layout.c" CONTENT
+    "const char tenon_player_layout[] = \"TENON_SDL_@layout@\";\n" @ONLY)
+add_library(tenon_sdl_player STATIC "${generated}/player_layout.c"
     portable/linux/window.c portable/linux/input.c portable/linux/audio.c portable/linux/text_sdl.c
     portable/gl/program.c portable/gl/present.c)
 target_include_directories(tenon_sdl_player PRIVATE portable/src native)

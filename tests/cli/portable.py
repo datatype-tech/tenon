@@ -2,7 +2,7 @@
 import array
 import json
 import wave
-from cache_probe import verify
+from cache_probe import verify, verify_bridge
 import os
 from pathlib import Path
 import shutil
@@ -68,6 +68,7 @@ var main() => {
     if template == "starter":
         report = json.loads(run(cli, "doctor", "--target", "all", "--json"))
         assert report["ok"] and len(report["targets"]) == 4
+        verify_bridge(run, cli, sdk)
         env["TENON_WASM_CC"] = "/missing-compiler"
         report = json.loads(run(cli, "doctor", "--target", "web", "--json", ok=False))
         assert not report["ok"] and "TENON_WASM_CC" in report["targets"][0]["error"]

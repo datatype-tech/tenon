@@ -47,6 +47,15 @@ def locate(sdk, bid, build):
     return runtime, includes, [Path(p) for p in configured[3:4]]
 
 
+def check_layout(sdk, directory):
+    headers = (sdk / "portable/player-layout.txt").read_text().splitlines()
+    digests = "".join(hashlib.sha256((sdk / item).read_bytes()).hexdigest() for item in headers)
+    stamp = "TENON_SDL_" + hashlib.sha256(digests.encode()).hexdigest()
+    library = directory / "libtenon_sdl_player.a"
+    if not library.is_file() or stamp.encode() not in library.read_bytes():
+        raise ValueError("SDL player layout mismatch. Rebuild the engine or install the matching SDK.")
+
+
 class Compiler:
     def __init__(self, sdk, project, build, target, bid):
         self.bid = tool("BID", bid)
@@ -74,6 +83,7 @@ class Compiler:
         elif target == "windows":
             self.cc = [tool("TENON_WIN_CC", "x86_64-w64-mingw32-gcc")]
         else:
+            check_layout(sdk, self.lib)
             self.cc = [tool("CC", "cc")]
 
     def game(self, work, project, release):
