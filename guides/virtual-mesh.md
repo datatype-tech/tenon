@@ -48,10 +48,32 @@ level Study {
 
 [示例游戏](../tests/portable/paged.bid)也可以通过 `scene.geometry.pages.attach(scene.world,id,file,material,kib,rate,pixels)` 添加部件。将 TVG 放在工程的 `assets/` 下，用 `tenon.engine.assets.library.project()` 取得资产根目录。相同场景内对同一路径的实例共享缓存和读入预算，三个参数应保持一致。调用 `scene.release()` 会关闭缓存及文件。
 
+## 随游戏分块交付
+
+Web 目录、Windows 和 Linux 轻量版默认内嵌整个 TVG。需要缩小初始包时，在游戏工程的 `bid.mod` 旁创建 `tenon.stream`。每行从 `assets/` 开始列一个已生成的 TVG，使用正斜杠。空行和以 `#` 开头的行会忽略。下面的示例假定模型已放在 `Garden/assets/Marble.tvg` 并在关卡中引用。
+
+```text
+assets/Marble.tvg
+```
+
+```sh
+./build/bin/tenon package Garden --target all -o Release
+python3 -B portable/serve.py Release/web --port 8000
+./build/bin/tenon package Garden --target web -o Garden.html
+```
+
+- 发布目录时保留 `pages/` 和全部相对路径。只需普通静态文件服务，可按二进制提供 `.tpg`。每块的文件名是内容的 SHA-256，更新游戏时先上传新块，再切换播放器。已有存档和旧页面仍在使用的块应保留。重新打包只收录当前清单指向的文件。
+- 导出器保留目录与根页，按层级把其余页打包成最大 64 KiB 的文件，尽量把两个子页放在同一块。需保留大量边界的单页若超过 64 KiB，会和根页一起内嵌。Windows 和 Linux 轻量版从可执行文件所在目录同步读取。缺失或损坏的本地块会令读取失败。
+- 网页最多并行请求 4 块，缓存最近使用的 64 块，编码数据最多 4 MiB。两个子页就绪后才替换父页。HTTP 请求失败时保持当前可绘制的层级，首次重试等待 1 秒，随后间隔加倍，最多 30 秒。`ticks` 固定步长模式会等待已提交的下载，正常交互可以继续。网络速度会影响某一帧的几何细节。需要完全确定的静帧时，请使用本地文件。
+- 双击版 HTML 含全部块，首次使用时在本地解码。`tenon.stream` 不会减小这个文件的总下载量。完整 Linux 渲染器仍使用 `assets/` 下的原始 TVG。
+- F3 导出的 `pages.blocks` 中，`received` 是收到并通过校验的网络数据字节数，`bytes` 是当前编码缓存字节数。`reads` 是从缓存复制到引擎的页数，`pending` 是正在传输的块数。`requests`、`failed`、`evicted` 分别记录请求、失败和回收次数。
+
+[跨端分块测试](../tests/portable/stream.py)使用 525 页的雕像。原始 TVG 为 2,143,909 字节，内嵌部分为 111,456 字节，外部共有 36 块。在每帧最多解码一页的六帧测试中，WebGPU 和 Wasm CPU 各请求 4 块，共 203,264 字节。模拟 404 时仍能显示 2,196 个三角形的根页。场景、距离和预算变化会影响这些数字。
+
 ## 了解实际开销
 
 - 一次细化需要两个子页。只有一个可用时仍显示父级，下一帧继续。当前视图使用的页和祖先受保护，预算不足时优先淘汰最久未用的页。无法再细化时保留可用层级。相机静止时只要还有待处理请求就会继续加载。
-- 完整 Linux 渲染器按文件偏移同步读取。Web、Windows 和 Linux 轻量版从内嵌资源中按页解码，下载时会取得整个编码文件。缓存上限只计算解码后的顶点和索引，另需给目录、编码资源、选中的世界空间三角形、光追加速结构和材质预留空间。此版本尚未提供网络分块请求或 GPU 显存调度。
+- `cache_kib` 只计算解码后的顶点和索引，另需给目录、编码资源、选中的世界空间三角形、光追加速结构和材质预留空间。页选择和解码由 CPU 处理，尚未提供 GPU 显存调度。
 - 单部件最多 524,288 个源三角形、65,535 个页。每进程可同时打开 64 份虚拟网格。实际可见三角形仍受目标渲染器的帧预算限制。
 - 静帧或离线渲染需要确定的细节时，设置足够的 `cache_kib` 和 `load_pages=65535`。在示例中 `cache_kib=4096; error_px=0;` 可在首帧读完全部叶子，所有页解码后共 3,065,092 字节。
 - F3 在窗口或浏览器中显示驻留页数。网页帧记录含 `pages.bytes`、`budget`、`readBytes`、`pending`、`limited` 与 `evicted`。命令行报告按文件列出相同信息。`pending` 表示等待后续加载的请求数，`limited` 表示当前视图受内存预算限制的请求数。

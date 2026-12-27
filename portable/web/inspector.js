@@ -2,7 +2,7 @@ import {probe} from './probe.js';
 
 // CPU time includes submission. When available, query the device timeline
 // separately and match each asynchronous result to its own submission.
-export function inspect(canvas, engine, english, visible) {
+export function inspect(canvas, engine, english, visible, streaming) {
     const el = id => document.getElementById(id);
     const panel = el('inspector');
     const history = [], capacity = 240;
@@ -64,6 +64,9 @@ export function inspect(canvas, engine, english, visible) {
             const p = point.pages;
             el('counters').textContent += ' · Pages ' + p.resident + '/' + p.count +
                 ' · ' + Math.ceil(p.bytes / 1024) + ' KiB · ' + p.pending + ' pending';
+            if (p.blocks) el('counters').textContent += ' · ' + p.blocks.cached + ' blocks · ' +
+                Math.ceil(p.blocks.received/1024) + ' KiB ↓ · ' + p.blocks.pending + ' active' +
+                (p.blocks.failed ? ' · ' + p.blocks.failed + (english ? ' failed' : ' 次失败') : '');
         }
         el('trace').disabled = false;
     }
@@ -103,7 +106,7 @@ export function inspect(canvas, engine, english, visible) {
             const metric = engine().tenon_page_metric;
             const pages = metric(0) ? {count:metric(0), resident:metric(4), bytes:metric(2),
                 budget:metric(3), reads:metric(5), readBytes:metric(6), evicted:metric(7),
-                pending:metric(8), limited:metric(9)} : undefined;
+                pending:metric(8), limited:metric(9), blocks:streaming()} : undefined;
             const d = canvas.dataset;
             const film = d.film ? {anisotropy:+d.anisotropy,width:+d.film,height:+d.rows,coverage:+d.coverage,
                 passes:+d.passes,cached:!!+d.cached,tracking:!!+d.tracking} : undefined;

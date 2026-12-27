@@ -13,6 +13,8 @@ typedef struct {
     int64_t id;
 #ifdef TENON_PORTABLE
     const uint8_t* source;
+    uint32_t embedded;
+    const uint8_t *coarse, *keys;
 #else
     FILE* file;
 #endif
@@ -27,5 +29,14 @@ typedef struct {
 
 TvStream* tv_stream(int64_t handle);
 bool tv_read(TvStream* book, uint32_t offset, void* data, uint32_t n);
-bool tv_load(TvStream* book, uint32_t index);
+enum { TV_INVALID = -1, TV_PENDING = 0, TV_READY = 1 };
+int tv_load(TvStream* book, uint32_t index);
+#ifdef TENON_PORTABLE
+enum { TPS1 = 0x31535054 };
+bool tv_blocks(TvStream* book);
+#ifdef __wasm__
+void tv_prefetch(const TvStream* book, uint32_t index);
+#endif
+int tv_payload(const TvStream* book, uint32_t index, const uint8_t** data);
+#endif
 #endif

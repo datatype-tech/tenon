@@ -10,6 +10,7 @@ import tempfile
 
 from pack import pack, notices, shaders
 from toolchain import Compiler
+import chunks
 import webpage
 
 
@@ -80,6 +81,7 @@ def build_one(args):
             if destination.is_symlink():
                 raise ValueError(f"Build output is a symbolic link: {destination}")
             destination.mkdir(exist_ok=True)
+            chunks.finish(work, out, destination)
             for f in sorted(out.rglob("*")):
                 name = destination / f.relative_to(out)
                 if name.is_symlink():

@@ -4,6 +4,7 @@ import {photography} from './photo.js';
 import {inspect} from './inspector.js';
 import {editor} from './text.js';
 import {pad} from './pad.js';
+import {meshStream} from './stream.js';
 import {graphics} from './gpu.js';
 import {video} from './video.js';
 import {viewport} from './viewport.js';
@@ -35,7 +36,8 @@ let engine, stack, steps, skip, ticks = 0, frames = 0, image;
 
 let restoring = false, deferred = 0;
 const memory = () => engine.memory;
-const monitor = inspect(canvas, () => engine, english, enabled('debug'));
+const blocks = meshStream(memory);
+const monitor = inspect(canvas, () => engine, english, enabled('debug'), blocks.stats);
 const studio = photography(canvas, () => engine, english);
 const mixer = audio(memory);
 const files = storage(memory, () => document.querySelector('#tenon-title').textContent, saved => menu.notice(saved));
@@ -46,6 +48,7 @@ const advance = clock(gpu,monitor,studio,keep,limit,stride);
 const display = video(canvas,gpu,query,limit,()=>engine,english);
 const size = viewport(canvas,query,limit,number,()=>engine,display,remap);
 const host = {
+    meshBlock: blocks.meshBlock,
     ...editor(memory, canvas, english),
     pad: pad(memory, attach),
     open(title, ptr, count) {
@@ -147,6 +150,8 @@ function run() {
 }
 function frame(now) {
     if (canvas.dataset.state !== 'running') return;
+    // Fixed-step captures can wait for submitted I/O. Live input never waits.
+    if (limit && blocks.busy()) return requestAnimationFrame(frame);
     const resize = !restoring && size.pending(now);
     const action = advance(now,ticks,restoring,resize);
     if (!action) return requestAnimationFrame(frame);

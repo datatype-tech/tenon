@@ -15,6 +15,8 @@ TvStream* tv_stream(int64_t handle) {
 }
 bool tv_read(TvStream* s, uint32_t offset, void* data, uint32_t n) {
 #ifdef TENON_PORTABLE
+    if (offset > s->embedded || n > s->embedded - offset)
+        return false;
     memcpy(data, s->source + offset, n);
     return true;
 #else
@@ -90,6 +92,7 @@ static bool load(TvStream* s, const char* path) {
     if (!s->source)
         return false;
     length = size;
+    s->embedded = size;
 #else
     s->file = fopen(path, "rb");
     if (!s->file || fseek(s->file, 0, SEEK_END))
@@ -97,11 +100,26 @@ static bool load(TvStream* s, const char* path) {
     length = ftell(s->file);
 #endif
     if (length < (long)sizeof(TvHeader) || length > INT32_MAX ||
-        !tv_read(s, 0, &s->header, sizeof(TvHeader)) || s->header.length != length || !directory(s))
+        !tv_read(s, 0, &s->header, sizeof(TvHeader)))
         return false;
+#ifdef TENON_PORTABLE
+    bool split = s->header.magic == TPS1;
+    if (split) {
+        s->header.magic = TVG1;
+        if (s->header.length > INT32_MAX)
+            return false;
+        length = s->header.length;
+    }
+#endif
+    if (s->header.length != length || !directory(s))
+        return false;
+#ifdef TENON_PORTABLE
+    if (split && !tv_blocks(s))
+        return false;
+#endif
     const unsigned root = s->header.count - 1;
     s->epoch = 1;
-    return tv_cost(s->nodes + root) <= s->budget && tv_load(s, root);
+    return tv_cost(s->nodes + root) <= s->budget && tv_load(s, root) == TV_READY;
 }
 
 int64_t tenon_pages_open(const char* path, int32_t kib, int32_t rate) {

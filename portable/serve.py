@@ -4,6 +4,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import chunks
+
 
 RUNTIME = set(Path(__file__).with_name("web-files.txt").read_text().splitlines())
 ALLOWED = {"/" + name for name in RUNTIME} | {"/", "/game.wasm"}
@@ -15,9 +17,9 @@ class Preview(SimpleHTTPRequestHandler):
         if name not in ALLOWED:
             return self.send_error(404)
         path = root / (name[1:] if name != "/" else "index.html")
-        if path.is_symlink() or not path.is_file():
+        if path.is_symlink() or path.parent.is_symlink() or not path.is_file():
             return self.send_error(404)
-        self.path = "/" + path.name
+        self.path = name if name != "/" else "/index.html"
         return super().send_head()
 
     def end_headers(self):
@@ -35,11 +37,12 @@ if __name__ == "__main__":
         p.error("port must be in [0,65535]")
     root = a.directory.resolve()
     try:
+        ALLOWED.update("/pages/" + p.name for p in chunks.files(root))
         with ThreadingHTTPServer(("127.0.0.1", a.port),
              lambda *args: Preview(*args, directory=str(root))) as server:
             print(f"Tenon  http://127.0.0.1:{server.server_port}/", flush=True)
             server.serve_forever()
     except KeyboardInterrupt:
         pass
-    except OSError as error:
+    except (OSError, ValueError) as error:
         p.error(str(error))

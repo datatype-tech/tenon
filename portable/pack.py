@@ -2,6 +2,7 @@
 from pathlib import Path
 import shutil
 
+import chunks
 from resources import requested
 
 
@@ -42,6 +43,7 @@ def pack(work, target, sdk, project, symbols):
     # Compiler receives a fixed relative .incbin directive. User-supplied
     # filenames enter the C table only as UTF-8 byte escapes.
     index = ['#include "resources.h"', 'const PortAsset port_index[] = {']
+    streamed = chunks.requested(project)
     fonts = False
     with (work / "assets.bin").open("wb") as data:
         for name, path in selections(sdk, project, symbols):
@@ -51,16 +53,24 @@ def pack(work, target, sdk, project, symbols):
                 raise ValueError(f"Invalid asset name {name}")
             data.write(b"\0" * (-data.tell() % 16))
             start = data.tell()
-            if start + path.stat().st_size >= 2**31-32:
+            if path.stat().st_size >= 2**31 or (name not in streamed and start + path.stat().st_size >= 2**31-32):
                 raise ValueError("Resource pack exceeds the portable 2 GiB address range")
             with path.open("rb") as src:
-                shutil.copyfileobj(src, data)
+                if name in streamed:
+                    chunks.encode(work, src, data)
+                    streamed.remove(name)
+                else:
+                    shutil.copyfileobj(src, data)
+            if data.tell() >= 2**31-32:
+                raise ValueError("Resource pack exceeds the portable 2 GiB address range")
             size = data.tell() - start
             data.write(b"\0")
             key = "".join(f"\\x{b:02x}" for b in name.encode())
             index.append(f'    {{"{key}", {start}, {size}}},')
         data.write(b"\0")
         length = data.tell()
+    if streamed:
+        raise ValueError(f"Missing streaming asset: {min(streamed)}")
     index.extend(["    {0,0,0}", "};", ""])
     (work / "index.c").write_text("\n".join(index))
     sections = {"web": '.section .rodata.port_data,"",@',

@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 import sys
 
+import chunks
+
 
 def url(kind, data):
     return "data:" + kind + ";base64," + base64.b64encode(data).decode("ascii")
@@ -49,6 +51,10 @@ def bundle(root):
     head, end = html[:closing.start()], html[closing.end():]
     with (root / "offline.html").open("x", encoding="utf8") as out:
         out.write(head)
+        for part in chunks.files(root):
+            out.write(f'<script type="application/octet-stream" id="tenon-block-{part.stem}">')
+            out.write(base64.b64encode(part.read_bytes()).decode("ascii"))
+            out.write("</script>\n")
         out.write('<script type="application/octet-stream" id="tenon-wasm">')
         with (root / "game.wasm").open("rb") as wasm:
             # Full chunks must end at a multiple of three bytes.

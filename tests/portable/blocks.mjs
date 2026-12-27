@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {setImmediate as defer} from 'node:timers/promises';
+import {meshStream} from '../../portable/web/stream.js';
+
+// Drive the same synchronous host import used from Wasm. It must re-read
+// the memory buffer after a grow, including when a fetch is in flight.
+const mem = new WebAssembly.Memory({initial:1});
+const inline = new Map(), store = new Map();
+globalThis.document = {getElementById:key=>inline.get(key)};
+function address(id) {
+    const block = Buffer.alloc(65536,id);
+    const hash = createHash('sha256').update(block).digest();
+    new Uint8Array(mem.buffer,0,32).set(hash);
+    store.set('pages/'+hash.toString('hex')+'.tpg',block);
+    return hash.toString('hex');
+}
+let fetches = 0;
+let deliver = name => new Response(store.get(name));
+globalThis.fetch = async name => {
+    fetches++;
+    return deliver(name);
+};
+const stream = meshStream(()=>mem);
+const read = id => {
+    address(id);
+    return stream.meshBlock(0,11,500,32);
+};
+async function drain() {
+    for (let i=0; i<1000 && stream.busy();i++) await defer();
+    assert.ok(!stream.busy());
+}
+assert.equal(stream.stats(),undefined);
+assert.equal(read(3),0);
+assert.equal(read(3),0);
+assert.equal(fetches,1);
+mem.grow(1);
+await drain();
+assert.equal(read(3),1);
+assert.equal(new Uint8Array(mem.buffer)[512],3);
+assert.equal(stream.meshBlock(0,65530,500,32),-1);
+for (let i=4;i<12;i++) assert.equal(read(i),0);
+assert.equal(stream.stats().pending,4);
+await drain();
+for (let i=8;i<68;i++) {
+    assert.equal(read(i),0);
+    await drain();
+    assert.equal(read(i),1);
+}
+assert.equal(stream.stats().evicted,1);
+assert.equal(stream.stats().bytes,stream.stats().limit);
+assert.equal(read(3),0);
+await drain();
+const warn = console.warn;
+console.warn = ()=>{};
+try {
+    const broken = [new Response(null,{status:404}),new Response(new Uint8Array(65537))];
+    if (globalThis.crypto?.subtle) broken.push(new Response(new Uint8Array(4096)));
+    let id=90;
+    for (const response of broken) {
+        deliver = () => response;
+        assert.equal(read(id),0);
+        await drain();
+        const before = fetches;
+        assert.equal(read(id++),0);
+        assert.equal(fetches,before);
+    }
+    assert.equal(stream.stats().failed,broken.length);
+} finally { console.warn=warn; }
+
+const key = address(102);
+const before = fetches;
+inline.set('tenon-block-'+key,{textContent:Buffer.alloc(65536,102).toString('base64')});
+assert.equal(read(102),1);
+assert.equal(new Uint8Array(mem.buffer)[512],102);
+assert.equal(fetches,before);
+console.log(stream.stats());

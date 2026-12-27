@@ -62,19 +62,25 @@ static bool decode(const TvEntry* n, TvSlot* slot, const uint8_t* p) {
     return true;
 }
 
-bool tv_load(TvStream* s, uint32_t index) {
+int tv_load(TvStream* s, uint32_t index) {
     const TvEntry* n = s->nodes + index;
     TvSlot* slot = s->slots + index;
+#ifdef TENON_PORTABLE
+    // A missing network block must not allocate a slot or evict its parent.
+    const uint8_t* source = NULL;
+    int state = tv_payload(s, index, &source);
+    if (state != TV_READY)
+        return state;
+#endif
     uint32_t cost = tv_cost(n);
     while (s->resident + cost > s->budget)
         if (!evict(s))
-            return false;
+            return TV_INVALID;
     slot->data = calloc(1, cost);
     if (!slot->data)
-        return false;
+        return TV_INVALID;
     slot->faces = (uint32_t*)(slot->data + n->vertices);
 #ifdef TENON_PORTABLE
-    const uint8_t* source = s->source + n->offset;
     bool ok = true;
 #else
     uint8_t* source = malloc(n->length);
@@ -87,13 +93,13 @@ bool tv_load(TvStream* s, uint32_t index) {
     if (!ok) {
         free(slot->data);
         *slot = (TvSlot){0};
-        return false;
+        return TV_INVALID;
     }
     s->read++;
     s->bytes += n->length;
     s->resident += cost;
     ++s->count;
-    return true;
+    return TV_READY;
 }
 
 int32_t tenon_pages_begin(int64_t handle) {
@@ -141,8 +147,19 @@ int32_t tenon_pages_request(int64_t handle, int32_t index) {
             s->deferred++;
             return 0;
         }
-        if (!tv_load(s, child))
+        int state = tv_load(s, child);
+        if (state == TV_INVALID)
             return -1;
+        if (state == TV_PENDING) {
+#ifdef __wasm__
+            // Siblings may span two content blocks. Issue both requests
+            // before the next tick, without decoding beyond the page budget.
+            if (!i)
+                tv_prefetch(s, children[1]);
+#endif
+            s->deferred++;
+            return 0;
+        }
         --s->remaining;
     }
     return 1;
