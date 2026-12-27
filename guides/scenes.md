@@ -57,6 +57,7 @@ level Desk {
 | 程序纹理 | `pattern` 取 none、tile、wood、stone，搭配 `scale`、`tint` 和 `amount` |
 | 透明度 | `alpha=opaque`、`alpha=mask` 或 `alpha=blend`。单独指定 `opacity=0.6` 时采用混合，指定 `cutoff=0.5` 时默认采用遮罩。两个数值都在 0 到 1 之间。 |
 | 贴图 | `albedo_map`、`metal_rough_map`、`emissive_map`、`normal_map`、`occlusion_map`，使用相对于关卡的图片路径 |
+| 独立遮罩 | `opacity_map="leaf_mask.png"` 的红通道与原贴图透明度相乘。需要同尺寸的底色图。默认采用阈值 0.5 的遮罩。 |
 | camera | `target`、`up`、`fov`、`ortho`、`focus`、`aperture`、`near`、`far`。显式目标用世界坐标，默认沿局部 -Z |
 | sun | `direction`、`color`、`intensity`、`angle` |
 | point / light | `pos`、`color`、`intensity`、`range`、`radius` |
@@ -125,6 +126,8 @@ entity Guard {
 - [KHR_texture_transform](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_texture_transform/README.md) 按缩放、旋转、偏移顺序应用。扩展里的 `texCoord` 优先。法线贴图以变换后的坐标计算切线，支持负缩放。遇到贴图使用的 UV 集不存在时，导入会失败。
 - [alphaMode](https://github.com/KhronosGroup/glTF/blob/main/specification/2.0/Specification.adoc#alpha-coverage) 支持 `OPAQUE`、`MASK` 和 `BLEND`。遮罩将基础色纹理的 A 乘以 `baseColorFactor[3]`，小于 `alphaCutoff` 的区域不遮挡视线和阴影射线。默认阈值为 0.5。没有基础色贴图时只用因子。叶片和镂空织物可用此模式。
 - `BLEND` 使用基础色 Alpha 与纹理 Alpha 的乘积。CPU 和 Vulkan 沿主射线从近到远在线性光下叠加，最多穿过 16 个半透明表面，随后将下一层当作不透明背景。完全透明的片元会被跳过。深度、法线和对象 ID 取第一个可见表面。完整路径追踪的次级射线按覆盖率采样，阴影沿光线累积透过率。反射探针和屏幕空间后处理使用最近的可见表面。
+- 对 glTF 模型实体，可用 `opacity_map` 指向关卡目录下的独立遮罩。`opacity_material=0` 选择 glTF 的第一个材质，其他材质依次递增。保留模型自己的遮罩阈值或混合模式，原本不透明的材质自动启用遮罩。独立图片的红色通道按线性数据采样，和底色纹理共享 UV。多个实例可选不同的遮罩。
+- Bid 代码可在底色图加载后调用 `scene.opacity_map(material,path)`。纹理图集保留共用底图，另存一份带遮罩的图像和 mip 链，其他材质不受影响。
 - Bid 代码可用 `scene.alpha(material,"blend",0.6,0.5)`，最后一项是遮罩阈值。透明薄片可用单层平面。封闭几何会同时显示前后表面。折射玻璃可使用 `transmission` 和 `ior`。
 - 轻量播放器按三角形中心深度从远到近绘制透明面，在显示颜色空间预乘混合。透明面测试已有深度，不写入深度。阴影贴图按透明度抖动。互相穿插的大三角形、穿过水面的透明物体、透明面与粒子相交时可能出现排序差异，可将面片细分。
 - [snapshot](detail.md) 导出这些贴图、UV、遮罩、混合透明度和变换。可参考[双层遮罩回归测试](../tests/cli/cutout.py)检查再导入后的颜色、可见面和深度。

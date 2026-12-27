@@ -69,6 +69,29 @@ def models(root):
     assert rgb(moving, 20, 28) == rgb(still, 20, 28)
 
 
+def opacity(root):
+    args = arrangement(root)
+    path = root / "Layout.tnm"
+    original = path.read_text()
+    left = 'entity Left { type=model;'
+    # Left and Right share one glTF document. Only Left uses an external
+    # opacity image. The red channel on the lower-left texel is zero.
+    def masked(params):
+        path.write_text(original.replace(left, left + params))
+    masked('opacity_map="props/tiles.png";')
+    frame = capture(root / "masked", *args)
+    assert rgb(frame, 20, 37) == [.5] * 3
+    assert rgb(frame, 68, 37) == [0, 0, 1]
+    assert rgb(frame, 20, 28)[0] > .21
+    for bad in ["opacity_material=0;", 'opacity_map="missing.png";',
+                'opacity_map="props/tiles.png"; opacity_material=1;',
+                'opacity_map="props/tiles.png"; opacity_material=0.5;']:
+        masked(bad)
+        message = run(*args[2:], "-o", root / "fail.png", expect=2)
+        assert "opacity_" in message, (bad, message)
+    assert not (root / "fail.png").exists()
+
+
 def copies(root):
     place_assets(root)
     source = root / "Copies.tnm"
@@ -93,4 +116,5 @@ def models_vk(root):
         assert max(abs(x-y) for x, y in zip(a[key], b[key])) < 1e-4
 
 
-check({"models": models, "copies": copies, "models_vk": models_vk})
+if __name__ == "__main__":
+    check({"models": models, "copies": copies, "opacity": opacity, "models_vk": models_vk})

@@ -33,6 +33,8 @@ private var downsample(id,x,y,w,h,base,srgb) => {
 // Average base and emissive maps in linear light. Keep alpha, normals and
 // packed material channels linear. Odd sizes replicate the last source texel.
 var generate(id) => {
+    const fast=api.filter(id);
+    if (fast!=2) return fast==1;
     while (true) {
         var w=api.pending(id,0);
         if (w<=0) return w==0;

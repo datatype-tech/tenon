@@ -45,6 +45,8 @@ var Instances() => {
         const offset=fields.number("offset",0.0);
         const loop=fields.flag("loop",true);
         const lod=fields.number("lod",0.0);
+        const mask=fields.text("opacity_map","");
+        const slot=fields.number("opacity_material",0.0);
         if (fields.error!="") return fields.error;
         if (lod!=0.0 && lod!=1.0 && lod!=2.0) return "lod must be 0, 1 or 2";
         if (!builtin && fields.has("lod")) return "lod requires a built-in model";
@@ -53,19 +55,29 @@ var Instances() => {
         const file=builtin ? import("engine.assets.library").lookup(src,num(lod)) :
             (paths.is_absolute(src) ? src : paths.join(folder,src));
         if (file=="") return "unknown built-in model "+src;
-        const index=files.get(file);
+        if (slot<0.0 || slot>=256.0 || slot!=double(num(slot)) || (fields.has("opacity_material") && mask==""))
+            return "opacity_material requires an opacity_map and integer material index";
+        const image=mask=="" ? "" : paths.join(folder,mask);
+        const json=import("std.json");
+        const key=json.from_string(file).encode()+json.from_string(image).encode()+json.from_integer(num(slot)).encode();
+        const index=files.get(key);
         if (index>=0 && clip=="") return this.duplicate(scene.world,root,index);
         const first=scene.world.capacity();
         var decoder=gltf.Decoder();
         decoder.scene=scene;
-        decoder.shared_material=materials.get(file);
+        decoder.shared_material=materials.get(key);
         const first_material=scene.material_count();
         const error=decoder.append(file,root);
         if (error!="") return error;
-        if (decoder.shared_material<0) materials.put(file,first_material);
+        if (decoder.shared_material<0) {
+            const id=first_material+num(slot);
+            if (image!="" && (id>=scene.material_count()-1 || !scene.opacity_map(id,image)))
+                return "opacity_map needs a valid material and matching base color image";
+            materials.put(key,first_material);
+        }
         if (clip!="" && scene.timeline.count()==0) lead=decoder.rig;
         if (clip!="") return scene.timeline.add(scene.world,root,decoder.rig,clip,speed,offset,loop);
-        files.put(file,spans.length());
+        files.put(key,spans.length());
         spans.push(root);
         spans.push(first);
         spans.push(scene.world.capacity());

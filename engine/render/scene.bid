@@ -52,6 +52,13 @@ var Scene() => {
         if (result==1 && material<changed.length()) changed.set(material,true);
         return result!=0;
     }
+    var opacity_map(material,path) => {
+        if (material<0 || material>=this.material_count()) return false;
+        const id=this.images();
+        if (texture.opacity(id,material,path)!=1 || !import("engine.assets.mipmaps").generate(id)) return false;
+        submitted.clear();
+        return true;
+    }
     var map(material,slot,path) => {
         if (material<0 || material>=this.material_count()) return false;
         const atlas_id=this.images();

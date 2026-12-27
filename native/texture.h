@@ -10,6 +10,9 @@ extern "C" {
  * the current frame. */
 int64_t tenon_texture_create(void);
 int32_t tenon_texture_load(int64_t atlas, int32_t material, int32_t slot, const char* path);
+/* Multiply the base map's alpha by the linear red channel of a matching image. */
+int32_t tenon_texture_opacity(int64_t atlas, int32_t material, const char* path);
+int32_t tenon_texture_filter(int64_t atlas);
 /* Scene-owned 2:1 linear Radiance HDR panorama, yaw in degrees and gain in stops. */
 int32_t tenon_texture_dome(int64_t atlas, const char* path, double yaw, double ev);
 /* Modes: 0 opaque, 1 cutout, 2 alpha blend. 1 = changed, 2 = unchanged. */

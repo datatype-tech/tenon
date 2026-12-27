@@ -11,7 +11,8 @@ typedef struct FileImage {
     char path[];
 } FileImage;
 
-bool decode_image(Atlas* a, Texture* t, const char* path, const uint8_t* bytes, int length, bool srgb) {
+bool decode_image(Atlas* a, Texture* t, const char* path, const uint8_t* bytes, int length,
+                  bool srgb) {
     if (!path)
         return decode_bitmap(a, t, NULL, bytes, length, srgb);
     for (FileImage* entry = a->files; entry; entry = entry->next) {
@@ -84,7 +85,35 @@ int32_t tenon_texture_load(int64_t id, int32_t material, int32_t slot, const cha
     return 1;
 }
 
-int32_t tenon_texture_alpha(int64_t id, int32_t material, int32_t mode, double value, double cutoff) {
+int32_t tenon_texture_opacity(int64_t id, int32_t material, const char* path) {
+    Atlas* a = get_atlas(id);
+    if (!a || a->pending || (unsigned)material >= MAX_MATERIALS || !path || !*path)
+        return 0;
+    Texture* base = &a->maps[material][0];
+    Texture copy;
+    // The source might also be an emissive texture or belong to a second
+    // material. Use the freshly allocated image and leave the cache intact.
+    if (!base->width || !decode_bitmap(a, &copy, path, NULL, 0, true))
+        return 0;
+    if (base->width != copy.width || base->height != copy.height) {
+        a->count = copy.offset;
+        a->pending = 0;
+        return 0;
+    }
+    for (unsigned i = 0; i < base->width * base->height; ++i) {
+        uint32_t color = a->pixels[base->offset + i];
+        uint32_t mask = a->pixels[copy.offset + i] & 255u;
+        uint32_t alpha = ((color >> 24) * mask + 127u) / 255u;
+        a->pixels[copy.offset + i] = (color & 0xffffffu) | (alpha << 24);
+    }
+    base->offset = copy.offset;
+    if (!(base->flags & MAP_ALPHA))
+        return tenon_texture_alpha(id, material, 1, 1, .5);
+    return 1;
+}
+
+int32_t tenon_texture_alpha(int64_t id, int32_t material, int32_t mode, double value,
+                            double cutoff) {
     Atlas* a = get_atlas(id);
     if (!a || (unsigned)material >= MAX_MATERIALS || (unsigned)mode > 2 ||
         !(value >= 0 && value <= 1 && cutoff >= 0 && cutoff <= 1))

@@ -85,7 +85,7 @@ tenon_cli_test(cutout cutout cutout_vk cutout_compute)
 tenon_cli_test(transparency blend blend_vk blend_compute)
 set_tests_properties(cli.blend_vk cli.blend_compute PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
 set_tests_properties(cli.cutout_vk cli.cutout_compute PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
-tenon_cli_test(instances models copies models_vk)
+tenon_cli_test(instances models copies opacity models_vk)
 tenon_cli_test(sequence sequence window frame_parity resume)
 tenon_cli_test(lighting brdf shadows reflection refraction mounts)
 set_tests_properties(temporal.vulkan temporal.compute render.compute effects.compute cli.play_compute cli.compute_tiles cli.compute_parity

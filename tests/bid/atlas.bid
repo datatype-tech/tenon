@@ -20,6 +20,14 @@ var main() => {
     test.assert(color==0 && color==api.map_info(frame,b,2,0),"one sRGB mip chain");
     test.assert(linear==5 && linear==api.map_info(frame,b,4,0),"separate data mip chain");
     test.assert(api.texel(frame,9)>=0 && api.texel(frame,10)<0,"no duplicate texels");
+    test.assert(!scene.opacity_map(b,path),"a mask needs a base color image");
+    test.assert(import("std.fs").write(path,"P6\n1 1\n255\nabc") && !scene.opacity_map(a,path),
+                "mask dimensions must match");
+    test.assert(import("std.fs").write(path,"P6\n2 2\n255\nabcdefghijkl") &&
+                scene.opacity_map(a,path) && scene.upload(frame),"apply independently after rollback");
+    test.assert(api.map_info(frame,a,0,0)==10 && api.texel(frame,10)/16777216==97,"linear red controls coverage");
+    test.assert(api.map_info(frame,b,2,0)==0 && api.texel(frame,0)/16777216==255,"preserve shared emissive texture");
+    test.assert(api.texel(frame,14)/16777216==102 && api.texel(frame,15)<0,"alpha averages linearly");
     scene.release();
     rt.destroy(frame);
     return test.report();
