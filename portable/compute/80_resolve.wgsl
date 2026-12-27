@@ -128,6 +128,10 @@ fn resolve(@builtin(global_invocation_id) id:vec3u) {
         if (f[161].w>0.) { c=grade(p,ndc,c); }
     }
     c=look(c,ndc,style,gain);
+    // Half-integer debug samples (e.g. a flat albedo of 0.49) must
+    // follow the same round-half-up rule as CPU image export. Normalized
+    // packing alone can round those ties to even on some Vulkan drivers.
+    if (f[9].y!=0.) { c=floor(saturate(c)*255.+.50001)/255.; }
     let rgb=select(c.zyx,c,f[11].w>0.);
     outputPixels[id.y*u32(f[9].w)+id.x]=pack4x8unorm(vec4f(rgb,1));
 }

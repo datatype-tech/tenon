@@ -13,18 +13,19 @@ static bool pipelines(void) {
     VkShaderModule shader;
     if (vk.CreateShaderModule(vk.device, &ci, NULL, &shader) != VK_SUCCESS)
         return false;
-    VkComputePipelineCreateInfo programs[2] = {0};
-    for (int i = 0; i < 2; i++) {
+    const char* const entry[] = {"raygen", "estimate", "resolve"};
+    VkComputePipelineCreateInfo programs[3] = {0};
+    for (int i = 0; i < 3; i++) {
         programs[i].sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
         programs[i].stage = (VkPipelineShaderStageCreateInfo){
             .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
             .stage = VK_SHADER_STAGE_COMPUTE_BIT,
             .module = shader,
-            .pName = i ? "resolve" : "raygen"};
+            .pName = entry[i]};
         programs[i].layout = vk.layout;
     }
     VkResult result =
-        vk.CreateComputePipelines(vk.device, VK_NULL_HANDLE, 2, programs, NULL, vk.pipeline);
+        vk.CreateComputePipelines(vk.device, VK_NULL_HANDLE, 3, programs, NULL, vk.pipeline);
     vk.DestroyShaderModule(vk.device, shader, NULL);
     return result == VK_SUCCESS;
 }

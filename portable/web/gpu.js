@@ -1,6 +1,6 @@
 import {pipeline} from './compute.js';
 // WebGPU compute only. A work item launches camera rays through the BVH.
-// A second compute pass reconstructs the image and a copy presents it.
+// Reconstruct missing samples, apply the display pass and present by copy.
 export function graphics(memory, canvas, choice, monitor, fail) {
     let device, trace, submitted = 0, forced = false, pending = 0, software = false;
     let active, policy, failed = false;

@@ -64,11 +64,14 @@ const packet = new Uint32Array(memory.buffer,ptr,19);
 packet.set([ptr+76,4096,8192,12288,16384,20000,3072,144,12,32,4,4092,161*90*16,192*90*4,161,90,192,2,4]);
 new Float32Array(memory.buffer,ptr+76+42*4,2).set([96,54]);
 const progress = new Float32Array(memory.buffer,ptr+76+54*4,2);
-async function frame(expected,cached=false) {
+async function frame(expected,cached=false,phase=0,channel=0,moving=0) {
+    new Float32Array(memory.buffer,ptr+76+37*4,2).set([channel,phase]);
+    new Float32Array(memory.buffer,ptr+76+(176*4+3)*4,1)[0]=moving;
     progress.set([+cached,4]);
     assert.equal(player.api.geometry(ptr),1);
     assert.equal(player.busy(true),true);
-    assert.deepEqual(stages.splice(0),cached?['resolve']:['raygen','resolve']);
+    assert.deepEqual(stages.splice(0),cached?['resolve']:
+        phase>=3||channel?['raygen','resolve']:['raygen','estimate','resolve']);
     assert.equal(+host.dataset.cached,+cached);
     assert.deepEqual(copies.pop(),[768,161,90]);
     assert.deepEqual(writes.splice(0),expected);
@@ -81,6 +84,9 @@ const params=[[ptr+76,3072]], geometry=[[4096,144],[8192,12],[12288,32],[16384,4
 await frame([...params,...geometry,[20000,4092]]);
 await frame(params);
 await frame(params,true);
+await frame(params,false,3);
+await frame(params,false,0,1);
+await frame(params,false,0,0,1);
 packet[17]++;
 await frame([...params,...geometry]);
 packet[18]++;

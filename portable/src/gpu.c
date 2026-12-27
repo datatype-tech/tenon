@@ -74,6 +74,11 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     put(p[9], vec(world.nodes_used, port_channel, phase), pitch);
     int limit = grid.passes * (aa == 2 ? 8 : 1);
     bool cached = phase >= limit && trace_idle >= limit;
+    // The estimate dispatch only runs while the film still has holes.
+    if (!port_channel && phase + 1 < grid.passes)
+        for (int j = 1; j <= 4; j++)
+            for (int i = 1; i <= 4; i++)
+                p[179 + j][i - 1] = trace_mask(i, j, phase, tracking);
     phase = 1 + phase % 1048576;
     put(p[10], vec(w, h, grid.columns), grid.rows);
     put(p[11], vec(aa, tenon_port_option(FILTER), tenon_port_option(FILTER_GAIN) * .01f), 0);
@@ -139,8 +144,9 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     const TenonGrade* g = &view.grade;
     put(p[176], previous_view.eye, tracking);
     put(p[177], previous_view.forward, previous_view.focal);
-    put(p[178], previous_view.right, 0);
-    put(p[179], previous_view.up, 0);
+    TraceOffset shift = trace_shift(tracking);
+    put(p[178], previous_view.right, shift.x);
+    put(p[179], previous_view.up, shift.y);
     put(p[160], vec(g->gain, g->slope, g->saturation), g->vignette);
     put(p[161], vec(g->red, g->blue, g->bloom), view.filmic ? 2 : view.graded);
     // Each final table row packs up to four visible particles.

@@ -51,7 +51,7 @@ typedef struct {
     VkDescriptorSetLayout bindings;
     VkDescriptorSet set;
     VkPipelineLayout layout;
-    VkPipeline pipeline[2];
+    VkPipeline pipeline[3];
     Storage io[GPU_BUFFERS], upload[6];
     uint32_t geometry, atlas, texels;
     uint32_t* packed;

@@ -41,11 +41,13 @@ done
 $T run build/Orbit --target web
 ```
 
-在命令打印的地址末尾加 `?renderer=gpu&demo=1&ticks=120&stride=10&width=800&rays=400&aa=fxaa&fx=2&debug=1`。浏览器 F3 面板可导出 JSON。`cpu` 是主线程完成本帧计算和命令提交的时间，`ms` 是两次提交之间的时间。硬件支持时间戳查询时，`gpu.trace` 和 `gpu.resolve` 分别是光追与后处理耗时。异步执行可能重叠，不能把这些值全部相加。另用 `renderer=software` 比较 Wasm 光追。
+在命令打印的地址末尾加 `?renderer=gpu&demo=1&ticks=120&stride=10&width=800&rays=400&aa=fxaa&fx=2&debug=1`。浏览器 F3 面板可导出 JSON。`cpu` 是主线程完成本帧计算和命令提交的时间，`ms` 是两次提交之间的时间。硬件支持时间戳查询时，`gpu.trace`、`gpu.estimate` 和 `gpu.resolve` 分别是光追、补齐缺失样本和后处理耗时。无需补齐时 `gpu.estimate` 为 0。异步执行可能重叠，不能把这些值全部相加。另用 `renderer=software` 比较 Wasm 光追。
 
 ## 检查相机运动的画质
 
-[测试场景](../tests/portable/refine.bid)包含反光球体、细斜杆和地面。第 8 至 12 步缓慢移动透视相机，以第 12 步的原生 `ssaa4` 结果为参照，逐像素计算 8 位 RGB 绝对误差的均值。固定 320 × 180 输出和 `rays=160`，本机 CPU 与 Vulkan 软件设备均测得直接跳至第 12 步时误差为 0.956，连续更新 TAA 时为 0.613。第 16 步停稳后的结果与同位置直接按原生宽度采样的一帧 TAA 相同。第 17 步跳切后，末帧与单独绘制目标机位相同。
+[测试场景](../tests/portable/refine.bid)包含反光球体、细斜杆和地面。第 8 至 12 步缓慢移动透视相机，以第 12 步的原生 `ssaa4` 结果为参照，逐像素计算 8 位 RGB 绝对误差的均值。固定 320 × 180 输出和 `rays=160`，本机 CPU 直接跳至第 12 步时误差为 0.593，连续更新 TAA 时为 0.463。软件 Vulkan 的对应结果为 0.557 和 0.432。第 16 步停稳后的结果与同位置直接按原生宽度采样的一帧 TAA 相同。第 17 步跳切后，末帧与单独绘制目标机位相同。
+
+同一场景以 384 × 216 输出、`aa=off`、`rays=96` 比较静止时的逐帧补齐。以相同场景的原生采样为参考，本机 CPU 首帧直接复制每块的样本，误差为 0.926。用实际落点和深度做重建后，首帧为 0.727，第 4 帧为 0.398，第 16 帧为 0。测试还会检查每个已追踪的首帧像素没有被改写。
 
 这是单一合成场景的对照，不能推断任意场景下的视觉效果。执行 `ctest --test-dir build -R portable.refine --output-on-failure` 可检查相同的运动、停稳和跳切。构建时开启 `TENON_PORTABLE_TESTS`，加 `TENON_TEST_RENDERER=gpu` 可同时验证计算光追。
 

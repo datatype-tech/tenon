@@ -53,7 +53,9 @@ export function inspect(canvas, engine, english, visible) {
             film.coverage+'/'+film.passes) : '';
         const gpu = recent.filter(s=>s.gpu).at(-1)?.gpu;
         el('device-time').textContent = gpu && point.renderer==='webgpu' ?
-            (english ? 'Trace ' : '光追 ')+gpu.trace.toFixed(1)+(english ? ' · Post ' : ' · 后期 ')+
+            (english ? 'Trace ' : '光追 ')+gpu.trace.toFixed(1)+
+            (gpu.estimate ? (english ? ' · Fill ' : ' · 重建 ')+gpu.estimate.toFixed(1) : '')+
+            (english ? ' · Post ' : ' · 后期 ')+
             gpu.resolve.toFixed(1)+' ms' : '';
         el('counters').textContent = 'Frame ' + point.frame + '   Tick ' + point.tick;
         if (point.deferred) el('counters').textContent +=
@@ -85,9 +87,9 @@ export function inspect(canvas, engine, english, visible) {
     return {
         toggle, init:lens.init,
         measuring() { return !panel.hidden; },
-        timing(serial,trace,resolve) {
+        timing(serial,trace,resolve,estimate) {
             const sample = history.findLast(s=>s.submitted===serial && s.renderer==='webgpu');
-            if (sample) sample.gpu = {trace,resolve};
+            if (sample) sample.gpu = {trace,resolve,estimate};
             if (frozen || done) render();
         },
         frozen() { return frozen; },

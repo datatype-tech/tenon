@@ -37,4 +37,31 @@ static inline int trace_slot(int w, int h, int pass) {
     int center = (h - 1) / 2 * w + (w - 1) / 2;
     return (center + n - pass % n) % n;
 }
+
+// Keep motion samples on a separable lattice, including at fractional
+// scales. Coordinates are fractions in eighths of the current tile.
+typedef struct {
+    int x, y;
+} TraceOffset;
+static inline TraceOffset trace_shift(int age) {
+    static const TraceOffset shifts[8] = {{3, 3}, {7, 7}, {1, 5}, {5, 1},
+                                          {2, 0}, {6, 4}, {0, 6}, {4, 2}};
+    return shifts[age & 7];
+}
+static inline int moving_slot(int w, int h, int age) {
+    TraceOffset s = trace_shift(age);
+    return (s.y * h / 8) * w + s.x * w / 8;
+}
+
+// Bits denote samples actually traced, independent of how missing pixels
+// were reconstructed. Four columns and rows is the largest possible tile.
+static inline unsigned trace_mask(int w, int h, int pass, int age) {
+    if (age)
+        return 1u << moving_slot(w, h, age);
+    unsigned mask = 0;
+    for (int i = 0; i < w * h && i <= pass; i++)
+        mask |= 1u << trace_slot(w, h, i);
+    return mask;
+}
+void trace_estimate(TraceGrid grid, int pass, int age, uint32_t* pixels, const float* depth);
 #endif

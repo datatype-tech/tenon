@@ -48,7 +48,7 @@ struct Surface {
 const MISS = 0xffffffffu;
 const PI = 3.14159265359;
 
-const TABLE = 180u;
+const TABLE = 184u;
 fn row(mat:u32, slot:u32) -> vec4f { return f[TABLE + mat * 18u + slot]; }
 fn screen() -> vec2u { return vec2u(f[10].xy); }
 fn fx() -> u32 { return u32(f[12].x); }

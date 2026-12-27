@@ -92,7 +92,7 @@ static void scan(void* unused, int line) {
     for (int i = 0; i < grid.columns; i++) {
         int col = i * w / grid.columns, right = (i + 1) * w / grid.columns;
         int dx = right - col, dy = bottom - row;
-        int phase = trace_slot(dx, dy, pass + tracking);
+        int phase = tracking ? moving_slot(dx, dy, tracking) : trace_slot(dx, dy, pass);
         int x = col + phase % dx, y = row + phase / dx;
         float depth;
         V3 sample = integrate(x, y, pass / (dx * dy), &depth);
@@ -100,15 +100,9 @@ static void scan(void* unused, int line) {
         if (!cache) {
             screen.pixels[y * w + x] = pixel;
             screen.depth[y * w + x] = depth;
-        } else if (tracking) {
-            for (int b = row; b < bottom; b++)
-                for (int a = col; a < right; a++) {
-                    bool exact = x == a && y == b;
-                    float keep = dx * dy == 1 ? .65f : .82f;
-                    cache[b * w + a] =
-                        (exact && dx * dy > 1) ? pixel : trace_history(a, b, depth, sample, keep);
-                    distance[b * w + a] = depth;
-                }
+        } else if (tracking && grid.passes == 1) {
+            cache[y * w + x] = trace_history(x, y, depth, sample, .65f);
+            distance[y * w + x] = depth;
         } else if (!pass && dx * dy > 1) {
             for (int b = row; b < bottom; b++)
                 for (int a = col; a < right; a++) {
@@ -143,6 +137,8 @@ static bool render(void) {
 #endif
     if (!reuse)
         port_parallel(grid.rows, scan, NULL);
+    if (!reuse && !port_channel && pass + 1 < grid.passes)
+        trace_estimate(grid, pass, tracking, cache, distance);
     if (cache)
         copy_history();
     pass = 1 + pass % 1048576;

@@ -126,7 +126,7 @@ void port_compute_stop(void) {
         vk.DestroyFence(d, vk.done, NULL);
     if (vk.commands)
         vk.DestroyCommandPool(d, vk.commands, NULL);
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < 3; i++)
         if (vk.pipeline[i])
             vk.DestroyPipeline(d, vk.pipeline[i], NULL);
     if (vk.layout)

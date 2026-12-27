@@ -50,6 +50,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-refine-") as work:
         run("env", "TENON_PRIVATE_XVFB=1", "xvfb-run", "-a", "-s",
             "-screen 0 1280x720x24", sys.executable, "-B", source.with_name("window_size.py"), game)
     probes = {}
+    reconstruction = {}
     for mode in modes:
         for view in ["beauty", "albedo", "normal", "depth", "roughness", "metallic", "ao", "triangles"]:
             path = tmp / f"{mode}-{view}.png"
@@ -78,6 +79,31 @@ with tempfile.TemporaryDirectory(prefix="tenon-refine-") as work:
             invalid = subprocess.run([game,"--headless","--width","320",key,value],cwd=tmp,
                                      capture_output=True, timeout=15)
             assert invalid.returncode != 0, (key,value)
+
+        # Same 4x4 ray lattice, two reconstructions. A repeated nearest
+        # sample has hard seams. New passes must preserve exact samples
+        # and agree across CPU/compute even before the film converges.
+        native = frame(384, 216, 384, 1, "off")
+        exact = Image.open(BytesIO(native)).convert("RGB")
+        nearest = Image.new("RGB", (96,54))
+        for y in range(54):
+            for x in range(96):
+                nearest.putpixel((x,y),exact.getpixel((x*4+1,y*4+1)))
+        expected = nearest.resize(exact.size, Image.Resampling.NEAREST)
+        baseline = sum(ImageStat.Stat(ImageChops.difference(exact,expected)).mean)/3
+        for count in [1,3,6]:
+            partial = frame(384,216,96,count,"off")
+            assert difference(partial,native) < .9 * baseline
+            image = Image.open(BytesIO(partial)).convert("RGB")
+            for y in range(1,216,4):
+                for x in range(1,384,4):
+                    assert image.getpixel((x,y)) == exact.getpixel((x,y))
+            if mode=="software":
+                reconstruction[count] = image
+            else:
+                delta = ImageChops.difference(reconstruction[count],image)
+                failures = sum(n for i,n in enumerate(delta.histogram()) if i%256>3)
+                assert failures<100, (count,failures)
 
         for w, h, n, passes, count, aa in [
             (320, 180, 160, 4, 1, "off"),

@@ -7,7 +7,7 @@ export async function pipeline(device,world,code,software,canvas,monitor) {
     const module = device.createShaderModule({label:'Tenon BVH',code});
     const errors = (await module.getCompilationInfo()).messages.filter(m=>m.type==='error');
     if (errors.length) throw new Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'));
-    const programs = await Promise.all(['raygen','resolve'].map(entryPoint=>
+    const programs = await Promise.all(['raygen','estimate','resolve'].map(entryPoint=>
         device.createComputePipelineAsync({layout,compute:{module,entryPoint}})));
     // Software adapters can compute without an accelerated compositor.
     // Only those adapters need a staging copy for presentation.
@@ -47,14 +47,15 @@ export async function pipeline(device,world,code,software,canvas,monitor) {
         const encoder = device.createCommandEncoder();
         const [columns,rows] = new Float32Array(memory,from[0]+42*4,2);
         const [cached,passes] = new Float32Array(memory,from[0]+54*4,2);
-        const phase = new Float32Array(memory,from[0]+38*4,1)[0];
+        const [channel,phase] = new Float32Array(memory,from[0]+37*4,2);
         const tracking = new Float32Array(memory,from[0]+(176*4+3)*4,1)[0];
         Object.assign(canvas.dataset,{film:w,rows:h,tracking,passes,coverage:Math.min(passes,phase+1),cached});
         const timing = monitor?.measuring() && device.features?.has('timestamp-query')
             ? (timers.pop() || makeTimer(device)) : null;
         for (const [i,program] of programs.entries()) {
-            if (i===0 && cached) continue;
-            const pass = encoder.beginComputePass(timing?.writes(i));
+            if (i<2 && cached) continue;
+            if (i===1 && (channel || phase+1>=passes)) continue;
+            const pass = encoder.beginComputePass(timing?.writes());
             pass.setPipeline(program);
             pass.setBindGroup(0,bind);
             pass.dispatchWorkgroups(Math.ceil((i?w:columns)/8),Math.ceil((i?h:rows)/8));
@@ -62,7 +63,7 @@ export async function pipeline(device,world,code,software,canvas,monitor) {
         }
         if (!timing) return present(encoder,buffers[7],pitch,w,h);
         const serial = (+canvas.dataset.submitted || 0) + 1;
-        timing.copy(encoder, cached);
+        timing.copy(encoder);
         const done = present(encoder,buffers[7],pitch,w,h);
         const read = timing.measure(serial, cached, monitor).then(()=>timers.push(timing));
         return Promise.all([done,read]);
@@ -101,26 +102,27 @@ function presentation(device,world,software) {
 // The optional timestamp feature writes nanoseconds on the device timeline.
 // Reuse a slot only after readback. No call synchronously waits for the GPU.
 function makeTimer(device) {
-    const querySet = device.createQuerySet({type:'timestamp',count:4});
-    const resolve = device.createBuffer({size:32,usage:GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC});
-    const read = device.createBuffer({size:32,usage:GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ});
+    let count = 0;
+    const querySet = device.createQuerySet({type:'timestamp',count:6});
+    const resolve = device.createBuffer({size:48,usage:GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC});
+    const read = device.createBuffer({size:48,usage:GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ});
     return {
-        writes(i) {
-            return {timestampWrites:{querySet,beginningOfPassWriteIndex:i*2,endOfPassWriteIndex:i*2+1}};
+        writes() {
+            return {timestampWrites:{querySet,beginningOfPassWriteIndex:count++,endOfPassWriteIndex:count++}};
         },
-        copy(encoder,cached) {
-            const n = cached ? 2 : 4;
-            encoder.resolveQuerySet(querySet,4-n,n,resolve,0);
-            encoder.copyBufferToBuffer(resolve,0,read,0,n*8);
+        copy(encoder) {
+            encoder.resolveQuerySet(querySet,0,count,resolve,0);
+            encoder.copyBufferToBuffer(resolve,0,read,0,count*8);
         },
         async measure(serial,cached,monitor) {
             await read.mapAsync(GPUMapMode.READ);
             try {
                 const values = new BigUint64Array(read.getMappedRange());
                 const elapsed = i => Number(values[i+1] - values[i])/1e6;
-                const trace = cached ? 0 : elapsed(0), post = elapsed(cached ? 0 : 2);
-                if (trace>=0 && post>=0) monitor.timing(serial,trace,post);
-            } finally { read.unmap(); }
+                const trace = cached ? 0 : elapsed(0), post = elapsed(count-2);
+                const estimate = count===6 ? elapsed(2) : 0;
+                if (trace>=0 && post>=0 && estimate>=0) monitor.timing(serial,trace,post,estimate);
+            } finally { count = 0; read.unmap(); }
         }
     };
 }

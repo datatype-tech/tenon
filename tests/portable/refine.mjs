@@ -27,7 +27,8 @@ export async function refinement({load, result, script, gpu, call}) {
         const timings = trace.filter(s=>s.gpu);
         if (timings.length) {
             assert.ok(gpu && timings.length===ticks);
-            assert.ok(timings.every(s=>s.gpu.trace>=0 && s.gpu.resolve>=0));
+            assert.ok(timings.every(s=>s.gpu.trace>=0 && s.gpu.resolve>=0 && s.gpu.estimate>=0));
+            assert.ok(timings.filter(s=>s.film.coverage===s.film.passes).every(s=>s.gpu.estimate===0));
             assert.ok(timings.filter(s=>s.film.cached).every(s=>s.gpu.trace===0));
         }
         if (rays===160) {
