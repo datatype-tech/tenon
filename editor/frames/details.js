@@ -1,0 +1,76 @@
+'use strict';
+const TenonDetails = (() => {
+    const {metrics, stages, numeric} = TenonTrace;
+    const el = (tag, value) => {
+        const node = document.createElement(tag);
+        if (value !== undefined) node.textContent = value;
+        return node;
+    };
+    const digits = new Intl.NumberFormat('zh-CN', {maximumFractionDigits:2});
+    function format(value, unit='') {
+        if (!numeric(value)) return '—';
+        const number = value > 0 && value < .01 ? '<0.01' : digits.format(value);
+        return unit ? number + ' ' + unit : number;
+    }
+    function summary(key, primary, other) {
+        const root = document.getElementById('summary');
+        root.replaceChildren();
+        for (const [field, label] of [['average','平均值'], ['p95','P95'], ['peak','峰值'], ['count','有效帧']]) {
+            const box = el('div');
+            const unit = field === 'count' ? '' : metrics[key][1];
+            box.append(el('small', label), el('b', format(primary[field],unit)));
+            if (other) box.append(el('em', format(other[field],unit)));
+            root.append(box);
+        }
+    }
+    function show(row, reference) {
+        const root = document.getElementById('details');
+        root.replaceChildren();
+        function card(label, values) {
+            const box = el('article'), list = el('dl');
+            for (const [name,value] of values) {
+                if (value === undefined || value === '') continue;
+                list.append(el('dt',name),el('dd',value));
+            }
+            if (!list.childElementCount) return;
+            box.append(el('h3',label),list);
+            root.append(box);
+        }
+        const n = (key, unit) => numeric(row[key]) ? format(row[key],unit) : undefined;
+        const deviceNames = {webgpu:'WebGPU', 'wasm-rt':'Wasm RT', compute:'Vulkan Compute',
+            vulkan:'Vulkan RT',cpu:'CPU'};
+        const backend = Object.hasOwn(deviceNames,row.backend) ? deviceNames[row.backend] : row.backend;
+        card('场景 · ' + (backend || '未知后端'), [
+            ['三角形', n('triangles')], ['BVH 节点', n('nodes')],
+            ['场景像素', numeric(row.width) && numeric(row.height) ? row.width+' × '+row.height : undefined],
+            ['射线宽度', n('rays','px')], ['抗锯齿',row.aa?.toUpperCase()],
+            ['采样进度', numeric(row.pass) && numeric(row.passes) ? row.pass+' / '+row.passes : undefined],
+            ['历史', row.tracking ? '重投影' : row.cached ? '命中缓存' : undefined],
+            ['逻辑步', n('tick')], ['未绘制步数', n('deferred')]
+        ]);
+        const stageRows = Object.entries(row.stages ?? {}).map(([key,value])=>[stages[key],format(value,'ms')]);
+        card('计时', [
+            ['绘制间隔',n('interval','ms')], ['主机耗时',n('host','ms')], ...stageRows,
+            ['设备光追',n('gpuTrace','ms')], ['设备重建',n('gpuFill','ms')], ['设备后处理',n('gpuPost','ms')]
+        ]);
+        card('内存与传输', [
+            ['Wasm 内存',n('wasm','MiB')], ['计算缓冲',n('buffers','MiB')], ['有效数据',n('used','MiB')],
+            ['场景',n('scene','MiB')], ['贴图',n('texture','MiB')], ['画面',n('film','MiB')],
+            ['本帧主机写入',numeric(row.written) ? format(row.written*1024,'KiB') : undefined]
+        ]);
+        card('网格分页', [
+            ['已加载页', numeric(row.resident) ? n('resident')+' / '+format(row.total) : undefined],
+            ['等待读取',n('pending')], ['已读页',n('reads')], ['已淘汰',n('evicted')],
+            ['解码缓存',n('decoded','MiB')], ['缓存预算',n('budget','MiB')]
+        ]);
+        card('网格传输', [
+            ['已请求块',n('requests')], ['已缓存块',n('blocks')], ['正在请求',n('active')],
+            ['请求失败',n('failed')], ['累计接收',n('received','MiB')]
+        ]);
+        if (reference) {
+            const values = Object.entries(metrics).filter(([key]) => numeric(reference[key]));
+            card('对照 · #' + reference.frame, values.map(([key,[label,unit]]) => [label,format(reference[key],unit)]));
+        }
+    }
+    return {show, summary, format};
+})();

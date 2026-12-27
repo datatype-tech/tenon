@@ -103,7 +103,7 @@ Linux 完整版可将最终画面和游戏混音直接送入 FFmpeg。用 `--rep
 - [实时光追](guides/live-rays.md)包括采样宽度、静止细化、画面滤镜与帧检查。开发者可在 [Graphics](guides/upscaling.md) 设置抗锯齿和 DLSS 权限。
 - [静态模型分页](guides/virtual-mesh.md)用 `tenon cluster` 构建层次网格并限制解码内存。
 - [关卡编辑器](guides/editor.md)支持在浏览器中拾取物体、拖动三轴控制柄、修改材质与灯光、光追预览、撤销和保存。
-- [调试与分析](guides/debugging.md)介绍 F3 帧统计、F6 冻结、F7 单步、像素拾取、场景树和性能记录。用 `--inspect frame.html` 生成可点击的离线检查报告。
+- [调试与分析](guides/debugging.md)介绍 F3 帧统计、F6 冻结、F7 单步、像素拾取、场景树和性能记录。用 `--inspect frame.html` 生成可点击的离线检查报告。工作台的“帧分析”可以比较网页和桌面记录，`tenon frames a.json b.json -o compare.html` 会把两份数据和分析工具打包到同一页。
 - [性能与复现](guides/performance.md)提供实测帧耗时、对照设置和画质开关。
 - [渲染与捕获](guides/rendering.md)介绍离屏帧、PNG、线性 PFM、七个辅助通道、连续帧、采样、光追与窗口。默认优先物理 GPU 的 Vulkan KHR 光追，其次 Vulkan Compute，最后是 CPU 和 Embree 4。`--backend nvidia` 与 `--backend amd` 严格限定厂商。
 - [重建与 DLSS](guides/upscaling.md)介绍 1K 到 8K 预设、内部比例、空间重建、时域抗锯齿与运动向量。源码提供可选的 NVIDIA NGX 适配器，默认包不含 SDK，选择 DLSS 时返回 77。

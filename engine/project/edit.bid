@@ -4,6 +4,7 @@ private var cli=import("engine.project.sdk");
 private var std=import("std");
 
 var help() => {
+    print("       tenon frames [TRACE.json [OTHER.json]] -o REPORT.html   Export the offline frame viewer\n");
     print("       tenon studio PROJECT [--port N]                        Open the local release panel\n");
     print("       tenon edit FILE.tnm [--port N] [--width W] [--height H]  Open a local scene editor\n");
     print("       tenon edit FILE.tnm --apply PATCH.json                  Print edited TML to stdout\n");
@@ -45,13 +46,17 @@ var studio() => {
     return serve("publish/serve.py");
 }
 
-private var serve(script) => {
+var frames() => run_tool("frames/pack.py",false);
+
+private var serve(script) => run_tool(script,true);
+
+private var run_tool(script,needs_engine) => {
     var sdk=cli.SDK();
     if (!sdk.locate()) return cli.error("cannot find the Tenon SDK beside the executable");
     var args=import("std.collections").strings();
     args.push("-B");
     args.push(sdk.root+"/editor/"+script);
-    args.push(import("std.path").join(import("engine.assets.library").base(),"tenon"));
+    if (needs_engine) args.push(import("std.path").join(import("engine.assets.library").base(),"tenon"));
     for (var i=2;i<proc.argc();i++) args.push(proc.arg(i));
     return cli.call("python3",args);
 }

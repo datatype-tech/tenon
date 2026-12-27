@@ -37,6 +37,24 @@ Windows 的 `game.exe` 和 Linux 的 `game-live` 可在全屏模式使用 F3。�
 
 F3 的 `Buffers` 和 `Write` 分别表示当前存储缓冲容量与本帧写入量。`trace` 事件的 `args.buffers` 提供场景、纹理和画面分项。即使没有 GPU 时间戳也可统计这些数字。字段含义与网页一致，详见[占用和上传量](live-rays.md#诊断显存占用和数据上传)。
 
+## 离线比较两次运行
+
+在[发布工作台](studio.md)点“帧分析”，或直接打开 SDK 的 `share/tenon/editor/frames/index.html`。把一份或两份帧记录拖到页面上。网页版按 F3 再点“导出”获取 `tenon-frames.json`。桌面用 `--trace run.json` 录制。网页最多保留最近 240 帧。单个输入限 64 MiB，文件在本机解析。
+
+用 `tenon frames` 生成可单独打开的 HTML。只给 `-o` 时生成空白分析工具。传入记录时，网页会内嵌原始数据和文件名，包括游戏名和已记录的拾取结果，分享前请核对。查看时无需联网。输出文件名须未被使用。
+
+```sh
+./build/bin/tenon frames -o viewer.html
+./build/bin/tenon frames run.json -o run.html
+./build/bin/tenon frames tenon-frames.json run.json --metric resident -o compare.html
+```
+
+- 选择指标后点“定位峰值”。拖动图表、点左右按钮或在图表上按 ← →、Home、End 选择一帧。跳过开头若干帧可以分开观察初始加载和稳定阶段。长记录每列保留峰值。选择和统计始终使用原始数据。
+- 橙色柱表示主记录，青线表示对照。网页从 1、桌面从 0 开始编号，按各自从启动起的绘制序号对齐。面板保留源文件帧号。若两端每帧推进的游戏步数不同，同一绘制序号可能对应不同的游戏状态。对比前尽量固定输入、绘制间隔、视口和画质。
+- 主记录按所选范围统计，对照只统计在该范围内有对应帧的部分。未上报的值留空，P95 为有效值升序排列后第 `ceil(0.95 × 有效帧数)` 项。“导出 CSV”写出主记录所选范围，每帧一行。
+- `--metric` 可选 `host` 主机阶段耗时、`interval` 网页绘制间隔、`gpuTrace`、`gpuFill`、`gpuPost` 三段设备耗时，`triangles` 三角形数、`resident` 驻留页、`decoded` 解码缓存、`received` 已下载网格块字节、`buffers` 计算缓冲、`written` 主机写入和 `wasm` 线性内存。缺少对应字段时自动选择可用项。
+- 网页记录的主机耗时含提交命令，桌面 Vulkan 的耗时还可能包含同步与回读。两者不适合直接推算跨平台性能差距。计算缓冲只包括引擎记录的分配，详见[实时采样](live-rays.md)。
+
 ## 观察光追材质与几何
 
 网页、Windows 和 Linux 轻量播放器按 F9 切换视图。桌面轻量版按 F1 可选调试视图。网页的 F3 面板提供相同的菜单，可直接用触屏选择。冻结时用 F7 单步显示所选视图。也可用 `?debug=1&view=normal` 启动，或将参数传给桌面游戏。

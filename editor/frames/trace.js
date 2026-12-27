@@ -1,0 +1,98 @@
+// Classic scripts also work when an SDK copy is opened directly from disk.
+'use strict';
+const TenonTrace = (() => {
+    const numeric = n => Number.isFinite(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER;
+    const validId = n => numeric(n) && Number.isInteger(n);
+    const text = s => typeof s === 'string' ? s.slice(0, 60) : '';
+    const mib = n => numeric(n) ? n / 1048576 : undefined;
+    const device = (gpu, scale) => {
+        const units = n => numeric(n) ? n / scale : undefined;
+        return {gpuTrace:units(gpu?.trace), gpuFill:units(gpu?.estimate ?? gpu?.fill),
+            gpuPost:units(gpu?.resolve)};
+    };
+    const memory = b => ({buffers:mib(b?.total), used:mib(b?.used), texture:mib(b?.texture),
+        scene:mib(b?.scene), film:mib(b?.film), written:mib(b?.written)});
+    const stages = {
+        scene:'场景', bvh:'加速结构', trace:'光追', hud:'界面', pose:'姿态', submit:'场景提交',
+        gi:'全局光照', water:'水体', atmosphere:'大气', weather:'天气', resolve:'重建',
+        lens:'镜头', grade:'调色'
+    };
+    function web(s) {
+        if (!validId(s?.frame) || !numeric(s.cpu) || !numeric(s.ms)) throw Error('网页采样记录不完整');
+        const f=s.film, p=s.pages, b=p?.blocks;
+        return {
+            frame:s.frame, backend:text(s.renderer), host:s.cpu, interval:s.ms, tick:s.tick,
+            deferred:s.deferred, wasm:mib(s.bytes), triangles:s.scene?.triangles, nodes:s.scene?.nodes,
+            rays:s.rays, width:f?.width, height:f?.height, aa:text(s.aa), filter:text(s.filter),
+            pass:f?.coverage, passes:f?.passes, cached:f?.cached, tracking:f?.tracking,
+            resident:p?.resident, total:p?.count, pending:p?.pending, decoded:mib(p?.bytes),
+            budget:mib(p?.budget), reads:p?.reads, evicted:p?.evicted, requests:b?.requests,
+            received:mib(b?.received), blocks:b?.cached, active:b?.pending, failed:b?.failed,
+            ...memory(s.buffers), ...device(s.gpu, 1)
+        };
+    }
+    function desktop(events) {
+        const groups = new Map();
+        for (const e of events) {
+            if (e?.cat !== 'tenon' || e.ph !== 'X' || typeof e.name !== 'string' ||
+                !Object.hasOwn(stages, e.name)) continue;
+            const a = e.args, id = a?.frame;
+            if (!validId(id) || !numeric(e.dur)) throw Error('桌面记录缺少有效的帧号或耗时');
+            if (!groups.has(id)) groups.set(id, {frame:id, host:0, stages:{}, args:a});
+            const row = groups.get(id);
+            row.host += e.dur / 1000;
+            row.stages[e.name] = (row.stages[e.name] || 0) + e.dur / 1000;
+            if (e.name === 'trace') row.args = a;
+        }
+        return Array.from(groups.values(), ({frame, host, stages, args:a}) => ({
+            frame, host, stages, backend:text(a.backend), triangles:a.triangles, nodes:a.nodes,
+            width:a.filmWidth, height:a.filmHeight, rays:a.rays, filter:text(a.filter), aa:text(a.aa),
+            pass:a.pass, passes:a.passes, cached:a.cached, tracking:a.tracking,
+            resident:a.pages ? a.resident : undefined, total:a.pages || undefined,
+            pending:a.pages ? a.pending : undefined, decoded:a.pages ? mib(a.pageBytes) : undefined,
+            ...memory(a.buffers), ...device(a.gpuUs, 1000)
+        }));
+    }
+    function decode(raw) {
+        const browser = Array.isArray(raw?.samples);
+        let rows;
+        if (browser && raw.version === 1) rows = raw.samples.map(web);
+        else if (Array.isArray(raw?.traceEvents)) rows = desktop(raw.traceEvents);
+        else throw Error('请选择 Tenon 网页导出的帧记录或桌面端 --trace 文件');
+        if (!rows.length) throw Error('记录里没有 Tenon 帧');
+        rows.sort((a, b) => a.frame - b.frame);
+        const byId = new Map(rows.map(row => [row.frame, row]));
+        if (byId.size !== rows.length) throw Error('帧号重复，请分开载入两次运行的记录');
+        return {browser, rows, byId};
+    }
+    // Nearest rank. An absent timestamp must never count as a zero-duration dispatch.
+    function stats(rows, key) {
+        const values = [];
+        let peak = -1, index = -1, sum = 0;
+        rows.forEach((row, i) => {
+            const n = row?.[key];
+            if (!numeric(n)) return;
+            if (n > peak) { peak=n; index=i; }
+            values.push(n);
+            sum += n;
+        });
+        const count = values.length;
+        if (!count) return null;
+        values.sort((a, b) => a - b);
+        return {count, peak, index, average:sum/count, p95:values[Math.ceil(count*.95)-1]};
+    }
+    const metrics = {
+        host:['主机耗时','ms'], interval:['绘制间隔','ms'], gpuTrace:['设备光追','ms'],
+        gpuFill:['缺失像素重建','ms'], gpuPost:['设备后处理','ms'], triangles:['三角形',''],
+        resident:['已加载页','页'], decoded:['页缓存','MiB'], received:['累计下载','MiB'],
+        buffers:['计算缓冲','MiB'], written:['主机写入','MiB'], wasm:['Wasm 内存','MiB']
+    };
+    function csv(rows) {
+        const keys = Object.keys(metrics);
+        const labels = keys.map(key => key + (['ms','MiB'].includes(metrics[key][1]) ? '_'+metrics[key][1] : ''));
+        const plain = value => numeric(value) ? String(value) : '';
+        const values = rows.map(r => [r.frame, ...keys.map(key=>plain(r[key]))].join(','));
+        return ['frame,'+labels.join(','), ...values].join('\r\n') + '\r\n';
+    }
+    return {decode, stats, metrics, stages, numeric, csv};
+})();

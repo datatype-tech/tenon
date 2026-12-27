@@ -17,6 +17,8 @@ WEB = Path(__file__).resolve().parent
 FILES = {"/": WEB / "index.html", "/studio.css": WEB / "studio.css", "/tasks.css": WEB / "tasks.css",
          "/mark.svg": WEB.parents[1] / "portable/web/mark.svg",
          "/studio.js": WEB / "studio.js", "/results.js": WEB / "results.js"}
+for name in ("index.html", "frames.css", "trace.js", "timeline.js", "details.js", "viewer.js"):
+    FILES["/frames/" + name] = WEB.parent / "frames" / name
 
 
 class Handler(BaseHTTPRequestHandler):
