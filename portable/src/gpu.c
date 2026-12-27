@@ -74,11 +74,13 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     put(p[9], vec(world.nodes_used, port_channel, phase), pitch);
     int limit = grid.passes * (aa == 2 ? 8 : 1);
     bool cached = phase >= limit && trace_idle >= limit;
-    // The estimate dispatch only runs while the film still has holes.
-    if (!port_channel && phase + 1 < grid.passes)
-        for (int j = 1; j <= 4; j++)
-            for (int i = 1; i <= 4; i++)
-                p[179 + j][i - 1] = trace_mask(i, j, phase, tracking);
+    // Share one permutation with the CPU. Bits 16..19 give the active
+    // pixel, the low 16 describe coverage. Binary32 holds both exactly.
+    for (int j = 1; j <= 4; j++)
+        for (int i = 1; i <= 4; i++) {
+            int slot = tracking ? moving_slot(i, j, tracking) : trace_slot(i, j, phase);
+            p[179 + j][i - 1] = (slot << 16) | trace_mask(i, j, phase, tracking);
+        }
     phase = 1 + phase % 1048576;
     put(p[10], vec(w, h, grid.columns), grid.rows);
     put(p[11], vec(aa, tenon_port_option(FILTER), tenon_port_option(FILTER_GAIN) * .01f), 0);

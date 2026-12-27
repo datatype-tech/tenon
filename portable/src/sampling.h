@@ -22,8 +22,12 @@ static inline TraceGrid trace_grid(void) {
 }
 
 static inline int trace_slot(int w, int h, int pass) {
-    static const int four[16] = {5, 15, 3, 12, 0, 10, 6, 9, 2, 8, 7, 13, 1, 11, 4, 14};
-    static const int three[9] = {4, 0, 8, 2, 6, 3, 5, 1, 7};
+    // Build nested checkerboards. Rectangular boundary tiles use the
+    // same corner in pass two, avoiding clumps at 3-to-4 pixel seams.
+    static const int wide[12] = {5, 11, 3, 8, 2, 9, 0, 10, 7, 4, 1, 6};
+    static const int short_side[6] = {1, 5, 3, 2, 4, 0};
+    static const int four[16] = {5, 15, 7, 13, 0, 10, 2, 8, 6, 12, 3, 9, 1, 11, 4, 14};
+    static const int three[9] = {4, 8, 2, 6, 0, 5, 3, 7, 1};
     if (w == h) {
         if (w == 4)
             return four[pass % 16];
@@ -34,6 +38,10 @@ static inline int trace_slot(int w, int h, int pass) {
         return 0;
     }
     int n = w * h;
+    if (n == 12 || n == 6) {
+        int id = n == 12 ? wide[pass % 12] : short_side[pass % 6];
+        return w > h ? id : (id % h) * w + id / h;
+    }
     int center = (h - 1) / 2 * w + (w - 1) / 2;
     return (center + n - pass % n) % n;
 }

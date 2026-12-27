@@ -13,7 +13,8 @@ typedef struct {
 
 typedef struct {
     Axis x[3840], y[2160];
-    int width, height, pass, age;
+    int width, height, pass, age, radius;
+    bool diamond;
     unsigned mask[4][4];
     uint32_t* pixels;
     const float* depth;
@@ -53,6 +54,22 @@ static inline void include(const Estimate* f, int at, float weight, float z, V3*
     *mass += weight;
 }
 
+// After two passes, offsets (1,1) and (3,3) of a 4x4 tile form a
+// square grid rotated by 45 degrees. Interpolate in that basis. Reading
+// only the immediate 3x3 neighborhood would leave isolated bright dots.
+static void diagonal(const Estimate* f, int x, int y, float z, V3* sum, float* mass) {
+    int u = (x + y + 2) & 3, v = (x - y) & 3;
+    int left = x - (u + v) / 2, top = y - (u - v) / 2;
+    for (int i = 0; i < 4; i++) {
+        int a = i & 1, b = i >> 1;
+        int px = left + 2 * (a + b), py = top + 2 * (a - b);
+        if ((unsigned)px >= (unsigned)f->width || (unsigned)py >= (unsigned)f->height)
+            continue;
+        float weight = (a ? u : 4 - u) * (b ? v : 4 - v);
+        include(f, py * f->width + px, weight, z, sum, mass);
+    }
+}
+
 static void row(void* data, int y) {
     const Estimate* f = data;
     const Axis* v = f->y + y;
@@ -73,17 +90,23 @@ static void row(void* data, int y) {
             include(f, v->left * w + u->right, a * (1 - b), z, &c, &mass);
             include(f, v->right * w + u->left, (1 - a) * b, z, &c, &mass);
             include(f, v->right * w + u->right, a * b, z, &c, &mass);
+        } else if (f->diamond) {
+            diagonal(f, x, y, z, &c, &mass);
         } else {
-            // Densify around the newly traced offsets. A seed survives at
-            // isolated pixels until a ray lands in their neighborhood.
-            for (int j = high(0, y - 1); j <= low(f->height - 1, y + 1); j++)
-                for (int i = high(0, x - 1); i <= low(w - 1, x + 1); i++)
-                    if (measured(f, i, j))
-                        include(f, j * w + i, (i == x || j == y) ? 1.f : .5f, z, &c, &mass);
-            float prior = fmaxf(0.f, 1.75f - mass);
-            c = add(c, scale(rgb(f->pixels[at]), prior));
-            mass += prior;
+            // Sparse mixed-size tiles can have holes with no real sample
+            // one pixel away. Widen the kernel only for those early passes.
+            int r = f->radius;
+            for (int j = high(0, y - r); j <= low(f->height - 1, y + r); j++)
+                for (int i = high(0, x - r); i <= low(w - 1, x + r); i++) {
+                    int dx = i - x, dy = j - y;
+                    int weight =
+                        r == 1 ? (dx && dy ? 1 : 2) : (3 - abs(dx + dy)) * (3 - abs(dx - dy));
+                    if (weight > 0 && measured(f, i, j))
+                        include(f, j * w + i, weight, z, &c, &mass);
+                }
         }
+        if (mass == 0)
+            continue;
         c = scale(c, 1.f / mass);
         f->pixels[at] =
             f->age ? trace_history(x, y, z, c, .82f) : color(add(c, vec(.5f, .5f, .5f)));
@@ -96,6 +119,8 @@ void trace_estimate(TraceGrid grid, int pass, int age, uint32_t* pixels, const f
     f.height = grid.height;
     f.pass = pass;
     f.age = age;
+    f.diamond = pass == 1 && grid.width == grid.columns * 4 && grid.height == grid.rows * 4;
+    f.radius = ((pass == 1 && grid.passes > 4) || (pass == 2 && grid.passes > 9)) ? 2 : 1;
     TraceOffset s = trace_shift(age);
     f.pixels = pixels;
     f.depth = depth;

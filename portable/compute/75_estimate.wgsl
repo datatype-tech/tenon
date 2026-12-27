@@ -35,6 +35,26 @@ fn firstEstimate(p:vec2u,z:f32) -> vec4f {
         +neighbor(right,uv.x*uv.y,z);
 }
 
+// At 2/16 coverage, adjacent samples form a square grid with basis
+// vectors (2,2) and (2,-2). Bilinear weights in that basis keep each
+// measured highlight from turning into a disconnected point.
+fn diagonalEstimate(p:vec2u,z:f32) -> vec4f {
+    let u=(p.x+p.y+2u)&3u;
+    let v=(p.x-p.y)&3u;
+    let base=vec2i(p)-vec2i(i32(u+v),i32(u)-i32(v))/2;
+    var c=vec4f(0);
+    for (var i=0;i<4;i++) {
+        let a=i&1;
+        let b=i>>1u;
+        let pos=vec2u(base+2*vec2i(a+b,a-b));
+        if (all(pos<screen())) {
+            let weight=select(4u-u,u,a!=0)*select(4u-v,v,b!=0);
+            c+=neighbor(pos,f32(weight),z);
+        }
+    }
+    return c;
+}
+
 @compute @workgroup_size(8,8)
 fn estimate(@builtin(global_invocation_id) id:vec3u) {
     let p=id.xy;
@@ -44,20 +64,26 @@ fn estimate(@builtin(global_invocation_id) id:vec3u) {
     var c=vec4f(0);
     if (f[9].z==0.) {
         c=firstEstimate(p,seed.w);
+    } else if (f[9].z==1. && all(screen()==4u*vec2u(f[10].zw))) {
+        c=diagonalEstimate(p,seed.w);
     } else {
-        // The previous estimate contributes only if few real hits exist.
-        let lower=max(p,vec2u(1))-1u;
-        let upper=min(p+1u,screen()-1u);
+        let wide=(f[9].z==1. && f[13].w>4.) || (f[9].z==2. && f[13].w>9.);
+        let radius=select(1u,2u,wide);
+        let lower=max(p,vec2u(radius))-radius;
+        let upper=min(p+radius,screen()-1u);
         for (var y=lower.y;y<=upper.y;y++) {
             for (var x=lower.x;x<=upper.x;x++) {
                 let coord=vec2u(x,y);
-                if (measured(coord)) {
-                    c+=neighbor(coord,select(.5,1.,any(coord==p)),seed.w);
+                let d=vec2i(coord)-vec2i(p);
+                let weight=select(select(1,2,any(coord==p)),
+                    (3-abs(d.x+d.y))*(3-abs(d.x-d.y)),wide);
+                if (weight>0 && measured(coord)) {
+                    c+=neighbor(coord,f32(weight),seed.w);
                 }
             }
         }
-        c+=vec4f(seed.xyz,1.)*max(0.,1.75-c.w);
     }
+    if (c.w==0.) { return; }
     var result=vec4f(c.xyz/c.w,seed.w);
     if (f[176].w!=0.) { result=reproject(p,result,.82); }
     film[index]=result;

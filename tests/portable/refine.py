@@ -91,17 +91,20 @@ with tempfile.TemporaryDirectory(prefix="tenon-refine-") as work:
                 nearest.putpixel((x,y),exact.getpixel((x*4+1,y*4+1)))
         expected = nearest.resize(exact.size, Image.Resampling.NEAREST)
         baseline = sum(ImageStat.Stat(ImageChops.difference(exact,expected)).mean)/3
-        for count in [1,3,6]:
-            partial = frame(384,216,96,count,"off")
-            assert difference(partial,native) < .9 * baseline
+        for rays, count, threshold in [(96,1,.9), (96,2,.6), (96,3,.55), (96,6,.35),
+                                        (119,2,.50), (134,2,.46), (182,2,.26)]:
+            partial = frame(384,216,rays,count,"off")
+            assert difference(partial,native) < threshold * baseline, (mode,rays,count)
             image = Image.open(BytesIO(partial)).convert("RGB")
-            for y in range(1,216,4):
-                for x in range(1,384,4):
-                    assert image.getpixel((x,y)) == exact.getpixel((x,y))
+            if rays == 96:
+                for slot in (5,15,7,13,0,10)[:count]:
+                    for y in range(slot//4,216,4):
+                        for x in range(slot%4,384,4):
+                            assert image.getpixel((x,y)) == exact.getpixel((x,y))
             if mode=="software":
-                reconstruction[count] = image
+                reconstruction[rays,count] = image
             else:
-                delta = ImageChops.difference(reconstruction[count],image)
+                delta = ImageChops.difference(reconstruction[rays,count],image)
                 failures = sum(n for i,n in enumerate(delta.histogram()) if i%256>3)
                 assert failures<100, (count,failures)
 
