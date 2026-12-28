@@ -119,6 +119,14 @@ static void scan(void* unused, int line) {
     }
 }
 
+#ifdef __wasm__
+__attribute__((import_module("tenon"), import_name("rows"))) extern int web_rows(int count);
+__attribute__((export_name("tenon_trace_rows"))) void trace_rows(int first, int stride, int n) {
+    for (int row = first; row < n; row += stride)
+        scan(NULL, row);
+}
+#endif
+
 static void copy_history(void) {
     size_t n = (size_t)screen.width * screen.height;
     memcpy(screen.pixels, cache, n * sizeof(uint32_t));
@@ -140,7 +148,11 @@ static bool render(void) {
 #else
     port_metrics_grid(pass, grid.passes, reuse, tracking != 0);
 #endif
+#ifdef __wasm__
+    if (!reuse && !web_rows(grid.rows))
+#else
     if (!reuse)
+#endif
         port_parallel(grid.rows, scan, NULL);
     if (!reuse && !port_channel && pass + 1 < grid.passes)
         trace_estimate(grid, pass, tracking, cache, distance, shadow);

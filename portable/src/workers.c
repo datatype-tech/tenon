@@ -140,4 +140,14 @@ void port_workers_close(void) {
     helpers = 0;
     started = closing = false;
 }
+#else
+#include <stdlib.h>
+#include <stdint.h>
+// Called on the owner instance before play. Each sibling gets a separate
+// downward-growing C stack. The arena and all allocations remain on the owner.
+__attribute__((export_name("tenon_worker_stack"))) uint32_t worker_stack(void) {
+    const uint32_t bytes = 512 * 1024;
+    void* data = malloc(bytes + 16);
+    return data ? ((uint32_t)data + bytes) & ~15u : 0;
+}
 #endif

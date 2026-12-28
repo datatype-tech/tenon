@@ -26,7 +26,7 @@ export function wasi(memory, log) {
             for (let i = 0; i < count; ++i) {
                 const address = data.getUint32(vectors + 8 * i, true);
                 const size = data.getUint32(vectors + 8 * i + 4, true);
-                log(fd, text.decode(new Uint8Array(data.buffer, address, size), {stream: true}));
+                log(fd, text.decode(new Uint8Array(data.buffer, address, size).slice(), {stream: true}));
                 total += size;
             }
             data.setUint32(written, total, true);
@@ -106,7 +106,7 @@ export function audio(memory) {
             const link = document.querySelector('#wave');
             if (link.href) URL.revokeObjectURL(link.href);
             const wave = new Uint8Array(memory().buffer, ptr, bytes);
-            link.href = URL.createObjectURL(new Blob([wave], {type: 'audio/wav'}));
+            link.href = URL.createObjectURL(new Blob([wave.buffer instanceof ArrayBuffer ? wave : wave.slice()], {type: 'audio/wav'}));
             link.hidden = false;
             link.dataset.bytes = String(bytes);
             return 1;
@@ -120,7 +120,7 @@ export function storage(memory, title, notice) {
     const key = name => 'tenon/' + location.pathname + '/' + title() + '/' + name;
     function slot(ptr) {
         const src = new Uint8Array(memory().buffer, ptr);
-        const name = decoder.decode(src.subarray(0, src.indexOf(0)));
+        const name = decoder.decode(src.slice(0, src.indexOf(0)));
         return key(name.endsWith('.tnr') ? 'replay.tnr' : name);
     }
     function replay() {
@@ -145,7 +145,7 @@ export function storage(memory, title, notice) {
         storeSave(path, data, size) {
             try {
                 const id = slot(path);
-                localStorage.setItem(id, decoder.decode(new Uint8Array(memory().buffer, data, size)));
+                localStorage.setItem(id, decoder.decode(new Uint8Array(memory().buffer, data, size).slice()));
                 if (id.endsWith('.tnr')) notice(true);
                 return 1;
             } catch {

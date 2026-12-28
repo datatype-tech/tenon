@@ -12,6 +12,7 @@ from pack import pack, notices, shaders
 from toolchain import Compiler
 import chunks
 import webpage
+import wasm
 
 
 def mirror(source, dest, project=False):
@@ -76,12 +77,15 @@ def build_one(args):
         notices(sdk, compiler.runtime, compiler.includes, out, fonts, args.target, compiler.sdl, compiler.vk)
         if args.target == "web":
             webpage.stage(sdk, project, out)
+            wasm.stamp(compiler, out)
         if not args.check:
             destination = output / ("linux-live" if args.target == "linux" else args.target)
             if destination.is_symlink():
                 raise ValueError(f"Build output is a symbolic link: {destination}")
             destination.mkdir(exist_ok=True)
             chunks.finish(work, out, destination)
+            if args.target == "web":
+                wasm.discard_stale(out, destination)
             for f in sorted(out.rglob("*")):
                 name = destination / f.relative_to(out)
                 if name.is_symlink():

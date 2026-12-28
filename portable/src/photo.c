@@ -77,6 +77,25 @@ static void render(void* unused, int i) {
 }
 
 #ifdef __wasm__
+// A worker only writes its own whole pixel batches. The browser does not
+// advance written until every worker has returned from this phase.
+EXPORT(tenon_photo_plan) int photo_plan(int max_jobs) {
+    int blocks = ((screen.width + 7) / 8) * ((screen.height + 7) / 8);
+    if (!still.pixels || preview < blocks || max_jobs < 1)
+        return 0;
+    return low(max_jobs, (written < batches ? batches : 2 * batches) - written);
+}
+EXPORT(tenon_photo_rows) void photo_rows(int first, int stride, int n) {
+    for (int i = first; i < n; i += stride)
+        render(NULL, i);
+}
+EXPORT(tenon_photo_commit) int photo_commit(int n) {
+    if (n < 1 || photo_plan(n) != n)
+        return -1;
+    written += n;
+    return written < batches ? 950 * written / batches : 950 + 50 * (written - batches) / batches;
+}
+
 // Cover the frame quickly so the photographer can pick a focus point
 // without waiting for every sample or for a GPU readback.
 static void draft(int first, int count) {

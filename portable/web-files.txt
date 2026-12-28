@@ -1,6 +1,9 @@
 index.html
 player.css
 player.js
+workers.js
+pixels.js
+trace-worker.js
 theme.css
 theme.js
 controls.js

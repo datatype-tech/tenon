@@ -161,7 +161,7 @@ $G --resume harbor.tnr --resume-tick 300 --record earlier.tnr
 
 `--fx 2` 在水面交点计算水波法线、菲涅耳反射、折射、吸收、焦散和泡沫。反射与透射射线可命中相机视锥外的表面。较低档位使用简化水面着色。
 
-Windows 和 Linux 轻量播放器自动将较大画面分成互不重叠的水平区域，最多 8 个线程。设置环境变量 `TENON_SOFTWARE_THREADS=1` 可强制单线程，2 至 8 可指定线程上限。小场景、内存不足或无法创建工作线程时仍有单线程路径。当前 WebAssembly 版使用单线程，不要求 SharedArrayBuffer。
+Windows 和 Linux 轻量播放器自动将较大画面分成互不重叠的水平区域，最多 8 个线程。设置环境变量 `TENON_SOFTWARE_THREADS=1` 可强制单线程，2 至 8 可指定线程上限。小场景、内存不足或无法创建工作线程时仍有单线程路径。WebAssembly 版支持[可选的多线程光追和并行摄影](web-workers.md)。通过工程的 `tenon.workers` 限制工作线程数量，浏览器没有共享内存时仍可运行。
 
 ## 网页播放器与帧调试
 

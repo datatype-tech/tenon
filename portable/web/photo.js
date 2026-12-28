@@ -1,6 +1,8 @@
+import {pixels} from './pixels.js';
+
 // Borrow the frozen frame only while the Bid event pump is suspended.
 // A slice never retains a view of Wasm memory across an allocation.
-export function photography(game, runtime, english) {
+export function photography(game, runtime, english, workers, fail) {
     const el = id => document.getElementById(id);
     const dialog = el('studio'), image = el('exposure'), marker = el('target');
     const render = el('expose'), save = el('download'), meter = el('meter');
@@ -10,7 +12,7 @@ export function photography(game, runtime, english) {
     image.setAttribute('aria-label', t('光追照片', 'Ray-traced still'));
     meter.setAttribute('aria-label', t('渲染进度','Rendering progress'));
     let ptr = 0, handle, focus = 0, started, samples, ready = false;
-    let generation = 0, repaint = 0;
+    let generation = 0, repaint = 0, running = false;
     // Keep tracing independent of the frame rate of the live preview.
     // Yield to input between slices and paint only a few times per second.
     const queue = new MessageChannel();
@@ -18,7 +20,7 @@ export function photography(game, runtime, english) {
     function release() {
         ++generation;
         cancelAnimationFrame(handle);
-        if (ptr) runtime().tenon_photo_end();
+        if (ptr && !running) runtime().tenon_photo_end();
         ptr = 0;
     }
     function close() {
@@ -26,7 +28,7 @@ export function photography(game, runtime, english) {
         dialog.close();
         game.focus({preventScroll:true});
     }
-    function draw() {
+    async function draw() {
         if (!ptr || !dialog.open) return;
         const wasm = runtime();
         if (document.hidden) {
@@ -36,16 +38,30 @@ export function photography(game, runtime, english) {
         const end = performance.now() + 10;
         let step;
         do {
-            step = wasm.tenon_photo_work(step >= 950 ? 32 : 1);
+            const cap=workers.size();
+            const n = cap ? wasm.tenon_photo_plan(cap * (step >= 950 ? 64 : 6)) : 0;
+            if (n) {
+                const seq=generation;
+                running=true;
+                try { step=await workers.photograph(n); }
+                catch (e) { fail(e); return; }
+                finally { running=false; }
+                if (seq!==generation) {
+                    wasm.tenon_photo_end();
+                    workers.flush();
+                    return;
+                }
+            } else step = wasm.tenon_photo_work(step >= 950 ? 32 : 1);
+            if (step<0) { fail(Error('Invalid photo worker result')); return; }
         } while (step < 1000 && performance.now() < end);
         if (step < 1000) {
             queue.port2.postMessage(generation);
             if (performance.now() < repaint) return;
             repaint = performance.now() + 90;
         }
-        const bytes = new Uint8ClampedArray(wasm.memory.buffer, ptr, image.width * image.height * 4);
-        ctx.putImageData(new ImageData(bytes, image.width, image.height), 0, 0);
+        pixels(ctx,wasm.memory.buffer,ptr,image.width,image.height);
         meter.value = step;
+        workers.flush();
         const seconds = ((performance.now() - started) / 1000).toFixed(1);
         info.textContent = image.width + ' × ' + image.height + '  ·  ' +
             (step < 1000 ? Math.floor(step/10) + '%' : samples + ' spp  ·  ' + seconds + ' s');
@@ -55,6 +71,8 @@ export function photography(game, runtime, english) {
         }
     }
     function expose() {
+        if (running) { release(); workers.defer(expose); return; }
+        if (!dialog.open) return;
         release();
         save.disabled = true;
         started = performance.now();
@@ -77,6 +95,7 @@ export function photography(game, runtime, english) {
     }
     button.onclick = () => {
         if (!ready || dialog.open || document.querySelector('#tenon-input:not([hidden])')) return;
+        if (workers.defer(button.onclick)) return;
         if (!el('display').hidden) el('options').click();
         if (!el('library').hidden) el('tapes').click();
         image.width = game.width;
@@ -120,12 +139,18 @@ export function photography(game, runtime, english) {
         setTimeout(() => URL.revokeObjectURL(link.href),5000);
     });
     document.addEventListener('keydown', e => {
-        if (e.code !== 'F8' || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+        if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+        if (dialog.open && e.code==='Escape') {
+            e.preventDefault();
+            close();
+            return;
+        }
+        if (e.code!=='F8') return;
         e.preventDefault();
         if (!e.repeat) dialog.open ? close() : button.click();
     }, true);
     return {
-        active: () => dialog.open,
+        active: () => running || dialog.open,
         ready(value) { ready = value; button.disabled = !value; }
     };
 }

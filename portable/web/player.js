@@ -1,5 +1,7 @@
 import {mount, complete} from './theme.js';
-import {shell, loadModule} from './shell.js';
+import {shell} from './shell.js';
+import {team} from './workers.js';
+import {pixels} from './pixels.js';
 import {photography} from './photo.js';
 import {inspect} from './inspector.js';
 import {editor} from './text.js';
@@ -31,12 +33,13 @@ const limit = number('ticks', 1, 1296000, 0);
 const stride = limit ? number('stride', 1, 120, 1) : 0;
 const weather = ['off', 'clear', 'sunset', 'cloudy', 'rain', 'storm', 'snow', 'fog'];
 const log = ['', '', ''];
-let engine, stack, steps, skip, ticks = 0, frames = 0, image;
+let engine, stack, steps, skip, ticks = 0, frames = 0;
 let restoring = false, deferred = 0, frameStart = performance.now();
 const memory = () => engine.memory;
 const blocks = requests(memory);
 const monitor = inspect(canvas, () => engine, english, enabled('debug'), blocks.stats);
-const studio = photography(canvas, () => engine, english);
+const workers = team(canvas,query);
+const studio = photography(canvas, () => engine, english, workers,fail);
 const mixer = audio(memory);
 if (query.get('qualify')==='1') qualify(canvas,mixer,query);
 const files = storage(memory, () => document.querySelector('#tenon-title').textContent, saved => menu.notice(saved));
@@ -44,7 +47,7 @@ const menu = library(files, english, canvas);
 const {sample, attach, keep, remap} = controls(canvas, mixer.enable);
 const gpu = graphics(memory, canvas, query.get('renderer') || 'auto',monitor,fail);
 const advance = clock(gpu,monitor,studio,keep,limit,stride);
-const display = video(canvas,gpu,query,limit,()=>engine,english);
+const display = video(canvas,gpu,query,limit,()=>engine,english,workers);
 const size = viewport(canvas,query,limit,number,()=>engine,display,remap);
 const host = {
     ...blocks.imports,
@@ -57,7 +60,7 @@ const host = {
     pad: pad(memory, attach),
     open(title, ptr, count) {
         const bytes = new Uint8Array(memory().buffer, title);
-        const game = new TextDecoder().decode(bytes.subarray(0, bytes.indexOf(0)));
+        const game = new TextDecoder().decode(bytes.slice(0, bytes.indexOf(0)));
         mount(canvas,game);
         const opts = new Int32Array(memory().buffer, ptr, count);
         const {width,height} = size.open();
@@ -105,11 +108,7 @@ const host = {
     },
     present(ptr) {
         mixer.drain();
-        if (!image || image.data.buffer !== memory().buffer || image.data.byteOffset !== ptr) {
-            const pixels = new Uint8ClampedArray(memory().buffer, ptr, canvas.width * canvas.height * 4);
-            image = new ImageData(pixels, canvas.width, canvas.height);
-        }
-        ctx.putImageData(image, 0, 0);
+        pixels(ctx,memory().buffer,ptr,canvas.width,canvas.height);
         gpu.report(engine);
         panel.hidden = true;
         studio.ready(true);
@@ -135,12 +134,13 @@ async function finish(code) {
     blocks.finish();
     await gpu.finish();
     // The final canvas and recordings no longer depend on Wasm views.
-    image = engine = null;
+    workers.close(); engine = null;
     if (canvas.dataset.state === 'error') return;
     menu.end(!limit);
     complete(canvas, log[1].trim());
 }
 function fail(err) {
+    workers.close();
     studio.ready(false);
     console.error(err);
     canvas.dataset.state = 'error';
@@ -153,10 +153,12 @@ function fail(err) {
 }
 // Suspend the Bid main loop at its event pump.
 function run() {
-    const code = engine.__main_void(0, 0);
+    const before=frames, code=engine.__main_void(0,0);
+    if (frames>before && canvas.dataset.state==='running') gpu.cpu(performance.now()-frameStart);
     if (engine.asyncify_get_state() !== 1) return finish(code).catch(fail);
     engine.asyncify_stop_unwind();
-    requestAnimationFrame(frame);
+    if (workers.resume(run,fail)) return;
+    workers.flush(); requestAnimationFrame(frame);
 }
 function frame(now) {
     if (canvas.dataset.state !== 'running') return;
@@ -174,8 +176,6 @@ function frame(now) {
         engine.asyncify_start_rewind(stack);
         run();
         if (skip && frames===before) deferred += steps;
-        if (frames > before && canvas.dataset.state === 'running')
-            gpu.cpu(performance.now()-frameStart);
     } catch (error) { fail(error); }
 }
 async function start() {
@@ -185,11 +185,10 @@ async function start() {
         log[fd] = (log[fd] + text).slice(-4096);
         if (text.trim()) (fd === 2 ? console.error : console.log)(text.trimEnd());
     })};
-    const wasm = await loadModule(imports);
-    engine = wasm.instance.exports;
+    engine = await workers.load(imports);
     monitor.init(query.get('view'));
     const ready = gpu.prepare(engine,display.refresh);
-    if (limit || (query.get('renderer') || 'auto') !== 'auto') await ready;
+    if (limit || workers.size() || (query.get('renderer') || 'auto') !== 'auto') await ready;
     else ready.catch(fail);
     if (canvas.dataset.state === 'error') return;
     stack = engine.tenon_stack();

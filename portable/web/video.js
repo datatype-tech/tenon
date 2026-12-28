@@ -1,6 +1,6 @@
 // These controls apply to the next world frame. The UI always uses the
 // output pixel size, even if only a fraction of camera rays are requested.
-export function video(canvas, gpu, query, limit, instance, english) {
+export function video(canvas, gpu, query, limit, instance, english, workers) {
     const form = document.getElementById('display');
     const {aa, filter, rays, anisotropy} = form.elements;
     const gain = form.elements['filter-strength'];
@@ -41,7 +41,7 @@ export function video(canvas, gpu, query, limit, instance, english) {
         return update(width);
     }
     function refresh() {
-        if (!key || canvas.dataset.state !== 'running') return;
+        if (!key || canvas.dataset.state !== 'running' || workers?.defer(refresh)) return;
         if (!instance().tenon_video(...update(canvas.width))) throw new Error('Invalid video options');
     }
     function change() {

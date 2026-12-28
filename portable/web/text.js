@@ -110,13 +110,15 @@ export function editor(memory, canvas, english) {
             return 1;
         },
         selection(ptr,n) {
-            selected = decoder.decode(new Uint8Array(memory().buffer,ptr,n));
+            selected = decoder.decode(new Uint8Array(memory().buffer,ptr,n).slice());
         },
         edit(ptr,n) {
             const e = events.shift();
             if (!e) return 0;
             const out = new Uint8Array(memory().buffer,ptr,n+1);
-            const {written} = encoder.encodeInto(e.text,out.subarray(0,n));
+            const target = out.buffer instanceof ArrayBuffer ? out.subarray(0,n) : new Uint8Array(n);
+            const {written} = encoder.encodeInto(e.text,target);
+            if (target.buffer!==out.buffer) out.set(target.subarray(0,written));
             out[written] = 0;
             return e.code;
         }

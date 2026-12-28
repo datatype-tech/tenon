@@ -14,7 +14,7 @@ export function network(memory) {
     const utf8 = new TextDecoder();
     function read(p) {
         const bytes = new Uint8Array(memory().buffer, p);
-        return utf8.decode(bytes.subarray(0, bytes.indexOf(0)));
+        return utf8.decode(bytes.slice(0, bytes.indexOf(0)));
     }
     function netAbort(slot) {
         tasks.get(slot)?.controller.abort();

@@ -6,7 +6,7 @@ export function pad(memory, attach) {
         const src = new Uint8Array(memory().buffer, ptr);
         const end = src.indexOf(0);
         if (end<0 || end>96) throw new Error('Bad control label');
-        return decode.decode(src.subarray(0,end));
+        return decode.decode(src.slice(0,end));
     }
     return (kind,mask,icon,label) => {
         if (kind===-2) {

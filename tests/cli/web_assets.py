@@ -17,6 +17,7 @@ while pending:
     text = (root / "web" / item).read_text(encoding="utf-8")
     imports = re.findall(r"""(?:from\s*|import\s*\(?\s*|src=|href=)['"](?:[.]/)?([\w.-]+)['"]""", text)
     pending.update(imports)
+    pending.update(re.findall(r"""new Worker\(new URL\(['"][.]/([\w.-]+)['"]""", text))
 assert set(names) == reached, f"Unused resources: {set(names) - reached}"
 
 # Exercise markup injection independently of the compiler and the browser.

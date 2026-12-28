@@ -35,7 +35,7 @@ export function inspect(canvas, engine, english, visible, streaming) {
         }
         if (key>=0) return rule[key]||0;
         const bytes=new Uint8Array(engine().memory.buffer,ptr);
-        const text=new TextDecoder().decode(bytes.subarray(0,bytes.indexOf(0)));
+        const text=new TextDecoder().decode(bytes.slice(0,bytes.indexOf(0)));
         const sample=JSON.parse(text);
         sample.frame=(+canvas.dataset.frames||0)+1;
         scripts.push(sample);
@@ -88,7 +88,8 @@ export function inspect(canvas, engine, english, visible, streaming) {
         target.setAttribute('y2',y(1000/60));
         el('history').setAttribute('points', samples.map(({ms}, i) =>
             (180 * i / Math.max(1,samples.length-1)).toFixed(1) + ',' + y(ms)).join(' '));
-        el('backend').textContent = [point.renderer==='webgpu' ? 'WebGPU' : 'Wasm RT',
+        el('backend').textContent = [point.renderer==='webgpu' ? 'WebGPU' :
+            (point.workers>1 ? 'Wasm RT × '+point.workers : 'Wasm RT'),
             canvas.width + '×' + canvas.height,(point.bytes/1048576).toFixed(0) + ' MiB'].join(' · ');
         el('sampling-mode').textContent = (english ? 'Samples ' : '采样 ') + point.rays + ' px · ' +
             point.aa.toUpperCase() + (point.filter==='off' ? '' : ' · '+point.filter);
@@ -173,6 +174,7 @@ export function inspect(canvas, engine, english, visible, streaming) {
             const film = d.film ? {anisotropy:+d.anisotropy,width:+d.film,height:+d.rows,coverage:+d.coverage,
                 passes:+d.passes,cached:!!+d.cached,tracking:!!+d.tracking} : undefined;
             history.push({frame, scene:lens.scene(), film, pages, regions, deferred,
+                workers:+d.workers||1, workerPasses:+d.workerPasses||0, photoPasses:+d.photoPasses||0,
                 buffers:d.renderer==='webgpu' ? buffers : undefined, submitted:+d.submitted||0, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
                 bytes:engine().memory.buffer.byteLength,rays:+canvas.dataset.rays,
                 aa:canvas.dataset.aa, filter:canvas.dataset.filter, completed:+canvas.dataset.completed || 0});

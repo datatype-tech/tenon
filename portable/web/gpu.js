@@ -1,3 +1,4 @@
+import {pixels} from './pixels.js';
 import {pipeline} from './compute.js';
 // WebGPU compute only. A work item launches camera rays through the BVH.
 // Reconstruct missing samples, apply the display pass and present by copy.
@@ -61,8 +62,7 @@ export function graphics(memory, canvas, choice, monitor, fail) {
         },
         rays(ptr, w, h, samples) {
             if (world.width !== w || world.height !== h) { world.width = w; world.height = h; }
-            const data = new Uint8ClampedArray(memory().buffer, ptr, w*h*4);
-            world.getContext('2d').putImageData(new ImageData(data,w,h),0,0);
+            pixels(world.getContext('2d'),memory().buffer,ptr,w,h);
             world.hidden = false;
             canvas.dataset.rays = samples;
         }
@@ -87,7 +87,7 @@ export function graphics(memory, canvas, choice, monitor, fail) {
                 fallback(e.error.message);
             });
             const data = new Uint8Array(memory().buffer, wasm.tenon_shader());
-            const code = new TextDecoder().decode(data.subarray(0, data.indexOf(0)));
+            const code = new TextDecoder().decode(data.slice(0, data.indexOf(0)));
             const target = world.cloneNode(false);
             const compute = await pipeline(device,target,code,software,canvas,monitor);
             if (failed || closing) return device.destroy();

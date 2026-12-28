@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import {storageBudget} from './buffers.mjs';
 import {readFileSync} from 'node:fs';
-const kernel = readFileSync(new URL('../../portable/web/compute.js',import.meta.url)).toString('base64');
+const uri=name=>'data:text/javascript;base64,'+readFileSync(new URL('../../portable/web/'+name,import.meta.url)).toString('base64');
 const source = Buffer.from(readFileSync(new URL('../../portable/web/gpu.js',import.meta.url),'utf8')
-    .replace('./compute.js','data:text/javascript;base64,'+kernel));
+    .replace('./pixels.js',uri('pixels.js')).replace('./compute.js',uri('compute.js')));
 const {graphics,adaptive} = await import('data:text/javascript;base64,'+source.toString('base64'));
 const memory = {buffer:new ArrayBuffer(16<<20)};
 const writes = [], stages = [], copies = [], destroyed = [];

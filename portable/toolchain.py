@@ -7,8 +7,9 @@ import shutil
 import subprocess
 
 import codec
+import wasm
 from netbuild import network
-from cache import bid_key, cached, checked_directory, content, signature
+from cache import bid_key, cached, checked_directory
 
 
 def tool(name, default):
@@ -87,6 +88,7 @@ class Compiler:
         self.abis = {"web": "wasm32-wasi", "windows": "windows-x64", "linux": "linux-x64"}
         self.nm = tool("TENON_NM", "llvm-nm-18")
         if target == "web":
+            self.threads = wasm.workers(project)
             self.common.append("-Dbid_alloc=port_arena_alloc")
             self.sysroot = Path(os.getenv("TENON_WASI_SYSROOT", "/usr")).resolve()
             self.cc = [tool("TENON_WASM_CC", "clang-18"), "--target=wasm32-wasi",
@@ -169,18 +171,7 @@ class Compiler:
         check(self.cc + ["-c", "assets.s", "-o", "assets.o"], work)
         inputs = ["game.o", "index.o", "assets.o", *objects]
         if self.target == "web":
-            wasm = self.sysroot / "lib/wasm32-wasi"
-            rt = Path(output([self.cc[0], "--print-resource-dir"])) / "lib/wasi/libclang_rt.builtins-wasm32.a"
-            check([self.ld, "--fatal-warnings", "--no-entry", "--export=__main_void", "-z", "stack-size=4194304",
-                   "--gc-sections", *inputs, wasm / "libm.a", wasm / "libc.a", rt, "-o", "sync.wasm"], work)
-            flags = ["--enable-bulk-memory", "--enable-sign-ext", "--enable-mutable-globals",
-                     "--asyncify", "--pass-arg=asyncify-imports@tenon.next", "-O2"]
-            def wasm_key():
-                key = signature(self.opt, flags)
-                key.update(content(work / "sync.wasm"))
-                return key.digest()
-            cached(self.cache, "asyncify", work, out / "game.wasm", wasm_key,
-                   lambda: check([self.opt, "sync.wasm", *flags, "-o", out / "game.wasm"], work))
+            wasm.link(self, work, out, inputs, check, output)
         elif self.target == "windows":
             check(self.cc + ["-static", "-s", "-Wl,--gc-sections", "-Wl,--stack,16777216", "-Wl,--no-insert-timestamp",
                              *inputs, *net, "-lgdi32", "-luser32", "-lwinmm", "-lxinput9_1_0", "-limm32",
