@@ -106,7 +106,7 @@ int region_block(RegionFile* f, uint32_t length) {
 }
 #endif
 
-const uint8_t* region_lookup(const Library* selected, const char* file, int* length) {
+const RegionFile* region_lookup(const Library* selected, const char* file) {
     if (!selected || !file)
         return NULL;
     char* path = region_path(file);
@@ -121,9 +121,7 @@ const uint8_t* region_lookup(const Library* selected, const char* file, int* len
         }
     }
     free(path);
-    if (match)
-        *length = (int)match->size;
-    return match ? match->data : NULL;
+    return match;
 }
 
 int region_add(Library* p, int32_t group, const char* file) {

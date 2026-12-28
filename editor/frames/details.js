@@ -51,6 +51,7 @@ const TenonDetails = (() => {
         const backend = Object.hasOwn(deviceNames,row.backend) ? deviceNames[row.backend] : row.backend;
         card('场景 · ' + (backend || '未知后端'), [
             ['三角形', n('triangles')], ['BVH 节点', n('nodes')],
+            ['BVH 深度',n('treeDepth')], ['最大叶节点',n('leaf','面')],
             ['场景像素', numeric(row.width) && numeric(row.height) ? row.width+' × '+row.height : undefined],
             ['射线宽度', n('rays','px')], ['抗锯齿',row.aa?.toUpperCase()],
             ['采样进度', numeric(row.pass) && numeric(row.passes) ? row.pass+' / '+row.passes : undefined],
@@ -89,12 +90,13 @@ const TenonDetails = (() => {
         card('区域流送', [
             ['编码缓存',n('regionBytes','MiB')], ['预算',n('regionBudget','MiB')], ['本轮请求块',n('regionBlocks')],
             ['等待读取',n('regionPending')], ['已淘汰',n('regionEvictions')], ['累计读取',n('regionTotal','MiB')],
+            ['复用贴图',n('regionReuse','次')], ['累计复用',n('regionSaved','MiB')],
             ['本轮实体',n('regionEntities')], ['已准备实体',n('regionDone')], ['声明数',n('regionCount')],
             ['场景准备',n('regionTime','ms')], ['候选已就绪',n('regionPrepared')], ['直接切换',n('regionHits')],
             ['取消准备',n('regionCancelled')], ['准备失败',n('regionFailed')]
         ]);
         card('资源传输', [
-            ['已请求块',n('requests')], ['已缓存块',n('blocks')], ['正在请求',n('active')],
+            ['已请求块',n('requests')], ['已缓存块',n('blocks')], ['正在请求',n('active')], ['排队中',n('queued')],
             ['请求失败',n('failed')], ['累计接收',n('received','MiB')]
         ]);
         if (reference) {

@@ -70,17 +70,9 @@ bool decode_bitmap(Atlas* atlas, Texture* out, const char* path, const uint8_t* 
         return false;
     }
     uint32_t end = atlas->count + (uint32_t)size_needed;
-    if (end > atlas->capacity) {
-        uint32_t size = atlas->capacity ? atlas->capacity : 1024;
-        while (size < end)
-            size *= 2;
-        uint32_t* next = realloc(atlas->pixels, (size_t)size * 4);
-        if (!next) {
-            stbi_image_free(pixels);
-            return false;
-        }
-        atlas->pixels = next;
-        atlas->capacity = size;
+    if (!atlas_reserve(atlas, (uint32_t)size_needed)) {
+        stbi_image_free(pixels);
+        return false;
     }
     memcpy(atlas->pixels + atlas->count, pixels, 4u * w * h);
     stbi_image_free(pixels);
@@ -96,6 +88,9 @@ int32_t tenon_texture_dome(int64_t id, const char* path, double yaw, double ev) 
     if (!a || !path || !*path || a->pending || !(yaw >= -36000 && yaw <= 36000) ||
         !(ev >= -16 && ev <= 16))
         return 0;
+    const uint64_t serial = region_serial(path);
+    if (serial && reuse_dome(a, serial, yaw, ev))
+        return 1;
     int w, h, channels, length = 0;
     const uint8_t* bytes = region_data(path, &length);
 #ifdef TENON_PORTABLE
@@ -119,6 +114,8 @@ int32_t tenon_texture_dome(int64_t id, const char* path, double yaw, double ev) 
 #endif
         stbi_loadf_from_memory(bytes, length, &w, &h, &channels, 3);
     bool ok = rgb && w == width && h == height && bake_dome(a, rgb, w, h, yaw, ev);
+    if (ok)
+        a->dome_serial = serial;
     stbi_image_free(rgb);
     return ok;
 }

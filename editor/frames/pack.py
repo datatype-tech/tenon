@@ -52,7 +52,11 @@ def main():
     parser.add_argument("-o", "--output", required=True, metavar="REPORT.html", type=Path)
     parser.add_argument("--metric", default="host", choices=(
         "host", "interval", "gpuTrace", "gpuFill", "gpuPost", "triangles",
-        "resident", "decoded", "received", "buffers", "written", "wasm"))
+        "nodes", "treeDepth", "leaf", "active", "queued", "resident", "decoded", "received",
+        "textureSent", "textureCopied", "buffers", "written", "wasm", "gpuSlots", "gpuHits", "gpuEvicted",
+        "gpuLimit", "gpuAllocated", "gpuFixed", "gpuBinding", "heapUsage", "heapBudget", "mipBytes",
+        "mipBudget", "mipRead", "mipUp", "mipDown", "mipErrors", "regionReuse", "regionSaved",
+        "vertexWrite", "regionTime", "regionBytes", "regionTotal"))
     args = parser.parse_args()
     output = args.output
     if len(args.records) > 2 or output.suffix.lower() != ".html":

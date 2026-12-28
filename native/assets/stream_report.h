@@ -19,9 +19,10 @@ static inline void stream_report(FILE* out, int64_t atlas) {
     if (tenon_regions_total(1)) {
         static const char* const keys[] = {
             "bytes", "budget", "readBytes", "evicted", "pending", "deferred", "spent", "files",
-            "entities", "done", "total", "prepared", "hits", "cancelled", "failed", "prepareUs"};
+            "entities", "done", "total", "prepared", "hits", "cancelled", "failed", "prepareUs",
+            "reused", "reusedBytes"};
         fputs(",\"regions\":{", out);
-        for (int i = 0; i < 16; ++i)
+        for (int i = 0; i < 18; ++i)
             fprintf(out, "%s\"%s\":%" PRId64, i ? "," : "", keys[i], tenon_regions_total(i));
         fputc('}', out);
     }

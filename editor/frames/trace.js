@@ -14,6 +14,7 @@ const TenonTrace = (() => {
         mipRead:mib(m?.readBytes), mipUp:m?.promotions, mipDown:m?.drops, mipCount:m?.count,
         mipWaiting:m?.pending, mipErrors:m?.failed, mipLimited:m?.limited, mipStaged:mib(m?.staged)});
     const regions = r => ({regionBytes:mib(r?.bytes), regionBudget:mib(r?.budget), regionTotal:mib(r?.readBytes),
+        regionReuse:r?.reused, regionSaved:mib(r?.reusedBytes),
         regionEvictions:r?.evicted, regionPending:r?.pending,regionBlocks:r?.spent,
         regionEntities:r?.entities, regionDone:r?.done, regionCount:r?.total, regionPrepared:r?.prepared,
         regionHits:r?.hits, regionCancelled:r?.cancelled, regionFailed:r?.failed, regionTime:numeric(r?.prepareUs) ? r.prepareUs/1000 : undefined});
@@ -40,7 +41,7 @@ const TenonTrace = (() => {
             rays:s.rays, width:f?.width, height:f?.height, aa:text(s.aa), filter:text(s.filter),
             pass:f?.coverage, passes:f?.passes, cached:f?.cached, tracking:f?.tracking,
             resident:p?.resident, total:p?.count, pending:p?.pending, decoded:mib(p?.bytes),
-            budget:mib(p?.budget), reads:p?.reads, evicted:p?.evicted, requests:b?.requests,
+            budget:mib(p?.budget), reads:p?.reads, evicted:p?.evicted, requests:b?.requests, queued:b?.queued,
             received:mib(b?.received), blocks:b?.cached, active:b?.pending, failed:b?.failed,
             ...memory(s.buffers), ...slots(s.buffers?.pool), ...regions(s.regions), ...mips(s.mips), ...device(s.gpu, 1)
         };
@@ -111,7 +112,7 @@ const TenonTrace = (() => {
         host:['主机耗时','ms'], interval:['绘制间隔','ms'], gpuTrace:['设备光追','ms'],
         gpuFill:['缺失像素重建','ms'], gpuPost:['设备后处理','ms'], triangles:['三角形',''],
         nodes:['BVH 节点',''], treeDepth:['BVH 深度',''], leaf:['最大叶节点','面'],
-        resident:['已加载页','页'], decoded:['页缓存','MiB'], received:['累计下载','MiB'],
+        queued:['排队请求','块'], active:['下载中','块'], resident:['已加载页','页'], decoded:['页缓存','MiB'], received:['累计下载','MiB'],
         textureSent:['贴图上传','MiB'],textureCopied:['贴图设备复制','MiB'],
         buffers:['计算缓冲','MiB'], written:['主机写入','MiB'], wasm:['Wasm 内存','MiB'],
         gpuSlots:['活跃几何块','块'], gpuHits:['复用几何块','块'], gpuEvicted:['淘汰几何块','块'],
@@ -120,6 +121,7 @@ const TenonTrace = (() => {
         heapUsage:['驱动估计用量','MiB'], heapBudget:['驱动预算','MiB'],
         mipBytes:['贴图驻留','MiB'], mipBudget:['贴图预算','MiB'], mipRead:['贴图累计读取','MiB'],
         mipUp:['累计升级','级'], mipDown:['累计回收','级'], mipErrors:['损坏层级','级'],
+        regionReuse:['跨区复用纹理','次'],regionSaved:['累计复用纹理','MiB'],
         vertexWrite:['顶点写入','MiB'], regionTime:['场景准备','ms'], regionBytes:['区域缓存','MiB'], regionTotal:['区域累计读取','MiB']
     };
     function csv(rows) {

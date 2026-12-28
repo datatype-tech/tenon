@@ -3,7 +3,7 @@
 #include "../render/scene.h"
 #include "../texture.h"
 
-enum { MAX_TEXELS = 33554432 };
+enum { MAX_TEXELS = 33554432, ATLAS_SLOTS = 16 };
 typedef struct {
     uint32_t offset, width, height, size;
     bool srgb;
@@ -21,9 +21,17 @@ typedef struct {
     struct FileImage* files;
     struct TexPool* pool;
     uint32_t revision;
+    uint64_t dome_serial;
+    TexDelta inherited;
+    TexKeep keeps[MAX_MATERIALS * MAP_COUNT + 1];
 } Atlas;
 
 void atlas_changed(Atlas* a);
+const Atlas* atlas_slot(unsigned i);
+void forget_images(Atlas* a);
+bool atlas_opacity(Atlas* a, Texture* base, const char* path);
+bool atlas_reserve(Atlas* a, uint32_t count);
+bool reuse_dome(Atlas* a, uint64_t serial, double yaw, double ev);
 const uint32_t* atlas_pixels(const Atlas* a);
 uint32_t atlas_size(const Atlas* a);
 TexDelta atlas_delta(const Atlas* a);

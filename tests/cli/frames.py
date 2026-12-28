@@ -24,6 +24,8 @@ def frames(root):
     web.write_text(json.dumps({"version": 1, "game": title, "samples": [{"frame": 1, "ms": 2, "cpu": 1}]}))
     output = root / "帧 记录" / "report.html"
     viewer(web, native, "-o", output, "--metric", "gpuTrace")
+    for key in ("textureSent", "treeDepth", "regionSaved", "regionTime"):
+        viewer(web, native, "-o", root / f"{key}.html", "--metric", key)
     page = output.read_text()
     assert title not in page and '<script src=' not in page and 'src="viewer.js"' not in page
     content = re.search('<script type="application/json" id="capture">(.*?)</script>', page).group(1)

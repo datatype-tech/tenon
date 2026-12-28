@@ -160,6 +160,8 @@ def cloister(root):
     stats = [e["args"]["regions"] for e in events if e["name"] == "trace"]
     assert len(stats) == 84 and stats[-1]["hits"] == 4 and stats[-1]["failed"] == 0
     assert stats[0]["readBytes"] < stats[-1]["readBytes"]
+    assert stats[0]["reused"] == stats[0]["reusedBytes"] == 0
+    assert stats[-1]["reused"] >= 45 and stats[-1]["reusedBytes"] > 220*1024*1024
     assert all(s["bytes"] <= s["budget"] == 9000*1024 for s in stats)
     assert {e["args"]["script"]["values"]["zone"] for e in events if e["name"] == "checkpoint"} >= {
         row["name"] for row in rows}

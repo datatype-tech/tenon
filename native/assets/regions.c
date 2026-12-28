@@ -66,6 +66,9 @@ static bool reserve(Library* p, RegionFile* f) {
         p->used -= oldest->size;
         p->evicted++;
     }
+    // A reload gets a new identity, even if malloc returns the same address.
+    static uint64_t serial = 1;
+    f->serial = serial ? serial++ : 0;
     f->data = malloc(f->size);
     if (!f->data)
         return false;
@@ -142,7 +145,22 @@ int32_t tenon_regions_select(int64_t id) {
 }
 
 const uint8_t* region_data(const char* file, int* length) {
-    return region_lookup(selected, file, length);
+    const RegionFile* f = region_lookup(selected, file);
+    if (f)
+        *length = (int)f->size;
+    return f ? f->data : NULL;
+}
+
+uint64_t region_serial(const char* file) {
+    const RegionFile* f = region_lookup(selected, file);
+    return f ? f->serial : 0;
+}
+
+void region_reused(uint32_t bytes) {
+    if (selected) {
+        selected->reused++;
+        selected->reused_bytes += bytes;
+    }
 }
 
 void tenon_regions_stage(int64_t id, int32_t spent, int32_t done, int32_t count, int32_t flags, int64_t us) {
@@ -163,6 +181,8 @@ int64_t tenon_regions_metric(int64_t id, int32_t key) {
     Library* p = library(id);
     if (!p)
         return -1;
+    if (key == 16 || key == 17)
+        return key == 16 ? p->reused : p->reused_bytes;
     if (key >= 8 && key < 16)
         return p->stage[key - 8];
     const int64_t values[] = {p->used,p->budget,p->read,p->evicted,p->pending,p->deferred,p->spent,p->count};
@@ -170,7 +190,7 @@ int64_t tenon_regions_metric(int64_t id, int32_t key) {
 }
 
 int64_t tenon_regions_total(int32_t key) {
-    if ((unsigned)key >= 16)
+    if ((unsigned)key >= 18)
         return -1;
     int64_t sum = 0;
     for (int i = 0; i < LIBRARIES; ++i)

@@ -125,6 +125,13 @@ add_executable(tenon_input_test tests/native/input.c native/platform/input.c nat
 target_include_directories(tenon_input_test PRIVATE native)
 target_link_libraries(tenon_input_test PRIVATE tenon_native SDL3::SDL3-static m)
 tenon_test(platform.events "$<TARGET_FILE:tenon_input_test>")
+add_executable(tenon_reuse_test tests/native/atlas_reuse.c)
+target_include_directories(tenon_reuse_test PRIVATE native)
+target_link_libraries(tenon_reuse_test PRIVATE tenon_native m)
+tenon_test(assets.reuse "$<TARGET_FILE:tenon_reuse_test>"
+    "${CMAKE_CURRENT_SOURCE_DIR}/samples/meridian/assets/fern_02/opacity.png"
+    "${CMAKE_CURRENT_SOURCE_DIR}/samples/meridian/assets/forest_slope.hdr"
+    "${CMAKE_CURRENT_SOURCE_DIR}/samples/meridian/assets/concrete_wall_007/Diffuse.jpg")
 set_tests_properties(platform.present platform.events PROPERTIES
     ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1")
 find_program(XVFB_RUN xvfb-run)

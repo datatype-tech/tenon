@@ -57,7 +57,9 @@ int32_t tenon_texture_demand(int64_t id, int32_t material, int32_t pixels) {
 }
 
 TexDelta atlas_delta(const Atlas* a) {
-    return a && a->pool ? a->pool->updates : (TexDelta){0};
+    if (a && a->pool && a->pool->joined)
+        return a->pool->updates;
+    return a ? a->inherited : (TexDelta){0};
 }
 
 static void keep(TexPool* p, uint32_t from, uint32_t to, uint32_t count) {

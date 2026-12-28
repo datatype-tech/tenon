@@ -19,6 +19,8 @@ __attribute__((export_name("tenon_shader"))) const char* port_shader(void) {
     return port_kernel;
 }
 __attribute__((export_name("tenon_page_metric"))) double port_page_metric(int32_t key) {
+    if (key == 44 || key == 45)
+        return (double)tenon_regions_total(key - 28);
     if (key >= 32)
         return view.atlas ? (double)tenon_texture_metric(view.atlas, key - 32) : 0;
     return (double)(key < 16 ? tenon_pages_total(key) : tenon_regions_total(key - 16));

@@ -2,48 +2,17 @@
 #include <stdlib.h>
 #include <string.h>
 
-// TML material slots and separate glTF documents can name the same file.
-// The mip chain depends on the transfer function, but not on the sampler.
-typedef struct FileImage {
-    struct FileImage* next;
-    Texture image;
-    bool srgb;
-    char path[];
-} FileImage;
+static Atlas slots[ATLAS_SLOTS];
+static int64_t next = ATLAS_SLOTS;
 
-bool decode_image(Atlas* a, Texture* t, const char* path, const uint8_t* bytes, int length,
-                  bool srgb) {
-    if (!path)
-        return decode_bitmap(a, t, NULL, bytes, length, srgb);
-    for (FileImage* entry = a->files; entry; entry = entry->next) {
-        if (entry->srgb == srgb && !strcmp(entry->path, path)) {
-            *t = entry->image;
-            return true;
-        }
-    }
-    FileImage* entry = malloc(sizeof(*entry) + strlen(path) + 1);
-    if (!entry)
-        return false;
-    if (!decode_bitmap(a, t, path, NULL, 0, srgb)) {
-        free(entry);
-        return false;
-    }
-    strcpy(entry->path, path);
-    entry->image = *t;
-    entry->srgb = srgb;
-    entry->next = a->files;
-    a->files = entry;
-    return true;
+const Atlas* atlas_slot(unsigned i) {
+    return &slots[i];
 }
-
-enum { SLOTS = 16 };
-static Atlas slots[SLOTS];
-static int64_t next = SLOTS;
 
 Atlas* get_atlas(int64_t id) {
     if (id <= 0)
         return NULL;
-    Atlas* a = &slots[id % SLOTS];
+    Atlas* a = &slots[id % ATLAS_SLOTS];
     return a->id == id ? a : NULL;
 }
 
@@ -61,14 +30,14 @@ uint32_t atlas_size(const Atlas* a) {
 }
 
 int64_t tenon_texture_create(void) {
-    if (next > INT64_MAX - SLOTS)
+    if (next > INT64_MAX - ATLAS_SLOTS)
         return -1;
-    for (int i = 0; i < SLOTS; ++i) {
+    for (int i = 0; i < ATLAS_SLOTS; ++i) {
         if (slots[i].id)
             continue;
         slots[i].id = next + i;
         atlas_changed(&slots[i]);
-        next += SLOTS;
+        next += ATLAS_SLOTS;
         return slots[i].id;
     }
     return -1;
@@ -78,11 +47,7 @@ void tenon_texture_release(int64_t id) {
     Atlas* a = get_atlas(id);
     if (!a)
         return;
-    while (a->files) {
-        FileImage* next = a->files->next;
-        free(a->files);
-        a->files = next;
-    }
+    forget_images(a);
     tvt_release(a->pool);
     free(a->pixels);
     *a = (Atlas){0};
@@ -109,23 +74,8 @@ int32_t tenon_texture_opacity(int64_t id, int32_t material, const char* path) {
     if (a->pool && a->pool->links[material][0])
         return 0;
     Texture* base = &a->maps[material][0];
-    Texture copy;
-    // The source might also be an emissive texture or belong to a second
-    // material. Use the freshly allocated image and leave the cache intact.
-    if (!base->width || !decode_bitmap(a, &copy, path, NULL, 0, true))
+    if (!base->width || !atlas_opacity(a, base, path))
         return 0;
-    if (base->width != copy.width || base->height != copy.height) {
-        a->count = copy.offset;
-        a->pending = 0;
-        return 0;
-    }
-    for (unsigned i = 0; i < base->width * base->height; ++i) {
-        uint32_t color = a->pixels[base->offset + i];
-        uint32_t mask = a->pixels[copy.offset + i] & 255u;
-        uint32_t alpha = ((color >> 24) * mask + 127u) / 255u;
-        a->pixels[copy.offset + i] = (color & 0xffffffu) | (alpha << 24);
-    }
-    base->offset = copy.offset;
     if (!(base->flags & MAP_ALPHA))
         return tenon_texture_alpha(id, material, 1, 1, .5);
     return 1;
