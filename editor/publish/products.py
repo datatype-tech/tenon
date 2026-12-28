@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 
 
-TARGETS = ("web", "windows", "linux", "linux-live", "all", "video", "debug", "doctor", "check")
+TARGETS = ("web", "windows", "linux", "linux-live", "linux-arm64", "all", "video", "debug", "doctor", "check")
 VIDEO = {"format": ("mp4", "webm"), "width": (320, 640, 960, 1280, 1920),
          "quality": ("live", "photo"), "backend": ("cpu", "auto"),
          "fps": (24, 25, 30, 50, 60), "hud": (False, True)}
@@ -16,7 +16,7 @@ def options(data, tapes):
         raise ValueError("Unknown build target")
     fields = set(data) - {"target"}
     if data["target"] == "check" and fields == {"platform"}:
-        if data["platform"] not in ("web", "windows", "linux", "linux-live", "all"):
+        if data["platform"] not in ("web", "windows", "linux", "linux-live", "linux-arm64", "all"):
             raise ValueError("Unknown check platform")
         return ["--target", data["platform"]]
     if data["target"] not in ("video", "debug"):

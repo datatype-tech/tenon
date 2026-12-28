@@ -1,6 +1,6 @@
 # 用同一个 Bid 工程发布桌面和网页游戏
 
-编译主机为 Linux x86-64。网页交付一个可放入静态 HTTP 服务的目录，Windows 交付 x86-64 的 `game.exe`，Linux 可以选择完整运行时或轻量播放器。玩家无需安装 Bid、Python 或开发包。单文件网页可直接双击打开。
+编译主机为 Linux x86-64。网页交付一个可放入静态 HTTP 服务的目录，Windows 交付 x86-64 的 `game.exe`，Linux x86-64 可以选择完整运行时或轻量播放器，[Linux ARM64](arm64.md) 使用轻量播放器。玩家无需安装 Bid、Python 或开发包。单文件网页可直接双击打开。
 
 静态几何可以通过 [`tenon.stream` 清单](virtual-mesh.md#随游戏分块交付)按块读取。发布目录时需保留生成的 `pages/`。单文件网页可离线读取全部块。
 
@@ -33,9 +33,10 @@ cmake --build build --parallel 3
 | --- | --- | --- |
 | `linux`，默认 | Bid、本机 C 链接器、Tenon 原生库 | `bin/game` |
 | `linux-live` | cc、llvm-nm-18、SDK 中的 SDL3 静态库 | `game` |
+| [`linux-arm64`](arm64.md) | AArch64 工具链、配套 SDL3 静态库、llvm-nm-18 | `game` |
 | `windows` | x86_64-w64-mingw32-gcc、llvm-nm-18 | `game.exe` |
 | `web` | clang-18、wasm-ld-18、llvm-nm-18、WASI libc、wasm32 builtins、Binaryen wasm-opt | `index.html` 和同目录文件 |
-| `all` | 上述依赖的并集 | `linux/bin/game`、`linux/bin/game-live`、`windows/game.exe`、`web/index.html` |
+| `all` | Linux x86-64、Windows 和 Web 依赖 | `linux/bin/game`、`linux/bin/game-live`、`windows/game.exe`、`web/index.html` |
 
 打包完整 Linux 游戏时，若 Bid 编译器旁或标准安装的 `lib/` 下存在配套的 `libbidrt.a`，引擎只生成一次目标文件。开发副本 `build/game` 使用当前 SDK，发行版 `bin/game` 直接链接为 `$ORIGIN/../lib`。固定工具链、源码和依赖后，SDK 所在目录的长短不会再改变发行版的链接结果。只有单文件编译器时仍能使用其内置运行库，此时发行版的构建编号和 ELF 布局可能因编译目录而异。
 

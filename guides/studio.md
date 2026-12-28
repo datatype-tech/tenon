@@ -28,7 +28,7 @@ $T studio Garden
 | 全平台 | 离线 HTML、静态站点 ZIP、Windows ZIP、Linux TAR.GZ。Linux 中包含 `bin/game` 和 `bin/game-live` |
 | Web | HTML 可双击离线运行。将 ZIP 解压到静态服务器，入口 `index.html` 位于根目录 |
 | Windows | x86-64 客户端。解压后打开 `game.exe` |
-| Linux | x86-64 完整版运行 `bin/game`，单独构建的轻量版运行 `game` |
+| Linux | x86-64 完整版运行 `bin/game`，单独构建的 x86-64 或 [ARM64 轻量版](arm64.md)运行 `game` |
 | 视频 | MP4 使用 H.264，WebM 使用 VP9。游戏有混音时附带 AAC 或 Opus 立体声 |
 | 帧调试 | 在单独的内部记录中生成 HTML 帧检查器、PNG 截帧、JSON 性能轨迹，使用演示时还会保存 TNR 输入 |
 

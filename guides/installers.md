@@ -1,6 +1,6 @@
 # 从发布目录生成安装包
 
-在 Ubuntu 24.04 上安装打包依赖，然后使用同一份发布目录生成 Windows x64 MSI 和 Linux amd64 DEB。打包阶段只读取发布目录，输出目录必须是新路径。
+在 Ubuntu 24.04 上安装打包依赖，然后使用同一份发布目录生成 Windows x64 MSI 和 Linux amd64 DEB。单独传入 [Linux ARM64](arm64.md) 包并选择 `--target linux` 时，打包器从 ELF 头确定架构，生成 `_arm64.deb`。打包阶段只读取发布目录，输出目录必须是新路径。
 
 ```sh
 sudo sh tools/install-ubuntu.sh --ship

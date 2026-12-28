@@ -18,9 +18,12 @@ def directory(installed, configured, fallback):
 
 
 def compiler(target, cc, common, tool):
-    if target == "web":
+    if target == "wasm32-wasi":
         command = cc
-    elif target == "windows":
+    elif target == "linux-arm64":
+        import arm64
+        command = arm64.cxx(tool)
+    elif target == "windows-x64":
         if "TENON_WIN_CXX" in os.environ or shutil.which("x86_64-w64-mingw32-g++"):
             command = [tool("TENON_WIN_CXX", "x86_64-w64-mingw32-g++")]
         else:

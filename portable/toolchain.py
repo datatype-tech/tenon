@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
+import arm64
 import codec
 import wasm
 from netbuild import network
@@ -85,7 +86,8 @@ class Compiler:
         roots.extend((inc, "include") for inc in dict.fromkeys(self.includes))
         for directory, label in roots:
             self.common.append(f"-ffile-prefix-map={directory}/=tenon/{label}/")
-        self.abis = {"web": "wasm32-wasi", "windows": "windows-x64", "linux": "linux-x64"}
+        self.abi = {"web": "wasm32-wasi", "windows": "windows-x64", "linux": "linux-x64",
+                    "linux-arm64": "linux-arm64"}[target]
         self.nm = tool("TENON_NM", "llvm-nm-18")
         if target == "web":
             self.threads = wasm.workers(project)
@@ -98,12 +100,17 @@ class Compiler:
         elif target == "windows":
             self.cc = [tool("TENON_WIN_CC", "x86_64-w64-mingw32-gcc")]
         else:
+            if target == "linux-arm64":
+                arm64.configure(self, tool)
+            else:
+                if (self.lib / "tenon.portable-target").is_file() and (self.lib / "tenon.portable-target").read_text() != "linux-live":
+                    raise ValueError("Use --target linux-arm64 in the ARM64 SDK")
+                self.cc = [tool("CC", "cc")]
             check_layout(sdk, self.lib)
-            self.cc = [tool("CC", "cc")]
 
     def game(self, work, project, release):
-        checked_directory(self.cache.parent.parent, self.target)
-        flags = ["--target", self.abis[self.target], "--num64", "-O2" if release else "-O1"]
+        checked_directory(self.cache.parent.parent, self.cache.name)
+        flags = ["--target", self.abi, "--num64", "-O2" if release else "-O1"]
         cached(self.cache, "bid-release" if release else "bid-dev", work, work / "game.o",
                lambda: bid_key(self.bid, flags, project),
                lambda: check([self.bid, "obj", project, *flags, "-o", "game.o"], work))
@@ -143,11 +150,11 @@ class Compiler:
             else:
                 print("Tenon  Vulkan headers unavailable, exporting CPU ray tracing only")
         signature = hashlib.sha256(repr((self.cc, self.common, output([self.cc[0], "--version"]))).encode())
-        cpp = codec.compiler(self.target, self.cc, self.common, tool)
+        cpp = codec.compiler(self.abi, self.cc, self.common, tool)
         signature.update(repr((cpp, output([cpp[0], "--version"]))).encode())
         for header in headers:
             signature.update(header.read_bytes())
-        checked_directory(self.cache.parent.parent, self.target)
+        checked_directory(self.cache.parent.parent, self.cache.name)
 
         def compile_one(source):
             key = signature.copy()
@@ -180,3 +187,5 @@ class Compiler:
             check(self.cc + ["-s", "-Wl,--gc-sections", *inputs,
                              self.lib / "libtenon_sdl_player.a", self.lib / "libSDL3.a",
                              *net, "-lm", "-ldl", "-pthread", "-o", out / "game"], work)
+            if self.abi == "linux-arm64":
+                arm64.validate(out / "game")

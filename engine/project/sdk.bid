@@ -17,6 +17,7 @@ var SDK() => {
     var root="";
     var library="";
     var compiler="bid";
+    var portable_target="";
 
     var locate() => {
         const binary=import("engine.assets.library").base();
@@ -24,7 +25,12 @@ var SDK() => {
         const env=import("std").result(proc.env("BID"));
         if (env.ok && env.value!="") compiler=env.value;
         library=path.join(binary,"../lib/libtenon_native.so");
-        if (!fs.exists(library)) return false;
+        const marker=path.join(binary,"../lib/tenon.portable-target");
+        if (fs.exists(marker)) {
+            const preset=import("std").result(fs.read(marker));
+            if (!preset.ok || (preset.value!="linux-live" && preset.value!="linux-arm64")) return false;
+            portable_target=preset.value;
+        } else if (!fs.exists(library)) return false;
         for (dir in [path.join(binary,"../share/tenon"),import("engine.assets.library").checkout(binary)]) {
             root=dir;
             if (fs.exists(root+"/bid.mod") && fs.exists(root+"/engine/app/player.bid")) return true;

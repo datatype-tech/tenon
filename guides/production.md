@@ -13,7 +13,7 @@
 | 模拟 | 完整版提供 Jolt、布料和水面模拟。[多高度场分页](detail.md#创建高度场)支持独立更新与总预算。[共享刚体求解器](audio-animation.md#物理与特效)可跨端复用，支持盒、球、胶囊体的直线连续碰撞。[网格与多边形导航](navigation.md)支持 glTF 导出、分帧寻路和平面小队避让 | 需验证极端尺度、高速旋转与跨端长时间回放。还缺多层导航面、自动烘焙障碍物和大规模人群 |
 | 联机 | [信标庭院与联机接口](networking.md)支持开发房间、服务器积分移动、输入确认、快照插值和断线回收 | 缺竞技对战所需的客户端预测、回滚、延迟补偿和服务器端的游戏规则验证。开发服务没有账号、持久化和匹配系统 |
 | 调试 | [在工作台捕获游戏帧](studio.md)、[脚本条件断点和观察](script-debug.md)、[帧冻结、单步、场景树、像素检查、性能轨迹和离线报告](debugging.md)，网页可导出 GPU 时间、几何缓存指标和光追拾取结果。桌面轻量版可导出逐帧主机时间，桌面轻量版与网页版可切换材质与几何调试视图，固定时钟回放可重现输入 | 脚本调试使用游戏显式公开的检查点。逐语句单步、任意变量热改、GPU 硬件计数器、自动收集符号化崩溃报告仍有缺口 |
-| 交付 | [本地发布工作台](studio.md)支持环境检查、取消、版本记录与校验。[Web、Windows、Linux](portable.md)、[MP4、WebM](video.md)、[存档升级与回退](saves.md)和[签名 MSI、DEB 安装包](installers.md)。可核对[独立包搬迁和跨端回放](../tests/portable/meridian.py) | 需要发行方证书、Windows 真机安装及升级验收、商店渠道接入、差分补丁和各游戏历史存档的兼容测试。移动浏览器触控不代表已有 Android、iOS 或主机原生发行包 |
+| 交付 | [本地发布工作台](studio.md)支持环境检查、取消、版本记录与校验。[Web、Windows、Linux](portable.md)、[ARM64 轻量 SDK 和交叉构建](arm64.md)、[MP4、WebM](video.md)、[存档升级与回退](saves.md)和[签名 MSI、DEB 安装包](installers.md)。可核对[独立包搬迁和跨端回放](../tests/portable/meridian.py) | 需要发行方证书、Windows 真机安装及升级验收、商店渠道接入、差分补丁和各游戏历史存档的兼容测试。移动浏览器触控不代表已有 Android、iOS 或主机原生发行包 |
 
 ## 建议的发版检查
 
@@ -43,5 +43,6 @@ tenon qualify report Linux.json Nvidia.json Windows.json Android.json -o Matrix.
 ## 本轮验证条件
 
 - 本地 Linux x86-64，分别构建开启 Vulkan 和可选原生预览的版本，以及关闭两者的 CPU 版本。CPU 版本仍有负责求交的 Embree 原生库，Bid 编译器和运行时保持原样。
+- ARM64 的交叉编译流程覆盖 SDL3、移包、DEB、光追截图和混音。QEMU 的程序执行与 Xvfb 的窗口测试均不能代替 ARM64 真机验收。
 - 图形测试含 llvmpipe 软件 Vulkan 和 Chrome 的 SwiftShader WebGPU。Windows x86-64 构建通过 Wine 启动。在这些条件下通过的测试只能说明特定后端或代码路径可用。
 - 仍需在原生 Windows、代表性 GPU、移动端浏览器、实体音频设备和目标商店环境验收。可选 NGX/DLSS 需要相应 SDK 和设备，见[重建接口](upscaling.md)。

@@ -15,12 +15,7 @@ install(FILES native/report.h native/movie.h native/arena.h native/portable.h na
     native/screen.h
     native/traversal.h
     DESTINATION include/tenon)
-install(DIRECTORY engine samples guides templates editor DESTINATION share/tenon PATTERN "__pycache__" EXCLUDE)
-install(FILES main.bid bid.mod DESTINATION share/tenon)
-file(GLOB bid_bindings CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/native/*.bid")
-install(FILES ${bid_bindings} DESTINATION share/tenon/native)
-install(FILES guides/runtime.md DESTINATION . RENAME README.md)
-
+include(cmake/SDKFiles.cmake)
 install(FILES cmake/Bundle.cmake cmake/LinkGame.cmake DESTINATION share/tenon/cmake)
 
 # A game needs just these shared libraries and third-party notices.
@@ -33,22 +28,11 @@ block()
     install(FILES "${tbb_binary}" DESTINATION lib RENAME libtbb.so.12)
     # Keep upstream notices beside the binaries. No downloaded dependency is
     # stored in the source tree.
-    set(notices share/tenon/licenses)
-    install(FILES LICENSE DESTINATION "${notices}/Tenon")
+    include(cmake/Notices.cmake)
     install(FILES /usr/share/doc/libembree4-4/copyright DESTINATION "${notices}/Embree" OPTIONAL)
     install(FILES /usr/share/doc/libtbb12/copyright DESTINATION "${notices}/TBB" OPTIONAL)
-    find_file(BID_LICENSE LICENSE HINTS "${bid_bin}/.." "${bid_bin}/../share/bid" NO_DEFAULT_PATH)
-    if(BID_LICENSE)
-        install(FILES "${BID_LICENSE}" DESTINATION "${notices}/bid")
-    endif()
-    install(FILES "${sdl_src}/LICENSE.txt" DESTINATION "${notices}/SDL3")
     install(FILES "${jolt_src}/LICENSE" DESTINATION "${notices}/Jolt")
-    install(FILES "${meshoptimizer_src}/LICENSE.md" DESTINATION "${notices}/meshoptimizer")
-    install(FILES "${cgltf_src}/LICENSE" DESTINATION "${notices}/cgltf")
-    install(FILES "${stb_src}/LICENSE" DESTINATION "${notices}/stb")
     if(TENON_VULKAN)
-        install(DIRECTORY "${vulkan_headers_src}/LICENSES" DESTINATION "${notices}/Vulkan-Headers")
-        install(FILES "${vulkan_headers_src}/LICENSE.md" DESTINATION "${notices}/Vulkan-Headers")
         install(FILES "${vulkan_headers_src}/LICENSES/Apache-2.0.txt" DESTINATION "${notices}/SteamAudio")
     else()
         install(FILES /usr/share/common-licenses/Apache-2.0 DESTINATION "${notices}/SteamAudio" OPTIONAL)

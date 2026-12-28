@@ -3,7 +3,7 @@ private var path=import("std.path");
 private var cli=import("engine.project.sdk");
 private var base() => import("engine.assets.library").base();
 
-var valid(name) => name=="web" || name=="windows" || name=="linux" || name=="linux-live" || name=="all";
+var valid(name) => name=="web" || name=="windows" || name=="linux" || name=="linux-live" || name=="linux-arm64" || name=="all";
 
 var doctor(sdk,target,json) => {
     var args=import("std.collections").strings();
@@ -51,7 +51,10 @@ var launch(sdk,dir,target,pass) => {
     if (target=="linux") return cli.call(dir+"/build/game",pass);
     var args=import("std.collections").strings();
     var tool="python3";
-    if (target=="web") {
+    if (target=="linux-arm64") {
+        args.push("-B"); args.push(sdk.root+"/portable/arm64.py");
+        args.push(dir+"/build/linux-arm64/game");
+    } else if (target=="web") {
         args.push("-B"); args.push(sdk.root+"/portable/serve.py");
         args.push(dir+"/build/web");
     } else {

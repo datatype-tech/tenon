@@ -68,13 +68,13 @@ def build_one(args):
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
             host = pool.submit(compiler.host, work)
             symbols = compiler.game(work, root, args.release)
-            fonts = pack(work, args.target, sdk, project, symbols)
+            fonts = pack(work, compiler.target, sdk, project, symbols)
             shaders(work, sdk, args.target)
             objects = host.result()
         out = work / "out"
         out.mkdir()
         compiler.link(work, out, objects, symbols)
-        notices(sdk, compiler.runtime, compiler.includes, out, fonts, args.target, compiler.sdl, compiler.vk)
+        notices(sdk, compiler.runtime, compiler.includes, out, fonts, compiler.target, compiler.sdl, compiler.vk)
         if args.target == "web":
             webpage.stage(sdk, project, out)
             wasm.stamp(compiler, out)
@@ -100,7 +100,7 @@ def build_one(args):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("project", type=Path)
-    parser.add_argument("target", choices=["web", "windows", "linux"])
+    parser.add_argument("target", choices=["web", "windows", "linux", "linux-arm64"])
     parser.add_argument("--engine-build", type=Path, default=Path("build"))
     parser.add_argument("--bid", default="bid")
     parser.add_argument("--check", action="store_true")

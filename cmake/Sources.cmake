@@ -30,9 +30,18 @@ function(tenon_source name)
     set(${name}_src "${${name}_SOURCE_DIR}" PARENT_SCOPE)
 endfunction()
 
-foreach(name steam sdl jolt stb cgltf meshoptimizer)
+if(NOT TENON_PORTABLE_ONLY)
+    tenon_source(steam)
+    tenon_source(jolt)
+endif()
+foreach(name sdl stb cgltf meshoptimizer)
     tenon_source(${name})
 endforeach()
 if(TENON_VULKAN)
     tenon_source(vulkan_headers)
 endif()
+
+set(mesh_codec
+    "${meshoptimizer_src}/src/indexcodec.cpp"
+    "${meshoptimizer_src}/src/vertexcodec.cpp"
+    "${meshoptimizer_src}/src/vertexfilter.cpp")

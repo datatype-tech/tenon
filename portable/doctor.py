@@ -51,12 +51,12 @@ def link(root, args, target):
     cc = Compiler(sdk, root, args.engine_build, kind, bid)
     src.write_text("export var tenon_probe() => 60;\n")
     obj = root / "bid.o"
-    call(bid, "obj", src, "--target", cc.abis[kind], "--shared", "--num64", "-o", obj)
+    call(bid, "obj", src, "--target", cc.abi, "--shared", "--num64", "-o", obj)
     if "tenon_probe" not in call(cc.nm, obj):
         raise ValueError("Bid did not export tenon_probe")
     require(*(cc.runtime / f for f in ("runtime.h", "core.c", "text.c", "collections.c", "math.c")),
             *(cc.includes[0] / f for f in ("stb_image_write.h", "stb_truetype.h", "stb_vorbis.c")))
-    command = codec.compiler(kind, cc.cc, cc.common, tool)
+    command = codec.compiler(cc.abi, cc.cc, cc.common, tool)
     call(*command, "-c", cc.includes[2] / "indexcodec.cpp", "-o", root / "meshopt.o")
     host = root / "probe.c"
     host.write_text("#include <stdlib.h>\n#include <stdint.h>\n"
@@ -95,6 +95,15 @@ def link(root, args, target):
     libs = [cc.lib / s for s in ("libtenon_sdl_player.a", "libSDL3.a")]
     require(*libs)
     call(*cc.cc, *flags, host, obj, *libs, "-ldl", "-lm", "-pthread", "-o", dst)
+    if target == "linux-arm64":
+        import arm64
+        arm64.validate(dst)
+        try:
+            launcher = arm64.launcher()
+        except ValueError:
+            return compiler, "ELF AArch64 + SDL3" + renderer + " (link only)"
+        call(*launcher, dst)
+        return compiler, "ELF AArch64 + SDL3" + renderer + (" (QEMU)" if launcher else "")
     call(dst)
     return compiler, "ELF x86-64 + SDL3" + renderer
 

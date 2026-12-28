@@ -2,10 +2,11 @@ import {$, bytes, display} from "./results.js";
 
 const descriptions = {
     all: "构建 Web、Windows 和 Linux。附带离线单文件网页，Linux 包含完整版与轻量版。",
-    web: "生成可直接打开的离线 HTML 和静态托管用 ZIP，内置 WebGL、触屏控制与调试工具。",
+    web: "生成可直接打开的离线 HTML 和静态托管用 ZIP，支持 WebGPU 光追、触屏控制与调试工具。",
     windows: "生成 Windows x86-64 免安装 ZIP，解压后运行 game.exe。",
     linux: "生成带有光追渲染器的 Linux x86-64 压缩包。解压后运行 bin/game。",
-    "linux-live": "生成使用 SDL3 和 OpenGL 的 Linux x86-64 压缩包，解压后运行 game。",
+    "linux-live": "生成使用 SDL3 和 Vulkan 或 CPU 光追的 Linux x86-64 压缩包，解压后运行 game。",
+    "linux-arm64": "生成适用于 ARM64 主机的 Linux 轻量版，解压后运行 game。需配置 TENON_ARM64_BUILD。",
     debug: "运行已保存的游戏，捕获末帧、场景树和整段性能轨迹。调试结果含内部信息，请单独保留。",
     video: "使用固定步长录制演示或输入回放，有游戏混音时输出立体声音轨。需要 FFmpeg。"
 };

@@ -1,0 +1,18 @@
+# The Bid driver runs on the build machine. Only the player and SDL target ARM64.
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR aarch64)
+set(CMAKE_C_COMPILER aarch64-linux-gnu-gcc)
+set(TENON_PORTABLE_ONLY ON CACHE BOOL "Build just the portable player SDK")
+set(TENON_ARM64_ROOT "$ENV{TENON_ARM64_ROOT}" CACHE PATH "ARM64 desktop dependency prefix")
+set(CMAKE_TRY_COMPILE_PLATFORM_VARIABLES TENON_ARM64_ROOT)
+set(CMAKE_FIND_ROOT_PATH "${TENON_ARM64_ROOT}" "/usr/aarch64-linux-gnu")
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+foreach(kind LIBRARY INCLUDE PACKAGE)
+    set(CMAKE_FIND_ROOT_PATH_MODE_${kind} ONLY)
+endforeach()
+# Avoid finding host drivers through the host's pkg-config database.
+set(ENV{PKG_CONFIG_LIBDIR} "/usr/aarch64-linux-gnu/lib/pkgconfig")
+if(TENON_ARM64_ROOT)
+    set(ENV{PKG_CONFIG_SYSROOT_DIR} "${TENON_ARM64_ROOT}")
+    set(ENV{PKG_CONFIG_LIBDIR} "${TENON_ARM64_ROOT}/usr/lib/aarch64-linux-gnu/pkgconfig:${TENON_ARM64_ROOT}/usr/share/pkgconfig")
+endif()

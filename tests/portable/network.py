@@ -16,6 +16,7 @@ sys.path.insert(0, str(source / "editor/network"))
 from serve import Server
 
 app = Path(sys.argv[1]).resolve()
+arm64 = sys.argv[2:] == ["linux-arm64"]
 
 
 def process(stack, *cmd):
@@ -48,7 +49,7 @@ def verify(name, process):
 
 
 def exercise(stack, server, release):
-    browser = shutil.which("node") and shutil.which(env.get("CHROME", "google-chrome"))
+    browser = not arm64 and shutil.which("node") and shutil.which(env.get("CHROME", "google-chrome"))
     if browser:
         preview = process(stack, sys.executable, "-B", source / "portable/serve.py",
                           release / "web", "--port", "0")
@@ -60,6 +61,16 @@ def exercise(stack, server, release):
     clients = {}
     args = ["--demo", "--no-audio", "--renderer", "software", "--fx", "0", "--headless",
             "--width", "224", "--height", "126", "--rays", "128", "--ticks", "180", "--stride", "1"]
+    if arm64:
+        # Pace real HTTP input at game speed and still render the final frame.
+        args = ["--demo", "--no-audio", "--renderer", "software", "--fx", "0", "--headless",
+                "--width", "224", "--height", "126", "--rays", "128", "--ticks", "120", "--stride", "120", "--realtime"]
+        cmd = [sys.executable, "-B", source / "portable/arm64.py", release / "linux-arm64/game"]
+        for name in ("arm64", "peer"):
+            clients[name] = process(stack, *cmd, *args)
+        for name, client in clients.items():
+            verify(name, client)
+        return
     if browser:
         clients["web"] = process(stack, "node", here.with_suffix(".mjs"), url)
         ready(clients["web"], server)
@@ -81,7 +92,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-network-") as tmp, Server(("127.0
     subprocess.run([app, "init", game, "--template", "coop"], check=True, cwd=root)
     path = game / "game.bid"
     path.write_text(path.read_text().replace(":27810/room", f":{server.server_port}/room"))
-    for kind in ["web", "windows", "linux-live"]:
+    for kind in (["linux-arm64"] if arm64 else ["web", "windows", "linux-live"]):
         subprocess.run([app, "build", game, "--release", "--target", kind], check=True, cwd=root)
     release = (game / "build").rename(root / "Signal Yard")
     shutil.rmtree(game)

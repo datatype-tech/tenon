@@ -1,6 +1,6 @@
 export const $ = selector => document.querySelector(selector);
 export const targets = {
-    all: "全平台", web: "Web", windows: "Windows", linux: "Linux", "linux-live": "Linux 轻量版",
+    all: "全平台", web: "Web", windows: "Windows", linux: "Linux", "linux-live": "Linux 轻量版", "linux-arm64": "Linux ARM64",
     debug: "帧调试", video: "视频", check: "项目检查", doctor: "环境检查"
 };
 const stages = {
@@ -35,6 +35,7 @@ function describe(name, target) {
     if (name.endsWith(".html")) return ["单文件网页", "离线 HTML", "试玩"];
     if (name.endsWith("-web.zip")) return ["Web", "静态站点 · ZIP"];
     if (name.endsWith(".zip")) return ["Windows", "x86-64 · ZIP"];
+    if (name.endsWith("-linux-arm64.tar.gz")) return ["Linux 轻量版", "ARM64 · TAR.GZ"];
     if (name.endsWith(".tar.gz")) {
         return [name.endsWith("-linux-live-x86_64.tar.gz") ? "Linux 轻量版" : "Linux", "x86-64 · TAR.GZ"];
     }

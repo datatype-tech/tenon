@@ -30,8 +30,9 @@ def build(opts, work, dest):
     entry = next(p for p in ("bin/game-live", "bin/game", "game") if (folder / p).is_file())
     with (folder / entry).open("rb") as f:
         header = f.read(20)
-        if header[:6] != b"\x7fELF\x02\x01" or header[18:20] != b"\x3e\x00":
-            raise ValueError("expected an ELF Linux x86-64 player")
+        arch = {b"\x3e\x00": "amd64", b"\xb7\x00": "arm64"}.get(header[18:20])
+        if header[:6] != b"\x7fELF\x02\x01" or not arch:
+            raise ValueError("expected an ELF Linux x86-64 or AArch64 player")
     launcher = deb / "usr/games" / opts.package
     launcher.parent.mkdir(parents=True)
     script = "#!/bin/sh\n"
@@ -50,7 +51,7 @@ def build(opts, work, dest):
     control = deb / "DEBIAN/control"
     control.parent.mkdir()
     control.write_text(f"Package: {opts.package}\nVersion: {opts.version}\n"
-                       "Architecture: amd64\nSection: games\nPriority: optional\n"
+                       f"Architecture: {arch}\nSection: games\nPriority: optional\n"
                        f"Maintainer: {opts.publisher} <{opts.email}>\nInstalled-Size: {size}\n"
                        f"Depends: {libraries(folder)}\nDescription: {opts.name}\n")
     for path in deb.rglob("*"):
@@ -59,7 +60,7 @@ def build(opts, work, dest):
         elif path in (desktop, control):
             path.chmod(0o644)
     deb.chmod(0o755)
-    path = dest / f"{opts.package}_{opts.version}_amd64.deb"
+    path = dest / f"{opts.package}_{opts.version}_{arch}.deb"
     run("dpkg-deb", "--build", "--root-owner-group", "--threads-max=2", "-Zxz", "-z3", deb, path)
     unpack = work / "debian-installed"
     run("dpkg-deb", "--extract", path, unpack)

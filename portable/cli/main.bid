@@ -1,0 +1,16 @@
+// The portable SDK uses the same manifest, project creator and packaging commands.
+var main() => {
+    const proc=import("std.process");
+    const project=import("engine.project.commands");
+    const cmd=proc.argc()>1 ? proc.arg(1) : "--help";
+    if (project.handles(cmd)) return project.execute(cmd);
+    if (cmd=="ship") return import("engine.project.edit").ship();
+    if (cmd=="room") return import("engine.project.edit").room();
+    if (cmd=="frames") return import("engine.project.edit").frames();
+    if (cmd=="--help" || cmd=="-h") {
+        print("Tenon portable SDK\n");
+        project.portable_help();
+        return 0;
+    }
+    return import("engine.project.sdk").error("unsupported portable command "+cmd);
+}

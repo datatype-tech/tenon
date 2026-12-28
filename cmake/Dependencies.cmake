@@ -1,14 +1,5 @@
+include(cmake/SDL.cmake)
 set(BUILD_SHARED_LIBS OFF)
-set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
-
-set(SDL_STATIC ON)
-set(SDL_SHARED OFF)
-set(SDL_OPENGL ON)
-set(SDL_VULKAN ${TENON_VULKAN})
-foreach(option INSTALL TEST_LIBRARY TESTS EXAMPLES OPENGLES GPU RENDER CAMERA TRAY)
-    set(SDL_${option} OFF)
-endforeach()
-add_subdirectory("${sdl_src}" deps/sdl EXCLUDE_FROM_ALL SYSTEM)
 
 # Keep the CPU library and its C adapter on the same portable x86-64 baseline.
 foreach(option JPH_BUILD_SHARED_LIBS JPH_USE_VK JPH_USE_DX12 JPH_USE_MTL JPH_USE_CPU_COMPUTE

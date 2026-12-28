@@ -65,13 +65,15 @@ def reproducible(root):
         marker.chmod([0o600, 0o664][i])
         for item in (source, marker):
             os.utime(item, (100, i*1000000000))
-        for target in ("linux", "web", "windows"):
+        for target in ("linux", "linux-arm64", "web", "windows"):
             compress(payload, dest, "发行", target, lambda: None)
         for result in dest.iterdir():
             if i:
                 assert first[result.name] == result.read_bytes()
             else:
                 first[result.name] = result.read_bytes()
+        with tarfile.open(dest / "发行-linux-arm64.tar.gz") as arm:
+            assert arm.getmember("发行/game").mode == 0o755
         with tarfile.open(dest / "发行-linux-x86_64.tar.gz") as tar:
             binary, notice = tar.getmembers()
             assert [binary.mode, notice.mode] == [0o755, 0o644]

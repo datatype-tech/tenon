@@ -43,8 +43,9 @@ def linux(folder, path, name, check, stamp):
 
 def compress(folder, out, name, target, check):
     stamp = timestamp()
-    if target in ("linux", "linux-live"):
-        path = out / f"{name}-{target}-x86_64.tar.gz"
+    if target in ("linux", "linux-live", "linux-arm64"):
+        suffix = target if target == "linux-arm64" else target + "-x86_64"
+        path = out / f"{name}-{suffix}.tar.gz"
         return linux(folder, path, name, check, stamp)
     suffix = "windows-x86_64" if target == "windows" else "web"
     path = out / f"{name}-{suffix}.zip"
