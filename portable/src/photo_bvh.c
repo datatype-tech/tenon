@@ -1,8 +1,8 @@
 #include "photo_scene.h"
 #include <float.h>
 
-// Bin along the widest centroid extent. Siblings occupy adjacent slots, so
-// only one link and the bounds are needed for an interior node.
+// Compare surface-area splits on every non-degenerate axis. Siblings
+// occupy adjacent slots, so one link suffices for an interior node.
 enum { BINS = 12, LEAF = 5, MAX_LEAF = 8, MAX_LEVELS = 40 };
 typedef struct {
     V3 lo, hi;
@@ -32,14 +32,16 @@ static float area(Bounds a) {
     return d.x * d.y + d.y * d.z + d.x * d.z;
 }
 
-static int partition(Entry* table, int* ids, int size, Bounds box, Bounds centers) {
+typedef struct {
+    int axis, mid;
+    float cost, origin, step;
+} Cut;
+
+static void sweep(Entry* table, int* ids, int size, Bounds centers, int axis, Cut* cut) {
     V3 extent = sub(centers.hi, centers.lo);
-    int axis = extent.x > extent.y ? 0 : 1;
-    if (extent.z > component(extent, axis))
-        axis = 2;
     float length = component(extent, axis);
     if (!(length > 1e-8f))
-        return 0;
+        return;
     float origin = component(centers.lo, axis), step = BINS / length;
     Bounds buckets[BINS];
     int counts[BINS] = {0};
@@ -61,25 +63,25 @@ static int partition(Entry* table, int* ids, int size, Bounds box, Bounds center
     }
     count = 0;
     total = empty;
-    // An enclosing roof or floor can make every immediate split appear
-    // uneconomical even when its descendants separate thousands of props.
-    float best = size > MAX_LEAF ? FLT_MAX : (size - 1) * area(box);
-    int mid = -1;
     for (int i = BINS - 1; i > 0; --i) {
         count += counts[i];
         total = join(total, buckets[i]);
         float cost = prefix[i - 1] + count * area(total);
-        if (cost < best) {
-            mid = i;
-            best = cost;
-        }
+        if (cost < cut->cost)
+            *cut = (Cut){axis, i, cost, origin, step};
     }
-    if (mid < 0)
+}
+
+static int partition(Entry* table, int* ids, int size, Bounds box, Bounds centers) {
+    Cut cut = {.mid = -1, .cost = size > MAX_LEAF ? FLT_MAX : (size - 1) * area(box)};
+    for (int axis = 0; axis < 3; axis++)
+        sweep(table, ids, size, centers, axis, &cut);
+    if (cut.mid < 0)
         return 0;
     int left = 0;
     for (int i = 0; i < size; ++i) {
         int t = ids[i];
-        if ((component(table[t].center, axis) - origin) * step < mid) {
+        if ((component(table[t].center, cut.axis) - cut.origin) * cut.step < cut.mid) {
             ids[i] = ids[left];
             ids[left++] = t;
         }

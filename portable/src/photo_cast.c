@@ -20,6 +20,54 @@ static Basis basis(V3 d) {
                    vec(inverse(d.x), inverse(d.y), inverse(d.z))};
 }
 
+#if defined(__SSE2__)
+#include <xmmintrin.h>
+
+// Test both adjacent children in parallel. Transpose their four endpoints
+// to X, Y and Z lanes. No integer tags are interpreted as coordinates.
+static inline void intervals(const PhotoNode* pair, PhotoRay ray, V3 inv, float* a, float* b) {
+    __m128 x, y, z, unused;
+    _Static_assert(sizeof(PhotoNode) == sizeof(__m128) * 2, "packed BVH nodes");
+    memcpy(&x, pair, 16);
+    memcpy(&y, (const char*)pair + 16, 16);
+    memcpy(&z, pair + 1, 16);
+    memcpy(&unused, (const char*)(pair + 1) + 16, 16);
+    _MM_TRANSPOSE4_PS(x, y, z, unused);
+    x = _mm_mul_ps(_mm_sub_ps(x, _mm_set1_ps(ray.start.x)), _mm_set1_ps(inv.x));
+    y = _mm_mul_ps(_mm_sub_ps(y, _mm_set1_ps(ray.start.y)), _mm_set1_ps(inv.y));
+    z = _mm_mul_ps(_mm_sub_ps(z, _mm_set1_ps(ray.start.z)), _mm_set1_ps(inv.z));
+    __m128 xx = _mm_shuffle_ps(x, x, 0xb1);
+    __m128 yy = _mm_shuffle_ps(y, y, 0xb1);
+    __m128 zz = _mm_shuffle_ps(z, z, 0xb1);
+    __m128 lo = _mm_max_ps(_mm_max_ps(_mm_min_ps(x, xx), _mm_min_ps(y, yy)),
+                           _mm_max_ps(_mm_min_ps(z, zz), _mm_set1_ps(ray.near)));
+    __m128 hi = _mm_min_ps(_mm_min_ps(_mm_max_ps(x, xx), _mm_max_ps(y, yy)),
+                           _mm_min_ps(_mm_max_ps(z, zz), _mm_set1_ps(ray.far)));
+    __m128 valid = _mm_cmple_ps(lo, _mm_mul_ps(hi, _mm_set1_ps(1.000001f)));
+    __m128 distance = _mm_or_ps(_mm_and_ps(valid, lo), _mm_andnot_ps(valid, _mm_set1_ps(-1)));
+    *a = _mm_cvtss_f32(distance);
+    *b = _mm_cvtss_f32(_mm_movehl_ps(distance, distance));
+}
+#elif defined(__ARM_NEON)
+#include <arm_neon.h>
+static inline void intervals(const PhotoNode* pair, PhotoRay ray, V3 inv, float* a, float* b) {
+    float data[16];
+    _Static_assert(sizeof(data) == sizeof(PhotoNode) * 2, "packed BVH nodes");
+    memcpy(data, pair, sizeof(data));
+    float32x4x4_t v = vld4q_f32(data);
+    float32x4_t x = vmulq_n_f32(vsubq_f32(v.val[0], vdupq_n_f32(ray.start.x)), inv.x);
+    float32x4_t y = vmulq_n_f32(vsubq_f32(v.val[1], vdupq_n_f32(ray.start.y)), inv.y);
+    float32x4_t z = vmulq_n_f32(vsubq_f32(v.val[2], vdupq_n_f32(ray.start.z)), inv.z);
+    float32x4_t lo = vmaxq_f32(vmaxq_f32(vminq_f32(x, vrev64q_f32(x)), vminq_f32(y, vrev64q_f32(y))),
+                                vmaxq_f32(vminq_f32(z, vrev64q_f32(z)), vdupq_n_f32(ray.near)));
+    float32x4_t hi = vminq_f32(vminq_f32(vmaxq_f32(x, vrev64q_f32(x)), vmaxq_f32(y, vrev64q_f32(y))),
+                                vminq_f32(vmaxq_f32(z, vrev64q_f32(z)), vdupq_n_f32(ray.far)));
+    uint32x4_t valid = vcleq_f32(lo, vmulq_n_f32(hi, 1.000001f));
+    float32x4_t result = vbslq_f32(valid, lo, vdupq_n_f32(-1));
+    *a = vgetq_lane_f32(result, 0);
+    *b = vgetq_lane_f32(result, 2);
+}
+#else
 static inline float entry(const PhotoNode* node, V3 start, V3 inv, float near_t, float far_t) {
     V3 x = multiply(sub(node->lo, start), inv), y = multiply(sub(node->hi, start), inv);
     float lo = near_t, hi = far_t;
@@ -40,6 +88,12 @@ static inline float entry(const PhotoNode* node, V3 start, V3 inv, float near_t,
     hi = hi < b ? hi : b;
     return lo <= hi * 1.000001f ? lo : -1;
 }
+
+static inline void intervals(const PhotoNode* pair, PhotoRay r, V3 inv, float* a, float* b) {
+    *a = entry(pair, r.start, inv, r.near, r.far);
+    *b = entry(pair + 1, r.start, inv, r.near, r.far);
+}
+#endif
 
 // Project along the dominant ray axis. Both faces sharing an edge use the
 // same endpoint coordinates and opposite orientations of that edge.
@@ -67,29 +121,24 @@ bool photo_cast(const PhotoMesh* mesh, PhotoRay ray, PhotoHit* hit) {
     if (!mesh->count || dot(ray.dir, ray.dir) < 1e-18f)
         return false;
     Basis k = basis(ray.dir);
-    int stack[48], used = 1;
+    int stack[48], used = 0;
     float distances[48];
-    stack[0] = 0;
-    distances[0] = ray.near;
     bool found = false;
-    while (used) {
-        if (distances[--used] > ray.far * 1.000001f)
-            continue;
-        const PhotoNode* node = mesh->nodes + stack[used];
-        if (!node->count) {
+    const PhotoNode* node = mesh->nodes;
+    for (;;) {
+        // Follow the closest child in registers. Only save siblings, along
+        // with the entry distance for pruning after an earlier closest hit.
+        while (!node->count) {
             const PhotoNode* child = mesh->nodes + node->first;
-            float a = entry(child, ray.start, k.inverse, ray.near, ray.far);
-            float b = entry(child + 1, ray.start, k.inverse, ray.near, ray.far);
+            float a, b;
+            intervals(child, ray, k.inverse, &a, &b);
+            if (a < 0 && b < 0)
+                break;
             if (a >= 0 && b >= 0) {
                 distances[used] = a < b ? b : a;
                 stack[used++] = node->first + (a < b);
-                distances[used] = a < b ? a : b;
-                stack[used++] = node->first + (a >= b);
-            } else if (a >= 0 || b >= 0) {
-                distances[used] = b >= 0 ? b : a;
-                stack[used++] = node->first + (b >= 0);
             }
-            continue;
+            node = child + (a < 0 || (b >= 0 && b <= a));
         }
         for (int i = 0; i < node->count; i++) {
             int id = mesh->ids[node->first + i];
@@ -119,6 +168,10 @@ bool photo_cast(const PhotoMesh* mesh, PhotoRay ray, PhotoHit* hit) {
             ray.far = t;
             *hit = (PhotoHit){t, u / sum, v / sum, id, alpha};
         }
+        do {
+            if (!used)
+                return found;
+        } while (distances[--used] > ray.far * 1.000001f);
+        node = mesh->nodes + stack[used];
     }
-    return found;
 }
