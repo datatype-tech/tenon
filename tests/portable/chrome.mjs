@@ -3,9 +3,53 @@ import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {setTimeout as wait} from 'node:timers/promises';
 
-export async function browser(gpu,test) {
+// Chrome's local debugging pipe uses NUL-terminated UTF-8 JSON. No port
+// file, HTTP discovery or polling of a half-created tab on a busy runner.
+function channel(child) {
+    const [input, output] = child.stdio.slice(3);
+    const pending = new Map(), errors = [];
+    let id = 0, ended = null, tail = '', log = '';
+    child.stderr.setEncoding('utf8').on('data', text => log = (log + text).slice(-2048));
+    function stop(reason) {
+        ended ??= new Error('Chrome stopped (' + reason + ')\n' + log);
+        for (const {reject} of pending.values()) reject(ended);
+        pending.clear();
+    }
+    child.on('error', stop);
+    child.on('close', (code, signal) => stop(signal || code));
+    input.on('error', stop);
+    output.on('error', stop);
+    output.setEncoding('utf8').on('data', text => {
+        const frames = (tail + text).split('\0');
+        tail = frames.pop();
+        for (const frame of frames) {
+            if (!frame) continue;
+            const msg = JSON.parse(frame);
+            const request = pending.get(msg.id);
+            if (request) {
+                pending.delete(msg.id);
+                if (msg.error) request.reject(new Error(request.method + ': ' + msg.error.message));
+                else request.resolve(msg.result);
+            } else if (msg.method === 'Runtime.exceptionThrown')
+                errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
+            else if (msg.method === 'Log.entryAdded' && /GPUValidationError|GPUInternalError/.test(msg.params.entry.text))
+                errors.push(msg.params.entry.text);
+            else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error')
+                errors.push(msg.params.args[0].description || msg.params.args[0].value);
+        }
+    });
+    function send(method, params = {}, sessionId) {
+        return new Promise((resolve, reject) => {
+            if (ended) return reject(ended);
+            pending.set(++id, {method, resolve, reject});
+            input.write(JSON.stringify({method, params, id, sessionId}) + '\0');
+        });
+    }
+    return {send, errors, stop};
+}
+
+export async function browser(gpu, test) {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tenon-browser-'));
     // GPU tests run inside Chrome's own ANGLE/Vulkan loader. The Linux CPU
     // negative test deliberately sets invalid system ICD paths in the parent.
@@ -15,35 +59,19 @@ export async function browser(gpu,test) {
         '--headless', ...(gpu ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
             '--enable-unsafe-webgpu','--enable-features=Vulkan','--disable-vulkan-surface'] :
             ['--disable-gpu']), '--disable-background-networking', '--no-proxy-server',
-        '--remote-debugging-port=0', '--user-data-dir=' + profile, '--disable-dev-shm-usage',
+        '--remote-debugging-pipe', '--user-data-dir=' + profile, '--disable-dev-shm-usage',
+        '--no-first-run','--no-default-browser-check',
         ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), 'about:blank'
-    ], {stdio: 'ignore', env});
+    ], {stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'], env});
     const closed = new Promise(resolve => child.once('close', resolve));
-    let socket;
+    const {send, errors, stop} = channel(child);
+    const startup = setTimeout(() => stop('startup timeout'), 20000);
     try {
-        const port = path.join(profile, 'DevToolsActivePort');
-        for (let i=0; i<150 && !fs.existsSync(port); ++i) await wait(50);
-        const address = 'http://127.0.0.1:' + fs.readFileSync(port, 'utf8').split('\n')[0];
-        const tab = (await (await fetch(address + '/json/list')).json()).find(t => t.type === 'page');
-        socket = new WebSocket(tab.webSocketDebuggerUrl);
-        await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
-        const pending = new Map(), errors = [];
-        let id = 0;
-        socket.onmessage = event => {
-            const msg = JSON.parse(event.data);
-            if (msg.id) {
-                pending.get(msg.id)(msg);
-                pending.delete(msg.id);
-            } else if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
-            else if (msg.method === 'Log.entryAdded' && /GPUValidationError|GPUInternalError/.test(msg.params.entry.text))
-                errors.push(msg.params.entry.text);
-            else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error')
-                errors.push(msg.params.args[0].description || msg.params.args[0].value);
-        };
-        const call = (method, params={}) => new Promise((resolve, reject) => {
-            pending.set(++id, msg => msg.error ? reject(msg.error) : resolve(msg.result));
-            socket.send(JSON.stringify({method, params, id}));
-        });
+        const {targetInfos} = await send('Target.getTargets');
+        const page = targetInfos.find(t => t.type === 'page') || await send('Target.createTarget', {url:'about:blank'});
+        const {sessionId} = await send('Target.attachToTarget', {targetId: page.targetId, flatten: true});
+        clearTimeout(startup);
+        const call = (method, params) => send(method, params, sessionId);
         async function script(expression) {
             const r = await call('Runtime.evaluate', {expression, awaitPromise:true, returnByValue:true, userGesture:true});
             if (r.exceptionDetails) throw r.exceptionDetails;
@@ -52,16 +80,13 @@ export async function browser(gpu,test) {
         await test({call,script,errors});
         assert.deepEqual(errors, []);
     } finally {
+        clearTimeout(startup);
         // Let Chrome flush its profile and stop its utility processes before
         // removing Default/. Killing only the parent can race their final writes.
-        if (socket?.readyState === WebSocket.OPEN) {
-            socket.onmessage = null;
-            socket.send(JSON.stringify({id:1, method:'Browser.close'}));
-        } else child.kill('SIGTERM');
+        send('Browser.close').catch(() => child.kill('SIGTERM'));
         const timer = setTimeout(() => child.kill('SIGKILL'), 5000);
         await closed;
         clearTimeout(timer);
-        socket?.close();
         await fs.promises.rm(profile, {force:true, recursive:true, maxRetries:10, retryDelay:150});
     }
 }
