@@ -31,7 +31,7 @@ var Cut() => {
         else queue.push(index,left,-error);
     }
 
-    var draw(handle,instance,detail) => {
+    var draw(handle,instance,detail,pool) => {
         stream=handle;
         const frame=instance.frame;
         const t=instance.world;
@@ -56,11 +56,12 @@ var Cut() => {
             const error= -queue.loss();
             queue.pop();
             if (left>=0 && (threshold==0.0 || error>threshold)) {
-                const ready=io.request(stream,index);
+                const right=num(io.node(stream,index,6));
+                const ready=pool.refine(stream,index,left,right);
                 if (ready<0) return false;
                 if (ready==1) {
                     this.push(left,t,lens);
-                    this.push(num(io.node(stream,index,6)),t,lens);
+                    this.push(right,t,lens);
                     continue;
                 }
             }

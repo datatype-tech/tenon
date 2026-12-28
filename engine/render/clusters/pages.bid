@@ -10,6 +10,9 @@ var Pages() => {
     private var rates=c.numbers();
     private var errors=c.doubles();
     private var view=c.doubles();
+    var pool=import("engine.render.clusters.residency").Pool();
+    var budget(kib) => pool.budget(kib);
+    var plan(world) => pool.plan(world,books);
     private var cut=import("engine.render.clusters.cut").Cut();
     var count() => books.length();
     var metric(part,key) => part<0 || part>=books.length() ? -1 : io.metric(books.get(part),key);
@@ -46,6 +49,11 @@ var Pages() => {
         if (f.error!="") return f.error;
         if (!(kib>=1.0 && kib<=524288.0 && rate>=1.0 && rate<=65535.0) ||
             double(num(kib))!=kib || double(num(rate))!=rate) return "invalid geometry page budget";
+        if (f.has("gpu_kib")) {
+            const gpu=f.number("gpu_kib",0.0);
+            if (f.error!="" || !(gpu>=6.0 && gpu<=98304.0) || gpu!=double(num(gpu)) || !pool.configure(num(gpu)))
+                return "gpu_kib must be a single shared scene budget from 6 to 98304 KiB";
+        }
         const path=import("std.path").join(folder,file);
         if (!this.attach(world,id,path,world.material(id),num(kib),num(rate),error))
             return "cannot open virtual mesh "+file+" (check format, resident budget and shared settings)";
@@ -78,9 +86,12 @@ var Pages() => {
         return true;
     }
     var draw(instance,part) => part>=0 && part<books.length() &&
-        cut.draw(books.get(part),instance,errors.get(part));
+        cut.draw(books.get(part),instance,errors.get(part),pool);
 
     var report() => {
+        if (books.length()>0)
+            print("Tenon | geometry slots {num}/{num} | gpu_kib {num} | constrained {num}\n",
+                pool.active(),pool.slots(),pool.kib(),pool.limited());
         for (b in books)
             print("Tenon | pages {num}/{num} | resident {num}/{num} bytes | reads {num} ({num} bytes) | evicted {num} | pending {num} | limited {num}\n",
                 io.metric(b,4),io.metric(b,0),io.metric(b,2),io.metric(b,3),io.metric(b,5),

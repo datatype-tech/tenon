@@ -16,7 +16,7 @@ var Geometry() => {
     private var edits=c.numbers();
     private var cache=c.numbers();
     private var lod=import("engine.render.clusters.hierarchy").Tree();
-    var version() => transient.version()+(edits.length()==0 ? 0 : edits.get(0));
+    var version() => pages.pool.revision()+transient.version()+(edits.length()==0 ? 0 : edits.get(0));
 
     var parts() => ranges.length();
     var size(part) => part<0 || part>=ranges.length() ? 0 :
@@ -91,6 +91,7 @@ var Geometry() => {
 
     // A frame can switch scenes. Compare the native token as well as the
     // handle and topology before reusing its immutable vertex and index data.
+    var prepare(frame,world) => this.upload(frame) && pages.plan(world);
     var upload(frame) => {
         if (!pages.begin(frame)) return false;
         if (indices.length()==0 || indexed.accelerated()==0) return true;

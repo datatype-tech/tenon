@@ -3,6 +3,7 @@ private var _native = import("std.native");
 
 var open(a0, a1, a2) => _native.call("tenon_pages_open", "i64(str,i32,i32)", a0, a1, a2);
 var close(a0) => _native.call("tenon_pages_close", "void(i64)", a0);
+var plan(a0, a1) => _native.call("tenon_pages_plan", "i32(i64,i32)", a0, a1);
 var begin(a0) => _native.call("tenon_pages_begin", "i32(i64)", a0);
 var total(a0) => _native.call("tenon_pages_total", "i64(i32)", a0);
 var metric(a0, a1) => _native.call("tenon_pages_metric", "i64(i64,i32)", a0, a1);

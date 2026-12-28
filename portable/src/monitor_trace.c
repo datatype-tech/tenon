@@ -93,6 +93,11 @@ static void metadata(void) {
                 ",\"buffers\":{\"scene\":%" PRIu64 ",\"texture\":%" PRIu64 ",\"film\":%" PRIu64
                 ",\"total\":%" PRIu64 ",\"used\":%" PRIu64 ",\"written\":%" PRIu64 "}",
                 b.scene, b.texture, b.film, b.total, b.used, b.written);
+    if (screen.hardware && b.active)
+        fprintf(out,
+                ",\"pool\":{\"active\":%u,\"resident\":%u,\"capacity\":%u,\"budget\":%u,"
+                "\"hits\":%u,\"evictions\":%u,\"written\":%u}",
+                b.active, b.resident, b.capacity, b.budget, b.hits, b.evictions, b.vertex_bytes);
     if (metrics.gpu_mask) {
         const char* const stages[] = {"trace", "fill", "resolve"};
         const char* separator = "";

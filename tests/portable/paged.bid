@@ -16,7 +16,8 @@ var Game() => {
         scene.camera.target=[0.0,0.22,0.0];
         scene.camera.fov=37.0;
         scene.sun([-0.57,-0.76,-0.69],[2.4,2.0,1.7],2.0);
-        return scene.geometry.pages.attach(scene.world,id,file,face,4096,1,0.4);
+        return scene.geometry.pages.budget(768) &&
+            scene.geometry.pages.attach(scene.world,id,file,face,4096,1,0.4);
     }
     var step(cmd) => true;
     var pilot() => import("tenon.engine.gameplay.command").Command();
@@ -30,6 +31,7 @@ var Game() => {
         if (drawn<=0 || pages.metric(0,2)>pages.metric(0,3) || pages.metric(0,10)>1) return false;
         // The streaming test validates the trace with the network open,
         // unavailable and embedded in a local file. Arrival times may vary.
+        if (pages.pool.active()<(drawn+31)/32 || pages.pool.active()>128) return false;
         if (async_pages) return true;
         if (frame==1) {
             coarse=drawn;

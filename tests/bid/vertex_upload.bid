@@ -1,0 +1,35 @@
+private var test=import("std.test");
+private var rt=import("native.render");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+
+var main() => {
+    const frame=rt.create(import("std.process").arg(1)=="compute" ? 3 : 1,-1);
+    if (frame==0) return 77;
+    if (frame<0) return 1;
+    var s=import("engine.render.scene").Scene();
+    s.camera.eye=[0.0,0.0,4.0]; s.camera.target=zero;
+    const material=s.material(one,0.0,0.5);
+    for (i in 0..8)
+        s.add("Box"+import("std.json").from_integer(i).encode(),0,"box",material,
+            [double(i)+4.0,0.0,0.0],zero,one);
+    const mover=s.add("Center",0,"box",material,zero,zero,one);
+    var c=import("engine.render.capture").Capture();
+    c.width=32; c.height=24; c.spp=1; c.bounces=0; c.denoise=false;
+    test.assert(c.render(frame,s),"first upload");
+    const bytes=rt.device_info(frame,5);
+    const depth=rt.sample(frame,16,12,1,0);
+    test.assert(bytes>6144 && rt.device_info(frame,6)>=bytes && depth>3.0,"storage capacity");
+    test.assert(s.upload(frame) && c.render(frame,s) && rt.device_info(frame,5)==0,"same vertices");
+    for (i in 0..4) {
+        const z=i%2==0 ? 1.0 : 0.0;
+        s.world.set_local(mover,import("engine.core.math3").transform([0.0,0.0,z],zero,one));
+        test.assert(c.render(frame,s),"rebuild acceleration");
+        test.assert(rt.device_info(frame,5)>0 && rt.device_info(frame,5)<bytes,"only affected blocks");
+        const current=rt.sample(frame,16,12,1,0);
+        test.assert(z>0.0 ? current<depth-0.9 : current==depth,"current geometry in ray hits");
+    }
+    rt.destroy(frame);
+    s.release();
+    return test.report();
+}

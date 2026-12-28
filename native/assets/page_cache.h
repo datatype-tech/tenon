@@ -21,7 +21,7 @@ typedef struct {
     TvHeader header;
     TvEntry* nodes;
     TvSlot* slots;
-    uint32_t budget, resident, locked, count, epoch, matrices;
+    uint32_t budget, resident, locked, count, epoch, matrices, gpu_slots;
     int32_t rate, remaining;
     int64_t clock, read, bytes, evicted, deferred, limited;
     double transform[3][12];

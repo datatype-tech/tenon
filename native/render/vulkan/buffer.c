@@ -1,7 +1,9 @@
 #include "gpu.h"
+#include <stdlib.h>
 #include <string.h>
 
 void buffer_free(Device* d, Buffer* b) {
+    free(b->mirror);
     if (b->mapped)
         vkUnmapMemory(d->device, b->memory);
     if (b->buffer)
@@ -61,6 +63,7 @@ bool buffer_create(Device* d, Buffer* b, VkDeviceSize size, VkBufferUsageFlags u
         !VK_OK(vkBindBufferMemory(d->device, b->buffer, b->memory, 0)))
         goto fail;
     if (host) {
+        b->cached = (d->memory.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) != 0;
         b->coherent =
             (d->memory.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0;
         if (!VK_OK(vkMapMemory(d->device, b->memory, 0, VK_WHOLE_SIZE, 0, &b->mapped)))
@@ -87,6 +90,37 @@ bool buffer_sync(Device* d, Buffer* b, bool reading) {
         .sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE, .memory = b->memory, .size = VK_WHOLE_SIZE};
     return reading ? VK_OK(vkInvalidateMappedMemoryRanges(d->device, 1, &range))
                    : VK_OK(vkFlushMappedMemoryRanges(d->device, 1, &range));
+}
+
+// The full RT pipeline indexes contiguous vertices by primitive ID. Compare
+// aligned groups of 32 triangles in place, never reading write-combined memory.
+// An optional host mirror preserves the same behavior on discrete devices.
+bool buffer_vertices(Device* d, Buffer* b, const Vertex* data, size_t size) {
+    const size_t block = 32 * 3 * sizeof(Vertex);
+    const uint8_t* src = (const uint8_t*)data;
+    uint8_t* dst = b->mapped;
+    if (!dst || !size || size > b->size)
+        return false;
+    if (!b->cached && !b->mirror) {
+        b->mirror = malloc(b->size);
+        b->valid = 0;
+    }
+    const uint8_t* last = b->cached ? dst : b->mirror;
+    b->written = 0;
+    for (size_t off = 0; off < size; off += block) {
+        const size_t n = size - off < block ? size - off : block;
+        if (last && off + n <= b->valid && !memcmp(last + off, src + off, n))
+            continue;
+        memcpy(dst + off, src + off, n);
+        if (b->mirror)
+            memcpy(b->mirror + off, src + off, n);
+        b->written += n;
+    }
+    b->valid = 0;
+    if (b->written && !buffer_sync(d, b, false))
+        return false;
+    b->valid = size;
+    return true;
 }
 
 bool commands_begin(Gpu* g) {

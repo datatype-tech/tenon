@@ -63,6 +63,11 @@ const TenonDetails = (() => {
             ['等待读取',n('pending')], ['已读页',n('reads')], ['已淘汰',n('evicted')],
             ['解码缓存',n('decoded','MiB')], ['缓存预算',n('budget','MiB')]
         ]);
+        card('显存中的分页几何', [
+            ['活跃块',n('gpuSlots')], ['驻留块',n('gpuResident')], ['已分配槽位',n('gpuAllocated')],
+            ['槽位上限',n('gpuLimit')], ['本帧复用',n('gpuHits')], ['本帧淘汰',n('gpuEvicted')],
+            ['顶点缓冲写入',numeric(row.vertexWrite) ? format(row.vertexWrite*1024,'KiB') : undefined]
+        ]);
         card('网格传输', [
             ['已请求块',n('requests')], ['已缓存块',n('blocks')], ['正在请求',n('active')],
             ['请求失败',n('failed')], ['累计接收',n('received','MiB')]

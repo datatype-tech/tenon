@@ -1,10 +1,14 @@
 #include "gpu.h"
 #include <string.h>
 
-static void drop(Device* d, Acceleration* a) {
+static void drop_handle(Device* d, Acceleration* a) {
     if (a->handle)
         d->vkDestroyAccelerationStructureKHR(d->device, a->handle, NULL);
     a->handle = VK_NULL_HANDLE;
+}
+
+static void drop(Device* d, Acceleration* a) {
+    drop_handle(d, a);
     buffer_free(d, &a->storage);
     buffer_free(d, &a->scratch);
 }
@@ -62,7 +66,10 @@ static bool build(Gpu* g, Acceleration* a, VkAccelerationStructureTypeKHR type,
 
 bool acceleration_build(Gpu* g, const Frame* frame) {
     Device* d = &g->d;
-    acceleration_free(g);
+    // Prior submissions completed before this build. Keep the mapped vertex
+    // buffer and BLAS/TLAS allocations across LOD changes and moving objects.
+    drop_handle(d, &g->tlas);
+    drop_handle(d, &g->blas);
     size_t bytes = frame->triangles * 3u * sizeof(Vertex);
     if (bytes > d->properties.limits.maxStorageBufferRange ||
         frame->triangles > d->accel.maxPrimitiveCount) {
@@ -74,8 +81,7 @@ bool acceleration_build(Gpu* g, const Frame* frame) {
     if (!buffer_create(d, &g->vertices, bytes, usage | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true) ||
         !buffer_create(d, &g->instance, sizeof(VkAccelerationStructureInstanceKHR), usage, true))
         return false;
-    memcpy(g->vertices.mapped, frame->vertices, bytes);
-    if (!buffer_sync(d, &g->vertices, false) || !commands_begin(g))
+    if (!buffer_vertices(d, &g->vertices, frame->vertices, bytes) || !commands_begin(g))
         return false;
     VkAccelerationStructureGeometryKHR mesh = {
         .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
@@ -129,7 +135,6 @@ bool upload_compute(Gpu* g, const Frame* f) {
         !buffer_create(&g->d, &g->vertices, bytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true) ||
         !buffer_create(&g->d, &g->nodes, nodes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true))
         return false;
-    memcpy(g->vertices.mapped, f->vertices, bytes);
     memcpy(g->nodes.mapped, f->nodes, nodes);
-    return buffer_sync(&g->d, &g->vertices, false) && buffer_sync(&g->d, &g->nodes, false);
+    return buffer_vertices(&g->d, &g->vertices, f->vertices, bytes) && buffer_sync(&g->d, &g->nodes, false);
 }

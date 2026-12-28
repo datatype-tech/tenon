@@ -30,6 +30,8 @@ export async function pipeline(device,world,code,software,canvas,monitor) {
         const from = new Uint32Array(memory,ptr,6);
         const bytes = new Uint32Array(memory,ptr+24,8);
         const [w,h,pitch,revision,atlas] = new Uint32Array(memory,ptr+56,5);
+        const [spans,count,active,resident,capacity,budget,hits,evictions] = new Uint32Array(memory,ptr+76,8);
+        const pool = active ? {active,resident,capacity,budget,hits,evictions,written:0} : undefined;
         const denoise = !!new Float32Array(memory,from[0]+(184*4+3)*4,1)[0];
         const scratch = denoise ? w*h*4 : 64;
         if (scratch>limit || w>maxTextureDimension2D || h>maxTextureDimension2D || bytes.some(n=>n>limit))
@@ -61,11 +63,29 @@ export async function pipeline(device,world,code,software,canvas,monitor) {
             if (i>=6 || !n) continue;
             if (!fresh && i>0 && i<5 && previous===revision) continue;
             if (!fresh && i===5 && atlas===prevAtlas && prevSize===n) continue;
+            if (i===1 && pool) {
+                if (!fresh) {
+                    const updates = new Uint32Array(memory,spans,count*2);
+                    for (let k=0;k<count;k++) {
+                        const at=updates[2*k], len=updates[2*k+1];
+                        if (!len || at+len>n) throw new Error('Invalid vertex slot');
+                        device.queue.writeBuffer(buffers[1],at,memory,from[1]+at,len);
+                        pool.written+=len;
+                    }
+                    written+=pool.written;
+                    continue;
+                }
+                // Resizing invalidates inactive slots too. Restore the full
+                // CPU shadow so a future return to an old LOD remains valid.
+                pool.written=n;
+            }
             written+=n;
             device.queue.writeBuffer(buffers[i],0,memory,from[i],n);
         }
         const texture = buffers[5].size;
-        monitor?.storage?.({scene,texture,film,total:scene+texture+film,used,written});
+        const stats = {scene,texture,film,total:scene+texture+film,used,written};
+        if (pool) stats.pool=pool;
+        monitor?.storage?.(stats);
         previous = revision;
         prevAtlas = atlas;
         prevSize = bytes[5];

@@ -4,12 +4,20 @@
 #include <stdbool.h>
 
 enum { PARAMS = 185, TABLE_WIDTH = 18, VERTEX_SIZE = 48, GPU_BUFFERS = 8 };
+typedef struct {
+    uint32_t start, bytes;
+} PageSpan;
+typedef struct {
+    const PageSpan* writes;
+    uint32_t count, active, resident, capacity, budget, hits, evictions;
+} PagePlan;
 // First six views are read-only. The device owns the final two buffers
 // (linear history and a row-aligned, display-referred RGBA/BGRA image).
 typedef struct {
     const void* input[6];
     uint32_t bytes[GPU_BUFFERS];
     uint32_t width, height, pitch, geometry, atlas;
+    PagePlan pool;
     float data[PARAMS][4];
     float table[512][TABLE_WIDTH][4];
 } PortPacket;
@@ -21,6 +29,7 @@ extern const uint32_t port_kernel_bytes;
 bool port_compute_start(bool require);
 void port_compute_stop(void);
 #endif
+bool port_schedule_pages(PortPacket* packet);
 int port_accelerate(const void* points, int vertices, const void* faces, int count);
 int port_gpu_frame(const PortPacket* packet);
 #endif

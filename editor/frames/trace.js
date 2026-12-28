@@ -10,6 +10,8 @@ const TenonTrace = (() => {
         return {gpuTrace:units(gpu?.trace), gpuFill:units(gpu?.estimate ?? gpu?.fill),
             gpuPost:units(gpu?.resolve)};
     };
+    const slots = p => ({gpuSlots:p?.active, gpuResident:p?.resident, gpuLimit:p?.budget,
+        gpuAllocated:p?.capacity, gpuHits:p?.hits, gpuEvicted:p?.evictions, vertexWrite:mib(p?.written)});
     const memory = b => ({buffers:mib(b?.total), used:mib(b?.used), texture:mib(b?.texture),
         scene:mib(b?.scene), film:mib(b?.film), written:mib(b?.written)});
     const stages = {
@@ -28,7 +30,7 @@ const TenonTrace = (() => {
             resident:p?.resident, total:p?.count, pending:p?.pending, decoded:mib(p?.bytes),
             budget:mib(p?.budget), reads:p?.reads, evicted:p?.evicted, requests:b?.requests,
             received:mib(b?.received), blocks:b?.cached, active:b?.pending, failed:b?.failed,
-            ...memory(s.buffers), ...device(s.gpu, 1)
+            ...memory(s.buffers), ...slots(s.buffers?.pool), ...device(s.gpu, 1)
         };
     }
     function desktop(events) {
@@ -50,7 +52,7 @@ const TenonTrace = (() => {
             pass:a.pass, passes:a.passes, cached:a.cached, tracking:a.tracking,
             resident:a.pages ? a.resident : undefined, total:a.pages || undefined,
             pending:a.pages ? a.pending : undefined, decoded:a.pages ? mib(a.pageBytes) : undefined,
-            ...memory(a.buffers), ...device(a.gpuUs, 1000)
+            ...memory(a.buffers), ...slots(a.pool), ...device(a.gpuUs, 1000)
         }));
     }
     function decode(raw) {
@@ -85,7 +87,9 @@ const TenonTrace = (() => {
         host:['主机耗时','ms'], interval:['绘制间隔','ms'], gpuTrace:['设备光追','ms'],
         gpuFill:['缺失像素重建','ms'], gpuPost:['设备后处理','ms'], triangles:['三角形',''],
         resident:['已加载页','页'], decoded:['页缓存','MiB'], received:['累计下载','MiB'],
-        buffers:['计算缓冲','MiB'], written:['主机写入','MiB'], wasm:['Wasm 内存','MiB']
+        buffers:['计算缓冲','MiB'], written:['主机写入','MiB'], wasm:['Wasm 内存','MiB'],
+        gpuSlots:['活跃几何块','块'], gpuHits:['复用几何块','块'], gpuEvicted:['淘汰几何块','块'],
+        vertexWrite:['顶点写入','MiB']
     };
     function csv(rows) {
         const keys = Object.keys(metrics);

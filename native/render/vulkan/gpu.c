@@ -45,6 +45,8 @@ fail:
 int64_t gpu_property(const Gpu* g, int field) {
     const VkPhysicalDeviceProperties* p = &g->d.properties;
     const uint32_t values[] = {0, p->vendorID, p->deviceType, p->deviceID, p->apiVersion};
+    if (field == 5 || field == 6)
+        return (int64_t)(field == 5 ? g->vertices.written : g->vertices.size);
     return values[field];
 }
 
@@ -120,6 +122,7 @@ bool gpu_render(Gpu* g, Frame* frame, bool denoise) {
     if ((!g->d.compute && max_pixels > g->d.rt.maxRayDispatchInvocationCount) ||
         (size_t)max_pixels * sizeof(Pixel) > g->d.properties.limits.maxStorageBufferRange)
         return false;
+    g->vertices.written = 0;
     if (frame->dirty) {
         size_t bytes = frame->texel_count * sizeof(uint32_t);
         if (bytes > g->d.properties.limits.maxStorageBufferRange ||

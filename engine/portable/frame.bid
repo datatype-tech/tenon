@@ -61,7 +61,7 @@ var Capture() => {
             return false;
         const g=scene.geometry;
         const world=scene.world;
-        if (!g.upload(frame)) return false;
+        if (!g.prepare(frame,world)) return false;
         for (i in 1..world.capacity()) {
             const id=world.handle(i);
             if (id<0 || !world.visible(id)) continue;

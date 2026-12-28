@@ -27,12 +27,18 @@ export async function paged({load, result, script, expected, gpu, ticks}) {
         URL.createObjectURL = create;
         const trace = JSON.parse(await blob.text());
         return {different, counters:document.getElementById('counters').textContent,
-            pages:trace.samples.map(s=>s.pages)};
+            pages:trace.samples.map(s=>s.pages),pools:trace.samples.map(s=>s.buffers?.pool)};
     })()`);
     assert.ok(info.different>128*72/10,JSON.stringify(info));
     assert.match(info.counters,/Pages 6\/525/);
     assert.deepEqual(info.pages.map(p=>p.reads),[2,3,4,4,5,6]);
     assert.ok(info.pages.every(p=>p.bytes>0 && p.bytes<=p.budget && p.evicted===0));
     assert.equal(info.pages[3].pending,0);
+    if(gpu) {
+        const p=info.pools;
+        assert.ok(p.every(b=>b.active<=b.resident && b.resident<=b.capacity && b.capacity<=b.budget && b.budget===128));
+        assert.ok(p[1].evictions>0 && p[2].hits===p[2].active && p[2].written===0);
+        assert.ok(p[3].written>0 && p[3].written<2196*144 && p[3].hits>0 && p[3].hits<69);
+    }
     console.log(end.renderer,info.counters,info.different);
 }

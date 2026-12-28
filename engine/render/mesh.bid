@@ -124,7 +124,7 @@ var primitive(mesh,kind) => {
 }
 
 var upload(frame,world,geometry) => {
-    if (!geometry.upload(frame)) return false;
+    if (!geometry.prepare(frame,world)) return false;
     for (i in 1..world.capacity()) {
         const id=world.handle(i);
         if (id>=0 && world.kind(id)!="group" && world.kind(id)!="terrain" &&

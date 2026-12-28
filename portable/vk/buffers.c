@@ -109,11 +109,23 @@ static bool allocate(int i, uint32_t n) {
     return true;
 }
 
+static void upload(int i, const void* src, uint32_t offset, uint32_t length) {
+    Storage* s = &vk.io[i];
+    uint8_t* target = s->mapped ? s->mapped : vk.upload[i].mapped;
+    memcpy(target + offset, (const uint8_t*)src + offset, length);
+    if (!s->mapped) {
+        VkBufferCopy region = {offset, offset, length};
+        vk.CmdCopyBuffer(vk.cmd, vk.upload[i].object, s->object, 1, &region);
+    }
+}
+
 // Keep geometry and textures in local memory. Unified devices can write
 // their storage directly. On discrete GPUs only changed inputs are copied.
 bool compute_buffers(const PortPacket* p) {
     bool reset = !p->data[13][2] && !p->data[9][2] && !p->data[176][3];
-    BufferMetrics bytes = {0};
+    BufferMetrics bytes = {.active = p->pool.active, .resident = p->pool.resident,
+                           .capacity = p->pool.capacity, .budget = p->pool.budget,
+                           .hits = p->pool.hits, .evictions = p->pool.evictions};
     for (int i = 0; i < GPU_BUFFERS; i++) {
         uint32_t n = p->bytes[i];
         Storage* s = &vk.io[i];
@@ -133,13 +145,20 @@ bool compute_buffers(const PortPacket* p) {
             continue;
         if (!fresh && i == 5 && vk.atlas == p->atlas && vk.texels == n)
             continue;
-        bytes.written += n;
-        if (s->mapped)
-            memcpy(s->mapped, p->input[i], n);
-        else {
-            memcpy(vk.upload[i].mapped, p->input[i], n);
-            VkBufferCopy region = {0, 0, n};
-            vk.CmdCopyBuffer(vk.cmd, vk.upload[i].object, s->object, 1, &region);
+        if (i == 1 && p->pool.active && !fresh) {
+            for (uint32_t j = 0; j < p->pool.count; ++j) {
+                PageSpan part = p->pool.writes[j];
+                if (!part.bytes || part.bytes > n || part.start > n - part.bytes)
+                    return false;
+                upload(i, p->input[i], part.start, part.bytes);
+                bytes.written += part.bytes;
+                bytes.vertex_bytes += part.bytes;
+            }
+        } else {
+            upload(i, p->input[i], 0, n);
+            bytes.written += n;
+            if (i == 1)
+                bytes.vertex_bytes = n;
         }
     }
     const uint32_t scratch = p->data[184][3] ? p->width * p->height * 4 : 64;

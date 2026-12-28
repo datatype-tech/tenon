@@ -7,6 +7,7 @@ extern "C" {
 // Cache budgets are decoded KiB and newly read pages per visibility pass.
 int64_t tenon_pages_open(const char* path, int32_t kib, int32_t rate);
 void tenon_pages_close(int64_t stream);
+int32_t tenon_pages_plan(int64_t stream, int32_t slots);
 int32_t tenon_pages_begin(int64_t stream);
 int64_t tenon_pages_total(int32_t key);
 int64_t tenon_pages_metric(int64_t stream, int32_t field);

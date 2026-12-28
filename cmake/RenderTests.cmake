@@ -1,4 +1,7 @@
 tenon_cli_test(picture picture)
+tenon_bid_test(vulkan.vertex_upload vertex_upload vulkan)
+tenon_bid_test(vulkan.compute_upload vertex_upload compute)
+set_tests_properties(vulkan.vertex_upload vulkan.compute_upload PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
 tenon_cli_test(virtual virtual virtual_compute virtual_vk)
 set_tests_properties(cli.virtual_compute cli.virtual_vk PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
 tenon_cli_test(bake bake bake_vk bake_compute)

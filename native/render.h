@@ -14,7 +14,8 @@ extern "C" {
  * Positive values are handles. Zero indicates unsupported, -1 indicates failure. */
 int64_t tenon_rt_create(int32_t backend, int32_t device_index);
 /* Active context, independent of enumeration. 0: CPU=0/RT=1/compute=3,
- * 1: PCI vendor, 2: VkPhysicalDeviceType, 3: device ID, 4: Vulkan version. */
+ * 1: PCI vendor, 2: VkPhysicalDeviceType, 3: device ID, 4: Vulkan version,
+ * 5: vertex bytes written this render, 6: allocated vertex bytes. */
 int64_t tenon_rt_device_info(int64_t id, int32_t field);
 void tenon_rt_destroy(int64_t id);
 

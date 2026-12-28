@@ -73,9 +73,9 @@ def test(tmp, backend):
     def show(file, *options, expect=0):
         return run(*args, "--scene", file, *options, "-o", target, expect=expect,
                    backend=backend, allow_skip=backend != "cpu")
-    def scene(cache=4096, rate=65535, threshold=0, copies=1):
+    def scene(cache=4096, rate=65535, threshold=0, copies=1, gpu=98304):
         meshes = [f'entity Stone{x} {{ type=paged; src="{asset.name}"; pos={x*0.2},0,0; '
-                  f'cache_kib={cache}; load_pages={rate}; error_px={threshold}; }}\n'
+                  f'cache_kib={cache}; gpu_kib={gpu}; load_pages={rate}; error_px={threshold}; }}\n'
                   for x in range(copies)]
         path.write_text(lens + "".join(meshes) + "}\n")
         return path
@@ -93,9 +93,17 @@ def test(tmp, backend):
 
     assert counts(scene(120), 2) == (2196, 17456, 1, 0, 1)
     assert counts(scene()) == (17456, 17456, 525, 0, 0)
+    # The 2196-triangle root occupies 69 blocks of 32 triangles. Prepay
+    # both roots even if the first instance wants the complete tree.
+    assert counts(scene(gpu=414)) == (2196, 17456, 1, 0, 0)
+    assert counts(scene(gpu=828, copies=2))[:3] == (4392, 34912, 1)
+    assert "constrained 2" in show(scene(gpu=828, copies=2))
     assert 2196 < counts(asset)[0] <= 17456
     if backend != "cpu":
         return
+    assert "gpu_kib cannot fit" in show(scene(gpu=827, copies=2), expect=1)
+    for invalid in [0, 8.4, 98305]:
+        show(scene(gpu=invalid), expect=2)
     raw = asset.read_bytes()
     assert "17456 triangles" in cluster("--list")
     cluster("-o", asset, status=2)

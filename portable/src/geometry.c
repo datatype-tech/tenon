@@ -1,6 +1,7 @@
 #include "geometry.h"
 #include "photo_scene.h"
 #include "gpu.h"
+#include "resident.h"
 #include "render.h"
 #include "render/projection.h"
 _Static_assert(sizeof(Point) == VERTEX_SIZE && sizeof(Face) == 12, "packed vertex stream");
@@ -14,6 +15,7 @@ PhotoMesh port_photo_mesh(void) {
 
 void port_begin_geometry(void) {
     used = count = 0;
+    port_reset_resident();
 }
 void port_free_geometry(void) {
     port_forget_world();
@@ -21,6 +23,7 @@ void port_free_geometry(void) {
     free(triangles);
     port_free_models();
     port_free_pages();
+    port_free_resident();
     points = NULL;
     triangles = NULL;
     capacity = faces = 0;

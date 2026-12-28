@@ -74,12 +74,12 @@ await player.prepare({tenon_shader:()=>0},()=>{});
 assert.equal(player.api.graphics(),1);
 const ptr=64;
 const packet = new Uint32Array(memory.buffer,ptr,19);
-packet.set([ptr+76,4096,8192,12288,16384,20000,3072,144,12,32,4,4092,161*90*16,192*90*4,161,90,192,2,4]);
-new Float32Array(memory.buffer,ptr+76+42*4,2).set([96,54]);
-const progress = new Float32Array(memory.buffer,ptr+76+54*4,2);
+packet.set([ptr+108,4096,8192,12288,16384,20000,3072,144,12,32,4,4092,161*90*16,192*90*4,161,90,192,2,4]);
+new Float32Array(memory.buffer,ptr+108+42*4,2).set([96,54]);
+const progress = new Float32Array(memory.buffer,ptr+108+54*4,2);
 async function frame(expected,cached=false,phase=0,channel=0,moving=0) {
-    new Float32Array(memory.buffer,ptr+76+37*4,2).set([channel,phase]);
-    new Float32Array(memory.buffer,ptr+76+(176*4+3)*4,1)[0]=moving;
+    new Float32Array(memory.buffer,ptr+108+37*4,2).set([channel,phase]);
+    new Float32Array(memory.buffer,ptr+108+(176*4+3)*4,1)[0]=moving;
     progress.set([+cached,4]);
     assert.equal(player.api.geometry(ptr),1);
     assert.equal(player.busy(true),true);
@@ -94,8 +94,8 @@ async function frame(expected,cached=false,phase=0,channel=0,moving=0) {
     assert.equal(player.busy(true),false);
     assert.equal(host.dataset.completed,host.dataset.submitted);
 }
-const lens=new Float32Array(memory.buffer,ptr+76+(184*4+3)*4,1);
-const params=[[ptr+76,3072]], geometry=[[4096,144],[8192,12],[12288,32],[16384,4]];
+const lens=new Float32Array(memory.buffer,ptr+108+(184*4+3)*4,1);
+const params=[[ptr+108,3072]], geometry=[[4096,144],[8192,12],[12288,32],[16384,4]];
 await frame([...params,...geometry,[20000,4092]]);
 await frame(params);
 await frame(params,true);

@@ -15,7 +15,7 @@ function stage(name, frame, dur, extras={}) {
     return {cat:'tenon', ph:'X', name, dur, args:{frame,...extras}};
 }
 const native = {traceEvents:[
-    stage('trace',2,3000,{backend:'compute',triangles:50, gpuUs:{trace:110,resolve:56}}),
+    stage('trace',2,3000,{backend:'compute',triangles:50, pool:{active:21,hits:10,written:65536}, gpuUs:{trace:110,resolve:56}}),
     stage('bvh',2,150), stage('hud',2,13), stage('scene',2,837),
     stage('trace',0,230), stage('pose',0,80), stage('submit',0,100),
     stage('submit',0,21), stage('__proto__',0,50000),
@@ -35,6 +35,9 @@ assert.equal(stats(Array.from({length:100},(_,i)=>({host:100-i})),'host').p95,95
 assert.equal(b.rows[0].frame,0);
 assert.ok(Math.abs(b.rows[0].stages.submit-.121)<1e-9);
 assert.equal(b.byId.get(2).host,4);
+assert.equal(b.byId.get(2).gpuSlots,21);
+assert.equal(b.byId.get(2).gpuHits,10);
+assert.equal(b.byId.get(2).vertexWrite,1/16);
 assert.equal(b.byId.get(2).gpuTrace,.11);
 assert.equal(b.byId.get(2).gpuPost,.056);
 assert.equal(b.byId.get(2).gpuFill,undefined);

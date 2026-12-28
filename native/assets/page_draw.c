@@ -1,6 +1,18 @@
 #include "page_cache.h"
 #include "../render.h"
 
+#ifdef TENON_PORTABLE
+#include "../../portable/src/resident.h"
+#endif
+
+int32_t tenon_pages_plan(int64_t stream, int32_t slots) {
+    TvStream* s = tv_stream(stream);
+    if (!s || slots < 1 || slots > 16384)
+        return 0;
+    s->gpu_slots = slots;
+    return 1;
+}
+
 typedef struct {
     double x, y, z;
 } TvVec;
@@ -45,6 +57,9 @@ int32_t tenon_pages_draw(int64_t stream, int32_t index, int64_t frame, int32_t m
     TvSlot* p = s->slots + index;
     if (!p->data || p->pin != s->epoch)
         return 0;
+#ifdef TENON_PORTABLE
+    int first = port_count();
+#endif
     unsigned count = s->nodes[index].faces;
     for (unsigned i = 0; i < count; i++) {
         const uint32_t* f = p->faces + i * 3;
@@ -69,5 +84,10 @@ int32_t tenon_pages_draw(int64_t stream, int32_t index, int64_t frame, int32_t m
                                   b->uv[2], b->uv[3], c->uv[0], c->uv[1], c->uv[2], c->uv[3]) != 1)
             return 0;
     }
+#ifdef TENON_PORTABLE
+    uint32_t key = (uint32_t)stream * 1664525u + (uint32_t)index * 73856093u + (uint32_t)object;
+    if (!port_record_pages(first, port_count() - first, s->gpu_slots, key))
+        return 0;
+#endif
     return 1;
 }

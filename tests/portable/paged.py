@@ -1,4 +1,5 @@
 """A camera jump and one page per frame on each exported game target."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -26,11 +27,20 @@ def run(*cmd, mode=None):
 
 def play(exe, name, renderer):
     path = name + "-" + renderer + ".png"
-    log = run(*exe, "--headless", "--width", "240", "--height", "135", "--rays", "128",
+    trace = path + ".json"
+    log = run(*exe, "--trace", trace, "--headless", "--width", "240", "--height", "135", "--rays", "128",
               "--ticks", "6", "--stride", "1", "--no-audio", "--debug", "--capture", path,
               "--renderer", renderer)
     assert "Marble | 6 frames" in log and "pages 6/525" in log, log
     assert ("Vulkan RT" if renderer == "gpu" else "CPU RT") in log, log
+    if renderer == "gpu":
+        data = json.loads((root / trace).read_text("utf-8"))
+        pools = [e["args"]["pool"] for e in data["traceEvents"] if e["name"] == "trace"]
+        assert len(pools) == 6
+        assert all(p["active"] <= p["resident"] <= p["capacity"] <= p["budget"] == 128 for p in pools)
+        assert pools[1]["evictions"] > 0
+        assert pools[2]["hits"] == pools[2]["active"] and pools[2]["written"] == 0
+        assert 0 < pools[3]["written"] < 2196 * 144 and 0 < pools[3]["hits"] < 69
     with Image.open(root / path) as pic:
         assert pic.size == (240, 135)
         assert len(pic.convert("RGB").getcolors(240 * 135)) > 100

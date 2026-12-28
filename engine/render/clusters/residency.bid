@@ -1,0 +1,61 @@
+private var io=import("native.pages");
+
+// Each slot holds up to 32 triangles. Reserve for three 64-byte vertices each,
+// so the same selection fits both the native and the packed 48-byte layout.
+var blocks(book,index) => (num(io.node(book,index,7))+31)/32;
+
+var Pool() => {
+    private var state=import("std.collections").numbers();
+    var init() => {
+        for (v in [0,0,0,0]) state.push(v);
+    }
+    var kib() => state.get(0)==0 ? 98304 : state.get(0);
+    var slots() => this.kib()/6;
+    var active() => state.get(1);
+    var limited() => state.get(2);
+    var revision() => state.get(3);
+    var budget(kib) => {
+        if (kib<6 || kib>98304) return false;
+        if (state.get(0)!=kib) {
+            state.set(0,kib);
+            state.set(3,this.revision()+1);
+        }
+        return true;
+    }
+    var configure(kib) => (state.get(0)==0 || state.get(0)==kib) && this.budget(kib);
+
+    // Prepay every visible instance's root, including objects behind the
+    // camera. Earlier refinements can never starve later shadow casters.
+    var plan(world,books) => {
+        state.set(1,0);
+        state.set(2,0);
+        if (books.length()==0) return true;
+        var roots=0;
+        for (i in 1..world.capacity()) {
+            const id=world.handle(i);
+            if (id<0 || world.kind(id)!="paged" || !world.visible(id)) continue;
+            const part=world.part(id);
+            if (part<0 || part>=books.length()) return false;
+            const book=books.get(part);
+            roots+=blocks(book,io.metric(book,0)-1);
+        }
+        if (roots>this.slots()) {
+            import("std.io").write_error("Tenon: gpu_kib cannot fit the visible virtual mesh roots\n");
+            return false;
+        }
+        for (book in books) if (io.plan(book,this.slots())!=1) return false;
+        state.set(1,roots);
+        return true;
+    }
+
+    var refine(book,index,left,right) => {
+        const next=this.active()-blocks(book,index)+blocks(book,left)+blocks(book,right);
+        if (next>this.slots()) {
+            state.set(2,this.limited()+1);
+            return 0;
+        }
+        const ready=io.request(book,index);
+        if (ready==1) state.set(1,next);
+        return ready;
+    }
+}
