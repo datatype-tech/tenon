@@ -33,7 +33,7 @@ export function record(tab) {
     if(!timers.has(tab))timers.set(tab,debounce(()=>{
         if(!S.tabs.includes(tab))return
         if(!dirty(tab))return discard(tab.path)
-        operation(tab.path,'put',{revision:tab.revision,text:textOf(tab),time:Date.now()}).catch(warn)
+        operation(tab.path,'put',{revision:tab.revision,text:textOf(tab),fields:tab.fields,fieldSource:tab.fieldSource,time:Date.now()}).catch(warn)
     },260))
     timers.get(tab)()
 }

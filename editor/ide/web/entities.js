@@ -50,6 +50,7 @@ export async function publish(name) {
     const old=S.scene.prefabs.items.find(i=>i.name===key)
     if(old&&!await confirm('更新 '+key,'将发布新版本，旧版可从关联实例还原。','发布'))return
     const t=tabFor(S.scene.path)
+    if(!await act.flushScene([t])||S.tab!==t||!entity(name))return
     S.scene.prefabs=await api('publish',{path:t.path,text:textOf(t),prefab:{entity:name,prefab:key,version:old?.version||''}})
     await act.refresh()
     act.drawInspector();act.refreshTree();toast('已发布 prefabs/'+key+'.tnpf')

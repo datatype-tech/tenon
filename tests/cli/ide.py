@@ -27,6 +27,7 @@ def client(url):
             body = reply.read()
             assert reply.status == status, (reply.status, path, body[:420])
             return body if raw else json.loads(body)
+    request.url = url
     return request
 
 

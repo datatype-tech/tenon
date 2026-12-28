@@ -3,6 +3,7 @@ import {object,entity,bind} from './scene.js'
 import {entities} from './explorer.js'
 import {nodeMenu,entityMenu,publish} from './entities.js'
 import {controls} from './fields.js'
+import {changeField,clearFields,validFields} from './changes.js'
 import {confirm} from './dialogs.js'
 
 export function group(body,glyph,title,meta) {
@@ -28,34 +29,22 @@ export function pair(box,name,value) {
     row.append(span(name,'muted'),span(value,'truncate'))
     row.title=String(value);box.append(row)
 }
-const fields=new Map()
 let footer,applyBtn
 const transform=['pos','rot','size']
 const slots=['target','direction','up','fov','aperture','focus','ortho','near','far']
-function changed(name,key,original,value) {
-    const changes=fields.get(name)||{}
-    if(JSON.stringify(original)===JSON.stringify(value))delete changes[key]
-    else changes[key]=value
-    if(Object.keys(changes).length)fields.set(name,changes)
-    else fields.delete(name)
-    status()
-}
 function status() {
-    if(!footer)return
-    footer.hidden=!fields.size
-    const valid=n=>typeof n==='string'||(Array.isArray(n)?n:[n]).every(Number.isFinite)
-    applyBtn.disabled=![...fields.values()].every(obj=>Object.values(obj).every(valid))
+    if(!footer?.isConnected)return
+    footer.hidden=!S.tab?.fields?.size
+    applyBtn.disabled=!validFields(S.tab)
     applyBtn.lastChild.textContent=applyBtn.disabled?'数值无效':'应用修改'
 }
-export async function applyFields() {
-    if(!fields.size)return true
-    if(applyBtn.disabled){toast('请先补全属性数值','error');return false}
-    const changes=[...fields].map(([entity,fields])=>({op:'set',entity,fields}))
-    const ok=await act.patch(changes,S.selected)
-    if(ok){fields.clear();status()}
-    return ok
+function reset() {clearFields(S.tab);act.drawInspector()}
+function actions(root) {
+    footer=el('div','property-apply row')
+    applyBtn=btn('Check','应用并预览',act.applyFields,'应用修改','primary fill',15)
+    footer.append(btn('RotateCcw','重置尚未应用的值',reset,'重置','solid',14),applyBtn)
+    root.append(footer);status()
 }
-function reset() {fields.clear();act.drawInspector()}
 function prefab(root,name) {
     const data=S.scene.prefabs
     const link=data.links.find(l=>l.entity===name||l.entity===data.owners[name])
@@ -78,7 +67,7 @@ function prefab(root,name) {
 function objectFields(root,n) {
     const name=n.name,type=n.properties.type||n.kind,scene=S.scene
     const buffer=el('div')
-    controls(document,buffer,n,scene.model,fields.get(name)||{},changed,id=>act.select(id))
+    controls(document,buffer,n,scene.model,S.tab.fields?.get(name)||{},changeField.bind(null,S.tab),id=>act.select(id))
     let transformBox,lensBox,styleBox
     for(const row of buffer.querySelectorAll('.field')) {
         const key=row.querySelector('input[type=number],select')?.name.split('.')[0]
@@ -132,6 +121,7 @@ export function properties(root) {
         pair(info,'声明',model.declarations);pair(info,'三角形',model.triangles.toLocaleString())
         pair(info,'灯光',model.lights);pair(info,'材质',model.materials)
         if(!demo)info.append(btn('Plus','添加实体',()=>entityMenu(info.lastChild,'Game'),'添加实体','solid'))
+        actions(root)
         if(n)bind(n,root)
         return
     }
@@ -142,17 +132,13 @@ export function properties(root) {
         for(const item of root.querySelectorAll('input, select'))item.disabled=true
         root.append(btn('Info','查看演示范围',()=>act.localNotice(),'快照属性 · 在本机 SDK 中修改','read-only-note'))
     }
-    footer=el('div','property-apply row')
-    applyBtn=btn('Check','应用并预览',applyFields,'应用修改','primary fill',15)
-    footer.append(btn('RotateCcw','重置尚未应用的值',reset,'重置','solid',14),applyBtn)
-    root.append(footer);status();bind(n,root)
+    actions(root);bind(n,root)
 }
 export function propertyActions() {
-    Object.assign(act,{applyFields,hasFields:()=>!!fields.size})
+    on('fields',status)
     $('inspector').addEventListener('keydown',e=>{
-        if(e.key==='Enter'&&fields.size){e.preventDefault();guard(applyFields)()}
-        if(e.key==='Escape'&&fields.size){e.preventDefault();reset()}
+        if(!S.tab?.fields?.size||e.isComposing)return
+        if(e.key==='Enter'){e.preventDefault();guard(act.applyFields)()}
+        if(e.key==='Escape'){e.preventDefault();reset()}
     })
-    on('scene',()=>{fields.clear();status()})
-    on('active',()=>fields.clear())
 }

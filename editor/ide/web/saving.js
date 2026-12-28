@@ -2,6 +2,7 @@ import {MergeView,EditorState,EditorView,lineNumbers} from './vendor.js'
 import {state as S,$,act,api,query,textOf,dirty,modified,el,span,guard,toast,log,emit,on,debounce,base,demo,blob} from './core.js'
 import {replace,prepare,markers} from './editor.js'
 import {record,discard} from './drafts.js'
+import {clearFields} from './changes.js'
 import {panel} from './dialogs.js'
 import {bid,theme,tml} from './bid.js'
 
@@ -28,7 +29,10 @@ export async function diff(t,other,history=false) {
             S.sources[t.path]=other.text
             Object.assign(S.files.get(t.path),{stamp:other.stamp,size:other.size})
         }
-        if(choice==='use')replace(t,other.text)
+        if(choice==='use'){
+            if(t.fields)clearFields(t)
+            replace(t,other.text)
+        }
         if(dirty(t))record(t);else discard(t.path)
         if(t===S.tab)act.activate(t)
         act.sync()
@@ -93,8 +97,9 @@ async function commit(tabs,auto) {
     return !tabs.some(dirty)
 }
 export async function save(all=false,t=S.tab,auto=false) {
-    if(saving)await saving
-    if(act.flushScene&&!(await act.flushScene()))return false
+    while(saving)await saving
+    if(act.flushScene&&!(await act.flushScene(all?S.tabs.slice():[t],auto)))return false
+    while(saving)await saving
     const list=all?modified():[t].filter(dirty)
     if(!list.length){
         if(!auto&&!all)toast('没有待保存的更改')
@@ -107,9 +112,9 @@ const autoSave=debounce(guard(()=>save(true,S.tab,true)),1500)
 export function savingSetup(){
     Object.assign(act,{save,checkDisk,diff})
     $('save').onclick=guard(()=>save(true))
-    on('change',t=>{
+    for(const event of ['change','fields'])on(event,t=>{
         record(t)
-        if(S.settings.autosave&&!t.conflict)autoSave()
+        if(S.settings.autosave&&!t.conflict&&dirty(t))autoSave()
     })
     on('saved',()=>{act.refreshGraph();act.diagnoseSoon()})
 }

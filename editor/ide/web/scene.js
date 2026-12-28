@@ -3,9 +3,9 @@ import {state as S,act,$,api,demo,file,base,dir,ext,el,btn,span,icon,emit,guard,
 import {replace} from './editor.js'
 import {axes} from './axes.js'
 import {setupCamera} from './camera.js'
-import {menu,confirm} from './dialogs.js'
+import {sceneActions} from './changes.js'
 
-let revision=0,tool,resizeObserver,applying=false,busy,queued
+let revision=0,tool,resizeObserver,applying=false
 export const object=name=>S.scene?.byName.get(name)
 export const entity=name=>S.scene?.nodes.find(n=>n.name===name)
 async function prepare(view) {
@@ -94,19 +94,23 @@ function progress(text,error=false) {
 }
 export async function ensureScene(tab,request={},selected) {
     if(!tab||tab.kind!=='scene')return
-    const text=textOf(tab),id=++revision
+    const background=tab!==S.tab||tab.mode==='source'
+    if(background&&!request.changes)return false
+    if(!background)refresh.cancel()
+    const text=textOf(tab),id=background?0:++revision
     const match=S.scene?.path===tab.path
     if(match&&S.scene.input===text&&!Object.keys(request).length){
         progress('');show(S.scene,tab,selected);return true
     }
-    if(!match){$('frame').hidden=true;tool?.reset()}
+    if(!background&&!match){$('frame').hidden=true;tool?.reset()}
     if(demo&&tab.path!=='assets/Atrium.tnm'){
         tab.mode='source';act.activate(tab);toast('新场景可在本机 SDK 中打开视口');return false
     }
     const camera=Object.hasOwn(request,'camera')?request.camera:match?S.scene.camera:null
     const data={path:tab.path,text,width:S.settings.preview,...request}
     if(camera)data.camera=camera;else delete data.camera
-    progress(demo?'载入场景快照…':request.photo?'正在光追采样…':'正在更新光追预览…')
+    if(background)data.outline=true
+    else progress(demo?'载入场景快照…':request.photo?'正在光追采样…':'正在更新光追预览…')
     try {
         const view=await api('scene',data)
         if(textOf(tab)!==text||!S.tabs.includes(tab))return false
@@ -114,43 +118,30 @@ export async function ensureScene(tab,request={},selected) {
             applying=true
             try {replace(tab,view.text)}finally{applying=false}
         }
-        if(id!==revision||S.tab!==tab)return true
+        if(background||id!==revision||S.tab!==tab){
+            if(request.changes)refresh(tab)
+            return true
+        }
         await prepare(view)
         if(id!==revision||S.tab!==tab)return true
         view.camera=camera;view.input=textOf(tab)
         if(match)view.selected=S.selected
-        progress('');act.issues('TML',[]);show(view,tab,selected)
+        progress('');act.issues(tab.path,[]);show(view,tab,selected)
         return true
     }catch(error){
-        if(id!==revision)return false
-        progress('预览未更新 · 查看问题',true)
+        if(!S.tabs.includes(tab)||textOf(tab)!==text||(!request.changes&&id!==revision))return false
+        if(!background&&S.tab===tab)progress('预览未更新 · 查看问题',true)
         const line=+(error.message.match(/(?:line |:)(\d+)[:\s]/)?.[1]||1)
-        act.issues('TML',[{path:tab.path,line,column:1,severity:'error',message:error.message,source:'TML'}])
+        act.issues(tab.path,[{path:tab.path,line,column:1,severity:'error',message:error.message,source:'TML'}])
         log(error.message,'error','TML')
         if(request.changes)toast(error.message,'error')
         return false
     }
 }
 const refresh=debounce(guard(t=>{if(t===S.tab&&t.mode!=='source')return ensureScene(t)}),660)
-async function patch(changes,selected) {
-    if(demo)return act.localNotice()
-    if(busy){toast('正在应用前一次修改');return false}
-    const t=S.tab
-    if(!t||t.kind!=='scene'||t.path!==S.scene?.path)return false
-    if(textOf(t)!==S.scene.input)throw Error('场景源码已改变，请等待预览更新')
-    refresh.cancel()
-    busy=ensureScene(t,{changes,camera:null},selected)
-    $('inspector').inert=true
-    try{return await busy}
-    finally{busy=null;$('inspector').inert=false}
-}
-async function flushScene() {
-    if(busy)return busy
-    if(S.tab?.kind==='scene'&&act.hasFields?.())return act.applyFields()
-    return true
-}
 export function scene() {
-    Object.assign(act,{select,ensureScene,patch,flushScene})
+    sceneActions()
+    Object.assign(act,{select,ensureScene})
     resizeObserver=new ResizeObserver(size)
     resizeObserver.observe($('viewport'))
     $('render-progress').onclick=()=>act.dock('problems')

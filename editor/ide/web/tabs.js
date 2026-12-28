@@ -16,7 +16,8 @@ async function load(path,mode) {
     t.mode=mode||(visual(t)||!text?'visual':'source')
     if(t.editable){
         const copy=await recover(path)
-        if(copy&&copy.text!==t.text){
+        if(copy&&(copy.text!==t.text||copy.fields?.size)){
+            if(copy.fields?.size&&t.kind==='scene')Object.assign(t,{fields:copy.fields,fieldSource:copy.fieldSource})
             t.conflict=copy.revision!==t.revision
             t.text=copy.text
             log('已恢复本机草稿 · '+path,'info')
@@ -151,4 +152,5 @@ export function tabs(){
     $('undo').onclick=()=>undo(false);$('redo').onclick=()=>undo(true)
     $('new-tab').onclick=()=>act.newMenu($('new-tab'),'')
     on('change',sync)
+    on('fields',sync)
 }

@@ -108,7 +108,7 @@ export function setting(type,value) {
 }
 export const tabFor=path=>state.tabs.find(t=>t.path===path)
 export const textOf=t=>t?.cm?t.cm.doc.toString():t?.text
-export const dirty=t=>t?.editable&&textOf(t)!==t.saved
+export const dirty=t=>t?.editable&&(!!t.fields?.size||textOf(t)!==t.saved)
 export const modified=()=>state.tabs.filter(dirty)
 export const file=path=>state.files.get(path)||(path?.startsWith('$sdk/')?{path,kind:ext(path)==='bid'?'script':'text',editable:false}:undefined)
 export const label=path=>path?.startsWith('$sdk/')?'Tenon SDK · '+path.slice(5):path
