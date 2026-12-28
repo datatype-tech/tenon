@@ -12,12 +12,12 @@ import tempfile
 import zlib
 
 from analysis import analyze, BAND, PLANES, RAMP
+from captures import previous, compare, MAX_BYTES
 
 ROOT = Path(__file__).resolve().parent
 LAYERS = ("depth", "normal", "albedo", "roughness", "motion", "id", "specular_distance")
 TITLE = ("linear", "aces", "reinhard", "filmic")
-SCRIPTS = ("probe.js", "stage.js", "viewer.js")
-MAX_BYTES = 256*1024*1024
+SCRIPTS = ("probe.js", "stage.js", "captures.js", "viewer.js")
 
 
 def arguments():
@@ -34,53 +34,30 @@ def arguments():
 
     parser.set_defaults(shots=[])
     parser.add_argument("engine", help=argparse.SUPPRESS)
-    parser.add_argument("first", action=Shot, metavar="INPUT.exr")
+    parser.add_argument("first", action=Shot, metavar="INPUT.exr|PNG")
     parser.add_argument("--review", action="store_true", required=True)
-    parser.add_argument("--add", action=Shot, metavar="FILM.exr", help="begin a new shot")
+    parser.add_argument("--add", action=Shot, metavar="INPUT.exr|PNG", help="begin a new shot")
     parser.add_argument("--label", action=Shot, help="name the current shot")
-    parser.add_argument("--reference", action=Shot, metavar="HIGH.exr", help="compare to a raw film")
+    parser.add_argument("--reference", action=Shot, metavar="BASE", help="compare with a raw film or baseline PNG")
     parser.add_argument("--previous", action=Shot, metavar="OLD.png", help="previous RGB preview")
-    parser.add_argument("--pixels", action="store_true", help="embed all 17 raw float channels")
+    parser.add_argument("--pixels", action="store_true", help="embed raw film channels or original RGBA8 pairs")
+    parser.add_argument("--tolerance", type=int, help="PNG channel tolerance in [0,255], default 0")
+    parser.add_argument("--max-changed", type=int, help="fail if more PNG pixels exceed tolerance")
+    parser.add_argument("--json", action="store_true", help="print machine-readable PNG measurements")
     parser.add_argument("-o", "--output", required=True, type=Path)
     args = parser.parse_args()
     if args.output.suffix.lower() != ".html":
         parser.error("supply -o FILE.html")
+    args.png = args.shots[0]["file"].suffix.lower() == ".png"
+    if any((s["file"].suffix.lower() == ".png") != args.png for s in args.shots):
+        parser.error("review PNG captures and raw films separately")
+    if not args.png and (args.tolerance is not None or args.max_changed is not None or args.json):
+        parser.error("--tolerance, --max-changed and --json require PNG captures")
+    if args.tolerance is not None and not 0 <= args.tolerance <= 255:
+        parser.error("--tolerance must be an integer in [0,255]")
+    if args.max_changed is not None and not 0 <= args.max_changed <= 16777216:
+        parser.error("--max-changed must be an integer in [0,16777216]")
     return args
-
-
-def previous(path, w, h):
-    # Copy only the RGB image. A review must never pick up paths, comments
-    # or other ancillary chunks from a supplied comparison image.
-    if not path.is_file() or path.stat().st_size > MAX_BYTES:
-        raise ValueError("expected an RGB PNG up to 256 MiB")
-    data = path.read_bytes()
-    head = b"\x89PNG\r\n\x1a\n"
-    if not data.startswith(head):
-        raise ValueError("expected PNG signature")
-    out = bytearray(head)
-    start = 8
-    decoder = zlib.decompressobj()
-    remaining = h * (3*w+1)
-    while start+12 <= len(data):
-        n, key = struct.unpack_from(">I4s", data, start)
-        end = start+12+n
-        if end > len(data) or zlib.crc32(data[start+4:end-4]) != struct.unpack_from(">I", data, end-4)[0]:
-            raise ValueError("invalid PNG chunk")
-        if start == 8:
-            if key != b"IHDR" or data[start+8:end-4] != struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0):
-                raise ValueError(f"expected {w}x{h} non-interlaced RGB8 PNG")
-        elif key == b"IDAT":
-            remaining -= len(decoder.decompress(data[start+8:end-4], remaining+1))
-            if remaining < 0 or decoder.unused_data:
-                raise ValueError("invalid PNG data length")
-        elif key == b"IEND" and n == 0 and decoder.eof and remaining == 0:
-            return out + data[start:end]
-        elif not key[0] & 32:
-            raise ValueError("unexpected PNG chunk")
-        if key in (b"IHDR", b"IDAT"):
-            out.extend(data[start:end])
-        start = end
-    raise ValueError("incomplete PNG")
 
 
 def invoke(engine, path, *options):
@@ -146,6 +123,7 @@ def package(args):
     shell = shell.replace('<link rel="stylesheet" href="film.css">', f"<style>{style}</style>")
     shell = shell.replace("<!--viewer-->", f"<script>{script}</script>")
     before, after = shell.split("<!--records-->")
+    reports = []
     out = args.output
     if out.exists() or out.is_symlink():
         raise ValueError("choose a new .html file")
@@ -157,7 +135,11 @@ def package(args):
             meta = dict(planes=PLANES, ramp=RAMP, band=BAND)
             f.write(json.dumps(meta)[:-1] + ',"shots":[')
             for i, item in enumerate(args.shots):
-                shot = build(args.engine, item, Path(root), args.pixels)
+                if args.png:
+                    shot = compare(args, item)
+                    reports.append(dict(label=shot["label"], **shot["info"]))
+                else:
+                    shot = build(args.engine, item, Path(root), args.pixels)
                 if i:
                     f.write(",")
                 encoded = json.dumps(shot, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
@@ -167,12 +149,20 @@ def package(args):
                 del shot, encoded
             f.write("]}" + after)
         os.link(stage,out)
-    print(f"Tenon film | {len(args.shots)} | {out}")
+    failed = any(r["passed"] is False for r in reports)
+    if args.json:
+        print(json.dumps(dict(schema=1, captures=reports, failed=failed), ensure_ascii=False))
+    else:
+        for i, r in enumerate(reports, 1):
+            status = {None:"review", True:"pass", False:"fail"}[r["passed"]]
+            print(f"Tenon | capture {i} | changed {r['changed']} | max {r['maximum']} | {status}")
+        print(f"Tenon film | {len(args.shots)} | {out}")
+    return int(failed)
 
 
 if __name__ == "__main__":
     try:
-        package(arguments())
+        raise SystemExit(package(arguments()))
     except (ValueError, OSError, EOFError, OverflowError, struct.error, zlib.error) as error:
         print(f"Tenon: {error}", file=sys.stderr)
         raise SystemExit(2)

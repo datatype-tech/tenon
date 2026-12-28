@@ -82,4 +82,5 @@ def test(root):
         assert not bad.exists()
 
 
-check({"film_review": test})
+if __name__ == "__main__":
+    check({"film_review": test})

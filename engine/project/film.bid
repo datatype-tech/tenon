@@ -9,6 +9,7 @@ private var cli=import("engine.project.sdk");
 private var help() => {
     print("tenon film FILE.exr --info | -o OUT.png|OUT.pfm [options]\n");
     print("tenon film INPUT.exr --review [--reference HIGH.exr] [--previous OLD.png] [--pixels] -o REPORT.html\n");
+    print("tenon film NEW.png --review --reference BASE.png [--tolerance 0..255] [--max-changed N] [--json] -o REPORT.html\n");
     print("  --neutral     Reset grade, shutter and display transform. Keep the selected denoiser.\n");
     print("  --denoiser atrous|spatial|off  --shutter DEGREES  --grade-ev EV\n");
     print("  --contrast N  --saturation N  --temperature N  --vignette N  --bloom N\n");

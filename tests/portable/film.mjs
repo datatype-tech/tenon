@@ -19,7 +19,9 @@ try {
     }
     run(['film','4.exr','--review','--pixels','--reference','16.exr','--label','旧街',
         '--add','16.exr','--label','</script><b>夜雨</b>','-o','test.html']);
-    await browser(false,async({call,script})=>{
+    run(['film','4.png','--review','--pixels','--reference','16.png','--tolerance','255',
+        '--max-changed','0','--add','16.png','--reference','16.png','-o','test-png.html']);
+    await browser(false,async({call,script,errors})=>{
         await call('Runtime.enable');
         await call('Page.enable');
         const size = (width,height) => call('Emulation.setDeviceMetricsOverride',
@@ -62,6 +64,28 @@ try {
             await size(width,height);
             await until('document.documentElement.scrollWidth<=document.documentElement.clientWidth && document.getElementById("stage").getBoundingClientRect().bottom<=innerHeight');
         }
+        await call('Page.navigate',{url:pathToFileURL(join(root,'test-png.html')).href});
+        await until('document.getElementById("verdict")?.textContent === "通过"');
+        const byId = async (id,prop='textContent') => script('document.getElementById("'+id+'").'+prop);
+        assert.equal(await byId("amount"),"0");
+        assert.equal(await byId("threshold","value"),"255");
+        await byId("threshold","focus()");
+        await call('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowLeft',windowsVirtualKeyCode:37});
+        await until('$("threshold").value === "254"');
+        assert.equal(await byId("title"),'4');
+        await script('$("threshold").value=0;$("threshold").dispatchEvent(new Event("input"))');
+        assert.equal(await byId("verdict"),'试算 · 超出上限');
+        await byId("restore","click()");
+        assert.equal(await byId("verdict"),'通过');
+        await byId("heat","click()");
+        assert.equal(await byId("right","value"),"noise");
+        await byId("peak","click()");
+        await until('$("position").textContent === shot.info.peak.join(", ") && Number($("core").lastChild.textContent)===shot.info.maximum');
+        assert.equal(await script('document.querySelector("#bins i").title.startsWith("0 – 3")'),true);
+        await byId("next","click()");
+        assert.equal(await byId("peak","disabled"),true);
+        assert.equal(await byId("title"),'16');
+        assert.deepEqual(errors,[]);
     });
 } finally {
     rmSync(root,{recursive:true,force:true});

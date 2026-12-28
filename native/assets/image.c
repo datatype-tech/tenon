@@ -147,3 +147,18 @@ int64_t tenon_screen_image(const char* path) {
         stbi_image_free(pixels);
     return result;
 }
+
+#ifndef TENON_PORTABLE
+uint8_t* tenon_capture_decode(const uint8_t* data, int bytes, int width, int height) {
+    int w, h, n;
+    if (bytes < 33 || memcmp(data, "\x89PNG\r\n\x1a\n", 8) ||
+        !stbi_info_from_memory(data, bytes, &w, &h, &n) || w != width || h != height)
+        return NULL;
+    uint8_t* rgba = stbi_load_from_memory(data, bytes, &w, &h, &n, 4);
+    if (w != width || h != height) {
+        stbi_image_free(rgba);
+        return NULL;
+    }
+    return rgba;
+}
+#endif

@@ -45,7 +45,7 @@ async function probe(x, y) {
     if (!shot.pixels.length) return;
     const { width, height } = shot.info;
     const band = Math.floor(y / records.band);
-    const stride = width * records.planes.length;
+    const stride = width * (shot.capture ? 2 : records.planes.length);
     const rows = Math.min(height - band * records.band, records.band);
     const start = (y % records.band) * stride + x;
     $('position').textContent = x + ', ' + y;
@@ -61,6 +61,7 @@ async function probe(x, y) {
         return;
     }
     if (token !== request) return;
+    if (shot.capture) return readCapture(data, 8 * ((y % records.band) * width + x));
     const p = {};
     records.planes.forEach((name, k) => { p[name] = data.getFloat32((start + k * width) * 4, true); });
     $('rgb').replaceChildren();

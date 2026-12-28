@@ -179,3 +179,13 @@ kbd{font-family:var(--mono);border:1px solid #525860;padding:1px 6px;border-radi
   main{display:block}
   .rail{margin-bottom:17px}
 }
+
+#difference {font-variant-numeric:tabular-nums}
+#amount {font:500 29px/1.55 var(--mono);color:var(--mint);margin:4px 0}
+#verdict {font-size:12px;color:var(--mint)}
+#difference.over #verdict,#difference.over #amount {color:#ff9e82}
+#threshold {width:100%;margin:10px 0 12px;cursor:pointer;accent-color:var(--mint)}
+#gate,#delta {font-size:12px;color:var(--muted)}
+#peak,#restore {font-size:12px;color:var(--amber)}
+#core dd {overflow-wrap:anywhere}
+#ratio {color:var(--muted);font:13px var(--mono)}

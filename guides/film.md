@@ -48,6 +48,23 @@ tenon film A.exr --review --label 晨光 --reference A-512.exr --previous A-old.
 - 默认嵌入预览、辅助图和统计。`--pixels` 会把每张被检查原片的全部 17 个浮点通道写入报告，分享前请确认这些数据可以公开。支持 DecompressionStream 的浏览器按 16 行分块解压选点数据。报告不联网，单个文件上限 256 MiB，超过时可拆分镜头或省略 `--pixels`。
 - 报告创建时保留原文件，输出路径需空闲。若源文件在读写，等引擎完成原片导出后再打包。
 
+## 截图回归检查
+
+已有成片时，直接检查两张 PNG。可以把多组画面对照和可选的逐像素原始通道一起存入离线页。不同组可以有不同的分辨率。以下命令比较两组画面，并把判定结果写入标准输出。
+
+```sh
+tenon film new/hall.png --review --reference base/hall.png --label 前厅 \
+    --add new/ridge.png --reference base/ridge.png --label 山脊 \
+    --pixels --tolerance 2 --max-changed 16 --json -o changes.html > changes.json
+```
+
+- 每组需要同尺寸的非隔行 RGB8 或 RGBA8 PNG。每轴最多 8192 像素，每张最多 16,777,216 像素。输入去掉文本和色彩配置等附加块，透明像素也比较全部通道。单个文件和整个 HTML 分别以 256 MiB 为限。请将 PNG 和 EXR 对照分开生成。
+- 对每个像素取 R、G、B、A 原始字节绝对差的最大值。RGB 的 A 为 255。只有严格大于 `--tolerance` 的像素计入超差数，默认容差为 0。每组独立判断，任何一组超过 `--max-changed` 就返回 1，仍保存报告。省略上限只作对照。成功返回 0，输入或打包错误返回 2。请为每次运行指定新的 HTML 路径。
+- `--json` 输出 `schema=1`、数组 `captures` 和整份报告的 `failed`。每组的 `equal` 是完全相同数，`changed` 是超差数。`mean` 为全图平均差值，`maximum` 为最大差值，`peak` 为按行扫描时的首个最大差异坐标，完全相同为 `null`。`box` 是超差区域的左、上、右、下坐标，右下不包含在内，无超差为 `null`。坐标从左上角的零开始。未设上限时 `passed` 为 `null`。
+- 报告中拖动容差条可试算结果，点击“定位最大差值”会放大并选中该像素。检查逐像素数值需在生成时传入 `--pixels`。试算不会修改 JSON 或原始检查标准。
+
+复测前固定游戏版本、资产、采样种子、输入回放、帧号、画面尺寸、`--rays`、`--aa`、`--fx`、天气、HUD 和滤镜。请先在目标设备上重复采集确定浮点波动范围。测试环境不同或光追档位变化时，即使几何一致，阴影和间接光也可能变化。
+
 ## 数据布局
 
 导出采用 [OpenEXR 文件规范](https://openexr.com/en/latest/OpenEXRFileLayout.html)中的单部件、未压缩扫描线，每个通道为 32 位浮点数。第 0 行在上侧，扫描线按 Y 递增。每像素 68 字节，1920 × 1080 约 134.5 MiB。Tenon 重放仅接收引擎生成且布局未变的原片。若合成软件改变了通道、压缩方式、标签或布局，请保留原文件用于重放。

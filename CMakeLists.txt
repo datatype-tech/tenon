@@ -87,6 +87,7 @@ add_library(tenon_native SHARED ${tenon_shared_physics}
     native/audio/device.c native/audio/clip.c native/audio/clip_stream.c
     native/audio/source.c native/audio/pcm.c
     native/audio/spatial.c native/audio/wave.c
+    native/export/compare.c
     native/export/meshpack.c native/export/report.c native/export/movie.c native/export/encoder.c native/export/snapshot.c native/export/stage.c native/export/materials.c
     native/render/environment.c native/render/volumes.c native/render/film.c
     native/render/terrain/join.cpp native/render/terrain/emit.cpp

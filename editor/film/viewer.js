@@ -3,6 +3,7 @@ const labels = {
     noise:'采样误差',depth:'深度',normal:'法线',albedo:'反照率',
     roughness:'粗糙度',motion:'运动向量',id:'对象编号',specular_distance:'反射距离'
 };
+if (shots[0].capture) prepareCaptures(labels);
 const url = image => 'data:image/png;base64,' + image;
 const options = (select, preferred, fallback) => {
     const list = document.createDocumentFragment();
@@ -20,7 +21,8 @@ function showLayers() {
     $('a').alt = labels[left];
     $('b').alt = labels[right];
     $('download').download = 'Tenon-' + (shots.indexOf(shot)+1) + '-' + right + '.png';
-    $('heat').textContent = right === 'noise' ? '返回降噪图' : '查看分布图';
+    $('heat').textContent = right === 'noise' ? (shot.capture ? '返回当前图' : '返回降噪图')
+        : (shot.capture ? '查看差异图' : '查看分布图');
     $('guide').textContent = '拖动分隔线对照画面' + (shot.pixels.length ? ' · 点击选点' : '');
 }
 
@@ -43,7 +45,9 @@ function histogram(bins) {
         const rgb = colors[k].map((a,j) => Math.round(a+(p-k)*(colors[k+1][j]-a)));
         bar.style.background = 'rgb(' + rgb.join(',') + ')';
         bar.style.height = Math.sqrt(count/top)*100 + '%';
-        bar.title = (i*100/64).toFixed(1) + '% – ' + ((i+1)*100/64).toFixed(1) + '% · ' + count + ' 像素';
+        const range = shot.capture ? (i*4) + ' – ' + (i*4+3) :
+            (i*100/64).toFixed(1) + '% – ' + ((i+1)*100/64).toFixed(1) + '%';
+        bar.title = range + ' · ' + count + ' 像素';
         $('bins').append(bar);
     });
 }
@@ -69,6 +73,7 @@ function statistics() {
         $('change').textContent = diff === null ? '' : (diff > 0 ? '+' : '') + diff.toFixed(1) + '%';
     }
     histogram(stats.bins);
+    if (shot.capture) captureStats(info);
 }
 
 function choose(index) {
@@ -101,7 +106,7 @@ for (const [i, item] of shots.entries()) {
     const image = document.createElement('img'), name = document.createElement('span');
     const samples = document.createElement('small');
     image.alt = ''; image.src = url(item.images.filtered);
-    samples.textContent = item.count + ' spp';
+    samples.textContent = item.capture ? item.info.changed.toLocaleString()+' px' : item.count + ' spp';
     name.append(samples, item.label);
     button.append(image, name);
     button.onclick = () => choose(i);
@@ -123,7 +128,7 @@ $('next').onclick = () => choose(shots.indexOf(shot)+1);
 $('help').onclick = () => $('shortcuts').showModal();
 $('close').onclick = () => $('shortcuts').close();
 document.onkeydown = e => {
-    if (e.target.tagName === 'SELECT' || $('shortcuts').open || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || $('shortcuts').open || e.ctrlKey || e.metaKey || e.altKey) return;
     const key = e.key.toLowerCase();
     const action = {x:'swap',0:'reset','-':'less','+':'more','=':'more',f:'expand',arrowleft:'back',arrowright:'next'}[key];
     if (action && !$(action).hidden) { e.preventDefault(); $(action).click(); }
