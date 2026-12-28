@@ -53,6 +53,7 @@ level Desk {
 | 实体 | 属性 |
 | --- | --- |
 | 几何体 | `type` 或 `mesh` 取 box、cube、bevel、plane、triangle、sphere、torus、cylinder、ring |
+| 曲面 | `segments` 为环向分段数，取 8 到 256 之间的 8 的倍数。球体和圆环面默认 64，圆柱和空心环默认 128。物体属性独立于共享材质。球体面数为 `n × (n - 2)`，远景可用 16 或 32，近景可尝试 96 至 128。Bid 中用 `scene.world.tessellate(id,n)` 修改，传 0 恢复默认 |
 | 材质 | 线性 RGB `color`、`emission`。`metallic`、`roughness`、`transmission` 范围 0 到 1，折射率 `ior` 范围 1 到 4 |
 | 程序纹理 | `pattern` 取 none、tile、wood、stone，搭配 `scale`、`tint` 和 `amount` |
 | 透明度 | `alpha=opaque`、`alpha=mask` 或 `alpha=blend`。单独指定 `opacity=0.6` 时采用混合，指定 `cutoff=0.5` 时默认采用遮罩。两个数值都在 0 到 1 之间。 |

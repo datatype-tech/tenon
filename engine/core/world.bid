@@ -22,6 +22,7 @@ var World() => {
     private var kinds = c.strings();
     private var materials = c.numbers();
     private var parts = c.numbers();
+    private var slices = c.numbers();
     private var visibility = c.bools();
     private var attributes = c.strings();
     private var poses = import("engine.core.transforms").Transforms();
@@ -65,6 +66,7 @@ var World() => {
             kinds.push("");
             materials.push(-1);
             parts.push(-1);
+            slices.push(0);
             visibility.push(true);
             attributes.push("{}");
         }
@@ -73,6 +75,7 @@ var World() => {
         kinds.set(i,"group");
         materials.set(i,-1);
         parts.set(i,-1);
+        slices.set(i,0);
         visibility.set(i,true);
         attributes.set(i,"{}");
         poses.reset(i);
@@ -139,9 +142,18 @@ var World() => {
 
     var set_geometry(id, kind, material) => {
         if (id<=0 || !this.valid(id) || material<0) return false;
+        if (this.kind(id)!=kind) slices.set(slot(id),0);
         kinds.set(slot(id),kind);
         materials.set(slot(id),material);
         this.changed();
+        return true;
+    }
+    var segments(id) => this.valid(id) ? slices.get(slot(id)) : 0;
+    var tessellate(id,n) => {
+        const k=this.kind(id);
+        if (k!="sphere" && k!="torus" && k!="ring" && k!="cylinder") return false;
+        if (!(n==0 || (n>=8 && n<=256 && num(n)==n && num(n)%8==0))) return false;
+        if (this.segments(id)!=n) { slices.set(slot(id),num(n)); this.changed(); }
         return true;
     }
     var set_property(id, key, value) => {

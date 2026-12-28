@@ -26,8 +26,8 @@ private var cap(mesh,a,b,y,radius) => {
     return mesh.triangle(p,v,w,n,n,n) && (radius==0.0 || mesh.triangle(p,w,q,n,n,n));
 }
 
-var cylinder(mesh,hollow) => {
-    const segments=128;
+var cylinder(mesh,hollow) => detailed(mesh,hollow,128);
+var detailed(mesh,hollow,segments) => {
     const inner=hollow ? 0.48 : 0.0;
     for (i in 0..segments) {
         const a=math.pi*2.0*i/segments;

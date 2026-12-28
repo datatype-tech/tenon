@@ -155,7 +155,10 @@ var Preparation() => {
             }
         } else if (kind=="light" || kind=="point" || kind=="sun" || kind=="spot" || kind=="rect") {
             return this.light(f,kind,id);
-        } else if (shape!="") return this.geometry(f,id,shape);
+        } else if (shape!="") {
+            const message=this.geometry(f,id,shape);
+            return message!="" ? message : mesh.tessellate(scene.world,id,f);
+        }
         return f.error;
     }
 

@@ -75,5 +75,15 @@ var main() => {
         if (index.get(key)!=(i%2==0 ? -1 : i)) matching=false;
     }
     test.assert(matching,"probe chains survive removal and growth");
+    const bead=world.spawn("Bead",0);
+    test.assert(world.set_geometry(bead,"sphere",0) && world.segments(bead)==0 &&
+                world.tessellate(bead,96) && world.segments(bead)==96,"sphere resolution");
+    test.assert(!world.tessellate(bead,256.5) && !world.tessellate(bead,31) &&
+                !world.tessellate(bead,512) && world.segments(bead)==96,"invalid counts are atomic");
+    test.assert(world.set_geometry(bead,"ring",1) && world.segments(bead)==0 &&
+                world.tessellate(bead,32) && world.destroy(bead),"mesh type clears override");
+    const other=world.spawn("Counterweight",0);
+    test.assert(world.segments(other)==0 && !world.tessellate(other,32) &&
+                !world.tessellate(bead,32),"recycled slot never inherits segments");
     return test.report();
 }

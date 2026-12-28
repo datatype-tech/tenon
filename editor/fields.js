@@ -1,4 +1,5 @@
 const labels={
+    segments:'环向分段',
     indirect:'间接光权重',pos:'位置',rot:'旋转 °',size:'缩放',target:'目标点',up:'上方向',direction:'方向',color:'颜色',emission:'自发光',
     tint:'染色',metallic:'金属度',roughness:'粗糙度',transmission:'透射率',ior:'折射率',opacity:'不透明度',cutoff:'裁切阈值',
     scale:'纹理缩放',amount:'强度',fov:'视角 °',aperture:'光圈半径',focus:'焦平面',ortho:'正交高度',
@@ -34,6 +35,9 @@ export function defaults(e,camera) {
     if(lamps.includes(type)) Object.assign(fields,{color:[1,1,1],intensity:1});
     if(type==='sky' && v.irradiance) fields.indirect=1;
     if(type==='sky' && v.environment) Object.assign(fields,{yaw:0,exposure:0});
+    const shape=v.mesh||type;
+    if(['sphere','torus'].includes(shape)) fields.segments=64;
+    if(['cylinder','ring'].includes(shape)) fields.segments=128;
     if(!v.material && (type==='material' || shapes.includes(v.mesh||type)))
         Object.assign(fields,{color:[.6,.6,.6],metallic:0,roughness:.5,transmission:0,ior:1.5,emission:[0,0,0]});
     for(const [k,x] of Object.entries(v)) {
@@ -85,6 +89,7 @@ export function controls(doc,container,e,model,patch,change,focus) {
         for(let i=0;i<values.length;i++) {
             const input=el('input');
             input.type='number';input.step=key==='rot'||key==='fov'||key==='yaw'?1:.01;
+            if(key==='segments') Object.assign(input,{min:8,max:256,step:8});
             input.name=key+(vector?'.'+i:''); input.title=input.name;
             input.setAttribute('aria-label',labels[key]+(vector?' '+(tinted?'RGB'[i]:axes[i]):''));
             input.value=Number.isFinite(values[i])?+values[i].toFixed(6):'';

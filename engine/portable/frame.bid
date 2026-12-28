@@ -76,7 +76,7 @@ var Capture() => {
             if (kind=="paged") ok=g.pages.draw(b,world.part(id));
             else if (kind=="model") ok=g.submit_cut(b,world.part(id),subset);
             else if (kind=="transient") ok=g.transient.draw(b,world.part(id));
-            else ok=mesh.primitive(b,kind);
+            else ok=mesh.detailed(b,kind,world.segments(id));
             if (!ok) return false;
         }
         return scene.terrain.upload(frame,world) && api.finish()==1;

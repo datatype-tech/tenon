@@ -64,9 +64,8 @@ private var box(mesh) => {
            mesh.quad(z,x,y) && mesh.quad(m.mul(z,-1.0),y,x);
 }
 
-private var curved(mesh,torus) => {
-    const rings=torus ? 24 : 32;
-    const slices=64;
+private var curved(mesh,torus,slices) => {
+    const rings=torus ? slices*3/8 : slices/2;
     for (j in 0..rings) {
         const a=torus ? 2.0*math.pi*j/rings : math.pi*(double(j)/rings-0.5);
         const b=torus ? 2.0*math.pi*(j+1)/rings : math.pi*(double(j+1)/rings-0.5);
@@ -95,6 +94,15 @@ private var curved(mesh,torus) => {
     return true;
 }
 
+var tessellate(world,id,fields) => {
+    if (!fields.has("segments")) return "";
+    const count=fields.number("segments",0.0);
+    if (fields.error!="") return fields.error;
+    if (count<=0.0 || !world.tessellate(id,count))
+        return "segments requires a sphere, torus, ring or cylinder and a multiple of 8 in [8,256]";
+    return "";
+}
+
 var supported(kind) => kind=="box" || kind=="cube" || kind=="sphere" || kind=="torus" ||
                        kind=="plane" || kind=="triangle" || kind=="bevel" ||
                        kind=="cylinder" || kind=="ring";
@@ -106,15 +114,18 @@ var submit(frame,world,geometry,id) => {
     if (kind=="paged") return geometry.pages.draw(mesh,world.part(id));
     if (kind=="model") return geometry.submit(mesh,world.part(id));
     if (kind=="transient") return geometry.transient.draw(mesh,world.part(id));
-    return primitive(mesh,kind);
+    return detailed(mesh,kind,world.segments(id));
 }
 
-var primitive(mesh,kind) => {
+var primitive(mesh,kind) => detailed(mesh,kind,0);
+
+var detailed(mesh,kind,slices) => {
+    if (slices!=0 && (slices<8 || slices>256 || slices%8!=0)) return false;
     if (kind=="box" || kind=="cube") return box(mesh);
     if (kind=="bevel") return import("engine.render.bevel").box(mesh);
     if (kind=="cylinder" || kind=="ring")
-        return import("engine.render.lathe").cylinder(mesh,kind=="ring");
-    if (kind=="sphere" || kind=="torus") return curved(mesh,kind=="torus");
+        return import("engine.render.lathe").detailed(mesh,kind=="ring",slices==0 ? 128 : slices);
+    if (kind=="sphere" || kind=="torus") return curved(mesh,kind=="torus",slices==0 ? 64 : slices);
     if (kind=="plane") return mesh.quad([0.0,0.0,0.0],[0.0,0.0,0.5],[0.5,0.0,0.0]);
     if (kind=="triangle") {
         const n=[0.0,0.0,1.0];

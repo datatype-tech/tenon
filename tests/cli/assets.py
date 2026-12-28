@@ -18,6 +18,31 @@ def level(root):
         assert "Bad.tnm" in log and not (root / "invalid.png").exists()
 
 
+def segments(root):
+    stage = root / "Lens.tnm"
+    for quality in (8, 32, None, 128):
+        report = root / f"scene-{quality}.json"
+        key = f"segments={quality};" if quality else ""
+        stage.write_text(f"""
+        level Lens {{
+            entity Matte {{ type=material; color=0.1,0.3,0.7; }}
+            entity Orb {{ type=sphere; {key} material=Matte; }}
+            entity Loop {{ type=torus; {key} pos=0,1,0; }}
+            entity Base {{ mesh=cylinder; {key} pos=0,-1,0; }}
+            entity Dial {{ type=ring; {key} pos=0,-1.7,0; }}
+        }}""")
+        run("--scene", stage, "--inspect", report, "--width", 64, "--height", 36,
+            "--quality", "live", "-o", root / "still.png")
+        n = quality or 64
+        triangles = n*(n-2) + n*n*3//4 + 12*(quality or 128)
+        doc = json.loads(report.read_text())
+        assert doc["triangles"] == triangles, (quality, doc["triangles"], triangles)
+    for item in ("sphere;segments=0", "ring;segments=7", "sphere;segments=64.5",
+                 "cylinder;segments=264", "box;segments=16", 'torus;segments="16"'):
+        stage.write_text(f"level Lens {{ entity Fail {{ type={item}; }} }}")
+        assert "segments" in run("--scene", stage, "-o", root/"invalid.png", expect=2)
+
+
 def mesh(mode=4):
     positions = [(-0.5, -0.5, 0), (0.5, -0.5, 0), (0.5, 0.5, 0), (-0.5, 0.5, 0)]
     raw = b"".join(struct.pack("<6f", *p, 0, 0, 1) for p in positions)
@@ -106,4 +131,4 @@ def gltf_vk(root):
 
 
 if __name__ == "__main__":
-    check({"level": level, "gltf": gltf, "bad_asset": bad_asset, "gltf_vk": gltf_vk})
+    check({"segments": segments, "level": level, "gltf": gltf, "bad_asset": bad_asset, "gltf_vk": gltf_vk})

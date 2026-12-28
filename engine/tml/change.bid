@@ -13,7 +13,7 @@ private var editable(key,v) => {
         if (field==key) return v.kind()=="array" && v.length()==3 &&
             number(v.at(0)) && number(v.at(1)) && number(v.at(2));
     }
-    for (field in ["metallic","roughness","transmission","ior","opacity","cutoff","amount","scale",
+    for (field in ["metallic","roughness","transmission","ior","opacity","cutoff","amount","scale","segments",
                    "fov","aperture","focus","ortho","exposure","saturation","contrast","vignette",
                    "bloom","near","far","temperature","hour","fog","indirect",
                    "intensity","range","radius","inner","outer","angle","width","height","yaw"]) {
