@@ -64,6 +64,7 @@ var main() => {
     const revived=world.spawn("Pivot",0);
     test.assert(path.resolve(world)==revived && revived!=pivot,"rebind after respawn");
     var index=import("engine.core.name_index").Index();
+    test.assert(index.length()==0 && !index.has("empty") && !index.remove("empty"),"empty name index");
     for (i in 0..320) {
         const key="N"+json.from_integer(i).encode();
         index.put(key,i);

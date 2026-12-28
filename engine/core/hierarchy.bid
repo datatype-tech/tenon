@@ -11,6 +11,9 @@ var Hierarchy() => {
     private var next=c.numbers();
     private var previous=c.numbers();
     private var free=c.numbers();
+    private var enabled=c.bools();
+    private var effective=c.numbers();
+    private var stack=c.numbers();
 
     var init() => { free.push(-1); }
     var parent(id) => parents.get(slot(id));
@@ -21,9 +24,13 @@ var Hierarchy() => {
         if (head>=0) {
             free.set(0,next.get(head));
             next.set(head,-1);
+            enabled.set(head,true);
+            effective.set(head,-1);
             return head;
         }
         if (parents.length()==stride) return -1;
+        enabled.push(true);
+        effective.push(-1);
         parents.push(-1);
         first.push(-1);
         next.push(-1);
@@ -42,7 +49,43 @@ var Hierarchy() => {
         next.set(i,-1);
         parents.set(i,-1);
     }
+    // Keep inherited visibility independent of pose and material edits.
+    private var invalidate(id) => {
+        if (effective.get(slot(id))<0) return;
+        stack.clear();
+        stack.push(id);
+        for (var j=0;j<stack.length();j++) {
+            const node=stack.get(j);
+            effective.set(slot(node),-1);
+            for (var p=this.child(node);p>=0;p=this.sibling(p))
+                if (effective.get(slot(p))>=0) stack.push(p);
+        }
+    }
+    var show(id,value) => {
+        if (enabled.get(slot(id))==value) return false;
+        enabled.set(slot(id),value);
+        this.invalidate(id);
+        return true;
+    }
+    var visible(id) => {
+        const known=effective.get(slot(id));
+        if (known>=0) return known==1;
+        var p=id;
+        stack.clear();
+        while (p>=0 && effective.get(slot(p))<0) {
+            stack.push(slot(p));
+            p=this.parent(p);
+        }
+        var active=p<0 || effective.get(slot(p))==1;
+        for (var j=stack.length()-1;j>=0;j--) {
+            const i=stack.get(j);
+            active=active && enabled.get(i);
+            effective.set(i,active ? 1 : 0);
+        }
+        return active;
+    }
     var link(id,parent) => {
+        this.invalidate(id);
         this.detach(id);
         if (parent<0) return;
         const i=slot(id);

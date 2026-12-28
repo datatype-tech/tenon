@@ -1,0 +1,29 @@
+private var m=import("engine.core.math3");
+private var io=import("native.regions");
+private var json=import("std.json");
+var main() => {
+    for (depth in [1,32,256]) {
+        var world=import("engine.core.world").World();
+        var last=0;
+        var total=0.0;
+        for (i in 0..4096) {
+            last=world.spawn("Actor"+json.from_integer(i).encode(),i%depth==0 ? 0 : last);
+            if (last<=0) return 1;
+        }
+        world.remember();
+        const start=io.clock();
+        for (n in 0..64) {
+            var t=m.identity();
+            t[7]=double(n);
+            world.set_local(last,t);
+            for (i in 1..world.capacity()) {
+                const id=world.handle(i);
+                if (world.visible(id)) total+=world.transform(id)[7]+world.last_transform(id)[7];
+            }
+            world.remember();
+        }
+        print("{num} {num} {num}\n",depth,num((io.clock()-start)*1e6),num(total));
+        if (total!=3969.0) return 2;
+    }
+    return 0;
+}

@@ -33,11 +33,7 @@ tenon_test(package.relocate "${Python3_EXECUTABLE}" -B
 set_tests_properties(package.relocate PROPERTIES TIMEOUT 360)
 tenon_test(package.bootstrap "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/bootstrap.py")
 tenon_bid_test(core.world world)
-tenon_bid_test(physics.jolt physics)
-tenon_bid_test(physics.cloth cloth)
-tenon_bid_test(physics.dynamics dynamics)
-tenon_bid_test(physics.fluid fluid)
-tenon_bid_test(physics.volume volume)
+tenon_bid_test(core.hierarchy hierarchy)
 tenon_bid_test(game.mission mission)
 tenon_bid_test(animation.character character "${CMAKE_CURRENT_SOURCE_DIR}/samples/library/characters/Courier_L2.glb")
 tenon_bid_test(animation.machine machine "${CMAKE_CURRENT_SOURCE_DIR}/samples/library/characters/Courier_L2.glb"

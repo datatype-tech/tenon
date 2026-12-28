@@ -1,3 +1,8 @@
+tenon_bid_test(physics.jolt physics)
+tenon_bid_test(physics.cloth cloth)
+tenon_bid_test(physics.dynamics dynamics)
+tenon_bid_test(physics.fluid fluid)
+tenon_bid_test(physics.volume volume)
 tenon_bid_test(physics.shared shared full)
 # Exercise the portable shape solver via the same Bid ABI as Jolt, without
 # requiring a cross compiler or a window system for CPU-only builds.

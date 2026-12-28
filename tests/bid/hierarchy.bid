@@ -1,0 +1,82 @@
+private var m=import("engine.core.math3");
+private var test=import("std.test");
+private var c=import("std.collections");
+private var json=import("std.json");
+
+private var translate(x) => {
+    var t=m.identity();
+    t[3]=double(x);
+    return t;
+}
+
+// Recompute inheritance using the public parent links as an independent
+// reference. Translations are integral, so exact equality is expected.
+private var check(w,local,enabled,last,record) => {
+    for (i in 0..local.length()) {
+        var visible=true;
+        var x=0;
+        for (var p=i;p>=0;p=w.parent(p)) {
+            if (!enabled.get(p)) visible=false;
+            x+=local.get(p);
+        }
+        if (w.visible(i)!=visible || w.transform(i)[3]!=double(x) ||
+            w.last_transform(i)[3]!=double(last.get(i))) return false;
+        if (record) last.set(i,x);
+    }
+    return true;
+}
+
+var main() => {
+    var w=import("engine.core.world").World();
+    const alias=w;
+    const local=c.numbers();
+    const enabled=c.bools();
+    const last=c.numbers();
+    for (i in 0..129) {
+        if (i>0 && w.spawn("Node"+json.from_integer(i).encode(),(i-1)/2)!=i) return 1;
+        local.push(0);
+        enabled.push(true);
+        last.push(0);
+    }
+    w.remember();
+    for (tick in 0..200) {
+        const id=(tick*37)%129;
+        const group=(tick*31)%53;
+        const amount=tick-100;
+        w.set_local(id,translate(amount));
+        local.set(id,amount);
+        // Reuse, dirty descendants again before commit, skip whole frames.
+        alias.transform(128);
+        alias.visible(118);
+        alias.set_local(group,translate(tick));
+        local.set(group,tick);
+        enabled.set(group,!enabled.get(group));
+        w.show(group,enabled.get(group));
+        const child=1+(tick*67)%128;
+        if (!alias.reparent(child,(tick*7)%child)) return 2;
+        if (!check(w,local,enabled,last,tick%3==0)) return 3;
+        if (tick%3==0) alias.remember();
+    }
+    const v=w.version();
+    test.assert(w.set_local(18,w.local(18)) && w.show(18,enabled.get(18)) &&
+        w.version()==v,"identical writes preserve world revision");
+    const hidden=w.spawn("Parent",0);
+    const branch=w.spawn("Branch",hidden);
+    const child=w.spawn("Child",branch);
+    w.show(0,true); w.show(hidden,false);
+    w.set_local(0,translate(0)); w.set_local(branch,translate(3));
+    test.assert(!w.visible(child) && w.transform(child)[3]==3.0,"hidden ancestor");
+    w.remember();
+    test.assert(w.reparent(branch,0) && w.visible(child),"reparent into visible branch");
+    w.set_local(branch,translate(5));
+    w.destroy(branch);
+    const new_id=w.spawn("New",0);
+    w.set_local(new_id,translate(7));
+    test.assert(!w.valid(branch) && new_id!=branch && w.visible(new_id) &&
+        w.last_transform(new_id)[3]==7.0,"recycled slot has no motion trail");
+    w.remember();
+    w.set_local(new_id,translate(9));
+    test.assert(w.last_transform(new_id)[3]==7.0 && w.transform(new_id)[3]==9.0,
+        "slot recycled before record keeps one history entry");
+    return test.report();
+}

@@ -23,7 +23,6 @@ var World() => {
     private var materials = c.numbers();
     private var parts = c.numbers();
     private var slices = c.numbers();
-    private var visibility = c.bools();
     private var attributes = c.strings();
     private var poses = import("engine.core.transforms").Transforms();
     // Bid copies objects but shares collections. Counts and version must be shared too.
@@ -33,7 +32,6 @@ var World() => {
     var init() => {
         stats.push(0);
         stats.push(0);
-        stats.push(-1);
         this.spawn("Game", -1);
     }
     var count() => stats.get(0);
@@ -67,7 +65,6 @@ var World() => {
             materials.push(-1);
             parts.push(-1);
             slices.push(0);
-            visibility.push(true);
             attributes.push("{}");
         }
         names.set(i,name);
@@ -76,7 +73,6 @@ var World() => {
         materials.set(i,-1);
         parts.set(i,-1);
         slices.set(i,0);
-        visibility.set(i,true);
         attributes.set(i,"{}");
         poses.reset(i);
         stats.set(0,stats.get(0)+1);
@@ -92,6 +88,7 @@ var World() => {
             if (p==id) return false;
             p=tree.parent(p);
         }
+        poses.invalidate(id,tree);
         tree.link(id,target);
         this.changed();
         return true;
@@ -124,25 +121,15 @@ var World() => {
 
     var show(id,enabled) => {
         if (!this.valid(id)) return false;
-        if (visibility.get(slot(id))!=enabled) {
-            visibility.set(slot(id),enabled);
-            this.changed();
-        }
+        if (tree.show(id,enabled)) this.changed();
         return true;
     }
-    var visible(id) => {
-        if (!this.valid(id)) return false;
-        var p=id;
-        while (p>=0) {
-            if (!visibility.get(slot(p))) return false;
-            p=tree.parent(p);
-        }
-        return true;
-    }
+    var visible(id) => this.valid(id) && tree.visible(id);
 
     var set_geometry(id, kind, material) => {
         if (id<=0 || !this.valid(id) || material<0) return false;
-        if (this.kind(id)!=kind) slices.set(slot(id),0);
+        if (kinds.get(slot(id))==kind && materials.get(slot(id))==material) return true;
+        if (kinds.get(slot(id))!=kind) slices.set(slot(id),0);
         kinds.set(slot(id),kind);
         materials.set(slot(id),material);
         this.changed();
@@ -175,24 +162,19 @@ var World() => {
     }
 
     var set_local(id,t) => {
-        if (!this.valid(id) || !poses.set(slot(id),t)) return false;
-        this.changed();
-        return true;
+        if (!this.valid(id)) return false;
+        const result=poses.update(id,tree,t);
+        if (result>0) this.changed();
+        return result>=0;
     }
     var local(id) => this.valid(id) ? poses.local(slot(id)) : m.identity();
     var transform(id) => {
         if (!this.valid(id)) return m.identity();
-        return poses.resolve(id,tree,this.version());
+        return poses.resolve(id,tree);
     }
     var last_transform(id) => {
         if (!this.valid(id) || !poses.remembered(slot(id))) return this.transform(id);
         return poses.last(slot(id));
     }
-    var remember() => {
-        if (stats.get(2)==this.version()) return;
-        for (i in 0..ids.length()) {
-            if (names.get(i)!="") poses.record(i,this.transform(ids.get(i)));
-        }
-        stats.set(2,this.version());
-    }
+    var remember() => poses.commit(tree,ids,names);
 }

@@ -17,13 +17,24 @@ var Transforms() => {
     private var previous=c.doubles();
     private var composed=c.doubles();
     private var recorded=c.bools();
-    private var versions=c.numbers();
+    private var valid=c.bools();
     private var stack=c.numbers();
+    private var queued=c.bools();
+    private var pending=c.numbers();
 
+    // Queue slots, not handles. A destroyed and respawned slot still needs
+    // just one history write at the next successfully presented frame.
+    private var dirty(i) => {
+        valid.set(i,false);
+        if (queued.get(i)) return;
+        queued.set(i,true);
+        pending.push(i);
+    }
     var reset(i) => {
         if (i==recorded.length()) {
             recorded.push(false);
-            versions.push(-1);
+            valid.push(false);
+            queued.push(false);
             for (k in 0..12) {
                 matrices.push(0.0);
                 previous.push(0.0);
@@ -31,24 +42,42 @@ var Transforms() => {
             }
         }
         recorded.set(i,false);
-        versions.set(i,-1);
+        this.dirty(i);
         store(matrices,i,m.identity());
     }
-    var set(i,t) => {
-        for (k in 0..12) {
-            if (!math.finite(t[k])) return false;
+
+    // Resolving a node always resolves its ancestors. An invalid node
+    // therefore cannot have a valid descendant, even after a second edit.
+    var invalidate(id,tree) => {
+        if (!valid.get(links.slot(id))) return;
+        stack.clear();
+        stack.push(id);
+        for (var j=0;j<stack.length();j++) {
+            const node=stack.get(j);
+            this.dirty(links.slot(node));
+            for (var p=tree.child(node);p>=0;p=tree.sibling(p))
+                if (valid.get(links.slot(p))) stack.push(p);
         }
+    }
+    var update(id,tree,t) => {
+        const i=links.slot(id);
+        var same=true;
+        for (k in 0..12) {
+            if (!math.finite(t[k])) return -1;
+            if (matrices.get(i*12+k)!=t[k]) same=false;
+        }
+        if (same) return 0;
         store(matrices,i,t);
-        return true;
+        this.invalidate(id,tree);
+        return 1;
     }
     var local(i) => read(matrices,i);
 
-    // Resolve an entire chain iteratively, stopping at the nearest current
-    // ancestor. Reuse the scratch stack even for very deep imported trees.
-    var resolve(id,tree,version) => {
+    var resolve(id,tree) => {
+        if (valid.get(links.slot(id))) return read(composed,links.slot(id));
         stack.clear();
         var p=id;
-        while (p>=0 && versions.get(links.slot(p))!=version) {
+        while (p>=0 && !valid.get(links.slot(p))) {
             stack.push(links.slot(p));
             p=tree.parent(p);
         }
@@ -57,14 +86,20 @@ var Transforms() => {
             const i=stack.get(j);
             result=m.compose(result,read(matrices,i));
             store(composed,i,result);
-            versions.set(i,version);
+            valid.set(i,true);
         }
         return result;
     }
     var remembered(i) => recorded.get(i);
     var last(i) => read(previous,i);
-    var record(i,t) => {
-        store(previous,i,t);
-        recorded.set(i,true);
+    var commit(tree,ids,names) => {
+        for (j in 0..pending.length()) {
+            const i=pending.get(j);
+            queued.set(i,false);
+            if (names.get(i)=="") continue;
+            store(previous,i,this.resolve(ids.get(i),tree));
+            recorded.set(i,true);
+        }
+        pending.clear();
     }
 }
