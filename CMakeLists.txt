@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.28)
-project(Tenon LANGUAGES C)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/bid.mod")
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/bid.mod" sdk_package)
+if(NOT sdk_package MATCHES "^package tenon ([0-9]+[.][0-9]+[.][0-9]+)$")
+    message(FATAL_ERROR "Expected package tenon X.Y.Z in bid.mod")
+endif()
+project(Tenon VERSION "${CMAKE_MATCH_1}" LANGUAGES C)
 
 option(TENON_BUILD_DEPENDENCIES "Build the Bid engine with its pinned native dependencies" ON)
 option(TENON_LEGACY_ABI "Also build the standalone Tenon runtime ABI v1" OFF)
@@ -175,7 +180,7 @@ add_custom_command(
     OUTPUT "${app}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
     COMMAND "${BID}" build . -O2 --link "$<TARGET_FILE:tenon_native>" -o "${app}"
-    DEPENDS main.bid ${bid_sources} tenon_native "${BID}"
+    DEPENDS main.bid bid.mod ${bid_sources} tenon_native "${BID}"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     VERBATIM)
 set(game_launcher "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/ember-crossing")

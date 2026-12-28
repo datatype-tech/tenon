@@ -38,18 +38,18 @@ var SDK() => {
         return false;
     }
 
-    // One generated link keeps bid.mod portable and makes 'bid check .' work directly.
-    var bind(project) => {
-        const dir=project+"/.tenon";
-        if (!fs.is_dir(dir) && !fs.mkdir(dir)) return false;
-        const link=dir+"/sdk";
-        var check=import("std.collections").strings();
-        check.push("-L"); check.push(link);
-        const symbolic=proc.run("test",check)==0;
-        if (!symbolic && fs.exists(link)) return false;
-        var args=import("std.collections").strings();
-        args.push(symbolic ? "-sfnT" : "-sT");
-        args.push("--"); args.push(root); args.push(link);
-        return call("ln",args)==0;
+    var version() => {
+        const file=import("std").result(fs.read(root+"/bid.mod"));
+        if (!file.ok || !file.value.starts_with("package tenon ")) return "";
+        return file.value.replace("package tenon ","").replace("\n","").replace("\r","");
     }
+
+    var manifest(action,project,preview) => {
+        var args=import("std.collections").strings();
+        for (arg in ["-B",root+"/portable/manifest.py",action,project,"--bid",compiler]) args.push(arg);
+        if (preview) args.push("--dry-run");
+        return call("python3",args);
+    }
+
+    var bind(project) => this.manifest("bind",project,false)==0;
 }

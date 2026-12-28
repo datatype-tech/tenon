@@ -11,6 +11,7 @@ import tempfile
 from pack import pack, notices, shaders
 from toolchain import Compiler
 import chunks
+import manifest
 import webpage
 import wasm
 
@@ -47,7 +48,7 @@ def stage(work, sdk, project):
     overlay = root / ".tenon/sdk"
     mirror(project, root, True)
     overlay.mkdir(parents=True)
-    shutil.copyfile(sdk / "bid.mod", overlay / "bid.mod")
+    (overlay / "bid.mod").write_text(manifest.package(sdk, project))
     for folder in ("engine", "native", "samples"):
         mirror(sdk / folder, overlay / folder)
     mirror(sdk / "portable/sdk", overlay)

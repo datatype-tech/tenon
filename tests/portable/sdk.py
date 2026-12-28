@@ -27,9 +27,18 @@ with tempfile.TemporaryDirectory(prefix="tenon-player-") as tmp:
     project = root / "新的 Project"
     dest = root / "Test output"
     run(app, "init", project, "--template", "meridian")
+    # Legacy projects build against the managed compatibility view on each ABI.
+    mod = project / "bid.mod"
+    old = "package game 1.2.3\nrequire tenon 0.1.0 .tenon/sdk\n"
+    mod.write_text(old)
     run(app, "package", project, "--target", "all", "-o", dest, fail=True)
     assert not dest.exists()
-    run(app, "package", project, "-o", dest)
+    assert "compatibility" in run(app, "package", project, "-o", dest)
+    assert mod.read_text() == old
+    run(app, "upgrade", project, "--dry-run")
+    assert mod.read_text() == old
+    run(app, "upgrade", project)
+    assert mod.read_text() != old and mod.read_text().startswith("package game 1.2.3")
     assert (dest / "licenses/SDL3.txt").is_file()
     assert (dest / "licenses/meshoptimizer.txt").is_file()
     with (dest / "game").open("rb") as data:

@@ -66,7 +66,9 @@ var init(sdk,dir,template) => {
     if (!fs.exists(dir) && !import("engine.app.output").folder(dir)) return 1;
     const contents=std.result(fs.list(dir));
     if (!contents.ok || contents.value.length()!=0) return cli.error("expected an empty directory: "+dir);
-    if (!sdk.bind(dir) || !fs.write(dir+"/bid.mod","package game 0.1.0\nrequire tenon 0.1.0 .tenon/sdk\n") ||
+    const version=sdk.version();
+    if (version=="" || !sdk.bind(dir) ||
+        !fs.write(dir+"/bid.mod","package game 0.1.0\nrequire tenon "+version+" .tenon/sdk\n") ||
         !fs.write(dir+"/.gitignore","/.tenon/\n/build/\n/tenon-game.png\n") ||
         !((template=="starter" || template=="coop") ? starter(sdk.root,dir,template) :
             sample(sdk.root,dir,template)))

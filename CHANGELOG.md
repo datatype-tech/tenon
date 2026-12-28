@@ -1,0 +1,36 @@
+# Tenon 更新记录
+
+## 0.4.0 · 2026-12-28
+
+这是 Bid 引擎的开发版。旧 CMake 工程曾用过 0.3.0，早期 Bid 工程声明的是 0.1.0。0.4.0 统一 SDK 与构建版本。新游戏自己的初始版本仍为 0.1.0。已有工程先看[升级与兼容](guides/compatibility.md)。
+
+### 开发和调试
+
+- 编辑器能保存、放置和同步[预制体](guides/prefabs.md)，显示覆盖项和冲突。`tenon assets` 能追踪引用并定位缺失文件。
+- [动画状态机](guides/motion.md)可视化预览骨骼、过渡条件和混合。[多边形导航](guides/navigation.md)支持分步搜索、门和小队避让。
+- [脚本检查点](guides/script-debug.md)可观察公开状态、设置条件断点、单步继续和离线复查轨迹。
+- 增加可恢复的[存档迁移](guides/saves.md)、跨端共享刚体求解器和长音频的[分页解码](guides/audio-animation.md)。
+- [双人示例](guides/networking.md)包含本地房间服务和输入确认。轻量桌面客户端可用 `--headless --realtime` 运行联机测试。
+
+### 画面与资源
+
+- [虚拟网格](guides/virtual-mesh.md)按共享预算复用 GPU 顶点页，支持[多地形](guides/detail.md)和[按区域预读](guides/regions.md)。
+- [glTF 管线](guides/scenes.md)新增 KHR 和 EXT meshopt 解码。`tenon meshpack` 支持无损压缩自包含 GLB。
+- WebGPU 继续使用计算光追。可启用[多线程 Wasm](guides/web-workers.md)并行执行 CPU 光追和摄影任务。完成的游戏可释放 Wasm 内存和计算缓冲区。
+
+### 交付
+
+- 可单独构建 [Linux ARM64 游戏和轻量 SDK](guides/arm64.md)。Web、Windows x86-64、Linux x86-64 保留原有 `all` 目录布局。
+- [安装包工具](guides/installers.md)生成 MSI、DEB 和 SHA-256 清单。签名需要发行方自己的证书和密钥。
+- [设备验收](guides/production.md)区分物理设备、软件图形后端和未验证项目。增加可选 NGX 帧证据、移动触控、手柄与双声道检查。
+- 恢复独立的旧版生命周期 ABI v1 构建。依赖准备脚本使用固定 Bid 提交与带摘要校验的源码包。
+
+### 验收范围
+
+使用 QEMU、Wine、软件 Vulkan、浏览器软件适配器得到的结果只覆盖对应路径。RTX 上的 DLSS、原生 Windows、Android、实体手柄和实际声道仍需目标设备验收。更多限制见[生产检查表](guides/production.md)。
+
+## 版本与发布节奏
+
+- 主分支按可独立回归的改动提交。已发布的功能批次递增次版本，兼容性修复递增补丁版本。1.0 之前每次更新都说明存档、资源格式和 API 的兼容范围。
+- 发布前核对 `bid.mod`、CMake 的 `CMAKE_PROJECT_VERSION`、`tenon --version` 和新建工程的 `require tenon`。执行[构建和回归](CONTRIBUTING.md)及本次变动涉及的跨端测试。记录无法覆盖的硬件和缺失的签名。
+- 使用与清单一致的带注释 Git 标签 `vX.Y.Z` 标记通过检查的提交。针对同一标签的修复应发布新的补丁版本。不要移动既有标签。

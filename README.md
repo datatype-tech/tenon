@@ -1,5 +1,7 @@
 # Tenon
 
+[0.4.0 更新记录](CHANGELOG.md) · [工程升级与兼容](guides/compatibility.md) · [生产验收清单](guides/production.md)
+
 Tenon 是用 [Bid](https://github.com/datatype-tech/bid) 开发的树形游戏引擎。`Game` 是根实体，嵌套的实体组成世界。同一套 Bid 游戏源码可构建成网页游戏、Windows x86-64、Linux x86-64 和 [Linux ARM64](guides/arm64.md) 游戏。完整 Linux 运行时还可无头出图、导出过场动画和离线混音。
 
 [main.bid](main.bid) 只有一行启动调用。世界、游戏循环、动画、特效、混音、CPU 着色与重建由 Bid 实现。`native/` 通过 `bid-bind`、`std.native` 和 C ABI 接入底层库。WebAssembly、Windows 和 Linux 轻量播放器共用 Bid 游戏循环，平台适配和资源解码在 `portable/`。网页通过 WebGPU 运行 WGSL 计算着色器，桌面轻量版运行同一份代码编译出的 Vulkan SPIR-V。场景可见性、反射与阴影均由光线求交计算。每个项目源码文件最多 200 行，构建时自动检查。

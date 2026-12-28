@@ -39,7 +39,7 @@ bool ngx_extensions(VkInstance instance, VkPhysicalDevice gpu, const char** name
         .SDKVersion = NVSDK_NGX_Version_API,
         .FeatureID = NVSDK_NGX_Feature_SuperSampling,
         .Identifier.IdentifierType = NVSDK_NGX_Application_Identifier_Type_Project_Id,
-        .Identifier.v.ProjectDesc = {TENON_NGX_ID, NVSDK_NGX_ENGINE_TYPE_CUSTOM, "0.1.0"},
+        .Identifier.v.ProjectDesc = {TENON_NGX_ID, NVSDK_NGX_ENGINE_TYPE_CUSTOM, TENON_SDK_VERSION},
         .ApplicationDataPath = path};
     VkExtensionProperties* extensions = NULL;
     uint32_t n = 0;
@@ -71,7 +71,7 @@ bool ngx_open(Gpu* g) {
     if (!path)
         return false;
     n->initialized = ok(NVSDK_NGX_VULKAN_Init_with_ProjectID(
-                            TENON_NGX_ID, NVSDK_NGX_ENGINE_TYPE_CUSTOM, "0.1.0", path,
+                            TENON_NGX_ID, NVSDK_NGX_ENGINE_TYPE_CUSTOM, TENON_SDK_VERSION, path,
                             g->d.instance, g->d.gpu, g->d.device, vkGetInstanceProcAddr,
                             vkGetDeviceProcAddr, NULL, NVSDK_NGX_Version_API),
                         "Init");

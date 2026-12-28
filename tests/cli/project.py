@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 
-from common import EXE, check, png
+from common import EXE, ROOT, check, png
 
 
 def cli(where, *args, expect=0, exe=EXE):
@@ -16,7 +16,8 @@ def cli(where, *args, expect=0, exe=EXE):
 
 
 def project(root):
-    assert cli(root, "--version").startswith("Tenon 0.1.0")
+    version = (ROOT / "bid.mod").read_text().strip().split()[-1]
+    assert cli(root, "--version").strip() == f"Tenon {version}"
     doctor = json.loads(cli(root, "doctor", "--json"))
     assert doctor["ok"] and doctor["targets"][0]["target"] == "linux"
     cli(root, "doctor", "--target", "invalid", expect=2)
@@ -25,6 +26,7 @@ def project(root):
     game = root / name
     cli(root, "init", name)
     assert all((game / f).is_file() for f in ("bid.mod", "main.bid", "game.bid"))
+    assert f"require tenon {version} .tenon/sdk" in (game / "bid.mod").read_text()
     assert not list(game.glob("*.cpp"))
     cli(root, "init", name, expect=2)
     cli(game, "check")

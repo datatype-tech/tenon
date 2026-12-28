@@ -4,9 +4,10 @@ private var path=import("std.path");
 private var targets=import("engine.project.targets");
 private var cli=import("engine.project.sdk");
 
-var handles(cmd) => cmd=="doctor" || cmd=="--version" || cmd=="init" || cmd=="check" || cmd=="build" || cmd=="run" || cmd=="package";
+var handles(cmd) => cmd=="doctor" || cmd=="--version" || cmd=="init" || cmd=="upgrade" || cmd=="check" || cmd=="build" || cmd=="run" || cmd=="package";
 
 var portable_help() => {
+    print("       tenon upgrade [DIR] [--dry-run]   Check and update a managed Tenon requirement\n");
     print("       tenon init [DIR] [--template starter|coop|crossing|voyage|showcase|meridian]\n");
     print("       tenon doctor [--json]   |   tenon --version\n");
     print("       tenon check|build|run|package [DIR] [--target linux-live|linux-arm64|windows|web]\n");
@@ -16,6 +17,7 @@ var portable_help() => {
 
 var help() => {
     print("       tenon doctor [--target linux|linux-live|linux-arm64|windows|web|all|video] [--json]   |   tenon --version\n");
+    print("       tenon upgrade [DIR] [--dry-run]   Check and update a managed Tenon requirement\n");
     print("       tenon init [DIR] [--template starter|coop|crossing|voyage|showcase|meridian]\n");
     print("       tenon check [DIR] [--target linux|linux-live|linux-arm64|windows|web|all]\n");
     print("       tenon build [DIR] [--release] [--target linux|linux-live|linux-arm64|windows|web|all]\n");
@@ -57,6 +59,7 @@ var execute(cmd) => {
     var release=cmd=="package";
     var dest="";
     var json=false;
+    var preview=false;
     var target="";
     var pass=import("std.collections").strings();
     for (var i=2;i<proc.argc();i++) {
@@ -66,9 +69,10 @@ var execute(cmd) => {
             break;
         }
         if (arg=="--help" || arg=="-h") { help(); return 0; }
+        if (cmd=="upgrade" && arg=="--dry-run" && !preview) { preview=true; continue; }
         if (arg=="--json" && cmd=="doctor" && !json) { json=true; continue; }
         if (arg=="--release" && (cmd=="build" || cmd=="run")) { release=true; continue; }
-        if (arg=="--target" && cmd!="init" && cmd!="--version" && i+1<proc.argc() && target=="") {
+        if (arg=="--target" && cmd!="init" && cmd!="upgrade" && cmd!="--version" && i+1<proc.argc() && target=="") {
             i++;
             target=proc.arg(i);
             if ((cmd=="doctor" || cmd=="package") && target=="video") continue;
@@ -96,11 +100,12 @@ var execute(cmd) => {
     var sdk=cli.SDK();
     if (!sdk.locate()) return cli.error("cannot find the Tenon SDK beside the executable");
     if (cmd=="--version") {
-        const manifest=import("std").result(fs.read(sdk.root+"/bid.mod"));
-        if (!manifest.ok) return cli.error("cannot read SDK manifest");
-        print("{str}",manifest.value.replace("package tenon ","Tenon "));
+        const version=sdk.version();
+        if (version=="") return cli.error("cannot read SDK manifest");
+        print("Tenon {str}\n",version);
         return 0;
     }
+    if (cmd=="upgrade") return sdk.manifest("upgrade",dir,preview);
     if (target=="") target=sdk.portable_target!="" ? sdk.portable_target : "linux";
     if (sdk.portable_target!="" && (target=="linux" || target=="video" || target=="all"))
         return cli.error("target "+target+" requires a full SDK (use --target "+sdk.portable_target+")");
