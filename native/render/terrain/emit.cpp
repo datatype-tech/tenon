@@ -10,6 +10,11 @@ struct DrawVertex {
     double u, v;
 };
 
+static DrawVertex shared(const LandKnot& p, double u, double v) {
+    return {{p.p[0],p.p[1],p.p[2]}, {p.n[0],p.n[1],p.n[2]},
+            {p.previous[0],p.previous[1],p.previous[2]}, u, v};
+}
+
 struct Batch {
     const Terrain& field;
     const int64_t id;
@@ -51,17 +56,35 @@ struct Batch {
 bool Terrain::emit(int64_t frame, int material, int object) {
     const auto before = rt_frame(frame)->triangles;
     Batch batch{*this, frame, material, object};
+    seams = edges.added;
+    const int quantum = LAND_UNIT / resolution;
     for (Tile tile : cut) {
         const auto& src = pages.at(tile).points;
         DrawVertex v[samples];
-        for (int i = 0; i < samples; ++i) v[i] = batch.transform(src[i]);
+        const int step = tile.size / cells * quantum;
+        const int x0 = tile.x * quantum, z0 = tile.z * quantum;
+        bool boundary = edges.links && (!tile.x || !tile.z || tile.x + tile.size == resolution ||
+                                        tile.z + tile.size == resolution);
+        for (int i = 0; i < samples; ++i) {
+            v[i] = batch.transform(src[i]);
+            if (boundary) {
+                auto* p = land_lookup(&edges, x0 + i % stride * step, z0 + i / stride * step);
+                if (p) v[i] = shared(*p, v[i].u, v[i].v);
+            }
+        }
         for (int z = 0; z < cells; ++z) for (int x = 0; x < cells; ++x) {
             const int a = z * stride + x, c = a + stride + 1;
             const VertexSample* mid[4] = {x == 0 ? batch.edge(tile, 0, z) : nullptr,
                 z == cells - 1 ? batch.edge(tile, 1, x) : nullptr,
                 x == cells - 1 ? batch.edge(tile, 2, z) : nullptr,
                 z == 0 ? batch.edge(tile, 3, x) : nullptr};
-            if (!mid[0] && !mid[1] && !mid[2] && !mid[3]) {
+            LandRun runs[4]{};
+            bool fan = mid[0] || mid[1] || mid[2] || mid[3];
+            if (boundary) for (int side = 0; side < 4; ++side) {
+                runs[side] = land_between(&edges, side, x0 + x * step, z0 + z * step, step);
+                fan |= runs[side].count > 0;
+            }
+            if (!fan) {
                 if (!batch.triangle(v[a], v[a + stride], v[c]) ||
                     !batch.triangle(v[c], v[a + 1], v[a])) return false;
                 continue;
@@ -72,7 +95,19 @@ bool Terrain::emit(int64_t frame, int material, int object) {
             for (int side = 0; side < 4; ++side) {
                 auto& from = v[corners[side]];
                 auto& to = v[corners[side + 1]];
-                if (!mid[side]) {
+                auto run = runs[side];
+                if (run.count) {
+                    DrawVertex prev = from;
+                    for (int k = 0; k < run.count; ++k) {
+                        const auto& p = run.start[k * run.stride];
+                        double at = double(p.at) / LAND_UNIT;
+                        auto next = shared(p, side % 2 ? at : double(side == 2),
+                                           side % 2 ? double(side == 1) : at);
+                        if (!batch.triangle(center, prev, next)) return false;
+                        prev = next;
+                    }
+                    if (!batch.triangle(center, prev, to)) return false;
+                } else if (!mid[side]) {
                     if (!batch.triangle(center, from, to)) return false;
                 } else {
                     ++seams;

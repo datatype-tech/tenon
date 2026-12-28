@@ -10,6 +10,11 @@ extern "C" {
 /* Start a group of up to sixteen independent fields. The mask contains the
  * visible slots. Returns the shared page budget or -1 on an invalid request. */
 int32_t tenon_terrain_batch(int64_t frame, int32_t mask);
+/* Prepare linked fields without drawing, join their active cuts along
+ * +X (axis 0) or +Z (axis 1), then finish each field exactly once. */
+int32_t tenon_terrain_capacity(int64_t frame);
+int32_t tenon_terrain_link(int64_t frame, int32_t a, int32_t b, int32_t axis);
+int32_t tenon_terrain_finish(int64_t frame, int32_t slot, int32_t material, int32_t object);
 int32_t tenon_terrain_select(int64_t frame, int32_t slot);
 int64_t tenon_terrain_info(int64_t frame, int32_t slot, int32_t key);
 int32_t tenon_terrain_matrix(int64_t frame, int32_t slot, double xx, double xy, double xz, double ox,

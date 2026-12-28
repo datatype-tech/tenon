@@ -89,6 +89,7 @@ add_library(tenon_native SHARED ${tenon_shared_physics}
     native/audio/spatial.c native/audio/wave.c
     native/export/meshpack.c native/export/report.c native/export/movie.c native/export/encoder.c native/export/snapshot.c native/export/stage.c native/export/materials.c
     native/render/environment.c native/render/volumes.c native/render/film.c
+    native/render/terrain/join.cpp native/render/terrain/emit.cpp
     native/render/terrain/fields.cpp native/render/terrain/pages.cpp native/render/terrain/buffer.cpp
     native/render/clusters/state.c
     native/render/frame.c native/render/dome.c native/render/dlss.c native/render/mesh.cpp native/render/submit.c native/render/material.c native/render/image.c
@@ -150,7 +151,7 @@ target_sources(tenon_native PRIVATE native/render/cpu/probes.cpp native/render/c
 if(TENON_NATIVE_PREVIEW)
     target_compile_definitions(tenon_native PRIVATE TENON_NATIVE_PREVIEW=1)
     target_sources(tenon_native PRIVATE native/render/clusters/hierarchy.cpp native/render/clusters/simplify.cpp)
-    target_sources(tenon_native PRIVATE native/render/terrain/selection.cpp native/render/terrain/emit.cpp)
+    target_sources(tenon_native PRIVATE native/render/terrain/selection.cpp)
     target_sources(tenon_native PRIVATE native/render/cpu/preview.cpp
         native/render/cpu/display.cpp native/render/cpu/night.cpp
         native/render/cpu/sky.cpp native/render/cpu/water.cpp)

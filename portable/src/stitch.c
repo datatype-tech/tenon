@@ -17,12 +17,26 @@ static int midpoint(int edges[4][2], int side, int k) {
         return -1;
     return base + (2 * (k % 4) + 1) * (side % 2 ? 1 : 9);
 }
+static Corner shared(const LandKnot* p, float u, float v) {
+    return (Corner){vec(p->p[0],p->p[1],p->p[2]), vec(p->n[0],p->n[1],p->n[2]), u,v,0,0};
+}
+
 static int cell(Page* p, int edges[4][2], int material, uint32_t tag, int x, int z) {
     const int offset = z * 9 + x;
     const int start = p->vertex + offset;
     int mid[] = {x == 0 ? midpoint(edges, 0, z) : -1, z == 7 ? midpoint(edges, 1, x) : -1,
                  x == 7 ? midpoint(edges, 2, z) : -1, z == 0 ? midpoint(edges, 3, x) : -1};
-    if (mid[0] < 0 && mid[1] < 0 && mid[2] < 0 && mid[3] < 0) {
+    LandRun runs[4] = {0};
+    bool fan = mid[0] >= 0 || mid[1] >= 0 || mid[2] >= 0 || mid[3] >= 0;
+    if (land.edges.links && (!x || !z || x == 7 || z == 7)) {
+        int quantum = LAND_UNIT / land.cells, step = p->tile.size / 8 * quantum;
+        for (int i = 0; i < 4; ++i) {
+            runs[i] = land_between(&land.edges, i, p->tile.x * quantum + x * step,
+                                   p->tile.z * quantum + z * step, step);
+            fan |= runs[i].count > 0;
+        }
+    }
+    if (!fan) {
         port_face(start, start + 9, start + 10);
         port_face(start + 10, start + 1, start);
         return 0;
@@ -39,6 +53,14 @@ static int cell(Page* p, int edges[4][2], int material, uint32_t tag, int x, int
     int count = 0;
     for (int i = 0; i < 4; ++i) {
         int left = start + corners[i], right = start + corners[i + 1];
+        for (int j = 0; j < runs[i].count; ++j) {
+            const LandKnot* knot = runs[i].start + runs[i].stride * j;
+            float at = (float)knot->at / LAND_UNIT;
+            Corner v = shared(knot, i % 2 ? at : (i == 2), i % 2 ? (i == 1) : at);
+            int next = port_emit(v, material, tag);
+            port_face(c, left, next);
+            left = next;
+        }
         if (mid[i] < 0)
             port_face(c, left, right);
         else {
@@ -51,7 +73,7 @@ static int cell(Page* p, int edges[4][2], int material, uint32_t tag, int x, int
 }
 int32_t tenon_terrain_draw(int64_t frame, int32_t material, int32_t object) {
     if (frame != 1 || !land.pending || land.cursor != land.misses || object < 1 ||
-        (unsigned)material >= view.materials || !port_reserve(land.requested * 224))
+        (unsigned)material >= view.materials || !port_reserve(land.requested * 224 + land.edges.added))
         return 0;
     land.pending = false;
     int before = port_count();
@@ -59,7 +81,15 @@ int32_t tenon_terrain_draw(int64_t frame, int32_t material, int32_t object) {
     for (int i = 0; i < land.requested; i++) {
         Page* p = land.active[i];
         for (int j = 0; j < SAMPLES; j++) {
-            int k = port_emit(port_transform(p->grid[j]), material, tag);
+            Corner v = port_transform(p->grid[j]);
+            if (land.edges.links) {
+                int quantum = LAND_UNIT / land.cells, step = p->tile.size / 8 * quantum;
+                const LandKnot* q = land_lookup(&land.edges, p->tile.x * quantum + j % 9 * step,
+                                               p->tile.z * quantum + j / 9 * step);
+                if (q)
+                    v = shared(q, v.u, v.v);
+            }
+            int k = port_emit(v, material, tag);
             if (!j)
                 p->vertex = k;
         }
@@ -76,5 +106,7 @@ int32_t tenon_terrain_draw(int64_t frame, int32_t material, int32_t object) {
                 seams += cell(p, edges, material, tag, x, z);
     }
     land.triangles = port_count() - before;
-    return seams == land.seams;
+    bool ok = seams == land.seams;
+    land.seams += land.edges.added;
+    return ok;
 }

@@ -4,6 +4,14 @@ private var mesh=import("tenon.native.mesh");
 private const zero=[0.0,0.0,0.0];
 private const one=[1.0,1.0,1.0];
 
+private var Waves() => {
+    var sample(x,z) => {
+        const u=6.283185307179586*x;
+        const v=6.283185307179586*z;
+        return [0.27*(math.sin(u)+math.sin(v)),-1.69646*math.cos(u),1.0,-1.69646*math.cos(v)];
+    }
+}
+
 private var Hill() => {
     var sample(x,z) => {
         const a=0.23*x;
@@ -50,8 +58,38 @@ var Game() => {
     }
     var step(command) => true;
     var pilot() => import("tenon.engine.gameplay.command").Command();
+    private var seam(f,capture) => {
+        capture.detail=0.05;
+        if (frame_no==7) {
+            if (!scene.terrain.detach(top)) return false;
+            scene.camera.eye=[-4.0,5.0,0.0];
+            scene.camera.target=zero;
+            scene.camera.ortho_height=4.0;
+            const green=[0.01,0.64,0.04];
+            const mat=scene.surface(green,0.0,0.92,0.0,1.5,green,0,1.0,green,0.0);
+            top=scene.add("West",0,"terrain",mat,[-4.0,0.0,0.0],zero,one);
+            base=scene.add("East",0,"terrain",mat,[4.0,0.0,0.0],zero,one);
+            if (!scene.terrain.attach(top,Waves(),8.0,8,-1.0,1.0,1,0.05) ||
+                !scene.terrain.attach(base,Waves(),8.0,64,-1.0,1.0,64,0.05)) return false;
+        }
+        if (frame_no==8 && !scene.terrain.connect(top,base,"x")) return false;
+        if (frame_no==11) {
+            const m=import("tenon.engine.core.math3");
+            const t=m.transform([21543.1,0.0,16129.25],[0.0,37.0,0.0],[1.15,1.0,1.2]);
+            scene.camera.eye=m.point(t,[-4.0,5.0,0.0]);
+            scene.camera.target=m.point(t,zero);
+            scene.world.set_local(top,m.compose(t,m.transform([-4.0,0.0,0.0],zero,one)));
+            scene.world.set_local(base,m.compose(t,m.transform([4.0,0.0,0.0],zero,one)));
+        }
+        if (!scene.terrain.budget(frame_no==9 ? 2 : 65) || !capture.render(f,scene)) return false;
+        const extra=scene.terrain.metric(f,top,8);
+        print("Joined hill | {num} vertices\n",extra);
+        return extra==(frame_no==7 || frame_no==9 ? 0 : 56) &&
+            scene.terrain.metric(f,base,9)==(frame_no==7 ? 0 : 1);
+    }
     var draw(f,capture) => {
         frame_no++;
+        if (frame_no>=7) return this.seam(f,capture);
         if (frame_no==3) scene.camera.eye[0]=6.07;
         if (frame_no==4) {
             scene.camera.eye=[-71.0,6.0,-80.0];

@@ -6,9 +6,14 @@ static TerrainPages first;
 static TerrainPages* fields[16] = {&first};
 TerrainPages* port_field = &first;
 
+TerrainPages* port_get_field(int slot) {
+    return (unsigned)slot < 16 ? fields[slot] : NULL;
+}
+
 static void release(int i) {
     if (!fields[i])
         return;
+    land_reset(&fields[i]->edges);
     free(fields[i]->pages);
     if (i) {
         free(fields[i]);
@@ -27,9 +32,14 @@ void port_free_pages(void) {
 int32_t tenon_terrain_batch(int64_t frame, int32_t mask) {
     if (frame != 1 || (unsigned)mask > 65535)
         return -1;
-    for (int i = 0; i < 16; ++i)
+    for (int i = 0; i < 16; ++i) {
         if (!(mask & (1 << i)) && fields[i] && (i || fields[i]->pages))
             release(i);
+        else if (fields[i]) {
+            land_reset(&fields[i]->edges);
+            fields[i]->pending = fields[i]->selecting = false;
+        }
+    }
     port_field = &first;
     return low(PAGE_LIMIT, (MAX_TRIANGLES - port_count()) / 224);
 }
@@ -48,11 +58,15 @@ int32_t tenon_terrain_select(int64_t frame, int32_t slot) {
 }
 
 int64_t tenon_terrain_info(int64_t frame, int32_t slot, int32_t key) {
-    if (frame != 1 || (unsigned)key > 8 || (unsigned)slot >= 16)
+    if (frame != 1 || (unsigned)key > 10 || (unsigned)slot >= 16)
         return -1;
     const TerrainPages* t = fields[slot];
     if (!t || !t->pages)
         return -1;
+    if (key == 9)
+        return t->edges.added;
+    if (key == 10)
+        return t->edges.links;
     if (key == 8)
         return t->token;
     int64_t counts[] = {2LL * t->cells * t->cells, t->requested, t->resident, t->hits,

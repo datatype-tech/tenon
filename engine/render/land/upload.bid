@@ -6,7 +6,7 @@ private var stitch=import("engine.render.land.stitch");
 private var matrix(id,slot,t) => api.matrix(id,slot,t[0],t[1],t[2],t[3],t[4],t[5],t[6],t[7],
     t[8],t[9],t[10],t[11])==1;
 
-var draw(frame,world,slot,pages,slots,config,source,cut) => {
+private var draw(frame,world,slot,pages,slots,config,source,cut,linked) => {
     if (api.select(frame,slot)!=1) return false;
     const entity=slots.get(slot*5);
     const cells=slots.get(slot*5+1);
@@ -43,8 +43,45 @@ var draw(frame,world,slot,pages,slots,config,source,cut) => {
             if (api.vertex(frame,vertex[0],vertex[1],vertex[2],vertex[3])==0) return false;
         }
     }
+    if (linked) return true;
     const material=world.material(entity);
     if (renderer==0 && !stitch.draw(mesh.Mesh(frame,entity,material,t,world.last_transform(entity)),cut,size))
         return false;
     return api.draw(frame,material,mesh.object_id(entity))==1;
+}
+
+var batch(frame,world,slots,config,fields,cut,joins,cap) => {
+    const n=slots.length()/5;
+    var visible=0;
+    var weight=0;
+    var mask=0;
+    var bit=1;
+    for (i in 0..n) {
+        const id=slots.get(i*5);
+        if (id>0 && world.valid(id) && world.visible(id)) {
+            if (world.kind(id)!="terrain") return false;
+            mask+=bit;
+            visible++;
+            weight+=slots.get(i*5+2)-1;
+        } else slots.set(i*5+4,0);
+        bit*=2;
+    }
+    // Reserve one root per visible field before sharing the extra pages
+    // in proportion to demand. Cumulative rounding preserves the cap.
+    var available=import("std.math").min(cap,api.batch(frame,mask));
+    if (joins.begin(mask)) available=import("std.math").min(available,api.capacity(frame));
+    if (available<visible) return false;
+    const extra=import("std.math").min(available-visible,weight);
+    var requested=0;
+    var given=0;
+    for (i in 0..n) {
+        if (mask%2==1) {
+            requested+=slots.get(i*5+2)-1;
+            const share=weight==0 ? 0 : requested*extra/weight;
+            if (!draw(frame,world,i,1+share-given,slots,config,fields.get(i),cut,joins.active(i))) return false;
+            given=share;
+        }
+        mask/=2;
+    }
+    return joins.draw(frame,world,slots);
 }

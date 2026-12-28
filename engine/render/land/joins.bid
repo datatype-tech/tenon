@@ -1,0 +1,80 @@
+private var api=import("native.terrain");
+private var mesh=import("engine.render.mesh");
+
+private var bit(slot) => {
+    var n=1;
+    for (i in 0..slot) n*=2;
+    return n;
+}
+
+private var live(mask,i) => mask/bit(i)%2!=0;
+
+// Store slot indices only while both handles remain attached. One edge
+// can have one peer. Adjacent fields need not use the same page budget.
+var Joins() => {
+    private var edges=import("std.collections").numbers();
+    private var selected=0;
+
+    var connect(a,b,direction) => {
+        if (a<0 || b<0 || a==b || (direction!="x" && direction!="z")) return false;
+        const axis=direction=="x" ? 0 : 1;
+        var empty= -1;
+        for (var i=0;i<edges.length();i+=3) {
+            const left=edges.get(i);
+            const right=edges.get(i+1);
+            if (left<0) { empty=i; continue; }
+            if ((a==left && b==right) || (a==right && b==left)) return false;
+            if (edges.get(i+2)==axis && (a==left || b==right)) return false;
+        }
+        if (empty<0) {
+            for (n in [a,b,axis]) edges.push(n);
+        } else {
+            edges.set(empty,a);
+            edges.set(empty+1,b);
+            edges.set(empty+2,axis);
+        }
+        return true;
+    }
+    var remove(a,b) => {
+        if (a<0) return false;
+        var found=false;
+        for (var i=0;i<edges.length();i+=3) {
+            const left=edges.get(i);
+            const right=edges.get(i+1);
+            if (left>=0 && ((a==left && (b<0 || b==right)) || (a==right && (b<0 || b==left)))) {
+                edges.set(i,-1);
+                found=true;
+            }
+        }
+        return found;
+    }
+    var begin(mask) => {
+        selected=0;
+        for (var i=0;i<edges.length();i+=3) {
+            const a=edges.get(i);
+            const b=edges.get(i+1);
+            if (a<0 || !live(mask,a) || !live(mask,b)) continue;
+            if (!live(selected,a)) selected+=bit(a);
+            if (!live(selected,b)) selected+=bit(b);
+        }
+        return selected>0;
+    }
+    var active(i) => selected>0 && live(selected,i);
+    var draw(frame,world,slots) => {
+        if (selected==0) return true;
+        for (var i=0;i<edges.length();i+=3) {
+            const a=edges.get(i);
+            const b=edges.get(i+1);
+            if (a<0 || !live(selected,a) || !live(selected,b)) continue;
+            if (api.link(frame,a,b,edges.get(i+2))!=1) {
+                print("Tenon | terrain boundary mismatch between {num} and {num}\n",slots.get(a*5),slots.get(b*5));
+                return false;
+            }
+        }
+        for (i in 0..(slots.length()/5)) if (live(selected,i)) {
+            const id=slots.get(i*5);
+            if (api.finish(frame,i,world.material(id),mesh.object_id(id))!=1) return false;
+        }
+        return true;
+    }
+}

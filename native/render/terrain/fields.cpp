@@ -6,7 +6,13 @@ int32_t tenon_terrain_batch(int64_t frame, int32_t mask) {
     if (!f || unsigned(mask) > 65535) return -1;
     f->terrain = nullptr;
     for (int i = 0; i < 16; ++i) {
-        if (mask & (1 << i)) continue;
+        if (mask & (1 << i)) {
+            if (auto* t = f->fields[i]) {
+                land_reset(&t->edges);
+                t->pending = t->selecting = false;
+            }
+            continue;
+        }
         delete f->fields[i];
         f->fields[i] = nullptr;
     }
@@ -35,6 +41,8 @@ static int64_t stat(const Terrain* t, int key) {
 int64_t tenon_terrain_info(int64_t frame, int32_t slot, int32_t key) {
     const Frame* f = rt_frame(frame);
     if (!f || unsigned(slot) >= 16 || !f->fields[slot]) return -1;
+    if (key == 9) return f->fields[slot]->edges.added;
+    if (key == 10) return f->fields[slot]->edges.links;
     return key == 8 ? f->fields[slot]->token : stat(f->fields[slot], key);
 }
 

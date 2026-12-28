@@ -57,6 +57,7 @@ var main() => {
         tile.draw(f,mat,h)==0,"cannot append to a completed cut");
     s.release();
     import("tests.bid.islands").inspect(f);
+    import("tests.bid.joins").inspect(f);
     rt.destroy(f);
     return test.report();
 }

@@ -125,14 +125,15 @@ int32_t tenon_terrain_draw(int64_t frame, int32_t material, int32_t object) {
     if (!t || !t->pending || t->cursor != t->missing.size()) return 0;
     t->pending = false;
     try {
-#ifdef TENON_NATIVE_PREVIEW
-        if (!t->emit(frame, material, object)) return 0;
-#else
-        Frame* f = rt_frame(frame);
-        if (f->triangles <= t->before || unsigned(material) >= f->material_count || object < 1)
-            return 0;
-        t->count = f->triangles - t->before;
+#ifndef TENON_NATIVE_PREVIEW
+        if (!t->edges.links) {
+            Frame* f = rt_frame(frame);
+            if (f->triangles <= t->before || unsigned(material) >= f->material_count || object < 1)
+                return 0;
+            t->count = f->triangles - t->before;
+        } else
 #endif
+        if (!t->emit(frame, material, object)) return 0;
         rt_frame(frame)->detail.terrain = true;
         return 1;
     } catch (...) {

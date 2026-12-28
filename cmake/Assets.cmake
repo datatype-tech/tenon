@@ -1,4 +1,5 @@
 target_sources(tenon_native PRIVATE
+    native/assets/land_edges.c
     native/assets/regions.c native/assets/region_io.c
     native/page_writer.c native/assets/pages.c native/assets/page_cache.c native/assets/page_draw.c
     native/assets/page_pressure.c

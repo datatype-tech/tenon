@@ -47,7 +47,7 @@ export async function preview({game, gpu, call, script, load, result, expected, 
     if (game === 'layers') {
         const [r,g,b]=data.samples[6];
         assert.ok(r>25 && g>r+10 && b>r+10 && Math.abs(g-b)<9, JSON.stringify(data));
-    } else if (game === 'terrain') {
+    } else if (game === 'terrain' || game === 'joins') {
         assert.equal(data.holes, 0);
     } else if (game === 'surface') {
         assert.ok(data.samples[5][0] > data.samples[5][2]+65, JSON.stringify(data));

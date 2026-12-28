@@ -2,6 +2,14 @@
 #include "mesh.h"
 
 static int64_t serial;
+static double staged[2][12];
+
+void port_use_transform(const double saved[2][12]) {
+    for (int i = 0; i < 2; ++i) {
+        const double* m = saved[i];
+        tenon_mesh_matrix(1, i, m[0],m[1],m[2],m[3],m[4],m[5],m[6],m[7],m[8],m[9],m[10],m[11]);
+    }
+}
 
 int32_t tenon_terrain_matrix(int64_t frame, int32_t slot, double xx, double xy, double xz,
                              double ox, double yx, double yy, double yz, double oy, double zx,
@@ -13,6 +21,8 @@ int32_t tenon_terrain_matrix(int64_t frame, int32_t slot, double xx, double xy, 
         if (!(fabs(m[i]) <= 1e9))
             return 0;
     land.pending = land.selecting = false;
+    if (slot < 2)
+        memcpy(staged[slot], m, sizeof(m));
     land.matrices |= 1 << slot;
     return tenon_mesh_matrix(frame, slot, xx, xy, xz, ox, yx, yy, yz, oy, zx, zy, zz, oz);
 }
@@ -42,6 +52,7 @@ int64_t tenon_terrain_plan(int64_t frame, int64_t token, int32_t cells, int32_t 
         land.limit = limit;
         land.token = ++serial;
     }
+    memcpy(land.transform, staged, sizeof(staged));
     land.requested = land.triangles = 0;
     land.selecting = true;
     return land.token;

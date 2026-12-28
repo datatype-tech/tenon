@@ -2,6 +2,7 @@
 #define TENON_PAGES_HPP
 #include "../clusters/indexed.hpp"
 #include "../../terrain.h"
+#include "../../assets/land_edges.h"
 #include <array>
 #include <set>
 #include <tuple>
@@ -34,6 +35,8 @@ struct Terrain {
     using Tile = tenon::terrain::Tile;
     using Page = tenon::terrain::Page;
     Matrix matrices[3];
+    LandEdges edges{};
+    ~Terrain() { land_reset(&edges); }
     unsigned transforms = 0;
     int resolution = 0, limit = 0;
     double extent = 0, low = 0, high = 0;

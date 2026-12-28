@@ -1,6 +1,7 @@
 #include "pages.h"
 
 void port_reset_field(void) {
+    land_reset(&land.edges);
     free(land.pages);
     memset(&land, 0, sizeof(land));
 }

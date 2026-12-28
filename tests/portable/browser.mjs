@@ -34,7 +34,7 @@ const cases = {
     transforms: [2, 'Layers | drawn'],
     stripes: [2, 'Layers | drawn'],
     particles: [2, 'Puffs | 2 frames'],
-    terrain: [6, 'Paged hill | 6 frames'],
+    terrain: [6, 'Paged hill | 6 frames'], joins: [11, 'Paged hill | 11 frames'],
     starter: [120, 'First light | 120 ticks'],
     voyage: [1440, 'Voyage | won | gates 5/5 | race ticks 485'],
     crossing: [1440, 'Ember Crossing | won | tick 681 | hp 4 | seals 6/6 | enemies 6/6 | score 1618']
@@ -112,7 +112,7 @@ await browser(gpu, async ({call,script,errors}) => {
     } else if (game==='paged') {
         const {paged} = await import('./paged.mjs');
         await paged({load,result,script,expected,gpu,ticks});
-    } else if (['terrain','particles','surface','layers','transforms'].includes(game)) {
+    } else if (['terrain','joins','particles','surface','layers','transforms'].includes(game)) {
         await preview({game, gpu, call, script, load, result, expected, ticks});
     } else {
         await load(1180,760,'?width=480&rays=240&demo=1&intro=1&record=1&save=1&ticks='+ticks+'&stride='+stride);

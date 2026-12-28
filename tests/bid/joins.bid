@@ -1,0 +1,101 @@
+private var math=import("std.math");
+private var test=import("std.test");
+private var rt=import("native.render");
+private var api=import("native.terrain");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+
+// All 9 samples on a root edge lie at the same height. A finer cut
+// resolves the waves between them. The angled camera sees the resulting gaps.
+private var Waves() => {
+    var sample(x,z) => {
+        const u=6.283185307179586*x;
+        const v=6.283185307179586*z;
+        return [0.27*(math.sin(u)+math.sin(v)),-1.69646*math.cos(u),1.0,-1.69646*math.cos(v)];
+    }
+}
+private var attach(s,id,cells) => s.terrain.attach(id,Waves(),8.0,cells,-1.0,1.0,cells*cells/64,0.05);
+
+private var holes(f) => {
+    var count=0;
+    for (y in 0..96) for (x in 0..144)
+        if (rt.sample(f,x,y,7,0)==0.0) count++;
+    return count;
+}
+
+var inspect(f) => {
+    var s=import("engine.render.scene").Scene();
+    s.camera.eye=[-4.0,5.0,0.0];
+    s.camera.target=zero;
+    s.camera.ortho_height=4.0;
+    const green=s.material([0.02,0.7,0.1],0.0,0.8);
+    const blue=s.material([0.1,0.1,0.8],0.0,0.8);
+    const a=s.add("West",0,"terrain",green,[-4.0,0.0,0.0],zero,one);
+    const b=s.add("East",0,"terrain",blue,[4.0,0.0,0.0],zero,one);
+    var c=import("engine.render.capture").Capture();
+    c.width=144; c.height=96; c.spp=1; c.bounces=0; c.denoise=false;
+    test.assert(attach(s,a,8) && attach(s,b,64) && s.terrain.budget(65),"two edge densities");
+    test.assert(c.render(f,s),"independent fields");
+    const before=holes(f);
+    const pages=s.terrain.metric(f,b,1);
+    const triangles=s.terrain.metric(f,b,6);
+    test.assert(before>40,"angled negative control actually contains gaps");
+    test.assert(!s.terrain.connect(a,a,"x") && !s.terrain.connect(a,b,"y") &&
+        !s.terrain.connect(0,b,"z") && s.terrain.connect(a,b,"x") && !s.terrain.connect(b,a,"x"),
+        "unique oriented pair");
+    test.assert(c.render(f,s),"weld two fields");
+    const after=holes(f);
+    print("Seam | holes {num} -> {num} | inserted {num} | triangles {num}\n",
+          before,after,s.terrain.metric(f,a,8),api.metric(f,6));
+    test.assert(after==0 && s.terrain.metric(f,a,8)==56 && s.terrain.metric(f,b,8)==0 &&
+        s.terrain.metric(f,a,9)==1 && s.terrain.metric(f,b,9)==1,"conforming 8:1 boundary");
+    test.assert(s.terrain.metric(f,a,6)==200 && s.terrain.metric(f,b,6)==triangles &&
+        s.terrain.metric(f,a,3)==1 && pages>1 && s.terrain.metric(f,b,1)==pages &&
+        s.terrain.metric(f,b,3)==pages,"both caches retained");
+    test.assert(s.terrain.budget(2) && c.render(f,s) && s.terrain.metric(f,a,8)==0 &&
+        api.metric(f,1)==2 && holes(f)==0,"two roots");
+    test.assert(s.terrain.budget(65) && c.render(f,s) && holes(f)==0,"restore resolution");
+    test.assert(s.world.show(a,false) && c.render(f,s) && s.terrain.metric(f,b,9)==0 &&
+        s.world.show(a,true) && c.render(f,s) && holes(f)==0,"hide and relink");
+    test.assert(s.terrain.disconnect(b,a) && !s.terrain.disconnect(a,b) &&
+        c.render(f,s) && holes(f)==before,"remove link without editing source samples");
+    test.assert(s.terrain.connect(a,b,"x") && s.terrain.detach(a) && attach(s,a,8) &&
+        c.render(f,s) && holes(f)==before,"slot reuse does not inherit links");
+    test.assert(s.terrain.connect(a,b,"z") && !c.render(f,s) &&
+        s.terrain.disconnect(a,b) && s.terrain.connect(a,b,"x") && c.render(f,s) && holes(f)==0,
+        "reject mismatched boundaries and recover");
+    const m=import("engine.core.math3");
+    const t=m.transform([21543.1,0.0,16129.25],[0.0,37.0,0.0],[1.15,1.0,1.2]);
+    s.camera.eye=m.point(t,[-4.0,5.0,0.0]);
+    s.camera.target=m.point(t,zero);
+    test.assert(s.world.set_local(a,m.compose(t,m.transform([-4.0,0.0,0.0],zero,one))) &&
+        s.world.set_local(b,m.compose(t,m.transform([4.0,0.0,0.0],zero,one))) &&
+        c.render(f,s) && holes(f)==0 && s.terrain.metric(f,a,8)==56,
+        "rotated and scaled, far from world origin");
+    test.assert(api.link(f,0,1,0)==0 && api.finish(f,0,green,a)==0,"one draw per batch");
+    s.release();
+    junction(f,c);
+}
+
+private var junction(f,c) => {
+    var s=import("engine.render.scene").Scene();
+    s.camera.eye=[-3.8,6.0,-3.1];
+    s.camera.target=zero;
+    s.camera.ortho_height=4.0;
+    const mat=s.material([0.5,0.7,0.2],0.0,0.85);
+    const a=s.add("NW",0,"terrain",mat,[-4.0,0.0,-4.0],zero,one);
+    const b=s.add("NE",0,"terrain",mat,[4.0,0.0,-4.0],zero,one);
+    const d=s.add("SW",0,"terrain",mat,[-4.0,0.0,4.0],zero,one);
+    const e=s.add("SE",0,"terrain",mat,[4.0,0.0,4.0],zero,one);
+    test.assert(attach(s,a,8) && attach(s,b,16) && attach(s,d,32) && attach(s,e,64),"four fields");
+    test.assert(s.terrain.connect(a,b,"x") && !s.terrain.connect(a,e,"x") &&
+        s.terrain.connect(d,e,"x") && s.terrain.connect(a,d,"z") &&
+        s.terrain.connect(b,e,"z") && c.render(f,s),"four-way junction");
+    test.assert(holes(f)==0 && s.terrain.metric(f,a,8)==32 && s.terrain.metric(f,b,8)==48 &&
+        s.terrain.metric(f,d,8)==32 && s.terrain.metric(f,e,8)==0 && s.terrain.metric(f,e,9)==2,
+        "crossing edge directions");
+    for (n in [4,7,13,22,37,64,85])
+        test.assert(s.terrain.budget(n) && c.render(f,s) && api.metric(f,2)<=n &&
+            holes(f)==0,"dynamic edge cuts");
+    s.release();
+}
