@@ -35,7 +35,7 @@ def project(folder):
         regions.append({"name": title, "level": level, "x": i*10, "radius": 6, "files": files})
     (assets / "Broken.tnm").write_text("level Broken { entity Cube {")
     regions.append({"name": "Broken", "level": "Broken.tnm", "x": 30, "radius": 4, "files": []})
-    data = {"version": 1, "budget_kib": 256, "blocks": 1, "lookahead": 2, "regions": regions}
+    data = {"version": 1, "budget_kib": 256, "models_kib": 256, "blocks": 1, "lookahead": 2, "regions": regions}
     file = assets / "River.tnw"
     file.write_text(json.dumps(data))
     return file, data
@@ -47,6 +47,7 @@ def main():
         file, data = project(folder)
         invalid = []
         for i, params in enumerate([{"budget_kib": 128}, {"blocks": 0}, {"regions": []},
+                                    {"models_kib": -1}, {"models_kib": 3.5}, {"models_kib": 262145}, {"models_kib": True},
                                     {"prepare": -1}, {"prepare": 1.5}, {"prepare": 1025},
                                     {"prepare": False}, {"prepare": 0, "prepare_ms": 1.0},
                                     {"prepare": 1, "prepare_ms": 1001},

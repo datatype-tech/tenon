@@ -1,4 +1,4 @@
-#include "document.h"
+#include "model_cache.h"
 #include <meshoptimizer.h>
 
 enum { EXPANSION_LIMIT = 256 * 1024 * 1024 };
@@ -84,6 +84,8 @@ bool gltf_expand(Document* doc) {
     doc->expanded = calloc(count, sizeof(cgltf_buffer));
     if (!doc->expanded)
         return false;
+    if (doc->source)
+        doc->source->bytes += count * sizeof(cgltf_buffer);
     cgltf_buffer* buffer = doc->expanded;
     for (size_t i = 0; i < d->buffer_views_count; ++i) {
         cgltf_buffer_view* view = d->buffer_views + i;

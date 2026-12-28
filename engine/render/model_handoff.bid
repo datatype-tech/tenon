@@ -1,0 +1,74 @@
+private var lists=import("std.collections");
+private var stride=import("engine.render.clusters.cost").stride;
+
+// A document id identifies validated bytes including external buffers.
+// Never match on paths, transforms, material slots or the count of vertices.
+var Catalog() => {
+    private var keys=import("engine.core.name_index").Index();
+    private var rows=lists.numbers();
+    private var copied=lists.numbers();
+    private var key(token) => import("std.json").from_integer(token).encode();
+
+    var add(token,first,last,part,end) => {
+        if (token<=0 || keys.get(this.key(token))>=0) return;
+        keys.put(this.key(token),rows.length());
+        for (n in [first,last,part,end]) rows.push(n);
+    }
+    var find(token) => keys.get(this.key(token));
+    var get(i) => rows.get(i);
+    var count() => copied.length()==0 ? 0 : copied.get(0);
+    var credit(n,exact) => {
+        if (copied.length()==0) { copied.push(0); copied.push(1); }
+        copied.set(0,copied.get(0)+n);
+        if (!exact) copied.set(1,0);
+    }
+    var same(n) => n>0 && this.count()==n && copied.get(1)==1;
+}
+
+// The candidate borrows read-only ranges from the live scene just while
+// staging. Never add a reference to the previous scene or its own donor.
+var Source() => {
+    private var assets=Catalog();
+    private var xyz=lists.doubles();
+    private var faces=lists.numbers();
+    private var ends=lists.numbers();
+    private var changed=lists.numbers();
+    private var cache=lists.numbers();
+    var setup(book,data,indices,ranges,animated,uploaded) => {
+        assets=book; xyz=data; faces=indices; ends=ranges;
+        changed=animated; cache=uploaded;
+    }
+
+    // Each imported glTF uses a contiguous, independent vertex and part
+    // range. Rebase both the global corner indices and the part ends.
+    var append(token,to,data,history,animated,indices,ranges) => {
+        if (token<=0 || changed.length()!=0) return -1;
+        const i=assets.find(token);
+        if (i<0) return -1;
+        const start=assets.get(i);
+        const limit=assets.get(i+1);
+        const part=assets.get(i+2);
+        const end=assets.get(i+3);
+        const first=part>0 ? ends.get(part-1) : 0;
+        const last=ends.get(end-1);
+        if (indices.length()+last-first>524288*3) return -1;
+        const vertex_offset=data.length()-start*stride;
+        const face_offset=indices.length()-first;
+        for (var v=start*stride;v<limit*stride;v+=stride) {
+            animated.push(false);
+            for (k in 0..3) history.push(xyz.get(v+k));
+            for (k in 0..stride) data.push(xyz.get(v+k));
+        }
+        const base=ranges.length();
+        for (j in first..last) indices.push(faces.get(j)+vertex_offset);
+        for (j in part..end) ranges.push(ends.get(j)+face_offset);
+        to.credit(limit-start,vertex_offset==0 && face_offset==0 && part==base);
+        return base;
+    }
+    var uploaded(to,vertices,triangles,ticket) => {
+        if (!to.same(vertices) || vertices*stride!=xyz.length() || triangles*3!=faces.length() ||
+            changed.length()!=0 || cache.length()!=4 || ticket.length()!=0) return;
+        // The usual frame/token handshake still guards a subsequent upload.
+        for (value in cache) ticket.push(value);
+    }
+}

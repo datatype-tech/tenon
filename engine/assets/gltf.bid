@@ -63,6 +63,9 @@ var Decoder() => {
         if (first+reader.materials(id)+1>256) return "too many materials";
         const start=scene.geometry.triangles();
         const vertex=scene.geometry.vertices();
+        const part_base=scene.geometry.parts();
+        const origin=root==0 ? 0 : reader.origin(id);
+        var shared=scene.geometry.adopt(origin);
         if (shared_material<0 && !model.materials(id,scene)) return "invalid volume attenuation";
         var entities=import("std.collections").numbers();
         var tree=scene.world;
@@ -86,13 +89,15 @@ var Decoder() => {
             for (part in 0..count) {
                 var entity=child;
                 if (count>1) entity=tree.spawn(unique(tree,name+"_part"+decimal(part)),child);
-                if (entity<0 || !model.primitive(id,i,part,scene,entity,bounds,first,root==0))
+                if (entity<0 || !model.primitive(id,i,part,scene,entity,bounds,first,root==0,shared))
                     return "unsupported or invalid mesh in "+name;
+                if (shared>=0) shared++;
             }
         }
         if (scene.geometry.triangles()==start) return "no triangles in selected scene";
         const motion=rig.load(id,entities,scene,vertex);
         if (motion!="") return motion;
+        if (origin>0 && rig.binding.vertices.length()==0) scene.geometry.bind_model(origin,vertex,part_base);
         if (root!=0) return "";
         scene.rig=rig;
         if (!has_camera) {

@@ -1,6 +1,7 @@
 private var cost=import("engine.render.clusters.cost");
 private var c=import("std.collections");
 private var indexed=import("native.mesh");
+private var models=import("engine.render.model_handoff");
 
 // A scene owns the decoded geometry. Uploading a new transform does not
 // require the original asset file or a live native decoder.
@@ -18,6 +19,21 @@ var Geometry() => {
     private var lod=import("engine.render.clusters.hierarchy").Tree();
     var version() => pages.pool.revision()+transient.version()+(edits.length()==0 ? 0 : edits.get(0));
 
+    private var documents=models.Catalog();
+    private var pending=models.Source();
+    var sources() => {
+        var copy=models.Source();
+        copy.setup(documents,data,indices,ranges,changed,cache);
+        return copy;
+    }
+    var borrow(previous) => { pending=previous.sources(); }
+    var detached() => {
+        pending.uploaded(documents,this.vertices(),this.triangles(),cache);
+        pending=models.Source();
+    }
+    var adopt(token) => pending.append(token,documents,data,history,animated,indices,ranges);
+    var bind_model(token,base,part) => documents.add(token,base,this.vertices(),part,this.parts());
+    var reused_vertices() => documents.count();
     var parts() => ranges.length();
     var size(part) => part<0 || part>=ranges.length() ? 0 :
         (ranges.get(part)-(part==0 ? 0 : ranges.get(part-1)))/3;

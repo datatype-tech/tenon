@@ -35,6 +35,9 @@ def manifest(project, name):
     if "tiles" in data or "margin" in data:
         raise ValueError("Compile spatial tiles with tenon assets --world first")
     budget = data.get("budget_kib", 32768)
+    cache = data.get("models_kib", 0)
+    if type(cache) not in (int, float) or not 0 <= cache <= 262144 or int(cache) != cache:
+        raise ValueError("Invalid region model cache size")
     prepare, duration = data.get("prepare", 0), data.get("prepare_ms", 0)
     if (type(prepare) not in (int, float) or not 0 <= prepare <= 1024 or int(prepare) != prepare or
             type(duration) not in (int, float) or not 0 <= duration <= 1000 or duration and not prepare):

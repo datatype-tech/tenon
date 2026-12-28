@@ -17,6 +17,9 @@ const TenonTrace = (() => {
         tileWaiting:m?.tableBytes ? m.tilePending : undefined, tileLimited:m?.tableBytes ? m.tileLimited : undefined});
     const regions = r => ({regionBytes:mib(r?.bytes), regionBudget:mib(r?.budget), regionTotal:mib(r?.readBytes),
         regionReuse:r?.reused, regionSaved:mib(r?.reusedBytes),
+        modelHits:r?.modelHits, modelSaved:mib(r?.modelSaved), modelBytes:mib(r?.modelBytes),
+        modelBudget:mib(r?.modelBudget), modelMisses:r?.modelMisses, modelDrops:r?.modelDrops,
+        reusedVertices:r?.reusedVertices,
         regionEvictions:r?.evicted, regionPending:r?.pending,regionBlocks:r?.spent,
         regionEntities:r?.entities, regionDone:r?.done, regionCount:r?.total, regionPrepared:r?.prepared,
         regionHits:r?.hits, regionCancelled:r?.cancelled, regionFailed:r?.failed, regionTime:numeric(r?.prepareUs) ? r.prepareUs/1000 : undefined});
@@ -125,6 +128,9 @@ const TenonTrace = (() => {
         mipUp:['累计升级','块或级'], mipDown:['累计回收','块或级'], mipErrors:['损坏贴图数据','块或级'],
         tileCount:['驻留瓦片','块'], tileWaiting:['等待瓦片','块'], tileLimited:['受限瓦片','块'],
         regionReuse:['跨区复用纹理','次'],regionSaved:['累计复用纹理','MiB'],
+        modelHits:['模型命中','次'],modelSaved:['累计复用模型','MiB'],modelBytes:['已解码模型','MiB'],
+        modelBudget:['模型缓存上限','MiB'],modelMisses:['模型未命中','次'],modelDrops:['模型回收','次'],
+        reusedVertices:['复用属性的顶点','个'],
         vertexWrite:['顶点写入','MiB'], regionTime:['场景准备','ms'], regionBytes:['区域缓存','MiB'], regionTotal:['区域累计读取','MiB']
     };
     function csv(rows) {

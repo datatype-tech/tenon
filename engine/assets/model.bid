@@ -49,9 +49,14 @@ private var faces(id,geometry,mode,base) => {
     return true;
 }
 
-var primitive(id,node,part,scene,entity,bounds,first,fit) => {
+private var attach(id,scene,entity,first,key) => key>=0 &&
+    scene.world.set_geometry(entity,"model",first+reader.part_material(id)) &&
+    scene.world.set_property(entity,"part",json.from_integer(key));
+
+var primitive(id,node,part,scene,entity,bounds,first,fit,shared) => {
     const mode=reader.select_part(id,node,part);
     if (mode<4 || mode>6) return false;
+    if (shared>=0) return attach(id,scene,entity,first,shared);
     var geometry=scene.geometry;
     const base=geometry.vertices();
     const t=fit ? scene.world.transform(entity) : m.identity();
@@ -63,9 +68,7 @@ var primitive(id,node,part,scene,entity,bounds,first,fit) => {
         if (fit) bounds.include(m.point(t,p));
     }
     if (!faces(id,geometry,mode,base)) return false;
-    const key=geometry.finish_part();
-    return key>=0 && scene.world.set_geometry(entity,"model",first+reader.part_material(id)) &&
-           scene.world.set_property(entity,"part",json.from_integer(key));
+    return attach(id,scene,entity,first,geometry.finish_part());
 }
 
 var materials(id,scene) => {

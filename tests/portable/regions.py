@@ -37,6 +37,9 @@ def play(name, *cmd):
     assert all(s["spent"] <= 1 and s["entities"] <= 1 and s["bytes"] <= s["budget"] == 196608 for s in samples)
     assert samples[31]["done"] == samples[31]["total"] == 6
     assert samples[31]["prepared"] == 1 and samples[52]["prepared"] == 1
+    assert samples[-1]["modelHits"] == samples[-1]["modelMisses"] == 1
+    assert samples[-1]["reusedVertices"] > 0 and samples[-1]["modelSaved"] > 0
+    assert all(0 <= sample["modelBytes"] <= sample["modelBudget"] == 256 * 1024 for sample in samples)
     assert samples[-1]["hits"] == 2 and samples[-1]["failed"] == 1
     assert all(not samples[i]["entities"] and not samples[i]["spent"] for i in (32, 53))
     assert samples[0]["pending"] and samples[31]["evicted"] and samples[-1]["readBytes"] == 410987

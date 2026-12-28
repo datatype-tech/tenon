@@ -31,7 +31,7 @@ var Stage() => {
         if (started) work.scene.release();
         return -1;
     }
-    private var progress(handle,file,until,catalog) => {
+    private var progress(handle,file,until,catalog,active) => {
         if (region<0 || failed || ready) {
             io.tick(handle,-1,-1);
             return failed ? -1 : (ready ? 1 : 0);
@@ -45,6 +45,7 @@ var Stage() => {
             const source=std.result(import("std.fs").read(file));
             if (!source.ok) return this.fail("cannot read "+file);
             work.begin(source.value,file,true);
+            work.scene.geometry.borrow(active);
             work.layers.plan(catalog,region);
             started=true;
             if (work.error!="") return this.fail(work.error);
@@ -57,9 +58,10 @@ var Stage() => {
         spent=work.processed-before;
         if (state<0) return this.fail(work.error);
         ready=state==1;
+        if (ready) work.scene.geometry.detached();
         return state;
     }
-    var run(handle,index,file,activate,catalog) => {
+    var run(handle,index,file,activate,catalog,active) => {
         const start=io.clock();
         events=0; spent=0;
         if (region!=index) {
@@ -68,7 +70,7 @@ var Stage() => {
             region=index;
         }
         if (ready && activate) events+=2;
-        const state=this.progress(handle,file,milliseconds>0.0 ? start+milliseconds*0.001 : 0.0,catalog);
+        const state=this.progress(handle,file,milliseconds>0.0 ? start+milliseconds*0.001 : 0.0,catalog,active);
         io.stage(handle,spent,work.processed,work.total,events+(ready && !activate ? 1 : 0),
                  num((io.clock()-start)*1e6));
         return state;

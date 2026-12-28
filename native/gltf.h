@@ -10,6 +10,7 @@ extern "C" {
  * select_part returns the glTF mode (4, 5, 6), or -1. Components 0..5 are
  * position and optional normal. Fields 6..7 are UV0. Missing normals are all zero. */
 int64_t tenon_gltf_open(const char* path);
+int64_t tenon_gltf_origin(int64_t id);
 void tenon_gltf_close(int64_t id);
 int32_t tenon_gltf_nodes(int64_t id);
 int32_t tenon_gltf_parent(int64_t id, int32_t node);

@@ -23,10 +23,15 @@ typedef struct {
     uint64_t epoch, clock, read, evicted, deferred;
     uint32_t budget, used, rate, count, pending, spent;
     int64_t stage[8], reused, reused_bytes;
+    struct Model *oldest, *newest;
+    uint64_t model_limit, model_bytes;
+    int64_t hits, misses, saved, removed, reused_vertices;
     RegionFile* assets;
     Region groups[REGION_COUNT];
 } Library;
 
+Library* region_current(void);
+void region_drop_models(Library* owner, uint64_t serial);
 int region_add(Library* p, int32_t group, const char* file);
 char* region_path(const char* path);
 bool region_info(RegionFile* file);

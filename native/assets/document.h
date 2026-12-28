@@ -15,6 +15,8 @@ typedef struct {
 
 typedef struct {
     int64_t id;
+    struct Model* source;
+    bool borrowed;
     cgltf_data* data;
     cgltf_buffer* expanded;
     NodeRef* nodes;

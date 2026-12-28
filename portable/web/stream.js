@@ -139,7 +139,9 @@ export function residency(metric,streaming) {
         evicted:metric(19),pending:metric(20),deferred:metric(21),spent:metric(22),
         files:metric(23),entities:metric(24),done:metric(25),total:metric(26),prepared:metric(27),
         hits:metric(28),cancelled:metric(29),failed:metric(30),prepareUs:metric(31),
-        reused:metric(44),reusedBytes:metric(45),blocks:streaming()} : undefined;
+        reused:metric(44),reusedBytes:metric(45),modelHits:metric(50),modelSaved:metric(51),
+        modelBytes:metric(52),modelBudget:metric(53),modelMisses:metric(54),modelDrops:metric(55),
+        reusedVertices:metric(56),blocks:streaming()} : undefined;
     const pages = metric(0) ? {count:metric(0), resident:metric(4), bytes:metric(2),
         budget:metric(3), reads:metric(5), readBytes:metric(6), evicted:metric(7),
         pending:metric(8), limited:metric(9), blocks:streaming()} : undefined;
@@ -148,4 +150,13 @@ export function residency(metric,streaming) {
         failed:metric(40),limited:metric(41),roots:metric(42),staged:metric(43),
         tableBytes:metric(46),tiles:metric(47),tilePending:metric(48),tileLimited:metric(49),blocks:streaming()} : undefined;
     return {pages,regions,mips};
+}
+
+export function regionStats(r,english) {
+    const size = (n,budget) => Math.ceil(n/1024)+' / '+Math.ceil(budget/1024)+' KiB';
+    let info=(english?' · Regions ':' · 分区 ')+size(r.bytes,r.budget)+' · '+r.pending+
+        (english?' pending':' 待读取');
+    if (r.modelBudget) info+=(english?' · Models ':' · 模型 ')+size(r.modelBytes,r.modelBudget)+
+        ' · '+r.modelHits+(english?' hits':' 次命中');
+    return info;
 }

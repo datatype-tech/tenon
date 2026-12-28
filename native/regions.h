@@ -5,6 +5,7 @@
 extern "C" {
 #endif
 int64_t tenon_regions_open(int32_t kib, int32_t blocks);
+int32_t tenon_regions_models(int64_t handle, int32_t kib);
 void tenon_regions_close(int64_t handle);
 int32_t tenon_regions_add(int64_t handle, int32_t group, const char* file);
 // Negative on failure. Bit zero indicates the requested region is ready.

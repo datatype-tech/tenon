@@ -12,6 +12,15 @@ static Library* library(int64_t id) {
     return id > 0 && p->id == id ? p : NULL;
 }
 
+Library* region_current(void) { return selected; }
+int32_t tenon_regions_models(int64_t id, int32_t kib) {
+    Library* p = library(id);
+    if (!p || p->epoch || kib < 0 || kib > 262144)
+        return 0;
+    p->model_limit = (uint32_t)kib * 1024u;
+    return 1;
+}
+
 int64_t tenon_regions_open(int32_t kib, int32_t blocks) {
     if (kib < 64 || kib > 524288 || blocks < 1 || blocks > 256 || generation >= INT64_MAX / LIBRARIES)
         return 0;
@@ -31,6 +40,7 @@ void tenon_regions_close(int64_t id) {
     Library* p = library(id);
     if (!p)
         return;
+    region_drop_models(p, 0);
     if (selected == p)
         selected = NULL;
     for (unsigned i = 0; i < p->count; ++i) {
@@ -60,6 +70,7 @@ static bool reserve(Library* p, RegionFile* f) {
         }
         if (!oldest)
             return false;
+        region_drop_models(p, oldest->serial);
         free(oldest->data);
         oldest->data = NULL;
         oldest->loaded = 0;
@@ -144,25 +155,6 @@ int32_t tenon_regions_select(int64_t id) {
     return !id || selected;
 }
 
-const uint8_t* region_data(const char* file, int* length) {
-    const RegionFile* f = region_lookup(selected, file);
-    if (f)
-        *length = (int)f->size;
-    return f ? f->data : NULL;
-}
-
-uint64_t region_serial(const char* file) {
-    const RegionFile* f = region_lookup(selected, file);
-    return f ? f->serial : 0;
-}
-
-void region_reused(uint32_t bytes) {
-    if (selected) {
-        selected->reused++;
-        selected->reused_bytes += bytes;
-    }
-}
-
 void tenon_regions_stage(int64_t id, int32_t spent, int32_t done, int32_t count, int32_t flags, int64_t us) {
     Library* p = library(id);
     if (!p)
@@ -181,8 +173,11 @@ int64_t tenon_regions_metric(int64_t id, int32_t key) {
     Library* p = library(id);
     if (!p)
         return -1;
-    if (key == 16 || key == 17)
-        return key == 16 ? p->reused : p->reused_bytes;
+    if (key >= 16 && key < 25) {
+        const int64_t stats[] = {p->reused, p->reused_bytes, p->hits, p->saved, p->model_bytes,
+                                 p->model_limit, p->misses, p->removed, p->reused_vertices};
+        return stats[key - 16];
+    }
     if (key >= 8 && key < 16)
         return p->stage[key - 8];
     const int64_t values[] = {p->used,p->budget,p->read,p->evicted,p->pending,p->deferred,p->spent,p->count};
@@ -190,7 +185,7 @@ int64_t tenon_regions_metric(int64_t id, int32_t key) {
 }
 
 int64_t tenon_regions_total(int32_t key) {
-    if ((unsigned)key >= 18)
+    if ((unsigned)key >= 25)
         return -1;
     int64_t sum = 0;
     for (int i = 0; i < LIBRARIES; ++i)

@@ -28,6 +28,9 @@ var main() => {
         if (status<0) break;
     }
     test.assert(w.name(w.current)=="East" && w.scene.world.find("Crate")>0,"shared GLB survives");
+    test.assert(w.scene.geometry.reused_vertices()==w.scene.geometry.vertices(),"rebase shared geometry");
+    test.assert(w.metric(18)==1 && w.metric(22)==1 && w.metric(24)>0,"reuse model attributes");
+    test.assert(w.metric(19)>0 && w.metric(20)>0 && w.metric(20)<=w.metric(21),"decoded model budget");
     test.assert(w.tick(30.0,0.0,0.0,0.0)== -1 && w.current==2 && w.error!="" &&
         w.scene.world.find("Crate")>0,"failed import does not destroy current scene");
     test.assert(w.tick(400.0,0.0,0.0,0.0)==0 && w.current==2,"outside cells");

@@ -95,19 +95,20 @@ var World() => {
         var header=fields.Fields(doc.value);
         const budget=header.number("budget_kib",32768.0);
         const rate=header.number("blocks",4.0);
+        const cache=header.number("models_kib",0.0);
         const prepare=header.number("prepare",0.0);
         stage.milliseconds=header.number("prepare_ms",0.0);
         horizon=header.number("lookahead",2.0);
         const parts=std.result(doc.value.get("regions"));
         if (header.has("tiles") || header.has("margin") || header.number("version",0.0)!=1.0 || header.error!="" ||
-            !natural(budget,64.0,524288.0) || !natural(rate,1.0,256.0) ||
+            !natural(cache,0.0,262144.0) || !natural(budget,64.0,524288.0) || !natural(rate,1.0,256.0) ||
             !natural(prepare,0.0,1024.0) || !(stage.milliseconds>=0.0 && stage.milliseconds<=1000.0) ||
             (prepare==0.0 && stage.milliseconds!=0.0) ||
             !(horizon>=0.0 && horizon<=60.0) || !parts.ok || parts.value.kind()!="array" ||
             parts.value.length()<1 || parts.value.length()>1024) return this.fail("invalid world settings");
         stage.limit=num(prepare);
         handle=io.open(num(budget),num(rate));
-        if (handle<=0) return this.fail("cannot allocate region stream");
+        if (handle<=0 || io.models(handle,num(cache))!=1) return this.fail("cannot allocate region stream");
         const folder=path.dirname(filename);
         for (i in 0..parts.value.length()) {
             const reason=this.region(folder,parts.value.at(i));
@@ -136,7 +137,7 @@ var World() => {
     private var staged(target,next) => {
         const activate=target>=0 && target!=current;
         const index=activate ? target : (next==current ? -1 : next);
-        const status=stage.run(handle,index,index<0 ? "" : levels.get(index),activate,groups);
+        const status=stage.run(handle,index,index<0 ? "" : levels.get(index),activate,groups,scene.geometry);
         warmed=!activate && stage.buffered;
         if (!activate) return target<0 ? 0 : 1;
         if (status<0) error=stage.error;
@@ -172,7 +173,9 @@ var World() => {
         var loaded=import("engine.assets.level").Preparation();
         loaded.begin(source.value,file,true);
         loaded.layers.plan(groups,target);
+        loaded.scene.geometry.borrow(scene.geometry);
         loaded.step(0,0.0);
+        loaded.scene.geometry.detached();
         io.select(0);
         if (loaded.error!="") {
             error=loaded.error;

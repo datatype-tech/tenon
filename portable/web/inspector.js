@@ -1,4 +1,4 @@
-import {residency,tileCoverage} from './stream.js';
+import {residency,tileCoverage,regionStats} from './stream.js';
 import {probe} from './probe.js';
 import {cadence} from './clock.js';
 
@@ -114,11 +114,7 @@ export function inspect(canvas, engine, english, visible, streaming) {
         el('counters').textContent = 'Frame ' + point.frame + '   Tick ' + point.tick;
         if (point.deferred) el('counters').textContent +=
             (english ? ' · Ticks without drawing ' : ' · 未绘制步数 ') + point.deferred;
-        if (point.regions) {
-            const r=point.regions;
-            el('counters').textContent += ' · Regions ' + Math.ceil(r.bytes/1024)+' / '+Math.ceil(r.budget/1024)+
-                ' KiB · '+r.pending+' pending';
-        }
+        if (point.regions) el('counters').textContent += regionStats(point.regions,english);
         if (point.mips) {
             const m=point.mips;
             el('counters').textContent += ' · Mips '+Math.ceil(m.bytes/1024)+' / '+

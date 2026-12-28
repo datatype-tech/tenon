@@ -9,6 +9,6 @@ target_sources(tenon_native PRIVATE
     native/assets/mipfile.c native/assets/mipatlas.c native/assets/mipbudget.c
     native/assets/tile_index.c native/assets/tile_plan.c native/assets/tile_pages.c
     native/assets/tile_view.c native/assets/tile_probe.c
-    native/assets/compressed.c
+    native/assets/compressed.c native/assets/model_cache.c native/assets/attributes.c
     native/assets/document.c native/assets/motion.c native/assets/layout.c native/assets/primitive.c native/assets/properties.c
 )

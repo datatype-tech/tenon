@@ -1,6 +1,6 @@
 #define CGLTF_IMPLEMENTATION
 #include "document.h"
-#include "regions.h"
+#include "model_cache.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -13,15 +13,17 @@
 static cgltf_result embedded_read(const cgltf_memory_options* memory, const cgltf_file_options* io,
                                   const char* path, cgltf_size* size, void** data) {
     int bytes = 0;
-    const uint8_t* cached = region_data(path, &bytes);
-    if (cached) {
+    const RegionFile* file = region_lookup(region_current(), path);
+    model_dependency(memory->user_data, file);
+    if (file) {
+        bytes = (int)file->size;
         if (*size > (size_t)bytes)
             return cgltf_result_data_too_short;
         // A document may outlive the region from which it was opened.
         *data = memory->alloc_func ? memory->alloc_func(memory->user_data, bytes) : malloc(bytes);
         if (!*data)
             return cgltf_result_out_of_memory;
-        memcpy(*data, cached, bytes);
+        memcpy(*data, file->data, bytes);
         *size = bytes;
         return cgltf_result_success;
     }
@@ -73,6 +75,8 @@ static bool flatten(void) {
     current.nodes = calloc(d->nodes_count, sizeof(NodeRef));
     if (!current.nodes)
         return false;
+    if (current.source)
+        current.source->bytes += d->nodes_count * sizeof(NodeRef);
     cgltf_scene* scene = d->scene ? d->scene : (d->scenes_count ? d->scenes : NULL);
     if (scene) {
         for (size_t i = 0; i < scene->nodes_count; ++i)
@@ -101,10 +105,22 @@ void tenon_gltf_close(int64_t id) {
             free(current.sparse[i]);
         free(current.sparse);
     }
-    cgltf_free(current.data);
-    free(current.expanded);
-    free(current.nodes);
+    current.sparse = NULL;
+    current.sparse_floats = 0;
+    model_close(&current, true);
     current = (Document){0};
+}
+
+void model_dispose(Document* doc) {
+    if (doc->data)
+        cgltf_free(doc->data);
+    free(doc->expanded);
+    free(doc->nodes);
+}
+
+int64_t tenon_gltf_origin(int64_t id) {
+    return gltf_document(id) && current.source && !current.source->transient
+               ? current.source->origin : 0;
 }
 
 int64_t tenon_gltf_open(const char* path) {
@@ -113,13 +129,24 @@ int64_t tenon_gltf_open(const char* path) {
     cgltf_options options = {0};
     options.file.read = embedded_read;
     options.file.release = embedded_release;
+    if (model_open(&current, &options, path)) {
+        current.id = next_id++;
+        return current.id;
+    }
     cgltf_data* data = NULL;
-    if (cgltf_parse_file(&options, path, &data) != cgltf_result_success)
+    if (cgltf_parse_file(&options, path, &data) != cgltf_result_success) {
+        model_close(&current, false);
+        current = (Document){0};
         return -1;
-    current = (Document){.id = next_id++, .data = data};
+    }
+    current.id = next_id++;
+    current.data = data;
+    if (current.source)
+        current.source->origin = current.id;
     if (!gltf_layout_ok(data) || cgltf_load_buffers(&options, data, path) != cgltf_result_success ||
         !gltf_expand(&current) || cgltf_validate(data) != cgltf_result_success || !flatten()) {
-        tenon_gltf_close(current.id);
+        model_close(&current, false);
+        current = (Document){0};
         return -1;
     }
     return current.id;

@@ -56,6 +56,7 @@ def main():
         "textureSent", "textureCopied", "buffers", "written", "wasm", "gpuSlots", "gpuHits", "gpuEvicted",
         "gpuLimit", "gpuAllocated", "gpuFixed", "gpuBinding", "heapUsage", "heapBudget", "mipBytes",
         "mipBudget", "mipRead", "mipUp", "mipDown", "mipErrors", "tileCount", "tileWaiting", "tileLimited", "regionReuse", "regionSaved",
+        "modelHits", "modelSaved", "modelBytes", "modelBudget", "modelMisses", "modelDrops", "reusedVertices",
         "vertexWrite", "regionTime", "regionBytes", "regionTotal"))
     args = parser.parse_args()
     output = args.output

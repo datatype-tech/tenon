@@ -20,6 +20,8 @@ __attribute__((export_name("tenon_shader"))) const char* port_shader(void) {
     return port_kernel;
 }
 __attribute__((export_name("tenon_page_metric"))) double port_page_metric(int32_t key) {
+    if (key >= 50 && key <= 56)
+        return (double)tenon_regions_total(key - 32);
     if (key == 44 || key == 45)
         return (double)tenon_regions_total(key - 28);
     if (key >= 32)

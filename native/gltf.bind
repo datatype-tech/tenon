@@ -1,5 +1,6 @@
 # Bid name          C symbol                            ABI
 open                tenon_gltf_open                     i64(str)
+origin              tenon_gltf_origin                   i64(i64)
 close               tenon_gltf_close                    void(i64)
 nodes               tenon_gltf_nodes                    i32(i64)
 parent              tenon_gltf_parent                   i32(i64,i32)

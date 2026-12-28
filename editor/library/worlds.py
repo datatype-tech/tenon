@@ -21,6 +21,7 @@ def parse(file):
             any(not isinstance(row, dict) for row in cells)):
         raise ValueError("Expected world version 1 with 1–1024 regions")
     for field, default, low, high in (("budget_kib", 32768, 64, 524288), ("blocks", 4, 1, 256),
+                                      ("models_kib", 0, 0, 262144),
                                       ("prepare", 0, 0, 1024), ("prepare_ms", 0, 0, 1000),
                                       ("lookahead", 2, 0, 60)):
         n = data.get(field, default)

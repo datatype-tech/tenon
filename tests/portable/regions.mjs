@@ -48,6 +48,11 @@ try {
                 const end=stats.at(-1);
                 assert.equal(end.failed,1);
                 assert.equal(end.hits,missing?1:2);
+                assert.ok(stats.every(s=>s.modelBudget===262144 && s.modelBytes<=s.modelBudget));
+                if (!missing) {
+                    assert.equal(end.modelHits,1);
+                    assert.ok(end.reusedVertices>0 && end.modelSaved>0);
+                }
                 assert.ok(stats.some(s=>s.prepared && s.done===6 && s.total===6));
                 const switches=missing?[32]:[32,53];
                 for (const index of switches) {

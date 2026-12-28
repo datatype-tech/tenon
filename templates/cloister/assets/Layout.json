@@ -1,5 +1,5 @@
 {
-  "version": 1, "budget_kib": 9000, "blocks": 48, "prepare": 48,
+  "version": 1, "budget_kib": 9000, "models_kib": 4096, "blocks": 48, "prepare": 48,
   "margin": 2, "lookahead": 1.9,
   "regions": [
     {"name":"入口","level":"Base.tnm","z":0,"radius":4.5},

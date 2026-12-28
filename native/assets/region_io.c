@@ -160,3 +160,23 @@ int region_add(Library* p, int32_t group, const char* file) {
     region->size += p->assets[index].size;
     return 1;
 }
+
+const uint8_t* region_data(const char* file, int* length) {
+    const RegionFile* f = region_lookup(region_current(), file);
+    if (f)
+        *length = (int)f->size;
+    return f ? f->data : NULL;
+}
+
+uint64_t region_serial(const char* file) {
+    const RegionFile* f = region_lookup(region_current(), file);
+    return f ? f->serial : 0;
+}
+
+void region_reused(uint32_t bytes) {
+    Library* selected = region_current();
+    if (selected) {
+        selected->reused++;
+        selected->reused_bytes += bytes;
+    }
+}

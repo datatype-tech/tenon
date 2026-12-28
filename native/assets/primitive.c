@@ -1,10 +1,13 @@
-#include "document.h"
+#include "model_cache.h"
 
 void gltf_clear_part(Document* doc) {
-    free(doc->positions);
-    free(doc->normals);
-    free(doc->uv);
-    free(doc->uv1);
+    if (!doc->borrowed) {
+        free(doc->positions);
+        free(doc->normals);
+        free(doc->uv);
+        free(doc->uv1);
+    }
+    doc->borrowed = false;
     doc->positions = doc->normals = doc->uv = doc->uv1 = NULL;
     doc->primitive = NULL;
     doc->vertices = 0;
@@ -44,12 +47,15 @@ int32_t tenon_gltf_select_part(int64_t id, int32_t node, int32_t part) {
     gltf_clear_part(doc);
     if (part < 0 || part >= tenon_gltf_parts(id, node))
         return -1;
-    const cgltf_primitive* p = &doc->nodes[node].node->mesh->primitives[part];
+    const cgltf_mesh* mesh = doc->nodes[node].node->mesh;
+    const cgltf_primitive* p = &mesh->primitives[part];
     if (p->has_draco_mesh_compression || p->type < cgltf_primitive_type_triangles ||
         p->type > cgltf_primitive_type_triangle_fan ||
         (p->indices &&
          (p->indices->is_sparse || !p->indices->buffer_view || p->indices->count > 3 * 524288)))
         return -1;
+    if (model_select(doc, mesh, part))
+        return 4 + (int)p->type - cgltf_primitive_type_triangles;
     const cgltf_accessor* pos = cgltf_find_accessor(p, cgltf_attribute_type_position, 0);
     const cgltf_accessor* normals = cgltf_find_accessor(p, cgltf_attribute_type_normal, 0);
     doc->positions = unpack(pos, cgltf_type_vec3);
@@ -92,6 +98,7 @@ int32_t tenon_gltf_select_part(int64_t id, int32_t node, int32_t part) {
     }
     doc->primitive = p;
     doc->vertices = pos->count;
+    model_retain(doc, mesh, part);
     return 4 + (int)p->type - cgltf_primitive_type_triangles;
 }
 
