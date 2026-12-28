@@ -40,6 +40,9 @@ function connect(url,id) {
     const target=new URL(url,location.href)
     const debug=debugOptions()
     target.searchParams.set('renderer',S.settings.output)
+    target.searchParams.set('editor','1')
+    if(S.settings.rays!=='project')target.searchParams.set('rays',S.settings.rays)
+    if(S.settings.playAA!=='project')target.searchParams.set('aa',S.settings.playAA)
     if(debug.mode!=='off'&&debug.rule)target.searchParams.set(debug.mode,debug.rule)
     if(debug.demo)target.searchParams.set('demo','1')
     if(debug.stats)target.searchParams.set('debug','1')
@@ -50,18 +53,21 @@ function connect(url,id) {
     frame.allow='autoplay; fullscreen; gamepad; cross-origin-isolated'
     frame.src=target.href
     $('game').replaceChildren(frame)
-    S.playing=true;S.stats=null;S.samples=[]
+    S.playing=true;S.stats=null;S.samples=[];emit('connected')
+    if(S.tab?.kind==='script')act.activate(S.tab)
     control();act.drawInspector()
     log(demo?'正在载入工程资源 · '+(level||'子午庭'):'正在启动游戏 · '+S.settings.output,'info','Player')
 }
 export function send(action){
     if(!frame)return
-    frame.contentWindow.postMessage({tenon:'editor',action},origin)
-    frame.focus()
+    if($('game').hidden&&tab)act.activate(tab)
+    const keepFocus=S.tab!==tab
+    frame.contentWindow.postMessage({tenon:'editor',action,keepFocus},origin)
+    if(!keepFocus)frame.focus()
 }
 async function stop() {
     session++
-    S.playing=false
+    S.playing=false;emit('stopped')
     if(S.job?.state==='working'){
         const info=await request('/cancel',{id:S.job.id})
         S.job=info.job
@@ -73,6 +79,7 @@ async function stop() {
         const active=S.tab===tab
         await act.close(tab,true);tab=null
         if(active&&last&&S.tabs.includes(last))act.activate(last)
+        else if(!active&&S.tab?.kind==='script')act.activate(S.tab)
     }
     control();act.metrics()
 }
@@ -117,6 +124,7 @@ async function track(job,id,own=true) {
 export async function run(target='preview',extra={}) {
     if(S.job?.state==='working')return toast('已有任务正在进行')
     if(demo&&target!=='preview')return act.localNotice()
+    if(target==='preview'&&!act.validRule()){act.side('debug');return toast('请先修正脚本检查点条件','error')}
     if(S.playing||tab)await stop()
     if(!await act.save(true))return
     level=extra.level

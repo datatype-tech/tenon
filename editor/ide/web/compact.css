@@ -34,7 +34,7 @@
   #metrics span.row{display:none}
   #stage.split{flex-direction:column}
   #divider{height:5px;width:100%;cursor:row-resize}
-  #stage.split #visual-pane,#stage.split #viewer{height:var(--split)}
+  #stage.split #visual-pane,#stage.split #viewer,#stage.split #game{height:var(--split)}
   .asset-tree{width:145px}
   #asset-list{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));padding:7px}
   .tree-row{height:33px}

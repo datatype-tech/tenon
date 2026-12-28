@@ -37,6 +37,8 @@ export async function preferences() {
     else add('视口渲染器','viewport',[['优先 WebGPU','auto'],['仅 WebGPU','webgpu'],['Wasm 光追','wasm']])
     add('光追视口宽度','preview',[640,960,1280,1600,1920])
     add('试玩渲染器','output',[['WebGPU 光追','webgpu'],['自动选择光追后端','auto']])
+    add('试玩采样宽度','rays',[['沿用游戏设置','project'],['自适应','auto'],['原生','native'],320,640,960,1280,1920])
+    add('试玩抗锯齿','playAA',[['沿用游戏设置','project'],['关闭','off'],['FXAA','fxaa'],['TAA','taa'],['SSAA ×2','ssaa2'],['SSAA ×4','ssaa4']])
     const answer=await panel('偏好设置',body,[['','取消'],['save','保存设置','primary']])
     if(!answer)return
     for(const [key,f] of Object.entries(fields))

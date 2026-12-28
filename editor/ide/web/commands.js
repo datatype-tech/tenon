@@ -54,6 +54,7 @@ function entries(){
         ['','List','展开所有代码',()=>codeView()&&unfoldAll(codeView())],
         ['Ctrl Shift M','CircleAlert','问题面板',()=>act.dock('problems')],['Ctrl Enter','CheckCheck','检查 Bid',()=>act.diagnose(true)],
         ['F5','Play','运行游戏',()=>act.run()],['Shift F5','Square','停止运行',()=>act.stop()],
+        ['F9','CircleDot','切换当前检查点断点',()=>act.pointAtCursor()],['Shift F9','Eye','观察当前检查点',()=>act.pointAtCursor(true)],
         ['F6','Pause','暂停或继续游戏',()=>act.send('freeze')],['F7','StepForward','前进一步',()=>act.send('frame')],
         ['Ctrl B','PanelLeft','切换侧栏',()=>act.toggle('left')],['Ctrl J','PanelBottom','切换底部面板',()=>act.toggle('dock')],
         ['Ctrl Alt I','PanelRight','切换检查器',()=>act.toggle('right')],

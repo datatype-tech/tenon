@@ -4,7 +4,7 @@ import {standard,standardMembers,apiFile} from './standard.js'
 const cache=new Map()
 const identifier=/[A-Za-z_]\w*/g
 const erase=text=>text.replace(/[^\n]/g,' ')
-function clean(text) {
+export function mask(text) {
     return text.replace(/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\\n])*(?:"|$)|'(?:\\.|[^'\\\n])*(?:'|$)/gm,erase)
 }
 export function modulePath(path) {
@@ -16,7 +16,7 @@ export function moduleFile(name,path='') {
     return (path.startsWith('$sdk/')?'$sdk/':'')+name.replaceAll('.','/')+'.bid'
 }
 export function parse(path,text) {
-    const masked=clean(text), symbols=[],braces=[],imports=[],fields=new Map()
+    const masked=mask(text), symbols=[],braces=[],imports=[],fields=new Map()
     let next=null,row=1,prev=0
     const tokens=/\b(var|const)\s+(?:static\s+)?([A-Za-z_]\w*)|\bdefine\s*\(|\bimplement\s+([\w.:]+)|\bimport\s*\(|[{}]/g
     for(const match of masked.matchAll(tokens)){
@@ -112,5 +112,5 @@ export function importsFromScripts(){
     return edges
 }
 export function occurrences(text,name) {
-    return [...clean(text).matchAll(identifier)].filter(token=>token[0]===name).map(token=>token.index)
+    return [...mask(text).matchAll(identifier)].filter(token=>token[0]===name).map(token=>token.index)
 }

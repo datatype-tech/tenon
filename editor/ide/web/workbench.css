@@ -67,3 +67,15 @@
 #player-wait .progress{height:2px;width:min(60%,320px);background:#414248;overflow:hidden;position:relative}
 .progress:after{content:"";display:block;width:30%;height:100%;background:var(--accent);animation:busy 1.7s ease-in-out infinite}
 @keyframes busy{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+/* Bid script checkpoints */
+.cm-editor .cm-probes{min-width:16px;align-items:center}
+.cm-editor .cm-probes .cm-gutterElement{position:relative;width:16px}
+.cm-editor button.probe-marker{position:absolute;inset:0;color:#959ba7;width:16px;height:1.7em;font-family:inherit;font-size:inherit;
+  padding:0;display:grid;place-items:center;overflow:visible;cursor:pointer}
+.probe-marker::before{content:'';box-sizing:border-box;width:10px;height:10px;border:1.5px solid currentColor;border-radius:50%}
+.cm-editor .probe-marker.off:hover,#probe-list .off:hover{color:#ff8067}
+.cm-editor button.probe-marker.break,#probe-list .break{color:#ff715e}
+.cm-editor button.probe-marker.watch,#probe-list .watch{color:#6bdacc}
+.probe-marker:not(.off)::before{background:currentColor}
+.probe-marker.hit::after{content:'';position:absolute;right:-2px;border:4px solid transparent;border-left:5px solid #ffcf65}
+.cm-editor .probe-line{background-color:#ffbc4021;box-shadow:inset 2px 0 #f5bb56}

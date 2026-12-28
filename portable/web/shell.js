@@ -100,7 +100,7 @@ export function shell(canvas, query, english, inspector) {
         } else if (event.code === 'F6' || event.code === 'F7') {
             event.preventDefault();
             if (event.repeat) return;
-            if (el('inspector').hidden) el('stats').click();
+            if (el('inspector').hidden && (window.parent===window || new URLSearchParams(location.search).get('editor')!=='1')) el('stats').click();
             el(event.code === 'F7' ? 'frame' : 'freeze').click();
         } else if (event.code === 'Escape' && !form.hidden) {
             event.stopImmediatePropagation();

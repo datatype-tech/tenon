@@ -71,7 +71,7 @@ i[data-icon]{display:inline-flex;font-style:normal;align-items:center}
 #stage{position:relative;display:flex;isolation:isolate;overflow:hidden}
 .stage-pane{position:relative;overflow:hidden;flex:1;min-height:0;min-width:0;height:100%}
 #divider{position:relative;z-index:12;flex:none;width:4px;background:#101114;cursor:col-resize;touch-action:none}
-#stage.split #visual-pane,#stage.split #viewer{flex:0 0 var(--split)}
+#stage.split #visual-pane,#stage.split #viewer,#stage.split #game{order:-1;flex:0 0 var(--split)}
 #empty{display:grid;place-items:center;background:var(--bg);color:var(--muted)}
 #welcome{align-items:center;gap:12px;padding:20px;max-width:540px;text-align:center}
 #welcome img{width:50px;margin:10px;opacity:.75}

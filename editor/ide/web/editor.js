@@ -3,6 +3,7 @@ import {bid,tml,theme,fold} from './bid.js'
 import {completion,hints,definition,completeTab} from './assistance.js'
 import {$,act,log,emit,ext,textOf,state as S,modified,clamp,phone,guard,debounce} from './core.js'
 import {signatureHints} from './signature.js'
+import {gutterFor,refreshProbes} from './checkpoints.js'
 import {phrases} from './phrases.js'
 
 let view
@@ -11,7 +12,7 @@ export const codeView=()=>view
 function settings() {
     const config=S.settings
     return [cm.EditorState.tabSize.of(config.tabSize),cm.indentUnit.of(' '.repeat(config.tabSize)),
-        config.wrap||innerWidth<625?cm.EditorView.lineWrapping:[],cm.EditorView.theme({'&':{fontSize:config.font+'px'}},{dark:true})]
+        config.wrap||innerWidth<625||S.playing&&S.tab?.kind==='script'&&S.layout.liveSplit?cm.EditorView.lineWrapping:[],cm.EditorView.theme({'&':{fontSize:config.font+'px'}},{dark:true})]
 }
 function language(t) {
     const suffix=ext(t.path)
@@ -41,7 +42,8 @@ function keys() {
 const suffixHints=t=>ext(t.path)==='bid'?signatureHints(t.path):[]
 function create(tab) {
     return cm.EditorState.create({doc:tab.text??'',extensions:[
-        cm.EditorState.phrases.of(phrases),cm.lineNumbers(),cm.highlightActiveLineGutter(),cm.highlightSpecialChars(),
+        cm.EditorState.phrases.of(phrases),tab.editable&&tab.kind==='script'?gutterFor(tab):[],
+        cm.lineNumbers(),cm.highlightActiveLineGutter(),cm.highlightSpecialChars(),
         cm.history(),cm.foldGutter(),cm.drawSelection(),cm.dropCursor(),cm.indentOnInput(),cm.bracketMatching(),
         cm.closeBrackets(),cm.rectangularSelection(),cm.crosshairCursor(),cm.highlightActiveLine(),cm.highlightSelectionMatches(),
         cm.EditorState.allowMultipleSelections.of(true),cm.search({top:true}),cm.lintGutter(),
@@ -69,8 +71,7 @@ export function setView(tab) {
         if(view){view.destroy();view=null}
         return
     }
-    if(view&&view.state===tab.cm){view.requestMeasure();return}
-    if(view)view.setState(tab.cm)
+    if(view){if(view.state!==tab.cm)view.setState(tab.cm);else view.requestMeasure()}
     else view=new cm.EditorView({state:tab.cm,parent:$('code')})
     view.dispatch({effects:options.reconfigure(settings())})
     view.scrollDOM.scrollTop=tab.scroll||0
@@ -132,6 +133,9 @@ export function format() {
             if(sel.main.empty)view.dispatch({selection:{anchor:Math.min(sel.main.head,view.state.doc.length)}})
         }
     }catch(e){log(e.message,'error')}
+}
+export function redrawProbes() {
+    for(const t of S.tabs)if(t.cm&&t.kind==='script'&&t.editable)change(t,{effects:refreshProbes.of(null)})
 }
 export function markers(t,issues) {
     if(!t.cm)return

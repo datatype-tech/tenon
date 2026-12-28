@@ -47,16 +47,21 @@ function activate(t) {
     S.tab=t||null
     S.asset=null;S.inspecting='auto'
     remember();renderTabs()
-    const empty=!t,game=t?.kind==='player',scene=t?.kind==='scene',split=t?.mode==='split'&&visual(t)
+    const empty=!t,game=t?.kind==='player',scene=t?.kind==='scene'
+    const debugging=S.playing&&t?.kind==='script'
+    const split=debugging?S.layout.liveSplit:t?.mode==='split'&&visual(t)
     const code=t?.cm&&(t.mode==='source'||split)
     $('empty').hidden=!empty
     $('visual-pane').hidden=!scene||t.mode==='source'
     $('viewer').hidden=empty||game||scene||t.mode==='source'
-    $('code').hidden=!code;$('game').hidden=!game
+    $('code').hidden=!code;$('game').hidden=!(game||debugging&&split)
     $('stage').classList.toggle('split',!!split);$('divider').hidden=!split
-    $('modes').hidden=!visual(t);$('split').disabled=!visual(t)
+    $('modes').hidden=!visual(t);$('split').disabled=!visual(t)&&!debugging
+    $('split').title=debugging?'并排显示代码与游戏':'拆分代码与视口'
+    $('split').setAttribute('aria-label',$('split').title)
     if(visual(t))$('visual').childNodes[1].textContent=scene?'场景':'模型'
     for(const name of ['source','visual','split'])$(name).setAttribute('aria-pressed',t?.mode===name)
+    if(debugging)$('split').setAttribute('aria-pressed',!!split)
     $('crumb-bar').hidden=empty
     if(code)setView(t)
     else setView()
@@ -144,9 +149,14 @@ async function go(path,line=1,column=1,length=0) {
 }
 export function tabs(){
     Object.assign(act,{open,activate,close,goto:go,sync,renderTabs})
+    S.layout.liveSplit=setting('game-split')!==false
     protectTabs()
     for(const mode of ['source','visual','split'])$(mode).onclick=()=>{
-        if(visual(S.tab)){S.tab.mode=S.tab.mode===mode&&mode==='split'?'visual':mode;activate(S.tab)}
+        if(S.playing&&mode==='split'&&S.tab?.kind==='script'){
+            S.layout.liveSplit=!S.layout.liveSplit
+            setting('game-split',S.layout.liveSplit)
+            activate(S.tab)
+        }else if(visual(S.tab)){S.tab.mode=S.tab.mode===mode&&mode==='split'?'visual':mode;activate(S.tab)}
     }
     $('tab-more').onclick=()=>act.tabMenu(S.tab,$('tab-more'))
     $('undo').onclick=()=>undo(false);$('redo').onclick=()=>undo(true)

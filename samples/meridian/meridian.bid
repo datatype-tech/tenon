@@ -1,5 +1,7 @@
 private var level=import("engine.assets.level");
 private var io=import("std.io");
+private var trace=import("engine.debug.script");
+private var json=import("std.json");
 private var std=import("std");
 
 var Meridian() => {
@@ -24,6 +26,9 @@ var Meridian() => {
     }
     var step(command) => {
         state.step(command);
+        if (trace.tracking("alignment")) trace.mark("alignment","game/meridian.bid",29,json.object()
+            .put("yaw",json.from_number(state.yaw)).put("height",json.from_number(state.height))
+            .put("locks",json.from_integer(state.locks)).put("paused",json.from_bool(state.paused)));
         sound.update(state.signal,state.paused,command.mute);
         return true;
     }

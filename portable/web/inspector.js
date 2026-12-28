@@ -48,7 +48,8 @@ export function inspect(canvas, engine, english, visible, streaming) {
         canvas.dataset.scriptTick=sample.tick;
         console.log('TENON_SCRIPT '+text);
         if (key!==-3) return 0;
-        toggle(true);
+        // An embedded Editor already shows samples and has its own controls.
+        if(window.parent===window||query.get('editor')!=='1')toggle(true);
         freeze(true);
         return 1;
     }
