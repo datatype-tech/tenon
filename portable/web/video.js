@@ -8,6 +8,9 @@ export function video(canvas, gpu, query, limit, instance, english, workers) {
     const info = document.getElementById('sampling');
     const pick = (zh, en) => english ? en : zh;
     const fields = [aa,filter,gain,rays,anisotropy];
+    // An editor run always starts with the current project's defaults.
+    // Shared player URLs must not carry settings between unrelated projects.
+    const persist = !limit && query.get('editor') !== '1';
     let key;
     function update(width) {
         const auto = gpu.rays(width,limit,rays.value==='auto');
@@ -24,7 +27,7 @@ export function video(canvas, gpu, query, limit, instance, english, workers) {
     function init(width,game,options,effects) {
         key = 'tenon:video:' + location.pathname + ':' + game;
         let saved = {};
-        if (!limit) try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
+        if (persist) try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
         const mode = aa.options[options[23]]?.value || (limit ? 'off' : effects===2 ? 'taa' : 'fxaa');
         const sampling = options[22] < 0 ? 'native' : options[22] ? String(options[22]) : 'auto';
         const defaults = [mode,filter.options[options[24]].value,String(options[25]),sampling,String(options[26])];
@@ -48,7 +51,7 @@ export function video(canvas, gpu, query, limit, instance, english, workers) {
     }
     function change() {
         refresh();
-        if (limit) return;
+        if (!persist) return;
         const settings = Object.fromEntries(fields.map(el=>[el.name,el.value]));
         try { localStorage.setItem(key,JSON.stringify(settings)); } catch {}
         // Explicit link overrides should reflect edits after a reload too.

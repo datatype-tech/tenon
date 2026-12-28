@@ -40,6 +40,7 @@ async function newFile(kind='script',folder='') {
 }
 function newMenu(anchor,folder='') {
     menu(anchor,[['Braces','Bid 脚本',()=>newFile('script',folder)],['Box','游戏场景',()=>newFile('scene',folder)],
+        ['Aperture','画质设置',act.openGraphics],
         ['LayoutTemplate','游戏界面',act.openHUD],['Gamepad2','操作设置',act.openControls],
         ['Film','过场时间轴',()=>createFilm(folder)],
         ['Activity','动画图',()=>createMotion(null,folder)],

@@ -50,7 +50,7 @@ export function plan(items,from,to,host){
     const assets=category(from)==='assets',sources=category(from)==='sources'
     const move=path=>moves.get(path)??path
     const view={...host,paths,move,mainPackage,scripts,assets,sources,basenames,warnings,sites:0}
-    if(['assets/tenon.hud.json','assets/tenon.controls.json'].includes(from))
+    if(['assets/tenon.graphics.json','assets/tenon.hud.json','assets/tenon.controls.json'].includes(from))
         warnings.add('移动配置文件后，游戏将停止自动读取该配置。')
     if(['assets/Atrium.tnm','assets/Stage.tnm','assets/Rehearsal.tnm','assets/Courier.tnam'].includes(from))
         warnings.add('预编译的模板使用固定文件名。移动后可单独试玩关卡，完整游戏需在本机 SDK 重新编译。')

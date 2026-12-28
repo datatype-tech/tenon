@@ -4,6 +4,7 @@ import {drop,draggable} from './operations.js'
 import {filterBar} from './explorer.js'
 import {menu} from './dialogs.js'
 import {miniature} from './thumbnails.js'
+import {openGraphics,showGraphics} from './graphics-editor.js'
 import {openHUD,showHUD} from './hud-editor.js'
 import {showControls,openControls} from './input-editor.js'
 import {showTimeline} from './timeline.js'
@@ -11,8 +12,8 @@ import {showMotion} from './motion.js'
 import {showModel} from './model.js'
 
 let dispose,filter='',category='',flat=setting('flat')??true,sequence=0
-Object.assign(act,{openHUD,openControls})
-const groups={hud:'游戏界面',controls:'操作设置',scene:'场景',model:'模型',motion:'动画图',timeline:'时间轴',prefab:'预制体',image:'图片',texture:'纹理',script:'Bid',audio:'音频',video:'视频',font:'字体'}
+Object.assign(act,{openGraphics,openHUD,openControls})
+const groups={graphics:'画质设置',hud:'游戏界面',controls:'操作设置',scene:'场景',model:'模型',motion:'动画图',timeline:'时间轴',prefab:'预制体',image:'图片',texture:'纹理',script:'Bid',audio:'音频',video:'视频',font:'字体'}
 const order=['dir',...Object.keys(groups),'nav','code','json','data','text']
 const picture=f=>['scene','model'].includes(typeOf(f))&&ext(f.path)!=='obj'
 export function thumbnail(f,parent) {
@@ -33,6 +34,7 @@ export async function viewAsset(t) {
     const href=url('media',t.path),kind=typeOf(t),id=++sequence
     dispose?.();dispose=null
     target.replaceChildren()
+    if(kind==='graphics'){dispose=showGraphics(t,target);return}
     if(kind==='hud'){dispose=showHUD(t,target);return}
     if(kind==='controls'){dispose=showControls(t,target);return}
     if(kind==='timeline'){dispose=showTimeline(t,target);return}

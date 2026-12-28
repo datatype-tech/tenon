@@ -7,6 +7,7 @@ import {folders} from './ide_folder.mjs'
 import {videos} from './ide_video.mjs'
 import {timeline} from './ide_timeline.mjs'
 import {relocate} from './ide_relocate.mjs'
+import {graphics} from './ide_graphics.mjs'
 import {hud} from './ide_hud.mjs'
 import {controls} from './ide_controls.mjs'
 import {links} from './ide_links.mjs'
@@ -100,6 +101,7 @@ await browser(false,async({call,script,errors})=>{
     await videos({click,evaluate,until,script,directory})
     await controls({click,evaluate,until,script,call})
     await hud({click,evaluate,until,script,call})
+    await graphics({click,evaluate,until,script})
     await evaluate('app.settings.output="auto";app.settings.preview=320;await api.open("assets/Courier.tnam","visual")')
     await until('app.tab.machine?.mesh?.clips.length===13')
     await relocate({script,evaluate,click,until})
@@ -112,6 +114,9 @@ await browser(false,async({call,script,errors})=>{
     await click('#run')
     await until('app.stats?.paused&&+app.stats.frames>0')
     const player='document.querySelector("#game iframe").contentDocument'
+    const display=await script('((c)=>[c.width,c.height,c.dataset.rays,c.dataset.aa,c.dataset.filter,'+
+        'c.dataset.strength,c.dataset.anisotropy])('+player+'.getElementById("tenon-game"))')
+    assert.deepEqual(display,[480,270,'216','fxaa','warm','100','4'])
     assert.equal(await script(player+'.querySelector(".touch .primary")?.title'),'跳高')
     assert(await script(player+'.querySelector(".hints").textContent.includes("U跳跃")'))
     const hit=await script('app.samples.at(-1)')

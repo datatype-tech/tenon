@@ -7,6 +7,7 @@ import {refactor} from './ide_refactor.mjs'
 import {panes} from './ide_panes.mjs'
 import {navigation} from './ide_navigation.mjs'
 import {actor} from './ide_model.mjs'
+import {graphics} from './ide_graphics.mjs'
 import {links} from './ide_links.mjs'
 import {browser} from './chrome.mjs'
 import {transform} from './ide_transform.mjs'
@@ -36,6 +37,7 @@ await browser(mode==='player',async({call,script,errors})=>{
     await ready()
     await until('app.selected==="Statue" && app.scene?.model.triangles>50000')
     if(mode==='player') {
+        await graphics({click,evaluate,until,script},true)
         await click('[data-side="debug"]')
         await evaluate("await api.goto('game/meridian.bid',29,10)")
         await until('!!document.querySelector(".probe-marker[data-point=alignment]")')
@@ -50,6 +52,7 @@ await browser(mode==='player',async({call,script,errors})=>{
         await evaluate("await api.open('assets/Atrium.tnm','visual')")
         await click('#run')
         await until('app.stats?.renderer==="webgpu"&&app.stats.paused&&+app.stats.completed>0',1200)
+        assert.deepEqual(await script('[app.stats.width,app.stats.height,app.stats.rays,app.stats.aa]'),[480,270,'216','fxaa'])
         assert.notEqual(await script('new URL(document.querySelector("#game iframe").src).origin'),new URL(url).origin)
         assert.equal(await script('app.samples.at(-1).tick'),3)
         assert.equal(await script('app.samples.at(-1).point'),'alignment')

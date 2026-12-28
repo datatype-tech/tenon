@@ -80,6 +80,8 @@ def check():
                 with zipfile.ZipFile(Path(tmp) / "Rehearsal.zip") as archive:
                     assert archive.testzip() is None
                     bindings = json.loads(archive.read("assets/tenon.controls.json"))
+                    picture = json.loads(archive.read("assets/tenon.graphics.json"))
+                    assert picture["dlss"] == "prefer" and picture["width"] == 480 and picture["rays"] == 216
                     widgets = json.loads(archive.read("assets/tenon.hud.json"))["widgets"]
                     assert widgets[4]["value"] == .42 and widgets[5]["action"] == "dash"
                     assert bindings["bindings"] == [["U", "jump"], ["PadSquare", "jump"]]

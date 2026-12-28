@@ -4,6 +4,7 @@ import {outlineFor} from './levels.js'
 import {menu} from './dialogs.js'
 import {group,pair,heading,properties,propertyActions} from './properties.js'
 import {createMotion} from './motion-data.js'
+import {graphicsFields} from './graphics-fields.js'
 import {hudFields} from './hud-fields.js'
 import {controlFields} from './input-inspector.js'
 import {timelineFields} from './timeline-inspector.js'
@@ -106,6 +107,7 @@ function draw() {
     root.replaceChildren()
     if(S.inspecting==='asset'&&file(S.asset))asset(root,file(S.asset),true)
     else if(!t)root.append(blank('SlidersHorizontal','选择一个资源或实体'))
+    else if(t.kind==='graphics'&&t.mode!=='source'&&t.graphics?.data)graphicsFields(root,t.graphics,group,heading)
     else if(t.kind==='hud'&&t.mode!=='source'&&t.hud?.data)hudFields(root,t.hud,group,heading)
     else if(t.kind==='controls'&&t.mode!=='source'&&t.inputMap?.data)controlFields(root,t.inputMap,group,heading)
     else if(t.kind==='timeline'&&t.mode!=='source'&&t.sequence?.data)timelineFields(root,t.sequence,group,heading)
@@ -138,7 +140,7 @@ export function inspector() {
         null,['PanelRightClose','隐藏检查器',()=>act.toggle('right',false)]])
     on('active',draw)
     on('sdk',()=>{if(S.tab?.kind==='script')draw()})
-    on('graph',()=>{if(!['scene','timeline','motion','controls','hud'].includes(S.tab?.kind)||S.asset)draw()})
+    on('graph',()=>{if(!['scene','timeline','motion','controls','hud','graphics'].includes(S.tab?.kind)||S.asset)draw()})
     on('scene',view=>compass(view.model))
     on('change',debounce(t=>{if(t===S.tab&&t.kind==='script')draw()},450))
     on('cursor',line=>{

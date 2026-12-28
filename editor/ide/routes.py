@@ -49,6 +49,16 @@ def get(handler, project, url):
     page = url.path[len("/editor/"):] or "index.html"
     if page in STATIC:
         file = STATIC[page]
+        if page == "looks-worker.js":
+            data = file.read_bytes()
+            handler.send_response(200)
+            handler.send_header("Content-Type", "text/javascript; charset=utf-8")
+            handler.send_header("Content-Length", str(len(data)))
+            handler.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+            handler.send_header("Content-Security-Policy",
+                                "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'")
+            handler.end_headers()
+            return handler.wfile.write(data)
         if page == "index.html":
             handler.send_response(200)
             handler.send_header("Cross-Origin-Opener-Policy", "same-origin")
