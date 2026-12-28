@@ -108,11 +108,36 @@ static V3 indirect(PhotoSurface h) {
     return ambient;
 }
 
+// HDR panoramas and low-frequency probe volumes miss small, moving
+// occluders. Trace one cosine-weighted, finite segment per AA tap. Borrow
+// the emitter disk rotated by a quarter turn and filter only missing fill.
+static float contact(PhotoSurface h, const EmitterSample* s) {
+    bool baked = view.baked.layout.width != 0;
+    float radius = baked ? .46f : 1.2f;
+    float z = sqrtf(sat(1 - s->dx * s->dx - s->dy * s->dy));
+    V3 d = local_frame(h.geometric, vec(-s->dy, s->dx, z));
+    PhotoRay ray = {shifted(h), d, .00008f, radius, .5f, true};
+    PhotoHit hit;
+    if (!photo_cast(&world, ray, &hit))
+        return 0;
+    int material = world.points[world.faces[hit.id].a].material;
+    Paint p = view.paint[material];
+    float solid = hit.alpha * (1 - p.transmit) * (1 - sat(peak(p.emission)));
+    float falloff = 1 - hit.t / radius;
+    return solid * falloff * falloff * (baked ? .58f : .82f);
+}
+
 V3 trace_lighting(PhotoSurface h, V3 eye, bool bounce, EmitterSample* sample) {
     Paint m = h.paint;
     float nv = sat(dot(h.normal, eye));
     V3 f = fresnel(m, nv);
     V3 lit = multiply(diffuse(m, f), indirect(h));
+    if (sample && (view.dome.image.width || view.baked.layout.width) && m.transmit == 0 &&
+        peak(lit) * h.ao > .003f) {
+        V3 removed = scale(lit, contact(h, sample));
+        sample->blocked = scale(removed, h.ao);
+        lit = sub(lit, removed);
+    }
     V3 dir = sub(scale(h.normal, 2 * nv), eye);
     V3 sky = black();
     if (view.dome.image.width) {

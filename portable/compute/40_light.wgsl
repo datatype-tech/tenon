@@ -104,3 +104,19 @@ fn diffuseRay(n:vec3f,idx:u32) -> vec3f {
     let side=select(t,cross(n,t),idx>2u);
     return safe(side*select(-1.,1.,(idx&1u)==0u)+n*0.65);
 }
+
+// Use a shorter segment and a smaller correction when baked GI already
+// includes low-frequency occlusion. No screen coordinates enter the query.
+fn contactSegment(h:Surface,disk:vec2f) -> Ray {
+    let n=h.geometric;
+    let x=safe(cross(select(vec3f(1,0,0),vec3f(0,1,0),abs(n.y)<.99),n));
+    let z=sqrt(saturate(1.-dot(disk,disk)));
+    let d=cross(n,x)*disk.x-x*disk.y+n*z;
+    return Ray(offset(h),d,.00008,select(1.2,.46,f[175].y>0.));
+}
+
+fn contactLoss(info:Hit,radius:f32) -> f32 {
+    let material=verts[faces[3u*info.id]].material;
+    let solid=info.alpha*(1.-row(material,18u).x)*(1.-saturate(top(row(material,1u).xyz)));
+    return solid*sqr(1.-info.t/radius)*select(.82,.58,f[175].y>0.);
+}

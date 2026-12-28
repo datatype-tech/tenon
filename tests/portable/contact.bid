@@ -1,0 +1,31 @@
+// A light blocker behind an orthographic camera cannot be recovered from
+// the depth buffer. The entire visible wall has one constant material.
+private const zero=[0.0,0.0,0.0];
+private const white=[1.0,1.0,1.0];
+
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    var begin(cfg) => {
+        scene.camera.eye=[0.0,0.0,0.14];
+        scene.camera.target=zero;
+        scene.camera.ortho_height=2.0;
+        const mat=scene.material([0.5,0.5,0.5],0.0,0.8);
+        const dome=import("tenon.engine.assets.library").project()+"/dome.hdr";
+        if (!scene.environment(dome,0.0,0.0)) return false;
+        if (scene.add("Wall",0,"box",mat,[0.0,0.0,-0.1],zero,[8.0,6.0,0.2])<=0) return false;
+        var block=mat;
+        if (cfg.game.intro) {
+            if (cfg.game.demo) block=scene.surface(white,0.0,0.6,0.0,1.5,white,0,1.0,zero,0.0);
+            else block=scene.surface(white,0.0,0.1,1.0,1.4,zero,0,1.0,zero,0.0);
+        }
+        const z=cfg.game.demo && !cfg.game.intro ? 1.6 : 0.24;
+        return scene.add("Blind",0,"box",block,[-2.0,0.0,z],zero,[4.0,8.0,0.08])>0;
+    }
+    var step(command) => true;
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(frame,capture) => capture.render(frame,scene);
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Contact | ready\n");
+    var end(ok) => { scene.release(); return true; }
+}

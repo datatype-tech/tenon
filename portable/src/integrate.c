@@ -3,6 +3,8 @@
 bool trace_spread(int mode) {
     if (mode < 2 || trace_quality != 2)
         return false;
+    if (view.dome.image.width || view.baked.layout.width)
+        return true;
     for (int i = 0; i < view.lights; i++)
         if (view.light[i].kind == 3 || view.light[i].spread > 0)
             return true;
