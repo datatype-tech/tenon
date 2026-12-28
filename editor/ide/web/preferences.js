@@ -30,6 +30,7 @@ export async function preferences() {
     add('代码字号','font',[12,13,14,15,16,17,18,20,22,24])
     add('缩进空格','tabSize',[2,4,8])
     add('自动换行','wrap')
+    add('Bid 函数参数提示','signatures')
     add('停止输入后自动保存','autosave')
     if(!demo){
         add('实时 Bid 检查','check')

@@ -47,6 +47,7 @@ function entries(){
         ['Ctrl /','Code','切换注释',()=>codeView()&&toggleComment(codeView())],
         ['Ctrl Space','Braces','代码补全',()=>act.complete()],['F12','ArrowRight','转到定义',()=>definition()||toast('未找到定义')],
         ['Shift F12','TextSearch','查找引用',references],['Alt Shift F','AlignLeft','整理缩进或格式化 JSON',format],
+        ['','BookOpen','Bid 标准库速查',()=>act.open('$sdk/guides/bid-api.md')],
         ['','ChevronsDownUp','折叠所有代码',()=>codeView()&&foldAll(codeView())],
         ['','List','展开所有代码',()=>codeView()&&unfoldAll(codeView())],
         ['Ctrl Shift M','CircleAlert','问题面板',()=>act.dock('problems')],['Ctrl Enter','CheckCheck','检查 Bid',()=>act.diagnose(true)],

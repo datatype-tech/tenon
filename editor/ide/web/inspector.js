@@ -3,6 +3,7 @@ import {state as S,act,$,el,span,btn,icon,file,blank,base,dir,ext,bytes,textOf,n
 import {menu} from './dialogs.js'
 import {group,pair,heading,properties,propertyActions} from './properties.js'
 import {thumbnail} from './resources.js'
+import {standard} from './standard.js'
 import {index,contextAt} from './symbols.js'
 import {codeView} from './editor.js'
 import {instantiate,compass} from './entities.js'
@@ -26,7 +27,7 @@ function outline(root,t){
         const modules=group(root,'Import','导入模块',String(imports.length))
         modules.className='stack symbol-list'
         for(const imp of imports){
-            const link=btn('Braces',imp.path,()=>act.open(imp.path),imp.name,'symbol',14)
+            const link=btn('Braces',imp.path,()=>act.goto(imp.path,standard(imp.name)?.line||1),imp.name,'symbol',14)
             link.disabled=!file(imp.path)
             modules.append(link)
         }

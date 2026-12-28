@@ -38,7 +38,7 @@ export const time=ms=>new Date(ms).toLocaleString('zh-CN',{hour12:false})
 export const phone=()=>matchMedia('(max-width:900px)').matches
 export const demo=!!globalThis.document?.querySelector('meta[name=tenon-sample]')
 export const state={files:new Map(),tabs:[],tab:null,project:null,sources:{},sdk:{},scene:null,
-    settings:{font:14,tabSize:4,wrap:false,minimap:true,autosave:false,check:true,preview:1280,output:'webgpu',snap:0.1},
+    settings:{font:14,tabSize:4,wrap:false,signatures:true,autosave:false,check:true,preview:1280,output:'webgpu',snap:0.1},
     layout:{side:'files',dock:'assets',folder:'assets',tool:'pointer',view:'grid'},
     logs:[],issues:[],graph:null,job:null,playing:false,asset:null,selected:null,inspecting:'auto'}
 export const act={}

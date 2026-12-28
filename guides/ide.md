@@ -35,6 +35,7 @@ mkdir -p ~/Games
 
 - 左侧「工程文件」打开项目内的 Bid、TML、JSON、网页模板等。点击「引擎与文档」可只读浏览 SDK 源码、示例和指南。Bid 着色覆盖注释、声明、函数、成员、字符串、转义、格式字段、字符、宏和区间循环。
 - 按 Ctrl Space 补全，用 Tab 在片段占位符之间跳转。在 `import("` 后输入模块路径，在对象后输入点查看可推断的成员。悬停或按 F12 查看定义，Ctrl 单击也能跳转。Ctrl Shift O 跳到页面符号。导航使用词法索引，动态分派、跨文件实现、重名和复杂推断可能需要用全局搜索确认。
+- 编辑器附带 [Bid 标准库速查](bid-api.md)。输入 `std.math.` 或使用 `import("std.io")` 返回的模块别名可补全成员。函数提示展示重载、参数与返回类型。标准库上的 F12 可以跳到文档，参数提示在偏好设置中可关闭。
 - 停止输入后自动运行本机 `bid check`，也可以用 Ctrl Enter。编辑器将未保存的 Bid 文件叠加到临时工程，检查入口和当前脚本。库文件使用 `--lib`。检查不会启动游戏或改写工程。环境变量 `BID` 可指定编译器路径。错误按 UTF-8 字节位置换算为编辑器列号。点击底部「问题」跳转。
 - Ctrl F 在文档中查找替换。Ctrl Shift F 搜索工程，Ctrl Shift H 批量替换，Shift F12 检索同名标识符。批量替换生成可撤销的未保存文档。文本索引跳过超过 1 MiB 的非脚本，最多 32 MiB。超过限制时控制台会提示。
 - Ctrl P 快速打开，Ctrl Shift P 打开命令面板，Ctrl S 保存当前文档，Ctrl Shift S 全部保存。F1 列出快捷键。桌面可拖动面板边缘，双击分隔条还原。竖屏下场景下方显示检查器，代码区有常用符号键。
@@ -52,4 +53,4 @@ mkdir -p ~/Games
 
 在源码根目录执行 `python3 tools/editor/sample.py build/bin/tenon /tmp/TenonTour --photo`，可从干净的子午庭模板生成静态目录。用支持 ES 模块、正确 Wasm 类型和安全上下文的静态服务器提供访问。演示中的保存、恢复、资源导入和 ZIP 打包都在浏览器里进行。场景、依赖图和试玩使用预先生成的数据。下载 ZIP 后解压，运行 `tenon editor 解压目录` 即可用本机编译器和光追引擎处理改动。
 
-编辑器运行时已包含 CodeMirror、Lucide 和 ZIP 工具，无需网络下载库。许可文本在工程菜单的「开源许可」中。使用 `-DTENON_PORTABLE_TESTS=ON` 配置并安装 Node、Chrome 后，`ctest --test-dir build -R editor.ide_ --output-on-failure` 会在临时工程里测试 IDE 和 WebGPU 试玩。维护者可用 `python3 tools/editor/build.py --check` 按锁文件复核依赖包。
+编辑器运行时已包含 CodeMirror、Lucide 和 ZIP 工具，无需网络下载库。许可文本在工程菜单的「开源许可」中。使用 `-DTENON_PORTABLE_TESTS=ON` 配置并安装 Node、Chrome 后，`ctest --test-dir build -R editor.ide_ --output-on-failure` 会在临时工程里测试 IDE 和 WebGPU 试玩。维护者可用 `python3 tools/editor/build.py --check` 按锁文件复核依赖包。运行 `python3 tools/editor/stdlib.py /path/to/bid --check` 对照本地 Bid 仓库校验速查表。

@@ -122,7 +122,7 @@ def sdk():
         for file in sorted((SDK / folder).rglob("*" + suffix)):
             name = "$sdk/" + file.relative_to(SDK).as_posix()
             if not file.is_symlink() and file.is_file() and file.stat().st_size <= TEXT_LIMIT:
-                result[name] = "" if suffix == ".md" else document(SDK, name)["text"]
+                result[name] = document(SDK, name)["text"]
     return result
 
 

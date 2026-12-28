@@ -2,7 +2,7 @@
 export {EditorState, Compartment, StateEffect, StateField, RangeSetBuilder, Prec, EditorSelection, Transaction} from "@codemirror/state"
 export {EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection,
   highlightSpecialChars, rectangularSelection, crosshairCursor, dropCursor, tooltips, highlightWhitespace,
-  hoverTooltip, Decoration, gutter, GutterMarker, ViewPlugin, showPanel} from "@codemirror/view"
+  hoverTooltip, showTooltip, Decoration, gutter, GutterMarker, ViewPlugin, showPanel} from "@codemirror/view"
 export {history, historyKeymap, defaultKeymap, indentWithTab, toggleComment, undo, redo, undoDepth,
   redoDepth, selectLine, indentSelection, moveLineUp, moveLineDown, copyLineDown, insertTab} from "@codemirror/commands"
 export {StreamLanguage, HighlightStyle, syntaxHighlighting, bracketMatching, foldGutter, foldKeymap,

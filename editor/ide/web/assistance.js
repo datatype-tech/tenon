@@ -2,6 +2,7 @@ import {autocompletion,hoverTooltip,snippetCompletion,syntaxTree,completionStatu
 import {act,el,span,ext,state as S,file,label,guard} from './core.js'
 import {index,contextAt,scripts,members,target,modulePath} from './symbols.js'
 import {keywords,builtins,tmlWords} from './bid.js'
+import {standardNames} from './standard.js'
 
 const templates=[
     ['fn','函数','var ${name}(${args}) => {\n\t${}\n}'],
@@ -18,7 +19,7 @@ const templates=[
 ].map(([label,detail,snippet])=>snippetCompletion(snippet,{label,detail,type:'snippet',boost:5}))
 function from(symbol) {
     return {label:symbol.name,type:symbol.type,detail:symbol.signature!==symbol.name?
-        symbol.signature.slice(symbol.name.length):symbol.owner||symbol.import||'',
+        symbol.signature.slice(symbol.name.length)+(symbol.overloads?.length>1?'  +'+(symbol.overloads.length-1):''):symbol.owner||symbol.import||'',
         info:symbol.detail+'\n'+label(symbol.path)+' · '+symbol.line,boost:2}
 }
 function completions(ctx) {
@@ -28,7 +29,7 @@ function completions(ctx) {
     const mod=ctx.matchBefore(/import\s*\(\s*"[\w.]*$/)
     if(mod&&ext(path)==='bid') {
         const options=scripts(true).filter(s=>s!==path).map(s=>({label:modulePath(s),type:'namespace'}))
-        for(const name of ['std','std.math','std.io','std.json','std.fs','std.path','std.process','std.collections'])
+        for(const name of standardNames())
             options.push({label:name,type:'namespace'})
         return {from:mod.from+mod.text.indexOf('"')+1,options,validFor:/^[\w.]*$/}
     }
@@ -60,7 +61,7 @@ function completions(ctx) {
                 s.from>=owner?.from&&s.end<=owner?.end)
             const seen=new Set()
             for(const symbol of locals.reverse())if(!seen.has(symbol.name)){options.push(from(symbol));seen.add(symbol.name)}
-            options.push(...templates,...keywords.map(label=>({label,type:'keyword'})),
+            options.push(...templates,...[...keywords,'private','export','null'].map(label=>({label,type:'keyword'})),
                 ...builtins.map(label=>({label,type:'function',detail:'Bid'})))
         }
     }

@@ -2,6 +2,7 @@ import * as cm from './vendor.js'
 import {bid,tml,theme,fold} from './bid.js'
 import {completion,hints,definition,completeTab} from './assistance.js'
 import {$,act,log,emit,ext,textOf,state as S,modified,clamp,phone,guard,debounce} from './core.js'
+import {signatureHints} from './signature.js'
 import {phrases} from './phrases.js'
 
 let view
@@ -37,13 +38,14 @@ function keys() {
         ...cm.closeBracketsKeymap,...cm.defaultKeymap,...cm.historyKeymap,...cm.searchKeymap,
         ...cm.foldKeymap,...cm.completionKeymap,...cm.lintKeymap])
 }
+const suffixHints=t=>ext(t.path)==='bid'?signatureHints(t.path):[]
 function create(tab) {
     return cm.EditorState.create({doc:tab.text??'',extensions:[
         cm.EditorState.phrases.of(phrases),cm.lineNumbers(),cm.highlightActiveLineGutter(),cm.highlightSpecialChars(),
         cm.history(),cm.foldGutter(),cm.drawSelection(),cm.dropCursor(),cm.indentOnInput(),cm.bracketMatching(),
         cm.closeBrackets(),cm.rectangularSelection(),cm.crosshairCursor(),cm.highlightActiveLine(),cm.highlightSelectionMatches(),
         cm.EditorState.allowMultipleSelections.of(true),cm.search({top:true}),cm.lintGutter(),
-        theme,language(tab),keys(),options.of(settings()),readonly.of(cm.EditorState.readOnly.of(!tab.editable)),
+        theme,language(tab),suffixHints(tab),keys(),options.of(settings()),readonly.of(cm.EditorState.readOnly.of(!tab.editable)),
         cm.EditorView.contentAttributes.of({'aria-label':'源代码 · '+tab.path,autocapitalize:'off',spellcheck:'false'}),
         cm.EditorView.domEventHandlers({mousedown(e,v){
             if(!(e.ctrlKey||e.metaKey)||e.button!==0)return false

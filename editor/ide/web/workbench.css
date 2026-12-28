@@ -39,6 +39,8 @@
 .cm-editor .cm-tooltip-section{padding:6px 9px}
 .symbol-tip{padding:9px 12px;cursor:pointer;max-width:min(430px,75vw);gap:4px;overflow-wrap:anywhere}
 .symbol-tip code{color:#ffd09a;white-space:pre-wrap}
+.signature{padding:7px 10px}
+.signature .argument{color:#fff;background:#536186;border-radius:3px;padding:1px 3px}
 .cm-editor .cm-panels{background:var(--lift);color:var(--fg);border:0}
 .cm-editor .cm-panel.cm-search{padding:5px 26px 6px 8px;display:flex;flex-wrap:wrap;align-items:center;gap:3px;font-family:inherit}
 .cm-editor .cm-panel.cm-search .cm-textfield{height:25px;max-width:170px;background:var(--bg);border:1px solid #424650;
