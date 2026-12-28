@@ -35,6 +35,10 @@ export function team(canvas,query) {
         deferred.clear();
         for (const w of pool) w.terminate();
         pool.length=0;
+        // Event handlers keep the controller alive even after the last
+        // frame. Drop its private exports reference as well as the pool.
+        engine=null;
+        pending=stack=0;
     }
     async function dispatch(count,photo) {
         if (busy) throw Error('Overlapping ray passes');

@@ -55,15 +55,7 @@ async function wall({script,call,load,result,gpu}) {
     assert.equal(d.renderer,gpu?'webgpu':'wasm-rt');
     assert.equal(+d.coverage,4);
     await call('Page.removeScriptToEvaluateOnNewDocument',{identifier});
-    const freed = () => script('window.releasedResources()');
-    let report;
-    for (let n=0;n<4;n++) {
-        await call('HeapProfiler.collectGarbage');
-        report = await freed();
-        if (report.collected) break;
-        await wait(40);
-    }
-    assert.equal(report.collected,true,'A finished game retained Wasm memory');
+    const report = await checkRelease(call,script);
     assert.equal(report.count>0,gpu);
     assert.equal(report.live,0,'Compute buffers outlived the final presentation');
     const [mean,rms] = await script(`(() => {
@@ -84,7 +76,20 @@ async function wall({script,call,load,result,gpu}) {
 
 // Installed for one navigation only. A completed player still shows its
 // final pixels but should no longer retain the whole game or compute scene.
-function watchResources() {
+export async function checkRelease(call,script) {
+    const freed = () => script('window.releasedResources()');
+    let report;
+    for (let n=0;n<4;n++) {
+        await call('HeapProfiler.collectGarbage');
+        report = await freed();
+        if (report.collected) break;
+        await wait(40);
+    }
+    assert.equal(report.collected,true,'A finished game retained Wasm memory');
+    return report;
+}
+
+export function watchResources() {
     const buffers = new Set();
     let count = 0, memory;
     for (const method of ['instantiate','instantiateStreaming']) {

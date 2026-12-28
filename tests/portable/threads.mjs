@@ -1,4 +1,5 @@
 import {browser} from './chrome.mjs';
+import {watchResources,checkRelease} from './meridian.mjs';
 import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
@@ -40,6 +41,7 @@ await browser(gpu,async({call,script,errors})=>{
         console.log('Wasm',d.workers,'workers',d.workerPasses || 0,'passes',d.workerFallback || '');
         assert.equal(d.renderer,'wasm-rt');
         assert.equal(+d.scriptTick,paused?5:7);
+        if (!paused) await checkRelease(call,script);
         return d;
     };
     const photograph=async(parallel)=>{
@@ -64,6 +66,7 @@ await browser(gpu,async({call,script,errors})=>{
         await check('+'+canvas+'.dataset.ticks>6');
         return image;
     };
+    await call('Page.addScriptToEvaluateOnNewDocument',{source:'('+watchResources.toString()+')()'});
     let reference;
     for (const n of [1,2,4]) {
         const d=await play(base,n);
@@ -100,6 +103,8 @@ await browser(gpu,async({call,script,errors})=>{
         assert.equal(d.renderer,'webgpu');
         assert.equal(+d.completed,+d.frames);
         assert.ok(!d.workerPasses);
+        const freed=await checkRelease(call,script);
+        assert.ok(freed.count>0 && freed.live===0);
         console.log('WebGPU with shared memory',d.completed,'completed frames');
     }
 });
