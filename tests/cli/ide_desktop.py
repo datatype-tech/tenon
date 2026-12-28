@@ -8,6 +8,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import zipfile
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -56,8 +57,16 @@ def verify(site, url):
 
 def build(site, target):
     with tempfile.TemporaryDirectory(dir=site.parent) as out:
-        subprocess.run([sys.executable, "-B", BUILDER, site, "--target", target, "-o", out], check=True)
-        binary, = Path(out).iterdir()
+        subprocess.run([sys.executable, "-B", BUILDER, site, "--target", target, "--zip", "-o", out], check=True)
+        binary, = (p for p in Path(out).iterdir() if p.suffix != ".zip")
+        package, = Path(out).glob("TenonEditor-*.zip")
+        with zipfile.ZipFile(package) as archive:
+            assert archive.testzip() is None
+            assert archive.read(binary.name) == binary.read_bytes()
+            assert (archive.getinfo(binary.name).external_attr >> 16) & 0o111 == 0o111
+            assert archive.read("notices.txt") == (site / "notices.txt").read_bytes()
+            assert b"CC0" in archive.read("licenses/Meridian.txt")
+            assert {"README.md", "ide.md", "video.md", "LICENSE", "licenses/BID.txt"} <= set(archive.namelist())
         with running([binary]) as url:
             verify(site, url)
 

@@ -2,6 +2,8 @@
 
 在没有安装 SDK 的电脑上也能打开 Tenon、编辑 Bid 源码和关卡、查看预制体与资源引用、修改动画图和时间轴。编辑器、引擎、示例工程、光追着色器与视频封装库都内置在一个可执行文件里。电脑需已安装支持现代 JavaScript 与 WebAssembly 的浏览器。
 
+[编辑器操作指南](ide.md)和[过场视频导出](video.md)均随便携包提供。完整 SDK 提供脚本编译和多端构建。
+
 ## 在桌面启动
 
 | 平台 | 程序 |
@@ -33,10 +35,10 @@ chmod +x TenonEditor-linux-x64
 
 ```sh
 python3 -B tools/editor/sample.py build/bin/tenon build/EditorSite --photo
-python3 -B tools/editor/desktop.py build/EditorSite --target all -o build/Desktop
+python3 -B tools/editor/desktop.py build/EditorSite --target all --zip -o build/Desktop
 python3 -B tests/cli/ide_desktop.py build/EditorSite build/Desktop/TenonEditor-linux-x64
 ```
 
 按需将 `all` 换成 `linux`、`linux-arm64` 或 `windows`。对应的编译器为 `x86_64-linux-gnu-gcc`、`aarch64-linux-gnu-gcc`、`x86_64-w64-mingw32-gcc`。只用干净的编辑器目录，目录中所有支持的文件都会写进程序。测试会从随机的本机端口逐项读取资源，并和输入文件比较。
 
-发布时请随附 Tenon 和依赖的许可文件，包括站点的 `notices.txt`、`game/licenses/` 和示例工程的素材署名。启动器生成的 Windows 程序未签名。
+使用 `--zip` 会在程序旁边生成各平台的 ZIP，每个压缩包都包含启动说明、编辑器和视频使用指南、程序和依赖的许可文件、素材署名。单独分发可执行文件时也需随附这些许可文件。Windows 程序未签名。
