@@ -66,11 +66,11 @@ export function validate(data){
         let ok
         if(own(maps,key))ok=typeof v==='string'&&!/[\u0000-\u001f]/.test(v)
         else if(key==='alpha'||key==='pattern')ok=typeof v==='string'&&own(key==='alpha'?alpha:patterns,v)
-        else if(key==='attenuation_color'||key==='mip_focus')ok=vector(v,1)
-        else if(['emission','color','tint'].includes(key))ok=vector(v,1e38)
+        else if(['attenuation_color','mip_focus','color','tint'].includes(key))ok=vector(v,1)
+        else if(key==='emission')ok=vector(v,1e4)
         else if(key==='ior')ok=Number.isFinite(v)&&v>=1&&v<=4
         else if(key==='attenuation_distance')ok=Number.isFinite(v)&&v>=1e-6&&v<=1e38
-        else if(key==='scale')ok=Number.isFinite(v)&&v>=0&&v<=1e38
+        else if(key==='scale')ok=Number.isFinite(v)&&v>0&&v<=1e4
         else if(mipKeys.includes(key))ok=Number.isInteger(v)&&v>=(key==='mip_pixels'?0:1)&&
             v<=({mip_pixels:8192,mip_kib:131072,mip_blocks:256})[key]
         else ok=Number.isFinite(v)&&v>=0&&v<=1
@@ -78,7 +78,7 @@ export function validate(data){
     }
     if(data.attenuation_color&&!data.attenuation_distance)throw Error('请填写透光色对应的参考厚度')
     if(data.opacity_map&&!data.albedo_map)throw Error('透明贴图需要相同尺寸的基础色贴图')
-    if(mipKeys.some(k=>own(data,k))&&!Object.keys(maps).some(k=>data[k]?.toLowerCase().endsWith('.tvt')))
+    if(mipKeys.some(k=>own(data,k))&&!Object.keys(maps).some(k=>k!=='opacity_map'&&data[k]?.toLowerCase().endsWith('.tvt')))
         throw Error('流送参数需要 TVT 贴图，请先清除流送参数')
     return data
 }
@@ -114,7 +114,7 @@ function patch(chars,n,wanted,edits,fields=[...keys,'material']){
 
 // One parsed scene, one source transaction. Always emit a new declaration
 // before existing users. Binding never moves a source past an unrelated entity.
-export function surfaceSource(view,{mode,name,source,props,objects,slot=null}){
+export function surfaceSource(view,{mode,name,source,props,objects,slot=null,file}){
     validate(props)
     const chars=Array.from(view.text),edits=[]
     const entry=source?node(view,source,true):null
@@ -132,12 +132,16 @@ export function surfaceSource(view,{mode,name,source,props,objects,slot=null}){
         checkName(view,name)
         const root=node(view,'Game')
         if(chars[root.body-1]!=='{')throw Error('无效的关卡开头')
-        const text='entity '+name+' { type=material; '+literals(props)+' }'
+        if(file&&(!file.endsWith('.material.json')||Object.keys(props).length))throw Error('材质文件与局部参数冲突')
+        const fields=file?literals({material_file:file}):literals(props)
+        const text='entity '+name+' { type=material; '+fields+' }'
         edits.push([root.body,root.body,'\n    '+text+'\n'])
     }else if(mode==='edit'||mode==='bind'){
         if(!entry||!shared(entry)&&(!primitive(entry)||entry.values.material)||mode==='bind'&&!shared(entry))
             throw Error('请先选择材质或未绑定的几何体')
-        patch(chars,entry,props,edits)
+        if(entry.values.material_file){
+            if(mode!=='bind')throw Error('请打开材质文件以编辑表面，或另存为局部副本')
+        }else patch(chars,entry,props,edits)
     }
     if(bind)for(const object of objects){
         const n=node(view,object,true)

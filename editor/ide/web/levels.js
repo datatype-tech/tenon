@@ -4,7 +4,7 @@ import {state as S,act,tabFor,api,source,file,on,emit,debounce,guard,demo,textOf
 import {resolve} from './structure.js'
 
 const levels=new Map(),waiting=new WeakMap()
-const files=new Set(['src','albedo_map','metal_rough_map','emissive_map','normal_map',
+const files=new Set(['src','material_file','albedo_map','metal_rough_map','emissive_map','normal_map',
     'occlusion_map','opacity_map','environment','irradiance'])
 export function tmlError(path,error){
     const line=+(error.message.match(/(?:line |:)(\d+)[:\s]/)?.[1]||1)

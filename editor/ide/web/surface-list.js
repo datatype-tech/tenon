@@ -12,6 +12,9 @@ function selectLine(item,sharedTitle,v){
     b.dataset.surface=name
     b.append(chip,span(name,'fill truncate'),locked?icon('Lock',13):span(String(count),'small muted'))
     if(locked){b.disabled=true;b.title='请先解除预制体关联 · '+name}
+    if(item.values.material_file){
+        chip.replaceWith(icon('FileJson',14));b.title=name+' · '+item.values.material_file
+    }
     if(sharedTitle)b.setAttribute('aria-label','关卡材质 '+name)
     return b
 }
@@ -105,13 +108,14 @@ export function footer(v,host){
         let problem=''
         try{v.sourceText()}catch(e){problem=e.message}
         if(action==='original'&&v.changed())problem='还原模型前，请先撤销或还原材质草稿'
+        if(v.external&&action==='bind'&&v.changed())problem='共享文件有草稿修改，请新建并绑定，或编辑源文件'
         apply.disabled=!!problem||action==='edit'&&!v.changed()
         info.classList.toggle('error',!!problem)
         info.title=info.textContent=problem||result
     }
     function rebuild(){
         const options=['new']
-        if(v.source)options.unshift('edit')
+        if(v.source&&!v.external)options.unshift('edit')
         if(v.objects.length){
             options.push('variant')
             if(shared(v.entry()))options.push('bind')

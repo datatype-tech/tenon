@@ -1,12 +1,14 @@
-import {act,state as S,el,span,btn,base,textOf,toast,icon} from './core.js'
+import {act,state as S,el,span,btn,dir,base,textOf,toast,icon} from './core.js'
 import {panel,confirm} from './dialogs.js'
 import {propose} from './changes.js'
 import {selected} from './selection.js'
 import {linked} from './structure.js'
+import {createMaterial,valuesFor} from './surface-files.js'
+import {linkedPath} from './surface-asset.js'
 import {createList,footer} from './surface-list.js'
 import {createPreview} from './surface-preview.js'
 import {surfaceFields} from './surface-fields.js'
-import {materials,channels,targets,imported,modelSlots,fresh,same,surfaceSource,shared} from './surface-data.js'
+import {materials,targets,imported,modelSlots,fresh,same,surfaceSource,shared} from './surface-data.js'
 import {toHex} from './surface-library.js'
 
 function build(view){
@@ -37,7 +39,9 @@ function build(view){
     }
     const undo=btn('Undo2','撤销参数',()=>restore(-1)),redo=btn('Redo2','重做参数',()=>restore(1))
     const reset=btn('RotateCcw','还原材质',()=>replace(structuredClone(v.history[0])),'还原','mat-reset',14)
-    nav.append(...pages,title,span('','fill'),undo,redo,reset)
+    const archive=btn('Save','另存为材质文件',()=>wrap.closest('dialog').close('export'),'另存为资源','mat-archive',14)
+    const open=btn('FileJson','编辑源材质文件',()=>wrap.closest('dialog').close('open'),'编辑源文件','mat-archive',14)
+    nav.append(...pages,title,span('','fill'),open,archive,undo,redo,reset)
     const pending=el('div','mat-switch row')
     pending.hidden=true
     wrap.append(nav,pending,body)
@@ -57,10 +61,14 @@ function build(view){
             }
         }
         pending.hidden=true
+        const entity=view.entries.get(source)
+        const props=source?structuredClone(valuesFor(view,entity)):{color:[.62,.59,.54],roughness:.42}
         v.source=source
+        v.external=linkedPath(view,entity)
+        open.hidden=!v.external
         v.name=fresh(view,source?source+'Copy':models.length===1?models[0]+'Finish':'Surface')
-        v.mode=source?'edit':objects.length?'variant':'new'
-        v.props=source?structuredClone(channels(v.entry().values)):{color:[.62,.59,.54],roughness:.42}
+        v.mode=v.external?(objects.length?'bind':'new'):source?'edit':objects.length?'variant':'new'
+        v.props=props
         v.history=[structuredClone(v.props)]
         v.at=0
         tools.scrollTop=0
@@ -138,6 +146,19 @@ export async function openSurfaces(){
     try{
         while(valid()){
             const answer=await panel(heading,wrap,[],'surface-panel')
+            if(answer==='export'){
+                v.preview.stop()
+                try{
+                    if(await createMaterial(dir(path),path,v.props,v.source||v.name||'Finish'))return
+                }catch(error){toast(error.message,'error')}
+                v.preview.schedule()
+                continue
+            }
+            if(answer==='open'&&v.external){
+                if(!v.changed()||await confirm('打开源文件','放弃这次参数修改并打开源文件？','打开',true))
+                    return act.open(v.external,'visual')
+                continue
+            }
             if(answer!=='apply'){
                 if(!v.changed()||await confirm('放弃材质草稿','当前参数尚未写入关卡。放弃这次修改？','放弃',true))return
                 continue
@@ -163,6 +184,12 @@ export function materialLink(root,view,name){
     if((!shared(item)||linked(view,name))&&!targets(view,selected(view)).length)return
     const material=view.entries.get(item?.values.material)||item
     const button=btn('SwatchBook','材质编辑器',openSurfaces,'材质编辑器','mat-launch solid',15)
+    if(material?.values.material_file){
+        const path=linkedPath(view,material)
+        root.append(btn('SwatchBook','编辑源材质文件',()=>act.open(path,'visual'),base(path),'mat-launch solid',15),
+            btn('SlidersHorizontal','调整材质绑定',openSurfaces,'调整材质绑定','mat-launch',14))
+        return
+    }
     const chip=el('i','mat-chip')
     chip.hidden=imported(material)
     if(!chip.hidden)chip.style.backgroundColor=toHex(material?.values.color||[.6,.6,.6])

@@ -1,6 +1,8 @@
 // Keep the project graph usable when a static editor has no local scanner.
 // Never interpret an expression or access the network to resolve a string.
-const asset=/[.](tnm|tnw|gltf|glb|hdr|tgi|tvg|tvt|tnav|tnam|png|jpeg|jpg|wav|ogg|flac|mp3|ttf|otf|webp|bin|film\.json)$/i
+import {assetPath,readAsset,resource} from './surface-asset.js'
+import {maps} from './surface-data.js'
+const asset=/[.](tnm|tnw|gltf|glb|hdr|tgi|tvg|tvt|tnav|tnam|material\.json|png|jpeg|jpg|wav|ogg|flac|mp3|ttf|otf|webp|bin|film\.json)$/i
 const base=path=>path.split('/').at(-1)
 function paths(files,manifest){
     const lookup=new Map()
@@ -49,7 +51,7 @@ export function addSources(graph,files,source,staticHost=false){
             if(staticHost||source('tenon.assets')!=null)continue
             manifest.push(e)
         }
-        if((e.field==='literal'||e.field==='speech'||e.from==='assets/tenon.hud.json')&&
+        if((e.field==='literal'||e.field==='speech'||e.from==='assets/tenon.hud.json'||e.from.endsWith('.material.json'))&&
             source(e.from)!==undefined)continue
         edges.push(e)
     }
@@ -75,6 +77,16 @@ export function addSources(graph,files,source,staticHost=false){
                     link(path,pathKey,'literal',line)
                 }
             }
+        }
+        if(assetPath(path)&&typeof source(path)==='string'){
+            try{
+                const props=readAsset(source(path),path)
+                for(const key of Object.keys(maps))if(props[key]){
+                    const to=resource(path,props[key])
+                    if(!files.has(to))issues.push({file:path,level:'error',line:1,detail:'材质贴图缺失 '+to})
+                    link(path,to,key,1)
+                }
+            }catch(e){issues.push({file:path,level:'error',line:1,detail:e.message})}
         }
         if(path==='assets/tenon.hud.json'){
             let doc

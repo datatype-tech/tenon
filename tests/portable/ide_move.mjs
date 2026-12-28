@@ -29,6 +29,7 @@ function pack(source){
 const map={
     assets:null,'assets/Cloth':null,'assets/Cloth/象牙.png':'','assets/Cloth/cue.ogg':'','assets/Cloth/main.ttf':'',
     'assets/Models':null,'assets/Models/Mesh.bin':'','assets/Stage':null,
+    'assets/Ivory.material.json':'{"version":1,"albedo_map":"Cloth/象牙.png"}',
     [mesh]:model,[binary]:pack(model),game:null,'logic.bid':'var i=1;',[code]:text,
     [scene]:'level Vestibule {\n    # 🌟 "Cloth/象牙.png"\n    entity Art { type=plane; albedo_map="Cloth/象牙.png"; }\n}\n',
     [hud]:'{"version":1,"latin":"Cloth/main.ttf","widgets":[{"type":"image","src":"Cloth/象牙.png"},'+
@@ -53,7 +54,12 @@ try{
     const result=move('assets/Cloth','assets/布料')
     const patch=path=>result.patches.get(path).text
     assert.equal(result.moves.size,4)
-    assert.equal(result.patches.size,9)
+    assert.equal(result.patches.size,10)
+    const ivory='assets/Ivory.material.json'
+    assert.equal(JSON.parse(patch(ivory)).albedo_map,'布料/象牙.png')
+    const moved=move(ivory,'assets/Stage/Marble.material.json')
+    assert.equal(JSON.parse(moved.patches.get(ivory).text).albedo_map,'../Cloth/象牙.png')
+    assert.throws(()=>move(ivory,'assets/Ivory.json'),/后缀/)
     checkRevision(entries,result.revisions)
     assert.throws(()=>checkRevision(entries.slice(1),result.revisions),/重新预览/)
     assert.throws(()=>checkRevision(entries.map((e,i)=>i===1?{...e,stamp:9999}:e),result.revisions),/重新预览/)

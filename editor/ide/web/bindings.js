@@ -4,7 +4,7 @@ import {chooser,menu} from './dialogs.js'
 import {node,assign,resolve} from './structure.js'
 import {propose} from './changes.js'
 
-const labels={src:'模型',environment:'环境光',irradiance:'间接光',albedo_map:'基础色',
+const labels={material_file:'材质文件',src:'模型',environment:'环境光',irradiance:'间接光',albedo_map:'基础色',
     metal_rough_map:'金属 / 粗糙',normal_map:'法线',emissive_map:'自发光',occlusion_map:'遮蔽',opacity_map:'透明度'}
 const maps=Object.keys(labels).filter(k=>k.endsWith('_map'))
 const shapes=['material','cube','box','bevel','plane','sphere','ring','torus','triangle','cylinder']
@@ -12,6 +12,7 @@ const kind=key=>key==='src'?'Box':key==='irradiance'?'Aperture':'Image'
 const inAssets=path=>path.startsWith('assets/')
 function keys(n){
     const v=n.values,type=v.mesh||v.type
+    if(v.material_file)return []
     if(type==='model')return ['src','opacity_map']
     if(type==='sky')return ['environment','irradiance']
     return !v.material&&shapes.includes(type)?maps:[]
@@ -64,6 +65,7 @@ export function dropTarget(element,fn,extra) {
     }
 }
 export async function applyResource(f,name,anchor){
+    if(f?.path.endsWith('.material.json'))return act.useMaterial(f.path,name)
     if(!name||!S.scene)throw Error('请先选择一个实体')
     if(S.tab?.path!==S.scene.path||S.tab.mode==='source')await act.open(S.scene.path,'visual')
     const n=node(S.scene,name)

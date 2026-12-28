@@ -84,6 +84,8 @@ level Clock {
 
 相机接受 `exposure`、`contrast`、`saturation`、`temperature`、`vignette`、`bloom`、`hour` 和 `fog`。天气参数需配合相应天气。时间线和命令行可覆盖同名调色通道。相机 `exposure` 在调色阶段作用于线性画面，包括 PFM。命令行 `--exposure` 是独立的显示补偿。
 
+可以用 `entity Brass { type=material; material_file="finishes/Gold.material.json"; }` 引入[多个关卡共用的材质文件](surfaces.md#在多个关卡间共享材质)。
+
 ## 在关卡里摆放多个模型
 
 [Courtyard.tnm](../samples/levels/Courtyard.tnm) 使用三个不同的父实体摆放同一盏[八角灯笼](../samples/models/Lantern.gltf)。在关卡中加入模型的最小写法如下。

@@ -4,6 +4,7 @@ import {outlineFor} from './levels.js'
 import {menu} from './dialogs.js'
 import {group,pair,heading,properties,propertyActions} from './properties.js'
 import {createMotion} from './motion-data.js'
+import {materialInspector} from './surface-tab.js'
 import {graphicsFields} from './graphics-fields.js'
 import {hudFields} from './hud-fields.js'
 import {controlFields} from './input-inspector.js'
@@ -87,6 +88,9 @@ function asset(root,f,selected) {
     if(selected)details.append(btn('ExternalLink','打开文件',()=>act.open(f.path),'打开文件','solid',14))
     details.append(btn('ClipboardCopy','复制路径',()=>act.copyText(f.path),'复制路径','solid',14))
     if(f.mesh?.clips.length)details.append(btn('Activity','创建动画图',()=>createMotion(f),'创建动画图','solid',14))
+    if(S.scene&&kind==='material')details.append(
+        btn('Link','绑定选中物体',()=>act.useMaterial(f.path),'绑定选中物体','primary',14),
+        btn('Plus','加入关卡',()=>act.useMaterial(f.path,null,true),'加入关卡','solid',14))
     if(S.scene&&act.model(f))details.append(btn('Box','添加模型到场景',()=>act.addModel(f.path,undefined,undefined,f.shot),
         f.shot?.clip?'连同动作添加到场景':'添加到当前场景','primary',14))
     if(kind==='prefab'&&S.scene&&!demo){
@@ -107,6 +111,7 @@ function draw() {
     root.replaceChildren()
     if(S.inspecting==='asset'&&file(S.asset))asset(root,file(S.asset),true)
     else if(!t)root.append(blank('SlidersHorizontal','选择一个资源或实体'))
+    else if(t.kind==='material'&&t.mode!=='source'&&t.surface?.props)materialInspector(root,t,heading,edges)
     else if(t.kind==='graphics'&&t.mode!=='source'&&t.graphics?.data)graphicsFields(root,t.graphics,group,heading)
     else if(t.kind==='hud'&&t.mode!=='source'&&t.hud?.data)hudFields(root,t.hud,group,heading)
     else if(t.kind==='controls'&&t.mode!=='source'&&t.inputMap?.data)controlFields(root,t.inputMap,group,heading)
@@ -140,7 +145,7 @@ export function inspector() {
         null,['PanelRightClose','隐藏检查器',()=>act.toggle('right',false)]])
     on('active',draw)
     on('sdk',()=>{if(S.tab?.kind==='script')draw()})
-    on('graph',()=>{if(!['scene','timeline','motion','controls','hud','graphics'].includes(S.tab?.kind)||S.asset)draw()})
+    on('graph',()=>{if(!['scene','timeline','motion','controls','hud','graphics','material'].includes(S.tab?.kind)||S.asset)draw()})
     on('scene',view=>compass(view.model))
     on('change',debounce(t=>{if(t===S.tab&&t.kind==='script')draw()},450))
     on('cursor',line=>{

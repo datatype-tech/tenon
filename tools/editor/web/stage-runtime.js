@@ -64,7 +64,9 @@ export function runtime(module,files,data) {
     function log(fd,text){if(fd===1)out+=text;else error+=text}
     engine=new WebAssembly.Instance(module,{tenon,wasi_snapshot_preview1:wasi(memory,log)}).exports
     const assets=new Map(data.outline?[]:files)
-    assets.set('editor.json',encoder.encode(JSON.stringify({path:data.path,changes:data.changes||[],
+    const path=data.swatch&&data.path.endsWith('.material.json')?
+        data.path.slice(0,data.path.lastIndexOf('/')+1)+'TenonFinish.tnm':data.path
+    assets.set('editor.json',encoder.encode(JSON.stringify({path,changes:data.changes||[],
         timeline:data.timeline||'',film:data.film||'',
         motion:data.motion||'',camera:data.camera||null,clip:data.clip||'',time:data.time||0,
         mode:data.model?'model':data.outline?'outline':'render'})))

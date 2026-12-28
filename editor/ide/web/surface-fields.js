@@ -44,7 +44,7 @@ function numeric(min,max,value){
 function slider(root,v,key,name,min=0,max=1,step=.01,limit=max){
     const value=v.props[key]??defaults[key],range=el('input','fill')
     range.type='range';range.min=min;range.max=max;range.step=step;range.value=value
-    const field=numeric(min,limit,value)
+    const field=numeric(key==='scale'?Number.MIN_VALUE:min,limit,value)
     field.setAttribute('aria-label',name+'数值')
     const row=labeled(root,name,key,range)
     row.append(field)
@@ -68,7 +68,7 @@ function color(root,v,key,name){
     const row=labeled(root,name,key,palette)
     const channels=el('div','mat-linear row')
     const inputs=value.map((n,i)=>{
-        const input=numeric(0,key==='attenuation_color'?1:1e38,n)
+        const input=numeric(0,key==='emission'?1e4:1,n)
         const name=key+'.'+'RGB'[i]
         input.setAttribute('aria-label',name)
         input.title='线性 '+name
@@ -150,7 +150,7 @@ export function surfaceFields(root,v){
     }
     const detail=section(root,v,'表面细节','Layers',true)
     choose(detail,'纹理','pattern',v.props.pattern||'none',patterns,value=>v.set({pattern:value==='none'?undefined:value}))
-    slider(detail,v,'scale','缩放',0,10,.01,1e38)
+    slider(detail,v,'scale','缩放',.000001,10,'any',1e4)
     if(v.props.pattern&&v.props.pattern!=='none'){
         color(detail,v,'tint','染色')
         slider(detail,v,'amount','强度')

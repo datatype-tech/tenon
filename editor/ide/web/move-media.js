@@ -73,6 +73,14 @@ export function media(path,text,ref,move){
         if(encode.encode(next).length>512)throw Error('界面资源路径过长')
         return next
     })
+    if(path.endsWith('.material.json')){
+        if(!move(path).endsWith('.material.json'))throw Error('移动材质请保留 .material.json 后缀')
+        const result=strings(text,([key,...rest],name)=>{
+            if(!rest.length&&key.endsWith('_map')&&name)return ref(name)
+        })
+        if(encode.encode(result).length>65536)throw Error('材质文件超过 64 KiB')
+        return result
+    }
     if(path.endsWith('.film.json'))return strings(text,([key,i,column,...rest],name)=>{
         if(key==='speech'&&typeof i==='number'&&column===1&&!rest.length&&name)return ref(name,true)
     })

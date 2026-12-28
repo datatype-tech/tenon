@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {users,targets,modelSlots,channels,materials,alphaValue,surfaceSource,fresh,same,validate} from '../../editor/ide/web/surface-data.js'
 import {toHex,fromHex,finishes} from '../../editor/ide/web/surface-library.js'
+import {readAsset,rebase,encodeAsset,linkedSource} from '../../editor/ide/web/surface-asset.js'
 import {studio} from '../../editor/ide/web/surface-studio.js'
 
 const folder=mkdtempSync(join(tmpdir(),'tenon-surface-'))
@@ -34,6 +35,23 @@ try{
     const action={source:'Snow',props:snow,objects:['Meadow','North'],mode:'edit'}
     assert.equal(surfaceSource(view,action),view.text)
     assert.equal(surfaceSource(view,{...action,props:{...snow,roughness:.14}}),view.text.replace('0.76','0.14'))
+    view.path='assets/levels/Stage.tnm'
+    const file='assets/finishes/Stone.material.json'
+    const painted=linkedSource(view,file,['Statue'])
+    const linked=read(painted.text)
+    linked.path=view.path
+    assert.equal(value(linked,'Statue').material,'Stone')
+    assert.equal(value(linked,'Stone').material_file,'../finishes/Stone.material.json')
+    const reused=read(linkedSource(linked,file,['North']).text)
+    assert.deepEqual(users(reused,'Stone'),['North','Statue'])
+    assert.equal(materials(reused).length,materials(view).length+1)
+    const props={color:[1,.2,.6],albedo_map:'stone.png'}
+    assert.deepEqual(readAsset(encodeAsset(props,file),file),props)
+    assert.equal(rebase(props,file,view.path).albedo_map,'../finishes/stone.png')
+    assert.throws(()=>readAsset('{"version":1,"color":1,"color":[0,0,0]}',file),/重复/)
+    assert.throws(()=>encodeAsset({normal_map:'../../escape.png'},file),/assets/)
+    assert.throws(()=>encodeAsset({normal_map:'/disk.png'},file),/相对路径/)
+    assert.throws(()=>readAsset('{"version":2}',file),/version 1/)
     const actor={...action,mode:'bind',objects:['Statue'],slot:0}
     const dressed=read(surfaceSource(view,actor))
     const source=value(view,'Statue')
@@ -96,10 +114,12 @@ try{
     assert.equal(alphaValue({alpha:'opaque',opacity_map:'a.png'}),'opaque')
     assert.throws(()=>fromHex('foo'),/颜色/)
     for(const invalid of [{extra:1},{opacity_map:'empty.png'},{ior:0},{roughness:2},{alpha:'dither'},{scale:NaN},
+        {scale:0},{scale:10001},{color:[2,0,0]},{tint:[0,2,0]},{emission:[0,0,10001]},
         {color:[Infinity,0,0]},{tint:1},{emission:[0,0]},{amount:-.1},{pattern:'not-found'},{attenuation_color:[1,2,3]},
         {albedo_map:'bad\nfile'},{albedo_map:'base.jpg',mip_kib:4},{albedo_map:'base.tvt',mip_blocks:257}])
         assert.throws(()=>validate(invalid))
     assert.doesNotThrow(()=>validate({albedo_map:'base.tvt',mip_pixels:1024,mip_focus:[0,.5,.75]}))
+    assert.doesNotThrow(()=>validate({color:[1,1,1],emission:[0,1,10000],scale:10000}))
     for(const [i,[,data]] of finishes.entries()){
         const scene=read(studio('assets/Stage.tnm',data,['sphere','torus','bevel'][i%3],['sun','night','soft'][i%3],-18,9))
         assert(same(channels(value(scene,'Surface')),data))

@@ -42,11 +42,14 @@ def picture(report):
 
 def draft(project, data):
     level = locate(project.root, data.get("path"))
+    if data.get("swatch") is True and level.name.endswith(".material.json"):
+        level = level.with_name("TenonFinish.tnm")
     if level.suffix != ".tnm":
         raise ValueError("请选择 TML 场景")
     width = data.get("width", 1280)
     if type(width) is not int or (width not in (640, 960, 1280, 1600, 1920) and
-                                  not (width == 320 and "film" in data)):
+                                  not (width == 320 and "film" in data) and
+                                  not (width == 224 and data.get("swatch") is True)):
         raise ValueError("不支持的视口尺寸")
     return Draft(project.app, level, width, width * 9 // 16), encode(data.get("text"))
 

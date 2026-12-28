@@ -40,7 +40,7 @@ async function newFile(kind='script',folder='') {
 }
 function newMenu(anchor,folder='') {
     menu(anchor,[['Braces','Bid 脚本',()=>newFile('script',folder)],['Box','游戏场景',()=>newFile('scene',folder)],
-        ['SwatchBook','材质编辑器',act.openSurfaces],
+        ['SwatchBook','材质文件',()=>act.createMaterial(folder)],
         ['Aperture','画质设置',act.openGraphics],
         ['LayoutTemplate','游戏界面',act.openHUD],['Gamepad2','操作设置',act.openControls],
         ['Film','过场时间轴',()=>createFilm(folder)],
@@ -118,6 +118,7 @@ function actions(f,anchor){
     const folder=f.kind==='dir',local=!f.path.startsWith('$sdk/'),target=folder?f.path:dir(f.path)
     const locked=demo&&f.original||['bid.mod','main.bid','assets','prefabs','sources'].includes(f.path)
     menu(anchor,[['FolderOpen','打开',()=>folder?act.folder(f.path):act.open(f.path)],
+        S.scene&&f.path.endsWith('.material.json')&&['Link','绑定选中物体',()=>act.useMaterial(f.path)],
         S.scene&&act.model(f)&&['Box','添加到当前场景',()=>act.addModel(f.path)],
         f.editable&&['CodeXml','以源码打开',()=>act.open(f.path,'source')],
         folder&&local&&['FilePlus','新建脚本',()=>newFile('script',target)],

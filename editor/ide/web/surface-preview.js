@@ -19,7 +19,7 @@ export function createPreview(v,host){
     for(const [id,name] of Object.entries(lights))picker.append(new Option(name,id))
     picker.onchange=()=>{light=picker.value;schedule()}
     const quality=btn('Sparkles','四采样路径追踪',()=>{photo=!photo;schedule()},'精细','mat-quality',14)
-    const buttons=Object.entries(shapes).map(([key,[glyph,name]])=>{
+    const buttons=Object.entries(shapes).filter(([key])=>!v.standalone||key!=='scene').map(([key,[glyph,name]])=>{
         const button=btn(glyph,name,()=>{
             if(shape===key)return
             shape=key
@@ -71,7 +71,7 @@ export function createPreview(v,host){
             feedback.textContent=''
             const view=v.view
             const world=shape==='scene'
-            const text=world?surfaceSource(view,v.plan()):studio(view.path,v.props,shape,light,rotation,tilt)
+            const text=world?surfaceSource(view,v.plan()):studio(v.standalone?'TenonFinish.tnm':view.path,v.props,shape,light,rotation,tilt)
             const job={path:view.path,text,photo,width:640,force:true,swatch:true}
             if(world&&view.camera)job.camera=view.camera
             const key=JSON.stringify(job)

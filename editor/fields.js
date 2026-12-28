@@ -38,7 +38,7 @@ export function defaults(e,camera) {
     const shape=v.mesh||type;
     if(['sphere','torus'].includes(shape)) fields.segments=64;
     if(['cylinder','ring'].includes(shape)) fields.segments=128;
-    if(!v.material && (type==='material' || shapes.includes(v.mesh||type)))
+    if(!v.material && !v.material_file && (type==='material' || shapes.includes(v.mesh||type)))
         Object.assign(fields,{color:[.6,.6,.6],metallic:0,roughness:.5,transmission:0,ior:1.5,emission:[0,0,0]});
     if(!v.material && v.transmission>0) {
         fields.attenuation_distance=1;

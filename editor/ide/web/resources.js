@@ -1,9 +1,12 @@
 import {$,state as S,act,el,span,icon,btn,blank,guard,base,dir,join,within,file,fileIcon,ext,typeOf,names,
-    bytes,url,emit,on,setting,debounce,demo,toast} from './core.js'
+    bytes,url,emit,on,setting,debounce,toast} from './core.js'
 import {drop,draggable} from './operations.js'
 import {filterBar} from './explorer.js'
 import {menu} from './dialogs.js'
-import {miniature} from './thumbnails.js'
+import {thumbnail,picture} from './thumbnails.js'
+export {thumbnail}
+import {showMaterial} from './surface-tab.js'
+import {createMaterial,useMaterial} from './surface-files.js'
 import {openGraphics,showGraphics} from './graphics-editor.js'
 import {openHUD,showHUD} from './hud-editor.js'
 import {showControls,openControls} from './input-editor.js'
@@ -12,28 +15,15 @@ import {showMotion} from './motion.js'
 import {showModel} from './model.js'
 import {attachImage} from './image-view.js'
 let dispose,filter='',category='',flat=setting('flat')??true,sequence=0
-Object.assign(act,{openGraphics,openHUD,openControls})
-const groups={graphics:'画质设置',hud:'游戏界面',controls:'操作设置',scene:'场景',model:'模型',motion:'动画图',timeline:'时间轴',prefab:'预制体',image:'图片',texture:'纹理',script:'Bid',audio:'音频',video:'视频',font:'字体'}
+Object.assign(act,{createMaterial,useMaterial,openGraphics,openHUD,openControls})
+const groups={graphics:'画质设置',hud:'游戏界面',controls:'操作设置',scene:'场景',material:'材质',model:'模型',motion:'动画图',timeline:'时间轴',prefab:'预制体',image:'图片',texture:'纹理',script:'Bid',audio:'音频',video:'视频',font:'字体'}
 const order=['dir',...Object.keys(groups),'nav','code','json','data','text']
-const picture=f=>['scene','model'].includes(typeOf(f))&&ext(f.path)!=='obj'
-export function thumbnail(f,parent) {
-    const type=typeOf(f)
-    if(type==='image'||picture(f)){
-        const image=el('img')
-        image.alt='';image.loading='lazy';image.draggable=false
-        image.onerror=()=>image.replaceWith(fileIcon(f,32))
-        const src=f.path===S.scene?.path?S.scene.photo:url(type==='image'?'media':'thumbnail',f.path)
-        if(demo&&src==='mark.svg')return miniature(f,parent,image)
-        image.src=src
-        parent.append(image)
-    }else if(type==='font')parent.append(span('Aa','specimen'))
-    else parent.append(fileIcon(f,type==='dir'?40:32))
-}
 export async function viewAsset(t) {
     const target=$('viewer')
     const href=url('media',t.path),kind=typeOf(t),id=++sequence
     dispose?.();dispose=null
     target.replaceChildren()
+    if(kind==='material'){dispose=showMaterial(t,target);return}
     if(kind==='graphics'){dispose=showGraphics(t,target);return}
     if(kind==='hud'){dispose=showHUD(t,target);return}
     if(kind==='controls'){dispose=showControls(t,target);return}

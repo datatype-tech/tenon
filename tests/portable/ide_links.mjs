@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-
-const load=name=>import('data:text/javascript;base64,'+readFileSync(
-    new URL('../../editor/ide/web/link-'+name+'.js',import.meta.url)).toString('base64'))
-const {indexLinks,closure,routes,arrangeLinks,impact}=await load('index')
-const {addSources,referencesTo}=await load('sources')
+import {indexLinks,closure,routes,arrangeLinks,impact} from '../../editor/ide/web/link-index.js'
+import {addSources,referencesTo} from '../../editor/ide/web/link-sources.js'
 const file=(path,size=10)=>[path,{path,size}]
 const files=new Map(['start','a','b','last'].map(p=>file(p)))
 const edge=(from,to,field='src',line=1)=>({from,to,field,line})
@@ -65,6 +61,15 @@ assert.equal(update().issues.filter(e=>e.file===hud).length,1)
 assert.deepEqual(referencesTo(update(),'assets/fonts'),[hud])
 data[hud]='{"widgets":[]}'
 assert.deepEqual(hudRefs(),[])
+const material='assets/surfaces/Paper.material.json'
+set.set(...file(material))
+data[material]='{"version":1,"albedo_map":"../icon.png","normal_map":"folds.png"}'
+assert.deepEqual(update().edges.filter(e=>e.from===material).map(e=>[e.to,e.field]),
+    [['assets/icon.png','albedo_map'],['assets/surfaces/folds.png','normal_map']])
+assert.equal(update().issues.filter(e=>e.file===material).length,1)
+data[material]='{"version":1,"albedo_map":"../../escape.png"}'
+assert(!update().edges.some(e=>e.from===material))
+assert.equal(update().issues.filter(e=>e.file===material).length,1)
 
 export async function links({click,script,evaluate,until},local){
     const model='assets/marble_bust_01/marble_bust_01.gltf'
