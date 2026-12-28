@@ -1,0 +1,67 @@
+// Offline speech uses the exact decoded stereo samples. Segments do not
+// overlap. Quantize each absolute start once, independent of the video FPS
+// and the real-time mixer's lookahead block.
+private var api=import("native.audio");
+private var math=import("std.math");
+private var format=import("engine.audio.voices");
+private var rate=48000.0;
+private var limit(x) => math.max(-1.0,math.min(1.0,x));
+
+private var Output() => {
+    var id=0;
+    var written=0;
+    private var decoded= -1;
+    private var active= -1;
+
+    private var send(clip,offset,gain,end) => {
+        var cursor=offset;
+        while (written<end) {
+            const size=math.min(format.block,end-written);
+            for (i in 0..size) {
+                const a=clip>0 ? limit(api.pcm(id,clip,cursor+i,0)*gain) : 0.0;
+                const b=clip>0 ? limit(api.pcm(id,clip,cursor+i,1)*gain) : 0.0;
+                if (api.put(id,i,a,b,0.0,0.0,0.0,0.0,0.0,0.0)!=1) return false;
+            }
+            if (api.send(id,0,size)!=1) return false;
+            written+=size;
+            cursor+=size;
+        }
+        return true;
+    }
+    var render(speech,start,seconds,loop,count) => {
+        var base=(loop ? math.floor(start/seconds)*seconds : 0.0)-start;
+        while (base*rate<double(count)) {
+            for (i in 0..speech.count()) {
+                const first=math.round((base+speech.begin_time(i))*rate);
+                if (first>=double(count)) break;
+                const end=first+math.round(speech.length(i)*rate);
+                if (end<=double(written) || speech.gain(i)==0.0) continue;
+                if (!this.send(0,0,0.0,num(first))) return false;
+                if (active!=i) {
+                    if (decoded>0 && api.unload(id,decoded)!=1) return false;
+                    active=i;
+                    decoded=api.load(id,speech.path_at(i));
+                    if (decoded<=0 || math.abs(api.duration(id,decoded)-speech.length(i))>1e-8) return false;
+                }
+                if (!this.send(decoded,written-num(first),speech.gain(i),num(math.min(double(count),end)))) return false;
+            }
+            if (!loop || written>=count) break;
+            base+=seconds;
+        }
+        return this.send(0,0,0.0,count);
+    }
+}
+
+var export_wave(film,output,start,frames,fps) => {
+    if (output=="" || film.speech.count()==0) return true;
+    const count=math.round(double(frames)*rate/fps);
+    if (count<1.0 || count>1073741800.0) return false;
+    var stream=Output();
+    stream.id=api.open(2,0);
+    if (stream.id<=0) return false;
+    const ok=api.record(stream.id,output)==1 &&
+        stream.render(film.speech,start,film.timeline.duration,film.timeline.loop,num(count)) &&
+        api.finish(stream.id)==1;
+    api.close(stream.id);
+    return ok;
+}

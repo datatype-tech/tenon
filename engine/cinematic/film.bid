@@ -128,12 +128,18 @@ var Film() => {
         return true;
     }
     var read(scene,source,once) => this.parse(scene,source,once,"");
-    var load(scene,path,once) => {
-        const file=std.result(import("std.fs").read(path));
-        if (!file.ok) return this.fail("cannot read "+path);
+    // Resolve speech assets relative to the author's document even when
+    // the editor supplies an unsaved buffer from a temporary directory.
+    var draft(scene,source,once,path) => {
         const dir=import("std.path").dirname(path);
-        return this.parse(scene,file.value,once,dir=="" ? "." : dir);
+        return this.parse(scene,source,once,dir=="" ? "." : dir);
     }
+    var load_file(scene,path,once,document) => {
+        const file=std.result(import("std.fs").read(document));
+        if (!file.ok) return this.fail("cannot read "+document);
+        return this.draft(scene,file.value,once,path);
+    }
+    var load(scene,path,once) => this.load_file(scene,path,once,path);
     var animated() => body.count()>0 || face.count()>0 || speech.animated();
     var pose(scene,id) => {
         if (!ready) return false;

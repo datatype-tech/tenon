@@ -30,7 +30,7 @@ var Session() => {
             return false;
         }
         frame=id;
-        if (options.play && options.game.live_audio) {
+        if ((options.play || options.timeline!="") && options.game.live_audio) {
             wave=options.game.audio=="" ? path.join(tmp,"mix.wav") : full(options.game.audio);
         }
         return true;

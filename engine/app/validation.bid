@@ -1,6 +1,9 @@
 // Shared by the engine CLI, the game launcher and independent Bid projects.
 var check(o,headless) => {
     if (o.draft!="" && (o.play || !o.scene.ends_with(".tnm"))) return "--draft requires --scene FILE.tnm";
+    if (!o.play && !o.game.live_audio && (o.timeline=="" || !o.movie())) return "--no-audio needs a timeline video";
+    if (o.timeline_draft!="" && o.timeline=="") return "--timeline-draft requires --timeline";
+    if (o.timeline!="" && o.motion_pose!="") return "choose --timeline or --motion-pose";
     if (o.timeline!="" && (o.play || o.list_clips)) return "--timeline is for render and snapshot";
     if (o.timeline=="" && o.scene=="prologue" && (o.clip!="" || o.ortho>0.0))
         return "prologue uses a directed perspective camera and character performance";

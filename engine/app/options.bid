@@ -19,9 +19,8 @@ var Options() => {
     var lod=-1;
     var once=false; var fps=30.0;
     var start_time=0.0;
-    var scene="studio";
-    var draft="";
-    var timeline="";
+    var scene="studio"; var draft="";
+    var timeline=""; var timeline_draft="";
     var output="tenon.png";
     var movie() => import("engine.app.movie").accepts(output);
     var aov_dir="";
@@ -70,6 +69,7 @@ var Options() => {
         if (key=="--clip") { clip=text; return true; }
         if (key=="--lod" && text=="auto") { lod=-1; return true; }
         if (key=="--timeline" && timeline=="") { timeline=text; return text!=""; }
+        if (key=="--timeline-draft" && timeline_draft=="") { timeline_draft=text; return text!=""; }
         if (key=="--draft" && draft=="") { draft=text; return text.ends_with(".tnm"); }
         if (key=="--scene") { scene=text; return true; }
         if (key=="--output" || key=="-o" || key=="--video") {
@@ -157,7 +157,7 @@ var Options() => {
             if (verify && key!="--vendor" && key!="--backend" && key!="--device" &&
                 key!="--require-gpu" && key!="--headless") return issue("unexpected verify option "+key);
             if (i==1 && ((!play && key=="render") || (play && key=="play"))) continue;
-            if ((play || key=="--no-hud") && game.flag(key)) continue;
+            if ((play || key=="--no-hud" || key=="--no-audio") && game.flag(key)) continue;
             if (key=="--list-clips") { list_clips=true; continue; }
             if (key=="--list-models") { list_models=true; continue; }
             if (key=="--once") { once=true; continue; }

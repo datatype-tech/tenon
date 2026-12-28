@@ -16,7 +16,8 @@ var Take() => {
     var begin(scene,clip,options) => {
         lens=scene.camera;
         view=lens;
-        if (options.timeline!="" && !custom.load(scene,options.timeline,options.once)) {
+        const document=options.timeline_draft=="" ? options.timeline : options.timeline_draft;
+        if (options.timeline!="" && !custom.load_file(scene,options.timeline,options.once,document)) {
             import("std.io").write_error("Tenon timeline: "+custom.error+"\n");
             return false;
         }

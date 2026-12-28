@@ -32,6 +32,10 @@ var Speech() => {
     private var rate=1.0;
     private var total=0.0;
     var count() => files.length();
+    var begin_time(i) => times.get(i);
+    var path_at(i) => files.get(i);
+    var length(i) => stops.get(i)-times.get(i);
+    var gain(i) => levels.get(i);
     var animated() => lips.count()>0;
     private var add(mixer,row,folder,duration,skeleton) => {
         if (!f.array(row,4) || !f.scalar(row.at(0)) || !f.text(row.at(1)) ||

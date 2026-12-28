@@ -39,6 +39,7 @@ var help() => {
     print("  --render-scale 0.25..1.0           Scale the traced image before upscaling and HUD\n");
     print("  --motion-pose FILE  sample a glTF state graph and input steps as a still pose\n");
     print("  --list-clips   --clip NAME|bind     glTF actions, first plays by default\n");
+    print("  --timeline-draft SOURCE.json        Read an edit while keeping --timeline as the asset base\n");
     print("  --timeline FILE.json                Camera, objects, materials, lights, face, speech and captions\n");
     print("  --time S --fps N --once             Animation offset, frame rate and clamp\n");
     print("  --device N  --require-gpu           Vulkan device index or exclude software devices\n");

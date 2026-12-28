@@ -13,6 +13,8 @@ $T render --headless --scene samples/levels/MoonGate.tnm --backend cpu --quality
   --width 480 --height 270 --sequence build/watch -o build/watch-end.png
 ```
 
+`--timeline-draft 编辑副本.json` 让引擎读取未保存的时间轴副本，引用的语音文件继续按 `--timeline` 指定的原始位置查找。场景和时间轴都可以在各自的草稿上预览。
+
 `--timeline` 可用于 `render` 和 `snapshot`。后者导出指定时间的静态几何。逐帧导出会在镜头切换、时间回绕或不连续的物体关键帧处重置时域历史。`--once` 在片尾保持最后的姿势。游戏中用 `play --intro`，P 暂停或继续，Enter 或空格跳过。《烬渡》有十秒序章，《逐潮》有四秒开场。
 
 ## 自定义时间线

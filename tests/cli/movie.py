@@ -1,4 +1,6 @@
 """Decode exported frames and sound, including failure and publication paths."""
+from array import array
+import json
 import os
 from pathlib import Path
 import shutil
@@ -45,10 +47,44 @@ def soundtrack(path, frames):
     assert abs(len(data) // 4 - frames) <= 1024 and any(data)
 
 
+def timeline(args):
+    # One short impulse train in the left channel, deliberately off the
+    # video frame grid. The timeline draft and its assets live apart.
+    audio = root / "脚本"
+    audio.mkdir()
+    sound = audio / "voice.wav"
+    with wave.open(str(sound), "wb") as w:
+        w.setparams((2, 2, 48000, 0, "NONE", ""))
+        w.writeframes(array("h", (v for i in range(2400) for v in (9000 if i % 64 < 32 else -9000, 0))).tobytes())
+    doc = audio / "Scene.film.json"
+    draft = root / "draft.json"
+    doc.write_text('{"version":1,"duration":2,"bars":false}')
+    draft.write_text(json.dumps({"version": 1, "duration": .25, "speech": [[.127, "voice.wav", 0, .8]]}))
+    base = ["render", "--timeline", doc, "--timeline-draft", draft, "--no-hud", "--scene", "studio", *args]
+    cli(*base, "--video", "loop.webm")
+    cli(*base, "--once", "--time", .1, "--video", "excerpt.mp4")
+    log = cli(*base, "--no-audio", "--video", "muted.mp4")
+    assert " | silent | " in log
+    for file, starts in (("loop.webm", [6096, 18096]), ("excerpt.mp4", [1296])):
+        pcm = array("h", media(root / file, "-map", "0:a:0", "-ac", "2", "-ar", "48000", "-f", "s16le"))
+        assert abs(len(pcm)//2 - 24000) <= 1024
+        left = pcm[::2]
+        for i in starts:
+            # Allow a codec transient at each end, well below one video frame.
+            assert max(map(abs, left[max(0, i-1250):i-500])) < 1000
+            assert max(map(abs, left[i+500:i+1500])) > 3000
+            assert max(map(abs, left[i+3200:i+4100])) < 1000
+        if len(starts) == 1:
+            assert max(map(abs, left[6000:])) < 1000
+    assert doc.read_text() == '{"version":1,"duration":2,"bars":false}'
+    cli("render", "--timeline-draft", draft, expect=2)
+
+
 with tempfile.TemporaryDirectory(prefix="tenon video ") as directory:
     root = Path(directory)
     options = ["--backend", "cpu", "--width", 160, "--height", 90, "--quality", "live",
                "--frames", 12, "--fps", 24]
+    timeline(options)
     src = root / "shots/逐潮 $(echo hello).mp4"
     log = cli("play", "--game", "voyage", "--demo", "--record", "input.tnr",
               "--audio-out", "mix.wav", *options, "-o", src, progress=True)

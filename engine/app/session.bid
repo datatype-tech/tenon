@@ -87,6 +87,9 @@ private var play(id,options,scene,block,take,fonts) => {
         i++;
     }
     if (i==0) return true;
+    if (options.movie() && take.custom.ready &&
+        !import("engine.cinematic.soundtrack").export_wave(take.custom,options.game.audio,options.start_time,i,options.fps))
+        return fail("cannot mix timeline speech");
     if (!output.save(id,options)) return false;
     capture.profile.report();
     if (capture.profile.enabled && capture.radiance) import("engine.render.gi.grid").report(id);
