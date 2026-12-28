@@ -14,7 +14,7 @@ const source = Buffer.from(readFileSync(new URL('../../portable/web/gpu.js',impo
 const {graphics,adaptive} = await import('data:text/javascript;base64,'+source.toString('base64'));
 const memory = {buffer:new ArrayBuffer(16<<20)};
 const writes = [], stages = [], copies = [], destroyed = [];
-let bound, post, done, stats;
+let bound, post, done, stats, surface;
 const device = {
     limits:{maxBufferSize:16<<20,maxStorageBufferBindingSize:12<<20,maxTextureDimension2D:2048},
     lost:new Promise(()=>{}),addEventListener(){},
@@ -155,13 +155,12 @@ for (const mode of ['webgpu','auto']) {
     }
 }
 
-// Simulate reversed staging map callbacks on a software WebGPU adapter.
-// The second frame should stay visible, and completion must wait for both.
+// Reverse software readbacks. Keep the last canvas intact until the replacement has actually arrived.
 const mapped = [], display = [], failures = [];
 globalThis.GPUMapMode = {READ:1};
 globalThis.ImageData = class { constructor(data) { this.data=data; } };
-target.getContext = name=>{
-    assert.equal(name,'2d');
+target.getContext = function(name){
+    assert.equal(name,'2d'); surface=this;
     return {putImageData:image=>display.push(image.data[0])};
 };
 const encode = device.createCommandEncoder;
@@ -171,8 +170,7 @@ device.createBuffer = ({size})=>{
     const data = new ArrayBuffer(size);
     return {size,destroy(){},unmap(){},getMappedRange:()=>data,
         mapAsync:()=>new Promise((resolve,reject)=>mapped.push({reject,show(n){
-            new Uint8Array(data)[0]=n;
-            resolve();
+            new Uint8Array(data)[0]=n; resolve();
         }}))};
 };
 packet[11]=4100;
@@ -181,9 +179,10 @@ for (const lost of [false,true]) {
     const canvas={dataset:{}};
     const game=graphics(()=>memory,canvas,'auto',null,e=>failures.push(e.message));
     await game.prepare({tenon_shader:()=>0},()=>{});
-    assert.equal(game.api.geometry(ptr),1);
-    assert.equal(game.api.geometry(ptr),1);
+    surface.width=222;
+    for(let n=0;n<2;n++)assert.equal(game.api.geometry(ptr),1);
     assert.equal(mapped.length,2);
+    assert.equal(surface.width,222);
     let finished=false;
     const end=game.finish().then(()=>{finished=true;});
     if (lost) mapped.pop().reject(new Error('Final readback failed'));
@@ -194,6 +193,7 @@ for (const lost of [false,true]) {
     await end;
     assert.equal(game.busy(true),false);
     if (!lost) assert.equal(canvas.dataset.completed,2);
+    assert.equal(surface.width,packet[14]);
     assert.deepEqual(display,lost?[2,1]:[2]);
 }
 assert.deepEqual(failures,['Final readback failed']);

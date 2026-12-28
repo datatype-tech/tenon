@@ -36,7 +36,6 @@ export async function pipeline(device,world,code,software,canvas,monitor,storage
         const scratch = denoise ? w*h*4 : 64;
         if (scratch>limit || w>maxTextureDimension2D || h>maxTextureDimension2D || bytes.some(n=>n>limit))
             throw new Error('Scene exceeds WebGPU limits');
-        if (world.width!==w || world.height!==h) { world.width=w; world.height=h; }
         const [cached,passes] = new Float32Array(memory,from[0]+54*4,2);
         const [channel,phase] = new Float32Array(memory,from[0]+37*4,2);
         const tracking = new Float32Array(memory,from[0]+(176*4+3)*4,1)[0];
@@ -142,6 +141,7 @@ function presentation(device,world,software,pool) {
         context.configure({device,format:'rgba8unorm',alphaMode:'opaque',
             usage:GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT});
         return (encoder,buffer,pitch,w,h) => {
+            if (world.width!==w || world.height!==h) { world.width=w; world.height=h; }
             encoder.copyBufferToTexture({buffer,bytesPerRow:pitch*4},
                 {texture:context.getCurrentTexture()},[w,h]);
             device.queue.submit([encoder.finish()]);
@@ -150,17 +150,17 @@ function presentation(device,world,software,pool) {
     }
     let sent = 0, presented = 0;
     return async (encoder,buffer,pitch,w,h) => {
-        const serial = ++sent;
-        const size = pitch*h*4;
+        const serial = ++sent, size = pitch*h*4;
         let read = pool.pop();
         if (read && (read.size<size || excess(read.size,size))) { read.destroy(); read = null; }
         read ??= device.createBuffer({size,usage:GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST});
         encoder.copyBufferToBuffer(buffer,0,read,0,size);
         device.queue.submit([encoder.finish()]);
         await read.mapAsync(GPUMapMode.READ);
-        // Independent mapAsync callbacks may finish out of submission order.
+        // Keep the previous image until the newest completed readback can replace it.
         if (serial > presented) {
             const data = new Uint8ClampedArray(read.getMappedRange(),0,size);
+            if (world.width!==w || world.height!==h) { world.width=w; world.height=h; }
             context.putImageData(new ImageData(data,pitch,h),0,0,0,0,w,h);
             presented = serial;
         }
