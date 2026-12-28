@@ -35,6 +35,8 @@ await browser(false,async({call,script,errors})=>{
     }
     const library=async()=>{
         await click('#project')
+        await script("window.dispatchEvent(new Event('resize'))")
+        assert(await script('!document.getElementById("popup").hidden'))
         await click('#popup [title="项目库 · 新建与导入"]')
         await until('!!document.querySelector("dialog.collection[open]")')
     }

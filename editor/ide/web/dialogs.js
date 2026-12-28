@@ -1,9 +1,11 @@
 import {$,el,btn,icon,span,input,guard,clamp} from './core.js'
 
 const popup=$('popup'), modal=$('modal')
+let menuWidth,menuHeight
 export function closeMenu(){popup.hidden=true;popup.replaceChildren()}
 export function menu(target,items) {
     closeMenu()
+    menuWidth=innerWidth;menuHeight=innerHeight
     popup.hidden=false
     popup.setAttribute('role','menu')
     for(const entry of items.filter(x=>x!==false&&x!==undefined)) {
@@ -24,7 +26,11 @@ export function menu(target,items) {
     popup.querySelector('button:enabled')?.focus({preventScroll:true})
 }
 document.addEventListener('pointerdown',e=>{if(!popup.hidden&&!popup.contains(e.target))closeMenu()},true)
-window.addEventListener('resize',closeMenu)
+// A queued resize can fire after a click has already laid out the menu
+// at the new dimensions. Close only a menu anchored to the old viewport.
+window.addEventListener('resize',()=>{
+    if(menuWidth!==innerWidth||menuHeight!==innerHeight)closeMenu()
+})
 popup.onkeydown=e=>{
     if(e.key==='Escape'){e.stopPropagation();closeMenu();return}
     if(!['ArrowDown','ArrowUp','Tab'].includes(e.key))return
