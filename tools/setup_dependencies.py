@@ -82,12 +82,13 @@ def main():
     parser.add_argument("--cpu-only", action="store_true")
     parser.add_argument("--portable", action="store_true", default=HOSTED)
     parser.add_argument("--video", action="store_true", default=HOSTED)
+    parser.add_argument("--ship", action="store_true", default=HOSTED)
     parser.add_argument("--root", type=Path, default=ROOT / "build-deps")
     opts = parser.parse_args()
     if not 1 <= opts.jobs <= 64:
         parser.error("--jobs must be in 1..64")
     if opts.system and not (opts.archives_only or opts.offline):
-        flags = [f"--{name}" for name in ("portable", "video") if getattr(opts, name)]
+        flags = [f"--{name}" for name in ("portable", "video", "ship") if getattr(opts, name)]
         if opts.cpu_only:
             flags.append("--cpu-only")
         run("sudo", "sh", "tools/install-ubuntu.sh", *flags)

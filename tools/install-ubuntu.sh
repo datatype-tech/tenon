@@ -5,16 +5,19 @@ set -eu
 vulkan=yes
 portable=no
 video=no
+ship=no
 for flag in "$@"; do
     case "$flag" in
         --cpu-only) vulkan=no ;;
         --portable) portable=yes ;;
         --video) video=yes ;;
-        *) printf '%s\n' "Usage: sh tools/install-ubuntu.sh [--cpu-only] [--portable] [--video]" >&2; exit 2 ;;
+        --ship) ship=yes ;;
+        *) printf '%s\n' "Usage: sh tools/install-ubuntu.sh [--cpu-only] [--portable] [--video] [--ship]" >&2; exit 2 ;;
     esac
 done
 set --
 if [ "$video" = yes ]; then set -- ffmpeg; fi
+if [ "$ship" = yes ]; then set -- "$@" wixl msitools dpkg-dev osslsigncode gpg openssl; fi
 if [ "$vulkan" = yes ]; then
     set -- "$@" libvulkan-dev mesa-vulkan-drivers glslang-tools spirv-tools vulkan-validationlayers
 fi

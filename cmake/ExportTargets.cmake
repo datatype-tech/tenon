@@ -30,7 +30,7 @@ function(stream_data target dest)
 endfunction()
 
 function(notices root dest)
-    foreach(name Tenon Panel BID cgltf stb WASI MinGW SDL3 Vulkan-Headers Droid-LICENSE DejaVu-LICENSE Apache-2.0)
+    foreach(name Tenon Panel BID cgltf meshoptimizer stb WASI MinGW SDL3 Vulkan-Headers Droid-LICENSE DejaVu-LICENSE Apache-2.0)
         set(notice "${root}/licenses/${name}.txt")
         if(EXISTS "${notice}" AND NOT IS_SYMLINK "${notice}")
             file(COPY "${notice}" DESTINATION "${dest}/licenses")

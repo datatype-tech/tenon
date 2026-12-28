@@ -58,6 +58,8 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
     assert not (samples / "game/audio/lantern.ogg").exists()
     for platform in ("windows", "web"):
         assert (game / platform / "licenses/Project.txt").read_bytes() == credits
+    for platform in ("windows", "linux", "web"):
+        assert (game / platform / "licenses/meshoptimizer.txt").is_file()
     for platform in ("windows", "linux"):
         assert list((game / platform).rglob("Panel.txt")), platform
     assert not list((game / "web").rglob("Panel.txt"))

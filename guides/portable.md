@@ -6,6 +6,8 @@
 
 游戏运行时按 F8 可拍摄[光追照片](photography.md)。在网页画面选项里也可打开摄影面板，支持点击对焦、调整光圈和曝光、下载 PNG。
 
+可以从同一个发布目录[构建 Windows MSI 和 Linux DEB 安装包](installers.md)。发布时可同时验证 Authenticode 签名及 OpenPGP 清单。
+
 运行 `tenon studio 工程目录` 可打开[发布工作台](studio.md)，自动压缩、计算校验值并保留发布记录。
 
 [联机示例](networking.md)支持 Linux、Windows 和 Web 进入同一房间。在 Ubuntu 24.04 上，使用联机接口的 Linux 轻量游戏需要系统提供 `libcurl4t64`。
