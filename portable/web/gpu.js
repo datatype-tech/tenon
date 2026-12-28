@@ -45,6 +45,7 @@ export function graphics(memory, canvas, choice, monitor, fail) {
                 const completion = done.then(() => {
                     if (!trace) return;
                     canvas.dataset.completed = Math.max(serial,+canvas.dataset.completed||0);
+                    monitor?.settle?.(true);
                     if (!closing && old===policy && rays===+canvas.dataset.rays)
                         tune((performance.now()-start)/depth,changing);
                 }).catch(e => fallback(e.message)).finally(()=>pending.delete(completion));

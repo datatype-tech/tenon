@@ -57,7 +57,7 @@ var Options() => {
     var set_option(key,text) => {
         if (text=="") return false;
         if (graphics.option(key,text) || capture.environment.option(key,text)) return true;
-        if (capture.monitor.value(key,text)) return true;
+        if (capture.monitor.value(key,text) || (play && capture.monitor.script_option(key,text))) return true;
         if (key=="--weather") { game.weather_set=true; capture.weather.style=text; return import("engine.weather.sky").valid(text); }
         if (key=="--gi") return capture.gi(text);
         if ((play || key=="--lang" || key=="--quality") && game.value(key,text)) return true;

@@ -21,7 +21,12 @@ const native = {traceEvents:[
     stage('submit',0,21), stage('__proto__',0,50000),
     {...stage('trace',2,33000),cat:'other'}
 ]};
+const checkpoint={frame:3,tick:19,point:'lantern',file:'game.bid',line:52,break:true,values:{x:0.5,name:'<i>test</i>'}};
+web.scripts=[checkpoint];
+native.traceEvents.push({cat:'tenon.script',ph:'i',name:'checkpoint',args:{frame:2,script:checkpoint}});
 const a = decode(web), b = decode(native);
+assert.deepEqual(a.rows[1].scripts,[checkpoint]);
+assert.deepEqual(b.byId.get(2).scripts,[checkpoint]);
 assert.equal(a.rows[0].frame,2);
 assert.equal(a.rows[0].wasm,1);
 assert.equal(a.rows[1].gpuPost,2.5);
@@ -75,6 +80,8 @@ if (process.argv[2]) {
         await until('!el("report").hidden');
         assert.equal(await script('el("name").childElementCount'),0);
         assert.match(await script('el("frame").textContent'),/#3 · 20.25 ms/);
+        assert.match(await script('el("details").textContent'),/断点 · lantern.+19.+game.bid:52/);
+        assert.equal(await script('el("details").querySelector("i")'),null);
         assert.match(await script('el("details").textContent'),/对照 · #2/);
         await script('el("plot").dispatchEvent(new KeyboardEvent("keydown",{key:"End"}))');
         assert.match(await script('el("details").textContent'),/<i>backend<\/i>/);

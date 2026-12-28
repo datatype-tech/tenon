@@ -23,6 +23,7 @@ static inline void port_usage(void) {
          "  --audio-out FILE.wav (headless, requires a game with audio)\n"
          "  F1 graphics (L1 + Options on PlayStation), Enter to apply, Esc to cancel\n"
          "  --trace NEW.json --profile   Record host frame times, print mean stage times\n"
+         "  --watch POINT[:field>=value] | --break POINT[:field>=value]   Game script checkpoints\n"
          "  --debug   F3 statistics, F4 AA, F5 filter, F6 freeze, F7 step, F9 view, F11 "
          "fullscreen, "
          "Esc quit, P pause, Enter confirm, F2 settings");

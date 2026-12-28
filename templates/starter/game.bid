@@ -1,4 +1,6 @@
 // All gameplay runs in Bid. A / D move the lantern, Space makes it jump.
+private var trace=import("tenon.engine.debug.script");
+private var json=import("std.json");
 private var math=import("std.math");
 private var m=import("tenon.engine.core.math3");
 private const zero=[0.0,0.0,0.0];
@@ -47,6 +49,9 @@ var Game() => {
         if (height==0.0) speed=0.0;
         x=math.max(-3.0,math.min(3.0,x+command.move*0.055));
         ticks++;
+        if (trace.tracking("lantern")) trace.mark("lantern","game.bid",52,json.object()
+            .put("height",json.from_number(height)).put("x",json.from_number(x))
+            .put("speed",json.from_number(speed)).put("paused",json.from_bool(paused)));
         return true;
     }
     var pilot() => {

@@ -6,6 +6,7 @@ var graphics(a0, a1, a2, a3) => _native.call("tenon_port_graphics", "i32(i32,i32
 var open(a0) => _native.call("tenon_port_open", "i32(str)", a0);
 var pad(a0, a1, a2, a3) => _native.call("tenon_port_pad", "i32(i32,i32,str,str)", a0, a1, a2, a3);
 var option(a0) => _native.call("tenon_port_option", "i32(i32)", a0);
+var script(a0, a1, a2, a3) => _native.call("tenon_port_script", "i32(i32,i32,str,str)", a0, a1, a2, a3);
 var pump() => _native.call("tenon_port_pump", "i32()");
 var progress(a0, a1) => _native.call("tenon_port_progress", "i32(i32,i32)", a0, a1);
 var input(a0) => _native.call("tenon_port_input", "i32(i32)", a0);

@@ -1,0 +1,40 @@
+private var test=import("std.test");
+private var json=import("std.json");
+private var trace=import("engine.debug.script");
+private var data(n) => json.object().put("hp",json.from_integer(n)).put("ready",json.from_bool(true))
+    .put("level",json.from_string("起点"));
+private var player(n) => trace.mark("player","actor.bid",35,data(n));
+
+var Rewind() => {
+    var step(cmd) => !player(0);
+    var audio(n) => true;
+}
+
+var main() => {
+    test.assert(!trace.enabled() && !player(0),"disabled");
+    for (bad in [":x==0","a:","a:hp","a:hp=3","a:hp>","x @y","x:ok>true","a:hp==[]","a:hp>1+2","a:z==null"]) {
+        test.assert(!trace.configure(bad,true) && !trace.enabled(),"reject invalid rule");
+    }
+    test.assert(trace.configure("player:hp<=15",true) && trace.enabled() && !trace.tracking("player"),"arm");
+    test.assert(trace.begin(19) && !player(16) && trace.message()=="" && !trace.stop(),"no match");
+    test.assert(import("engine.gameplay.seek").step(Rewind(),0) && trace.message()=="","no break on reconstruction");
+    test.assert(player(14) && trace.stop() && !player(3),"first hit only");
+    const first=json.parse(trace.message());
+    test.assert(first.get("line").integer()==35 && first.get("tick").integer()==19 &&
+        first.get("values").get("hp").integer()==14 && first.get("break").boolean(),"source and watched variables");
+    test.assert(trace.begin(20) && player(0) && !trace.stop(),"one shot then observe");
+    test.assert(trace.configure("player:level==\"起点\"",false) && trace.begin(0) && !player(1) &&
+        trace.begin(1) && player(1),"unicode scalar");
+    test.assert(trace.configure("player:ready==true",false) && trace.begin(1) && player(1),"boolean");
+    test.assert(trace.configure("player:missing!=0",false) && trace.begin(1) && !player(1),"missing field is not zero");
+    test.assert(trace.configure("step:tick==5",true),"built-in command");
+    const command=import("engine.gameplay.command").Command();
+    var hits=0;
+    for (i in 1..2049) {
+        trace.begin(i);
+        trace.input(command);
+        if (trace.stop()) hits++;
+    }
+    test.assert(hits==1 && trace.finish() && trace.message()=="" && !trace.enabled(),"release scratch arena");
+    return test.report();
+}

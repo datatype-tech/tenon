@@ -1,4 +1,5 @@
 import {probe} from './probe.js';
+import {cadence} from './clock.js';
 
 // CPU time includes submission. When available, query the device timeline
 // separately and match each asynchronous result to its own submission.
@@ -6,11 +7,57 @@ export function inspect(canvas, engine, english, visible, streaming) {
     const el = id => document.getElementById(id);
     const panel = el('inspector');
     const history = [], capacity = 240;
+    const query = new URLSearchParams(location.search);
+    const breakpoint=query.has('break'), watching=query.has('watch');
+    const scriptMode=breakpoint?2:watching?1:0;
+    const rule=new TextEncoder().encode(query.get(breakpoint?'break':'watch')||'');
+    const scripts=[];
+    const output=document.createElement('pre');
+    output.id='script-values';
+    output.hidden=true;
+    const waiting=document.createElement('p');
+    waiting.id='script-pending';
+    waiting.hidden=true;
+    waiting.textContent=english?'Waiting for GPU frame…':'等待 GPU 画面…';
+    el('counters').after(output,waiting);
+    const rate=cadence();
+    function settle(completed=false) {
+        if (completed && !frozen && !document.hidden) rate.complete(canvas.dataset.renderer,performance.now());
+        if (output.hidden) return;
+        const d=canvas.dataset;
+        waiting.hidden=!(frozen && d.renderer==='webgpu' && +(d.completed||0)<+d.submitted);
+    }
+    function checkpoint(key,ptr) {
+        if (key===-1) {
+            if (scriptMode && (breakpoint&&watching || rule.length>256 || !rule.length || rule.includes(0)))
+                throw Error('Use a single script checkpoint with 1 to 256 UTF-8 bytes');
+            return scriptMode;
+        }
+        if (key>=0) return rule[key]||0;
+        const bytes=new Uint8Array(engine().memory.buffer,ptr);
+        const text=new TextDecoder().decode(bytes.subarray(0,bytes.indexOf(0)));
+        const sample=JSON.parse(text);
+        sample.frame=(+canvas.dataset.frames||0)+1;
+        scripts.push(sample);
+        if (scripts.length>capacity) scripts.shift();
+        const locationText=sample.file+(sample.line?':'+sample.line:'');
+        output.textContent=(sample.break?'● ':'')+sample.point+'  #'+sample.tick+'  '+locationText+'\n'+
+            Object.entries(sample.values).map(([k,v])=>k+'  '+(typeof v==='number'?+v.toPrecision(7):JSON.stringify(v))).join('\n');
+        output.hidden=false;
+        canvas.dataset.scriptTick=sample.tick;
+        console.log('TENON_SCRIPT '+text);
+        if (key!==-3) return 0;
+        toggle(true);
+        freeze(true);
+        return 1;
+    }
     let buffers;
     let frozen = false, next = false, last, refresh = 0, done = false;
     const lens = probe(canvas,engine,english,()=>toggle(true));
     function freeze(on) {
         frozen = on;
+        rate.reset();
+        settle();
         next = false;
         last = undefined;
         el('freeze').textContent = on ? (english ? 'Resume' : '继续') : (english ? 'Freeze' : '冻结');
@@ -28,11 +75,11 @@ export function inspect(canvas, engine, english, visible, streaming) {
         if (panel.hidden || !history.length) return;
         const samples = history.slice(-90);
         const recent = samples.slice(-30);
-        const duration = recent.reduce((acc,s) => acc + s.ms, 0);
         const cost = recent.reduce((acc,s) => acc + s.cpu, 0) / recent.length;
         const point = samples.at(-1);
-        const fps = Math.min(999,1000 * recent.length / duration);
-        el('fps').textContent = (duration ? fps.toFixed(fps<10?1:0) : '–') + ' FPS';
+        const fps = Math.min(999,rate.fps());
+        el('fps').textContent = done ? (english?'Complete':'已完成') : frozen ? (english?'Frozen':'已冻结') :
+            (fps ? fps.toFixed(fps<10?1:0) : '–') + ' FPS';
         el('cost').textContent = 'CPU ' + cost.toFixed(1) + ' ms';
         const peak = Math.max(46, ...samples.map(s => s.ms));
         const y = ms => (31 - 30 * ms / peak).toFixed(1);
@@ -86,7 +133,7 @@ export function inspect(canvas, engine, english, visible, streaming) {
     el('trace').disabled = true;
     el('trace').onclick = () => {
         const data = {version:1, game:document.querySelector('#tenon-title').textContent,
-            width:canvas.width, height:canvas.height, probe:lens.last(), samples:history};
+            width:canvas.width, height:canvas.height, probe:lens.last(), samples:history, ...(scripts.length?{scripts}:{})};
         const url = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
         const link = document.createElement('a');
         link.href = url;
@@ -96,9 +143,9 @@ export function inspect(canvas, engine, english, visible, streaming) {
     };
     panel.hidden = !visible;
     el('stats').setAttribute('aria-pressed', String(visible));
-    document.addEventListener('visibilitychange', () => { last = undefined; });
+    document.addEventListener('visibilitychange', () => { last = undefined; rate.reset(); });
     return {
-        toggle, init:lens.init,
+        toggle, checkpoint, settle, init:lens.init,
         measuring() { return !panel.hidden; },
         storage(value) { buffers = value; },
         timing(serial,trace,resolve,estimate) {
@@ -110,6 +157,7 @@ export function inspect(canvas, engine, english, visible, streaming) {
         skip() { return frozen && !next; },
         stepping() { const step = next; next = false; return step; },
         sample(frame, tick, start, deferred) {
+            settle(canvas.dataset.renderer!=='webgpu');
             if (done) return;
             const now = performance.now(), cpu = now - start;
             const ms = last === undefined ? cpu : now - last;

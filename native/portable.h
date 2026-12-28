@@ -7,6 +7,7 @@ int32_t tenon_port_graphics(int32_t aa, int32_t style, int32_t strength, double 
 int32_t tenon_port_open(const char *title);
 int32_t tenon_port_pad(int32_t kind, int32_t mask, const char *mark, const char *label);
 int32_t tenon_port_option(int32_t slot);
+int32_t tenon_port_script(int32_t query, int32_t remaining, const char *message, const char *brief);
 int32_t tenon_port_pump(void);
 int32_t tenon_port_progress(int32_t completed, int32_t total);
 int32_t tenon_port_input(int32_t slot);

@@ -37,6 +37,7 @@ void port_display_release(void);
 
 bool port_times_open(void);
 void port_times_write(void);
+void port_times_script(const char* message);
 bool port_times_close(bool commit);
 int port_make_parents(char* path);
 #endif

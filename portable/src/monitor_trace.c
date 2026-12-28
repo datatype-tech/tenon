@@ -24,6 +24,7 @@ const char* port_trace_path;
 static FILE* out;
 static double origin;
 static bool started;
+static int frame;
 static char temp[4140];
 
 // Stream complete events to a sibling file, then publish without replacing
@@ -119,9 +120,21 @@ static void metadata(void) {
     }
 }
 
+void port_times_script(const char* message) {
+    if (!out)
+        return;
+    if (!started)
+        origin = metrics.stamp[0];
+    fprintf(out, "%s{\"ph\":\"i\",\"s\":\"t\",\"cat\":\"tenon.script\",\"name\":\"checkpoint\","
+                 "\"pid\":1,\"tid\":1,\"ts\":%lld,\"args\":{\"frame\":%d,\"script\":%s}}",
+            started ? ",\n" : "", llround((port_seconds() - origin) * 1e6), frame, message);
+    started = true;
+}
+
 void port_times_write(void) {
     if (!out)
         return;
+    frame = metrics.frame + 1;
     static const char* const names[STAGES] = {"scene", "bvh", "trace", "hud"};
     if (!started)
         origin = metrics.stamp[0];

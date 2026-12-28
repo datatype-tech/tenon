@@ -15,7 +15,10 @@ private var paint(frame,capture,index,font,data,paused) => {
     const title=backend+"    "+digits(capture.internal(capture.width))+" x "+
         digits(capture.internal(capture.height))+"    #"+digits(index)+(paused ? "    HOLD" : "");
     const pages=import("native.pages").total(0);
-    ui.rounded(7,7,202,pages>0 ? 81 : 67,5,0x0d1116,230);
+    const extra=import("engine.debug.script").brief();
+    const y=pages>0 ? 81 : 67;
+    ui.rounded(7,7,202,y+(extra!="" ? 15 : 0),5,0x0d1116,230);
+    if (extra!="") ui.fit(font,extra,15,y+13,9,184,0,0xeeb65e,255);
     ui.rect(7,14,2,11,0xf67759,255);
     ui.fit(font,title,15,23,10,184,0,0xffffff,255);
     ui.fit(font,ms(profile.recent(9))+" ms    trace "+ms(profile.recent(3))+"    GI "+ms(profile.recent(4)),

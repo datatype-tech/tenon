@@ -7,6 +7,21 @@ private var json=import("std.json");
 
 var Monitor() => {
     var visible=false;
+    var script="";
+    var halt=false;
+
+    var script_option(key,text) => {
+        if (script!="" || (key!="--watch" && key!="--break")) return false;
+        script=text;
+        halt=key=="--break";
+        return import("engine.debug.rule").Rule().read(script);
+    }
+    var pause_script(frames) => {
+        frozen=true;
+        stepping=false;
+        visible=font>0;
+        platform.hold(frames);
+    }
     var trace="";
     var inspect="";
     var picked=false;

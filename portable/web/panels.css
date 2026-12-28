@@ -45,6 +45,8 @@
 #display #apply:hover { background: white }
 #stats[aria-pressed=true] { color: var(--accent) }
 #inspector { left: 12px; top: 12px; width: min(282px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; touch-action: pan-y; padding: 13px; font: 12px/1.6 ui-monospace, monospace; z-index: 1 }
+#script-values { margin: 6px 0; color: #9ce0cb; padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere;
+    background: #080e14a6; border-left: 2px solid #7fdac3; font: inherit; max-height: 155px; overflow-y: auto }
 #inspector p { margin: 0; color: #c7c9cf }
 #inspector div { display: flex; justify-content: space-between; align-items: center; gap: 4px }
 #inspector strong { font-size: 16px; color: white }

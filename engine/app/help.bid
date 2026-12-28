@@ -47,6 +47,7 @@ var help() => {
     print("  --width N  --height N               Default 640 x 360\n");
     print("  --resolution 1k|2k|3k|4k|5k|6k|8k|720p|1080p|dci2k|dci4k\n");
     print("  --debug                            Frame statistics (window F3, F6 freeze, F7 step)\n");
+    print("  --watch POINT[:field>=value] | --break POINT[:field>=value]   Game script checkpoints\n");
     print("  --trace FILE.json                  Per-frame CPU timing in Chrome Trace format\n");
     print("  --inspect FILE.json|FILE.html       Final scene data or offline inspector, optional --pick X,Y\n");
     print("  --profile                          Show mean render-stage times, excluding file and display output\n");

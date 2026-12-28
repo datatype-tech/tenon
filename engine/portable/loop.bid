@@ -1,4 +1,6 @@
 private var api=import("native.portable");
+private var scripts=import("engine.debug.script");
+private var bridge=import("engine.portable.script");
 private var frame=import("engine.portable.frame");
 private var input=import("engine.gameplay.command");
 private var math=import("std.math");
@@ -116,6 +118,7 @@ private var run(game,cfg) => {
                     down(edge,32768),down(edge,65536),api.input(7)*1.0);
             else orbit.clear();
         }
+        var paused=false;
         for (i in 0..steps) {
             var cmd=input.Command();
             if (replay) {
@@ -128,8 +131,13 @@ private var run(game,cfg) => {
                 cmd.ui=cfg.game.demo ? 0 : cfg.game.menu.events.consume();
             }
             if (track && !recorded.record(cmd.encode(),cmd.ui)) return false;
+            if (scripts.enabled()) {
+                if (!scripts.begin(ticks+cfg.game.resume_tick+1)) return false;
+                scripts.input(cmd);
+            }
             if (!game.step(cmd) || (!cfg.window && cfg.game.audio!="" && !game.audio(800))) return false;
             ticks++;
+            if (scripts.enabled() && bridge.pause(budget-i-1)) { paused=true; break; }
         }
         if (track && down(edge,262144) && !recorded.save("record.tnr"))
             io.write_error("Tenon: cannot save replay\n");
@@ -137,7 +145,7 @@ private var run(game,cfg) => {
         if (cfg.window && !game.live(0.09)) return false;
         // A saturated browser GPU should not block input, simulation or
         // audio. Fixed-length runs and debugger steps always draw.
-        if (api.input(10)!=0 && (!replay || ticks<cfg.game.tape.ticks)) continue;
+        if (!paused && api.input(10)!=0 && (!replay || ticks<cfg.game.tape.ticks)) continue;
         if (!game.draw(1,capture) || api.show()!=1) return false;
     }
     if (automatic && ticks>0 && !recorded.save(cfg.game.record)) return false;
@@ -151,9 +159,10 @@ var start(entry,title,filmic) => {
     if (api.open(title)!=1) return 1;
     var cfg=Config();
     cfg.capture.filmic=filmic;
-    if (!cfg.read()) { api.close(); return 2; }
+    if (!cfg.read() || !bridge.configure()) { api.close(); return 2; }
     var game=import("engine.gameplay.loop").Game(entry);
     const ok=game.begin(cfg) && cfg.game.pad.publish(api.pad) && run(game,cfg);
     const done=game.end(ok);
-    return api.close()==1 && ok && done ? 0 : 1;
+    const released=scripts.finish();
+    return api.close()==1 && ok && done && released ? 0 : 1;
 }

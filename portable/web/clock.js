@@ -29,3 +29,23 @@ export function clock(gpu, monitor, studio, keep, limit, stride) {
         return {steps, skip:busy};
     };
 }
+
+// Count completed work, not CPU submission bursts. A moving window starts
+// over after a pause, a hidden tab or a backend change.
+export function cadence() {
+    const times=[];
+    let backend;
+    return {
+        reset() { times.length=0; },
+        complete(renderer,now) {
+            if (renderer!==backend) times.length=0;
+            backend=renderer;
+            times.push(now);
+            if (times.length>31) times.shift();
+        },
+        fps() {
+            const span=times.at(-1)-times[0];
+            return times.length>1 && span>0 ? 1000*(times.length-1)/span : 0;
+        }
+    };
+}

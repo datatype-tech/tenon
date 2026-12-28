@@ -1,3 +1,4 @@
+private var scripts=import("engine.debug.script");
 private var platform=import("native.platform");
 private var input=import("engine.gameplay.command");
 private var output=import("engine.app.output");
@@ -39,7 +40,16 @@ var Loop() => {
         if (!cmd.decode(code)) return false;
         cmd.ui=ui;
         steps++;
-        return game.step(cmd);
+        if (!scripts.enabled()) return game.step(cmd);
+        if (!scripts.begin(steps+cfg.resume_tick)) return false;
+        scripts.input(cmd);
+        if (!game.step(cmd)) return false;
+        if (scripts.message()!="") {
+            print("TENON_SCRIPT {str}\n",scripts.message());
+            if (options.capture.monitor.trace!="" && import("native.report").script(
+                options.capture.profile.trace,frames,time.monotonic(),scripts.message())!=1) return false;
+        }
+        return true;
     }
 
     // Integer sample boundaries avoid accumulating frame-rate conversion errors.
@@ -50,6 +60,7 @@ var Loop() => {
             const n=math.min(end-samples,800-samples%800);
             if (!options.window && !game.audio(n)) return false;
             samples+=n;
+            if (options.window && scripts.stop()) break;
         }
         return true;
     }
@@ -96,7 +107,12 @@ var Loop() => {
                     if (delay>0.0) time.sleep(delay);
                 }
             }
+            if (window && capture.monitor.stepping && scripts.enabled()) {
+                target=samples+800;
+                if (cfg.replay!="") target=math.min(target,cfg.tape.ticks*800);
+            }
             if (!this.advance(game,options,target)) return false;
+            if (window && scripts.take_stop()) capture.monitor.pause_script(frames+1);
             if (options.window && !game.live(0.24)) return false;
             const final=frames+1==options.frames ||
                 (cfg.replay!="" && samples==cfg.tape.ticks*800);

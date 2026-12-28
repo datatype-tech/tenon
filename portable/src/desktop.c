@@ -155,6 +155,14 @@ int32_t tenon_port_pump(void) {
     port_metrics_begin();
     return steps;
 }
+bool port_script_pause(int remaining) {
+    if (remaining < 0 || remaining >= step_budget)
+        return false;
+    ticks -= remaining;
+    step_budget -= remaining;
+    port_debug = hold = true;
+    return true;
+}
 int32_t tenon_port_show(void) {
     port_video_end(hold);
     port_metrics_end(frames, step_budget, hold);

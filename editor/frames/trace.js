@@ -67,6 +67,15 @@ const TenonTrace = (() => {
         rows.sort((a, b) => a.frame - b.frame);
         const byId = new Map(rows.map(row => [row.frame, row]));
         if (byId.size !== rows.length) throw Error('帧号重复，请分开载入两次运行的记录');
+        const attach=(frame,script)=>{
+            const row=byId.get(frame);
+            if (!row || !validId(script?.tick) || typeof script.point!=='string' ||
+                !script.values || typeof script.values!=='object' || Array.isArray(script.values)) return;
+            (row.scripts??=[]).push(script);
+        };
+        if (browser && Array.isArray(raw.scripts)) for (const event of raw.scripts) attach(event?.frame,event);
+        if (!browser) for (const e of raw.traceEvents)
+            if (e?.cat==='tenon.script' && e.ph==='i') attach(e.args?.frame,e.args?.script);
         return {browser, rows, byId};
     }
     // Nearest rank. An absent timestamp must never count as a zero-duration dispatch.

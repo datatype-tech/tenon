@@ -2,8 +2,43 @@ import {setTimeout as wait} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 
+// Break inside a 16-tick batch, export both the trigger and the next
+// single step. The host clock must return the 13 ticks it did not run.
+export async function checkpoint({load,script,capture,result}) {
+    await load(1060,680,'?demo=1&debug=1&ticks=40&stride=16&width=384&rays=144&break=lantern:tick%3E%3D19');
+    const tick=()=>script('+document.querySelector("canvas").dataset.ticks');
+    const click=id=>script('document.getElementById("'+id+'").click()');
+    assert.equal(await tick(),19);
+    assert.equal(await script('document.getElementById("freeze").getAttribute("aria-pressed")'),'true');
+    assert.match(await script('document.getElementById("script-values").textContent'),/lantern.+19.+game.bid:[1-9]/);
+    await wait(100);
+    assert.equal(await tick(),19);
+    const inFlight=()=>script('(()=>{const d=document.querySelector("canvas").dataset;'+
+        'return d.renderer==="webgpu" && +(d.completed||0)<+d.submitted})()');
+    for(let i=0;i<1500 && await inFlight();i++) await wait(50);
+    assert.ok(!await inFlight(),'debugger displayed the scene before the GPU settled');
+    await script('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');
+    assert.ok(await script('document.getElementById("script-pending").hidden'));
+    assert.equal(await script('document.getElementById("fps").textContent'),'已冻结');
+    await capture('script');
+    await click('frame');
+    for (let i=0;i<500 && await tick()===19;i++) await wait(30);
+    assert.equal(await tick(),20);
+    const events=await script('(async()=>{let file;const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;'+
+        'URL.createObjectURL=b=>{file=b;return "about:blank"};HTMLAnchorElement.prototype.click=()=>{};'+
+        'document.getElementById("trace").click();URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click;'+
+        'return JSON.parse(await file.text()).scripts})()');
+    assert.deepEqual(events.map(e=>[e.tick,e.break]),[[19,true],[20,false]]);
+    assert.ok(events[1].values.height>events[0].values.height && events[0].values.x>0.5);
+    await click('freeze');
+    const end=await result();
+    assert.equal(+end.ticks,40);
+    assert.match(end.result,/First light \| 40 ticks/);
+}
+
 // Use the real Asyncify pump, including a paused recording and a single step.
 export async function debug({load, script, call, capture, result}) {
+    await checkpoint({load,script,capture,result});
     const key = async code => {
         for (const type of ['keyDown','keyUp']) await call('Input.dispatchKeyEvent',{type,code});
     };

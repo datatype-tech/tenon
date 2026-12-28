@@ -1,0 +1,21 @@
+private var api=import("native.portable");
+private var trace=import("engine.debug.script");
+
+var configure() => {
+    const mode=api.script(-1,0,"","");
+    if (mode==0) return trace.configure("",false);
+    const hex="0123456789abcdef";
+    var bytes="";
+    for (i in 0..257) {
+        const c=api.script(i,0,"","");
+        if (c==0) break;
+        if (c<1 || c>255 || i==256) return false;
+        bytes=bytes+hex.at(c/16)+hex.at(c%16);
+    }
+    if (bytes!="" && trace.configure(import("std.string").from_hex(bytes),mode==2)) return true;
+    import("std.io").write_error("Tenon: invalid script checkpoint rule\n");
+    return false;
+}
+
+var pause(remaining) => trace.message()!="" &&
+    api.script(trace.stop() ? -3 : -2,remaining,trace.message(),trace.brief())==1;

@@ -161,6 +161,8 @@ include(cmake/PortableTests.cmake)
 tenon_bid_test(game.saves saves "${CMAKE_BINARY_DIR}")
 tenon_bid_test(game.migrate migrate "${CMAKE_BINARY_DIR}")
 
+tenon_bid_test(debug.scripts scripts)
+tenon_cli_test(scripts scripts)
 tenon_bid_test(ai.navigation navigation)
 tenon_bid_test(ai.navmesh navmesh "${CMAKE_CURRENT_SOURCE_DIR}/samples/levels/Courtyard.tnav")
 tenon_bid_test(ai.crowd crowd "${CMAKE_CURRENT_SOURCE_DIR}/samples/levels/Courtyard.tnav")

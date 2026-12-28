@@ -1,0 +1,71 @@
+private var std=import("std");
+private var json=import("std.json");
+private var math=import("std.math");
+private var word(c) => (c>='a' && c<='z') || (c>='A' && c<='Z') ||
+    (c>='0' && c<='9') || c=='.' || c=='_' || c=='-';
+var label(name) => {
+    if (name.bytes()<1 || name.bytes()>80) return false;
+    for (i in 0..name.bytes()) if (!word(name.byte_at(i))) return false;
+    return true;
+}
+
+// One explicit field and one JSON scalar. No script evaluation, assignments
+// or object traversal is available from a launch argument.
+var Rule() => {
+    var name="";
+    var key="";
+    private var op="";
+    private var target=json.null();
+    var read(text) => {
+        if (text.bytes()<1 || text.bytes()>256) return false;
+        var i=0;
+        while (i<text.bytes() && word(text.byte_at(i))) i++;
+        name=text.slice(0,i);
+        key=""; op="";
+        if (!label(name)) return false;
+        if (i==text.bytes()) return true;
+        if (text.byte_at(i)!=':') return false;
+        const start=i+1;
+        i=start;
+        while (i<text.bytes() && word(text.byte_at(i))) i++;
+        key=text.slice(start,i);
+        if (!label(key) || i>=text.bytes()) return false;
+        const j=i;
+        i++;
+        if (i<text.bytes() && text.byte_at(i)=='=') i++;
+        if (i>=text.bytes()) return false;
+        op=text.slice(j,i);
+        if (op!=">" && op!="<" && op!=">=" && op!="<=" && op!="==" && op!="!=") return false;
+        const val=std.result(json.parse(text.slice(i,text.length())));
+        if (!val.ok) return false;
+        target=val.value;
+        const n=std.result(target.number());
+        if (n.ok) return math.finite(n.value);
+        const flag=std.result(target.boolean());
+        const s=std.result(target.string());
+        return (op=="==" || op=="!=") && (flag.ok || s.ok);
+    }
+    var match(tick,data) => {
+        if (op=="") return true;
+        var actual=json.from_integer(tick);
+        if (key!="tick") {
+            const field=std.result(data.get(key));
+            if (!field.ok) return false;
+            actual=field.value;
+        }
+        const b=std.result(target.number());
+        if (!b.ok) {
+            if (actual.kind()!=target.kind()) return false;
+            const equal=actual.encode()==target.encode();
+            return op=="==" ? equal : !equal;
+        }
+        const a=std.result(actual.number());
+        if (!a.ok || !math.finite(a.value)) return false;
+        if (op==">") return a.value>b.value;
+        if (op==">=") return a.value>=b.value;
+        if (op=="<") return a.value<b.value;
+        if (op=="<=") return a.value<=b.value;
+        if (op=="==") return a.value==b.value;
+        return a.value!=b.value;
+    }
+}

@@ -32,7 +32,6 @@ const stride = limit ? number('stride', 1, 120, 1) : 0;
 const weather = ['off', 'clear', 'sunset', 'cloudy', 'rain', 'storm', 'snow', 'fog'];
 const log = ['', '', ''];
 let engine, stack, steps, skip, ticks = 0, frames = 0, image;
-
 let restoring = false, deferred = 0, frameStart = performance.now();
 const memory = () => engine.memory;
 const blocks = meshStream(memory);
@@ -49,6 +48,11 @@ const display = video(canvas,gpu,query,limit,()=>engine,english);
 const size = viewport(canvas,query,limit,number,()=>engine,display,remap);
 const host = {
     meshBlock: blocks.meshBlock,
+    script(key,remaining,ptr) {
+        const v=monitor.checkpoint(key,ptr);
+        if (key!==-3 || !v) return v;
+        ticks -= remaining; steps -= remaining; skip=false; return v;
+    },
     ...editor(memory, canvas, english),
     pad: pad(memory, attach),
     open(title, ptr, count) {
@@ -123,7 +127,6 @@ const host = {
     drain: mixer.drain,
     wave: mixer.wave,
 };
-
 async function finish(code) {
     if (code) throw new Error(log[2].trim() || 'Game exit ' + code);
     monitor.finish();
@@ -148,9 +151,7 @@ function fail(err) {
         (english ? 'Open this game through an HTTP server.' : '请通过本地 HTTP 服务打开游戏。') :
         (english ? 'Could not start game. ' : '游戏运行失败。') + err.message;
 }
-
-// Let the Bid main loop suspend at its event pump. No busy waiting, worker
-// requirement, cross-origin isolation or remote dependency is necessary.
+// Suspend the Bid main loop at its event pump.
 function run() {
     const code = engine.__main_void(0, 0);
     if (engine.asyncify_get_state() !== 1) return finish(code).catch(fail);
@@ -177,7 +178,6 @@ function frame(now) {
             gpu.cpu(performance.now()-frameStart);
     } catch (error) { fail(error); }
 }
-
 async function start() {
     shell(canvas, query, english, monitor);
     if (!(detail >= 0 && detail <= 64)) throw new Error('Invalid detail-px (0 to 64)');

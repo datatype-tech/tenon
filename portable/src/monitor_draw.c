@@ -1,5 +1,6 @@
 #ifndef __wasm__
 #include "monitor.h"
+#include "desktop.h"
 #include "panel.h"
 #include "inspect.h"
 #include "trace.h"
@@ -91,7 +92,11 @@ static void draw(const GraphicsPanel* p, bool hold, int extra) {
     if (screen.hardware && metrics.buffers.total) {
         snprintf(line, sizeof line, "Buffers   %.1f MiB     Write   %.0f KiB",
                  metrics.buffers.total / 1048576., ceil(metrics.buffers.written / 1024.));
-        panel_text(p, 18, 228 + extra, 11, MUTED, line, 0);
+        panel_text(p, 18, 228 + extra - (port_script_brief[0] ? 22 : 0), 11, MUTED, line, 0);
+    }
+    if (port_script_brief[0]) {
+        snprintf(line, sizeof line, "%.34s", port_script_brief);
+        panel_text(p, 18, 228 + extra, 11, MINT, line, 0);
     }
     panel_box(p, 18, 240 + extra, 270, 1, 0x4a525e, 206);
     panel_text(p, 18, 261 + extra, 12, GOLD, hold ? "F6  Run    F7  Step" : "F6  Hold    F7  Step",
@@ -112,6 +117,8 @@ bool port_display(bool hold) {
     bool inspect = hold && (unsigned)input.x < (unsigned)screen.width &&
                    (unsigned)input.y < (unsigned)screen.height;
     int extra = (metrics.gpu_mask ? 22 : 0) + (screen.hardware && metrics.buffers.total ? 22 : 0);
+    if (port_script_brief[0])
+        extra += 22;
     int height = CARD_H + extra + (inspect ? PROBE_HEIGHT + 8 : 0);
     p.scale = fminf(p.scale, fminf(screen.width / 342.f, screen.height / (height + 9.f) * .85f));
     p.w = panel_px(&p, CARD_W);

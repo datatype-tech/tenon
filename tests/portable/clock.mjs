@@ -2,7 +2,19 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const file = new URL('../../portable/web/clock.js', import.meta.url);
-const {clock} = await import('data:text/javascript;base64,'+readFileSync(file).toString('base64'));
+const {clock,cadence} = await import('data:text/javascript;base64,'+readFileSync(file).toString('base64'));
+
+const rate = cadence();
+assert.equal(rate.fps(),0);
+rate.complete('webgpu',5);
+rate.complete('webgpu',205);
+assert.equal(rate.fps(),5);
+rate.complete('wasm-rt',207);
+assert.equal(rate.fps(),0);
+for (let i=0;i<40;i++) rate.complete('wasm-rt',300+i*20);
+assert.equal(rate.fps(),50);
+rate.reset();
+assert.equal(rate.fps(),0);
 
 let visibility, paused = false, next = false, flight = 0, photo = false, kept = 0;
 globalThis.document = {

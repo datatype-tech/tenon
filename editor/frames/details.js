@@ -37,6 +37,15 @@ const TenonDetails = (() => {
             root.append(box);
         }
         const n = (key, unit) => numeric(row[key]) ? format(row[key],unit) : undefined;
+        if (row.scripts?.length) {
+            const script=row.scripts.find(entry=>entry.break)||row.scripts.at(-1);
+            const point=script.point+'  #'+script.tick;
+            const place=typeof script.file==='string'?script.file+(script.line?':'+script.line:''):'';
+            card((script.break?'断点 · ':'观察 · ')+point,[
+                ['位置',place],['本帧命中',String(row.scripts.length)],
+                ...Object.entries(script.values).slice(0,24).map(([k,v])=>[k,JSON.stringify(v)])
+            ]);
+        }
         const deviceNames = {webgpu:'WebGPU', 'wasm-rt':'Wasm RT', compute:'Vulkan Compute',
             vulkan:'Vulkan RT',cpu:'CPU'};
         const backend = Object.hasOwn(deviceNames,row.backend) ? deviceNames[row.backend] : row.backend;

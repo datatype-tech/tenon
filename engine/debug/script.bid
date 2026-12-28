@@ -1,0 +1,72 @@
+private var rules=import("engine.debug.rule");
+private var json=import("std.json");
+private var rule=rules.Rule();
+private var active=false;
+private var armed=false;
+private var tick=0;
+private var record="";
+private var summary="";
+private var hit=false;
+private var memory=import("engine.core.domain").Domain();
+
+private var clear() => {
+    record=""; summary="";
+    hit=false;
+    if (memory.ready()) return memory.close();
+    return true;
+}
+
+var configure(condition,pause) => {
+    active=false; tick=0; armed=pause;
+    if (!clear()) return false;
+    if (condition=="") return !pause;
+    active=rule.read(condition);
+    return active;
+}
+var enabled() => active;
+var begin(index) => {
+    tick=index;
+    return clear();
+}
+var tracking(name) => active && tick>0 && record=="" && rule.name==name &&
+    !import("engine.gameplay.seek").active();
+
+private var sample(name,source,line,values) => {
+    if (values.kind()!="object" || line<0 || source.bytes()>256 || !rule.match(tick,values)) return false;
+    const text=json.object().put("tick",json.from_integer(tick)).put("point",json.from_string(name))
+        .put("file",json.from_string(source)).put("line",json.from_integer(line))
+        .put("break",json.from_bool(armed)).put("values",values).encode();
+    if (text.bytes()>4096) return false;
+    record=text;
+    summary="#"+json.from_integer(tick).encode()+"  "+name;
+    const field=rule.key!="" ? rule.key : (values.length()>0 ? values.key(0) : "");
+    if (field!="" && field!="tick") {
+        const detail=field+"="+values.get(field).encode();
+        if (detail.bytes()<=80) summary=summary+"  "+detail;
+    }
+    hit=armed;
+    armed=false;
+    return true;
+}
+var mark(name,source,line,values) => {
+    if (!tracking(name) || !memory.begin()) return false;
+    const ok=sample(name,source,line,values);
+    if (!memory.leave()) return false;
+    if (!ok) memory.close();
+    return ok;
+}
+var input(command) => {
+    if (!tracking("step") || !memory.begin()) return;
+    const values=json.object().put("move",json.from_number(command.move)).put("aim",json.from_number(command.aim))
+        .put("jump",json.from_bool(command.jump)).put("fire",json.from_bool(command.fire))
+        .put("ui",json.from_integer(command.ui)).put("bits",json.from_integer(command.encode()));
+    if (!sample("step","Game.step",0,values)) {
+        memory.leave();
+        memory.close();
+    } else memory.leave();
+}
+var message() => record;
+var stop() => hit;
+var take_stop() => { const value=hit; hit=false; return value; }
+var brief() => summary;
+var finish() => { tick=0; active=false; return clear(); }

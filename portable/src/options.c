@@ -16,6 +16,8 @@ static bool number(const char* text, int* out, int min, int max) {
     return true;
 }
 static bool option(const char* key, const char* arg) {
+    if (!strcmp(key, "--break") || !strcmp(key, "--watch"))
+        return port_script_option(key, arg);
     panel_override(key);
     if (!strcmp(key, "--record") || !strcmp(key, "--replay") || !strcmp(key, "--resume")) {
         size_t n = strlen(arg);

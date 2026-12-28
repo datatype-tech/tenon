@@ -26,7 +26,10 @@ def play(target, *cmd):
     for word, expected in (("upgraded", current), ("restored", old)):
         log = run(*cmd, "--headless", "--width", "240", "--height", "135", "--rays", "128",
                   "--ticks", "2", "--stride", "1", "--no-audio", "--save-dir", target,
-                  "--renderer", "software")
+                  "--renderer", "software", "--trace", f"{target}-{word}.json", "--watch", "step:tick==2")
+        events = json.loads((root / f"{target}-{word}.json").read_bytes())["traceEvents"]
+        marks = [e["args"] for e in events if e["cat"] == "tenon.script"]
+        assert len(marks) == 1 and marks[0]["frame"] == 1 and marks[0]["script"]["tick"] == 2, marks
         assert "Adventure | " + word in log, log
         assert json.loads((root / target / "adventure.json").read_bytes()) == expected
 
@@ -45,5 +48,11 @@ with tempfile.TemporaryDirectory(prefix="tenon-progress-") as work:
     wine = shutil.which("wine") or "/usr/lib/wine/wine64"
     if Path(wine).is_file() and shutil.which("xvfb-run"):
         play("windows", "xvfb-run", "-a", wine, release / "windows/game.exe")
+    if shutil.which("xvfb-run") and shutil.which("xauth") and Path("/usr/lib/x86_64-linux-gnu/libXtst.so.6").exists():
+        runner = ["env", "TENON_PRIVATE_XVFB=1", "xvfb-run", "-a", sys.executable, "-B",
+                  source.with_name("script_keys.py")]
+        run(*runner, release / "linux-live/game")
+        if Path(wine).is_file():
+            run(*runner, wine, release / "windows/game.exe")
     if shutil.which("node") and shutil.which(os.getenv("CHROME", "google-chrome")):
         print(run("node", source.with_suffix(".mjs"), release / "web"))

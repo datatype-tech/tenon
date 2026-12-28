@@ -84,6 +84,23 @@ int32_t tenon_report_event(int64_t id, int32_t stage, int32_t index, double star
     return !r->error;
 }
 
+// The engine encodes one bounded JSON object per matched simulation tick.
+// Instant events never add to the duration of a rendering stage.
+int32_t tenon_report_script(int64_t id, int32_t index, double time, const char* sample) {
+    Frame* f = rt_frame(id);
+    Report* r = f ? f->reports[0] : NULL;
+    if (!r || index < 0 || !isfinite(time) || !sample || *sample != '{' || strlen(sample) > 4096)
+        return 0;
+    if (!r->written)
+        r->origin = time;
+    if (fprintf(r->out, "%s{\"ph\":\"i\",\"s\":\"t\",\"cat\":\"tenon.script\",\"name\":\"checkpoint\","
+                       "\"pid\":1,\"tid\":1,\"ts\":%lld,\"args\":{\"frame\":%d,\"script\":%s}}",
+                r->written ? ",\n" : "", llround((time - r->origin) * 1e6), index, sample) < 0)
+        r->error = true;
+    r->written = true;
+    return !r->error;
+}
+
 int32_t tenon_report_write(int64_t id, const char* text) {
     Frame* f = rt_frame(id);
     Report* r = f ? f->reports[1] : NULL;
