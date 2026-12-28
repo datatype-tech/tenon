@@ -1,0 +1,89 @@
+// Camera study. The level controls the opening shot, glass and lighting.
+private var math=import("std.math");
+private var m=import("tenon.engine.core.math3");
+private var j=import("std.json");
+private var trace=import("tenon.engine.debug.script");
+private var clamp(x,lo,hi) => math.min(hi,math.max(lo,x));
+private var approach(a,b) => m.add(a,m.mul(m.sub(b,a),0.096));
+
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    private var origin=import("tenon.engine.render.camera").Camera();
+    private var target=[0.0,0.0,0.0];
+    private var opening=0.0;
+    private var yaw=0.0;
+    private var lift=0.0;
+    private var shot=0;
+    private var ticks=0;
+    private var paused=false;
+
+    private var controls(pad,zh) => {
+        pad.orbit();
+        return pad.hint("A D",zh ? "环绕" : "Orbit") && pad.hint("W S",zh ? "升降" : "Height") &&
+            pad.hint("Space",zh ? "切换特写" : "Next lens") &&
+            pad.hint("P",zh ? "暂停" : "Pause") && pad.hint("R",zh ? "复位" : "Reset") &&
+            pad.button("left","left","‹",zh ? "向左" : "Left") &&
+            pad.button("left","right","›",zh ? "向右" : "Right") &&
+            pad.button("right","aim-up","↑",zh ? "抬高" : "Raise") &&
+            pad.button("right","aim-down","↓",zh ? "降低" : "Lower") &&
+            pad.button("primary","jump","◎",zh ? "切换特写" : "Next lens");
+    }
+    var begin(options) => {
+        if (!this.controls(options.game.pad,options.game.chinese)) return false;
+        const path=import("tenon.engine.assets.library").project()+"/Afterglow.tnm";
+        const data=import("std").result(import("std.fs").read(path));
+        if (!data.ok) return false;
+        const level=import("tenon.engine.assets.level").LevelScene(data.value,path);
+        if (level.error!="") { import("std.io").write_error(level.error+"\n"); return false; }
+        scene=level.scene;
+        origin=scene.camera;
+        target=origin.target;
+        opening=origin.fov;
+        return true;
+    }
+    private var centre(name) => {
+        const id=scene.world.find(name);
+        if (id<0) return origin.target;
+        return m.point(scene.world.transform(id),[0.0,0.0,0.0]);
+    }
+    var step(cmd) => {
+        ticks++;
+        if (cmd.reset) { paused=false; yaw=0.0; lift=0.0; shot=0; }
+        if (cmd.pause) paused=!paused;
+        if (paused) return true;
+        if (cmd.jump || cmd.start) shot=(shot+1)%3;
+        yaw=clamp(yaw+cmd.move*0.44,-42.0,31.0);
+        lift=clamp(lift+cmd.aim*0.012,-0.95,1.9);
+        const end=shot==0 ? origin.target : this.centre(shot==1 ? "Crystal" : "Amber");
+        target=approach(target,end);
+        const zoom=shot==0 ? 1.0 : (shot==1 ? 0.76 : 0.53);
+        opening+=(zoom*origin.fov-opening)*0.088;
+        if (trace.tracking("optics")) trace.mark("optics","game.bid",54,j.object()
+            .put("shot",j.from_integer(shot)).put("fov",j.from_number(opening))
+            .put("yaw",j.from_number(yaw)).put("height",j.from_number(lift)));
+        return true;
+    }
+    var pilot() => {
+        var cmd=import("tenon.engine.gameplay.command").Command();
+        cmd.move=0.44*math.cos(ticks*math.pi/168.0);
+        cmd.aim=0.20*math.sin(ticks*math.pi/183.0);
+        cmd.jump=ticks%216==135;
+        return cmd;
+    }
+    var draw(frame,capture) => {
+        var lens=origin;
+        lens.entity= -1;
+        lens.eye=m.add(origin.eye,[0.0,lift,0.0]);
+        lens.orbit(yaw,1.0);
+        lens.target=target;
+        lens.fov=opening;
+        const delta=m.sub(target,lens.eye);
+        lens.focus=math.max(0.1,math.sqrt(m.dot(delta,delta))-0.21);
+        scene.camera=lens;
+        return capture.render(frame,scene);
+    }
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Afterglow | {num} ticks | lens {num}\n",ticks,shot);
+    var end(ok) => { scene.release(); return true; }
+}

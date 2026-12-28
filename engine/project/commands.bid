@@ -8,7 +8,7 @@ var handles(cmd) => cmd=="doctor" || cmd=="--version" || cmd=="init" || cmd=="up
 
 var portable_help() => {
     print("       tenon upgrade [DIR] [--dry-run]   Check and update a managed Tenon requirement\n");
-    print("       tenon init [DIR] [--template starter|coop|crossing|voyage|showcase|meridian]\n");
+    print("       tenon init [DIR] [--template starter|coop|crossing|voyage|showcase|meridian|optics]\n");
     print("       tenon doctor [--json]   |   tenon --version\n");
     print("       tenon check|build|run|package [DIR] [--target linux-live|linux-arm64|windows|web]\n");
     print("       tenon package DIR -o DEST   |   tenon run DIR -- [GAME OPTIONS]\n");
@@ -18,7 +18,7 @@ var portable_help() => {
 var help() => {
     print("       tenon doctor [--target linux|linux-live|linux-arm64|windows|web|all|video] [--json]   |   tenon --version\n");
     print("       tenon upgrade [DIR] [--dry-run]   Check and update a managed Tenon requirement\n");
-    print("       tenon init [DIR] [--template starter|coop|crossing|voyage|showcase|meridian]\n");
+    print("       tenon init [DIR] [--template starter|coop|crossing|voyage|showcase|meridian|optics]\n");
     print("       tenon check [DIR] [--target linux|linux-live|linux-arm64|windows|web|all]\n");
     print("       tenon build [DIR] [--release] [--target linux|linux-live|linux-arm64|windows|web|all]\n");
     print("       tenon package [DIR] [-o DEST] [--target linux|linux-live|linux-arm64|windows|web|all]\n");
@@ -90,7 +90,7 @@ var execute(cmd) => {
             i++;
             template=proc.arg(i);
             if (template!="crossing" && template!="voyage" && template!="showcase" &&
-                template!="meridian" && template!="coop" && template!="starter") return cli.error("unknown template "+template);
+                template!="meridian" && template!="coop" && template!="optics" && template!="starter") return cli.error("unknown template "+template);
             continue;
         }
         if (arg=="" || arg.starts_with("-") || dir!="" || cmd=="doctor" || cmd=="--version") return cli.error("unexpected argument "+arg);

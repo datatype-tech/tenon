@@ -53,7 +53,7 @@ $T run build/Harbor --target linux-live -- --intro --renderer auto --fx 2
 $T package build/Harbor --target all -o build/Harbor-release
 ```
 
-`init` 需要空目录。选 `starter` 从一个能跳跃的灯笼开始，`crossing` 是动作游戏《烬渡》，`voyage` 是航海游戏《逐潮》，`showcase` 提供[交互展厅](showcase.md)，`meridian` 提供写实视差解谜游戏[《子午庭》](meridian.md)。游戏规则、关卡交互、镜头、声音事件和 HUD 都直接修改工程的 `.bid` 文件。可以编辑 `assets/Intro.json` 调整航海开场，见[过场动画](cinematics.md)。
+`init` 需要空目录。选 `optics` 试用带折射玻璃的[《余晖》摄影样景](optics.md)，`starter` 从一个能跳跃的灯笼开始，`crossing` 是动作游戏《烬渡》，`voyage` 是航海游戏《逐潮》，`showcase` 提供[交互展厅](showcase.md)，`meridian` 提供写实视差解谜游戏[《子午庭》](meridian.md)。游戏规则、关卡交互、镜头、声音事件和 HUD 都直接修改工程的 `.bid` 文件。可以编辑 `assets/Intro.json` 调整航海开场，见[过场动画](cinematics.md)。
 
 - `check` 对 Linux 使用 `bid check`。其他目标还完成实际编译、资源打包和链接检查，能发现缺失的原生接口。
 - `build` 默认使用开发优化等级，`--release` 使用 `-O2`。生成物分别放在项目的 `build/game`、`build/linux-live`、`build/windows` 和 `build/web`。

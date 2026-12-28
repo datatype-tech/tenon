@@ -103,6 +103,7 @@ Linux 完整版可将最终画面和游戏混音直接送入 FFmpeg。用 `--rep
 - [制作能力与发版检查](guides/production.md)列出当前引擎能力、尚待补齐的功能和真机验收步骤。
 - [离线烘焙间接光](guides/irradiance.md)介绍如何用 `tenon bake` 预计算静态场景的漫反射，给网页、桌面和实时预览共用。
 - [安装包与签名](guides/installers.md)用 `tenon ship` 从现有发布目录生成 x64 MSI、DEB 及可签名的 SHA-256 清单。
+- [《余晖》](guides/optics.md)演示玻璃的折射、体吸收和交互镜头。用 `tenon init Studio --template optics` 创建项目。
 - [联机游戏](guides/networking.md)提供本地房间服务和跨端信标示例。用 `tenon init Yard --template coop` 创建项目。
 - [浏览器多线程](guides/web-workers.md)支持分行光追和分块摄影，普通网页和单文件 HTML 保留单线程入口。
 - [网页模板和字体](guides/web-template.md)说明如何自定义播放器外框和导入 HUD 字体。

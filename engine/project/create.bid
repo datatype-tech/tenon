@@ -22,7 +22,24 @@ private var starter(root,dir,template) =>
     copy(root+"/templates/"+template+"/main.bid",dir+"/main.bid","") &&
     copy(root+"/templates/"+template+"/game.bid",dir+"/game.bid","");
 
+private var optics(root,dir) => {
+    const studio=root+"/templates/optics/";
+    const assets=root+"/samples/meridian/assets/";
+    const dest=dir+"/assets/";
+    if (!starter(root,dir,"optics") || !fs.mkdir(dir+"/assets") ||
+        !copy(studio+"Afterglow.tnm",dest+"Afterglow.tnm","") ||
+        !copy(studio+"CREDITS.txt",dest+"CREDITS.txt","")) return false;
+    for (name in ["forest_slope.hdr","concrete_wall_007"]) {
+        const op=name.ends_with(".hdr") ? "copy" : "copy_directory";
+        var args=import("std.collections").strings();
+        for (arg in ["-E",op,assets+name,dest+name]) args.push(arg);
+        if (cli.call("cmake",args)!=0) return false;
+    }
+    return true;
+}
+
 private var sample(root,dir,template) => {
+    if (template=="optics") return optics(root,dir);
     const sailing=template=="voyage";
     const showcase=template=="showcase";
     const module=template=="crossing" ? "game" : template;

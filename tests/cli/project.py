@@ -122,4 +122,22 @@ def voyage(root):
     png(dest / "sea.png", 144, 80)
 
 
-check(dict(project=project, project_voyage=voyage, project_game=crossing, project_package=package))
+def optics(root):
+    name = "余晖 01"
+    game = root / name
+    cli(root, "init", name, "--template", "optics")
+    cli(root, "check", game)
+    assert (game / "assets" / "CREDITS.txt").is_file()
+    assert (game / "assets" / "forest_slope.hdr").stat().st_size > 1000000
+    assert "0 errors" in cli(root, "assets", game, "--strict")
+    log = cli(root, "run", game, "--", "--demo", "--headless", "--backend", "cpu",
+              "--no-audio", "--quality", "live", "--width", 160, "--height", 90,
+              "--frames", 7, "--fps", 1, "--watch", "optics", "--trace", "observation.json",
+              "-o", "glass.png")
+    assert "Afterglow | 420 ticks | lens 2" in log, log
+    png(root / "glass.png", 160, 90)
+    assert "optics" in (root / "observation.json").read_text()
+
+
+check(dict(project=project, project_optics=optics, project_voyage=voyage,
+           project_game=crossing, project_package=package))
