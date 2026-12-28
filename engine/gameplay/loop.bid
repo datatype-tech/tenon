@@ -84,7 +84,7 @@ var Loop() => {
                 target=math.min(target,cfg.tape.ticks*800);
             }
             if (options.window) {
-                const state=controls.poll(cfg.menu,capture.width,capture.height);
+                const state=controls.poll_ui(cfg.menu,capture.width,capture.height,cfg.overlay);
                 if (!cfg.demo && cfg.replay=="") cfg.pad.update(platform.device());
                 if (state<0) return false;
                 if (state==0) break;
@@ -130,7 +130,8 @@ var Loop() => {
                 capture.stage.seconds=1.0/options.fps;
                 capture.monitor.final=final;
                 capture.profile.start();
-                if (!game.draw(id,capture)) return false;
+                if (!game.draw(id,capture) || !cfg.overlay.composite(id,capture,cfg.chinese))
+                    return false;
                 if (!capture.monitor.draw(id,capture,frames)) return false;
                 if (options.movie() && !import("engine.app.movie").send(id,capture)) return false;
                 if (frames>=options.first && options.sequence!="" && !output.frame(id,options,frames)) return false;

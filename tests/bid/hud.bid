@@ -1,0 +1,80 @@
+private var test=import("std.test");
+private var ui=import("engine.ui.hud");
+private var fb=import("native.screen");
+private var rt=import("native.render");
+private var px(frame,x,y) => fb.get(frame,410*y+x);
+private var valid="{\"version\":1,\"widgets\":["+
+    "{\"id\":\"bg\",\"type\":\"box\",\"x\":8,\"y\":8,\"w\":180,\"h\":58,\"color\":\"#102a41\"},"+
+    "{\"id\":\"power\",\"type\":\"meter\",\"x\":28,\"y\":44,\"w\":128,\"h\":6,\"color\":\"#83deaa\",\"track\":\"#526376\",\"value\":0.25},"+
+    "{\"id\":\"title\",\"type\":\"text\",\"x\":28,\"y\":14,\"w\":128,\"h\":24,\"text\":\"能量 25%\",\"en\":\"Energy 25%\",\"color\":\"#edfcff\"},"+
+    "{\"id\":\"dash\",\"type\":\"button\",\"anchor\":\"br\",\"x\":-17,\"y\":-17,\"w\":72,\"h\":28,\"radius\":8,\"text\":\"冲刺\",\"en\":\"Dash\",\"track\":\"#b74533\",\"action\":\"dash\",\"size\":10},"+
+    "{\"id\":\"leaf\",\"type\":\"image\",\"anchor\":\"tr\",\"x\":-6,\"y\":8,\"w\":44,\"h\":28,\"src\":\"fern_02/opacity.png\",\"fit\":\"contain\"},"+
+    "{\"id\":\"another\",\"type\":\"image\",\"anchor\":\"tr\",\"x\":-56,\"y\":8,\"w\":48,\"h\":30,\"src\":\"fern_02/opacity.png\",\"fit\":\"stretch\"}"+
+    "]}";
+
+private var invalid() => {
+    const row="{\"type\":\"box\",\"id\":\"a\",\"w\":10,\"h\":12";
+    for (tail in [",\"id\":\"x\"}",",\"opacity\":2}",",\"opacity\":null}",",\"color\":\"#z01ffe\"}",
+        ",\"locked\":2}",",\"text\":\"ignored\"}",",\"anchor\":\"xx\"}",",\"w\":5}","},"+row+"}"]) {
+        var bad=import("engine.ui.hud_data").Design();
+        test.assert(!bad.parse("{\"version\":1,\"widgets\":["+row+tail+"]}") && bad.error!="","invalid box");
+    }
+    for (src in ["/outside.png","dir/../logo.jpg","./t.png","data:logo.png","a/b.svg","img.gif"]) {
+        var bad=import("engine.ui.hud_data").Design();
+        const file="{\"version\":1,\"widgets\":[{\"id\":\"A\",\"type\":\"image\",\"w\":8,\"h\":10,\"src\":\""+src+"\"}]}";
+        test.assert(!bad.parse(file),"invalid image path");
+    }
+    for (doc in ["{}","{\"version\":2,\"widgets\":[]}","{\"version\":1,\"widgets\":[],\"unknown\":true}",
+        "{\"version\":1,\"widgets\":[],\"han\":\"../font.ttf\"}"]) {
+        var bad=import("engine.ui.hud_data").Design();
+        test.assert(!bad.parse(doc),"invalid document");
+    }
+}
+
+private var inputs(hud) => {
+    const hit=hud.hit(355,239,410,270);
+    test.assert(hud.action(hit)=="dash" && hud.hit(321,225,410,270)<0,"round button corners");
+    test.assert(hud.hit(710,478,820,540)==hit && hud.hit(355,789,410,820)==hit,"retina and portrait");
+    var g=import("engine.ui.hud_input").Gesture();
+    var cmd=import("engine.gameplay.command").Command();
+    cmd.fire=true;
+    test.assert(g.sample(hud,false,410,270,true,false,355,239,355,239) && !g.apply(cmd).fire,"capture");
+    test.assert(g.sample(hud,false,410,270,false,true,355,239,12,9) && !g.apply(cmd).dash,"drag away");
+    test.assert(!g.sample(hud,true,410,270,true,true,355,239,355,239) && !g.apply(cmd).dash,"menu focus");
+    test.assert(g.sample(hud,false,410,270,true,true,355,239,355,239),"tap between frames");
+    const tap=g.apply(cmd);
+    test.assert(!tap.fire && tap.dash && !g.apply(cmd).dash && g.apply(cmd).fire,"command edge only once");
+    test.assert(hud.show("dash",false) && hud.hit(355,239,410,270)<0,"hidden is not clickable");
+}
+
+var main() => {
+    invalid();
+    var hud=ui.Overlay();
+    const fonts=import("std.process").arg(1);
+    const assets=import("std.process").arg(2);
+    test.assert(hud.load(valid,assets,fonts),"load "+hud.error);
+    const frame=rt.create(0,-1);
+    var scene=import("samples.studio").build();
+    var capture=import("engine.render.capture").Capture();
+    capture.spp=1; capture.width=410; capture.height=270; capture.bounces=0;
+    test.assert(capture.render(frame,scene),"render without a custom game panel");
+    test.assert(hud.composite(frame,capture,true) && capture.display(frame,0),"composite onto final output");
+    test.assert(px(frame,12,11)==0x102a41 && px(frame,59,46)==0x83deaa && px(frame,60,46)==0x526376,"bounds");
+    test.assert(px(frame,333,243)==0xb74533,"bottom right anchor");
+    var ink=0;
+    for (y in 14..38) for (x in 28..156) if (px(frame,x,y)!=0x102a41) ink++;
+    test.assert(ink>40,"glyphs rendered");
+    var alias=hud;
+    test.assert(!alias.value("bg",1.0) && !alias.caption("power","a","") && !alias.tint("lost",0),"typed controls");
+    test.assert(alias.value("power",0.75) && alias.tint("power",0xff0000) && alias.caption("title","能量","Energy"),
+        "script overrides");
+    test.assert(hud.draw(frame,410,270,false) && px(frame,123,46)==0xff0000 && px(frame,124,46)==0x526376,
+        "shared model and progress");
+    inputs(hud);
+    hud.close();
+    test.assert(hud.hit(355,239,410,270)<0 && !hud.show("dash",true),"closed");
+    test.assert(!alias.show("bg",true) && !alias.value("power",1.0),"shared handles were closed");
+    alias.close();
+    scene.release(); rt.destroy(frame);
+    return test.report();
+}

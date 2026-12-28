@@ -1,0 +1,158 @@
+// Shared project HUD format. Validate once and keep typed columns, so the
+// renderer and pointer hit tests read the same layout without parsing JSON.
+private var std=import("std");
+private var c=import("std.collections");
+private var fields=import("engine.tml.fields");
+private var math=import("std.math");
+private const anchors=["tl","tc","tr","cl","cc","cr","bl","bc","br"];
+private const buttons=["jump","fire","dash","guard","start","pause","reset","mute"];
+private const types=["box","text","meter","image","button"];
+
+private var index(items,key) => {
+    for (i in 0..items.length()) if (items[i]==key) return i;
+    return -1;
+}
+private var keys(obj,allowed) => {
+    if (obj.kind()!="object") return false;
+    var seen=c.set();
+    for (i in 0..obj.length()) {
+        const key=obj.key(i);
+        if (key=="" || seen.has(key) || key.contains("|") || !allowed.contains("|"+key+"|")) return false;
+        seen.add(key);
+    }
+    return true;
+}
+private var identifier(key) => {
+    if (key=="" || key.bytes()>64) return false;
+    for (i in 0..key.length()) {
+        const n=key.codepoint(i);
+        if (n!=95 && !(n>=65 && n<=90) && !(n>=97 && n<=122) && !(i>0 && n>=48 && n<=57)) return false;
+    }
+    return true;
+}
+var caption(text) => {
+    if (text.bytes()>512) return false;
+    for (i in 0..text.length()) if (text.codepoint(i)<32 || text.codepoint(i)==127) return false;
+    return true;
+}
+private var path(name,font) => {
+    if (name=="" || name.bytes()>512 || !caption(name) || name.starts_with("/") || name.contains("//") ||
+        name.contains(":") || name.contains("\\") || ("/"+name+"/").contains("/../") ||
+        ("/"+name+"/").contains("/./")) return false;
+    const s=name.lower();
+    if (font) return s.ends_with(".ttf") || s.ends_with(".otf");
+    return s.ends_with(".png") || s.ends_with(".jpg") || s.ends_with(".jpeg");
+}
+private var rgb(text) => {
+    if (text.bytes()!=7 || text.length()!=7 || !text.starts_with("#")) return -1;
+    var result=0;
+    const s=text.lower();
+    for (i in 1..7) {
+        const n=s.codepoint(i);
+        if (n>=48 && n<=57) result=result*16+n-48;
+        else if (n>=97 && n<=102) result=result*16+n-87;
+        else return -1;
+    }
+    return result;
+}
+private var range(x,a,b) => math.finite(x) && x>=a && x<=b;
+
+var Design() => {
+    var ids=c.strings();
+    var kinds=c.strings();
+    var visible=c.bools();
+    var anchors_at=c.numbers();
+    var x=c.doubles();
+    var y=c.doubles();
+    var w=c.doubles();
+    var h=c.doubles();
+    var alpha=c.doubles();
+    var colors=c.numbers();
+    var tracks=c.numbers();
+    var radius=c.doubles();
+    var labels=c.strings();
+    var english=c.strings();
+    var sizes=c.doubles();
+    var align=c.numbers();
+    var progress=c.doubles();
+    var action=c.strings();
+    var images=c.strings();
+    var contain=c.bools();
+    var latin="";
+    var han="";
+    var letters=false;
+    var clickable=false;
+    var error="";
+    private var parsed=false;
+    private var fail(text) => { error=text; return false; }
+    var find(id) => {
+        for (i in 0..ids.length()) if (ids.get(i)==id) return i;
+        return -1;
+    }
+    private var add(obj) => {
+        var f=fields.Fields(obj);
+        const id=f.text("id","");
+        const kind=f.text("type","");
+        if (!identifier(id) || this.find(id)>=0) return this.fail("invalid or duplicate widget id");
+        if (index(types,kind)<0) return this.fail("unknown widget type for "+id);
+        var allowed="|id|type|anchor|x|y|w|h|color|opacity|hidden|locked|";
+        if (kind=="box" || kind=="meter" || kind=="button") allowed+="radius|";
+        if (kind=="text" || kind=="button") allowed+="text|en|size|align|";
+        if (kind=="meter") allowed+="value|track|";
+        if (kind=="button") allowed+="action|track|";
+        if (kind=="image") allowed+="src|fit|";
+        if (!keys(obj,allowed)) return this.fail("unknown or repeated field in "+id);
+        const anchor=index(anchors,f.text("anchor","tl"));
+        const left=f.number("x",0.0); const top=f.number("y",0.0);
+        const width=f.number("w",0.0); const height=f.number("h",0.0);
+        const r=f.number("radius",0.0); const a=f.number("opacity",1.0);
+        const color=rgb(f.text("color","#ffffff")); const track=rgb(f.text("track","#20262c"));
+        const amount=f.number("value",1.0); const size=f.number("size",10.0);
+        const alignment=index(["left","center","right"],f.text("align",kind=="button" ? "center" : "left"));
+        const text=f.text("text",""); const en=f.text("en","");
+        const button=f.text("action","jump"); const img=f.text("src","");
+        const fit=f.text("fit","contain");
+        const hidden=f.flag("hidden",false);
+        f.flag("locked",false);
+        if (f.error!="") return this.fail(id+" "+f.error);
+        if (anchor<0 || !range(left,-4096.0,4096.0) || !range(top,-4096.0,4096.0) ||
+            !range(width,1.0,4096.0) || !range(height,1.0,4096.0)) return this.fail("invalid bounds for "+id);
+        if (color<0 || track<0 || !range(a,0.0,1.0) || !range(r,0.0,2048.0) || !range(amount,0.0,1.0))
+            return this.fail("invalid style for "+id);
+        if (alignment<0 || !range(size,2.0,64.0) || !caption(text) || !caption(en))
+            return this.fail("invalid text for "+id);
+        if (kind=="image" && (!path(img,false) || (fit!="contain" && fit!="stretch")))
+            return this.fail("invalid image for "+id);
+        if (kind=="button" && index(buttons,button)<0) return this.fail("invalid button action for "+id);
+        ids.push(id); kinds.push(kind); visible.push(!hidden);
+        anchors_at.push(anchor); x.push(left); y.push(top); w.push(width); h.push(height);
+        radius.push(r); alpha.push(a); colors.push(color); tracks.push(track);
+        progress.push(amount); sizes.push(size); align.push(alignment); action.push(button);
+        labels.push(text); english.push(en); images.push(img); contain.push(fit=="contain");
+        if (kind=="button" || kind=="text") letters=true;
+        if (kind=="button") clickable=true;
+        return true;
+    }
+    var parse(text) => {
+        if (parsed || text.bytes()>131072) return this.fail("invalid HUD size or repeated load");
+        parsed=true;
+        const parsed_doc=std.result(import("std.json").parse(text));
+        if (!parsed_doc.ok || !keys(parsed_doc.value,"|version|widgets|latin|han|"))
+            return this.fail("expected a HUD document");
+        const doc=parsed_doc.value;
+        var f=fields.Fields(doc);
+        const widgets=std.result(doc.get("widgets"));
+        latin=f.text("latin",""); han=f.text("han","");
+        if (f.number("version",0.0)!=1.0 || f.error!="" || !widgets.ok ||
+            widgets.value.kind()!="array" || widgets.value.length()>64)
+            return this.fail("version 1 requires a list of up to 64 widgets");
+        if ((latin!="" && !path(latin,true)) || (han!="" && !path(han,true)))
+            return this.fail("invalid project font path");
+        for (i in 0..widgets.value.length()) {
+            const obj=widgets.value.at(i);
+            if (obj.kind()!="object") return this.fail("expected a widget object");
+            if (!this.add(obj)) return false;
+        }
+        return true;
+    }
+}

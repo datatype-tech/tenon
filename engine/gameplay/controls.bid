@@ -1,6 +1,12 @@
 private var input=import("engine.platform.actions");
 private var platform=import("native.platform");
 
+// For games that poll controls directly without loading an authored UI.
+private var EmptyHUD() => {
+    var hit(x,y,width,height) => -1;
+    var action(i) => "";
+}
+
 var Controls() => {
     var actions=input.Actions();
     var current=import("engine.gameplay.command").Command();
@@ -23,6 +29,7 @@ var Controls() => {
     private var tapped_guard=false;
 
     private var camera=false;
+    private var hud_input=import("engine.ui.hud_input").Gesture();
     private var orbit=import("engine.gameplay.orbit").Orbit();
     var bind() => this.configure(false);
     var configure(enabled) => this.apply(enabled,import("engine.gameplay.bindings").Profile());
@@ -88,15 +95,18 @@ var Controls() => {
         tapped_fire=false;
         tapped_guard=false;
         current.clear_edges();
-        return cmd.encode();
+        return hud_input.apply(cmd).encode();
     }
 
-    var poll(menu,width,height) => {
+    var poll(menu,width,height) => this.poll_ui(menu,width,height,EmptyHUD());
+    var poll_ui(menu,width,height,hud) => {
         const state=platform.poll();
         if (state<=0) return state;
         actions.update();
-        if (camera && menu.count()==0) {
-            const left=platform.button(1,1);
+        const left=platform.button(1,1);
+        const touch=hud_input.sample(hud,menu.count()>0,width,height,left/2%2!=0,left/4%2!=0,
+            platform.pointer(2),platform.pointer(3),platform.pointer(0),platform.pointer(1));
+        if (camera && menu.count()==0 && !touch) {
             orbit.sample(platform.pointer(0),platform.pointer(1),platform.pointer(2),platform.pointer(3),
                 width,height,left/2%2!=0,left/4%2!=0,platform.axis(1,5));
         } else orbit.clear();

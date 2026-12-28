@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 
+from PIL import Image
+
 
 cli = Path(sys.argv[1]).resolve()
 source = Path(__file__).resolve()
@@ -26,7 +28,11 @@ def play(target, *cmd):
     for word, expected in (("upgraded", current), ("restored", old)):
         log = run(*cmd, "--headless", "--width", "240", "--height", "135", "--rays", "128",
                   "--ticks", "2", "--stride", "1", "--no-audio", "--save-dir", target,
-                  "--renderer", "software", "--trace", f"{target}-{word}.json", "--watch", "step:tick==2")
+                  "--renderer", "software", "--capture", f"{target}-{word}.png",
+                  "--trace", f"{target}-{word}.json", "--watch", "step:tick==2")
+        with Image.open(root / f"{target}-{word}.png") as img:
+            assert img.getpixel((7, 9))[:3] == (13, 87, 164)
+            assert img.getpixel((35, 9))[:3] == (171, 69, 40)
         events = json.loads((root / f"{target}-{word}.json").read_bytes())["traceEvents"]
         marks = [e["args"] for e in events if e["cat"] == "tenon.script"]
         assert len(marks) == 1 and marks[0]["frame"] == 1 and marks[0]["script"]["tick"] == 2, marks
@@ -48,6 +54,12 @@ with tempfile.TemporaryDirectory(prefix="tenon-progress-") as work:
     profile = {"version": 1, "bindings": [["Q", "left"], ["U", "jump"], ["A", "none"]],
                "touch": [["primary", "jump", "U", "Jump high"]]}
     (game / "assets/tenon.controls.json").write_text(json.dumps(profile))
+    hud = {"version": 1, "widgets": [
+        {"type": "meter", "id": "Health", "w": 80, "h": 16, "x": 10, "y": 10, "value": 0.5,
+         "color": "#0d57a4", "track": "#ab4528"},
+        {"type": "button", "id": "Sprint", "w": 70, "h": 24, "anchor": "br", "x": -6, "y": -6,
+         "action": "dash", "text": "冲刺", "en": "Dash"}]}
+    (game / "assets/tenon.hud.json").write_text(json.dumps(hud, ensure_ascii=False))
     for target in ("linux-live", "web", "windows"):
         run(cli, "build", game, "--target", target, "--release")
     release = (game / "build").rename(root / "Adventure moved")

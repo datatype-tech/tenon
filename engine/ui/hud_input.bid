@@ -1,0 +1,33 @@
+// A HUD tap enters the same command stream as keys, pads and replays. Press
+// and release must refer to the same widget. Capture is exclusive with orbit.
+var Gesture() => {
+    private var held= -1;
+    private var pending="";
+    private var captured=false;
+    var sample(hud,modal,width,height,press,release,x0,y0,x,y) => {
+        if (modal) { held= -1; pending=""; captured=false; return false; }
+        if (press) held=hud.hit(x0,y0,width,height);
+        const owns=held>=0;
+        if (owns) captured=true;
+        if (release && owns) {
+            if (hud.hit(x,y,width,height)==held) pending=hud.action(held);
+            held= -1;
+        }
+        return owns;
+    }
+    var apply(command) => {
+        var cmd=command;
+        if (captured) cmd.fire=false;
+        if (pending=="jump") cmd.jump=true;
+        if (pending=="fire") cmd.fire=true;
+        if (pending=="dash") cmd.dash=true;
+        if (pending=="guard") cmd.guard=true;
+        if (pending=="start") cmd.start=true;
+        if (pending=="pause") cmd.pause=true;
+        if (pending=="reset") cmd.reset=true;
+        if (pending=="mute") cmd.mute=true;
+        captured=held>=0;
+        pending="";
+        return cmd;
+    }
+}

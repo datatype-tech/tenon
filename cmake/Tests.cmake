@@ -117,6 +117,7 @@ tenon_bid_test(ui.sprites sprites "${CMAKE_BINARY_DIR}/ui-sprites.png")
 tenon_bid_test(core.arena arena)
 set_tests_properties(core.arena PROPERTIES SKIP_RETURN_CODE 77)
 tenon_bid_test(ui.editor editor)
+tenon_bid_test(ui.hud hud "${CMAKE_CURRENT_SOURCE_DIR}/samples/game/fonts" "${CMAKE_CURRENT_SOURCE_DIR}/samples/meridian/assets")
 tenon_bid_test(ui.layout ui "${CMAKE_CURRENT_SOURCE_DIR}/samples/game/fonts")
 tenon_bid_test(platform.present presentation cpu)
 # Link the same SDL instance as the event producer for synthetic input tests.

@@ -95,6 +95,7 @@ private var controls(config,first) => {
 private var run(game,cfg) => {
     var capture=cfg.capture;
     var ticks=0;
+    var touch=import("engine.ui.hud_input").Gesture();
     var orbit=import("engine.gameplay.orbit").Orbit();
     const camera=cfg.game.pad.camera();
     const replay=cfg.game.replay!="";
@@ -113,7 +114,9 @@ private var run(game,cfg) => {
         const steps=replay ? math.min(budget,cfg.game.tape.ticks-ticks) : budget;
         if (!replay && !cfg.game.demo) {
             cfg.game.pad.update(api.input(6));
-            if (camera && cfg.game.menu.count()==0)
+            const captured=touch.sample(cfg.game.overlay,cfg.game.menu.count()>0,capture.width,capture.height,
+                down(edge,32768),down(edge,65536),api.input(8),api.input(9),api.input(2),api.input(3));
+            if (camera && cfg.game.menu.count()==0 && !captured)
                 orbit.sample(api.input(2),api.input(3),api.input(8),api.input(9),capture.width,capture.height,
                     down(edge,32768),down(edge,65536),api.input(7)*1.0);
             else orbit.clear();
@@ -127,6 +130,7 @@ private var run(game,cfg) => {
             } else {
                 var raw=cfg.game.demo ? game.pilot() : controls(cfg,i==0);
                 if (camera && !cfg.game.demo) raw=orbit.apply(raw);
+                if (!cfg.game.demo) raw=touch.apply(raw);
                 if (!cmd.decode(raw.encode())) return false;
                 cmd.ui=cfg.game.demo ? 0 : cfg.game.menu.events.consume();
             }
@@ -146,7 +150,8 @@ private var run(game,cfg) => {
         // A saturated browser GPU should not block input, simulation or
         // audio. Fixed-length runs and debugger steps always draw.
         if (!paused && api.input(10)!=0 && (!replay || ticks<cfg.game.tape.ticks)) continue;
-        if (!game.draw(1,capture) || api.show()!=1) return false;
+        if (!game.draw(1,capture) || !cfg.game.overlay.composite(1,capture,cfg.game.chinese) ||
+            api.show()!=1) return false;
     }
     if (automatic && ticks>0 && !recorded.save(cfg.game.record)) return false;
     game.stats();
@@ -162,9 +167,10 @@ var start(entry,title,filmic) => {
     if (!cfg.read() || !bridge.configure()) { api.close(); return 2; }
     var game=import("engine.gameplay.loop").Game(entry);
     var profile=import("engine.gameplay.bindings").Profile();
-    const ok=game.begin(cfg) && profile.read() && cfg.game.pad.publish(api.pad) &&
+    const ok=cfg.game.overlay.open(cfg.game.hud) && game.begin(cfg) && profile.read() && cfg.game.pad.publish(api.pad) &&
         profile.publish(api.pad) && run(game,cfg);
     const done=game.end(ok);
+    cfg.game.overlay.close();
     const released=scripts.finish();
     return api.close()==1 && ok && done && released ? 0 : 1;
 }

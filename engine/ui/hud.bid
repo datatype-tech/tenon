@@ -1,0 +1,156 @@
+// Authored HUDs draw in the same final-resolution Canvas as scripted UI.
+// Motion, temporal reconstruction and scene filters never touch the glyphs.
+private var std=import("std");
+private var fs=import("std.fs");
+private var math=import("std.math");
+private var layout=import("engine.ui.layout");
+private var design=import("engine.ui.hud_data");
+private var fb=import("native.screen");
+private var locations=import("engine.assets.locations");
+private var canvas=import("engine.ui.canvas");
+
+var Overlay() => {
+    private var data=design.Design();
+    private var fonts=import("engine.ui.fonts").Fonts();
+    private var run=import("engine.ui.paragraph").Paragraph();
+    private var sheets=import("std.collections").numbers();
+    private var handles=import("std.collections").numbers();
+    private var enabled=false;
+    // Copies held by project code share the lists but have their own scalars.
+    private var ready() => enabled && handles.length()==data.ids.length();
+    var error="";
+    private var fail(reason) => { error=reason; return false; }
+    var close() => {
+        if (enabled && !this.ready()) return;
+        enabled=false;
+        handles.clear();
+        for (i in 0..sheets.length()) {
+            const handle=sheets.get(i);
+            if (handle>0) fb.dispose(handle);
+        }
+        sheets.clear();
+        fonts.close();
+    }
+    private var image(i) => {
+        for (j in 0..i) if (data.images.get(i)==data.images.get(j)) return j;
+        return i;
+    }
+    var load(text,folder,defaults) => {
+        if (enabled || !data.parse(text)) return this.fail(enabled ? "HUD already open" : data.error);
+        if (data.letters && !fonts.open_files(
+            data.latin=="" ? defaults+"/DejaVuSans-Bold.ttf" : folder+"/"+data.latin,
+            data.han=="" ? defaults+"/DroidSansFallbackFull.ttf" : folder+"/"+data.han))
+            return this.fail("cannot open HUD fonts");
+        for (i in 0..data.ids.length()) {
+            var handle=0;
+            const source=data.images.get(i)=="" ? i : this.image(i);
+            if (data.images.get(i)!="" && source==i) {
+                handle=fb.image(folder+"/"+data.images.get(i));
+                if (handle<=0) {
+                    this.close();
+                    return this.fail("cannot open HUD image "+data.images.get(i));
+                }
+            }
+            if (handle>0) sheets.push(handle);
+            handles.push(source==i ? handle : handles.get(source));
+        }
+        enabled=true;
+        return true;
+    }
+    var open(show) => {
+        if (!show) return true;
+        const folder=locations.project();
+        const file=folder+"/tenon.hud.json";
+        if (!fs.exists(file)) return true;
+        const content=std.result(fs.read(file));
+        if (content.ok && this.load(content.value,folder,locations.root()+"/game/fonts")) return true;
+        if (!content.ok) error="cannot read HUD";
+        import("std.io").write_error("Tenon: "+file+": "+error+"\n");
+        return false;
+    }
+
+    // Widget columns are shared by the game settings and the frame loop.
+    // Calls on a project without a HUD, missing IDs or wrong types return false.
+    var show(id,visible) => {
+        const i=data.find(id);
+        return this.ready() && i>=0 && data.visible.set(i,visible);
+    }
+    var tint(id,rgb) => {
+        const i=data.find(id);
+        return this.ready() && i>=0 && rgb>=0 && rgb<=0xffffff && data.colors.set(i,rgb);
+    }
+    var value(id,amount) => {
+        const i=data.find(id);
+        return this.ready() && i>=0 && data.kinds.get(i)=="meter" && math.finite(amount) &&
+            data.progress.set(i,math.min(1.0,math.max(0.0,amount)));
+    }
+    var caption(id,text,en) => {
+        const i=data.find(id);
+        return this.ready() && i>=0 && (data.kinds.get(i)=="text" || data.kinds.get(i)=="button") &&
+            design.caption(text) && design.caption(en) && data.labels.set(i,text) && data.english.set(i,en);
+    }
+    private var bounds(c,i) => {
+        const anchor=data.anchors_at.get(i);
+        var box=layout.viewport(c).anchor((anchor%3)*0.5,(anchor/3)*0.5,data.w.get(i),data.h.get(i));
+        box.x+=data.x.get(i); box.y+=data.y.get(i);
+        return box;
+    }
+    private var active(i) => data.visible.get(i) && data.alpha.get(i)>0.0;
+    var hit(px,py,width,height) => {
+        if (!this.ready() || !data.clickable || px<0 || py<0 || px>=width || py>=height) return -1;
+        const c=canvas.Canvas(0,width,height);
+        const x=c.local_x(px); const y=c.local_y(py);
+        for (var i=data.ids.length()-1;i>=0;i--) {
+            if (data.kinds.get(i)!="button" || !this.active(i)) continue;
+            const b=this.bounds(c,i);
+            if (!b.contains(x,y)) continue;
+            const r=math.min(data.radius.get(i),math.min(b.w,b.h)*0.5);
+            const dx=math.max(0.0,math.abs(x-b.x-b.w*0.5)-b.w*0.5+r);
+            const dy=math.max(0.0,math.abs(y-b.y-b.h*0.5)-b.h*0.5+r);
+            if (dx*dx+dy*dy<=r*r) return i;
+        }
+        return -1;
+    }
+    var action(i) => this.ready() && i>=0 && i<data.ids.length() && data.kinds.get(i)=="button" ? data.action.get(i) : "";
+    private var label(c,box,i,zh) => {
+        const text=!zh && data.english.get(i)!="" ? data.english.get(i) : data.labels.get(i);
+        if (text=="") return true;
+        var size=math.min(math.min(box.h,data.sizes.get(i)),512.0/c.scale);
+        if (!run.single(c,fonts,text,size)) return false;
+        if (run.width>box.w) {
+            size*=box.w/run.width;
+            if (!run.single(c,fonts,text,size)) return false;
+        }
+        const align=data.align.get(i);
+        const line=box.clip(c);
+        run.draw(line,box.w*align*0.5,box.h*0.5+size*0.34,size,align,data.colors.get(i),255,0,1,run.count());
+        return true;
+    }
+    private var paint(canvas_at,i,zh) => {
+        const b=this.bounds(canvas_at,i);
+        const c=canvas_at.layer(0.0,0.0,data.alpha.get(i));
+        const color=data.colors.get(i); const kind=data.kinds.get(i); const radius=data.radius.get(i);
+        if (kind=="image") {
+            const id=handles.get(i);
+            var sprite=import("engine.ui.sprites").Region(id,0,0,fb.dimension(id,0),fb.dimension(id,1));
+            sprite.tint=color;
+            if (data.contain.get(i)) return sprite.fit(c,b,255);
+            return sprite.draw(c,b,255);
+        }
+        if (kind=="box") c.rounded(b.x,b.y,b.w,b.h,radius,color,255);
+        if (kind=="meter" || kind=="button") c.rounded(b.x,b.y,b.w,b.h,radius,data.tracks.get(i),255);
+        if (kind=="meter") c.rounded(b.x,b.y,b.w*data.progress.get(i),b.h,radius,color,255);
+        if (kind=="text" || kind=="button") return this.label(c,b,i,zh);
+        return true;
+    }
+    // A game with no custom UI may only have produced an HDR buffer.
+    // Resolve display color once before compositing authored elements.
+    var composite(frame,capture,zh) =>
+        !this.ready() || (capture.display(frame,0) && this.draw(frame,capture.width,capture.height,zh));
+    var draw(frame,width,height,zh) => {
+        if (!this.ready()) return true;
+        const c=canvas.Canvas(frame,width,height);
+        for (i in 0..data.ids.length()) if (this.active(i) && !this.paint(c,i,zh)) return false;
+        return true;
+    }
+}

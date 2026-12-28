@@ -31,6 +31,16 @@ with tempfile.TemporaryDirectory() as directory:
     for name, path in files[1:]:
         assert (dest / name).read_bytes() == path.read_bytes()
 
+    overlay = assets / "tenon.hud.json"
+    overlay.write_text('{"version":1,"widgets":[{"id":"life","type":"text","w":30,"h":10}]}')
+    shared = requested(sdk, game)
+    assert len(shared) == 3 and shared[-1].name == "DroidSansFallbackFull.ttf"
+    overlay.write_text('{"version":1,"han":"own.ttf","widgets":[{"type":"button","w":30,"h":10}]}')
+    assert len(requested(sdk, game)) == 2
+    overlay.write_text('{"version":1,"widgets":[{"type":"box","w":30,"h":10}]}')
+    assert len(requested(sdk, game)) == 2
+    overlay.unlink()
+
     def reject():
         try:
             list(selections(sdk, game, symbols))

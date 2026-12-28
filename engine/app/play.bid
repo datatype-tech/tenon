@@ -11,6 +11,7 @@ var Settings() => {
     var settings=false;
     var save=false;
     var hud=true;
+    var overlay=import("engine.ui.hud").Overlay();
     var chinese=true;
     var language_set=false;
     var weather_set=false;
