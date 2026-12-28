@@ -119,6 +119,14 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
         env.setdefault("WINEPREFIX", str(root / "wine"))
         exe = game / "windows/game.exe"
         paced("windows", "xvfb-run", "-a", wine, exe)
+        # At 37 degrees the two runtimes' float tangents differ by one ULP.
+        # This size and four moving TAA frames expose that rounding drift.
+        lens = ["--headless", "--renderer", "software", "--width", "384", "--height", "216",
+                "--rays", "native", "--ticks", "24", "--stride", "6", "--demo", "--fx", "2",
+                "--aa", "taa", "--lod", "2", "--no-audio", "--capture"]
+        run(live, *lens, "lens-linux.png")
+        run("xvfb-run", "-a", wine, exe, *lens, "lens-win.png")
+        assert (root / "lens-linux.png").read_bytes() == (root / "lens-win.png").read_bytes()
         run("xvfb-run", "-a", wine, exe, *photo, "photo-win.png")
         marble(root / "photo-win.png")
         with Image.open(root/"photo1.png") as a, Image.open(root/"photo-win.png") as b:

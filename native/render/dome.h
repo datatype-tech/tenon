@@ -12,9 +12,11 @@ static inline Vec4 dome_local(const Dome* d, Vec4 v) {
 // Forward (-Z) faces the centre, north (+Y) is the first scanline.
 static inline Vec4 dome_uv(const Dome* d, Vec4 direction) {
     Vec4 p = dome_local(d, direction);
-    float u = p.x == 0 && p.z == 0 ? 0.5f : atan2f(p.x, -p.z) * 0.15915494309f + 0.5f;
-    float v = acosf(fminf(1, fmaxf(-1, p.y))) * 0.31830988618f;
-    Vec4 r = {u - floorf(u), v, 0, 0};
+    // Keep the angles and wrap in double. A float libm difference near a
+    // bright texel survives temporal accumulation and the lens gather.
+    double u = p.x == 0 && p.z == 0 ? 0.5 : atan2(p.x, -p.z) * 0.15915494309189534 + 0.5;
+    double v = acos(fminf(1, fmaxf(-1, p.y))) * 0.3183098861837907;
+    Vec4 r = {(float)(u - floor(u)), (float)v, 0, 0};
     return r;
 }
 

@@ -58,7 +58,10 @@ int32_t tenon_port_camera(double ex, double ey, double ez, double tx, double ty,
     V3 d = sub(view.target, view.eye);
     view.focus = sqrtf(dot(d, d));
     view.ortho = ortho > 0;
-    view.focal = 0.5f * screen.height / (view.ortho ? ortho * 0.5f : tanf(fov * 0.00872664626f));
+    // Round only the finished focal length. A one-ULP difference in tanf
+    // across C runtimes shifts primary rays and is amplified by reprojection.
+    double half_extent = view.ortho ? ortho * 0.5 : tan(fov * (3.14159265358979323846 / 360.0));
+    view.focal = (float)(0.5 * screen.height / half_extent);
     port_begin_geometry();
     return dot(view.up, view.up) > 0.99f;
 }
