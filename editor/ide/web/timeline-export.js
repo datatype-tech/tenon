@@ -31,7 +31,7 @@ export async function exportFilm(view){
     const widths=[320,640,960,1280,1920,2560,3840]
     add('分辨率','width',widths.map(w=>[w,w+' × '+w*9/16]),1280)
     add('帧率','fps',[24,25,30,50,60],view.fps)
-    add('格式','format',[['mp4','MP4 · H.264'],['webm','WebM · VP9']],'mp4')
+    add('格式','format',[['mp4','MP4 · H.264'],['webm',demo?'WebM':'WebM · VP9']],demo&&data.speech?.length?'webm':'mp4')
     add('后端','backend',[['auto','自动选择'],['cpu','CPU']],'auto')
     add('光追模式','quality',[['live','实时光追'],['photo','路径追踪']],'live')
     add('快门角度','shutter',[0,90,180,270,360].map(n=>[n,n+'°']),0)
@@ -40,17 +40,43 @@ export async function exportFilm(view){
     yesno('语音轨道','audio',true)
     yesno('画面叠加','hud',true)
     add('字幕语言','language',[['zh','中文'],['en','English']],tab.cutLang||'zh')
-    const note=demo?'下载工程后，在工程目录下用本机 SDK 运行以下命令。':'启动前会保存所有文件。可在发布工作台查看以往导出。'
+    if(tab.cutOutput)for(const [k,v] of Object.entries(tab.cutOutput)){
+        if(['start','end'].includes(k)&&tab.cutLength!==data.duration)continue
+        fields[k].value=v
+    }
+    const note=demo?'浏览器在本机编码，自动后端优先使用 WebGPU。可下载工程，在工程目录执行下面的 SDK 命令。':'启动前会保存所有文件。可在发布工作台查看以往导出。'
     const script=el('pre','cut-cli')
     body.append(span(note,'small muted'))
     if(demo)body.append(script)
-    const buttons=demo?[['zip','下载工程','solid','Package'],['copy','复制导出命令','primary','Clipboard']]:
+    const buttons=demo?[['zip','下载工程','solid','Package'],['copy','复制命令','solid','Clipboard'],
+        ['browser','浏览器导出','primary','Film']]:
         [['','取消'],['video','开始导出','primary','Film']]
     const result=panel('导出影片',body,buttons,'cut-panel')
     const submit=body.parentElement.querySelector('.modal-actions .primary')
-    let options
+    const copy=body.parentElement.querySelector('[data-answer=copy]')
+    const reason=span('','small muted')
+    reason.setAttribute('role','status')
+    if(demo)info.after(reason)
+    let options,token=0
+    async function check(p,id){
+        submit.disabled=true
+        reason.className='small muted';reason.textContent='正在检查编码器…'
+        try{
+            const {profile}=await import('./film-media.js')
+            const {codec,audioCodec,useAudio}=await profile(p,data)
+            if(id!==token)return
+            reason.textContent='浏览器可导出 '+(codec==='avc'?'H.264':codec.toUpperCase())+
+                (useAudio?' ＋ '+audioCodec.toUpperCase():'')+(p.quality==='photo'?' · 需要 WebGPU':'')
+            submit.disabled=false
+        }catch(e){
+            if(id!==token)return
+            reason.className='small cut-unsupported'
+            reason.textContent=e.message
+        }
+    }
     function update(){
-        const p=Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.value]))
+        const raw=Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.value]))
+        const p={...raw}
         for(const k of ['start','end','width','fps','spp','bounces','shutter'])p[k]=Number(p[k])
         fields.spp.disabled=fields.bounces.disabled=p.quality!=='photo'
         p.audio=p.audio==='yes';p.hud=p.hud==='yes';fields.language.disabled=!p.hud
@@ -59,7 +85,13 @@ export async function exportFilm(view){
         info.textContent=ok?p.frames+' 帧   ·   '+(p.frames/p.fps).toFixed(3)+' 秒   ·   '+
             (p.audio&&data.speech?.length?'含语音':'无声'):'请检查时间范围，一次可导出 1 至 36 000 帧'
         info.classList.toggle('danger',!ok)
+        token++
         submit.disabled=!ok
+        if(ok){tab.cutLength=data.duration;tab.cutOutput=raw}
+        if(demo){
+            reason.hidden=!ok;copy.disabled=!ok
+            if(ok)check(p,token)
+        }
         delete p.end
         options={...p,scene:view.path,timeline:tab.path}
         if(demo)script.textContent=ok?command(options):''
@@ -67,7 +99,9 @@ export async function exportFilm(view){
     grid.oninput=grid.onchange=update
     update()
     const answer=await result
+    token++
     if(answer==='zip')return act.downloadProject()
-    if(!submit.disabled&&answer==='copy')return act.copyText(command(options))
+    if(!submit.disabled&&answer==='browser')return (await import('./film-download.js')).renderFilm(view,options)
+    if(!copy?.disabled&&answer==='copy')return act.copyText(command(options))
     if(!submit.disabled&&answer==='video')return act.run('video',options)
 }

@@ -1,6 +1,8 @@
 """Boot the static, no-write Editor with its two independent Wasm entry points."""
 from functools import partial
+import array
 import json
+import shutil
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
@@ -11,6 +13,25 @@ import tempfile
 import threading
 
 from common import EXE, ROOT
+
+
+def check_movie(root):
+    tool = os.environ.get("TENON_FFMPEG") or shutil.which("ffmpeg")
+    if not tool:
+        return
+    base = Path(root) / "Rehearsal"
+    for suffix in (".webm", ".mp4"):
+        movie = base.with_suffix(suffix)
+        if not movie.exists():
+            continue
+        read = [tool, "-loglevel", "error", "-i", movie]
+        frames = subprocess.check_output([*read, "-an", "-f", "rawvideo", "-pix_fmt", "gray", "-"])
+        assert len(frames) == 320 * 180 * 12 and len(set(frames)) > 150
+        if suffix == ".webm":
+            audio = array.array("h", subprocess.check_output(
+                [*read, "-vn", "-ac", "1", "-ar", "48000", "-f", "s16le", "-"]))
+            # Opus packets may pad the end of the track. Check the onset, not padded length.
+            assert 2990 <= next(i for i, v in enumerate(audio) if v > 900) <= 3010
 
 
 class Tour(SimpleHTTPRequestHandler):
@@ -42,6 +63,7 @@ def check():
                 env.setdefault("CHROME", chrome)
                 subprocess.run([node, driver, url], check=True, timeout=360, env=env)
                 subprocess.run([node, driver.with_name("ide_projects.mjs"), url, tmp], check=True, timeout=180, env=env)
+                check_movie(tmp)
                 reopened = Path(tmp) / "reopened"
                 with zipfile.ZipFile(Path(tmp) / "Gallery.zip") as archive:
                     assert archive.testzip() is None

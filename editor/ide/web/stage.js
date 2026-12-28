@@ -19,16 +19,20 @@ function restart(){
     worker=null
     stamps.clear()
 }
-function run(job){
+function run(job,signal){
     worker??=new Worker(new URL('game/stage-worker.js',import.meta.url),{type:'module'})
     return new Promise((resolve,reject)=>{
+        const abort=()=>fail('已取消导出')
+        signal?.addEventListener('abort',abort,{once:true})
         function fail(text) {
+            signal?.removeEventListener('abort',abort)
             clearTimeout(timeout)
             restart();reject(Error(text))
         }
         const timeout=setTimeout(()=>fail('预览超时，请降低分辨率后重试'),job.photo?300000:120000)
         worker.onerror=e=>fail('场景引擎载入失败 · '+(e.message||'请检查 WebAssembly 支持'))
         worker.onmessage=({data})=>{
+            signal?.removeEventListener('abort',abort)
             clearTimeout(timeout)
             if(data.error)reject(Error(data.error))
             else resolve(data.result)
@@ -37,11 +41,13 @@ function run(job){
         catch(e){fail(e.message)}
     })
 }
-export function stage(job){
+export function stage(job,signal){
     const id=job.outline||job.thumbnail?pending:++pending
     const work=queue.then(()=>{
         if(id!==pending&&!job.changes&&!job.outline)throw new DOMException('预览已过期','AbortError')
-        return run({...job,renderer:job.thumbnail?'wasm':S.settings.viewport})
+        signal?.throwIfAborted()
+        const renderer=job.thumbnail?'wasm':job.movie?job.renderer:S.settings.viewport
+        return run({...job,renderer},signal)
     })
     queue=work.catch(()=>{})
     return work

@@ -33,9 +33,20 @@ popup.onkeydown=e=>{
     const i=options.indexOf(document.activeElement)
     options[(i+(e.key==='ArrowUp'||e.shiftKey?-1:1)+options.length)%options.length]?.focus()
 }
+// close is queued by the browser. A second dialog may already be open by
+// then. Resolve the previous owner before reusing the element or its value.
+let pendingClose
+function settle(){
+    if(modal.open||!pendingClose)return
+    const resolve=pendingClose
+    pendingClose=null
+    resolve(modal.returnValue||'')
+}
+modal.addEventListener('close',settle)
 export function panel(title,body,buttons=[],cls='') {
     closeMenu()
     if(modal.open)modal.close('')
+    settle()
     const head=el('div','modal-header row')
     head.append(el('h2','fill',title),btn('X','关闭',()=>modal.close('')))
     const foot=el('div','modal-actions row')
@@ -49,7 +60,7 @@ export function panel(title,body,buttons=[],cls='') {
     modal.replaceChildren(head,body,foot)
     modal.setAttribute('aria-label',title)
     modal.showModal()
-    return new Promise(resolve=>modal.addEventListener('close',()=>{if(!modal.open)resolve(modal.returnValue||'')},{once:true}))
+    return new Promise(resolve=>{pendingClose=resolve})
 }
 modal.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&!e.isComposing){e.preventDefault();e.stopPropagation();modal.close('')}

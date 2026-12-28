@@ -25,7 +25,7 @@ Tenon 是用 [Bid](https://github.com/datatype-tech/bid) 开发的树形游戏�
 
 用浏览器打开终端显示的本机地址，在[项目编辑器](guides/ide.md)内编辑场景和 Bid、管理资源，按 F5 运行或选择「导出」。用 `./bin/tenon editor --projects ~/Games` 浏览已有工作区或创建新游戏。也可以直接运行 `./bin/tenon edit Garden/assets/Atrium.tnm` 打开关卡，或用 `./bin/tenon package Garden --target web -o Garden.html` 生成可双击运行的网页。
 
-打开「子午庭」的 `assets/Atrium.film.json`，在[时间轴](guides/ide.md#过场时间轴)拖动镜头或灯光关键帧，选择「导出影片」。想编辑带角色的动作片段，可以打开「排练场」的 `assets/Rehearsal.film.json`。
+打开「子午庭」的 `assets/Atrium.film.json`，在[时间轴](guides/ide.md#过场时间轴)拖动镜头或灯光关键帧，选择「导出影片」。网页版可在本机用 WebCodecs 编码 MP4 或 WebM，SDK 版使用 FFmpeg。想编辑带角色的动作片段，可以打开「排练场」的 `assets/Rehearsal.film.json`。
 
 ## 先运行
 

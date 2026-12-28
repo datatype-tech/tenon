@@ -78,7 +78,7 @@ dialog.cut-panel{width:min(568px,calc(100vw - 24px))}
 .cut-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 22px}
 .cut-grid input,.cut-grid select{min-height:30px}
 .cut-info{color:var(--warm);font-size:13px;font-variant-numeric:tabular-nums}
-.cut-info.danger{color:var(--red)}
+.cut-info.danger,.cut-unsupported{color:var(--red)}
 .cut-cli{margin:0;padding:10px;background:#191a1e;border-radius:5px;color:var(--sub);white-space:pre-wrap;overflow-wrap:anywhere}
 @container cut (width<540px){
   .cut-tools,.cut-transport{gap:3px;padding-inline:5px}
@@ -100,7 +100,13 @@ dialog.cut-panel{width:min(568px,calc(100vw - 24px))}
   .cut-scroll{flex-basis:31%}
   .cut-tools,.cut-transport{padding-block:1px}
 }
+.film-result video{width:100%;max-height:58dvh;min-height:90px;border-radius:6px;background:#08090a}
+.film-result #film-download{height:34px;flex:none}
+.film-busy progress{width:100%;accent-color:var(--accent)}
 @media(max-width:540px){
+  dialog.cut-panel{padding:14px;gap:10px}
+  dialog.cut-panel .modal-actions{flex-wrap:wrap;gap:5px}
+  dialog.cut-panel .modal-actions button{padding:0 6px;gap:3px}
   .cut-grid{grid-template-columns:1fr;gap:8px}
   .cut-grid .cut-field.field>span{width:76px}
   .cut-grid .field select,.cut-grid .field input{height:33px}

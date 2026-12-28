@@ -35,7 +35,7 @@ async function compute(frame,photo){
         await rendering
         if(photo){
             const camera=result.model.camera
-            const settings={samples:4,bounces:2,iris:camera.aperture,focus:camera.focus,ev:0}
+            const settings={samples:photo.spp||4,bounces:photo.bounces||2,iris:camera.aperture,focus:camera.focus,ev:0}
             await trace.expose(ctx,settings,new AbortController().signal,()=>{})
         }
     }finally{
@@ -48,7 +48,7 @@ function software(frame,photo) {
     if(!frame.modelOnly)pick(engine,result,640)
     let {address,w,h}=image
     if(photo){
-        address=engine.tenon_photo_begin(4,0,0,result.model.camera.aperture)
+        address=engine.tenon_photo_begin(photo.spp||4,0,0,result.model.camera.aperture)
         if(!address)throw Error('无法启动 Wasm 光追拍摄')
         let step=0
         while(step<1000){
@@ -82,6 +82,7 @@ async function render(data){
         software(frame,data.photo)
     }
     const result=frame.result
+    if(data.movie)return {model:result.model,frame:surface.transferToImageBitmap()}
     const blob=await surface.convertToBlob({type:'image/png'})
     return data.thumbnail?{blob}:{...result,blob}
 }
@@ -90,7 +91,7 @@ onmessage=async({data:{job,assets}})=>{
     try{
         if(assets)files=new Map(assets.map(({path,data})=>[path,data||files.get(path)]))
         const result=await render(job)
-        postMessage({result},result.pixels?[result.pixels.buffer]:[])
+        postMessage({result},result.frame?[result.frame]:result.pixels?[result.pixels.buffer]:[])
     }catch(error){
         postMessage({error:error.message||String(error)})
     }

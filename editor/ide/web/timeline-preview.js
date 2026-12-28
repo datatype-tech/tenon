@@ -4,7 +4,7 @@ import {cameraKey} from './timeline-keys.js'
 import {stamp} from './timeline-format.js'
 
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
-const fade=(t,a,b,d)=>d?smooth((t-a)/d)*smooth((b-t)/d):1
+export const fade=(t,a,b,d)=>d?smooth((t-a)/d)*smooth((b-t)/d):1
 
 export function putCamera(g,lens,time,cut){
     const keys=g.camera??=[]
