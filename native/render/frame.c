@@ -91,6 +91,7 @@ void tenon_rt_destroy(int64_t id) {
     free(f->pixels);
     free(f->history_pixels);
     free(f->cpu_filter);
+    free(f->variance);
     free(f);
 }
 
@@ -153,6 +154,8 @@ int32_t tenon_rt_begin(int64_t id, int32_t width, int32_t height, int32_t sample
         f->display = NULL;
         free(f->history_pixels);
         free(f->cpu_filter);
+        free(f->variance);
+        f->variance = NULL;
         f->history_pixels = NULL;
         f->cpu_filter = NULL;
         f->pixels = next;
@@ -186,14 +189,6 @@ int32_t tenon_rt_begin(int64_t id, int32_t width, int32_t height, int32_t sample
 
 int32_t tenon_rt_dispatch(int64_t id, int32_t denoise) {
     Frame* f = rt_frame(id);
-    return f && f->gpu && f->pixel_count && gpu_render(f->gpu, f, denoise != 0);
-}
-
-int32_t tenon_rt_save(int64_t id, const char* path, int32_t channel, double exposure,
-                      int32_t tone) {
-    Frame* f = rt_frame(id);
-    if (!f || !f->completed || !path || !path[0] || channel < 0 || channel > 7 ||
-        !(exposure >= -30 && exposure <= 30) || tone < 0 || tone > 3)
-        return 0;
-    return image_write(f, path, channel, exposure, tone);
+    return f && f->gpu && f->pixel_count && (unsigned)denoise <= 2 &&
+           gpu_render(f->gpu, f, denoise);
 }

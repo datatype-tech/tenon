@@ -15,6 +15,15 @@ var Capture() => {
     var scale=1.0;
     var supersample=1;
     var internal(n) => import("std.math").max(1,num(import("std.math").round(n*scale)))*supersample;
+    var film="";
+    private var record(frame,grade) => {
+        const kernel=denoise ? (atrous ? 2 : 1) : 0;
+        if (import("native.film").write(frame,film,tone,exposure,kernel,grade.exposure,grade.contrast,
+            grade.saturation,grade.temperature,grade.vignette,grade.bloom,shutter,
+            fxaa ? 1 : 0,display_filter,display_strength)==1) return true;
+        import("std.io").write_error("Tenon: cannot save raw film to "+film+"\n");
+        return false;
+    }
     var spp=4;
     var aa=1;
     var fxaa=false;
@@ -86,10 +95,13 @@ var Capture() => {
         if (!import("engine.effects.submit").upload(frame,scene)) return false;
         sky.orient(scene.lights.resolved);
         const retain=stage.ngx ? 0.0 : (stage.temporal ? 1.0 : history);
+        const recording=film!="" && monitor.final;
         const spatial=denoise && !atrous;
         if (rt.texture_filter(frame,anisotropy)!=1) return false;
         const mode=rt.begin(frame,w,h,spp,aa,probes ? 0 : bounces,seed,spatial ? 1 : 0,retain);
         if (mode==0 || !stage.prepare(frame)) return false;
+        const measure=(recording || (denoise && atrous)) && spp*aa*aa>1;
+        if (measure && import("native.film").analyze(frame)!=1) return false;
         if (photo) rays.photo(frame);
         if (live_glass && !probes && bounces==0) rays.live_glass(frame);
         if (probes) rays.dome_probes(frame);
@@ -104,12 +116,14 @@ var Capture() => {
         }
         profile.mark(2);
         if (mode==1) {
-            ok=import("engine.render.cpu.film").trace(frame,processor,config);
-            if (ok && spatial) ok=filter.spatial(frame,w,h,spp*aa*aa);
+            ok=import("engine.render.cpu.film").trace(frame,processor,config,measure);
         } else {
             ok=mode==2 || import("engine.render.compute.tree").build(frame,boxes,order);
-            if (ok) ok=rt.dispatch(frame,spatial ? 1 : 0)==1;
+            if (ok) ok=rt.dispatch(frame,spatial ? (recording ? 2 : 1) : 0)==1;
         }
+        if (ok && recording) ok=this.record(frame,view.grade);
+        if (ok && spatial && mode==1) ok=filter.spatial(frame,w,h,spp*aa*aa);
+        if (ok && spatial && mode!=1 && recording) ok=rays.resolve(frame)==1;
         if (ok && denoise && atrous) ok=rays.atrous(frame)==1;
         profile.mark(3);
         if (ok && probes) {

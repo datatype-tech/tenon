@@ -97,6 +97,10 @@ $T play --game crossing --demo --quality live --fps 24 --video build/ember.webm
 
 Linux 完整版可将最终画面和游戏混音直接送入 FFmpeg。用 `--replay` 重拍一局，或用 `render --frames 120 -o build/scene.mp4` 导出场景。安装与输出选项见[视频导出](guides/video.md)。
 
+### 保存原片
+
+Linux 完整渲染器和游戏可以加 `--save-film shots/first.exr`。运行 `tenon film shots/first.exr --tone filmic --exposure 0.3 -o shots/look.png`，即可用[多通道原片](guides/film.md)调整降噪和调色。
+
 ## 选择路径
 
 - [设备验收](guides/production.md#设备验收记录)可用 `tenon qualify` 采集原生客户端和显卡检查结果，导入浏览器记录，导出离线矩阵。

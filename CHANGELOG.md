@@ -16,6 +16,8 @@
 
 ### 画面与资源
 
+- Linux 完整版可用 `--save-film` 导出[多通道 OpenEXR](guides/film.md)，保留线性光照、采样方差、运动和材质信息。`tenon film` 可以离线重做降噪、快门和调色。
+
 - [增量导入](guides/imports.md)能在构建时刷新压缩网格、几何分页、导航和流送贴图，支持工作台更新及离线检查。
 - `tenon mipmap` 烘焙[流送贴图](guides/mip-streaming.md)，可以按场景设置逐帧读块限制和驻留预算。Vulkan 和 WebGPU 可在设备上复用常驻层，在帧报告里追踪传输、回收和失败。
 - [虚拟网格](guides/virtual-mesh.md)能根据 Vulkan 堆预算、WebGPU 缓冲上限和场景占用调度 GPU 顶点页，支持[多地形](guides/detail.md)和[区域预读、分帧准备与切换](guides/regions.md)。

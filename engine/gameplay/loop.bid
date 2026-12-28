@@ -119,7 +119,7 @@ var Loop() => {
             // Velocity needs the previous pose even when a headless job skips most draws.
             const next_final=frames+2==options.frames || (cfg.replay!="" &&
                 num(math.round((frames+2)*48000.0/options.fps))>=cfg.tape.ticks*800);
-            const velocity=capture.shutter>0.0 || options.aov_dir!="" || capture.monitor.interactive();
+            const velocity=capture.film!="" || capture.shutter>0.0 || options.aov_dir!="" || capture.monitor.interactive();
             const warm=velocity && (next_final || (options.sequence!="" && frames+1==options.first));
             if (capture.monitor.visible || capture.profile.trace>0 || options.movie() || options.window ||
                 (options.sequence!="" && frames>=options.first) || final || warm ||

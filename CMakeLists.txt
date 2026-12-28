@@ -97,7 +97,7 @@ add_library(tenon_native SHARED ${tenon_shared_physics}
     native/audio/source.c native/audio/pcm.c
     native/audio/spatial.c native/audio/wave.c
     native/export/meshpack.c native/export/report.c native/export/movie.c native/export/encoder.c native/export/snapshot.c native/export/stage.c native/export/materials.c
-    native/render/environment.c native/render/volumes.c
+    native/render/environment.c native/render/volumes.c native/render/film.c
     native/render/terrain/fields.cpp native/render/terrain/pages.cpp native/render/terrain/buffer.cpp
     native/render/clusters/state.c
     native/render/frame.c native/render/dome.c native/render/dlss.c native/render/mesh.cpp native/render/submit.c native/render/material.c native/render/image.c
@@ -125,7 +125,7 @@ include(cmake/Inspector.cmake)
 add_custom_target(tenon_update_bindings)
 include(cmake/Codec.cmake)
 include(cmake/DLSS.cmake)
-foreach(module report movie api arena dlss mesh pages regions network environment portable terrain render gltf platform texture effects audio rays motion physics screen traversal)
+foreach(module film report movie api arena dlss mesh pages regions network environment portable terrain render gltf platform texture effects audio rays motion physics screen traversal)
     add_custom_command(TARGET tenon_update_bindings POST_BUILD
         COMMAND "${BID_BIND}" "native/${module}.bind" -o "native/${module}.bid"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"

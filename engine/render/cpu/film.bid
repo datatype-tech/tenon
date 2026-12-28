@@ -49,7 +49,7 @@ private var record(ctx,x,y,color) => {
                      a[0],a[1],a[2],dist,mv[0],mv[1],object,mv[2])==1;
 }
 
-var trace(frame,ctx,options) => {
+var trace(frame,ctx,options,measure) => {
     if (api.prepare(frame)!=1) return false;
     if (options.live && ctx.samples==1 && ctx.bounces==0 &&
         !ctx.camera.ortho && ctx.camera.aperture==0.0 && options.history==0.0) {
@@ -60,6 +60,8 @@ var trace(frame,ctx,options) => {
     for (y in 0..ctx.height) {
         for (x in 0..ctx.width) {
             var sum=zero;
+            var mean=0.0;
+            var moment=0.0;
             const rotation=ctx.photo ? s.hash(x+y*ctx.width+s.hash(ctx.seed+5131*s.stride)) : 0;
             for (i in 0..ctx.samples) {
                 const seq=s.hash(x+y*ctx.width+s.hash(ctx.seed+i*s.stride));
@@ -72,7 +74,16 @@ var trace(frame,ctx,options) => {
                 const r=camera(ctx,x+u+ctx.jitter[0],y+v+ctx.jitter[1],seq+2*s.stride,true,rotation,i);
                 const color=integrator.path(ctx,[r[0],r[1],r[2]],[r[3],r[4],r[5]],seq);
                 sum=m.add(sum,color);
+                if (measure) {
+                    // Welford update in linear radiance. Keep the RGB sum independent.
+                    const light=color[0]*0.2126+color[1]*0.7152+color[2]*0.0722;
+                    const delta=light-mean;
+                    mean+=delta/double(i+1);
+                    moment+=delta*(light-mean);
+                }
             }
+            if (measure && import("native.film").variance(frame,y*ctx.width+x,
+                math.max(0.0,moment)/double(ctx.samples*(ctx.samples-1)))!=1) return false;
             if (!record(ctx,x,y,m.mul(sum,1.0/ctx.samples))) return false;
         }
     }

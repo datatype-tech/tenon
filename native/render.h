@@ -74,6 +74,7 @@ int32_t tenon_rt_coordinates(int64_t id, double ax, double ay, double az, double
 int32_t tenon_rt_begin(int64_t id, int32_t width, int32_t height, int32_t samples, int32_t aa,
                        int32_t bounces, int32_t seed, int32_t denoise, double history);
 
+/* Denoise mode 2 stores the filtered result separately until rays.resolve. */
 int32_t tenon_rt_dispatch(int64_t id, int32_t denoise);
 
 /* 0 = beauty, 1 depth, 2 motion, 3 normals, 4 albedo, 5 roughness, 6 specular distance, 7 ID. */

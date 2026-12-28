@@ -8,6 +8,7 @@
 #include "../assets/textransfer.h"
 #include <assert.h>
 
+enum { FILM_VARIANCE = 64, FILM_SPLIT = 128 };
 enum { MAX_VOLUMES = 512, VOLUME_GROUP = 16 };
 enum { MAX_LIGHTS = 32, MAX_MATERIALS = 256, MAX_TRIANGLES = 524288 };
 /* These records also have a std430 layout in shaders/scene.glsl. */
@@ -131,6 +132,8 @@ typedef struct {
     struct Report* reports[2];
     Pixel *pixels, *history_pixels;
     Vec4* cpu_filter;
+    double film[13];
+    float* variance;
     size_t pixel_count;
     uint8_t* display;
     Vec4 *resolved, *prior;
@@ -149,7 +152,7 @@ Frame* rt_frame(int64_t id);
 Gpu* gpu_create(int index, bool require_gpu, bool compute, bool dlss, int* status);
 void gpu_pressure(Gpu* gpu, Frame* frame);
 int64_t gpu_property(const Gpu* gpu, int field);
-bool gpu_render(Gpu* gpu, Frame* frame, bool denoise);
+bool gpu_render(Gpu* gpu, Frame* frame, int denoise);
 void gpu_destroy(Gpu* gpu);
 void cpu_destroy(Bvh* bvh);
 void radiance_destroy(struct Radiance* volume);

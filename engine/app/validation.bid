@@ -19,6 +19,12 @@ var check(o,headless) => {
     } else if (!o.output.ends_with(".png") && !o.output.ends_with(".pfm"))
         return "output filename must end in .png, .pfm, .mp4 or .webm";
     const c=o.capture;
+    if (c.film!="") {
+        if (import("std.fs").exists(c.film)) return "--save-film requires a new file";
+        if (o.window && !o.bounded && (!o.play || (!o.game.demo && o.game.replay=="")))
+            return "specify --frames to save the final film in window mode";
+        if (c.probes) return "--save-film requires path GI to capture complete traced lighting";
+    }
     if (!c.environment.valid()) return "--env-yaw and --env-exposure require --environment";
     const diag=c.monitor.check(o.window,c.width,c.height);
     if (diag!="") return diag;

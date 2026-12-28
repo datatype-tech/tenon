@@ -18,7 +18,7 @@ Gpu* gpu_create(int index, bool require_gpu, bool compute, bool dlss, int* statu
     return NULL;
 }
 
-bool gpu_render(Gpu* gpu, Frame* frame, bool denoise) {
+bool gpu_render(Gpu* gpu, Frame* frame, int denoise) {
     (void)gpu;
     (void)frame;
     (void)denoise;

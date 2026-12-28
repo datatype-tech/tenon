@@ -6,6 +6,7 @@
 #include "lighting.glsl"
 #include "specular.glsl"
 #include "mixture.glsl"
+#include "statistics.glsl"
 
 float afterLayer(float t) { return t+max(1e-5,t*1e-6); }
 
@@ -170,6 +171,8 @@ void tracePixel(uvec2 local) {
         result.albedoDistance.w = reflectionDistance(h,dir);
     }
     uint count = s.samples*s.aa*s.aa;
+    bool measure=(s.options&64u)!=0u && count>1u;
+    vec2 stats=vec2(0);
     uint rotation=hashBits(id+hashBits(s.seed+5131u*stepKey));
     vec3 sum = vec3(0);
     for (uint i=0; i<count; ++i) {
@@ -184,8 +187,12 @@ void tracePixel(uvec2 local) {
         }
         vec2 cell = vec2(i%s.aa,(i/s.aa)%s.aa);
         vec2 pixel = count == 1 ? center : vec2(px) + (cell+jitter)/float(s.aa);
-        sum += path(pixel,rotation,i);
+        vec3 radiance=path(pixel,rotation,i);
+        sum += radiance;
+        if (measure) observe(stats,radiance,i);
     }
     result.colorDepth.rgb = sum/float(count);
-    pixels[local.y*tile.size.x+local.x] = result;
+    uint pos=local.y*tile.size.x+local.x;
+    pixels[pos] = result;
+    if (measure) storeMoment(stats,pos,count);
 }

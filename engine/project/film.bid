@@ -1,0 +1,109 @@
+private var proc=import("std.process");
+private var json=import("std.json");
+private var grades=import("engine.render.grade");
+private var film=import("native.film");
+private var rays=import("native.rays");
+private var output=import("engine.app.output");
+private var cli=import("engine.project.sdk");
+
+private var help() => {
+    print("tenon film FILE.exr --info | -o OUT.png|OUT.pfm [options]\n");
+    print("  --neutral     Reset grade, shutter and display transform. Keep the selected denoiser.\n");
+    print("  --denoiser atrous|spatial|off  --shutter DEGREES  --grade-ev EV\n");
+    print("  --contrast N  --saturation N  --temperature N  --vignette N  --bloom N\n");
+    print("  --exposure EV --tone linear|aces|filmic|reinhard  --aa off|fxaa\n");
+    print("  --filter NAME --filter-strength N  --aov-dir DIR  --aov-format png|pfm\n");
+}
+
+private var describe(id) => {
+    const names=["gradeEV","contrast","saturation","temperature","vignette","bloom","displayEV",
+                 "tone","denoiser","width","height","spp","strata","bounces","shutter","fxaa","filter","strength"];
+    print("{str}","{");
+    for (i in 0..names.length()) {
+        const value=json.from_number(film.setting(id,i)).encode();
+        print("{str}",(i==0 ? "" : ",")+"\""+names[i]+"\":"+value);
+    }
+    print("{str}","}\n");
+    return 0;
+}
+
+private var known(key) => {
+    for (item in ["--output","-o","--aov-dir","--aov-format","--tone","--exposure","--denoiser",
+                  "--filter","--filter-strength","--aa","--shutter"])
+        if (item==key) return true;
+    return false;
+}
+
+private var develop(id,c,grade) => {
+    if (c.denoise && c.atrous && rays.atrous(id)!=1) return false;
+    if (c.denoise && !c.atrous && (film.scratch(id)!=1 ||
+        !import("engine.render.filter").spatial(id,c.width,c.height,c.spp*c.aa*c.aa))) return false;
+    if (c.shutter>0.0 && rays.shutter(id,c.shutter)!=1) return false;
+    var highlights=import("std.collections").doubles();
+    var blur=import("std.collections").doubles();
+    return grade.apply(id,c.width,c.height,highlights,blur) && rays.finish(id,1)==1 &&
+        import("native.screen").effects(id,c.fxaa ? 1 : 0,c.display_filter,c.display_strength)==1;
+}
+
+private var run(id) => {
+    const n=proc.argc();
+    if (n==4 && proc.arg(3)=="--info") return describe(id);
+    var o=import("engine.app.options").Options();
+    var grade=grades.Grade();
+    var neutral=false;
+    for (var k=3;k<n;k++) {
+        if (proc.arg(k)=="--neutral") neutral=true;
+        else k++;
+    }
+    if (!neutral) for (i in 0..6) if (!grade.set(i,film.setting(id,i))) return cli.error("invalid grade");
+    const denoiser=film.setting(id,8);
+    o.output="";
+    o.capture.width=num(film.setting(id,9));
+    o.capture.height=num(film.setting(id,10));
+    o.capture.spp=num(film.setting(id,11));
+    o.capture.aa=num(film.setting(id,12));
+    o.capture.denoise=denoiser!=0.0;
+    o.capture.atrous=denoiser==2.0;
+    o.capture.exposure=neutral ? 0.0 : film.setting(id,6);
+    o.capture.tone=neutral ? 0 : num(film.setting(id,7));
+    if (!neutral) {
+        o.capture.shutter=film.setting(id,14);
+        if (film.setting(id,15)!=0) o.graphics.aa="fxaa";
+        o.graphics.filter=import("engine.app.graphics").style_name(num(film.setting(id,16)));
+        o.graphics.strength=num(film.setting(id,17));
+    }
+    for (var i=3;i<n;i++) {
+        const key=proc.arg(i);
+        if (key=="--neutral") continue;
+        i++;
+        if (i==n) return cli.error("missing value for "+key);
+        const value=proc.arg(i);
+        if (known(key)) {
+            if (key=="--aa" && value!="off" && value!="fxaa") return cli.error("choose --aa off or fxaa");
+            if (!o.set_option(key,value)) return cli.error("invalid "+key);
+            continue;
+        }
+        if (!key.starts_with("--")) return cli.error("unknown option "+key);
+        const slot=key=="--grade-ev" ? 0 : grades.channel(key.slice(2,key.length()));
+        const parsed=import("std").result(json.parse(value));
+        if (slot<0 || slot>=6 || !parsed.ok || parsed.value.kind()!="number")
+            return cli.error("invalid grade option "+key);
+        const scalar=import("std").result(parsed.value.number());
+        if (!scalar.ok || !grade.set(slot,scalar.value)) return cli.error("out of range "+key);
+    }
+    if (!o.output.ends_with(".png") && !o.output.ends_with(".pfm"))
+        return cli.error("supply -o OUT.png or OUT.pfm");
+    o.capture=o.graphics.resolve(o.capture,true);
+    if (!output.prepare(o) || !develop(id,o.capture,grade) || !output.save(id,o)) return 1;
+    return 0;
+}
+
+var execute() => {
+    if (proc.argc()==3 && proc.arg(2)=="--help") { help(); return 0; }
+    if (proc.argc()<4) { help(); return 2; }
+    const id=film.open(proc.arg(2));
+    if (id<=0) return cli.error("cannot read Tenon raw film "+proc.arg(2));
+    const status=run(id);
+    import("native.render").destroy(id);
+    return status;
+}

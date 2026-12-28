@@ -3,6 +3,8 @@
 private const antialias=["off","fxaa","taa","ssaa2","ssaa4"];
 private const looks=["off","convex","vignette","mono","cinema","warm","cool","sepia"];
 
+var style_name(id) => id>=0 && id<looks.length() ? looks[id] : "off";
+
 var Graphics() => {
     var filmic=false;
     var allow_dlss=true;

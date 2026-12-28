@@ -1,4 +1,5 @@
 #include "gpu.h"
+#include "readback.h"
 #include "../../assets/page_vulkan.h"
 #include <stdlib.h>
 #include <string.h>
@@ -110,7 +111,8 @@ static bool dispatch(Gpu* g, Tile tile, bool denoise) {
                                tile.width, tile.height, 1);
     VkMemoryBarrier barrier = {.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER,
                                .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
-                               .dstAccessMask = VK_ACCESS_SHADER_READ_BIT};
+                               .dstAccessMask =
+                                   VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT};
     if (denoise) {
         vkCmdPipelineBarrier(g->cmd, producer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &barrier,
                              0, NULL, 0, NULL);
@@ -123,14 +125,14 @@ static bool dispatch(Gpu* g, Tile tile, bool denoise) {
     vkCmdPipelineBarrier(g->cmd, producer | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                          VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &barrier, 0, NULL, 0, NULL);
     return commands_submit(g) && buffer_sync(&g->d, &g->pixels, true) &&
-           (!denoise || buffer_sync(&g->d, &g->filtered, true));
+           buffer_sync(&g->d, &g->filtered, true);
 }
 
 static uint32_t min_u32(uint32_t a, uint32_t b) {
     return a < b ? a : b;
 }
 
-bool gpu_render(Gpu* g, Frame* frame, bool denoise) {
+bool gpu_render(Gpu* g, Frame* frame, int denoise) {
     uint32_t w = frame->scene.width, h = frame->scene.height;
     // Bound readback memory independently of output resolution. Supply the
     // filter two neighboring pixels on all interior edges to avoid visible seams.
@@ -152,12 +154,14 @@ bool gpu_render(Gpu* g, Frame* frame, bool denoise) {
             !buffer_texels(g, frame))
             return false;
     }
+    const size_t aux = auxiliaries(frame, denoise, max_pixels);
+    if (!aux)
+        return false;
     memcpy(g->scene.mapped, &frame->scene, sizeof(Scene));
     if (!buffer_sync(&g->d, &g->scene, false) ||
         !buffer_create(&g->d, &g->pixels, max_pixels * sizeof(Pixel),
                        VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true) ||
-        !buffer_create(&g->d, &g->filtered, (denoise ? max_pixels : 1) * sizeof(Vec4),
-                       VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true))
+        !buffer_create(&g->d, &g->filtered, aux, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true))
         return false;
     gpu_pressure(g, frame);
     descriptors_update(g);
@@ -171,12 +175,8 @@ bool gpu_render(Gpu* g, Frame* frame, bool denoise) {
                 return false;
             for (uint32_t j = y; j < min_u32(h, y + tile_size); ++j) {
                 size_t offset = (j - top) * tile.width + x - left;
-                Pixel* row = frame->pixels + j * w + x;
-                uint32_t length = min_u32(w - x, tile_size);
-                memcpy(row, (Pixel*)g->pixels.mapped + offset, length * sizeof(Pixel));
-                if (denoise)
-                    for (uint32_t i = 0; i < length; ++i)
-                        row[i].color_depth = ((Vec4*)g->filtered.mapped)[offset + i];
+                readback(g, frame, denoise, tile.width * tile.height, offset, j * w + x,
+                         min_u32(w - x, tile_size));
             }
         }
     }
