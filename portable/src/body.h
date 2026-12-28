@@ -15,7 +15,7 @@ typedef struct {
     double half[3], extent[3], inertia[3], inverse, friction, restitution;
 } Body;
 typedef struct {
-    int64_t id, hit;
+    int64_t id, hit, last;
     int count;
     double gravity[3];
     Body* list;
@@ -25,6 +25,9 @@ typedef struct {
 } Space;
 Space* port_space(int64_t id);
 void port_orientation(Body* b);
+int32_t port_step(int64_t id, double dt, int32_t n);
+double port_ray(int64_t id, double x, double y, double z, double dx, double dy, double dz,
+                int32_t layer);
 
 static inline double length2(const double* v) {
     return v[0] * v[0] + v[1] * v[1] + v[2] * v[2];

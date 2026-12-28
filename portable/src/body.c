@@ -1,6 +1,7 @@
+#include "physics/solver.h"
 #include "contact.h"
 static Space worlds[WORLD_CAPACITY];
-static int64_t serial = 1, body_id = 1;
+static int64_t serial = 1;
 
 Space* port_space(int64_t id) {
     return id > 0 && worlds[id % WORLD_CAPACITY].id == id ? worlds + id % WORLD_CAPACITY : NULL;
@@ -13,8 +14,8 @@ static Body* find(Space* w, int64_t key) {
     return NULL;
 }
 
-int64_t tenon_physics_open(double x, double y, double z) {
-    if (!valid3(x, y, z))
+static int64_t solver_open(double x, double y, double z) {
+    if (!valid3(x, y, z) || serial > (INT64_MAX - WORLD_CAPACITY) / WORLD_CAPACITY)
         return 0;
     for (int i = 0; i < WORLD_CAPACITY; ++i) {
         if (worlds[i].id)
@@ -24,7 +25,7 @@ int64_t tenon_physics_open(double x, double y, double z) {
     }
     return 0;
 }
-void tenon_physics_close(int64_t id) {
+static void solver_close(int64_t id) {
     Space* w = port_space(id);
     if (!w)
         return;
@@ -47,12 +48,12 @@ void port_orientation(Body* b) {
                            fabs(m[i][2]) * b->half[2];
     }
 }
-int64_t tenon_physics_create(int64_t id, int32_t shape, int32_t motion, double x, double y,
+static int64_t solver_create(int64_t id, int32_t shape, int32_t motion, double x, double y,
                              double z, double u, double v, double w, double mass, double friction,
                              double restitution) {
     Space* space = port_space(id);
-    if (!space || space->count == BODY_CAPACITY || (unsigned)shape > 2 || (unsigned)motion > 2 ||
-        !valid3(x, y, z) ||
+    if (!space || space->last == INT64_MAX || space->count == BODY_CAPACITY ||
+        (unsigned)shape > 2 || (unsigned)motion > 2 || !valid3(x, y, z) ||
         !(u >= 0.0001 && u <= 1e4 && friction >= 0 && friction <= 10 && restitution >= 0 &&
           restitution <= 1) ||
         (motion == 1 && !(mass >= 1e-6 && mass <= 1e8)) ||
@@ -67,7 +68,7 @@ int64_t tenon_physics_create(int64_t id, int32_t shape, int32_t motion, double x
         space->capacity = n;
     }
     Body* b = space->list + space->count++;
-    *b = (Body){.key = body_id++,
+    *b = (Body){.key = ++space->last,
                 .shape = shape,
                 .motion = motion,
                 .p = {x, y, z},
@@ -82,7 +83,7 @@ int64_t tenon_physics_create(int64_t id, int32_t shape, int32_t motion, double x
     port_orientation(b);
     return b->key;
 }
-int32_t tenon_physics_destroy(int64_t id, int64_t key) {
+static int32_t solver_destroy(int64_t id, int64_t key) {
     Space* w = port_space(id);
     Body* b = find(w, key);
     if (!b)
@@ -93,7 +94,7 @@ int32_t tenon_physics_destroy(int64_t id, int64_t key) {
     w->rest = 0;
     return 1;
 }
-int32_t tenon_physics_velocity(int64_t id, int64_t key, double x, double y, double z, double ax,
+static int32_t solver_velocity(int64_t id, int64_t key, double x, double y, double z, double ax,
                                double ay, double az) {
     Body* b = find(port_space(id), key);
     if (!b || !b->motion || !valid3(x, y, z) || !valid3(ax, ay, az))
@@ -104,7 +105,7 @@ int32_t tenon_physics_velocity(int64_t id, int64_t key, double x, double y, doub
     port_space(id)->rest = 0;
     return 1;
 }
-int32_t tenon_physics_impulse(int64_t id, int64_t key, double x, double y, double z) {
+static int32_t solver_impulse(int64_t id, int64_t key, double x, double y, double z) {
     Body* b = find(port_space(id), key);
     if (!b || b->motion != 1 || !valid3(x, y, z))
         return 0;
@@ -114,7 +115,7 @@ int32_t tenon_physics_impulse(int64_t id, int64_t key, double x, double y, doubl
     port_space(id)->rest = 0;
     return 1;
 }
-int32_t tenon_physics_place(int64_t id, int64_t key, double x, double y, double z, double qx,
+static int32_t solver_place(int64_t id, int64_t key, double x, double y, double z, double qx,
                             double qy, double qz, double qw) {
     Body* b = find(port_space(id), key);
     double q[] = {qx, qy, qz, qw}, p[] = {x, y, z};
@@ -128,7 +129,7 @@ int32_t tenon_physics_place(int64_t id, int64_t key, double x, double y, double 
     port_space(id)->rest = 0;
     return 1;
 }
-double tenon_physics_read(int64_t id, int64_t key, int32_t k) {
+static double solver_read(int64_t id, int64_t key, int32_t k) {
     Body* b = find(port_space(id), key);
     if (!b || (unsigned)k > 12)
         return NAN;
@@ -138,7 +139,12 @@ double tenon_physics_read(int64_t id, int64_t key, int32_t k) {
         return b->q[k - 3];
     return k < 10 ? b->v[k - 7] : b->omega[k - 10];
 }
-int64_t tenon_physics_hit(int64_t id) {
+static int64_t solver_hit(int64_t id) {
     Space* w = port_space(id);
     return w ? w->hit : 0;
 }
+
+static const TenonBodyAPI bodies = {solver_create,  solver_destroy, solver_velocity,
+                                    solver_impulse, solver_place,   solver_read};
+const TenonWorldAPI tenon_shared_world = {&bodies,   solver_open, solver_close,
+                                          port_step, port_ray,    solver_hit};

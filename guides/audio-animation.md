@@ -19,7 +19,7 @@
 
 需要为实体挂行为时，实现 `engine.gameplay.actor.Behavior` 的 `begin`、`tick`、`draw`、`end`。`Actor` 通过带代际的实体句柄检查宿主是否仍有效。游戏中的旗帜是一个完整示例。新逻辑可以直接放在 Bid 文件中，无需修改原生库。
 
-轻量播放器沿用同一组游戏回调和命令，窗口与输入实现见 [portable](../engine/portable/loop.bid)。Web 支持键鼠、手柄和屏幕触控，浏览器第一次用户手势后才启动实时音频。轻量版使用自己的空间声与碰撞求解器，适配范围见[发布指南](portable.md)。
+轻量播放器沿用同一组游戏回调和命令，窗口与输入实现见 [portable](../engine/portable/loop.bid)。Web 支持键鼠、手柄和屏幕触控，浏览器第一次用户手势后才启动实时音频。轻量版使用自己的空间声与共享刚体求解器，适配范围见[发布指南](portable.md)。
 
 ## 混音和 3D 声音
 
@@ -96,7 +96,11 @@ return ok ? 0 : 1;
 
 ## 物理与特效
 
-`engine.physics.world.Space` 持有 Jolt 世界。`open` 指定重力，`box`、`sphere`、`capsule` 创建静态、动态或运动学物体。`impulse`、`velocity` 和 `place` 改变运动，`advance(dt,substeps)` 推进求解。`cast(start,delta,layer)` 的第二个参数为射线位移，命中返回路程比例，负数表示未命中。`floor_at` 用三条射线判断落地。结束时调用 `close()`。
+`engine.physics.world.Space` 持有一个独立物理世界。`open(g)` 按平台选择，完整 Linux 版默认 Jolt，轻量版默认共享求解器。需要在开发机、网页和桌面客户端复现同一玩法时，显式调用 `open_shared(g)`。要求 Jolt 的玩法可以调用 `open_jolt(g)`，未链接 Jolt 的客户端会返回失败。打开后用 `backend()` 对照 `engine.physics.world.shared` 或 `jolt`，关闭后返回 0。完整版可以同时使用两种世界，各自的刚体编号只在所属世界内有效。示例关卡 `samples/game/route.bid` 固定使用共享模式。
+
+`g` 指定三轴重力，`box`、`sphere`、`capsule` 创建静态、动态或运动学物体。`impulse`、`velocity` 和 `place` 改变运动，`advance(dt,substeps)` 推进求解。`cast(start,delta,layer)` 的第二个参数为射线位移，命中返回路程比例，负数表示未命中。`floor_at` 用三条射线判断落地。结束时调用 `close()`。
+
+共享求解器通过局部坐标上的分离轴和线段距离检测接触。对单个子步内位移大于自身最小半径的物体，按相对直线运动求最先碰撞的时间，解算冲量后推进剩余时间。覆盖有向盒、球、胶囊体的任意两两组合。每步最多自适应到 32 个子步，每个子步最多切分 8 次撞击，超出次数的余下时间继续离散求解。高速旋转、初始互穿、极端尺度和复杂堆叠仍需实测。跨端应使用相同的固定时间步、子步数和物体加入顺序。测试用 180 步小球轨迹按千分之一量化对照，浮点数或所有场景的逐位相同没有保证。
 
 `engine.physics.fabric.Panels` 将模拟网格和显示细分分开，支持锚点、碰撞、脉冲和风。`engine.physics.strands` 与 `engine.render.groom` 用于发束动态与几何生成。`samples/wind` 展示旗帜、披风和头饰的联动。
 

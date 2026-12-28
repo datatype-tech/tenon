@@ -3,6 +3,9 @@ private var m=import("engine.core.math3");
 private var q=import("engine.animation.quaternion");
 private var math=import("std.math");
 
+const shared=1;
+const jolt=2;
+
 const fixed=0;
 const dynamic=1;
 const kinematic=2;
@@ -13,9 +16,13 @@ var Space() => {
     var bounce=0.12;
     var handle() => state.length()>0 ? state.get(0) : 0;
 
-    var open(g) => {
-        if (this.handle()!=0) return false;
-        const id=p.open(g[0],g[1],g[2]);
+    var open(g) => this.open_with(g,0);
+    var open_shared(g) => this.open_with(g,shared);
+    var open_jolt(g) => this.open_with(g,jolt);
+    var backend() => p.backend(this.handle());
+    var open_with(g,mode) => {
+        if (this.handle()!=0 || mode<0 || mode>2) return false;
+        const id=p.open_backend(mode,g[0],g[1],g[2]);
         if (id==0) return false;
         state.push(id);
         return true;

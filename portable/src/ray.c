@@ -44,8 +44,8 @@ static double capsule(const double* p, const double* d, double h, double r) {
     }
     return t;
 }
-double tenon_physics_ray(int64_t id, double x, double y, double z, double dx, double dy, double dz,
-                         int32_t layer) {
+double port_ray(int64_t id, double x, double y, double z, double dx, double dy, double dz,
+                int32_t layer) {
     Space* w = port_space(id);
     if (!w)
         return -1;

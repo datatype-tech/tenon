@@ -34,7 +34,7 @@ var Game() => {
     private var motion=import("tenon.engine.animation.machine").Machine();
     private var result="";
     var begin(options) => {
-        if (!samples()) return false;
+        if (!samples() || import("probe").flight()!=533336279) return false;
         var mesh=import("tenon.engine.navigation.mesh").Mesh();
         var walk=import("tenon.engine.navigation.mesh").Route();
         if (!mesh.open(library.root()+"/levels/Courtyard.tnav") ||

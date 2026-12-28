@@ -112,7 +112,7 @@ static void resting(Space* w, double dt) {
             memset(b->omega, 0, sizeof b->omega);
         }
 }
-int32_t tenon_physics_step(int64_t id, double dt, int32_t n) {
+int32_t port_step(int64_t id, double dt, int32_t n) {
     Space* w = port_space(id);
     if (!w || !(dt >= 1e-7 && dt <= 0.25) || n < 1 || n > 16)
         return 0;
@@ -133,24 +133,32 @@ int32_t tenon_physics_step(int64_t id, double dt, int32_t n) {
         return 0;
     dt /= n;
     for (int step = 0; step < n; step++) {
-        for (int i = 0; i < w->count; i++) {
+        for (int i = 0; i < w->count; ++i) {
             Body* b = w->list + i;
-            if (!b->motion)
-                continue;
-            b->supported = false;
-            for (int k = 0; k < 3; k++) {
-                if (b->motion == 1)
-                    b->v[k] += dt * w->gravity[k];
-                b->p[k] += dt * b->v[k];
-            }
-            if (length2(b->omega) > 0)
-                spin(b, dt);
+            if (b->motion == 1)
+                increment(b->v, times(point(w->gravity), dt));
         }
-        if (collisions) {
-            contacts(w, dt);
-            resting(w, dt);
-            if (w->rest >= 0.5)
-                break;
+        // Split at impacts, then integrate the remaining time with the new
+        // velocities. Gravity is applied once per substep, not once per hit.
+        double left = dt;
+        for (int cut = 0; left > 0; cut++) {
+            double span = collisions && cut < 8 ? port_sweep(w, left) : left;
+            for (int i = 0; i < w->count; i++) {
+                Body* b = w->list + i;
+                if (!b->motion)
+                    continue;
+                b->supported = false;
+                increment(b->p, times(point(b->v), span));
+                if (length2(b->omega) > 0)
+                    spin(b, span);
+            }
+            if (collisions) {
+                contacts(w, span);
+                resting(w, span);
+                if (w->rest >= 0.5)
+                    return 1;
+            }
+            left -= span;
         }
     }
     return 1;

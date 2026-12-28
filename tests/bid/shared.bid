@@ -1,0 +1,62 @@
+private var test=import("std.test");
+private var p=import("engine.physics.world");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+
+private var bolt(w,shape,mode,at,size,span) => {
+    if (shape==0) return w.box(mode,at,[size,span,span],1.0);
+    if (shape==1) return w.sphere(mode,at,size,1.0);
+    return w.capsule(mode,at,size,span,1.0);
+}
+
+private var shots() => {
+    var w=p.Space();
+    w.bounce=0.0;
+    w.friction=0.0;
+    for (a in 0..3) for (b in 0..3) for (speed in [300.0,960.0]) {
+        var ok=w.open_shared(zero) && w.backend()==p.shared;
+        const wall=bolt(w,b,p.fixed,zero,0.002,4.0);
+        const ball=bolt(w,a,p.dynamic,[-1.034,0.0,0.0],0.004,0.03);
+        ok=ok && wall>0 && ball>0 && w.velocity(ball,[speed,0.0,0.0],zero);
+        test.assert(ok && w.advance(1.0/60.0,1) && w.position(ball)[0]<-0.0029 &&
+                    math.abs(w.speed(ball)[0])<0.01,"linear sweep across a thin obstacle");
+        w.close();
+    }
+    test.assert(w.open_shared(zero),"bounce world");
+    w.bounce=1.0;
+    const wall=w.box(p.fixed,zero,[0.002,4.0,4.0],0.0);
+    const a=w.sphere(p.dynamic,[-1.034,0.0,0.0],0.004,1.0);
+    const b=w.sphere(p.dynamic,[-1.034,2.005,0.0],0.004,1.0);
+    const speed=[300.0,0.0,0.0];
+    test.assert(wall>0 && w.velocity(a,speed,zero) && w.velocity(b,speed,zero) &&
+                w.advance(1.0/60.0,1) && w.position(a)[0]<-3.97 && w.position(b)[0]>3.96,
+                "use remaining time after bounce and ignore near miss");
+    w.close();
+    test.assert(w.open_shared(zero),"relative motion");
+    const left=w.sphere(p.dynamic,[-1.034,0.0,0.0],0.004,1.0);
+    const right=w.sphere(p.dynamic,[1.034,0.0,0.0],0.004,1.0);
+    test.assert(w.velocity(left,speed,zero) && w.velocity(right,[-300.0,0.0,0.0],zero) &&
+                w.advance(1.0/60.0,1) && w.position(left)[0]<-3.97 && w.position(right)[0]>3.97,
+                "opposing fast movers");
+    w.close();
+}
+
+var main() => {
+    const full=import("std.process").arg(1)=="full";
+    var a=p.Space();
+    var b=p.Space();
+    test.assert(!a.open_with(zero,3) && a.open(zero) &&
+                a.backend()==(full ? p.jolt : p.shared),"default backend");
+    test.assert(b.open_shared(zero) && b.backend()==p.shared && !b.open_jolt(zero),"select shared");
+    const old=a.handle();
+    a.close();
+    test.assert(a.open_jolt(zero)==full && b.advance(0.04,2) &&
+                import("native.physics").backend(old)==0,"no silent solver substitution");
+    b.close();
+    a.close();
+    shots();
+    const sum=import("tests.bid.flight").flight();
+    print("Flight | {num}\n",sum);
+    test.assert(sum==533336279,"180 shared steps");
+    return test.report();
+}

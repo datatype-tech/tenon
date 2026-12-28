@@ -71,7 +71,7 @@ class Compiler:
             self.lib = build / "lib"
         self.src = sdk / "portable/src"
         self.common = ["-O3", "-std=gnu17", "-DTENON_PORTABLE=1", "-ffunction-sections",
-                       "-fdata-sections", "-fno-math-errno", "-fno-trapping-math"]
+                       "-fdata-sections", "-fno-math-errno", "-fno-trapping-math", "-ffp-contract=off"]
         self.common += ["-I" + str(p) for p in (self.src, sdk / "native", self.runtime)]
         for inc in self.includes:
             self.common.extend(["-isystem", str(inc)])

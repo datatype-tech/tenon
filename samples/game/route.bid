@@ -14,7 +14,7 @@ var segment(x) => {
     return count-1;
 }
 var build(physics) => {
-    if (!physics.open([0.0,-18.2,0.0])) return false;
+    if (!physics.open_shared([0.0,-18.2,0.0])) return false;
     for (i in 0..count) {
         const w=right[i]-left[i];
         const p=[left[i]+w*0.5,heights[i]-0.5,0.0];

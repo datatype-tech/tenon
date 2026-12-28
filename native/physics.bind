@@ -1,5 +1,7 @@
 # Bid name          C symbol                            ABI
 open                tenon_physics_open                  i64(f64,f64,f64)
+open_backend        tenon_physics_open_backend          i64(i32,f64,f64,f64)
+backend             tenon_physics_backend               i32(i64)
 close               tenon_physics_close                 void(i64)
 step                tenon_physics_step                  i32(i64,f64,i32)
 create              tenon_physics_create                i64(i64,i32,i32,f64,f64,f64,f64,f64,f64,f64,f64,f64)

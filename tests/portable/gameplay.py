@@ -39,6 +39,8 @@ with tempfile.TemporaryDirectory(prefix="tenon-progress-") as work:
     game = root / "Adventure"
     run(cli, "init", game)
     shutil.copyfile(source.with_suffix(".bid"), game / "game.bid")
+    flight = (source.parent.parent / "bid/flight.bid").read_text()
+    (game / "probe.bid").write_text(flight.replace('import("engine.', 'import("tenon.engine.'))
     (game / "tenon.assets").write_text("library/characters/Courier_L2.glb\ntimelines/Courier.tnam\n"
                                        "levels/Courtyard.tnav\ngame/audio/lantern.ogg\ngame/audio/steam.wav\n")
     for target in ("linux-live", "web", "windows"):

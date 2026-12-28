@@ -63,8 +63,14 @@ typedef struct {
     Constraint points[MANIFOLD];
 } Contact;
 
+void port_capsule_pair(Contact* c);
+bool port_capsule_face(Contact* c, PVec center, PVec d, PVec x, PVec n);
 void port_segments(PVec a, PVec u, PVec b, PVec v, PVec* x, PVec* y);
 bool port_box_contact(Contact* c);
+double port_box_radius(const Body* b, PVec n);
+PVec port_box_axis(const Body* a, const Body* b, int i);
+double port_round_gap(const Body* a, const Body* b, PVec delta, PVec* normal);
+double port_sweep(Space* w, double limit);
 bool port_round_contact(Contact* c);
 void port_mass(Body* b);
 typedef struct {

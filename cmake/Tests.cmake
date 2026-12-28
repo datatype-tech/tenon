@@ -175,16 +175,7 @@ tenon_bid_test(game.preferences preferences "${CMAKE_BINARY_DIR}")
 tenon_cli_test(preferences preferences takeover)
 tenon_cli_test(radio radio)
 
-# Exercise the portable shape solver via the same Bid ABI as Jolt, without
-# requiring a cross compiler or a window system for CPU-only builds.
-add_library(tenon_test_contacts SHARED portable/src/body.c portable/src/ray.c
-    portable/src/step.c portable/src/box_contact.c portable/src/round_contact.c portable/src/impulse.c)
-target_include_directories(tenon_test_contacts PRIVATE native)
-target_link_libraries(tenon_test_contacts PRIVATE m)
-foreach(example physics contacts)
-    tenon_test(physics.portable_${example} "${BID}" run -O2 --root "${CMAKE_CURRENT_SOURCE_DIR}"
-        --link "$<TARGET_FILE:tenon_test_contacts>" "${CMAKE_CURRENT_SOURCE_DIR}/tests/bid/${example}.bid")
-endforeach()
+include(cmake/PhysicsTests.cmake)
 
 tenon_test(cli.movie "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/movie.py" "${app}")
 set_tests_properties(cli.movie PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 240)

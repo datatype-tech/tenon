@@ -1,6 +1,6 @@
 #include "contact.h"
 
-static double radius(const Body* b, PVec n) {
+double port_box_radius(const Body* b, PVec n) {
     double radius = 0;
     for (int i = 0; i < 3; i++)
         radius += b->half[i] * fabs(dot3(column(b, i), n));
@@ -76,6 +76,14 @@ static void edges(Contact* c, int i, int j) {
     c->count = 1;
 }
 
+PVec port_box_axis(const Body* a, const Body* b, int i) {
+    if (i < 6)
+        return column(i < 3 ? a : b, i % 3);
+    PVec n = cross3(column(a, (i - 6) / 3), column(b, i % 3));
+    double sq = dot3(n, n);
+    return sq < 1e-15 ? pv(0, 0, 0) : times(n, 1 / sqrt(sq));
+}
+
 bool port_box_contact(Contact* c) {
     Body* a = c->a;
     Body* b = c->b;
@@ -85,18 +93,11 @@ bool port_box_contact(Contact* c) {
     // Six face normals and nine edge crosses. Prefer a planar contact
     // patch when two features have almost equal separating distances.
     for (int i = 0; i < 15; i++) {
-        PVec n;
-        if (i < 6)
-            n = column(i < 3 ? a : b, i % 3);
-        else {
-            n = cross3(column(a, (i - 6) / 3), column(b, i % 3));
-            double sq = dot3(n, n);
-            if (sq < 1e-15)
-                continue;
-            n = times(n, 1 / sqrt(sq));
-        }
+        PVec n = port_box_axis(a, b, i);
+        if (dot3(n, n) < 0.5)
+            continue;
         double distance = dot3(n, delta);
-        double overlap = radius(a, n) + radius(b, n) - fabs(distance);
+        double overlap = port_box_radius(a, n) + port_box_radius(b, n) - fabs(distance);
         if (overlap <= 0)
             return false;
         if (overlap + (i >= 6 && winner < 6 ? 0.0005 + overlap * 0.015 : 1e-8) < c->depth) {

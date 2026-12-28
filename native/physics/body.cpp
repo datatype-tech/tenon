@@ -6,7 +6,7 @@
 
 using namespace JPH;
 
-int64_t tenon_physics_create(int64_t id, int32_t shape, int32_t motion, double x, double y,
+static int64_t solver_create(int64_t id, int32_t shape, int32_t motion, double x, double y,
                              double z, double u, double v, double w, double mass, double friction,
                              double restitution) {
     auto world = tenon::lookup(id);
@@ -44,7 +44,7 @@ int64_t tenon_physics_create(int64_t id, int32_t shape, int32_t motion, double x
     return world->last;
 }
 
-int32_t tenon_physics_destroy(int64_t id, int64_t key) {
+static int32_t solver_destroy(int64_t id, int64_t key) {
     auto w = tenon::lookup(id);
     if (!w || !w->valid(key))
         return 0;
@@ -52,7 +52,7 @@ int32_t tenon_physics_destroy(int64_t id, int64_t key) {
     return 1;
 }
 
-int32_t tenon_physics_velocity(int64_t id, int64_t key, double x, double y, double z, double ax,
+static int32_t solver_velocity(int64_t id, int64_t key, double x, double y, double z, double ax,
                                double ay, double az) {
     auto w = tenon::lookup(id);
     if (!w || !w->valid(key) || !tenon::valid(x, y, z) || !tenon::valid(ax, ay, az))
@@ -64,7 +64,7 @@ int32_t tenon_physics_velocity(int64_t id, int64_t key, double x, double y, doub
     return 1;
 }
 
-int32_t tenon_physics_impulse(int64_t id, int64_t key, double x, double y, double z) {
+static int32_t solver_impulse(int64_t id, int64_t key, double x, double y, double z) {
     auto w = tenon::lookup(id);
     if (!w || !w->valid(key) || !tenon::valid(x, y, z))
         return 0;
@@ -75,7 +75,7 @@ int32_t tenon_physics_impulse(int64_t id, int64_t key, double x, double y, doubl
     return 1;
 }
 
-int32_t tenon_physics_place(int64_t id, int64_t key, double x, double y, double z, double qx,
+static int32_t solver_place(int64_t id, int64_t key, double x, double y, double z, double qx,
                             double qy, double qz, double qw) {
     auto w = tenon::lookup(id);
     Quat rotation(qx, qy, qz, qw);
@@ -89,7 +89,7 @@ int32_t tenon_physics_place(int64_t id, int64_t key, double x, double y, double 
     return 1;
 }
 
-double tenon_physics_read(int64_t id, int64_t key, int32_t field) {
+static double solver_read(int64_t id, int64_t key, int32_t field) {
     auto w = tenon::lookup(id);
     if (!w || !w->valid(key) || field < 0 || field > 12)
         return NAN;
@@ -102,3 +102,6 @@ double tenon_physics_read(int64_t id, int64_t key, int32_t field) {
         return w->api().GetLinearVelocity(body)[field - 7];
     return w->api().GetAngularVelocity(body)[field - 10];
 }
+
+const TenonBodyAPI tenon_jolt_bodies = {solver_create,  solver_destroy, solver_velocity,
+                                        solver_impulse, solver_place,   solver_read};

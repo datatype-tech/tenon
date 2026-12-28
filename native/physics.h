@@ -5,10 +5,13 @@
 extern "C" {
 #endif
 
-/* Jolt world and body handles, used on the owning simulation thread.
+/* Physics world and body handles, used on the owning simulation thread.
  * shape 0 box (full extents), 1 sphere (radius), 2 capsule (radius, cylinder length).
  * motion 0 static, 1 dynamic, 2 kinematic. Ray fraction in [0,1], -1 on miss. */
 int64_t tenon_physics_open(double gx, double gy, double gz);
+/* 0 selects the default, 1 the shared C solver, 2 Jolt. Unavailable choices fail. */
+int64_t tenon_physics_open_backend(int32_t mode, double gx, double gy, double gz);
+int32_t tenon_physics_backend(int64_t world);
 void tenon_physics_close(int64_t world);
 int32_t tenon_physics_step(int64_t world, double dt, int32_t substeps);
 int64_t tenon_physics_create(int64_t world, int32_t shape, int32_t motion, double x, double y,

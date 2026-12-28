@@ -2,6 +2,8 @@
 private var _native = import("std.native");
 
 var open(a0, a1, a2) => _native.call("tenon_physics_open", "i64(f64,f64,f64)", a0, a1, a2);
+var open_backend(a0, a1, a2, a3) => _native.call("tenon_physics_open_backend", "i64(i32,f64,f64,f64)", a0, a1, a2, a3);
+var backend(a0) => _native.call("tenon_physics_backend", "i32(i64)", a0);
 var close(a0) => _native.call("tenon_physics_close", "void(i64)", a0);
 var step(a0, a1, a2) => _native.call("tenon_physics_step", "i32(i64,f64,i32)", a0, a1, a2);
 var create(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11) => _native.call("tenon_physics_create", "i64(i64,i32,i32,f64,f64,f64,f64,f64,f64,f64,f64,f64)", a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11);

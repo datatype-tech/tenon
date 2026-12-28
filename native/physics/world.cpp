@@ -37,7 +37,7 @@ World* lookup(int64_t id) {
 }
 } // namespace tenon
 
-int64_t tenon_physics_open(double gx, double gy, double gz) {
+static int64_t solver_open(double gx, double gy, double gz) {
     using namespace tenon;
     if (!valid(gx, gy, gz) || worlds.size() >= 16 || !VerifyJoltVersionID())
         return 0;
@@ -50,7 +50,7 @@ int64_t tenon_physics_open(double gx, double gy, double gz) {
     return next_id;
 }
 
-void tenon_physics_close(int64_t id) {
+static void solver_close(int64_t id) {
     if (tenon::worlds.erase(id) && tenon::worlds.empty()) {
         UnregisterTypes();
         delete Factory::sInstance;
@@ -58,13 +58,13 @@ void tenon_physics_close(int64_t id) {
     }
 }
 
-int32_t tenon_physics_step(int64_t id, double dt, int32_t steps) {
+static int32_t solver_step(int64_t id, double dt, int32_t steps) {
     auto w = tenon::lookup(id);
     return w && dt >= 1e-7 && dt <= 0.25 && steps >= 1 && steps <= 16 &&
            w->system.Update(float(dt), steps, &w->scratch, &w->jobs) == EPhysicsUpdateError::None;
 }
 
-double tenon_physics_ray(int64_t id, double x, double y, double z, double dx, double dy, double dz,
+static double solver_ray(int64_t id, double x, double y, double z, double dx, double dy, double dz,
                          int32_t layer) {
     auto w = tenon::lookup(id);
     if (!w)
@@ -85,7 +85,10 @@ double tenon_physics_ray(int64_t id, double x, double y, double z, double dx, do
     return hit.mFraction;
 }
 
-int64_t tenon_physics_hit(int64_t id) {
+static int64_t solver_hit(int64_t id) {
     auto w = tenon::lookup(id);
     return w ? w->hit : 0;
 }
+
+const TenonWorldAPI tenon_jolt_world = {&tenon_jolt_bodies, solver_open, solver_close,
+                                        solver_step,        solver_ray,  solver_hit};

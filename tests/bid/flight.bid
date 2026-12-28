@@ -1,0 +1,28 @@
+private var p=import("engine.physics.world");
+private var math=import("std.math");
+
+// Check all four players against the same quantized 180-step trajectory.
+// The probes include a floor bounce, a timed impulse and a kinematic wall.
+var flight() => {
+    var w=p.Space();
+    if (!w.open_shared([0.0,-9.81,0.0]) || w.backend()!=p.shared) return -1;
+    w.friction=0.52;
+    w.bounce=0.6;
+    const zero=[0.0,0.0,0.0];
+    const floor=w.box(0,[0.0,-0.1,0.0],[90.0,0.2,8.0],0.0);
+    const wall=w.box(2,[4.0,1.0,0.0],[0.3,4.0,6.0],0.0);
+    const ball=w.sphere(1,[-1.0,2.5,0.0],0.25,1.3);
+    if (floor<=0 || !w.velocity(wall,[-0.26,0.0,0.0],zero) ||
+        !w.velocity(ball,[4.3,0.0,0.0],zero)) return -2;
+    var check=0;
+    for (i in 0..180) {
+        if (i==105 && !w.impulse(ball,[-2.2,3.5,0.0])) return -3;
+        if (!w.advance(1.0/60.0,2)) return -4;
+        for (k in [0,1,7,8,12]) {
+            const q=num(math.round(w.read(ball,k)*1000.0));
+            check=(check*31+q+100000)%1000000007;
+        }
+    }
+    w.close();
+    return check;
+}

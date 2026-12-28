@@ -12,20 +12,22 @@ try {
         server.once('exit',()=>reject(new Error('Preview failed')));
         server.stdout.once('data',data=>resolve(String(data).trim().split(/\s+/).pop()));
     });
-    await browser(false,async({call,script,errors})=>{
+    const gpu=process.env.TENON_TEST_RENDERER==="gpu";
+    await browser(gpu,async({call,script,errors})=>{
         for(const name of ['Page','Runtime','Log']) await call(name+'.enable');
         const old={version:1,data:{hp:68}};
         const current={version:3,data:{health:68,level:'港口'},previous:old};
         for (const [word,expected] of [['upgraded',current],['restored',old]]) {
-            const target=base+'?width=240&rays=128&stride=1&ticks=2&fx=0&no-audio=1&renderer=software&run='+word;
+            const target=base+'?width=240&rays=128&stride=1&ticks=2&fx=0&no-audio=1&renderer='+(gpu?'gpu':'software')+'&run='+word;
             await call('Page.navigate',{url:target});
             let done=false;
-            for(let i=0;i<300;i++){
+            for(let i=0;i<(gpu?1600:300);i++){
                 await wait(50);
                 assert.deepEqual(errors,[]);
                 const d=await script('location.href==='+JSON.stringify(target)+'&&({...document.querySelector("canvas")?.dataset})');
                 if(d?.state==='error') throw new Error(await script('document.body.innerText'));
                 if(d?.state!=='complete') continue;
+                if(gpu) assert.equal(d.renderer,'webgpu');
                 assert.ok(d.result.includes('Adventure | '+word),d.result);
                 const doc=await script('JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.endsWith("/saves/adventure.json"))))');
                 assert.deepEqual(doc,expected);

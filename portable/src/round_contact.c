@@ -43,6 +43,7 @@ static bool rounded(Contact* c) {
     c->n = size > 1e-12 ? times(d, 1 / size) : perpendicular(u, v);
     c->count = 1;
     c->points[0].p = plus(middle(x, y), times(c->n, 0.5 * (b->half[0] - a->half[0])));
+    port_capsule_pair(c);
     return true;
 }
 
@@ -93,6 +94,26 @@ static double closest(PVec p, PVec d, const double* h, PVec* x, PVec* y) {
     return sqrt(best);
 }
 
+// Distance between the two convex shapes at a trial relative position.
+// The rounded shape must be first. Its core is a segment or a point.
+double port_round_gap(const Body* a, const Body* b, PVec delta, PVec* normal) {
+    PVec u = span(a), x = delta, y = pv(0, 0, 0);
+    double radius = a->half[0];
+    if (b->shape) {
+        PVec v = span(b);
+        port_segments(minus(delta, times(u, 0.5)), u, times(v, -0.5), v, &x, &y);
+        radius += b->half[0];
+    } else {
+        closest(local(b, minus(delta, times(u, 0.5))), local(b, u), b->half, &x, &y);
+    }
+    PVec d = minus(x, y);
+    double distance = sqrt(dot3(d, d));
+    if (!b->shape)
+        d = rotate(b, d);
+    *normal = distance > 1e-14 ? times(d, 1 / distance) : pv(0, 0, 0);
+    return distance - radius;
+}
+
 // If the segment enters the box, its closest-point normal is undefined.
 // The Minkowski sum's face axes are the box axes and their crosses with d.
 static PVec interior(PVec center, PVec d, Body* box, double* depth) {
@@ -141,22 +162,8 @@ bool port_round_contact(Contact* c) {
         c->depth += radius;
     }
     c->n = rotate(b, n);
-    // Keep both ends of a resting capsule supported. A single point
-    // switches sides each frame and makes the cylinder rock indefinitely.
-    if (a->shape == 2 && fabs(dot3(n, d)) < fmin(0.003, 0.05 * radius)) {
-        c->count = 0;
-        for (int side = -1; side <= 1; side += 2) {
-            PVec tip = plus(center, times(d, 0.5 * side));
-            PVec diff = minus(tip, clamp_box(tip, b->half));
-            double length = sqrt(dot3(diff, diff));
-            if (length > radius + 0.003 || dot3(diff, n) < 0.998 * length)
-                continue;
-            PVec mid = plus(tip, times(n, -0.5 * (length + radius)));
-            c->points[c->count++].p = plus(point(b->p), rotate(b, mid));
-        }
-        if (c->count == 2)
-            return true;
-    }
+    if (a->shape == 2 && port_capsule_face(c, center, d, x, n))
+        return true;
     c->points[0].p = plus(point(b->p), rotate(b, plus(x, times(n, 0.5 * c->depth - radius))));
     c->count = 1;
     return true;

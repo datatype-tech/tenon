@@ -1,5 +1,5 @@
 #pragma once
-#include "../physics.h"
+#include "solver.h"
 #include <Jolt/Jolt.h>
 #include <Jolt/Core/JobSystemSingleThreaded.h>
 #include <Jolt/Physics/PhysicsSystem.h>

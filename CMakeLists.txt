@@ -57,7 +57,10 @@ set(generated "${CMAKE_BINARY_DIR}/generated")
 add_custom_target(tenon_source_limits
     COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/SourceLimits.cmake"
     COMMENT "Checking the 200-line limit on project sources" VERBATIM)
-add_library(tenon_native SHARED
+set(tenon_shared_physics portable/src/capsule.c portable/src/sweep.c portable/src/body.c portable/src/solver.c portable/src/ray.c
+    portable/src/step.c portable/src/box_contact.c portable/src/round_contact.c portable/src/impulse.c)
+set_source_files_properties(${tenon_shared_physics} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+add_library(tenon_native SHARED ${tenon_shared_physics}
     native/libraries.c native/font.c native/platform/glyph.c native/render/screen.c native/jolt.cpp native/physics/world.cpp native/physics/body.cpp
     native/platform/window.c native/platform/input.c portable/src/arena.c portable/src/text_events.c portable/linux/text_sdl.c
     native/assets/regions.c native/assets/region_io.c
@@ -118,6 +121,7 @@ if(TENON_VULKAN)
     include(cmake/Shaders.cmake)
     target_include_directories(tenon_native SYSTEM PRIVATE "${vulkan_headers_src}/include")
 endif()
+target_compile_definitions(tenon_native PRIVATE TENON_WITH_JOLT=1)
 target_include_directories(tenon_native PRIVATE native)
 target_include_directories(tenon_native SYSTEM PRIVATE "${stb_src}" "${cgltf_src}")
 target_link_libraries(tenon_native PRIVATE SDL3::SDL3-static phonon
