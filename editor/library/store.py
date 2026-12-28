@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import tempfile
 
-from .document import Document, FILES, identifier, indent, local, locations
+from .document import Document, FILES, MARK, identifier, indent, local, locations
 
 LIMIT = 2 * 1024 * 1024
 
@@ -21,8 +21,9 @@ def checked_item(file):
         raise ValueError(f"无法读取预制体 {file.name}，文件缺失、过大或不是常规文件。")
     raw = file.read_bytes()
     data = json.loads(raw)
-    if (not isinstance(data, dict) or data.get("schema") != 1 or not isinstance(data.get("origin"), str)
-            or not isinstance(data.get("entity"), str)):
+    if (not isinstance(data, dict) or not isinstance(data.get("origin"), str) or
+            not isinstance(data.get("entity"), str) or type(data.get("schema")) is not int or
+            data.get("schema") != (2 if MARK.search(data["entity"]) else 1)):
         raise ValueError("不支持的预制体格式。")
     return data, raw
 
@@ -30,9 +31,9 @@ def checked_item(file):
 def entity(app, text):
     doc = Document(app, Path("Prefab.tnm"), "level Prefab {\n" + text + "\n}")
     nodes = list(doc.nodes.values())[1:]
-    if doc.links or not nodes or doc.content(nodes[0]["name"]) != text or any(
-            item["parent"] == "Game" for item in nodes[1:]):
-        raise ValueError("预制体必须有且仅有一个根实体，且不能包含其他实例。")
+    if (not nodes or nodes[0]["name"] in doc.links or doc.content(nodes[0]["name"]) != text or
+            any(item["parent"] == "Game" for item in nodes[1:])):
+        raise ValueError("预制体必须有且仅有一个独立的根实体。")
     return doc, nodes
 
 
@@ -94,20 +95,15 @@ class Store:
                 raise ValueError("历史版本校验失败。")
         return head, digest(raw)
 
-    def publish(self, doc, changes):
-        if not isinstance(changes, list) or len(changes) != 1 or not isinstance(changes[0], dict):
-            raise ValueError("一次只能发布一个预制体。")
-        request = changes[0]
-        key = identifier(request.get("prefab"))
-        name = request.get("entity")
-        if name == "Game" or doc.owner(name) or doc.links.keys() & doc.subtree(name).keys():
-            raise ValueError("请选取独立的实体树。已关联的实例需要先解除关联。")
+    def capture(self, doc, name):
+        if name == "Game" or doc.owner(name):
+            raise ValueError("请选择独立的实体树，根实体不能是已有实例。")
         text = doc.content(name).replace("\r\n", "\n")
         prefix = indent(doc.text, doc.get(name)["start"])
         text = "\n".join(line.removeprefix(prefix) for line in text.split("\n"))
         origin = self.level.relative_to(self.assets).as_posix()
         local(self.assets, self.assets, origin)
-        data = {"schema": 1, "entity": text, "origin": origin}
+        data = {"schema": 2 if MARK.search(text) else 1, "entity": text, "origin": origin}
         raw = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode()
         if len(raw) > LIMIT:
             raise ValueError("预制体不能超过 2 MiB。")
@@ -117,10 +113,7 @@ class Store:
                 value = node["values"][field]
                 if value and not (isinstance(value, str) and value.startswith("builtin:")):
                     local(self.assets, self.level.parent, value)
-        head = self.path(key)
-        head.parent.mkdir(exist_ok=True)
-        with exclusive(head.parent):
-            self.replace_head(head, key, request, raw)
+        return data, raw
 
     def replace_head(self, head, key, request, raw):
         previous = checked_item(head)[1] if head.exists() else None

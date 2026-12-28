@@ -49,6 +49,27 @@ export async function catalog({tools,last,perform,state}) {
         end('apply',{op:'instantiate',name:instance.value,entity:parent.value,
             prefab:prefab.value,version:versions[prefab.value]},instance.value);
     };
+    const groups=$('lib-children');
+    groups.replaceChildren();
+    for(const item of items.filter(n=>n.children)) {
+        const row=document.createElement('div'), description=document.createElement('div');
+        const name=document.createElement('strong'), detail=document.createElement('span');
+        const update=document.createElement('button');
+        const {children,missing,outdated}=item;
+        name.textContent=item.name+' · '+children.length+' 个子项';
+        detail.textContent=missing.length?'缺失 '+missing.join('、'):outdated.length?
+            '可更新 '+outdated.join('、'):children.join('、');
+        if(missing.length||outdated.length) row.className='outdated';
+        update.textContent='更新子项';
+        update.disabled=!!missing.length||!outdated.length;
+        update.onclick=()=>{
+            if(confirm('将 '+outdated.join('、')+' 的新版本合并到 '+item.name+'？会保留旧版本和局部覆盖。'))
+                end('publish',{op:'sync_children',prefab:item.name,version:item.version,versions});
+        };
+        description.append(name,detail);
+        row.append(description,update);groups.append(row);
+    }
+    $('lib-nested').hidden=!groups.childElementCount;
     const list=$('lib-items');
     list.replaceChildren();
     $('lib-close').onclick=()=>modal.close();
@@ -74,6 +95,7 @@ export async function catalog({tools,last,perform,state}) {
         action('定位',()=>{modal.close();tools.focus(entity);});
         action('同步',()=>patch('sync'),!!error||version===latest);
         action('还原',()=>confirm('还原 '+entity+' 的全部属性和子实体？') && patch('revert'),!latest);
+        if(link.nested) action('拆一层',()=>patch('unpack'),!!error);
         action('解除关联',()=>patch('detach'));
         list.append(row);
     }

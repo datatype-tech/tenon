@@ -7,7 +7,7 @@ import subprocess
 from .dependencies import SDK, TOKEN, builtin, gltf, literals, read
 from .document import Document, FILES, local
 from .store import checked_item, digest, entity
-from . import worlds
+from . import prefab_refs, worlds
 
 SKIP = {".git", ".tenon", "build", "out", "dist", "release", "node_modules", "__pycache__", ".history"}
 ERRORS = (ValueError, OSError, RecursionError, subprocess.SubprocessError)
@@ -80,10 +80,8 @@ class Graph:
                     self.link(file, file, field, line, name, target=target)
         for name, tag in doc.links.items():
             path = local(self.root, self.root, "prefabs/"+tag[1]+".tnpf")
-            line = bisect_right(lines, tag.start())+1
+            line = bisect_right(lines, tag.start()) + 1 - shift
             self.link(file, path, "prefab", line, name, version=tag[2])
-            if path in self.heads and self.heads[path] != tag[2]:
-                self.problem(file, f"{name} 有新版本 {tag[1]}", line, "warning")
 
     def index(self, file, draft):
         suffix = file.suffix.lower()
@@ -149,7 +147,7 @@ class Graph:
             sources.insert(0, local(self.root, self.root, "tenon.assets"))
         heads = [p for p in files(library) if p.suffix == ".tnpf" and p.parent == library]
         if standalone and draft:
-            heads = [p for p in heads if ("# @tenon-prefab "+p.stem+" ").encode() in draft[1]]
+            heads = sorted(prefab_refs.related(heads, draft[1]))
         for file in heads + paths + sources:
             self.node(file)
             try:
@@ -164,6 +162,7 @@ class Graph:
                         self.index(path, None)
                     except ERRORS as error:
                         self.problem(self.root / key, error)
+        prefab_refs.audit(self)
         referenced = {e["to"] for e in self.edges if e["to"] != e["from"]}
         for file in paths:
             key = self.key(file)

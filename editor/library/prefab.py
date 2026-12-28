@@ -1,14 +1,17 @@
 """Editor-only prefab operations. The runtime sees ordinary, fully expanded TML."""
 import subprocess
 
+from . import assembly
 from .document import Document, identifier, indent, splice
 from .expand import merge, overrides, snapshot
 from .store import Store
 
-OPS = ("instantiate", "sync", "revert", "detach", "sync_all")
+OPS = ("instantiate", "unpack", "sync", "revert", "detach", "sync_all")
 
 
 class Library(Store):
+    publish = assembly.publish
+
     def document(self, raw):
         return Document(self.app, self.level, raw.decode())
 
@@ -19,15 +22,18 @@ class Library(Store):
             for path in sorted(self.folder().glob("*.tnpf")):
                 try:
                     data, version = self.load(path.stem)
-                    items.append({"name": path.stem, "version": version, "origin": data["origin"]})
+                    items.append({"name": path.stem, "version": version, "origin": data["origin"],
+                                  "pins": assembly.parts(data)})
                 except (ValueError, OSError) as error:
                     problems.append(f"{path.name} · {error}")
+        assembly.dependencies(items)
         for name, tag in doc.links.items():
             key, version = tag.groups()
             row = {"entity": name, "prefab": key, "version": version}
             try:
                 _, head = self.load(key)
                 row["latest"] = head
+                row["nested"] = self.load(key, version)[0]["schema"] == 2
                 base = snapshot(self, key, version, name, seen)
                 changes = overrides(base, doc, name)
                 row["overrides"] = [f"{k}.{f}" for k, f in changes]
@@ -43,17 +49,7 @@ class Library(Store):
         doc = self.document(raw)
         op, name = change["op"], change.get("entity")
         if op == "sync_all":
-            replacements = []
-            versions = change.get("versions")
-            if not isinstance(versions, dict):
-                raise ValueError("请先刷新预制体库。")
-            for root, tag in doc.links.items():
-                version = versions.get(tag[1])
-                if not version:
-                    raise ValueError(f"预制体 {tag[1]} 缺少版本。")
-                if version != tag[2]:
-                    replacements.append(self.replace(doc, root, version, False))
-            return splice(doc.text, replacements).encode()
+            return self.sync(doc, change.get("versions")).encode()
         node = doc.get(name)
         if op == "instantiate":
             if doc.owner(name):
@@ -78,9 +74,23 @@ class Library(Store):
             return splice(doc.text, [(at, at, insertion)]).encode()
         if name not in doc.links:
             raise ValueError("请选择预制体实例根节点。")
+        if op == "unpack":
+            return assembly.unpack(self, doc, name)
         if op == "detach":
             return splice(doc.text, [(*doc.links[name].span(), "")]).encode()
         return splice(doc.text, [self.replace(doc, name, change.get("version"), op == "revert")]).encode()
+
+    def sync(self, doc, versions):
+        replacements = []
+        if not isinstance(versions, dict):
+            raise ValueError("请先刷新预制体库。")
+        for root, tag in doc.links.items():
+            version = versions.get(tag[1])
+            if not version or version != self.load(tag[1])[1]:
+                raise ValueError(f"子预制体 {tag[1]} 版本已改变，请重新打开预制体库。")
+            if version != tag[2]:
+                replacements.append(self.replace(doc, root, version, False))
+        return splice(doc.text, replacements)
 
     def replace(self, doc, name, expected, reset):
         key, old = doc.links[name].groups()

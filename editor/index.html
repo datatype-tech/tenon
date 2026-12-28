@@ -48,13 +48,17 @@
       <h3>保存实体树</h3>
       <label>源实体<select name="source" required></select></label>
       <label>预制体名<input name="key" required maxlength="96" pattern="[A-Za-z_][A-Za-z_0-9]*"></label>
-      <p>直接写入项目 prefabs 目录。更新后可在各个关卡中同步。</p>
+      <p>可包含已放置的预制体。直接写入项目 prefabs 目录。</p>
       <button>保存到库</button>
     </form>
   </div>
   <p id="lib-alert" role="alert"></p>
+  <section id="lib-nested" hidden>
+    <h3>组合预制体</h3>
+    <div id="lib-children" class="lib-rows"></div>
+  </section>
   <div class="bar"><h3 id="lib-count">当前关卡</h3><button id="lib-all">同步全部</button></div>
-  <div id="lib-items"></div>
+  <div id="lib-items" class="lib-rows"></div>
 </dialog>
 <dialog id="creation">
   <form id="add-form">

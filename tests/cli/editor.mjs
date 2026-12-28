@@ -97,6 +97,31 @@ await browser(false,async({call,script,errors})=>{
         assert.ok((await script('document.querySelector("#lib-items").textContent')).includes('Rack_1'));
         await click('lib-close');
         await click('undo');await revision(11);
+        async function submit(id,values,next) {
+            await open();
+            await script('(()=>{ const form=document.getElementById("lib-'+id+'"); '+
+                'for(const [key,value] of Object.entries('+JSON.stringify(values)+')) '+
+                'form.elements[key].value=value;form.requestSubmit(); })()');
+            await revision(next);
+        }
+        await submit('create',{source:'Block',key:'Tile'},12);
+        await submit('spawn',{prefab:'Tile',parent:'Rack',instance:'InRack'},13);
+        await submit('create',{source:'Rack',key:'Tray'},14);
+        await submit('spawn',{prefab:'Tray',parent:'Game',instance:'SetA'},15);
+        await script('self.confirm=()=>true;true');
+        await submit('create',{source:'Orb',key:'Tile'},16);
+        await open();
+        assert.ok(await script('document.getElementById("lib-children").textContent.includes("可更新 Tile")'));
+        await script('document.querySelector("#lib-children button:enabled").click()');
+        await revision(17);
+        await open();await click('lib-all');await revision(18);
+        await open();
+        await script('[...document.querySelectorAll("#lib-items button")].find(b=>b.textContent==="拆一层").click()');
+        await revision(19);
+        await open();
+        assert.ok(await script('document.getElementById("lib-items").textContent.includes("SetA__InRack")'));
+        await click('lib-close');
+        for(let i=20;i<=23;i++) {await click('undo');await revision(i);}
         await size(390,844);await wait(130);
         assert.equal(await script('document.documentElement.scrollWidth'),390);
     }

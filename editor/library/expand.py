@@ -24,6 +24,9 @@ def expand(store, key, version, name, data):
     origin = local(store.assets, store.assets, data["origin"]).parent
     names = {n["name"]: name if n is root else name + "__" + n["name"] for n in nodes}
     edits = [(root["body"], root["body"], f"\n    # @tenon-prefab {key} {version}\n    ")]
+    # Component versions belong to the authoring template. Keep a single
+    # owner in the level so field overrides only have one merge base.
+    edits.extend((*tag.span(), "") for tag in doc.links.values())
     for n in nodes:
         offset = n["identifier"]
         edits.append((offset, offset + len(n["name"]), names[n["name"]]))
