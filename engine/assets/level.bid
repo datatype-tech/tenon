@@ -77,6 +77,7 @@ var Preparation() => {
         if (f.error!="") return f.error;
         if (size[0]==0.0 || size[1]==0.0 || size[2]==0.0) return "zero scale";
         if (!scene.world.set_local(id,m.transform(pos,rot,size))) return "invalid transform";
+        if (f.has("material_slot") && kind!="model" && shape!="model") return "material_slot requires a model";
         if (kind=="material") return this.geometry(f,id,kind);
         if (kind=="paged" || shape=="paged") {
             const error=this.geometry(f,id,"paged");
@@ -85,7 +86,7 @@ var Preparation() => {
         if (kind=="model" || shape=="model") {
             const src=f.text("src","");
             if (f.error!="") return f.error;
-            const reason=models.place(scene,id,folder,src);
+            const reason=models.place_bound(scene,id,folder,src,f,materials);
             if (reason=="") visible++;
             return reason;
         }

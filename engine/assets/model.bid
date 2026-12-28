@@ -51,6 +51,7 @@ private var faces(id,geometry,mode,base) => {
 
 private var attach(id,scene,entity,first,key) => key>=0 &&
     scene.world.set_geometry(entity,"model",first+reader.part_material(id)) &&
+    scene.world.set_property(entity,"source_slot",json.from_integer(reader.part_material(id))) &&
     scene.world.set_property(entity,"part",json.from_integer(key));
 
 var primitive(id,node,part,scene,entity,bounds,first,fit,shared) => {

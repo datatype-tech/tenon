@@ -58,10 +58,26 @@ def verify(img):
     assert len(set(img["id"])) == 4 and min(img["depth"]) == 3
 
 
+def finishes(root, args, backend):
+    path = root / "Layout.tnm"
+    original = path.read_text()
+    try:
+        paint = original.replace('level Layout {', 'level Layout { entity Ink {type=material; color=0.25,0.5,0.75;}')
+        path.write_text(paint.replace('entity Left {', 'entity Left { material=Ink; material_slot=0;'))
+        shot = capture(root / ("paint-" + backend), *args, backend=backend)
+        assert rgb(shot, 20, 28) == [.25, .5, .75]
+        assert rgb(shot, 20, 37) == [.25, .5, .75]
+        assert rgb(shot, 68, 37) == [0, 0, 1]
+        assert abs(rgb(shot, 68, 28)[0] - .21586) < 1e-5
+    finally:
+        path.write_text(original)
+
+
 def models(root):
     args = arrangement(root)
     still = capture(root / "still", *args)
     verify(still)
+    finishes(root, args, 'cpu')
     moving = capture(root / "moving", *args, "--frames", 2, "--spin", "Right_Face", 60)
     assert still["id"] != moving["id"]
     assert max(map(abs, rgb(moving, 20, 28, "motion"))) < 1e-5
@@ -109,6 +125,7 @@ def copies(root):
 def models_vk(root):
     args = arrangement(root)
     verify(capture(root / "vk", *args, backend="vulkan"))
+    finishes(root, args, "vulkan")
     shot = (*args, "--frames", 2, "--spin", "Right_Face", 60)
     a = capture(root / "cpu_moving", *shot)
     b = capture(root / "vk_moving", *shot, backend="vulkan")

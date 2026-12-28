@@ -18,6 +18,32 @@ var main() => {
     var duplicate=levels.LevelScene(bad,file);
     test.assert(duplicate.error!="","reject duplicate source field");
 
+    const root=text.replace("level Courtyard {","level Courtyard { entity Gold { type=material; color=1,0.4,0; }");
+    const paint=root.replace("entity EastLamp {","entity EastLamp { material=Gold; material_slot=3;")
+        .replace("entity WestLamp {","entity WestLamp { material=Gold;");
+    var custom=levels.LevelScene(paint,file);
+    if (custom.error!="") { print("{str}\n",custom.error); return 1; }
+    const copy=custom.scene.world;
+    const east=copy.find("EastLamp_Screen");
+    const center=copy.find("Lantern_Screen");
+    const west=copy.find("WestLamp_Screen");
+    test.assert(copy.properties(east).get("source_slot").integer()==3 &&
+                copy.properties(center).get("source_slot").integer()==3,"preserve glTF material slots");
+    test.assert(copy.material(east)==0 && copy.material(west)==0 && copy.material(center)>0,
+                "first override never leaks into later instances");
+    test.assert(copy.material(copy.find("EastLamp_Shoe"))==copy.material(copy.find("Lantern_Shoe")) &&
+                copy.material(copy.find("EastLamp_Shoe"))!=0 && copy.material(copy.find("WestLamp_Shoe"))==0,
+                "one slot or all slots");
+    test.assert(copy.properties(east).get("part").integer()==copy.properties(center).get("part").integer(),
+                "material overrides share geometry");
+    custom.scene.release();
+    for (field in ["material_slot=3;","material=Missing;","material=Gold; material_slot=0.2;",
+                   "material=Gold; material_slot=4;","material=Gold; material_slot=-1;"]) {
+        var invalid=levels.LevelScene(root.replace("entity EastLamp {","entity EastLamp { "+field),file);
+        test.assert(invalid.error!="" && invalid.scene.world.count()==1,"invalid override rejected: "+field);
+        invalid.scene.release();
+    }
+
     var result=levels.LevelScene(text,file);
     if (result.error!="") {
         print("{str}\n",result.error);

@@ -12,7 +12,7 @@ var Instances() => {
     private var materials=names.Index();
     private var spans=import("std.collections").numbers();
 
-    private var duplicate(tree,root,span) => {
+    private var duplicate(tree,root,span,base) => {
         const original=spans.get(span);
         const start=spans.get(span+1);
         const end=spans.get(span+2);
@@ -28,11 +28,42 @@ var Instances() => {
             const label=std.result(props.get("label"));
             if (label.ok) tree.set_property(id,"label",label.value);
             if (tree.kind(i)=="model") {
-                tree.set_geometry(id,"model",tree.material(i));
+                // The first instance may itself have an override. Rebuild from
+                // the imported slot, never from that instance's current paint.
+                const source=props.get("source_slot");
+                tree.set_geometry(id,"model",base+source.integer());
+                tree.set_property(id,"source_slot",source);
                 tree.set_property(id,"part",props.get("part"));
             }
         }
         return "";
+    }
+
+    // Only imported children in this particular load are affected. Explicit
+    // children in the TML and meshes belonging to other instances are separate.
+    var place_bound(scene,root,folder,src,fields,library) => {
+        if (!fields.has("material")) {
+            if (fields.has("material_slot")) return "material_slot requires a shared material";
+            return this.place(scene,root,folder,src);
+        }
+        const name=fields.text("material","");
+        const target=fields.number("material_slot",-1.0);
+        if (fields.error!="") return fields.error;
+        if (fields.has("material_slot") && !(target>=0.0 && target<=255.0 && target==double(num(target))))
+            return "material_slot must be an integer in [0,255]";
+        const index=library.get(name);
+        if (index<0) return "unknown material "+name+" (declare it before use)";
+        const first=scene.world.capacity();
+        const reason=this.place(scene,root,folder,src);
+        if (reason!="") return reason;
+        var applied=false;
+        for (i in first..scene.world.capacity()) {
+            if (scene.world.kind(i)!="model") continue;
+            if (target>=0.0 && scene.world.properties(i).get("source_slot").integer()!=num(target)) continue;
+            if (!scene.world.set_geometry(i,"model",index)) return "cannot assign model material";
+            applied=true;
+        }
+        return applied ? "" : "no imported primitive uses the selected material slot";
     }
 
     var place(scene,root,folder,src) => {
@@ -61,7 +92,7 @@ var Instances() => {
         const json=import("std.json");
         const key=json.from_string(file).encode()+json.from_string(image).encode()+json.from_integer(num(slot)).encode();
         const index=files.get(key);
-        if (index>=0 && clip=="") return this.duplicate(scene.world,root,index);
+        if (index>=0 && clip=="") return this.duplicate(scene.world,root,index,materials.get(key));
         const first=scene.world.capacity();
         var decoder=gltf.Decoder();
         decoder.scene=scene;
