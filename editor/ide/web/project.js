@@ -1,5 +1,6 @@
 import {state as S,act,$,api,base,ext,query,request,guard,log,emit,on,debounce,dirty,tabFor,file,toast,within,setting,demo} from './core.js'
 import {importsFromScripts} from './symbols.js'
+import {withLevels,levelsSetup} from './levels.js'
 import {remember} from './drafts.js'
 
 export async function refreshSources() {
@@ -8,15 +9,20 @@ export async function refreshSources() {
     if(listing.truncated)log('全局搜索已达到 32 MiB 索引上限。','warning')
     emit('index');refreshGraph()
 }
-let scans=0
+let scans=0,baseGraph
+function updateGraph(){
+    if(!baseGraph)return
+    const data=withLevels(baseGraph)
+    S.graph={...data,edges:[...data.edges,...importsFromScripts()]}
+    act.issues('assets',data.issues.map(i=>({path:i.file,line:i.line,column:1,source:'资源',severity:i.level,message:i.detail})))
+    emit('graph')
+}
 async function graph() {
     const revision=++scans
     try {
         const data=await api('graph')
         if(scans!==revision)return
-        S.graph={...data,edges:[...data.edges,...importsFromScripts()]}
-        act.issues('assets',data.issues.map(i=>({path:i.file,line:i.line,column:1,source:'资源',severity:i.level,message:i.detail})))
-        emit('graph')
+        baseGraph=data;updateGraph()
     } catch(e){log('无法读取资源引用 · '+e.message,'error')}
 }
 export const refreshGraph=debounce(graph,350)
@@ -58,6 +64,7 @@ export async function moveTabs(before,after) {
 }
 export async function startProject(project) {
     accept(project)
+    levelsSetup();on('levelIndex',updateGraph)
     const options=setting('settings')||{}
     Object.assign(S.settings,options)
     Object.assign(act,{refresh,refreshGraph,moveTabs})

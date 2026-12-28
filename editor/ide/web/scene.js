@@ -1,5 +1,6 @@
 import {state as S,act,$,api,demo,file,base,dir,ext,el,btn,span,icon,emit,guard,toast,log,on,debounce,
     textOf,clamp,tabFor,phone,blob,download} from './core.js'
+import {tmlError} from './levels.js'
 import {replace} from './editor.js'
 import {axes} from './axes.js'
 import {setupCamera} from './camera.js'
@@ -145,8 +146,7 @@ export async function ensureScene(tab,request={},selected) {
             return false
         }
         if(!background&&S.tab===tab)progress('预览未更新 · 查看问题',true)
-        const line=+(error.message.match(/(?:line |:)(\d+)[:\s]/)?.[1]||1)
-        act.issues(tab.path,[{path:tab.path,line,column:1,severity:'error',message:error.message,source:'TML'}])
+        act.issues(tab.path,[tmlError(tab.path,error)])
         log(error.message,'error','TML')
         if(request.changes)toast(error.message,'error')
         return false

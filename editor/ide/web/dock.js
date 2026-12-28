@@ -53,7 +53,8 @@ function references(host) {
         const link=inbound?edge.from:edge.to
         const row=btn(inbound?'ArrowLeft':'ArrowRight',edge.from+' → '+edge.to,()=>inbound&&edge.line?
             act.goto(link,edge.line):act.open(link),'','edge',15)
-        row.append(span(inbound?'被引用':'依赖',inbound?'accent':'ok'),span(link,'truncate fill'),span(edge.entity,'truncate muted'),
+        row.append(span(edge.target?'场景内':inbound?'被引用':'依赖',inbound?'accent':'ok'),
+            span(edge.target?edge.entity+' → '+edge.target:link,'truncate fill'),span(edge.target?'':edge.entity,'truncate muted'),
             span(edge.field,'truncate muted'),span(edge.line?'行 '+edge.line:'','muted'))
         row.disabled=!file(link)
         list.append(row)

@@ -1,5 +1,6 @@
 import {state as S,act,$,el,span,btn,icon,file,blank,base,dir,ext,bytes,textOf,names,typeOf,glyph,on,guard,debounce,
     fileIcon,url,demo,download,log,phone} from './core.js'
+import {outlineFor} from './levels.js'
 import {menu} from './dialogs.js'
 import {group,pair,heading,properties,propertyActions} from './properties.js'
 import {thumbnail} from './resources.js'
@@ -97,14 +98,15 @@ function draw() {
     else if(t.kind==='script'){
         heading(root,'Braces',base(t.path),'Bid  ·  '+t.cm.doc.lines+' 行'+(t.editable?'':'  ·  只读'))
         outline(root,t);edges(root,t.path)
-    }else if(t.kind==='scene'&&t.mode==='source'&&t.path===S.scene?.path){
+    }else if(t.kind==='scene'&&t.mode==='source'){
         heading(root,'Box',base(t.path),'场景源码')
-        const entities=group(root,'Layers','实体',String(S.scene.nodes.length))
-        entities.className='stack symbol-list'
-        for(const n of S.scene.nodes)entities.append(btn('Box',n.name,()=>{
-            const line=Array.from(S.scene.text).slice(0,n.start).join('').split('\n').length
-            return act.goto(t.path,line)
-        },n.name,'symbol',14))
+        const names=outlineFor(t),issue=S.issues.find(i=>i.path===t.path&&i.source==='TML')
+        if(!names)root.append(issue?blank('CircleAlert','TML 语法错误',issue.message):blank('LoaderCircle','正在读取实体'))
+        else{
+            const entities=group(root,'Layers','实体',String(names.length))
+            entities.className='stack symbol-list'
+            for(const n of names)entities.append(btn('Box',n.name,()=>act.goto(t.path,n.line),n.name,'symbol',14))
+        }
     }else if(t.kind==='scene'&&t.mode!=='source')root.append(blank('LoaderCircle','正在读取场景'))
     else asset(root,t,false)
     root.scrollTop=scroll

@@ -38,7 +38,7 @@ function run(job){
     })
 }
 export function stage(job){
-    const id=++pending
+    const id=job.outline?pending:++pending
     const work=queue.then(()=>{
         if(id!==pending&&!job.changes&&!job.outline)throw new DOMException('预览已过期','AbortError')
         return run({...job,renderer:S.settings.viewport})
