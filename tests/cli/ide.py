@@ -40,6 +40,40 @@ def transactions(project, api):
     assert not api("trash") and (project / "texts/c.txt").read_bytes() == body
 
 
+def recycling(project, api):
+    name = "Props"
+    target = project / name
+    inner = target / "room"
+    inner.mkdir(parents=True)
+    (inner / "empty").mkdir()
+    scene = inner / "stone.bid"
+    scene.write_text("var version=1;\n")
+    (target / "view.bid").write_text('var stone=import("Props.room.stone");\n')
+    props = {"path": name, "folder": True}
+    report = api("trash", {**props, "preview": True})
+    assert report["count"] == 4 and report["files"] == 2
+    scene.write_text("var version=2;\n")
+    api("trash", {**props, "revision": report["revision"]}, 409)
+    link = target / "hidden"
+    link.symlink_to(project)
+    api("trash", {**props, "preview": True}, 400)
+    link.unlink()
+    ref = project / "Uses.bid"
+    ref.write_text('var stone=import("Props.room.stone");\n')
+    report = api("trash", {**props, "preview": True})
+    api("trash", {**props, "revision": report["revision"]}, 400)
+    assert scene.is_file()
+    ref.unlink()
+    key = api("trash", {**props, "revision": report["revision"]})
+    assert not target.exists() and api("trash")[0]["size"] == report["size"]
+    target.mkdir()
+    api("restore", key, 400)
+    assert not any(target.iterdir())
+    target.rmdir()
+    api("restore", key)
+    assert not api("trash") and scene.read_text() == "var version=2;\n" and (inner / "empty").is_dir()
+
+
 def modules(project, api):
     src, dst = "script.bid", "texts/sun.bid"
     main = project / "main.bid"
@@ -135,6 +169,7 @@ def ide(root):
         compiler(api)
         transactions(project, api)
         modules(project, api)
+        recycling(project, api)
         levels(project, api)
     with live("edit", root / "Game") as request:
         assert request("/editor/api/tree")["title"] == "Game"

@@ -7,7 +7,7 @@ import {menu} from './dialogs.js'
 import {stage} from './stage.js'
 import {relocate} from './move-preview.js'
 import {updateLinks} from './sample-graph.js'
-import {setup,get,items,cleanAssets,metadata,text,history,trash,write} from './store.js'
+import {setup,get,items,cleanAssets,metadata,text,history,trash,previewTrash,write} from './store.js'
 
 const cache=new Map()
 let tree,docs,snapshot,graph
@@ -94,7 +94,7 @@ export async function serve(route,data) {
             if(!params.has('id'))return history(path).map(metadata)
             return {text:text(history(path).find(i=>i.id===params.get('id')))}
         }
-        case 'trash':if(!data)return trash();break
+        case 'trash':if(!data)return trash();if(data.preview)return previewTrash(data.path);break
         case 'upload':return write(cmd,{path,mime:data.type,data:new Uint8Array(await data.arrayBuffer())})
         case 'save':case 'duplicate':case 'create':case 'rename':case 'restore':break
         default:throw Error('此操作需要本机 Tenon SDK')

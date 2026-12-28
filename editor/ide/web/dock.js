@@ -78,10 +78,11 @@ async function history(host,revision) {
     if(token!==revision)return
     for(const entry of rows){
         const row=el('div','history-row row')
-        row.append(icon(trash?'Trash2':'Clock3',15),span(trash?entry.path:base(t.path),'truncate fill'),
+        const folder=trash&&entry.directory,tag=folder?' · '+(entry.count||0)+' 项':''
+        row.append(icon(folder?'Folder':trash?'Trash2':'Clock3',15),span(trash?entry.path+tag:base(t.path),'truncate fill'),
             span(bytes(entry.size),'muted small'),span(time(entry.time),'small muted'))
         if(trash)row.append(btn('RotateCcw','还原',async()=>{
-            if(!await confirm('还原文件','将 '+entry.path+' 放回原路径？','还原'))return
+            if(!await confirm(folder?'还原整个文件夹':'还原文件','将 '+entry.path+tag+' 放回原路径？','还原'))return
             await api('restore',{id:entry.id});await act.refresh();draw();toast('已还原 '+entry.path)
         },'还原','solid',14))
         else row.append(btn('GitCompare','对比和还原',async()=>{

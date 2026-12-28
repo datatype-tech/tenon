@@ -1,7 +1,7 @@
 import {referencesTo} from './link-sources.js'
 import {scanLevels} from './levels.js'
 import {createFilm} from './timeline-files.js'
-import {$,state as S,act,api,query,request,toast,log,el,span,icon,demo,guard,base,ext,dir,stem,file,within,
+import {$,state as S,act,api,query,request,toast,log,bytes,el,span,icon,demo,guard,base,ext,dir,stem,file,within,
     dirty,modified,join,blob,download,url} from './core.js'
 import {createMotion} from './motion-data.js'
 import {dropped,folders} from './folders.js'
@@ -94,10 +94,17 @@ async function remove(f) {
     const risks=refs.length?'\n\n以下 '+refs.length+' 个文件的引用可能失效\n'+refs.slice(0,12).join('\n')+
         (refs.length>12?'\n…':''):''
     const warning=graph?'动态引用可能未收录。':'依赖索引未能刷新，可能遗漏引用。'
-    const title=f.path+risks+'\n\n'+warning+'可从底部的历史面板恢复。'
+    const args={path:f.path,stamp:f.stamp,folder:f.kind==='dir'}
+    let summary=''
+    if(args.folder){
+        const report=await api('trash',{...args,preview:true})
+        args.revision=report.revision
+        summary='\n共 '+report.files+' 个文件，'+(report.count-report.files)+' 个子目录，'+bytes(report.size)
+    }
+    const title=f.path+summary+risks+'\n\n'+warning+'可从底部的历史面板恢复。'
     if(!await confirm('移到回收站',title,'移动',true))return
     check()
-    await api('trash',{path:f.path,stamp:f.stamp,folder:f.kind==='dir'})
+    await api('trash',args)
     for(const t of affected())if(!dirty(t))await act.close(t,true)
     await act.refresh();toast('已移到回收站')
 }

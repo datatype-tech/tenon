@@ -24,7 +24,7 @@ def module(name):
     return name[:-4].replace("/", ".")
 
 
-def matches(text, target):
+def imports(text):
     words = []
     for token in TOKEN.finditer(text):
         value = token[0]
@@ -32,8 +32,8 @@ def matches(text, target):
             continue
         if len(words) == 3 and value == ")":
             arg = words[2]
-            if words[0][0] == "import" and words[1][0] == "(" and arg[0] == '"' + target + '"':
-                yield arg.start() + 1, arg.end() - 1
+            if words[0][0] == "import" and words[1][0] == "(" and arg[0].startswith('"') and arg[0].endswith('"'):
+                yield arg[0][1:-1], arg.start() + 1, arg.end() - 1
         words = [*words[-2:], token]
 
 
@@ -49,7 +49,7 @@ def users(root, source):
         if target.encode() not in raw:
             continue
         data = decode(raw)
-        spans = list(matches(data["text"], target))
+        spans = [(a, b) for mod, a, b in imports(data["text"]) if mod == target]
         if spans:
             yield name, data, spans
 
@@ -58,6 +58,19 @@ def imported_by(root, source):
     if package(root, source):
         return []
     return [name for name, _, _ in users(root, source) if name != source]
+
+
+def users_of_folder(root, folder):
+    prefix = folder + "/"
+    scripts = [r["path"] for r in tree(root) if r["kind"] == "script" and not package(root, r["path"])]
+    targets = {module(p) for p in scripts if p.startswith(prefix)}
+    if targets:
+        for path in scripts:
+            if path.startswith(prefix):
+                continue
+            text = decode(read(locate(root, path)))["text"]
+            if any(mod in targets for mod, _, _ in imports(text)):
+                yield path
 
 
 def plan(root, source, destination):

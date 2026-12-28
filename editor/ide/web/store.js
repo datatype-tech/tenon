@@ -14,7 +14,8 @@ export const get=path=>local.changes.has(path)?local.changes.get(path):original.
 export const metadata=entry=>{const {data,...rest}=entry;return rest}
 export const text=entry=>dec.decode(entry.data).replace(/\r\n/g,'\n')
 export const history=path=>local.history.get(path)||[]
-export const trash=()=>[...local.trash].reverse().map(([id,item])=>({id,path:item.path,size:item.size,time:item.time}))
+export const trash=()=>[...local.trash].reverse().map(([id,item])=>({id,path:item.path,size:item.size,time:item.time,
+    directory:item.kind==='dir',count:item.children?.length||0}))
 
 export async function setup(entries,binaries,id) {
     original=new Map(entries.map(e=>[e.path,binaries?{...e,data:binaries[e.path]}:e]))
@@ -75,6 +76,12 @@ function save({path,revision,text}) {
     local.history.set(path,[{id:token(),size:current.size,data:current.data,time:Date.now()},...history(path)].slice(0,32))
     return result
 }
+export function previewTrash(path){
+    const entries=items(),contents=entries.filter(item=>item.path.startsWith(path+'/'))
+    const files=contents.filter(item=>item.kind!=='dir')
+    return {count:contents.length,files:files.length,size:files.reduce((n,f)=>n+f.size,0),
+        revision:new Map(entries.map(f=>[f.path,f.stamp]))}
+}
 function mutate(route,arg) {
     const {path,destination}=arg
     if(route==='save')return arg.files.map(save)
@@ -87,20 +94,37 @@ function mutate(route,arg) {
     if(route==='restore'){
         const item=local.trash.get(arg.id)
         if(!item)throw Error('未找到回收站记录')
-        check(item.path)
+        const {children=[],time,...root}=item
+        const names=new Set(items().map(f=>f.path.normalize().toLowerCase()))
+        let result
+        for(const source of [root,...children]){
+            const key=source.path.normalize().toLowerCase()
+            if(names.has(key))throw Error('目标名称冲突 · '+source.path)
+            names.add(key)
+            check(source.path)
+            const row=update(source===root&&root.kind==='dir'?{...root,size:0}:source)
+            if(!result)result=row
+        }
         local.trash.delete(arg.id)
-        return update(item)
+        return result
     }
     const current=get(path)
     if(!current)throw Error('文件不存在')
     if(route!=='duplicate'&&!owned&&original.has(path))throw Error('为保留演示资源，请在本机 SDK 中移动或删除原始文件')
-    if(items().some(item=>item.path.startsWith(path+'/')))throw Error('请先移走目录中的内容')
     if(route==='trash'){
-        const id=token()
-        local.trash.set(id,{...current,time:Date.now()})
-        local.changes.set(path,null)
+        if(['main.bid','bid.mod','assets','prefabs','sources'].includes(path))throw Error('不能移除入口或资源根目录')
+        if(current.stamp!==arg.stamp)throw Error('文件已更改，请刷新工程')
+        const entries=items()
+        if(arg.revision)checkRevision(entries,arg.revision)
+        const children=entries.filter(f=>f.path.startsWith(path+'/')).sort((a,b)=>a.path.length-b.path.length)
+        if(children.length&&!arg.revision)throw Error('请先确认目录内容')
+        if(!owned&&children.some(f=>original.has(f.path)))throw Error('请先创建工程副本')
+        const id=token(),size=children.reduce((sum,f)=>sum+(f.size||0),current.size||0)
+        local.trash.set(id,{...current,time:Date.now(),size,children})
+        for(const row of [current,...children])local.changes.set(row.path,null)
         return {id}
     }
+    if(items().some(item=>item.path.startsWith(path+'/')))throw Error('请先移走目录中的内容')
     check(destination)
     if(current.kind!=='dir'&&ext(path)!==ext(destination))throw Error('请保留文件类型')
     if(route==='rename')local.changes.set(path,null)

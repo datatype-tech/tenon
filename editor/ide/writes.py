@@ -127,14 +127,21 @@ def operation(project, command, data):
         return create(root, name, data.get("text", ""), folder=directory)
     path = locate(root, name, folder=directory)
     if command == "trash":
-        if not directory:
-            graph = Graph(project.app, root, root / "assets").scan()
-            refs = sorted({e["from"] for e in graph["edges"] if e["to"] == name and e["from"] != name})
-            if kind(path) == "script":
-                refs.extend(modules.imported_by(root, name))
-            if refs:
-                raise ValueError("文件仍被引用，请先移除引用 · " + "、".join(refs[:6]))
-        return history.discard(root, path, name, data.get("stamp"))
+        if directory and data.get("preview") is True:
+            return history.inspect_folder(path, name)
+
+        def included(value):
+            return value == name or (directory and value.startswith(name + "/"))
+
+        graph = Graph(project.app, root, root / "assets").scan()
+        refs = {e["from"] for e in graph["edges"] if included(e["to"]) and not included(e["from"])}
+        if directory:
+            refs.update(modules.users_of_folder(root, name))
+        elif kind(path) == "script":
+            refs.update(modules.imported_by(root, name))
+        if refs:
+            raise ValueError("文件仍被引用，请先移除引用 · " + "、".join(sorted(refs)[:6]))
+        return history.discard(root, path, name, data.get("stamp"), data.get("revision"))
     dest = data.get("destination")
     new = destination(root, dest, directory)
     if not directory and (path.suffix != new.suffix or kind(path) != kind(new)):

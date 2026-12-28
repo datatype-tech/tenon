@@ -5,7 +5,7 @@ import re
 import secrets
 import time
 
-from .files import decode, digest, locate
+from .files import decode, digest, kind, locate, stamp, valid as allowed
 from jobs import Busy, directory
 
 
@@ -50,21 +50,49 @@ def snapshots(root, name, key=None):
             if valid(f.name) and not f.is_symlink() and f.is_file()]
 
 
-def discard(root, path, name, mark):
-    from .files import stamp
-    if name in {"main.bid", "bid.mod"}:
-        raise ValueError("不能删除项目入口")
-    if path.is_dir() and any(path.iterdir()):
-        raise ValueError("请先移走目录中的文件")
-    if not path.is_dir() and stamp(path) != mark:
-        raise Busy("文件已更改，请刷新后再试")
+def inspect_folder(path, name):
+    """Snapshot just what the explorer can show. Include empty subfolders."""
+    records, size, files = [], 0, 0
+
+    def visit(parent, prefix):
+        nonlocal size, files
+        records.append([prefix, "dir", stamp(parent)])
+        for child in sorted(parent.iterdir()):
+            rel = prefix + "/" + child.name
+            if (child.is_symlink() or not allowed(child.name) or len(rel) > 1024
+                    or rel.count("/") >= 48 or len(records) >= 60000):
+                raise ValueError("目录中存在工程视图不能管理的内容 · " + rel)
+            if child.is_dir():
+                visit(child, rel)
+            elif child.is_file() and kind(child):
+                records.append([rel, "file", stamp(child)])
+                size += child.stat().st_size
+                files += 1
+            else:
+                raise ValueError("目录中存在不支持的文件 · " + rel)
+
+    visit(path, name)
+    return {"revision": digest(json.dumps(records).encode()), "size": size, "count": len(records)-1, "files": files}
+
+
+def discard(root, path, name, mark, revision=None):
+    if name in {"main.bid", "bid.mod", "assets", "prefabs", "sources"}:
+        raise ValueError("不能删除项目入口或资源根目录")
+    if path.is_dir():
+        info = inspect_folder(path, name)
+        if (revision or info["count"]) and revision != info["revision"]:
+            raise Busy("目录已更改，请重新确认")
+    else:
+        if stamp(path) != mark:
+            raise Busy("文件已更改，请刷新后再试")
+        info = {"size": path.stat().st_size}
     key = token()
     folder = internal(root, "trash") / key
     folder.mkdir()
     try:
         with (folder / "info").open("x", encoding="utf8") as stream:
             json.dump({"path": name, "id": key, "time": time.time_ns() // 10**6,
-                       "size": path.stat().st_size, "directory": path.is_dir()}, stream)
+                       "directory": path.is_dir(), **info}, stream)
         os.rename(path, folder / "file")
     except BaseException:
         (folder / "info").unlink(missing_ok=True)
@@ -95,12 +123,17 @@ def restore(root, key):
     folder = internal(root, "trash") / key
     data = entry(folder)
     old = folder / "file"
-    path = locate(root, data["path"], new=True, folder=old.is_dir())
+    from .writes import destination
+    path = destination(root, data["path"], folder=old.is_dir())
     if old.is_dir():
-        if any(old.iterdir()):
-            raise ValueError("只允许还原空目录")
-        path.mkdir()
-        old.rmdir()
+        from .folders import publish
+        snap = inspect_folder(old, data["path"])
+        if data.get("revision"):
+            if snap["revision"] != data["revision"]:
+                raise Busy("回收站目录已更改，请先检查文件")
+        elif snap["count"]:
+            raise ValueError("旧目录记录中含有未知内容")
+        publish(old, path)
     elif old.is_file():
         os.link(old, path)
         old.unlink()
