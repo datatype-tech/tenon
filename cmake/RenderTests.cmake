@@ -36,6 +36,8 @@ tenon_cli_test(move_assets move_assets)
 tenon_cli_test(move_folders move_folders)
 tenon_test(cli.regions "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/regions.py"
     "${BID}" "$<TARGET_FILE:tenon_native>")
+tenon_test(cli.layers "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/layers.py"
+    "${app}" "${BID}" "$<TARGET_FILE:tenon_native>")
 tenon_cli_test(studio studio)
 tenon_cli_test(frames frames)
 tenon_cli_test(qualify qualify)

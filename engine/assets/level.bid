@@ -66,30 +66,6 @@ var Preparation() => {
         return "";
     }
 
-    private var light(f,kind,id) => {
-        const d=f.vec("direction",[0.0,-1.0,0.0]);
-        const rgb=m.mul(f.vec("color",one),f.number("intensity",1.0));
-        const range=f.number("range",1000.0);
-        const radius=f.number("radius",0.0);
-        const angle=f.number("angle",0.5);
-        const inner=f.number("inner",15.0);
-        const outer=f.number("outer",30.0);
-        if (f.error!="") return f.error;
-        if (kind=="sun") {
-            if (angle<0.0 || angle>=90.0) return "invalid sun angle";
-            scene.bind_light(id,0,d,rgb,1e6,m.tangent(angle),0.0,0.0);
-        } else if (kind=="rect") {
-            const w=f.number("width",1.0);
-            const h=f.number("height",1.0);
-            if (f.error!="" || w<=0.0 || h<=0.0) return "invalid area light";
-            scene.bind_light(id,3,d,rgb,range,0.0,w,h);
-        } else if (kind=="spot") {
-            if (inner<0.0 || inner>=outer || outer>180.0) return "invalid spotlight angles";
-            scene.bind_light(id,2,d,rgb,range,radius,inner,outer);
-        } else scene.bind_light(id,1,d,rgb,range,radius,0.0,0.0);
-        return "";
-    }
-
     private var entity(id) => {
         var f=fields.Fields(scene.world.properties(id));
         const kind=f.text("type","group");
@@ -154,7 +130,7 @@ var Preparation() => {
                 if (!scene.camera.grade.set(channel,value)) return "invalid camera "+key;
             }
         } else if (kind=="light" || kind=="point" || kind=="sun" || kind=="spot" || kind=="rect") {
-            return this.light(f,kind,id);
+            return import("engine.assets.level_light").apply(scene,f,kind,id);
         } else if (shape!="") {
             const message=this.geometry(f,id,shape);
             return message!="" ? message : mesh.tessellate(scene.world,id,f);
@@ -162,6 +138,7 @@ var Preparation() => {
         return f.error;
     }
 
+    var layers=import("engine.assets.layers").Assembly();
     var processed=0;
     var total=0;
     private var source="";
@@ -180,9 +157,28 @@ var Preparation() => {
     // A single model or map import is indivisible. Zero disables a limit.
     var step(limit,until) => {
         if (error!="") return -1;
+        // Each sublevel parse consumes a work slot. Keep declarations together
+        // and route relative paths to the level which owns the entity.
+        var remaining=limit;
+        while (layers.pending()) {
+            error=layers.append(scene.world);
+            if (error!="") return -1;
+            scene.declarations=scene.world.capacity();
+            total=scene.declarations-1;
+            if (remaining>0) {
+                remaining--;
+                if (remaining==0) return 0;
+            }
+            if (until>0.0 && import("native.regions").clock()>=until) return 0;
+        }
         const from=processed;
         while (processed<total) {
             processed++;
+            const file=layers.next(processed);
+            if (file!="") {
+                source=file;
+                folder=import("std.path").dirname(file);
+            }
             const message=this.entity(processed);
             if (message!="") {
                 error=source+": "+scene.world.name(processed)+": "+message;
@@ -190,7 +186,7 @@ var Preparation() => {
                 scene=render.Scene();
                 return -1;
             }
-            if (processed<total && ((limit>0 && processed-from>=limit) ||
+            if (processed<total && ((remaining>0 && processed-from>=remaining) ||
                 (until>0.0 && import("native.regions").clock()>=until))) return 0;
         }
         if (scene.timeline.count()>0) scene.rig=models.lead;

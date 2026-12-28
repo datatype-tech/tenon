@@ -19,12 +19,17 @@ var Game() => {
     var pilot() => import("tenon.engine.gameplay.command").Command();
     var draw(id,capture) => {
         frame++;
-        const x=frame<=18 ? 0.0 : (frame<=35 ? 10.0 : (frame<=37 ? 20.0 : 30.0));
+        const x=frame<=32 ? 0.0 : (frame<=53 ? 10.0 : (frame<=55 ? 20.0 : 30.0));
         const result=world.tick(x,0.0,x<20.0 ? 5.0 : 0.0,0.0);
-        if (world.changed) swaps++;
+        if (world.changed) {
+            swaps++;
+            const wall=world.scene.world.find("Lane__Wall");
+            if (world.current<2 && (wall<=0 || world.scene.world.transform(wall)[3]!= -1.5)) return false;
+            if (world.current==2 && wall>=0) return false;
+        }
         if (world.warmed) warm=true;
         if (world.metric(0)>world.metric(1) || world.metric(6)>1 || world.metric(8)>1) return false;
-        if (result<0 && frame<38) {
+        if (result<0 && frame<56) {
             print("regions: {str}\n",world.error);
             return false;
         }

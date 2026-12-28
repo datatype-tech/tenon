@@ -1,0 +1,119 @@
+// A region holds a main level plus spatially overlapping sublevels. Collect
+// all declarations before glTF import so identical models can share geometry.
+private var c=import("std.collections");
+private var path=import("std.path");
+private var std=import("std");
+private var m=import("engine.core.math3");
+private var json=import("std.json");
+private var tree=import("engine.core.world");
+private var tml=import("engine.tml.level");
+
+var local(name) => name!="" && name.bytes()<=4095 && !path.is_absolute(name) &&
+    !name.contains("\\") && !name.contains(":") && !name.contains("//") &&
+    !("/"+name+"/").contains("/../") && !("/"+name+"/").contains("/./");
+
+var Catalog() => {
+    var starts=c.numbers();
+    var names=c.strings();
+    var levels=c.strings();
+    private var offsets=c.doubles();
+    var position(i) => [offsets.get(3*i),offsets.get(3*i+1),offsets.get(3*i+2)];
+    var size(i) => i<0 || i+1>=starts.length() ? 0 : starts.get(i+1)-starts.get(i);
+    var clear() => { starts.clear(); levels.clear(); names.clear(); offsets.clear(); }
+    var record(folder,item) => {
+        if (starts.length()==0) starts.push(0);
+        const group=std.result(item.get("layers"));
+        const first=names.length();
+        if (group.ok) {
+            const rows=group.value;
+            if (rows.kind()!="array" || rows.length()>64) return false;
+            for (i in 0..rows.length()) {
+                const row=rows.at(i);
+                if (row.kind()!="object") return false;
+                for (k in 0..row.length()) {
+                    const field=row.key(k);
+                    if (field!="name" && field!="level" && field!="pos") return false;
+                }
+                var fields=import("engine.tml.fields").Fields(row);
+                const name=fields.text("name","");
+                const level=fields.text("level","");
+                const offset=fields.vec("pos",[0.0,0.0,0.0]);
+                if (fields.error!="" || !tree.valid_name(name) || name=="Game" || name.contains("__") ||
+                    !local(level) || !level.ends_with(".tnm")) return false;
+                for (j in first..names.length()) if (names.get(j)==name) return false;
+                for (value in offset) {
+                    if (!(value>= -1e9 && value<=1e9)) return false;
+                    offsets.push(value);
+                }
+                names.push(name);
+                levels.push(path.join(folder,level));
+            }
+        }
+        starts.push(names.length());
+        return true;
+    }
+}
+
+private var remap(props,key,world,prefix) => {
+    const value=props.get(key);
+    if (value.kind()!="string") return value;
+    const text=value.string();
+    if (key=="material") return json.from_string(prefix+text);
+    if (text.starts_with("$") && world.find(text.slice(1,text.length()))>0)
+        return json.from_string("$"+prefix+text.slice(1,text.length()));
+    return value;
+}
+
+private var merge(target,source,name,pos) => {
+    const root=target.spawn(name,0);
+    if (root<0 || !target.set_local(root,m.transform(pos,[0.0,0.0,0.0],[1.0,1.0,1.0])))
+        return "duplicate or invalid layer "+name;
+    const prefix=name+"__";
+    for (i in 1..source.capacity()) {
+        const label=prefix+source.name(i);
+        const id=target.spawn(label,root+source.parent(i));
+        if (id!=root+i || !target.set_local(id,source.local(i))) return "cannot place "+label;
+        const props=source.properties(i);
+        for (j in 0..props.length()) {
+            const key=props.key(j);
+            const value=remap(props,key,source,prefix);
+            if (key=="type" && (value.string()=="camera" || value.string()=="sky"))
+                return "place sky and camera in the main level";
+            if (!target.set_property(id,key,value)) return "cannot set "+label+"."+key;
+        }
+    }
+    return "";
+}
+
+var Assembly() => {
+    private var layers=Catalog();
+    private var cursor=0;
+    private var remaining=0;
+    private var roots=c.numbers();
+    private var files=c.strings();
+    private var part=0;
+    var plan(catalog,index) => {
+        remaining=catalog.size(index);
+        if (remaining==0) return;
+        layers=catalog;
+        cursor=layers.starts.get(index);
+    }
+    var pending() => remaining>0;
+    var append(target) => {
+        const file=layers.levels.get(cursor);
+        const input=std.result(import("std.fs").read(file));
+        if (!input.ok) return "cannot read layer "+file;
+        const layer=tml.Level(input.value,file);
+        if (layer.error!="") return layer.error;
+        roots.push(target.capacity());
+        files.push(file);
+        const reason=merge(target,layer.world,layers.names.get(cursor),layers.position(cursor));
+        cursor++; remaining--;
+        return reason=="" ? "" : file+": "+reason;
+    }
+    var next(id) => {
+        if (part>=roots.length() || id!=roots.get(part)) return "";
+        part++;
+        return files.get(part-1);
+    }
+}

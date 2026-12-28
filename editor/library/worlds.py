@@ -1,18 +1,23 @@
 """Build region dependency lists from actual level and glTF references."""
 from collections import defaultdict
 import json
-import math
+import os
+import tempfile
+from pathlib import Path
 
 from .dependencies import read
+from .partitions import check, entries, expand, validate
 from .document import local
 
 SUPPORTED = {".png", ".jpg", ".jpeg", ".glb", ".gltf", ".bin", ".tgi", ".hdr"}
 
 
 def parse(file):
+    if file.suffix == ".tnw" and file.stat().st_size > 2**20:
+        raise ValueError("World manifest exceeds 1 MiB")
     data = json.loads(read(file))
     cells = data.get("regions") if isinstance(data, dict) else None
-    if (not isinstance(cells, list) or not 1 <= len(cells) <= 1024 or data.get("version") != 1 or
+    if (not isinstance(cells, list) or not 1 <= len(cells) <= 1024 or type(data.get("version")) is not int or data["version"] != 1 or
             any(not isinstance(row, dict) for row in cells)):
         raise ValueError("Expected world version 1 with 1–1024 regions")
     for field, default, low, high in (("budget_kib", 32768, 64, 524288), ("blocks", 4, 1, 256),
@@ -28,14 +33,53 @@ def parse(file):
 
 
 def index(graph, file):
-    for i, row in enumerate(parse(file)["regions"]):
+    data = parse(file)
+    if "tiles" in data or "margin" in data:
+        raise ValueError("Run tenon assets --world to compile tiles")
+    names, rows, unique = set(), [], set()
+    budget = data.get("budget_kib", 32768) * 1024
+    for i, row in enumerate(data["regions"]):
+        x, z, radius = check(row)
+        if row["name"] in names:
+            raise ValueError(f'Duplicate region {row["name"]}')
+        names.add(row["name"])
         if not isinstance(row.get("files"), list):
             raise ValueError("A generated .tnw needs a files array for every region")
-        for value in [row.get("level"), *row["files"]]:
-            graph.link(file, local(graph.assets, file.parent, value), f"regions[{i}]", name=str(row.get("name", "")))
+        layers = []
+        for item in entries(row.get("layers", [])):
+            level = local(file.parent, file.parent, item["level"])
+            graph.link(file, level, f"regions[{i}].layers", name=item["name"])
+            layers.append(dict(name=item["name"], level=graph.key(level), pos=item.get("pos", [0, 0, 0])))
+        assets = [local(file.parent, file.parent, value) for value in [row.get("level"), *row["files"]]]
+        if (assets[0].suffix != ".tnm" or len(row["files"]) > 8192 or
+                any(p.suffix not in SUPPORTED for p in assets[1:])):
+            raise ValueError(f'Invalid files in {row["name"]}')
+        for asset in assets:
+            graph.link(file, asset, f"regions[{i}]", name=row["name"])
+        files = sorted({graph.key(item) for item in assets[1:]})
+        unique.update(files)
+        if len(unique) > 8192:
+            raise ValueError("A world can contain up to 8192 distinct payload files")
+        total = sum(graph.nodes[key]["size"] for key in files)
+        if total > budget:
+            graph.problem(file, f'{row["name"]} needs {(total+1023)//1024} KiB · budget {budget//1024} KiB')
+        rows.append(dict(name=row["name"], x=x, z=z, radius=radius, level=graph.key(assets[0]),
+                         layers=layers, files=files, bytes=total))
+    graph.nodes[graph.node(file)]["world"] = dict(budget=budget, blocks=data.get("blocks", 4), regions=rows)
 
 
-def write(root, data, source, output):
+def audit(graph):
+    for node in graph.nodes.values():
+        if "world" not in node:
+            continue
+        for cell in node["world"]["regions"]:
+            try:
+                validate(graph.layouts, cell["level"], [(l["name"], l["level"]) for l in cell["layers"]])
+            except ValueError as error:
+                graph.problem(graph.root / node["id"], error)
+
+
+def write(root, data, source, output, layouts):
     assets = root / "assets"
     template = source.resolve(strict=True)
     target = output.resolve()
@@ -49,21 +93,24 @@ def write(root, data, source, output):
         if edge["from"] != edge["to"] and edge["field"] not in ("prefab", "recipe", "import") and not edge["to"].startswith("sdk/"):
             refs[edge["from"]].add(edge["to"])
     world = parse(template)
-    names = set()
+    expand(world)
+    names, unique = set(), set()
     for row in world["regions"]:
         name = row.get("name")
         if not isinstance(name, str) or not name or name in names:
             raise ValueError("Expected a unique region name")
         names.add(name)
-        for key in ("x", "z", "radius"):
-            value = row.get(key, 0)
-            if (type(value) not in (int, float) or not math.isfinite(value) or
-                    key == "radius" and not 0 < value <= 1e9):
-                raise ValueError(f"Invalid {key} for {name}")
-        level = local(template.parent, template.parent, row.get("level"))
-        if level.suffix != ".tnm":
+        main = local(template.parent, template.parent, row.get("level"))
+        levels = {main}
+        layers = []
+        for item in row.get("layers", []):
+            level = local(template.parent, template.parent, item["level"])
+            layers.append((item["name"], level.relative_to(root).as_posix()))
+            levels.add(level)
+        validate(layouts, main.relative_to(root).as_posix(), layers)
+        if any(level.suffix != ".tnm" for level in levels):
             raise ValueError("A region must name a level")
-        work = [level.relative_to(root).as_posix()]
+        work = [level.relative_to(root).as_posix() for level in levels]
         sources, visited = set(), set()
         while work:
             key = work.pop()
@@ -75,11 +122,14 @@ def write(root, data, source, output):
             path = root / key
             if path.suffix in (".tvg", ".tvt"):
                 continue  # streamed independently with embedded coarse data
-            if path != level:
+            if path not in levels:
                 if path.suffix not in SUPPORTED or template.parent not in path.parents:
                     raise ValueError(f"Unsupported world file {key}")
                 sources.add(path.relative_to(template.parent).as_posix())
             work.extend(refs[key] - visited)
+        unique.update(sources)
+        if len(unique) > 8192:
+            raise ValueError("A world can contain up to 8192 distinct payload files")
         row["files"] = sorted(sources)
         size = sum((template.parent / item).stat().st_size for item in sources)
         if size > world.get("budget_kib", 32768) * 1024:
@@ -87,4 +137,9 @@ def write(root, data, source, output):
     raw = (json.dumps(world, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode()
     if len(raw) > 2**20:
         raise ValueError("World manifest exceeds 1 MiB")
-    output.write_bytes(raw)
+    with tempfile.TemporaryDirectory(dir=output.parent, prefix=".tenon-world-") as folder:
+        draft = Path(folder) / "world.tnw"
+        draft.write_bytes(raw)
+        if output.is_file():
+            draft.chmod(output.stat().st_mode & 0o777)
+        os.replace(draft, output)

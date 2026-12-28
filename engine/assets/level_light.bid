@@ -1,0 +1,26 @@
+private var m=import("engine.core.math3");
+private const one=[1.0,1.0,1.0];
+
+var apply(scene,f,kind,id) => {
+    const d=f.vec("direction",[0.0,-1.0,0.0]);
+    const rgb=m.mul(f.vec("color",one),f.number("intensity",1.0));
+    const range=f.number("range",1000.0);
+    const radius=f.number("radius",0.0);
+    const angle=f.number("angle",0.5);
+    const inner=f.number("inner",15.0);
+    const outer=f.number("outer",30.0);
+    if (f.error!="") return f.error;
+    if (kind=="sun") {
+        if (angle<0.0 || angle>=90.0) return "invalid sun angle";
+        scene.bind_light(id,0,d,rgb,1e6,m.tangent(angle),0.0,0.0);
+    } else if (kind=="rect") {
+        const w=f.number("width",1.0);
+        const h=f.number("height",1.0);
+        if (f.error!="" || w<=0.0 || h<=0.0) return "invalid area light";
+        scene.bind_light(id,3,d,rgb,range,0.0,w,h);
+    } else if (kind=="spot") {
+        if (inner<0.0 || inner>=outer || outer>180.0) return "invalid spotlight angles";
+        scene.bind_light(id,2,d,rgb,range,radius,inner,outer);
+    } else scene.bind_light(id,1,d,rgb,range,radius,0.0,0.0);
+    return "";
+}

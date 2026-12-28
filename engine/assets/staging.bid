@@ -31,7 +31,7 @@ var Stage() => {
         if (started) work.scene.release();
         return -1;
     }
-    private var progress(handle,file,until) => {
+    private var progress(handle,file,until,catalog) => {
         if (region<0 || failed || ready) {
             io.tick(handle,-1,-1);
             return failed ? -1 : (ready ? 1 : 0);
@@ -45,9 +45,10 @@ var Stage() => {
             const source=std.result(import("std.fs").read(file));
             if (!source.ok) return this.fail("cannot read "+file);
             work.begin(source.value,file,true);
+            work.layers.plan(catalog,region);
             started=true;
             if (work.error!="") return this.fail(work.error);
-            if (until>0.0 && io.clock()>=until) return 0;
+            if ((limit==1 && work.layers.pending()) || (until>0.0 && io.clock()>=until)) return 0;
         }
         if (io.select(handle)!=1) return this.fail("cannot select region cache");
         const before=work.processed;
@@ -58,7 +59,7 @@ var Stage() => {
         ready=state==1;
         return state;
     }
-    var run(handle,index,file,activate) => {
+    var run(handle,index,file,activate,catalog) => {
         const start=io.clock();
         events=0; spent=0;
         if (region!=index) {
@@ -67,7 +68,7 @@ var Stage() => {
             region=index;
         }
         if (ready && activate) events+=2;
-        const state=this.progress(handle,file,milliseconds>0.0 ? start+milliseconds*0.001 : 0.0);
+        const state=this.progress(handle,file,milliseconds>0.0 ? start+milliseconds*0.001 : 0.0,catalog);
         io.stage(handle,spent,work.processed,work.total,events+(ready && !activate ? 1 : 0),
                  num((io.clock()-start)*1e6));
         return state;

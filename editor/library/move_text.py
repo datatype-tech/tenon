@@ -7,6 +7,7 @@ from urllib.parse import quote, unquote
 
 from .dependencies import LITERAL, MAX_TEXT, PATH, TOKEN, gltf, read
 from .document import splice
+from .partitions import entries as layers
 from .recipes import MANIFEST, RECEIPT, load, records, unique
 
 
@@ -68,7 +69,10 @@ def zones(view, name):
     else:
         doc = json.loads(read(original), object_pairs_hook=unique)
     changed = False
+    parts = list(layers(doc.get("tiles", []), True))
     for row in doc["regions"]:
+        parts.extend(layers(row.get("layers", [])))
+    for row in [*doc["regions"], *parts]:
         if not isinstance(row, dict) or not isinstance(row.get("level"), str) or not row["level"].endswith(".tnm"):
             raise ValueError(f"无效的区域定义 {name}")
         if not isinstance(row.get("files", []), list):

@@ -56,3 +56,28 @@ details{margin-top:6px}
  nav{margin:8px 0}.asset{padding-block:5px}section{padding:18px}
 }
 @media(max-width:390px){header span{display:none}}
+
+#regionMap {border:1px solid var(--stroke);background:#15171c;border-radius:12px;padding:18px;min-width:0}
+.route {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:end}
+.route label {font-size:12px;color:#97e9d2}
+.route label:last-child {color:#ffbfa9}
+.route select {display:block;min-width:0;width:100%;background:#1f2229;color:#e4e7ef;border-radius:6px;
+  font:500 14px system-ui;padding:6px 10px;border:1px solid #353a43;margin-top:5px}
+.route button {height:34px;font:19px/1 system-ui;padding:4px 12px}
+#regionMap svg {display:block;width:100%;margin:15px 0;border-radius:8px;background-color:#0e1015;
+  background-image:radial-gradient(#2c3038 1px,transparent 1px);background-size:16px 16px;min-height:126px}
+.zone {cursor:pointer}
+.zone:hover circle:first-of-type {stroke:#fff;fill-opacity:.22}
+#regionMap text {font-size:15px;font-weight:600;paint-order:stroke;stroke:#16191d;stroke-width:4px}
+.regionStats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-variant-numeric:tabular-nums}
+.regionStats b {display:block;font-size:clamp(14px,1.4vw,20px);font-weight:540}
+.regionStats div:nth-child(2) b {color:#97e9d2}
+.regionStats div:nth-child(3) b {color:#ffbfa9}
+#regionMap p {font-size:12px;margin:12px 0}
+.layerList {display:flex;gap:7px;flex-wrap:wrap}
+.layerList button {font-size:13px;max-width:100%;overflow-wrap:anywhere}
+.layerList small {margin-left:9px;color:#a9b0be}
+@media(max-width:800px){
+ #regionMap{padding:11px}.regionStats{grid-template-columns:1fr 1fr}.route{gap:6px}
+ #regionMap text{font-size:22px}
+}

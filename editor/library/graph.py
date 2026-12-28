@@ -30,7 +30,7 @@ class Graph:
         self.nodes, self.edges, self.issues = {}, [], []
         self.paths = defaultdict(list)
         self.provided = set()
-        self.heads = {}
+        self.heads, self.layouts = {}, {}
 
     def key(self, path):
         if self.root in path.parents:
@@ -58,6 +58,8 @@ class Graph:
             self.problem(file, f"{dest} 不在 tenon.assets 中", line)
 
     def scene(self, file, doc, base, shift=0):
+        if file.suffix.lower() == ".tnm":
+            self.layouts[self.key(file)] = {n: row["values"].get("type") for n, row in doc.nodes.items()}
         lines = [i for i, char in enumerate(doc.text) if char == "\n"]
         for name, node in doc.nodes.items():
             for field, value in node["values"].items():
@@ -162,6 +164,7 @@ class Graph:
                         self.index(path, None)
                     except ERRORS as error:
                         self.problem(self.root / key, error)
+        worlds.audit(self)
         prefab_refs.audit(self)
         reimport.audit(self)
         referenced = {e["to"] for e in self.edges if e["to"] != e["from"] and e["field"] != "recipe"}

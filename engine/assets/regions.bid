@@ -8,14 +8,11 @@ private var fields=import("engine.tml.fields");
 private var render=import("engine.render.scene");
 private var c=import("std.collections");
 
-private var local(name) => name!="" && name.bytes()<=4095 && !path.is_absolute(name) &&
-    !name.contains("\\") && !name.contains(":") && !name.contains("//") &&
-    !("/"+name+"/").contains("/../") && !("/"+name+"/").contains("/./");
-
+private var layers=import("engine.assets.layers");
 private var natural(n,min,max) => n>=min && n<=max && double(num(n))==n;
 private var payload(name) => {
     for (suffix in [".glb",".gltf",".bin",".jpg",".jpeg",".png",".hdr",".tgi"])
-        if (name.ends_with(suffix)) return local(name);
+        if (name.ends_with(suffix)) return layers.local(name);
     return false;
 }
 
@@ -33,6 +30,8 @@ var World() => {
     var prepared() => stage.ready;
     var preparation_error() => stage.error;
     var retry() => stage.clear(false);
+    private var groups=layers.Catalog();
+    var layer_count(index) => groups.size(index);
     private var names=c.strings();
     private var levels=c.strings();
     private var bounds=c.doubles();
@@ -52,7 +51,7 @@ var World() => {
         predicted= -1;
         changed=false;
         warmed=false;
-        names.clear(); levels.clear(); bounds.clear();
+        groups.clear(); names.clear(); levels.clear(); bounds.clear();
     }
     private var fail(reason) => {
         this.close();
@@ -68,10 +67,11 @@ var World() => {
         const z=values.number("z",0.0);
         const radius=values.number("radius",0.0);
         const files=std.result(item.get("files"));
-        if (values.error!="" || title=="" || !file.ends_with(".tnm") || !local(file) ||
+        if (values.error!="" || title=="" || !file.ends_with(".tnm") || !layers.local(file) ||
             !math.finite(x) || !math.finite(z) || !(radius>0.0 && radius<=1e9) ||
             !files.ok || files.value.kind()!="array" || files.value.length()>8192)
             return "invalid region "+title;
+        if (!groups.record(folder,item)) return "invalid layers in "+title;
         for (other in names) if (other==title) return "duplicate region "+title;
         for (i in 0..files.value.length()) {
             const asset=std.result(files.value.at(i).string());
@@ -99,7 +99,7 @@ var World() => {
         stage.milliseconds=header.number("prepare_ms",0.0);
         horizon=header.number("lookahead",2.0);
         const parts=std.result(doc.value.get("regions"));
-        if (header.number("version",0.0)!=1.0 || header.error!="" ||
+        if (header.has("tiles") || header.has("margin") || header.number("version",0.0)!=1.0 || header.error!="" ||
             !natural(budget,64.0,524288.0) || !natural(rate,1.0,256.0) ||
             !natural(prepare,0.0,1024.0) || !(stage.milliseconds>=0.0 && stage.milliseconds<=1000.0) ||
             (prepare==0.0 && stage.milliseconds!=0.0) ||
@@ -136,7 +136,7 @@ var World() => {
     private var staged(target,next) => {
         const activate=target>=0 && target!=current;
         const index=activate ? target : (next==current ? -1 : next);
-        const status=stage.run(handle,index,index<0 ? "" : levels.get(index),activate);
+        const status=stage.run(handle,index,index<0 ? "" : levels.get(index),activate,groups);
         warmed=!activate && stage.buffered;
         if (!activate) return target<0 ? 0 : 1;
         if (status<0) error=stage.error;
@@ -169,7 +169,10 @@ var World() => {
         const file=levels.get(target);
         const source=std.result(import("std.fs").read(file));
         if (!source.ok || io.select(handle)!=1) { error="cannot read "+file; return -1; }
-        var loaded=import("engine.assets.level").LevelScene(source.value,file);
+        var loaded=import("engine.assets.level").Preparation();
+        loaded.begin(source.value,file,true);
+        loaded.layers.plan(groups,target);
+        loaded.step(0,0.0);
         io.select(0);
         if (loaded.error!="") {
             error=loaded.error;

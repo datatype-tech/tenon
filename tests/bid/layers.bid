@@ -1,0 +1,53 @@
+private var test=import("std.test");
+private var proc=import("std.process");
+private var m=import("engine.core.math3");
+private var at(scene,key) => m.point(scene.world.transform(scene.world.find(key)),[0.0,0.0,0.0]);
+private var lookup(scene,key,name) => scene.world.properties(scene.world.find(key)).get(name).string();
+
+var main() => {
+    var w=import("engine.assets.regions").World();
+    test.assert(w.open(proc.arg(1)),"open assembled world");
+    test.assert(w.layer_count(0)==2 && w.layer_count(1)==2 && w.layer_count(7)==0,"sublevel membership");
+    for (i in 0..32) {
+        const result=w.advance(0,1);
+        test.assert(result>=0 && w.metric(8)<=1 && w.metric(6)<=1,"limit work in each tick");
+        if (result!=0) break;
+        test.assert(!w.ready(),"never publish a partial world");
+    }
+    test.assert(w.ready() && w.current==0 && w.scene.world.find("Left__Lamp")>0 &&
+        w.scene.world.find("Middle__Lamp")>0 && w.scene.world.find("Right")<0,"two neighbouring tiles");
+    const a=at(w.scene,"Left__Lamp");
+    const b=at(w.scene,"Middle__Lamp");
+    test.assert(a[0]== -4.0 && a[1]==2.5 && b[0]==6.0 && b[1]==2.5,"world offsets + nested transforms");
+    test.assert(lookup(w.scene,"Left__Lamp","material")=="Left__Brass" &&
+        lookup(w.scene,"Middle__Lamp","anchor")=="$Middle__Post","local material and entity reference");
+    const left=w.scene.world.find("Left__Lamp");
+    const middle=w.scene.world.find("Middle__Lamp");
+    test.assert(w.scene.world.material(left)!=w.scene.world.material(middle),"independent named materials");
+    const tree=w.scene.world;
+    const x=tree.first_child(tree.find("Left__Box"));
+    const y=tree.first_child(tree.find("Middle__Box"));
+    test.assert(x>0 && y>0 && x!=y && tree.material(x)==tree.material(y),"shared glTF geometry");
+    const first=w.metric(2);
+    for (i in 0..36) {
+        test.assert(w.advance(0,1)==1 && w.metric(8)<=1 && w.metric(6)==0 && w.current==0,
+                    "reuse encoded assets while preparing the neighbour");
+        if (w.prepared()) break;
+    }
+    test.assert(w.prepared() && w.advance(1,-1)==1 && w.metric(12)==1 && w.changed &&
+                w.metric(2)==first && w.metric(8)==0,"on crossing no import or read");
+    test.assert(w.scene.world.find("Left")<0 && w.scene.world.find("Right__Lamp")>0 &&
+        at(w.scene,"Middle__Lamp")[0]==b[0],"release far tile, unchanged overlap");
+    for (i in 0..4) w.advance(1,0);
+    test.assert(w.advance(1,-1)==1 && w.metric(13)==1 && w.current==1,"cancel on turn");
+    w.close();
+    test.assert(w.open(proc.arg(2)),"synchronous form");
+    for (i in 0..24) if (w.advance(0,-1)==1) break;
+    test.assert(w.ready() && w.advance(1,-1)==1 && at(w.scene,"Right__Lamp")[0]==16.0,"synchronous overlap");
+    test.assert(w.advance(2,-1)<0 && w.error.contains("camera") && w.current==1 &&
+        w.scene.world.find("Right")>0,"conflicting camera preserves current view");
+    test.assert(w.advance(3,-1)<0 && w.error.contains("duplicate") && w.current==1,"reject conflicting root");
+    w.close();
+    for (i in 3..proc.argc()) test.assert(!w.open(proc.arg(i)),"invalid layers");
+    return test.report();
+}

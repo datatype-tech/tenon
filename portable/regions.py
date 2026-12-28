@@ -1,8 +1,13 @@
 """Compile per-region file lists to immutable 64 KiB payloads."""
 from hashlib import sha256
 import json
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 import struct
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "editor"))
+from library.partitions import entries
+sys.path.pop(0)
 
 EXTENSIONS = {".png", ".jpeg", ".jpg", ".glb", ".gltf", ".bin", ".hdr", ".tgi"}
 
@@ -27,6 +32,8 @@ def manifest(project, name):
     if (not isinstance(data, dict) or data.get("version") != 1 or
             not isinstance(data.get("regions"), list) or not 1 <= len(data["regions"]) <= 1024):
         raise ValueError(f"Expected 1–1024 regions in {name!r}")
+    if "tiles" in data or "margin" in data:
+        raise ValueError("Compile spatial tiles with tenon assets --world first")
     budget = data.get("budget_kib", 32768)
     prepare, duration = data.get("prepare", 0), data.get("prepare_ms", 0)
     if (type(prepare) not in (int, float) or not 0 <= prepare <= 1024 or int(prepare) != prepare or
@@ -41,6 +48,11 @@ def manifest(project, name):
         level = relative(region.get("level"))
         if level.suffix != ".tnm" or not (path.parent / level).is_file():
             raise ValueError(f"Invalid region level {level}")
+        for item in entries(region.get("layers", [])):
+            component = path.parent / item["level"]
+            if not component.is_file() or any(p.is_symlink() for p in (component, *component.parents)
+                                              if project in p.parents):
+                raise ValueError(f"Invalid sublevel {component}")
         size = 0
         for item in {relative(f) for f in region["files"]}:
             if item.suffix not in EXTENSIONS or not (path.parent / item).is_file():
@@ -49,6 +61,8 @@ def manifest(project, name):
             names.add((key.parent / item).as_posix())
         if size > 1024 * budget:
             raise ValueError(f"Region {level} needs at least {(size+1023)//1024} KiB of encoded assets")
+    if len(names) > 8192:
+        raise ValueError("A world can contain up to 8192 distinct payload files")
     return names
 
 

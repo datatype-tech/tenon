@@ -14,7 +14,7 @@ WEB = Path(__file__).resolve().parent / "library"
 
 def report(graph):
     markup = (WEB / "graph.html").read_text("utf-8")
-    script = (WEB / "graph.js").read_text("utf-8")
+    script = "\n".join((WEB / part).read_text("utf-8") for part in ("graph.js", "world-map.js"))
     digest = b64encode(sha256(script.encode()).digest()).decode("ascii")
     style = (WEB / "graph.css").read_text("utf-8")
     data = json.dumps(graph, ensure_ascii=True, separators=(",", ":")).replace("<", "\\u003c")
@@ -62,7 +62,8 @@ def main():
         from library.worlds import write
         if not args.output or args.why or args.json or args.strict:
             parser.error("--world expects a template path and -o FILE.tnw")
-        write(root, Graph(args.app, root, root / "assets").scan(), args.world, args.output)
+        graph = Graph(args.app, root, root / "assets")
+        write(root, graph.scan(), args.world, args.output, graph.layouts)
         print(f"Tenon | world index {args.output}")
         return 0
     if args.output and (args.output.suffix not in (".html", ".json") or args.output.is_symlink()):

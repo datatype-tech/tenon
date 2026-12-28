@@ -83,6 +83,7 @@ function openNode(n,record=true){
     $('issues').replaceChildren();
     for(const i of n.issues) $('issues').append(create('div',(i.line?'L'+i.line+'  ':'')+i.detail,i.level));
     if(n.missing) $('issues').append(create('div','资源不存在，请根据左侧来源检查路径。','error'));
+    inspectWorld(n);
     lane('in',n);lane('out',n);
     $('local').hidden=!n.local.length;$('local').open=false;
     const internal=$('local').querySelector('div');internal.replaceChildren();
@@ -99,4 +100,4 @@ $('project').textContent=data.project;
 $('problems').textContent='异常 '+entries.filter(hasIssue).length;
 $('total').textContent=entries.length+' 个文件   /   '+data.edges.length+' 处引用';
 if(!entries.length) document.querySelector('main').replaceChildren(create('p','工程内尚无可索引的资源。'));
-else openNode(index.get(data.draft)||entries.find(hasIssue)||entries.find(n=>n.kind==='tnm')||entries[0]);
+else openNode(index.get(data.draft)||entries.find(hasIssue)||entries.find(n=>n.world)||entries.find(n=>n.kind==='tnm')||entries[0]);
