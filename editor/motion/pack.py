@@ -45,7 +45,8 @@ def main():
             graph = {"version": 1, "entry": "Start", "states": [{"name": "Start", "clip": model["clips"][0]["name"]}],
                      "transitions": []}
         parts = ["model", "stage", "graph", "inspector", "editor"]
-        code = "\n".join(load(part + ".js") for part in parts)
+        rules = load("rules.js").replace("export const ", "const ").replace("export function ", "function ")
+        code = rules + "\n" + "\n".join(load(part + ".js") for part in parts)
         page = load("index.html").replace("/*STYLE*/", load("layout.css")).replace("/*SCRIPT*/", code)
         page = page.replace("/*DATA*/", embedded({"model": model, "graph": graph}))
         args.output.write_text(page, encoding="utf-8")

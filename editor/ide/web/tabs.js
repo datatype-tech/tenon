@@ -6,7 +6,7 @@ import {discard,protectTabs,recover,remember} from './drafts.js'
 import {codeView,prepare,setView,position,undo,cursor,markers} from './editor.js'
 import {undoDepth,redoDepth} from './vendor.js'
 
-export const visual=t=>t?.kind==='scene'||typeOf(t)==='model'&&t?.text!==undefined
+export const visual=t=>t?.kind==='scene'||t?.kind==='motion'||typeOf(t)==='model'&&t?.text!==undefined
 async function load(path,mode) {
     const f=file(path)
     if(!f)throw Error('工程中找不到 '+path)
@@ -61,7 +61,7 @@ function activate(t) {
     $('modes').hidden=!visual(t);$('split').disabled=!visual(t)&&!debugging
     $('split').title=debugging?'并排显示代码与游戏':'拆分代码与视口'
     $('split').setAttribute('aria-label',$('split').title)
-    if(visual(t))$('visual').childNodes[1].textContent=scene?'场景':'模型'
+    if(visual(t))$('visual').childNodes[1].textContent=scene?'场景':t.kind==='motion'?'动画图':'模型'
     for(const name of ['source','visual','split'])$(name).setAttribute('aria-pressed',t?.mode===name)
     if(debugging)$('split').setAttribute('aria-pressed',!!split)
     $('crumb-bar').hidden=empty

@@ -14,11 +14,10 @@ var Options() => {
     var play=false;
     var game=import("engine.app.play").Settings();
     var clip="";
-    var list_clips=false;
-    var list_models=false;
+    var motion_pose="";
+    var list_clips=false; var list_models=false;
     var lod=-1;
-    var once=false;
-    var fps=30.0;
+    var once=false; var fps=30.0;
     var start_time=0.0;
     var scene="studio";
     var draft="";
@@ -67,6 +66,7 @@ var Options() => {
         }
         if (key=="--sampling") { stable=text=="stable"; return stable || text=="progressive"; }
         if (key=="--width" || key=="--height") manual=true;
+        if (key=="--motion-pose" && motion_pose=="" && !play) { motion_pose=text; return true; }
         if (key=="--clip") { clip=text; return true; }
         if (key=="--lod" && text=="auto") { lod=-1; return true; }
         if (key=="--timeline" && timeline=="") { timeline=text; return text!=""; }

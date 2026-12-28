@@ -8,9 +8,43 @@ import subprocess
 from common import EXE, ROOT, check
 
 
+def pose(root, model, graph):
+    log = root / "pose.json"
+    frame = root / "pose.png"
+    args = [EXE, "render", "--scene", model, "--motion-pose", log, "--headless", "--backend", "cpu",
+            "--quality", "live", "--tone", "filmic", "--width", "320", "--height", "180", "-o", frame]
+
+    def render(steps, ok=True, extra=()):
+        log.write_text(json.dumps({"graph": graph, "steps": steps}))
+        frame.unlink(missing_ok=True)
+        result = subprocess.run([*args, *extra], capture_output=True, text=True, timeout=60)
+        if not ok:
+            assert result.returncode == 2 and not frame.exists(), (steps, result.stderr)
+            return
+        assert not result.returncode, result.stderr
+        label = "Tenon pose | "
+        line = next(s for s in result.stdout.splitlines() if s.startswith(label))
+        return json.loads(line[len(label):]), frame.read_bytes()
+
+    first, idle = render([])
+    assert first["state"] == "Idle" and first["steps"] == 0
+    begin = {"dt": .1, "set": {"speed": .3}}
+    data, blended = render([begin, {"dt": .09}])
+    assert idle != blended and data["state"] == "Walk" and data["weight"] == .5
+    stopped, image = render([begin, {"dt": .09, "fire": ["jump"]}])
+    assert stopped["state"] == "Jump" and stopped["transition"] == 0 and blended == image
+    for invalid in (None, {}, [{"dt": 0}]*1025, [{"dt": -1}], [{"dt": "1"}],
+                    [{"dt": 0, "fire": ["speed"]}], [{"dt": 0, "set": {"jump": 2}}],
+                    [{"dt": .2, "wrong": 2}], [{"dt": 0, "set": {"speed": []}}]):
+        render(invalid, False)
+    render([], False, ("--clip", "Run"))
+
+
 def motion(root):
     model = ROOT / "samples/library/characters/Courier_L2.glb"
     doc = ROOT / "samples/timelines/Courier.tnam"
+
+    pose(root, model, json.loads(doc.read_bytes()))
 
     def run(*args, expect=0):
         p = subprocess.run([EXE, "motion", model, *args], text=True, capture_output=True, timeout=60)

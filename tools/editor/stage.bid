@@ -50,7 +50,12 @@ private var model(path,job) => {
     if (asset.error!="") return fail(asset.error);
     var scene=asset.scene;
     const label=job.get("clip").string();
-    if (label!="") {
+    const pose=job.get("motion").string();
+    if (pose!="") {
+        var probe=import("tenon.engine.debug.animation_pose").Probe();
+        if (!probe.run(scene,pose)) return fail(probe.error);
+        print("G{str}\n",probe.result);
+    } else if (label!="") {
         const id=scene.rig.clips.find(label);
         if (id<0 || !scene.rig.sample(id,job.get("time").number(),false) || !scene.rig.commit(scene))
             return fail("不能采样指定的动画片段");

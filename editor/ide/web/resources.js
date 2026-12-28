@@ -4,11 +4,12 @@ import {drop,draggable} from './operations.js'
 import {filterBar} from './explorer.js'
 import {menu} from './dialogs.js'
 import {miniature} from './thumbnails.js'
+import {showMotion} from './motion.js'
 import {showModel} from './model.js'
 
 let dispose,filter='',category='',flat=setting('flat')??true,sequence=0
-const groups={scene:'场景',model:'模型',prefab:'预制体',image:'图片',texture:'纹理',script:'Bid',audio:'音频',video:'视频',font:'字体'}
-const order=['dir',...Object.keys(groups),'motion','nav','code','json','data','text']
+const groups={scene:'场景',model:'模型',motion:'动画图',prefab:'预制体',image:'图片',texture:'纹理',script:'Bid',audio:'音频',video:'视频',font:'字体'}
+const order=['dir',...Object.keys(groups),'nav','code','json','data','text']
 const picture=f=>['scene','model'].includes(typeOf(f))&&ext(f.path)!=='obj'
 export function thumbnail(f,parent) {
     const type=typeOf(f)
@@ -28,6 +29,7 @@ export async function viewAsset(t) {
     const href=url('media',t.path),kind=typeOf(t),id=++sequence
     dispose?.();dispose=null
     target.replaceChildren()
+    if(kind==='motion'){dispose=showMotion(t,target);return}
     if(act.model(t)){dispose=showModel(t,target);return}
     if(kind==='image'||picture(t)) {
         const img=el('img')

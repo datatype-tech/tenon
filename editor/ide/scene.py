@@ -96,6 +96,13 @@ def model(project, data):
     with tempfile.TemporaryDirectory(prefix="tenon-model-") as folder:
         out = Path(folder)
         args = ["--clip", clip or "bind", "--time", str(time), "--once"]
+        motion = data.get("motion")
+        if motion is not None:
+            if not isinstance(motion, str) or len(motion.encode("utf-8")) > 2*1024*1024 or clip or time:
+                raise ValueError("动画图输入无效")
+            probe = out / "pose.json"
+            probe.write_text(motion, encoding="utf-8")
+            args = ["--motion-pose", probe]
         camera = data.get("camera")
         if camera is not None:
             def vector(v):
@@ -114,11 +121,18 @@ def model(project, data):
             target.write_text(json.dumps(lens))
             args += ["--timeline", target]
         report = out / "frame.html"
-        engine(project.app, "render", "--scene", path, "--headless", "--backend", "cpu", "--quality", "live",
-               "--tone", "filmic", "--width", str(width), "--height", str(height),
-               *args, "--inspect", report, "-o", out / "frame.png")
+        output = engine(project.app, "render", "--scene", path, "--headless", "--backend", "cpu", "--quality", "live",
+                        "--tone", "filmic", "--width", str(width), "--height", str(height),
+                        *args, "--inspect", report, "-o", out / "frame.png")
+        state = {}
+        if motion is not None:
+            prefix = b"Tenon pose | "
+            raw = next((line[len(prefix):] for line in output.splitlines() if line.startswith(prefix)), None)
+            if not raw:
+                raise ValueError("引擎未输出动画状态")
+            state["motion"] = json.loads(raw)
         result = report.read_bytes()
-        return {"model": json.loads(block(result, b"snapshot")[1]),
+        return {**state, "model": json.loads(block(result, b"snapshot")[1]),
                 "image": block(result, b"beauty")[1].decode("ascii")}
 
 

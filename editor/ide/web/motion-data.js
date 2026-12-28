@@ -1,0 +1,136 @@
+import {act,state as S,api,setting,file,on,within,stem,dir,join,textOf,toast} from './core.js'
+import {ask,confirm} from './dialogs.js'
+import {normalizeGraph} from './motion-rules.js'
+import {replace} from './editor.js'
+import {readMesh} from './clips.js'
+
+export const title=edge=>{
+    const test=edge.test==='always'?'自动':edge.test==='event'?edge.input:edge.input+' '+edge.test+' '+edge.value
+    return edge.exit>0?test+' · '+ +(edge.exit*100).toFixed(1)+'%':test
+}
+export const encode=graph=>JSON.stringify(graph,null,2)+'\n'
+export function readMotion(text){
+    if(new TextEncoder().encode(text).length>1048576)throw Error('动画图不得超过 1 MiB')
+    const raw=JSON.parse(text),stack=[]
+    // JSON.parse keeps the last duplicate key. Block graphical edits instead
+    // of silently discarding the earlier fields on the next save.
+    for(const match of text.matchAll(/\{|\}|("(?:\\.|[^"\\])*")(\s*:)?/g)){
+        if(match[0]==='{')stack.push(new Set())
+        else if(match[0]==='}')stack.pop()
+        else if(match[2]){
+            const key=JSON.parse(match[1]),fields=stack.at(-1)
+            if(fields.has(key))throw Object.assign(Error('动画图字段重复 · '+key),{offset:match.index})
+            fields.add(key)
+        }
+    }
+    return normalizeGraph(raw)
+}
+export const stateIndex=(g,label)=>g.states.findIndex(s=>s.name===label)
+export const models=()=>[...S.files.values()].filter(f=>act.model(f)).sort((a,b)=>a.path.localeCompare(b.path))
+export const preference=path=>'animator:'+path
+export function boundModel(path) {
+    const saved=setting(preference(path))
+    if(saved==='')return ''
+    if(saved&&act.model(file(saved)))return saved
+    const model=models().find(f=>dir(f.path)===dir(path)&&stem(f.path)===stem(path))
+    return model?.path||''
+}
+on('moved',({before,after})=>{
+    const move=p=>within(p,before)?after+p.slice(before.length):p
+    for(const {kind,path} of S.files.values()){
+        if(kind!=='motion')continue
+        const graph=move(path),model=boundModel(path)
+        if(graph===path&&move(model)===model)continue
+        if(graph!==path)setting(preference(path),null)
+        setting(preference(graph),move(model))
+    }
+})
+export function bindingProblems(t,graph,text){
+    const model=t.motionModel
+    if(!model||model.stamp!==file(model.path)?.stamp)return []
+    const tokens=[...text.matchAll(/"clip"\s*:\s*("(?:\\.|[^"\\])*")/g)]
+    return graph.states.flatMap((s,i)=>{
+        if(model.clips.has(s.clip))return []
+        const m=tokens[i],pos=m?m.index+m[0].indexOf(m[1]):0
+        const line=text.slice(0,pos)
+        return [{source:'动画图',severity:'warning',path:t.path,line:line.split('\n').length,
+            column:line.length-line.lastIndexOf('\n'),message:s.name+' · '+model.path+' 缺少片段 '+s.clip}]
+    })
+}
+export async function createMotion(t,folder='assets'){
+    const entry=file(t?.path)
+    const clips=entry?(t.mesh||await readMesh(entry)).clips:[]
+    if(entry&&!clips.length)throw Error('所选模型没有动画片段')
+    const clip=t?.shot?.clip||clips[0]?.name||'Idle'
+    const idea=entry?join(dir(t.path),stem(t.path)):join(folder,'Movement')
+    const path=await ask('创建动画图',idea+'.tnam','相对工程路径，目录需已存在','创建',
+        [idea.lastIndexOf('/')+1,idea.length])
+    if(!path)return
+    if(!path.endsWith('.tnam'))throw Error('文件名需要以 .tnam 结尾')
+    const graph={version:1,entry:'Start',states:[{name:'Start',clip,x:44,y:110}],transitions:[]}
+    await api('create',{path,text:encode(graph),folder:false})
+    if(entry)setting(preference(path),entry.path)
+    await act.refresh()
+    await act.open(path,'visual')
+}
+export function mutate(view,action){
+    const {tab,source,data}=view
+    if(tab!==S.tab||source!==textOf(tab))throw Error('源码已更新，请稍后重试')
+    const graph=structuredClone(data)
+    const selection=action(graph)
+    const text=encode(normalizeGraph(graph))
+    if(new TextEncoder().encode(text).length>1048576)throw Error('动画图超过 1 MiB，未应用')
+    if(selection)tab.motionPick=selection
+    replace(tab,text,'animation')
+    view.refresh()
+}
+export function addState(view,copy=false){
+    const i=view.tab.motionPick.index
+    mutate(view,g=>{
+        const old=copy?g.states[i]:null
+        let number=g.states.length+1
+        while(stateIndex(g,'State'+number)>=0)number++
+        const name='State'+number
+        const clip=view.mesh?.clips[0]?.name||g.states[0].clip
+        const startX=Math.min(...g.states.map(s=>s.x)),startY=Math.min(...g.states.map(s=>s.y))
+        const reserve=g.transitions.some(t=>t.from==='*')
+        const seed=old?{...old,name}:{name,clip}
+        // Fill a grid cell beside existing states before adding a new row.
+        for(let i=reserve?1:0;i<512;i++){
+            seed.x=startX+(i%3)*272;seed.y=startY+Math.floor(i/3)*182
+            if(!g.states.some(s=>Math.abs(s.x-seed.x)<214&&Math.abs(s.y-seed.y)<166))break
+        }
+        g.states.push(seed)
+        return {kind:'state',index:g.states.length-1}
+    })
+    view.fit()
+}
+export function connect(view,to){
+    const from=view.link
+    if(from===to)return toast('请选择不同的目标状态')
+    view.link=null
+    mutate(view,g=>{
+        g.transitions.push({from,to,exit:1,fade:.15})
+        return {kind:'edge',index:g.transitions.length-1}
+    })
+    view.inspect(true)
+}
+export async function remove(view){
+    const {data}=view
+    const {kind,index}=view.tab.motionPick
+    if(kind==='state'){
+        const s=data.states[index]
+        if(data.states.length<2)throw Error('至少保留一个状态')
+        const keep=data.transitions.filter(e=>e.from!==s.name&&e.to!==s.name)
+        const n=data.transitions.length-keep.length
+        if(!await confirm('删除状态',s.name+' 和 '+n+' 条关联过渡将从动画图中移除。','删除'))return
+        mutate(view,g=>{
+            g.states.splice(index,1);g.transitions=keep
+            if(g.entry===s.name)g.entry=g.states[0].name
+            return {kind:'state',index:stateIndex(g,g.entry)}
+        })
+    }else mutate(view,g=>{
+        g.transitions.splice(index,1)
+        return {kind:'state',index:stateIndex(g,g.entry)}
+    })
+}

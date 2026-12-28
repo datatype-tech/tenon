@@ -37,6 +37,7 @@ var help() => {
     print("  --detail-px 0..64                  Cluster error in traced pixels, 0 keeps the source mesh\n");
     print("  --supersample 1..4                 Resolve the entire HDR scene at N times each output dimension before UI\n");
     print("  --render-scale 0.25..1.0           Scale the traced image before upscaling and HUD\n");
+    print("  --motion-pose FILE  sample a glTF state graph and input steps as a still pose\n");
     print("  --list-clips   --clip NAME|bind     glTF actions, first plays by default\n");
     print("  --timeline FILE.json                Camera, objects, materials, lights, face, speech and captions\n");
     print("  --time S --fps N --once             Animation offset, frame rate and clamp\n");

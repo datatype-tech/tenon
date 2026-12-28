@@ -8,6 +8,26 @@ tenon motion samples/library/characters/Courier_L2.glb \
 tenon motion samples/library/characters/Courier_L2.glb --check samples/timelines/Courier.tnam
 ```
 
+## 复现一次混合姿势
+
+在[项目编辑器](ide.md#动画状态机)的「模拟」下方下载 `.pose.json` 输入记录。例如，在示例中把 `speed` 设为 0.3，步长设为 0.09 秒，推进两次。第一步进入 Walk，第二步走完 0.18 秒渐变的一半。将记录和对应的角色模型传给引擎即可重新得到同一个姿势。
+
+```sh
+tenon render --scene samples/library/characters/Courier_L2.glb \
+  --motion-pose Courier.pose.json --headless --backend cpu \
+  --width 1280 --height 720 -o half.png
+```
+
+输出中的 `Tenon pose |` 后面是状态、片段、过渡索引、播放秒数、播放进度、混合权重与步数。索引从零开始，本步没有切换时为 -1。`--motion-pose` 不能和 `--clip` 一起使用。
+
+记录包含 `graph` 和 `steps` 两个字段。`graph` 是完整的第 1 版动画图，`steps` 是按顺序执行的数组。每步必填秒数 `dt`，可选 `set` 数值参数对象和 `fire` 事件名数组。数值跨步保留，事件只在当步生效。例如以下是前述操作的 `steps` 字段。
+
+```json
+[{"dt":0.09,"set":{"speed":0.3}},{"dt":0.09}]
+```
+
+单张图上限 1 MiB、256 个状态、2048 条过渡和 256 个信号。每份记录最多 1024 步，共 2 MiB。导出后可以重置模拟继续调试。
+
 ## 调整动作
 
 1. 打开生成的 HTML。去掉 `--graph` 可以从第一个动作建立新图。右侧骨架取自动作的关节位置采样。拖动观察角度和时间条，或暂停后选择任意状态开始播放。

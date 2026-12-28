@@ -28,6 +28,18 @@ var list(scene) => {
     for (name in rig.skeleton.targets) print("  morph {str}\n",name);
 }
 var select(scene,options) => {
+    if (options.motion_pose!="") {
+        if (options.clip!="" || !(options.scene.ends_with(".gltf") || options.scene.ends_with(".glb"))) {
+            io.write_error("Tenon: use --motion-pose with a glTF model and no --clip\n");
+            return -2;
+        }
+        const file=import("std").result(import("std.fs").read(options.motion_pose));
+        if (!file.ok) { io.write_error("Tenon: cannot read animation pose\n"); return -2; }
+        var probe=import("engine.debug.animation_pose").Probe();
+        if (!probe.run(scene,file.value)) { io.write_error("Tenon: "+probe.error+"\n"); return -2; }
+        print("Tenon pose | {str}\n",probe.result);
+        return -1;
+    }
     if (options.clip=="bind") return -1;
     const actors=scene.timeline;
     if (actors.count()>0) {

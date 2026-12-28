@@ -1,16 +1,18 @@
 // Exercise import, sampling and scene edits against both the CPU service and
 // the standalone Wasm editor. Never use screenshots in place of engine data.
+import {machine} from './ide_motion.mjs'
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 
 export async function actor({call,evaluate,script,click,until},backend) {
     const asset=fileURLToPath(new URL('../../samples/library/characters/Courier_L2.glb',import.meta.url))
+    const track=fileURLToPath(new URL('../../samples/timelines/Courier.tnam',import.meta.url))
     await evaluate('window.beforeActor=app.scene.text;window.fileTest=document.body.appendChild(document.createElement("input"));'+
-        'fileTest.hidden=true;fileTest.type="file"')
+        'fileTest.hidden=true;fileTest.multiple=true;fileTest.type="file"')
     const {root}=await call('DOM.getDocument')
     const {nodeId}=await call('DOM.querySelector',{nodeId:root.nodeId,selector:'body>input[type=file]:last-child'})
-    await call('DOM.setFileInputFiles',{nodeId,files:[asset]})
-    await evaluate('await api.upload([new File([fileTest.files[0]],"Courier.glb")],"assets");fileTest.remove()')
+    await call('DOM.setFileInputFiles',{nodeId,files:[asset,track]})
+    await evaluate('await api.upload([new File([fileTest.files[0]],"Courier.glb"),fileTest.files[1]],"assets");fileTest.remove()')
     await until('app.files.has("assets/Courier.glb")')
     if(backend==='Wasm'){
         await evaluate('api.folder("assets")')
@@ -58,4 +60,5 @@ export async function actor({call,evaluate,script,click,until},backend) {
     await evaluate('const ed=await import("./editor.js");ed.replace(app.tab,beforeActor)')
     await until('app.scene.text===beforeActor&&!app.scene.byName.has("Courier")')
     await evaluate('api.select("Statue")')
+    await machine({call,evaluate,script,click,until},backend)
 }

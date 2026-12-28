@@ -1,0 +1,76 @@
+// Reconstruct an editor pose from the entry state and an ordered log of
+// inputs. Keep the original runtime rules, including priority, one-shot
+// events and snapshots of interrupted blends. No project code is executed.
+private var j=import("std.json");
+private var std=import("std");
+private var unique=import("std.collections");
+
+private var keys(doc,valid) => {
+    if (doc.kind()!="object") return false;
+    var seen=unique.set();
+    for (i in 0..doc.length()) {
+        const key=doc.key(i);
+        if (seen.has(key) || key.contains("|") || !valid.contains("|"+key+"|")) return false;
+        seen.add(key);
+    }
+    return true;
+}
+
+var Probe() => {
+    private var machine=import("engine.animation.machine").Machine();
+    var error="";
+    var result="";
+    private var fail(reason) => { error=reason; return false; }
+    private var tick(rig,item) => {
+        if (!keys(item,"|dt|set|fire|")) return this.fail("invalid step fields");
+        const values=std.result(item.get("set"));
+        if (values.ok) {
+            const args=values.value;
+            if (args.kind()!="object" || args.length()>256) return this.fail("invalid parameters");
+            var seen=unique.set();
+            for (i in 0..args.length()) {
+                const name=args.key(i);
+                const number=std.result(args.get(name).number());
+                if (seen.has(name) || !number.ok || !machine.set(name,number.value))
+                    return this.fail("invalid numeric input "+name);
+                seen.add(name);
+            }
+        }
+        const events=std.result(item.get("fire"));
+        if (events.ok) {
+            const list=events.value;
+            if (list.kind()!="array" || list.length()>256) return this.fail("invalid events");
+            for (i in 0..list.length()) {
+                const event=std.result(list.at(i).string());
+                if (!event.ok || !machine.fire(event.value)) return this.fail("unknown animation event");
+            }
+        }
+        const dt=std.result(item.get("dt"));
+        if (!dt.ok || dt.value.kind()!="number" || !machine.advance(rig,dt.value.number()))
+            return this.fail("invalid animation step");
+        return true;
+    }
+
+    var run(scene,text) => {
+        if (text.bytes()>2097152) return this.fail("pose input exceeds 2 MiB");
+        const config=std.result(j.parse(text));
+        if (!config.ok || !keys(config.value,"|graph|steps|")) return this.fail("invalid animation pose");
+        const graph=std.result(config.value.get("graph"));
+        const steps=std.result(config.value.get("steps"));
+        if (!graph.ok || !steps.ok || steps.value.kind()!="array" || steps.value.length()>1024)
+            return this.fail("expected graph and up to 1024 steps");
+        const rig=scene.rig;
+        if (!machine.load(rig,graph.value)) return this.fail(machine.error);
+        for (i in 0..steps.value.length()) {
+            if (!this.tick(rig,steps.value.at(i))) return false;
+        }
+        if (!rig.commit(scene)) return this.fail("cannot apply animation pose");
+        const id=machine.data.state(machine.state);
+        const clip=rig.clips.names.get(machine.data.clips.get(id));
+        result=j.object().put("state",j.from_string(machine.state)).put("clip",j.from_string(clip))
+            .put("transition",j.from_integer(machine.transition)).put("elapsed",j.from_number(machine.elapsed))
+            .put("weight",j.from_number(machine.weight())).put("progress",j.from_number(machine.progress()))
+            .put("steps",j.from_integer(steps.value.length())).encode();
+        return true;
+    }
+}

@@ -1,4 +1,5 @@
 import {state as S,act,$,api,emit,on,debounce,guard,textOf,modified,log,ext,demo,toast} from './core.js'
+import {readMotion,bindingProblems} from './motion-data.js'
 import {markers} from './editor.js'
 
 const sets=new Map()
@@ -16,11 +17,16 @@ export function issues(name,items) {
 function syntax(t) {
     if(!t?.editable||!['json','tnam','tnpf','tnav','gltf'].includes(ext(t.path)))return
     const items=[]
-    try {JSON.parse(textOf(t))}
+    const motion=t.kind==='motion'
+    const text=textOf(t)
+    try {
+        if(motion)items.push(...bindingProblems(t,readMotion(text),text))
+        else JSON.parse(text)
+    }
     catch(e){
-        const before=textOf(t).slice(0,+(e.message.match(/position (\d+)/)?.[1]||0))
+        const before=textOf(t).slice(0,e.offset??+(e.message.match(/position (\d+)/)?.[1]||0))
         items.push({message:e.message,path:t.path,line:before.split('\n').length,
-            column:before.length-before.lastIndexOf('\n'),severity:'error',source:'JSON'})
+            column:before.length-before.lastIndexOf('\n'),severity:'error',source:motion?'动画图':'JSON'})
     }
     issues(t.path,items)
 }
@@ -53,14 +59,20 @@ async function diagnose(force=false) {
     }
 }
 const soon=debounce(guard(()=>diagnose()),650)
-const jsonSoon=debounce(syntax,380)
+const timers=new WeakMap()
+function jsonSoon(t){
+    clearTimeout(timers.get(t))
+    timers.set(t,setTimeout(()=>syntax(t),380))
+}
 export function diagnostics() {
     Object.assign(act,{issues,diagnose,diagnoseSoon:soon})
     on('change',t=>{
         if(t.kind==='script'||t.path==='bid.mod'){generation++;soon()}
         else jsonSoon(t)
     })
+    on('binding',syntax)
     on('closed',t=>{
+        clearTimeout(timers.get(t))
         if(sets.has(t.path))issues(t.path,[])
         if(t.kind==='script'||t.path==='bid.mod'){generation++;soon()}
     })

@@ -3,6 +3,8 @@ import {state as S,act,$,el,span,btn,icon,file,blank,base,dir,ext,bytes,textOf,n
 import {outlineFor} from './levels.js'
 import {menu} from './dialogs.js'
 import {group,pair,heading,properties,propertyActions} from './properties.js'
+import {createMotion} from './motion-data.js'
+import {motionFields} from './motion-inspector.js'
 import {thumbnail} from './resources.js'
 import {standard} from './standard.js'
 import {index,contextAt} from './symbols.js'
@@ -80,6 +82,7 @@ function asset(root,f,selected) {
     if(f.cm)pair(details,'编码','UTF-8'+(f.bom?' BOM':'')+' · '+f.eol)
     if(selected)details.append(btn('ExternalLink','打开文件',()=>act.open(f.path),'打开文件','solid',14))
     details.append(btn('ClipboardCopy','复制路径',()=>act.copyText(f.path),'复制路径','solid',14))
+    if(f.mesh?.clips.length)details.append(btn('Activity','创建动画图',()=>createMotion(f),'创建动画图','solid',14))
     if(S.scene&&act.model(f))details.append(btn('Box','添加模型到场景',()=>act.addModel(f.path,undefined,undefined,f.shot),
         f.shot?.clip?'连同动作添加到场景':'添加到当前场景','primary',14))
     if(kind==='prefab'&&S.scene&&!demo){
@@ -100,6 +103,7 @@ function draw() {
     root.replaceChildren()
     if(S.inspecting==='asset'&&file(S.asset))asset(root,file(S.asset),true)
     else if(!t)root.append(blank('SlidersHorizontal','选择一个资源或实体'))
+    else if(t.kind==='motion'&&t.mode!=='source'&&t.machine?.data)motionFields(root,t.machine,group,heading)
     else if(t.kind==='player')act.playerInspector(root)
     else if(S.inspecting==='file')asset(root,t,false)
     else if(t.kind==='scene'&&t.mode!=='source'&&t.path===S.scene?.path)properties(root)

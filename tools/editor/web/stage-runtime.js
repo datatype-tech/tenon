@@ -29,6 +29,7 @@ function rows(text,result,model){
         if(line[0]==='N'&&line[1]==='{')result.nodes.push(JSON.parse(line.slice(1)))
         if(line[0]==='E'&&line[1]==='{')entities.push(JSON.parse(line.slice(1)))
         if(line[0]==='T'&&line[1]==='"')result.text=JSON.parse(line.slice(1))
+        if(line[0]==='G'&&line[1]==='{')result.motion=JSON.parse(line.slice(1))
         if(line[0]==='M'&&line[1]==='{')Object.assign(result.model,JSON.parse(line.slice(1)))
     }
     result.model.entities=entities
@@ -62,7 +63,7 @@ export function runtime(module,files,data) {
     engine=new WebAssembly.Instance(module,{tenon,wasi_snapshot_preview1:wasi(memory,log)}).exports
     const assets=new Map(data.outline?[]:files)
     assets.set('editor.json',encoder.encode(JSON.stringify({path:data.path,changes:data.changes||[],
-        camera:data.camera||null,clip:data.clip||'',time:data.time||0,
+        motion:data.motion||'',camera:data.camera||null,clip:data.clip||'',time:data.time||0,
         mode:data.model?'model':data.outline?'outline':'render'})))
     assets.set('draft.tnm',encoder.encode(data.text||''))
     load(engine,assets)
