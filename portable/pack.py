@@ -62,15 +62,22 @@ def pack(work, target, sdk, project, symbols):
             start = data.tell()
             if path.stat().st_size >= 2**31 or (name not in streamed and start + path.stat().st_size >= 2**31-32):
                 raise ValueError("Resource pack exceeds the portable 2 GiB address range")
+            deferred = name in streamed and path.suffix.lower() != ".tvg"
             with path.open("rb") as src:
                 if name in streamed:
-                    chunks.encode(work, src, data)
+                    if deferred:
+                        import regions
+                        regions.encode(work, src, data)
+                    else:
+                        chunks.encode(work, src, data)
                     streamed.remove(name)
                 else:
                     shutil.copyfileobj(src, data)
             if data.tell() >= 2**31-32:
                 raise ValueError("Resource pack exceeds the portable 2 GiB address range")
             size = data.tell() - start
+            if deferred:
+                size = -size  # A descriptor length must never be mistaken for actual file data.
             data.write(b"\0")
             key = "".join(f"\\x{b:02x}" for b in name.encode())
             index.append(f'    {{"{key}", {start}, {size}}},')

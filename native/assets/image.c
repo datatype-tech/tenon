@@ -1,4 +1,5 @@
 #include "atlas.h"
+#include "regions.h"
 #include "../api.h"
 #include <stdlib.h>
 #include <string.h>
@@ -36,6 +37,11 @@ int32_t tenon_stb_is_hdr(const char* path) {
 #endif
 bool decode_bitmap(Atlas* atlas, Texture* out, const char* path, const uint8_t* bytes, int length, bool srgb) {
     int w, h, n;
+    if (path) {
+        bytes = region_data(path, &length);
+        if (bytes)
+            path = NULL;
+    }
 #ifdef TENON_PORTABLE
     if (path)
         bytes = port_asset(path, &length);
@@ -85,25 +91,28 @@ int32_t tenon_texture_dome(int64_t id, const char* path, double yaw, double ev) 
     if (!a || !path || !*path || a->pending || !(yaw >= -36000 && yaw <= 36000) ||
         !(ev >= -16 && ev <= 16))
         return 0;
-    int w, h, channels;
+    int w, h, channels, length = 0;
+    const uint8_t* bytes = region_data(path, &length);
 #ifdef TENON_PORTABLE
-    int length;
-    const uint8_t* bytes = port_asset(path, &length);
-    if (!bytes || !stbi_is_hdr_from_memory(bytes, length) ||
-        !stbi_info_from_memory(bytes, length, &w, &h, &channels))
+    if (!bytes)
+        bytes = port_asset(path, &length);
+    if (!bytes)
         return 0;
 #else
-    if (!stbi_is_hdr(path) || !stbi_info(path, &w, &h, &channels))
+    if (!bytes && (!stbi_is_hdr(path) || !stbi_info(path, &w, &h, &channels)))
         return 0;
 #endif
+    if (bytes && (!stbi_is_hdr_from_memory(bytes, length) ||
+                  !stbi_info_from_memory(bytes, length, &w, &h, &channels)))
+        return 0;
     if (w < 4 || w > 4096 || h != w / 2 || w % 2 || (int64_t)w * h > MAX_TEXELS - a->count)
         return 0;
     int width = w, height = h;
-#ifdef TENON_PORTABLE
-    float* rgb = stbi_loadf_from_memory(bytes, length, &w, &h, &channels, 3);
-#else
-    float* rgb = stbi_loadf(path, &w, &h, &channels, 3);
+    float* rgb =
+#ifndef TENON_PORTABLE
+        !bytes ? stbi_loadf(path, &w, &h, &channels, 3) :
 #endif
+        stbi_loadf_from_memory(bytes, length, &w, &h, &channels, 3);
     bool ok = rgb && w == width && h == height && bake_dome(a, rgb, w, h, yaw, ev);
     stbi_image_free(rgb);
     return ok;

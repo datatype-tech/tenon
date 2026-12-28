@@ -60,6 +60,8 @@ level Study {
 
 ## 随游戏分块交付
 
+模型与贴图还可以按[区域表](regions.md)预取，两个机制可在同一工程中使用。
+
 Web 目录、Windows 和 Linux 轻量版默认内嵌整个 TVG。需要缩小初始包时，在游戏工程的 `bid.mod` 旁创建 `tenon.stream`。每行从 `assets/` 开始列一个已生成的 TVG，使用正斜杠。空行和以 `#` 开头的行会忽略。下面的示例假定模型已放在 `Garden/assets/Marble.tvg` 并在关卡中引用。
 
 ```text

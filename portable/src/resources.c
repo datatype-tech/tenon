@@ -76,19 +76,24 @@ const char* bid_path_dirname(const char* path) {
     return p;
 }
 
-const unsigned char* port_asset(const char* path, int* size) {
-    *size = 0;
+const PortAsset* port_lookup(const char* path) {
     if (!path || !*path || bid_path_is_absolute(path))
         return NULL;
     if (strstr(path, "./") || strchr(path, '\\') || strstr(path, "//"))
         path = join("", path);
     for (const PortAsset* it = port_index; it->name; ++it) {
-        if (!strcmp(it->name, path)) {
-            *size = it->length;
-            return port_data + it->offset;
-        }
+        if (!strcmp(it->name, path))
+            return it;
     }
     return NULL;
+}
+
+const unsigned char* port_asset(const char* path, int* size) {
+    const PortAsset* entry = port_lookup(path);
+    // Negative sizes identify streamed descriptors. Only a ready, selected
+    // region exposes those bytes to the synchronous model and image readers.
+    *size = entry && entry->length >= 0 ? entry->length : 0;
+    return entry && entry->length >= 0 ? port_data + entry->offset : NULL;
 }
 const char* bid_fs_read(const char* path) {
     int size;

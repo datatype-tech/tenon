@@ -29,11 +29,19 @@ def main():
     parser.add_argument("-o", "--output", type=Path, help="save a .json or self-contained .html report")
     parser.add_argument("--json", action="store_true", help="write graph JSON to stdout")
     parser.add_argument("--strict", action="store_true", help="fail on missing or invalid references")
+    parser.add_argument("--world", type=Path, help="fill region file lists and save a .tnw index")
     parser.add_argument("--why", help="list all direct and indirect referrers to a project-relative path")
     args = parser.parse_args()
     root = args.project.resolve(strict=True)
     if not all((root / name).is_file() for name in ("main.bid", "bid.mod")):
         parser.error("expected a Bid project with main.bid and bid.mod")
+    if args.world:
+        from library.worlds import write
+        if not args.output or args.why or args.json or args.strict:
+            parser.error("--world expects a template path and -o FILE.tnw")
+        write(root, Graph(args.app, root, root / "assets").scan(), args.world, args.output)
+        print(f"Tenon | world index {args.output}")
+        return 0
     if args.output and (args.output.suffix not in (".html", ".json") or args.output.is_symlink()):
         parser.error("expected a .json or .html output file")
     data = Graph(args.app, root, root / "assets").scan()

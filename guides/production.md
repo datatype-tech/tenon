@@ -7,7 +7,7 @@
 | 环节 | 已有能力和验证入口 | 尚需补齐的生产能力 |
 | --- | --- | --- |
 | 工程、关卡 | [TML 编辑器](editor.md)支持拾取、移动、材质、相机、撤销、保存冲突检测、光追预览和[预制体覆盖、跨关卡同步与资源引用](prefabs.md) | 仍需嵌套预制体、跨场景自动重构和多人协作。静态扫描无法穷举运行时组合的路径 |
-| 资产 | [glTF、GLB、材质和动画](scenes.md)，[细节层级和按页加载地形](detail.md)，[静态模型分层、分块传输与页缓存](virtual-mesh.md)，可选 `tenon.assets` 精简共享资源 | 大世界仍需跨区域预取、纹理流送与显存预算管理，自动重导入依赖的测试覆盖不足 |
+| 资产 | [glTF、GLB、材质和动画](scenes.md)，[细节层级和按页加载地形](detail.md)，[静态模型分层、分块传输与页缓存](virtual-mesh.md)，[GPU 顶点池和预算](virtual-mesh.md)、[跨区域预读模型与贴图](regions.md) | 仍需分区拼接、逐级纹理 mip 驻留和自动重导入依赖的测试 |
 | 画面 | Linux 完整版支持 Embree CPU、Vulkan 光追管线与计算路径。可检查 [HDR 环境](../tests/cli/dome.py)、[降噪](../tests/cli/photo.py)、[运动模糊](../tests/cli/shutter.py)、[烘焙光照](../tests/cli/bake.py)和[加载后的照明](../tests/portable/panorama.py) | 需要在目标独显、集显实测性能、显存、驱动和长时间稳定性。[轻量版常规帧](live-rays.md)使用 WebGPU、Vulkan 计算光追或 CPU 光追，[光追拍照](photography.md)和离线渲染不能代表实时帧率 |
 | 动画、声音、过场 | [骨骼混合、IK、重定向、口型和多声道空间混音](audio-animation.md)，[时间轴、事件与字幕](cinematics.md) | 缺少一体化动画状态机编辑、可视化时间轴、曲线编辑与录音资产管理 |
 | 模拟 | 完整版使用 Jolt 和引擎的布料、水面模拟。轻量版支持若干碰撞体。导航模块提供[网格寻路](../engine/navigation) | 需要按玩法验证轻量物理的一致性和穿透边界。通用导航网格、群体避让、服务器权威模拟和网络同步都需要额外实现 |

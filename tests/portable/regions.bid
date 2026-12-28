@@ -1,0 +1,39 @@
+private var assets=import("tenon.engine.assets.library");
+private var zero=[0.0,0.0,0.0];
+private var one=[1.0,1.0,1.0];
+
+var Game() => {
+    private var world=import("tenon.engine.assets.regions").World();
+    private var loading=import("tenon.engine.render.scene").Scene();
+    private var frame=0;
+    private var swaps=0;
+    private var warm=false;
+    var begin(options) => {
+        const gray=loading.material([0.15,0.18,0.21],0.05,0.48);
+        loading.add("Marker",0,"box",gray,zero,zero,one);
+        loading.camera.eye=[0.0,1.0,4.0];
+        loading.camera.target=zero;
+        return world.open(assets.project()+"/River.tnw");
+    }
+    var step(cmd) => true;
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(id,capture) => {
+        frame++;
+        const x=frame<=10 ? 0.0 : (frame<=12 ? 10.0 : (frame<=19 ? 20.0 : 30.0));
+        const result=world.tick(x,0.0,x<20.0 ? 5.0 : 0.0,0.0);
+        if (world.changed) swaps++;
+        if (world.warmed) warm=true;
+        if (world.metric(0)>world.metric(1) || world.metric(6)>1) return false;
+        if (result<0 && frame<20) {
+            print("regions: {str}\n",world.error);
+            return false;
+        }
+        if (world.ready()) return capture.render(id,world.scene);
+        return capture.render(id,loading);
+    }
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("River | {num} swaps | {str} | warm {num} | bytes {num} | evicted {num}\n",
+        swaps,world.name(world.current),warm ? 1 : 0,world.metric(2),world.metric(3));
+    var end(ok) => { world.close(); loading.release(); return true; }
+}

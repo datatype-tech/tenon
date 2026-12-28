@@ -1,16 +1,31 @@
 #define CGLTF_IMPLEMENTATION
 #include "document.h"
+#include "regions.h"
 #include <stdio.h>
 #include <string.h>
 
 #if defined(TENON_PORTABLE)
 #include "resources.h"
+#endif
 
 // The packed buffers live for the lifetime of the player. cgltf requests
 // either a complete document (zero size) or a minimum external buffer length.
 static cgltf_result embedded_read(const cgltf_memory_options* memory, const cgltf_file_options* io,
                                   const char* path, cgltf_size* size, void** data) {
-    int bytes;
+    int bytes = 0;
+    const uint8_t* cached = region_data(path, &bytes);
+    if (cached) {
+        if (*size > (size_t)bytes)
+            return cgltf_result_data_too_short;
+        // A document may outlive the region from which it was opened.
+        *data = memory->alloc_func ? memory->alloc_func(memory->user_data, bytes) : malloc(bytes);
+        if (!*data)
+            return cgltf_result_out_of_memory;
+        memcpy(*data, cached, bytes);
+        *size = bytes;
+        return cgltf_result_success;
+    }
+#ifdef TENON_PORTABLE
     *data = (void*)port_asset(path, &bytes);
     if (!*data)
         return cgltf_result_file_not_found;
@@ -18,10 +33,19 @@ static cgltf_result embedded_read(const cgltf_memory_options* memory, const cglt
         return cgltf_result_data_too_short;
     *size = bytes;
     return cgltf_result_success;
+#else
+    return cgltf_default_file_read(memory, io, path, size, data);
+#endif
 }
 static void embedded_release(const cgltf_memory_options* memory, const cgltf_file_options* io,
-                             void* data) {}
+                             void* data) {
+#ifdef TENON_PORTABLE
+    for (const PortAsset* it = port_index; it->name; ++it)
+        if (it->length >= 0 && data == port_data + it->offset)
+            return;
 #endif
+    cgltf_default_file_release(memory, io, data);
+}
 
 static Document current;
 static int64_t next_id = 1;
@@ -86,10 +110,8 @@ int64_t tenon_gltf_open(const char* path) {
     if (current.id || !path || !*path || next_id == INT64_MAX)
         return -1;
     cgltf_options options = {0};
-#ifdef TENON_PORTABLE
     options.file.read = embedded_read;
     options.file.release = embedded_release;
-#endif
     cgltf_data* data = NULL;
     if (cgltf_parse_file(&options, path, &data) != cgltf_result_success)
         return -1;

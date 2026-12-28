@@ -10,6 +10,8 @@ const TenonTrace = (() => {
         return {gpuTrace:units(gpu?.trace), gpuFill:units(gpu?.estimate ?? gpu?.fill),
             gpuPost:units(gpu?.resolve)};
     };
+    const regions = r => ({regionBytes:mib(r?.bytes), regionBudget:mib(r?.budget), regionTotal:mib(r?.readBytes),
+        regionEvictions:r?.evicted, regionPending:r?.pending,regionBlocks:r?.spent});
     const slots = p => ({gpuSlots:p?.active, gpuResident:p?.resident, gpuLimit:p?.budget,
         gpuAllocated:p?.capacity, gpuHits:p?.hits, gpuEvicted:p?.evictions, vertexWrite:mib(p?.written)});
     const memory = b => ({buffers:mib(b?.total), used:mib(b?.used), texture:mib(b?.texture),
@@ -21,7 +23,7 @@ const TenonTrace = (() => {
     };
     function web(s) {
         if (!validId(s?.frame) || !numeric(s.cpu) || !numeric(s.ms)) throw Error('网页采样记录不完整');
-        const f=s.film, p=s.pages, b=p?.blocks;
+        const f=s.film, p=s.pages, b=p?.blocks||s.regions?.blocks;
         return {
             frame:s.frame, backend:text(s.renderer), host:s.cpu, interval:s.ms, tick:s.tick,
             deferred:s.deferred, wasm:mib(s.bytes), triangles:s.scene?.triangles, nodes:s.scene?.nodes,
@@ -30,7 +32,7 @@ const TenonTrace = (() => {
             resident:p?.resident, total:p?.count, pending:p?.pending, decoded:mib(p?.bytes),
             budget:mib(p?.budget), reads:p?.reads, evicted:p?.evicted, requests:b?.requests,
             received:mib(b?.received), blocks:b?.cached, active:b?.pending, failed:b?.failed,
-            ...memory(s.buffers), ...slots(s.buffers?.pool), ...device(s.gpu, 1)
+            ...memory(s.buffers), ...slots(s.buffers?.pool), ...regions(s.regions), ...device(s.gpu, 1)
         };
     }
     function desktop(events) {
@@ -52,7 +54,7 @@ const TenonTrace = (() => {
             pass:a.pass, passes:a.passes, cached:a.cached, tracking:a.tracking,
             resident:a.pages ? a.resident : undefined, total:a.pages || undefined,
             pending:a.pages ? a.pending : undefined, decoded:a.pages ? mib(a.pageBytes) : undefined,
-            ...memory(a.buffers), ...slots(a.pool), ...device(a.gpuUs, 1000)
+            ...memory(a.buffers), ...slots(a.pool), ...regions(a.regions), ...device(a.gpuUs, 1000)
         }));
     }
     function decode(raw) {
@@ -89,7 +91,7 @@ const TenonTrace = (() => {
         resident:['已加载页','页'], decoded:['页缓存','MiB'], received:['累计下载','MiB'],
         buffers:['计算缓冲','MiB'], written:['主机写入','MiB'], wasm:['Wasm 内存','MiB'],
         gpuSlots:['活跃几何块','块'], gpuHits:['复用几何块','块'], gpuEvicted:['淘汰几何块','块'],
-        vertexWrite:['顶点写入','MiB']
+        vertexWrite:['顶点写入','MiB'], regionBytes:['区域缓存','MiB'], regionTotal:['区域累计读取','MiB']
     };
     function csv(rows) {
         const keys = Object.keys(metrics);

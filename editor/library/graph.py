@@ -7,6 +7,7 @@ import subprocess
 from .dependencies import SDK, TOKEN, builtin, gltf, literals, read
 from .document import Document, FILES, local
 from .store import checked_item, digest, entity
+from . import worlds
 
 SKIP = {".git", ".tenon", "build", "out", "dist", "release", "node_modules", "__pycache__", ".history"}
 ERRORS = (ValueError, OSError, RecursionError, subprocess.SubprocessError)
@@ -86,7 +87,15 @@ class Graph:
 
     def index(self, file, draft):
         suffix = file.suffix.lower()
-        if suffix == ".tnpf":
+        if suffix == ".tnw":
+            worlds.index(self, file)
+        elif file.name == "tenon.stream":
+            for line, entry in enumerate(read(file).splitlines(), 1):
+                entry = entry.strip()
+                if entry and not entry.startswith("#"):
+                    path = local(self.assets, self.root, entry.removeprefix("world ").strip())
+                    self.link(file, path, "stream", line)
+        elif suffix == ".tnpf":
             data, raw = checked_item(file)
             self.heads[file] = digest(raw)
             origin = local(self.assets, self.assets, data["origin"])
@@ -134,6 +143,8 @@ class Graph:
         sources = [] if standalone else [p for p in files(self.root) if self.assets not in p.parents and
                   library not in p.parents and (p.suffix == ".bid" or p.name.startswith("tenon.web."))]
         self.has_list = not standalone and (self.root / "tenon.assets").is_file()
+        if not standalone and (self.root / "tenon.stream").is_file():
+            sources.insert(0, local(self.root, self.root, "tenon.stream"))
         if self.has_list:
             sources.insert(0, local(self.root, self.root, "tenon.assets"))
         heads = [p for p in files(library) if p.suffix == ".tnpf" and p.parent == library]

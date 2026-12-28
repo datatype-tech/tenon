@@ -5,6 +5,7 @@
 #include "trace.h"
 #include "sampling.h"
 #include "../../native/pages.h"
+#include "../../native/regions.h"
 #include <math.h>
 #include <stdio.h>
 #include <fcntl.h>
@@ -87,6 +88,13 @@ static void metadata(void) {
             port_looks[config[FILTER]], (long long)tenon_pages_total(0),
             (long long)tenon_pages_total(4), (long long)tenon_pages_total(8),
             (long long)tenon_pages_total(2));
+    if (tenon_regions_total(1))
+        fprintf(out, ",\"regions\":{\"bytes\":%lld,\"budget\":%lld,\"readBytes\":%lld,"
+                     "\"evicted\":%lld,\"pending\":%lld,\"deferred\":%lld,\"spent\":%lld,\"files\":%lld}",
+                (long long)tenon_regions_total(0), (long long)tenon_regions_total(1),
+                (long long)tenon_regions_total(2), (long long)tenon_regions_total(3),
+                (long long)tenon_regions_total(4), (long long)tenon_regions_total(5),
+                (long long)tenon_regions_total(6), (long long)tenon_regions_total(7));
     const BufferMetrics b = metrics.buffers;
     if (screen.hardware && b.total)
         fprintf(out,

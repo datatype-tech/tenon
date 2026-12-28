@@ -23,6 +23,10 @@ def requested(project):
         name = value.strip()
         if not name or name.startswith("#"):
             continue
+        if name.startswith("world "):
+            from regions import manifest
+            items.update(manifest(project, name[6:].strip()))
+            continue
         key = PurePosixPath(name)
         if (not name.startswith("assets/") or key.as_posix() != name or ".." in key.parts
                 or "\\" in name or key.suffix.lower() != ".tvg" or name in items):

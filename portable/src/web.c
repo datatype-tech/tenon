@@ -1,6 +1,7 @@
 #include "gpu.h"
 #include "render.h"
 #include "../../native/pages.h"
+#include "../../native/regions.h"
 #include "player.h"
 #include "sound.h"
 #include <stddef.h>
@@ -16,7 +17,7 @@ __attribute__((export_name("tenon_shader"))) const char* port_shader(void) {
     return port_kernel;
 }
 __attribute__((export_name("tenon_page_metric"))) double port_page_metric(int32_t key) {
-    return (double)tenon_pages_total(key);
+    return (double)(key < 16 ? tenon_pages_total(key) : tenon_regions_total(key - 16));
 }
 HOST(geometry) extern int browser_geometry(const PortPacket* packet);
 HOST(next) extern int browser_next(int32_t* state);

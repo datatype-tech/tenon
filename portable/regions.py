@@ -1,0 +1,67 @@
+"""Compile per-region file lists to immutable 64 KiB payloads."""
+from hashlib import sha256
+import json
+from pathlib import PurePosixPath
+import struct
+
+EXTENSIONS = {".png", ".jpeg", ".jpg", ".glb", ".gltf", ".bin", ".hdr", ".tgi"}
+
+
+def relative(name):
+    if not isinstance(name, str) or not name or "\\" in name or ":" in name or "\0" in name:
+        raise ValueError(f"Invalid region asset {name!r}")
+    key = PurePosixPath(name)
+    if key.is_absolute() or not key.parts or key.as_posix() != name or ".." in key.parts:
+        raise ValueError(f"Expected a path inside the world: {name!r}")
+    return key
+
+
+def manifest(project, name):
+    key = relative(name)
+    path = project / key
+    if (key.parts[0] != "assets" or key.suffix != ".tnw" or not path.is_file()
+            or path.stat().st_size > 2**20 or any(p.is_symlink() for p in [path, *path.parents]
+                                                if project in p.parents)):
+        raise ValueError(f"Invalid world index {name!r}")
+    data = json.loads(path.read_text("utf-8"))
+    if (not isinstance(data, dict) or data.get("version") != 1 or
+            not isinstance(data.get("regions"), list) or not 1 <= len(data["regions"]) <= 1024):
+        raise ValueError(f"Expected 1–1024 regions in {name!r}")
+    budget = data.get("budget_kib", 32768)
+    if not isinstance(budget, int) or not 64 <= budget <= 524288:
+        raise ValueError("Invalid region cache size")
+    names = set()
+    for region in data["regions"]:
+        if not isinstance(region, dict) or not isinstance(region.get("files"), list):
+            raise ValueError(f"Expected a region file list in {name!r}")
+        level = relative(region.get("level"))
+        if level.suffix != ".tnm" or not (path.parent / level).is_file():
+            raise ValueError(f"Invalid region level {level}")
+        size = 0
+        for item in {relative(f) for f in region["files"]}:
+            if item.suffix not in EXTENSIONS or not (path.parent / item).is_file():
+                raise ValueError(f"Invalid region payload {item}")
+            size += (path.parent / item).stat().st_size
+            names.add((key.parent / item).as_posix())
+        if size > 1024 * budget:
+            raise ValueError(f"Region {level} needs at least {(size+1023)//1024} KiB of encoded assets")
+    return names
+
+
+def encode(work, src, dest):
+    from chunks import BLOCK, checksum
+    length = src.seek(0, 2)
+    if not 0 < length <= 512 * 1024 * 1024:
+        raise ValueError(f"Invalid region file size {src.name}")
+    src.seek(0)
+    dest.write(struct.pack("<4sI", b"TRF1", length))
+    blocks = work / "pages"
+    blocks.mkdir(exist_ok=True)
+    copied = 0
+    while part := src.read(BLOCK):
+        digest = sha256(part).digest()
+        (blocks / (digest.hex() + ".tpg")).write_bytes(part)
+        dest.write(digest + struct.pack("<I", checksum(part)))
+        copied += len(part)
+    if copied != length:
+        raise ValueError(f"Asset changed while packaging {src.name}")

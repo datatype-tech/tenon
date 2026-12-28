@@ -1,0 +1,72 @@
+"""Check region chunk integrity, prefetch and eviction after moving the published games."""
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+cli = Path(sys.argv[1]).resolve()
+source = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(source / "tests/cli"))
+from regions import project  # noqa: E402
+gpu = os.environ.get("TENON_TEST_RENDERER") == "gpu"
+
+
+def run(*cmd):
+    env = dict(os.environ, WINEDEBUG="-all")
+    env.setdefault("WINEPREFIX", str(root / "wine"))
+    p = subprocess.run(cmd, cwd=root, capture_output=True, env=env, text=True, timeout=260)
+    assert p.returncode == 0, (cmd, p.returncode, p.stdout, p.stderr)
+    return p.stdout
+
+
+def play(name, *cmd):
+    trace = name + ".json"
+    renderer = "gpu" if gpu and name == "linux" else "software"
+    log = run(*cmd, "--headless", "--width", "240", "--height", "135", "--rays", "128",
+              "--ticks", "20", "--stride", "1", "--no-audio", "--debug", "--trace", trace,
+              "--capture", name + ".png", "--renderer", renderer)
+    assert "3 swaps | East | warm 1 | bytes 410987" in log, log
+    events = json.loads((root / trace).read_text())["traceEvents"]
+    samples = [e["args"]["regions"] for e in events if e["name"] == "trace"]
+    assert len(samples) == 20 and samples[-1]["files"] == 4
+    assert all(s["spent"] <= 1 and s["bytes"] <= s["budget"] == 262144 for s in samples)
+    assert samples[0]["pending"] and samples[12]["evicted"] and samples[-1]["readBytes"] == 410987
+
+
+with tempfile.TemporaryDirectory(prefix="tenon-world-") as work:
+    root = Path(work)
+    game = root / "River"
+    run(cli, "init", game)
+    file, data = project(game)
+    template = file.parent / "zones.json"
+    template.write_text(json.dumps({**data, "regions": [
+        {k: v for k, v in row.items() if k != "files"} for row in data["regions"][:3]]}))
+    planned = file.parent / "Verified.tnw"
+    run(cli, "assets", game, "--world", template, "-o", planned)
+    for a, b in zip(json.loads(planned.read_bytes())["regions"], data["regions"]):
+        assert a["name"] == b["name"] and a["files"] == sorted(b["files"])
+    template.unlink()
+    planned.unlink()
+    shutil.copyfile(Path(__file__).with_suffix(".bid"), game / "game.bid")
+    key = sha256((file.parent / "east.jpg").read_bytes()[:65536]).hexdigest() + ".tpg"
+    for target in ("linux-live", "web", "windows"):
+        run(cli, "build", game, "--target", target, "--release")
+    standalone = root / "River.html"
+    run(cli, "package", game, "--target", "web", "-o", standalone)
+    release = (game / "build").rename(root / "River moved")
+    shutil.rmtree(game)
+    for name in ("linux-live", "web", "windows"):
+        base = release / name / "pages"
+        assert (base / key).is_file()
+        assert len(list(base.glob("*.tpg"))) == 8
+    play("linux", release / "linux-live/game")
+    wine = shutil.which("wine") or "/usr/lib/wine/wine64"
+    if Path(wine).is_file() and shutil.which("xvfb-run"):
+        play("windows", "xvfb-run", "-a", wine, release / "windows/game.exe")
+    if shutil.which("node") and shutil.which(os.getenv("CHROME", "google-chrome")):
+        print(run("node", source / "tests/portable/regions.mjs", release / "web", key, standalone))

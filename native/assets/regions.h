@@ -1,0 +1,34 @@
+#ifndef TENON_REGION_IO_H
+#define TENON_REGION_IO_H
+#include "../regions.h"
+#include <stdbool.h>
+#include <stddef.h>
+
+enum { REGION_BLOCK = 65536, REGION_FILES = 8192, REGION_COUNT = 1024 };
+typedef struct {
+    char* path;
+    uint8_t* data;
+    uint32_t size, loaded;
+    const uint8_t* table;
+    uint64_t pin, touch;
+} RegionFile;
+
+typedef struct {
+    int* files;
+    uint32_t size, count;
+} Region;
+
+typedef struct {
+    int64_t id;
+    uint64_t epoch, clock, read, evicted, deferred;
+    uint32_t budget, used, rate, count, pending, spent;
+    RegionFile* assets;
+    Region groups[REGION_COUNT];
+} Library;
+
+char* region_path(const char* path);
+bool region_info(RegionFile* file);
+int region_block(RegionFile* file, uint32_t length);
+const uint8_t* region_lookup(const Library* selected, const char* path, int* length);
+const uint8_t* region_data(const char* path, int* length);
+#endif

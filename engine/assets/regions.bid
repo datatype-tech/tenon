@@ -1,0 +1,165 @@
+// A region's binary dependencies stream before a synchronous TML import.
+// The previously decoded scene stays drawable through misses and I/O failures.
+private var std=import("std");
+private var math=import("std.math");
+private var path=import("std.path");
+private var io=import("native.regions");
+private var fields=import("engine.tml.fields");
+private var render=import("engine.render.scene");
+private var c=import("std.collections");
+
+private var local(name) => name!="" && name.bytes()<=4095 && !path.is_absolute(name) &&
+    !name.contains("\\") && !name.contains(":") && !name.contains("//") &&
+    !("/"+name+"/").contains("/../") && !("/"+name+"/").contains("/./");
+
+private var natural(n,min,max) => n>=min && n<=max && double(num(n))==n;
+private var payload(name) => {
+    for (suffix in [".glb",".gltf",".bin",".jpg",".jpeg",".png",".hdr",".tgi"])
+        if (name.ends_with(suffix)) return local(name);
+    return false;
+}
+
+var World() => {
+    var scene=render.Scene();
+    var error="";
+    var current= -1;
+    var requested= -1;
+    var predicted= -1;
+    var changed=false;
+    var warmed=false;
+    private var handle=0;
+    private var names=c.strings();
+    private var levels=c.strings();
+    private var bounds=c.doubles();
+    private var horizon=2.0;
+    var count() => names.length();
+    var name(index) => index>=0 && index<names.length() ? names.get(index) : "";
+    var metric(key) => io.metric(handle,key);
+    var ready() => current>=0;
+    var close() => {
+        if (handle>0) io.close(handle);
+        if (current>=0) scene.release();
+        scene=render.Scene();
+        handle=0;
+        current= -1;
+        requested= -1;
+        predicted= -1;
+        changed=false;
+        warmed=false;
+        names.clear(); levels.clear(); bounds.clear();
+    }
+    private var fail(reason) => {
+        this.close();
+        error=reason;
+        return false;
+    }
+    private var region(folder,item) => {
+        if (item.kind()!="object") return "expected a region";
+        var values=fields.Fields(item);
+        const title=values.text("name","");
+        const file=values.text("level","");
+        const x=values.number("x",0.0);
+        const z=values.number("z",0.0);
+        const radius=values.number("radius",0.0);
+        const files=std.result(item.get("files"));
+        if (values.error!="" || title=="" || !file.ends_with(".tnm") || !local(file) ||
+            !math.finite(x) || !math.finite(z) || !(radius>0.0 && radius<=1e9) ||
+            !files.ok || files.value.kind()!="array" || files.value.length()>8192)
+            return "invalid region "+title;
+        for (other in names) if (other==title) return "duplicate region "+title;
+        for (i in 0..files.value.length()) {
+            const asset=std.result(files.value.at(i).string());
+            if (!asset.ok || !payload(asset.value)) return "invalid region file in "+title;
+            const result=io.add(handle,names.length(),path.join(folder,asset.value));
+            if (result<0) return "region exceeds budget_kib: "+title;
+            if (result==0) return "cannot stream "+asset.value;
+        }
+        names.push(title);
+        levels.push(path.join(folder,file));
+        for (n in [x,z,radius]) bounds.push(n);
+        return "";
+    }
+    var open(filename) => {
+        this.close();
+        error="";
+        const file=std.result(import("std.fs").read(filename));
+        if (!file.ok || file.value.bytes()>1048576) return this.fail("cannot read world "+filename);
+        const doc=std.result(import("std.json").parse(file.value));
+        if (!doc.ok || doc.value.kind()!="object") return this.fail("invalid world");
+        var header=fields.Fields(doc.value);
+        const budget=header.number("budget_kib",32768.0);
+        const rate=header.number("blocks",4.0);
+        horizon=header.number("lookahead",2.0);
+        const parts=std.result(doc.value.get("regions"));
+        if (header.number("version",0.0)!=1.0 || header.error!="" ||
+            !natural(budget,64.0,524288.0) || !natural(rate,1.0,256.0) ||
+            !(horizon>=0.0 && horizon<=60.0) || !parts.ok || parts.value.kind()!="array" ||
+            parts.value.length()<1 || parts.value.length()>1024) return this.fail("invalid world settings");
+        handle=io.open(num(budget),num(rate));
+        if (handle<=0) return this.fail("cannot allocate region stream");
+        const folder=path.dirname(filename);
+        for (i in 0..parts.value.length()) {
+            const reason=this.region(folder,parts.value.at(i));
+            if (reason!="") return this.fail(reason);
+        }
+        return true;
+    }
+
+    // Stable declaration order for ties. Prefer the current region in a
+    // narrow overlap so sub-pixel input cannot oscillate between two cells.
+    var locate(x,z,prior) => {
+        var best= -1;
+        var score=1e300;
+        for (i in 0..names.length()) {
+            const dx=x-bounds.get(i*3);
+            const dz=z-bounds.get(i*3+1);
+            const radius=bounds.get(i*3+2);
+            const d=dx*dx+dz*dz;
+            if (d>radius*radius) continue;
+            const value=i==prior ? d*0.9 : d;
+            if (value<score) { best=i; score=value; }
+        }
+        return best;
+    }
+
+    // A tick returns 1 when the target is active, 0 while pending or outside,
+    // and -1 on a recoverable failure. Check ready() before drawing.
+    var advance(target,next) => {
+        changed=false; warmed=false; error="";
+        requested=target;
+        predicted=next;
+        if (handle<=0 || target< -1 || next< -1 || target>=this.count() || next>=this.count()) {
+            error="invalid region";
+            return -1;
+        }
+        if (target<0 && next<0) return 0;
+        const state=io.tick(handle,target<0 ? next : target,target<0 ? -1 : next);
+        if (state<0) { error="region block unavailable"; return -1; }
+        warmed=state==3 || (target<0 && state==1);
+        if (target<0 || state==0) return 0;
+        if (target==current) return 1;
+        const file=levels.get(target);
+        const source=std.result(import("std.fs").read(file));
+        if (!source.ok || io.select(handle)!=1) { error="cannot read "+file; return -1; }
+        var loaded=import("engine.assets.level").LevelScene(source.value,file);
+        io.select(0);
+        if (loaded.error!="") {
+            error=loaded.error;
+            loaded.scene.release();
+            return -1;
+        }
+        if (current>=0) scene.release();
+        scene=loaded.scene;
+        current=target;
+        changed=true;
+        return 1;
+    }
+
+    var tick(x,z,vx,vz) => {
+        if (!math.finite(x) || !math.finite(z) || !math.finite(vx) || !math.finite(vz))
+            return this.advance(-2,-1);
+        const at=this.locate(x,z,current);
+        const ahead=this.locate(x+horizon*vx,z+horizon*vz,-1);
+        return this.advance(at,ahead==at ? -1 : ahead);
+    }
+}

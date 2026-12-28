@@ -107,6 +107,10 @@ static int fetch_block(const uint8_t* key, uint32_t offset, uint8_t* out, uint32
 }
 #endif
 
+int port_block_read(const uint8_t* key, uint8_t* out, uint32_t length) {
+    return fetch_block(key, 0, out, length);
+}
+
 int tv_payload(const TvStream* s, uint32_t index, const uint8_t** out) {
     const TvEntry* n = s->nodes + index;
     unsigned last = s->header.count - 1;

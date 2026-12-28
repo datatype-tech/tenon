@@ -24,6 +24,8 @@ tenon_cli_test(inspector inspector velocity)
 tenon_cli_test(editor editor)
 tenon_cli_test(prefab prefab)
 tenon_cli_test(asset_graph asset_graph)
+tenon_test(cli.regions "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/regions.py"
+    "${BID}" "$<TARGET_FILE:tenon_native>")
 tenon_cli_test(studio studio)
 tenon_cli_test(frames frames)
 tenon_cli_test(qualify qualify)

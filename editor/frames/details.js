@@ -68,7 +68,11 @@ const TenonDetails = (() => {
             ['槽位上限',n('gpuLimit')], ['本帧复用',n('gpuHits')], ['本帧淘汰',n('gpuEvicted')],
             ['顶点缓冲写入',numeric(row.vertexWrite) ? format(row.vertexWrite*1024,'KiB') : undefined]
         ]);
-        card('网格传输', [
+        card('区域流送', [
+            ['编码缓存',n('regionBytes','MiB')], ['预算',n('regionBudget','MiB')], ['本轮请求块',n('regionBlocks')],
+            ['等待读取',n('regionPending')], ['已淘汰',n('regionEvictions')], ['累计读取',n('regionTotal','MiB')]
+        ]);
+        card('资源传输', [
             ['已请求块',n('requests')], ['已缓存块',n('blocks')], ['正在请求',n('active')],
             ['请求失败',n('failed')], ['累计接收',n('received','MiB')]
         ]);

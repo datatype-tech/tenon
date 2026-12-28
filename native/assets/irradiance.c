@@ -1,3 +1,4 @@
+#include "regions.h"
 #include "atlas.h"
 #include "../render/irradiance_file.h"
 #include <stdlib.h>
@@ -52,6 +53,10 @@ int32_t tenon_texture_irradiance(int64_t id, const char* path, double weight) {
     if (!a || !path || !*path || a->pending || a->baked.layout.width ||
         !(weight >= 0 && weight <= 1))
         return 0;
+    int length = 0;
+    const uint8_t* cached = region_data(path, &length);
+    if (cached)
+        return load(a, cached, (size_t)length, (float)weight);
 #ifdef TENON_PORTABLE
     int size = 0;
     const uint8_t* data = port_asset(path, &size);
