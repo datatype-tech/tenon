@@ -19,8 +19,13 @@ typedef struct {
     Dome dome;
     BakedLight baked;
     struct FileImage* files;
+    struct TexPool* pool;
+    uint32_t revision;
 } Atlas;
 
+void atlas_changed(Atlas* a);
+const uint32_t* atlas_pixels(const Atlas* a);
+uint32_t atlas_size(const Atlas* a);
 bool bake_dome(Atlas* atlas, const float* pixels, int w, int h, double yaw, double ev);
 Atlas* get_atlas(int64_t id);
 bool decode_bitmap(Atlas* atlas, Texture* out, const char* path, const uint8_t* bytes, int length,

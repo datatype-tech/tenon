@@ -54,14 +54,15 @@ var Capture() => {
             if (api.material(i/16,a.get(i),a.get(i+1),a.get(i+2),a.get(i+3),a.get(i+4),
                 a.get(i+7),a.get(i+8),a.get(i+9),a.get(i+11))!=1) return false;
         }
-        return scene.water.upload(1) && scene.bind_images(1);
+        return scene.water.upload(1);
     }
     var render(frame,scene) => {
         if (!this.environment(scene) || import("native.mesh").view(frame,width,height,detail)<1)
             return false;
         const g=scene.geometry;
         const world=scene.world;
-        if (!g.prepare(frame,world)) return false;
+        if (scene.textures.update(frame,world,g.pages)==0 || !scene.bind_images(1) ||
+            !g.prepare(frame,world)) return false;
         for (i in 1..world.capacity()) {
             const id=world.handle(i);
             if (id<0 || !world.visible(id)) continue;

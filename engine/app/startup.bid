@@ -13,6 +13,7 @@ var start() => {
         if (cmd=="motion") return import("engine.project.motion").execute();
         if (cmd=="ship") return import("engine.project.edit").ship();
         if (cmd=="room") return import("engine.project.edit").room();
+        if (cmd=="mipmap") return import("engine.project.edit").mipmap();
         if (cmd=="meshpack") return import("engine.project.edit").meshpack();
         if (cmd=="assets") return import("engine.project.edit").assets();
         if (cmd=="qualify") return import("engine.project.edit").qualify();

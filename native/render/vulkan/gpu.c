@@ -145,6 +145,8 @@ bool gpu_render(Gpu* g, Frame* frame, bool denoise) {
         if (frame->pressure.reclaimable && g->vertices.size > needed + 4095)
             buffer_free(&g->d, &g->vertices);
         size_t bytes = frame->texel_count * sizeof(uint32_t);
+        if (g->texels.size > bytes + 4095)
+            buffer_free(&g->d, &g->texels);
         if (bytes > g->d.properties.limits.maxStorageBufferRange ||
             !(g->d.compute ? upload_compute(g, frame) : acceleration_build(g, frame)) ||
             !buffer_create(&g->d, &g->texels, bytes ? bytes : 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,

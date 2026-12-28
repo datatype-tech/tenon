@@ -40,8 +40,9 @@ EXPOSE("tenon_probe") const float* port_probe(int x, int y) {
         return NULL;
     // A game can unload an atlas while simulation advances without drawing.
     const Atlas* atlas = get_atlas(view.atlas);
-    if (view.atlas && (!atlas || atlas->pending || atlas->pixels != view.texels ||
-                       atlas->count != view.texel_count))
+    if (view.atlas && (!atlas || atlas->pending || atlas_pixels(atlas) != view.texels ||
+                       atlas_size(atlas) != (uint32_t)view.texel_count ||
+                       atlas->revision != view.texel_revision))
         return NULL;
     memset(out, 0, sizeof(out));
     out[0] = out[1] = -1;

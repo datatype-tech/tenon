@@ -12,6 +12,11 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
+bool tvt_inflate(const uint8_t* src, uint32_t length, uint32_t* pixels, uint32_t count) {
+    int bytes = (int)(count * 4);
+    return stbi_zlib_decode_buffer((char*)pixels, bytes, (const char*)src, (int)length) == bytes;
+}
+
 #ifndef TENON_PORTABLE
 static int32_t image_info(const char* path, int index) {
     int data[3];

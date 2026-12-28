@@ -1,0 +1,48 @@
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    private var index=0;
+    private var ink= -1;
+    private var network=false;
+    private var paired=false;
+    var begin(cfg) => {
+        network=cfg.game.demo;
+        paired=cfg.game.intro;
+        const zero=[0.0,0.0,0.0];
+        ink=scene.material([0.8,0.65,0.32],0.0,0.39);
+        scene.camera.eye=[0.0,0.0,0.6];
+        scene.camera.target=zero;
+        scene.sun([0.2,-0.5,-1.0],[2.5,2.3,2.1],3.0);
+        const leaf=import("tenon.engine.assets.library").project()+"/Leaf.tvt";
+        const shade=import("tenon.engine.assets.library").project()+"/Shade.tvt";
+        return scene.add("Tile",0,"box",ink,zero,zero,[3.0,3.0,0.1])>0 &&
+            scene.map(ink,0,leaf) && scene.map(ink,2,leaf) &&
+            (!paired || scene.map(ink,4,shade)) && !scene.textures.configure(0,1) &&
+            scene.textures.configure(paired ? 11000 : 5490,1);
+    }
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var step(c) => true;
+    var draw(frame,capture) => {
+        index++;
+        const images=scene.textures;
+        const coarse=index==1 || index==(network ? 23 : 7);
+        if (index==13 && !network) scene.camera.target=[0.0,0.0,4.0];
+        if (index==14 && !network) scene.camera.target=[0.0,0.0,0.0];
+        if (!images.request(ink,coarse ? 0 : (!network && index>=8 ? -1 : 1024))) return false;
+        if (!capture.render(frame,scene)) return false;
+        const level=images.level(ink,0);
+        if (images.metric(0)>images.metric(1) || images.metric(6)>1 || images.metric(7)!=(paired ? 2 : 1) ||
+            level<0 || level!=images.level(ink,2) || (coarse && level!=4)) return false;
+        if (network) return true;
+        if (index==5 && images.metric(11)!=65536) return false;
+        if ((index==6 || index==12) && level!=0) return false;
+        if (index==13 && level!=4) return false;
+        return images.metric(8)==0;
+    }
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => {
+        scene.textures.report();
+        print("Leaves | {num} frames\n",index);
+    }
+    var end(ok) => { scene.release(); return true; }
+}

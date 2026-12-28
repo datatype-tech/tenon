@@ -131,7 +131,7 @@ bool compute_buffers(const PortPacket* p) {
     for (int i = 0; i < GPU_BUFFERS; i++) {
         uint32_t n = p->bytes[i];
         Storage* s = &vk.io[i];
-        bool shrink = i == 1 && port_pressure.reclaimable && s->size > n + 4095;
+        bool shrink = ((i == 1 && port_pressure.reclaimable) || i == 5) && s->size > n + 4095;
         bool fresh = shrink || resize_buffer(i, n, reset);
         if (fresh && !allocate(i, n))
             return false;

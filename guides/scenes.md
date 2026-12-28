@@ -149,7 +149,9 @@ entity Guard {
 - 支持蒙皮、每顶点最多八个关节权重、形变目标和动画通道，包含 STEP、LINEAR 和 CUBICSPLINE。直接打开带动画的模型时默认播放第一段动作。
 - 暂不支持第三套及以上的 UV 和 Draco 编码的几何。请使用可信的本地资源。
 
-### 压缩 glTF 数据
+#TML 材质也可以引用[按距离分层加载的 TVT 贴图](mip-streaming.md)。
+
+## 压缩 glTF 数据
 
 完整客户端、Linux 轻量版、Windows 和 Web 可以直接读取 [EXT_meshopt_compression](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Vendor/EXT_meshopt_compression) 和 [KHR_meshopt_compression](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_meshopt_compression)。支持 ATTRIBUTES、TRIANGLES、INDICES 三种流和 OCTAHEDRAL、QUATERNION、EXPONENTIAL 后处理。KHR 还支持 COLOR 解码。解码器处理缓冲视图，材质和动画仍按现有导入器的能力读取。使用 [meshoptimizer 1.3](https://github.com/zeux/meshoptimizer/releases/tag/v1.3)。
 

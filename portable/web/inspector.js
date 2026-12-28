@@ -1,3 +1,4 @@
+import {residency} from './stream.js';
 import {probe} from './probe.js';
 import {cadence} from './clock.js';
 
@@ -118,6 +119,11 @@ export function inspect(canvas, engine, english, visible, streaming) {
             el('counters').textContent += ' · Regions ' + Math.ceil(r.bytes/1024)+' / '+Math.ceil(r.budget/1024)+
                 ' KiB · '+r.pending+' pending';
         }
+        if (point.mips) {
+            const m=point.mips;
+            el('counters').textContent += ' · Mips '+Math.ceil(m.bytes/1024)+' / '+
+                Math.ceil(m.budget/1024)+' KiB · '+m.pending+' pending'+(m.failed?' · '+m.failed+' failed':'');
+        }
         if (point.pages) {
             const p = point.pages;
             el('counters').textContent += ' · Pages ' + p.resident + '/' + p.count +
@@ -164,16 +170,11 @@ export function inspect(canvas, engine, english, visible, streaming) {
             const ms = last === undefined ? cpu : now - last;
             last = now;
             const metric = engine().tenon_page_metric;
-            const regions = metric(17)>0 ? {bytes:metric(16),budget:metric(17),readBytes:metric(18),
-                evicted:metric(19),pending:metric(20),deferred:metric(21),spent:metric(22),
-                files:metric(23),blocks:streaming()} : undefined;
-            const pages = metric(0) ? {count:metric(0), resident:metric(4), bytes:metric(2),
-                budget:metric(3), reads:metric(5), readBytes:metric(6), evicted:metric(7),
-                pending:metric(8), limited:metric(9), blocks:streaming()} : undefined;
+            const {pages,regions,mips}=residency(metric,streaming);
             const d = canvas.dataset;
             const film = d.film ? {anisotropy:+d.anisotropy,width:+d.film,height:+d.rows,coverage:+d.coverage,
                 passes:+d.passes,cached:!!+d.cached,tracking:!!+d.tracking} : undefined;
-            history.push({frame, scene:lens.scene(), film, pages, regions, deferred,
+            history.push({frame, scene:lens.scene(), film, pages, regions, mips, deferred,
                 workers:+d.workers||1, workerPasses:+d.workerPasses||0, photoPasses:+d.photoPasses||0,
                 buffers:d.renderer==='webgpu' ? buffers : undefined, submitted:+d.submitted||0, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,
                 bytes:engine().memory.buffer.byteLength,rays:+canvas.dataset.rays,

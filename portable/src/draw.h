@@ -93,6 +93,7 @@ typedef struct {
     Paint paint[MAX_MATERIALS];
     const uint32_t* texels;
     int texel_count, atlas;
+    uint32_t texel_revision;
     Dome dome;
     BakedLight baked;
 } PortView;

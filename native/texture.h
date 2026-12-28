@@ -10,6 +10,12 @@ extern "C" {
  * the current frame. */
 int64_t tenon_texture_create(void);
 int32_t tenon_texture_load(int64_t atlas, int32_t material, int32_t slot, const char* path);
+// Streamed mips. Advance returns 0 on error, 1 if unchanged, 2 on repack.
+int32_t tenon_texture_stream(int64_t atlas, int32_t material, int32_t slot, const char* path);
+int32_t tenon_texture_demand(int64_t atlas, int32_t material, int32_t pixels);
+int32_t tenon_texture_advance(int64_t atlas, int32_t kib, int32_t blocks);
+int64_t tenon_texture_metric(int64_t atlas, int32_t key);
+int32_t tenon_texture_level(int64_t atlas, int32_t material, int32_t slot);
 /* Multiply the base map's alpha by the linear red channel of a matching image. */
 int32_t tenon_texture_opacity(int64_t atlas, int32_t material, const char* path);
 int32_t tenon_texture_filter(int64_t atlas);

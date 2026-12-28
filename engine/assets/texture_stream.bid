@@ -1,0 +1,123 @@
+private var io=import("native.texture");
+private var c=import("std.collections");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var project=import("engine.render.clusters.select");
+
+// Project the half-extents onto a camera axis. A thin wall behind the
+// camera should not keep its finest texture just because its diagonal is long.
+private var span(t,axis) => {
+    var n=0.0;
+    for (i in 0..3) n+=math.abs(t[i]*axis[0]+t[i+4]*axis[1]+t[i+8]*axis[2]);
+    return 0.5*n;
+}
+
+// Demand is the largest projected diameter across the instances sharing a
+// map. Keep a low-resolution mip tail for offscreen secondary ray hits.
+private var extent(world,id,pages,lens,scale) => {
+    const transform=world.transform(id);
+    var center=[0.0,0.0,0.0];
+    var radius=0.85;
+    if (world.kind(id)=="paged") {
+        const part=world.part(id);
+        if (part<0 || part>=pages.count()) return 0;
+        const b=pages.bounds(part);
+        center=[b[0],b[1],b[2]];
+        radius=b[3];
+    }
+    radius*=project.stretch(transform);
+    const p=m.sub(m.point(transform,center),lens.eye);
+    const z=m.dot(p,lens.forward);
+    const box=world.kind(id)=="box" || world.kind(id)=="cube";
+    const half=box ? span(transform,lens.forward) : radius;
+    if (z+half<lens.near || z-half>lens.far ||
+        project.outside(lens,p,z,radius,lens.right) || project.outside(lens,p,z,radius,lens.up))
+        return 0;
+    const depth=lens.ortho ? 1.0 : math.max(1e-6,math.max(lens.near,z-half));
+    return num(math.min(8192.0,2.0*radius*scale/depth+0.5));
+}
+
+var Textures() => {
+    private var settings=c.numbers();
+    private var targets=c.numbers();
+    var init() => this.reset();
+    var active() => settings.get(0)>0;
+    var configure(kib,blocks) => {
+        if (kib<1 || kib>131072 || blocks<1 || blocks>256) return false;
+        settings.set(1,kib);
+        settings.set(2,blocks);
+        return true;
+    }
+    var reset() => {
+        settings.clear();
+        targets.clear();
+        for (n in [0,65536,4,0,0]) settings.push(n);
+    }
+    var load(atlas,material,slot,path) => {
+        if (!path.ends_with(".tvt")) return io.load(atlas,material,slot,path)==1 &&
+            import("engine.assets.mipmaps").generate(atlas);
+        if (io.stream(atlas,material,slot,path)!=1) return false;
+        settings.set(0,atlas);
+        while (targets.length()<=material) targets.push(-2);
+        if (targets.get(material)==-2) targets.set(material,-1);
+        return true;
+    }
+    // -1 = projection, 0 = coarsest, otherwise desired longest side in pixels.
+    var request(material,pixels) => {
+        if (material<0 || material>=targets.length() || targets.get(material)==-2 ||
+            pixels< -1 || pixels>8192) return false;
+        targets.set(material,pixels);
+        return true;
+    }
+    var place(material,f) => {
+        if (targets.length()<=material || targets.get(material)==-2)
+            return (f.has("mip_kib") || f.has("mip_blocks") || f.has("mip_pixels")) ?
+                "mip settings require a .tvt map" : "";
+        for (i in 0..2) {
+            const field=i==0 ? "mip_kib" : "mip_blocks";
+            if (!f.has(field)) continue;
+            const n=f.number(field,0.0);
+            if (f.error!="" || !(n>=1.0 && n<=(i==0 ? 131072.0 : 256.0)) || n!=double(num(n)))
+                return "invalid texture streaming "+field;
+            if (settings.get(i+3)>0 && settings.get(i+3)!=num(n))
+                return field+" must match across the scene";
+            settings.set(i+3,num(n));
+            settings.set(i+1,num(n));
+        }
+        if (this.metric(10)>settings.get(1)*1024) return "mip_kib cannot fit the resident mip tails";
+        if (f.has("mip_pixels")) {
+            const n=f.number("mip_pixels",0.0);
+            if (f.error!="" || !(n>=0.0 && n<=8192.0) || n!=double(num(n)) || !this.request(material,num(n)))
+                return "mip_pixels must be an integer from 0 to 8192";
+        }
+        return "";
+    }
+
+    var metric(key) => this.active() ? io.metric(settings.get(0),key) : 0;
+    var level(material,slot) => this.active() ? io.level(settings.get(0),material,slot) : -1;
+
+    var update(frame,world,pages) => {
+        if (!this.active()) return 1;
+        const atlas=settings.get(0);
+        const lens=import("engine.render.cpu.context").Lens(frame,0);
+        const scale=0.5*import("native.mesh").budget(frame,1)/math.sqrt(m.dot(lens.up,lens.up));
+        for (material in 0..targets.length()) {
+            const want=targets.get(material);
+            if (want>=0 && io.demand(atlas,material,want)!=1) return 0;
+        }
+        for (i in 1..world.capacity()) {
+            const id=world.handle(i);
+            if (id<0 || !world.visible(id)) continue;
+            const mat=world.material(id);
+            if (mat<0 || mat>=targets.length() || targets.get(mat)!=-1) continue;
+            if (io.demand(atlas,mat,extent(world,id,pages,lens,scale))!=1) return 0;
+        }
+        return io.advance(atlas,settings.get(1),settings.get(2));
+    }
+    var report() => {
+        if (this.active())
+            print("Tenon | streamed textures {num} | pixels {num}/{num} bytes | read {num} | refined {num} | dropped {num} | pending {num} | limited {num} | failed {num}\n",
+                this.metric(7),this.metric(0),this.metric(1),this.metric(2),this.metric(3),
+                this.metric(4),this.metric(5),this.metric(9),this.metric(8));
+    }
+}

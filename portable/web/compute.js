@@ -48,7 +48,7 @@ export async function pipeline(device,world,code,software,canvas,monitor,storage
             const spare = excess(size,n);
             idle[i] = spare ? Math.min(60,idle[i]+1) : 0;
             const trim = (i===6 || i===7) ? spare && reset : idle[i]===60;
-            const shrink = i===1 && pool && size-n>=4096;
+            const shrink = ((i===1 && pool) || i===5) && size-n>=4096;
             const fresh = !buffers[i] || size<n || trim || shrink;
             if (fresh) {
                 buffers[i]?.destroy();

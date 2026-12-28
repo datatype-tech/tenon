@@ -62,12 +62,15 @@ def pack(work, target, sdk, project, symbols):
             start = data.tell()
             if path.stat().st_size >= 2**31 or (name not in streamed and start + path.stat().st_size >= 2**31-32):
                 raise ValueError("Resource pack exceeds the portable 2 GiB address range")
-            deferred = name in streamed and path.suffix.lower() != ".tvg"
+            deferred = name in streamed and path.suffix.lower() not in (".tvg", ".tvt")
             with path.open("rb") as src:
                 if name in streamed:
                     if deferred:
                         import regions
                         regions.encode(work, src, data)
+                    elif path.suffix.lower() == ".tvt":
+                        import texblocks
+                        texblocks.encode(work, src, data)
                     else:
                         chunks.encode(work, src, data)
                     streamed.remove(name)

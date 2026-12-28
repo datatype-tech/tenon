@@ -29,7 +29,8 @@ var Loader() => {
             if (kind=="material") return "material definitions cannot inherit";
             for (key in ["color","metallic","roughness","transmission","ior","emission","pattern",
                          "scale","tint","amount","albedo_map","metal_rough_map","emissive_map",
-                         "normal_map","occlusion_map","opacity_map","opacity","alpha","cutoff"])
+                         "normal_map","occlusion_map","opacity_map","opacity","alpha","cutoff",
+                         "mip_kib","mip_blocks","mip_pixels"])
                 if (f.has(key)) return key+" would override shared material "+name;
             if (!scene.world.set_geometry(id,kind,index)) return "invalid geometry";
             visible++;
@@ -55,24 +56,8 @@ var Loader() => {
         else if (pattern!="none") return "unknown pattern "+pattern;
         const mat=scene.surface(rgb,metal,rough,transmit,ior,emit,code,scale,tint,amount);
         if (mat<0) return "too many materials";
-        const maps=["albedo_map","metal_rough_map","emissive_map","normal_map","occlusion_map"];
-        for (i in 0..5) {
-            const file=f.text(maps[i],"");
-            if (f.error!="") return f.error;
-            if (file!="" && !scene.map(mat,i,import("std.path").join(folder,file)))
-                return "cannot load "+maps[i]+" "+file;
-        }
-        const mask=f.text("opacity_map","");
-        if (f.error!="") return f.error;
-        if (mask!="" && !scene.opacity_map(mat,import("std.path").join(folder,mask)))
-            return "opacity_map needs a matching albedo_map and image dimensions";
-        if (f.has("alpha") || f.has("opacity") || f.has("cutoff")) {
-            const mode=f.text("alpha",(mask!="" || f.has("cutoff")) ? "mask" : "blend");
-            const opacity=f.number("opacity",1.0);
-            const cutoff=f.number("cutoff",0.5);
-            if (f.error!="") return f.error;
-            if (!scene.alpha(mat,mode,opacity,cutoff)) return "invalid alpha mode, opacity or cutoff";
-        }
+        const error=import("engine.assets.surface_maps").apply(scene,folder,f,mat);
+        if (error!="") return error;
         if (kind=="material") {
             materials.put(scene.world.name(id),mat);
             return "";

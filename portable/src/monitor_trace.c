@@ -1,5 +1,6 @@
 #ifndef __wasm__
 #include "monitor.h"
+#include "draw.h"
 #include <inttypes.h>
 #include "inspect.h"
 #include "trace.h"
@@ -96,6 +97,15 @@ static void metadata(void) {
                 (long long)tenon_regions_total(2), (long long)tenon_regions_total(3),
                 (long long)tenon_regions_total(4), (long long)tenon_regions_total(5),
                 (long long)tenon_regions_total(6), (long long)tenon_regions_total(7));
+    if (view.atlas && tenon_texture_metric(view.atlas, 7) > 0) {
+        const char* keys[] = {"bytes", "budget", "readBytes", "promotions", "drops", "pending",
+                              "spent", "count", "failed", "limited", "roots", "staged"};
+        fputs(",\"mips\":{", out);
+        for (int i = 0; i < 12; ++i)
+            fprintf(out, "%s\"%s\":%" PRId64, i ? "," : "", keys[i],
+                    tenon_texture_metric(view.atlas, i));
+        fputc('}', out);
+    }
     const BufferMetrics b = metrics.buffers;
     if (screen.hardware && b.total)
         fprintf(out,

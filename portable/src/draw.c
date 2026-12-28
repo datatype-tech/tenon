@@ -97,11 +97,12 @@ int32_t tenon_texture_attach(int64_t id, int64_t frame) {
     const Atlas* a = get_atlas(id);
     if (!a || frame != 1 || a->pending)
         return 0;
-    view.texels = a->pixels;
+    view.texels = atlas_pixels(a);
+    view.texel_revision = a->revision;
     view.dome = a->dome;
     if (tenon_port_option(EFFECTS) == 2)
         view.baked = a->baked;
-    view.texel_count = a->count;
+    view.texel_count = (int)atlas_size(a);
     view.atlas = (int)id;
     for (int i = 0; i < view.materials; ++i) {
         const Texture* map = &a->maps[i][0];

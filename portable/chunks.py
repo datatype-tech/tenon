@@ -29,8 +29,8 @@ def requested(project):
             continue
         key = PurePosixPath(name)
         if (not name.startswith("assets/") or key.as_posix() != name or ".." in key.parts
-                or "\\" in name or key.suffix.lower() != ".tvg" or name in items):
-            raise ValueError(f"{path}:{line}: invalid or duplicate TVG asset {name!r}")
+                or "\\" in name or key.suffix.lower() not in (".tvg", ".tvt") or name in items):
+            raise ValueError(f"{path}:{line}: invalid or duplicate TVG or TVT asset {name!r}")
         items.add(name)
     return items
 

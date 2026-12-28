@@ -67,6 +67,12 @@ const TenonDetails = (() => {
             ['场景',n('scene','MiB')], ['贴图',n('texture','MiB')], ['画面',n('film','MiB')],
             ['本帧主机写入',numeric(row.written) ? format(row.written*1024,'KiB') : undefined]
         ]);
+        card('贴图流送', [
+            ['贴图数量',n('mipCount')], ['驻留像素',n('mipBytes','MiB')], ['预算',n('mipBudget','MiB')],
+            ['常驻低清层',n('mipRoots','MiB')], ['已暂存',n('mipStaged','MiB')], ['累计读取',n('mipRead','MiB')],
+            ['累计升级',n('mipUp')], ['累计回收',n('mipDown')], ['等待加载',n('mipWaiting')],
+            ['预算受限',n('mipLimited')], ['读取失败',n('mipErrors')]
+        ]);
         card('网格分页', [
             ['已加载页', numeric(row.resident) ? n('resident')+' / '+format(row.total) : undefined],
             ['等待读取',n('pending')], ['已读页',n('reads')], ['已淘汰',n('evicted')],

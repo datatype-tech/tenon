@@ -69,8 +69,8 @@ def write(root, data, source, output):
             if key not in nodes or nodes[key]["missing"] or key in problem:
                 raise ValueError(f"{key} · {problem.get(key, 'missing')}")
             path = root / key
-            if path.suffix == ".tvg":
-                continue  # independently streamed with an embedded coarse mesh
+            if path.suffix in (".tvg", ".tvt"):
+                continue  # streamed independently with embedded coarse data
             if path != level:
                 if path.suffix not in SUPPORTED or template.parent not in path.parents:
                     raise ValueError(f"Unsupported world file {key}")

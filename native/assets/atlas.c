@@ -1,4 +1,4 @@
-#include "atlas.h"
+#include "mipstream.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -47,6 +47,19 @@ Atlas* get_atlas(int64_t id) {
     return a->id == id ? a : NULL;
 }
 
+void atlas_changed(Atlas* a) {
+    static uint32_t token;
+    a->revision = ++token;
+}
+
+const uint32_t* atlas_pixels(const Atlas* a) {
+    return a->pool && a->pool->joined ? a->pool->joined : a->pixels;
+}
+
+uint32_t atlas_size(const Atlas* a) {
+    return a->pool && a->pool->joined ? a->pool->count : a->count;
+}
+
 int64_t tenon_texture_create(void) {
     if (next > INT64_MAX - SLOTS)
         return -1;
@@ -54,6 +67,7 @@ int64_t tenon_texture_create(void) {
         if (slots[i].id)
             continue;
         slots[i].id = next + i;
+        atlas_changed(&slots[i]);
         next += SLOTS;
         return slots[i].id;
     }
@@ -69,6 +83,7 @@ void tenon_texture_release(int64_t id) {
         free(a->files);
         a->files = next;
     }
+    tvt_release(a->pool);
     free(a->pixels);
     *a = (Atlas){0};
 }
@@ -76,6 +91,8 @@ void tenon_texture_release(int64_t id) {
 int32_t tenon_texture_load(int64_t id, int32_t material, int32_t slot, const char* path) {
     Atlas* a = get_atlas(id);
     if (!a || (unsigned)material >= MAX_MATERIALS || (unsigned)slot >= MAP_COUNT || !path)
+        return 0;
+    if (a->pool && a->pool->links[material][slot])
         return 0;
     Texture* t = &a->maps[material][slot];
     unsigned coverage_flags = t->flags & MAP_ALPHA;
@@ -88,6 +105,8 @@ int32_t tenon_texture_load(int64_t id, int32_t material, int32_t slot, const cha
 int32_t tenon_texture_opacity(int64_t id, int32_t material, const char* path) {
     Atlas* a = get_atlas(id);
     if (!a || a->pending || (unsigned)material >= MAX_MATERIALS || !path || !*path)
+        return 0;
+    if (a->pool && a->pool->links[material][0])
         return 0;
     Texture* base = &a->maps[material][0];
     Texture copy;
@@ -135,14 +154,15 @@ int32_t tenon_texture_attach(int64_t id, int64_t frame) {
     Frame* f = rt_frame(frame);
     if (!a || !f || a->pending)
         return 0;
-    if (a->count) {
-        uint32_t* p = realloc(f->texels, a->count * sizeof(*p));
+    uint32_t count = atlas_size(a);
+    if (count) {
+        uint32_t* p = realloc(f->texels, count * sizeof(*p));
         if (!p)
             return 0;
         f->texels = p;
-        memcpy(p, a->pixels, a->count * sizeof(*p));
+        memcpy(p, atlas_pixels(a), count * sizeof(*p));
     }
-    f->texel_count = a->count;
+    f->texel_count = count;
     f->scene.dome = a->dome;
     f->scene.baked = a->baked;
     f->masked = f->blended = false;

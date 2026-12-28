@@ -111,3 +111,16 @@ export function meshStream(memory) {
     }
     return {meshBlock,stats,finish,busy:()=>active.size>0};
 }
+
+export function residency(metric,streaming) {
+    const regions = metric(17)>0 ? {bytes:metric(16),budget:metric(17),readBytes:metric(18),
+        evicted:metric(19),pending:metric(20),deferred:metric(21),spent:metric(22),
+        files:metric(23),blocks:streaming()} : undefined;
+    const pages = metric(0) ? {count:metric(0), resident:metric(4), bytes:metric(2),
+        budget:metric(3), reads:metric(5), readBytes:metric(6), evicted:metric(7),
+        pending:metric(8), limited:metric(9), blocks:streaming()} : undefined;
+    const mips = metric(39)>0 ? {bytes:metric(32),budget:metric(33),readBytes:metric(34),
+        promotions:metric(35),drops:metric(36),pending:metric(37),spent:metric(38),count:metric(39),
+        failed:metric(40),limited:metric(41),roots:metric(42),staged:metric(43),blocks:streaming()} : undefined;
+    return {pages,regions,mips};
+}

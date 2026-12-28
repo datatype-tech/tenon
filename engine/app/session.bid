@@ -93,6 +93,7 @@ private var play(id,options,scene,block,take,fonts) => {
     if (scene.terrain.enabled()) import("engine.render.terrain").report(id);
     if (capture.detail>0.0 || scene.geometry.pages.count()>0) import("engine.render.detail").report(id);
     scene.geometry.pages.report();
+    scene.textures.report();
     print("Tenon | {num}x{num} | {num} samples/pixel | {num} frame(s) | {double} s | {str}\n",
         capture.width,capture.height,capture.spp*capture.aa*capture.aa*capture.supersample*capture.supersample,
         i,time.elapsed(start),options.output);

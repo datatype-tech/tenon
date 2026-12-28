@@ -1,0 +1,22 @@
+// Read the maps before applying alpha flags so virtual and static slots share the same material.
+var apply(scene,folder,f,mat) => {
+    const maps=["albedo_map","metal_rough_map","emissive_map","normal_map","occlusion_map"];
+    for (i in 0..5) {
+        const file=f.text(maps[i],"");
+        if (f.error!="") return f.error;
+        if (file!="" && !scene.map(mat,i,import("std.path").join(folder,file)))
+            return "cannot load "+maps[i]+" "+file;
+    }
+    const mask=f.text("opacity_map","");
+    if (f.error!="") return f.error;
+    if (mask!="" && !scene.opacity_map(mat,import("std.path").join(folder,mask)))
+        return "opacity_map needs a matching albedo_map and image dimensions";
+    if (f.has("alpha") || f.has("opacity") || f.has("cutoff")) {
+        const mode=f.text("alpha",(mask!="" || f.has("cutoff")) ? "mask" : "blend");
+        const opacity=f.number("opacity",1.0);
+        const cutoff=f.number("cutoff",0.5);
+        if (f.error!="") return f.error;
+        if (!scene.alpha(mat,mode,opacity,cutoff)) return "invalid alpha mode, opacity or cutoff";
+    }
+    return scene.textures.place(mat,f);
+}

@@ -58,7 +58,6 @@ int32_t tenon_texture_commit(int64_t id) {
     return 1;
 }
 
-#if defined(TENON_NATIVE_PREVIEW) || defined(TENON_PORTABLE)
 #include <math.h>
 
 // Fast path for decoded textures on live players. Keep rounding and odd-edge
@@ -94,15 +93,8 @@ static void filter_levels(uint32_t* src, unsigned w, unsigned h, const double* l
         h = half(h);
     }
 }
-#endif
 
-int32_t tenon_texture_filter(int64_t id) {
-    Atlas* a = get_atlas(id);
-    if (!a || a->written)
-        return 0;
-    if (!a->pending)
-        return 1;
-#if defined(TENON_NATIVE_PREVIEW) || defined(TENON_PORTABLE)
+static void generate(Atlas* a) {
     double lut[256];
     for (int i = 0; i < 256; ++i) {
         double x = i / 255.0;
@@ -113,6 +105,29 @@ int32_t tenon_texture_filter(int64_t id) {
         filter_levels(a->pixels + t->offset, t->width, t->height, t->srgb ? lut : NULL);
         --a->pending;
     }
+}
+
+#ifndef TENON_PORTABLE
+// The offline packer owns a dedicated atlas until its last mip is compressed.
+const uint32_t* tenon_texture_chain(int64_t id, uint32_t dims[2]) {
+    Atlas* a = get_atlas(id);
+    if (!a || a->written || a->pending != 1 || !dims || a->queue[0].offset)
+        return NULL;
+    dims[0] = a->queue[0].width;
+    dims[1] = a->queue[0].height;
+    generate(a);
+    return a->pixels;
+}
+#endif
+
+int32_t tenon_texture_filter(int64_t id) {
+    Atlas* a = get_atlas(id);
+    if (!a || a->written)
+        return 0;
+    if (!a->pending)
+        return 1;
+#if defined(TENON_NATIVE_PREVIEW) || defined(TENON_PORTABLE)
+    generate(a);
     return 1;
 #else
     return 2;
