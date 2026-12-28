@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {decode,encode,validate,lanes,stamp,startOf} from '../../editor/ide/web/timeline-format.js'
 import {operation,createLane,insert,moveKey,splitClip,remove,scale,key} from '../../editor/ide/web/timeline-keys.js'
 
+import {bezier,channelsFor,series,at,interpolated,ease,splitValue} from '../../editor/ide/web/timeline-sample.js'
 const read=p=>decode(readFileSync(new URL('../../'+p,import.meta.url),'utf8'))
 for(const name of ['Watch','Voyage','BlueHour']){
     const movie=read('samples/timelines/'+name+'.json')
@@ -67,4 +68,44 @@ assert.throws(()=>decode('{"version":1,"duration":1,"dura\\u0074ion":2}'),/重�
 assert.throws(()=>validate({...blank,custom:[]}),/未知/)
 assert.throws(()=>validate({...blank,clips:[['Idle',2,1,0,true]]}),/总长度/)
 assert.throws(()=>decode(' '.repeat(1048577)),/1 MiB/)
-console.log('Eleven Film tracks, cuts, monotone keys, clip trimming, edit rollback and retiming passed')
+
+const graph=structuredClone(tour),tracks=lanes(graph)
+const lens=tracks.find(l=>l.kind==='camera')
+const x=series(lens,channelsFor(lens)[0])
+assert.equal(at(x,3.6249),.58)
+assert.equal(at(x,3.625),1.17)
+const light=tracks.find(l=>l.kind==='properties')
+const green=series(light,channelsFor(light)[0],1)
+assert.equal(at(green,0),.27)
+assert(Math.abs(at(green,1)-.365)<1e-9)
+assert.equal(at(green,8),.46)
+const grade=tracks.find(l=>l.channel==='exposure')
+ease(grade,1,'bezier')
+const shape=[.2,0,.8,0]
+grade.rows[1][3]=shape
+assert.deepEqual(decode(encode(graph)),graph)
+assert.equal(bezier(shape,.5),.125)
+assert.equal(bezier([1,0,0,1],.5),.5)
+assert.equal(bezier([0,0,0,0],.21),.21)
+assert.deepEqual(interpolated(grade,1).slice(0,2),[1,.19])
+assert.equal(at(series(grade,channelsFor(grade)[0]),3.624),.26)
+const copy=structuredClone(grade)
+copy.rows.splice(1,0,splitValue(copy,.76))
+for(let i=0;i<=100;i++){
+    const value=l=>at(series(l,channelsFor(l)[0]),i*.02)
+    assert.ok(Math.abs(value(copy)-value(grade))<1e-6)
+}
+for(const bad of [[],[0,.3,.7],[0,0,1,.5,1],[-.1,0,1,1],[0,1,1,3],[0,0,'1',1]]){
+    grade.rows[1][3]=bad
+    assert.throws(()=>validate(graph),/控制点/)
+}
+ease(grade,1,'linear')
+assert.equal(grade.rows[1].length,3)
+assert.doesNotThrow(()=>validate(graph))
+const actor={kind:'objects',rows:[[0,[0,0,0],[0,0,0],[1,1,1],true,false],
+    [2,[2,4,6],[0,0,120],[3,3,5],false,false]]}
+const half=interpolated(actor,1)
+assert.deepEqual(half,[1,[1,2,3],[0,0,60],[2,2,3],true,false])
+actor.rows[1][5]=true
+assert.deepEqual(interpolated(actor,1).slice(1),actor.rows[0].slice(1))
+console.log('Eleven Film tracks, cuts, easing handles, quaternion sampling, rollback and retiming passed')

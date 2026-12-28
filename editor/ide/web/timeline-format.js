@@ -41,7 +41,8 @@ export function lanes(g){
     }
     return out
 }
-const choice=[['linear','线性'],['smooth','缓入缓出'],['cubic','三次'],['step','跳变']]
+export const handles=[.28,.05,.55,1]
+export const choice=[['linear','线性'],['smooth','缓入缓出'],['cubic','三次'],['bezier','贝塞尔'],['step','跳变']]
 const modes=[['aim','朝向'],['focus','焦点'],['both','朝向与焦点'],['follow','跟随']]
 const when=['时间','time'],begin=['开始','time'],end=['结束','time'],fade=['渐变秒数','number',0]
 const rows={
@@ -103,8 +104,12 @@ export function validate(g){
         let last=-1,stop=0
         for(const [i,r] of rows.entries()){
             const name=title+' · 第 '+(i+1)+' 项'
-            ensure(Array.isArray(r)&&(spec.length===r.length||kind==='camera'&&r.length===7),name+' 结构有误')
-            r.forEach((v,j)=>ensure(valid(v,spec[j],duration),name+' 请检查'+spec[j][0]))
+            ensure(Array.isArray(r),name+' 需要关键帧数组')
+            const bezier=(kind==='look'||kind==='properties')&&r[2]==='bezier'
+            ensure(spec.length+(bezier?1:0)===r.length||kind==='camera'&&r.length===7,name+' 结构有误')
+            if(bezier)ensure(Array.isArray(r[3])&&r[3].length===4&&r[3].every(v=>Number.isFinite(v)&&v>=0&&v<=1),
+                name+' 贝塞尔控制点需要四个 0 到 1 的数值')
+            r.slice(0,spec.length).forEach((v,j)=>ensure(valid(v,spec[j],duration),name+' 请检查'+spec[j][0]))
             if(kind==='clips'){
                 ensure(r[3]<=r[1],name+' 渐变超出片段')
                 stop+=r[1];continue

@@ -1,12 +1,33 @@
 private var c=import("std.collections");
 private var math=import("std.math");
 
+// Normalized handles stay in the unit square. A flat x derivative at an
+// endpoint or a crossed pair of handles is valid, including x1=1, x2=0.
+private var cubic(a,b,t) => {
+    const s=1.0-t;
+    return 3.0*s*s*t*a+3.0*s*t*t*b+t*t*t;
+}
+
+var timing(x1,y1,x2,y2,u) => {
+    if (u<=0.0 || u>=1.0 || (x1==y1 && x2==y2)) return u;
+    var lo=0.0;
+    var hi=1.0;
+    for (i in 0..32) {
+        const t=(lo+hi)*0.5;
+        const x=cubic(x1,x2,t);
+        if (x==u) return cubic(y1,y2,t);
+        if (x<u) lo=t; else hi=t;
+    }
+    return cubic(y1,y2,(lo+hi)*0.5);
+}
+
 // Scalar and RGB curves share the same storage. A key's easing controls
 // the segment arriving at it. Evaluations never depend on playback order.
 var Curves() => {
     private var times=c.doubles();
     private var points=c.doubles();
     private var modes=c.numbers();
+    private var handles=c.doubles();
     private var starts=c.numbers();
     private var last=c.numbers();
     var cut=false;
@@ -20,6 +41,16 @@ var Curves() => {
     var key(time,point,ease) => {
         const mode=ease=="step" ? 0 : (ease=="linear" ? 1 : (ease=="smooth" ? 2 :
             (ease=="cubic" ? 3 : -1)));
+        return this.add(time,point,mode);
+    }
+    var bezier(time,point,control) => {
+        if (control.length()!=4) return false;
+        for (x in control) if (!(x>=0.0 && x<=1.0)) return false;
+        if (!this.add(time,point,4+handles.length())) return false;
+        for (x in control) handles.push(x);
+        return true;
+    }
+    private var add(time,point,mode) => {
         if (mode<0 || this.count()==0 || times.length()>=65536 || !(time>=0.0 && time<=86400.0))
             return false;
         const first=starts.get(this.count()-1)==times.length();
@@ -60,10 +91,13 @@ var Curves() => {
         const mode=i+1<b ? modes.get(i+1) : 0;
         const dt=mode>0 ? times.get(i+1)-times.get(i) : 1.0;
         const u=mode>0 ? math.max(0.0,(t-times.get(i))/dt) : 0.0;
+        const base=mode-4;
+        const ratio=mode>=4 ? timing(handles.get(base),handles.get(base+1),
+            handles.get(base+2),handles.get(base+3),u) : u;
         for (k in 0..3) {
             const x=this.at(i,k);
             const y=mode>0 ? this.at(i+1,k) : x;
-            var v=x+(y-x)*u;
+            var v=x+(y-x)*ratio;
             if (mode==2) v=x+(y-x)*u*u*(3.0-2.0*u);
             if (mode==3) v=import("engine.animation.clips").hermite(
                 x,y,this.slope(i,k,a,b),this.slope(i+1,k,a,b),u,dt);

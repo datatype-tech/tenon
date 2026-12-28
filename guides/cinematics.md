@@ -84,11 +84,27 @@ $T render --headless --scene samples/levels/MoonGate.tnm --backend cpu --quality
 ]
 ```
 
-每个键使用 `[秒, 值, 插值方式]`。第一键时间必须为 0，之后严格递增。到达某个键的过渡方式由这个键指定。支持 `step` 跳变、`linear` 匀速、`smooth` 两端缓入缓出和 `cubic` 单调三次插值。末键之后保持原值。跳变和回绕时会清空渲染历史。轨道可反向查找，动画采样不依赖绘制次数。
+每个键使用 `[秒, 值, 插值方式]`。第一键时间必须为 0，之后严格递增。到达某个键的过渡方式由这个键指定。支持 `step` 跳变、`linear` 匀速、`smooth` 两端缓入缓出、`cubic` 单调三次插值和 `bezier` 自定义缓动。末键之后保持原值。跳变和回绕时会清空渲染历史。轨道可反向查找，动画采样不依赖绘制次数。
 
 - `light` 使用节点绑定的光源，RGB 值是乘过强度的线性能量，各分量取 0 到 1000000。`color` 和 `emission` 使用材质的线性 RGB，各分量上限分别为 1 和 10000。
 - `roughness`、`metallic`、`transmission` 和 `opacity` 使用 0 至 1 的标量。透明度轨道自动启用混合。各后端对透射和多层透明的支持范围见[场景指南](scenes.md)。
 - 共享材质的所有实例同时受影响。两个节点不能重复控制同一材质上的同一通道。独立调色时请分配独立材质。轨道最多 1024 条，关键帧总数最多 65536 个。
+
+### 贝塞尔缓动
+
+`look` 和 `properties` 的关键帧沿用原来的三列格式。选择 `bezier` 时增添第四列 `[x1,y1,x2,y2]`。四个有限数值都在 0 到 1 之间。横轴是这一段已过时间的比例，纵轴是已完成的数值变化比例。曲线从 (0, 0) 到 (1, 1)。插值由终点键决定。下例先让曝光缓慢升高，再跳回原值。
+
+```json
+{
+  "version": 1,
+  "duration": 4,
+  "look": [
+    ["exposure", [[0, 0, "linear"], [2, 1, "bezier", [0.2, 0, 0.8, 0]], [4, 0, "step"]]]
+  ]
+}
+```
+
+这个例子在第 1 秒的曝光为 0.125 EV。引擎对横向三次曲线做二分求逆，再计算纵坐标。Bid 中可在 `Curves.track()` 后调用 `curves.bezier(time, [r,g,b], [x1,y1,x2,y2])`。颜色共用一个进度值，时间跳转和倒放得到相同的采样结果。用过早期 SDK 的工程，运行这类影片前需升级并重新构建游戏。
 
 ## 用对白带动嘴形
 
@@ -150,7 +166,7 @@ $T render --headless --scene samples/levels/MoonGate.tnm --backend cpu --quality
 
 ## 相机调色与环境关键帧
 
-[BlueHour.json](../samples/timelines/BlueHour.json) 在 14 秒内从日落推进到黎明前。每条 `look` 轨道从第 0 秒开始，时间严格递增。每个关键帧的第三列选择抵达这个值时的插值方式，支持 `step`、`linear`、`smooth` 和 `cubic`。离散跳变会重置时域历史。
+[BlueHour.json](../samples/timelines/BlueHour.json) 在 14 秒内从日落推进到黎明前。每条 `look` 轨道从第 0 秒开始，时间严格递增。每个关键帧的第三列选择抵达这个值时的插值方式，支持 `step`、`linear`、`smooth`、`cubic` 和 [`bezier`](#贝塞尔缓动)。离散跳变会重置时域历史。
 
 ```json
 {

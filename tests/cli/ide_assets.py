@@ -83,6 +83,10 @@ def timeline(request, assets):
     route = "/editor/api/scene"
     assert request(route, settings)["model"]["camera"]["eye"] == [1.22, 1.87, 3.85]
     draft = json.loads(text)
+    draft["look"][0][1][1][2:] = ["bezier", [.25, 0, .8, 1]]
+    eased = json.dumps(draft)
+    preview = request(route, dict(settings, time=1.35, film=eased))
+    assert preview["image"] != request(route, dict(settings, time=1.35))["image"]
     draft["camera"][3][3] = 41
     assert request(route, dict(settings, film=json.dumps(draft)))["model"]["camera"]["fov"] == 41
     assert film.read_text() == text
@@ -97,6 +101,8 @@ def timeline(request, assets):
         request("/run", {**movie, **bad}, 400)
     if not (os.environ.get("TENON_FFMPEG") or shutil.which("ffmpeg")):
         return
+    film.write_text(eased)
+    movie["start"] = 1.35
     for options in (movie, dict(movie, format="webm", quality="photo", hud=False, language="en", shutter=180)):
         job = request("/run", options)["job"]
         for _ in range(240):

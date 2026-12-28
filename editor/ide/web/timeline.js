@@ -5,6 +5,7 @@ import {dropTarget} from './bindings.js'
 import {decode,lanes,round,stamp,startOf} from './timeline-format.js'
 import {operation,picked,key,remove} from './timeline-keys.js'
 import {bindScene,saveBinding,scenes,trackMenu,addKey} from './timeline-files.js'
+import {graph} from './timeline-graph.js'
 import {ruler} from './timeline-ruler.js'
 import {projector,putCamera} from './timeline-preview.js'
 import {number,choice} from './timeline-inspector.js'
@@ -19,8 +20,10 @@ export function showTimeline(tab,host){
     const current=()=>tab.sequence===view&&tab===S.tab
     const play=btn('Play','播放或暂停预览 · 空格',()=>stage.toggle(),'','square',15)
     const stage=projector(view,screen,play),timeline=ruler(view,roll)
+    const chart=graph(view,roll)
+    const scale=by=>chart.host.hidden?timeline.scale(by):chart.scale(by)
     function indicate(t){
-        timeline.show(t)
+        timeline.show(t);chart.show(t)
         tag.textContent=stamp(t,view.fps)+' / '+stamp(view.data.duration,view.fps)
         time.value=round(t)
     }
@@ -35,7 +38,7 @@ export function showTimeline(tab,host){
     function pick(lane,i,open){
         tab.cutPick=lane?.rows[i]?key(lane,i):null
         if(tab.cutPick)seek(startOf(lane,i))
-        else timeline.show(view.time)
+        else indicate(view.time)
         inspect(open)
     }
     function refresh(){
@@ -57,8 +60,8 @@ export function showTimeline(tab,host){
             view.lanes=lanes(view.data)
             if(!picked(view.lanes,tab.cutPick)?.rows[tab.cutPick?.index])tab.cutPick=null
             time.max=view.data.duration
-            timeline.draw();seek(view.time)
-        }
+            timeline.draw();chart.refresh();seek(view.time)
+        }else chart.refresh()
         if(!S.asset)act.drawInspector()
     }
     const changed=debounce(refresh,160)
@@ -131,20 +134,20 @@ export function showTimeline(tab,host){
     time.onchange=()=>seek(time.value===''?view.time:+time.value)
     time.onkeydown=e=>{if(e.key==='Enter')time.blur()}
     fps.onchange=()=>{tab.cutFps=+fps.value;timeline.draw();seek(view.time);if(!S.asset)act.drawInspector()}
-    bar.append(source,el('i','fill'),pin,tool('SlidersHorizontal','影片设置',()=>pick(null,0,true)),movie)
+    bar.append(source,el('i','fill'),chart.toggle,pin,tool('SlidersHorizontal','影片设置',()=>pick(null,0,true)),movie)
     tools.append(tool('ChevronLeft','上一帧 · 左方向键',()=>step(-1)),play,
         tool('ChevronRight','下一帧 · 右方向键',()=>step(1)),time,tag,el('i','fill'),fps,span('fps','muted small'),
-        tool('ZoomOut','缩小时间轴',()=>timeline.scale(.67)),tool('ZoomIn','放大时间轴',()=>timeline.scale(1.5)),
-        tool('Scan','适应窗口',()=>timeline.scale(0)))
+        tool('ZoomOut','缩小时间轴',()=>scale(.67)),tool('ZoomIn','放大时间轴',()=>scale(1.5)),
+        tool('Scan','适应窗口',()=>scale(0)))
     Object.assign(view,{inspect,seek,apply,pick,indicate,changed,synced,remove:erase,render:()=>stage.render(view.time),
         pause:stage.pause,find:(g,id)=>lanes(g).find(l=>l.id===id),newLane:target=>trackMenu(view,target),
         add:lane=>addKey(view,lane),quantize:(x,fine)=>clamp(round(fine?x:Math.round(x*view.fps)/view.fps),0,view.data.duration)})
     box.tabIndex=0;box.onkeydown=shortcuts
-    box.append(bar,screen,tools,roll,failure)
+    box.append(bar,screen,tools,roll,chart.host,failure)
     host.replaceChildren(box)
     tab.sequence=view
     synced();refresh()
-    return ()=>{changed.cancel();stage.dispose();timeline.dispose();if(tab.sequence===view)delete tab.sequence}
+    return ()=>{changed.cancel();stage.dispose();timeline.dispose();chart.dispose();if(tab.sequence===view)delete tab.sequence}
 }
 on('change',tab=>tab.sequence?.changed())
 on('files',guard(()=>S.tab?.sequence?.synced()))

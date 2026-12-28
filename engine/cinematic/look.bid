@@ -19,10 +19,9 @@ var Look() => {
             const points=entry.at(1);
             for (j in 0..points.length()) {
                 const a=points.at(j);
-                if (!fmt.array(a,3) || !fmt.scalar(a.at(0)) || !fmt.scalar(a.at(1)) ||
-                    !fmt.text(a.at(2)) || a.at(0).number()>duration) return false;
+                if (!fmt.easing(a,duration) || !fmt.scalar(a.at(1))) return false;
                 const x=a.at(1).number();
-                if (!grade.bounded(k,x) || !curves.key(a.at(0).number(),[x,0.0,0.0],a.at(2).string()))
+                if (!grade.bounded(k,x) || !fmt.point(curves,a,[x,0.0,0.0]))
                     return false;
             }
         }

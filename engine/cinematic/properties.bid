@@ -41,13 +41,12 @@ var Properties() => {
         const limit=k==lamp ? 1e6 : (k==emission ? 1e4 : 1.0);
         for (i in 0..keys.length()) {
             const key=keys.at(i);
-            if (!fmt.array(key,3) || !fmt.scalar(key.at(0)) || key.at(0).number()>duration ||
-                !fmt.text(key.at(2))) return false;
+            if (!fmt.easing(key,duration)) return false;
             const x=key.at(1);
             if (triplet(k) ? !fmt.vector(x) : !fmt.scalar(x)) return false;
             const v=triplet(k) ? fmt.vec(x) : [x.number(),0.0,0.0];
             for (p in v) if (p<0.0 || p>limit) return false;
-            if (!curves.key(key.at(0).number(),v,key.at(2).string())) return false;
+            if (!fmt.point(curves,key,v)) return false;
         }
         ids.push(id); indices.push(index); channels.push(k);
         return true;

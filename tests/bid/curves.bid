@@ -21,6 +21,12 @@ var main() => {
     }
     test.assert(good && !keys.cut && keys.value(0,2.5)[0]==0.0 && keys.cut,"no overshoot, hard cut");
     test.assert(keys.value(0,1.0)[0]>1.0 && keys.cut,"rewind");
+    test.assert(keys.track() && keys.key(0.0,zero,"linear") &&
+        !keys.bezier(2.0,one,[0.3,0.0,0.7]) && !keys.bezier(2.0,one,[-0.1,0.0,0.7,1.0]) &&
+        keys.bezier(2.0,[1.0,2.0,4.0],[0.2,0.0,0.8,0.0]),"normalized handles");
+    const midway=keys.value(1,1.0);
+    test.assert(math.abs(midway[2]-0.5)<1e-8 && keys.value(1,2.0)[0]==1.0,"bezier easing");
+    test.assert(math.abs(import("engine.animation.curves").timing(1.0,0.0,0.0,1.0,0.5)-0.5)<1e-9,"vertical tangent");
     var scene=import("engine.render.scene").Scene();
     scene.camera.eye=[0.0,0.0,4.0]; scene.camera.target=zero;
     scene.zenith=zero; scene.horizon=zero; scene.ground=zero;
@@ -51,6 +57,14 @@ var main() => {
         c.render(frame,scene) && scene.materials.get(4)==0.9,"step");
     test.assert(film.timeline.seek(1.0) && film.pose(scene,frame) && c.render(frame,scene) &&
         rt.sample(frame,32,32,0,0)==value && rt.revision(frame)==revision,"deterministic seek");
+    const curve="\"bezier\",[0.2,0,0.8,0]";
+    const animated=clip(alpha+","+light.replace("\"smooth\"",curve)).replace("\"properties\"",
+        "\"look\":[[\"exposure\",[[0,0,\"linear\"],[2,1,"+curve+"]]]],\"properties\"");
+    for (bad in ["\"bezier\"","\"bezier\",[0,0,1,1.1]","\"smooth\",[0,0,1,1]","\"bezier\",[0,0,1]"])
+        test.assert(!film.read(scene,animated.replace(curve,bad),true),"reject "+bad);
+    test.assert(film.read(scene,animated,true) && film.timeline.seek(1.0) && film.pose(scene,frame) &&
+        c.render(frame,scene) && math.abs(scene.lights.resolved.get(7)-0.625)<1e-7 &&
+        math.abs(film.timeline.camera(scene.camera).grade.exposure-0.125)<1e-7,"matched light and grading curves");
     scene.world.destroy(id);
     test.assert(!film.pose(scene,frame),"stale binding");
     scene.release(); rt.destroy(frame);

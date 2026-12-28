@@ -111,3 +111,40 @@ dialog.cut-panel{width:min(568px,calc(100vw - 24px))}
   .cut-grid .cut-field.field>span{width:76px}
   .cut-grid .field select,.cut-grid .field input{height:33px}
 }
+#cut-graph[aria-pressed=true]{background:#54352f;color:#ffae8f;box-shadow:inset 0 0 0 1px #ff98752b}
+.cut-handles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
+.cut-form .cut-handles .field>span{width:23px;font:11.5px var(--code);color:#ffc885}
+.cut-graph{position:relative;flex:0 0 clamp(155px,39%,350px);gap:0;background:#191b1f}
+.curve-bar{height:35px;gap:6px;padding:4px 9px;background:#212329;border-block:1px solid #121318}
+.curve-bar select{height:25px;max-width:28%;font-size:12px;padding:2px 5px;min-width:0;text-overflow:ellipsis}
+.curve-bar select:disabled{color:#989ba4}
+.curve-axes{gap:2px}
+.curve-axes button{width:23px;font:12px var(--code)}
+.curve-axes button[aria-pressed=true]{background:#ffffff11;box-shadow:inset 0 -2px currentColor}
+.curve-values{font:12px var(--code);min-width:5ch;text-align:right;color:#ffce9f}
+.curve-window{position:relative;overflow:auto hidden;outline:none}
+.curve-window svg{display:block;position:absolute;inset:0;width:100%;height:100%;min-height:80px;min-width:170px;
+  user-select:none;touch-action:none;cursor:crosshair;-webkit-tap-highlight-color:transparent}
+.curve-window svg text{font:10px var(--code);fill:#9ca1ad;pointer-events:none}
+.curve-window svg g:is([data-control],[data-curve-key]){cursor:grab}
+.curve-window svg g:is([data-control],[data-curve-key]):hover>:last-child{fill:#fff;stroke:#ff815f}
+.curve-window svg:active g{cursor:grabbing}
+.curve-tip{pointer-events:none;position:absolute;top:42px;right:12px;background:#111217dd;border:1px solid #fff2;
+  padding:4px 7px;border-radius:4px;white-space:pre;color:#ffd19b;font:11px var(--code)}
+@container cut (width<585px){
+  #cut-graph span{display:none}
+  .curve-bar{gap:3px;padding-inline:5px}
+  .curve-bar select{min-width:45px;max-width:24%;padding-inline:2px}
+  .curve-axes button{width:21px}
+}
+@container cut (width<415px){
+  #cut-scene{max-width:30%}
+  #cut-export span{display:none}
+  .curve-values,.curve-bar>.fill{display:none}
+  .curve-bar select{flex:1;max-width:none}
+}
+@container cut (height<410px){.cut-graph{flex-basis:42%}}
+@container cut (height<320px){
+  .curve-bar{height:29px;padding-block:2px}
+  .cut-graph{flex-basis:125px}
+}

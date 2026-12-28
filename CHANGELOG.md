@@ -12,6 +12,7 @@
 - 支持[层级多选和拖框](guides/ide.md#多选和成组)、成组、对齐均分、分支复制与保留世界姿态的换父级操作。可以打包[便携编辑器](guides/offline-editor.md)。
 - 编辑器能保存、组合、逐层拆分和同步[预制体](guides/prefabs.md)，显示覆盖项和冲突。`tenon assets` 能追踪引用、定位缺失文件、[移动文件、重命名或迁移整个目录](guides/prefabs.md#移动资源)，移动前支持预览。
 - [动画状态机](guides/motion.md)可视化预览骨骼、过渡条件和混合。[多边形导航](guides/navigation.md)支持分步搜索、门和小队避让。
+- [过场曲线](guides/ide.md#曲线编辑)支持镜头、物体、调色、灯光和材质轨道。可拖动贝塞尔手柄、按当前值插入关键帧。
 - [脚本检查点](guides/script-debug.md)可观察公开状态、设置条件断点、单步继续和离线复查轨迹。
 - 增加可恢复的[存档迁移](guides/saves.md)、跨端共享刚体求解器和长音频的[分页解码](guides/audio-animation.md)。
 - [双人示例](guides/networking.md)包含本地房间服务和输入确认。轻量桌面客户端可用 `--headless --realtime` 运行联机测试。

@@ -1,6 +1,6 @@
 import {el,span,input,btn,guard,base,phone} from './core.js'
 import {insert,picked,scale} from './timeline-keys.js'
-import {fields,startOf,round} from './timeline-format.js'
+import {fields,startOf,round,handles} from './timeline-format.js'
 import {sounds,clips} from './timeline-files.js'
 
 export function choice(entries,value){
@@ -60,6 +60,19 @@ function control(view,form,spec,at,value){
     row(form,label,field,at+'')
     return read||(()=>field.value)
 }
+function easing(form,key,values){
+    const mode=form.elements.namedItem('film-2')
+    const points=key[3]||handles,box=el('div','cut-handles')
+    const inputs=points.map((v,i)=>row(box,['X1','Y1','X2','Y2'][i],number(v,0,1),'handle-'+i))
+    function update(){
+        box.hidden=mode.value!=='bezier'
+        for(const part of inputs)part.disabled=box.hidden
+    }
+    mode.addEventListener('change',update)
+    update()
+    form.append(box)
+    return ()=>mode.value==='bezier'?[...values.map(f=>f()),inputs.map(i=>+i.value)]:values.map(f=>f())
+}
 function submit(form,title,name,fn){
     const ok=btn('Check',title,null,title,'primary',14)
     ok.type='submit';ok.id=name;ok.disabled=true
@@ -94,7 +107,8 @@ export function timelineFields(root,view,group,heading){
         }
         const values=fields(lane).map((spec,n)=>control(view,form,spec,n,key[n]??0))
         if(lane.kind==='camera')form.append(span('拖动画面环绕，Shift 拖动平移，滚轮推拉。点击顶部的「记录机位」写入。','muted small'))
-        submit(form,'应用关键帧','cut-apply',()=>view.apply((g,l,k)=>insert(g,l,values.map(f=>f()),k)))
+        const read=lane.kind==='look'||lane.kind==='properties'?easing(form,key,values):()=>values.map(f=>f())
+        submit(form,'应用关键帧','cut-apply',()=>view.apply((g,l,k)=>insert(g,l,read(),k)))
         const strip=el('div','row wrapping')
         const clip=lane.kind==='clips'
         strip.append(btn('Plus','向这条轨道添加关键帧',()=>view.add(lane),clip?'拆分':'添加','solid',14),

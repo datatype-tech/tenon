@@ -41,3 +41,18 @@ var cue(a) => array(a,5) && text(a.at(0)) && scalar(a.at(1)) && scalar(a.at(2)) 
     scalar(a.at(3)) && scalar(a.at(4));
 var clip(a) => array(a,5) && text(a.at(0)) && scalar(a.at(1)) && scalar(a.at(2)) &&
     scalar(a.at(3)) && boolean(a.at(4));
+
+var easing(a,duration) => {
+    if ((!array(a,3) && !array(a,4)) || !scalar(a.at(0)) || a.at(0).number()>duration ||
+        !text(a.at(2))) return false;
+    if (a.at(2).string()!="bezier") return a.length()==3;
+    if (a.length()!=4 || !array(a.at(3),4)) return false;
+    for (i in 0..4) if (!scalar(a.at(3).at(i))) return false;
+    return true;
+}
+var point(curves,a,v) => {
+    const time=a.at(0).number();
+    if (a.length()==3) return curves.key(time,v,a.at(2).string());
+    const h=a.at(3);
+    return curves.bezier(time,v,[h.at(0).number(),h.at(1).number(),h.at(2).number(),h.at(3).number()]);
+}
