@@ -117,10 +117,12 @@ bool tvt_join(Atlas* a) {
         for (unsigned s = 0; s < MAP_COUNT; ++s) {
             TvtImage* img = p->links[m][s];
             if (img) {
-                TvtMip mip = img->mips[img->tiles ? img->tiles->finest : img->level];
+                // For virtual images keep the original dimensions and texel
+                // footprint. The page table resolves missing detail, even
+                // when the highest resident mip has an odd parent width.
+                TvtMip mip = img->mips[img->tiles ? 0 : img->level];
                 Texture* t = &a->maps[m][s];
-                unsigned start = img->offset + (img->tiles ? mip.key : 0);
-                *t = (Texture){start, mip.width, mip.height, t->flags | MAP_PROJECT};
+                *t = (Texture){img->offset, mip.width, mip.height, t->flags | MAP_PROJECT};
                 if (img->tiles)
                     t->flags |= MAP_TILED;
             }

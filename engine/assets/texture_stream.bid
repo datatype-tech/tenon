@@ -30,17 +30,21 @@ private var extent(world,id,pages,lens,scale) => {
     const z=m.dot(p,lens.forward);
     const box=world.kind(id)=="box" || world.kind(id)=="cube";
     const half=box ? span(transform,lens.forward) : radius;
-    if (z+half<lens.near || z-half>lens.far ||
-        project.outside(lens,p,z,radius,lens.right) || project.outside(lens,p,z,radius,lens.up))
+    var bound=radius;
+    if (lens.aperture>0.0 && lens.focus>0.0)
+        bound+=lens.aperture*(1.0+math.max(z+half,0.0)/lens.focus);
+    if (z+half<(lens.ortho ? lens.near : 0.0) || z-half>lens.far ||
+        project.outside(lens,p,z,bound,lens.right) || project.outside(lens,p,z,bound,lens.up))
         return 0;
     const depth=lens.ortho ? 1.0 : math.max(1e-6,math.max(lens.near,z-half));
-    return num(math.min(8192.0,2.0*radius*scale/depth+0.5));
+    return num(math.max(1.0,math.min(8192.0,2.0*radius*scale/depth+0.5)));
 }
 
 var Textures() => {
     private var settings=c.numbers();
     private var targets=c.numbers();
     private var areas=c.doubles();
+    private var no_scale=c.doubles();
     var init() => this.reset();
     var active() => settings.get(0)>0;
     var configure(kib,blocks) => {
@@ -62,7 +66,7 @@ var Textures() => {
         settings.set(0,atlas);
         while (targets.length()<=material) {
             targets.push(-2);
-            for (n in [0.5,0.5,1.0]) areas.push(n);
+            for (n in [0.5,0.5,-1.0]) areas.push(n);
         }
         if (targets.get(material)==-2) targets.set(material,-1);
         return true;
@@ -83,8 +87,14 @@ var Textures() => {
         areas.set(3*material+2,radius);
         return true;
     }
+    var track(material) => {
+        if (material<0 || material>=targets.length() || targets.get(material)==-2) return false;
+        areas.set(material*3+2,-1.0);
+        return true;
+    }
     private var demand(material,pixels) => {
         const k=material*3;
+        if (areas.get(k+2)<0.0) return io.demand(settings.get(0),material,pixels);
         return io.focus(settings.get(0),material,pixels,areas.get(k),areas.get(k+1),areas.get(k+2));
     }
     var place(material,f) => {
@@ -119,7 +129,8 @@ var Textures() => {
     var metric(key) => this.active() ? io.metric(settings.get(0),key) : 0;
     var level(material,slot) => this.active() ? io.level(settings.get(0),material,slot) : -1;
 
-    var update(frame,world,pages) => {
+    var update(frame,world,pages) => this.update_view(frame,world,pages,no_scale);
+    var update_view(frame,world,pages,materials) => {
         if (!this.active()) return 1;
         const atlas=settings.get(0);
         const lens=import("engine.render.cpu.context").Lens(frame,0);
@@ -133,7 +144,15 @@ var Textures() => {
             if (id<0 || !world.visible(id)) continue;
             const mat=world.material(id);
             if (mat<0 || mat>=targets.length() || targets.get(mat)!=-1) continue;
-            if (this.demand(mat,extent(world,id,pages,lens,scale))!=1) return 0;
+            const pixels=extent(world,id,pages,lens,scale);
+            if (pixels==0) continue;
+            const kind=world.kind(id);
+            const k=mat*16+11;
+            if ((kind=="box" || kind=="cube") && areas.get(3*mat+2)<0.0 && k<materials.length()) {
+                const t=world.transform(id);
+                if (io.project(atlas,frame,mat,pixels,materials.get(k),
+                    t[0],t[1],t[2],t[3],t[4],t[5],t[6],t[7],t[8],t[9],t[10],t[11])!=1) return 0;
+            } else if (this.demand(mat,pixels)!=1) return 0;
         }
         return io.advance(atlas,settings.get(1),settings.get(2));
     }

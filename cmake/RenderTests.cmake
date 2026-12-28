@@ -1,6 +1,8 @@
 tenon_cli_test(picture picture)
 tenon_cli_test(tex_tiles tex_tiles tex_tiles_compute tex_tiles_vk tile_cache)
-set_tests_properties(cli.tex_tiles_compute cli.tex_tiles_vk PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
+tenon_cli_test(tex_motion tex_motion tex_motion_compute tex_motion_vk)
+set_tests_properties(cli.tex_tiles_compute cli.tex_tiles_vk cli.tex_motion_compute cli.tex_motion_vk
+    PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77 TIMEOUT 240)
 foreach(mode vulkan compute)
     tenon_test(vulkan.tex_${mode} "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/tex_transfer.py"

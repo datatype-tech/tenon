@@ -15,6 +15,9 @@ int32_t tenon_texture_stream(int64_t atlas, int32_t material, int32_t slot, cons
 int32_t tenon_texture_demand(int64_t atlas, int32_t material, int32_t pixels);
 int32_t tenon_texture_focus(int64_t atlas, int32_t material, int32_t pixels, double u, double v,
                             double radius);
+int32_t tenon_texture_project(int64_t atlas, int64_t frame, int32_t material, int32_t pixels,
+                              double scale, double ax, double ay, double az, double tx, double bx,
+                              double by, double bz, double ty, double cx, double cy, double cz, double tz);
 int32_t tenon_texture_advance(int64_t atlas, int32_t kib, int32_t blocks);
 int64_t tenon_texture_metric(int64_t atlas, int32_t key);
 int32_t tenon_texture_level(int64_t atlas, int32_t material, int32_t slot);

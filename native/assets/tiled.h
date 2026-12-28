@@ -16,12 +16,20 @@ typedef struct {
     uint32_t index, score;
 } TvtRequest;
 
+typedef struct {
+    double u0, v0, u1, v1;
+} TvtArea;
+
+typedef struct {
+    TvtArea areas[12];
+    uint32_t area_count;
+} TvtWindow;
+
 typedef struct TvtTiles {
     TvtPage* pages;
     TvtRequest* order;
     uint32_t count, requests, kept, next, finest, start, resume;
-    double min_u, min_v, max_u, max_v;
-    bool active;
+    TvtWindow window[TVT_LEVELS - 7];
 } TvtTiles;
 
 static inline uint32_t tile_edge(uint32_t n) {
@@ -37,6 +45,7 @@ bool tvt_read(const TvtImage* img, uint32_t at, void* out, uint32_t len);
 bool tvt_tail(TvtImage* img, uint32_t bytes, uint32_t keys);
 bool tvt_tile_index(TvtImage* img);
 void tvt_tile_close(TvtTiles* t);
+void tvt_require(TvtWindow* t, TvtArea area);
 void tvt_tile_plan(TvtImage* img);
 void tvt_tile_drop(TexPool* pool, TvtImage* img);
 uint32_t tvt_tile_score(TvtTiles* t);

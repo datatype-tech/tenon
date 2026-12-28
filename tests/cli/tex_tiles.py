@@ -23,6 +23,9 @@ def render(root, backend):
     color, data = bake(root), bake(root, "linear")
     scene = root / "Grid.tnm"
 
+    lens = "pos=0.5,-0.5,2; target=0.5,-0.5,0; fov=45;"
+    size, surface = "3,3,0.2", "alpha=mask; cutoff=0.4;"
+
     def draw(label, opts, frames=1, expect=0):
         if opts is None:
             base = rough = "ramp.png"
@@ -30,9 +33,9 @@ def render(root, backend):
         else:
             base, rough = color.name, data.name
         scene.write_text(f"""level Grid {{
-            entity Camera {{ type=camera; pos=0.5,-0.5,2; target=0.5,-0.5,0; fov=45; }}
+            entity Camera {{ type=camera; {lens} }}
             entity Sun {{ type=sun; direction=0.2,-0.4,-1; color=1.8,1.55,1.32; }}
-            entity Wall {{ type=box; size=3,3,0.2; color=1,1,1; scale=1; alpha=mask; cutoff=0.4;
+            entity Wall {{ type=box; size={size}; color=1,1,1; scale=1; {surface}
                 albedo_map="{base}"; emissive_map="{base}"; metal_rough_map="{rough}";
                 occlusion_map="ramp.png"; {opts} }}
         }}""")
@@ -69,6 +72,20 @@ def render(root, backend):
         assert full[k:k+63] == patch[k:k+63], (backend, y)
     _, limited, _ = draw("tight", "mip_pixels=512; mip_blocks=256; mip_kib=64;")
     assert limited[0]["bytes"] <= 65536 and limited[0]["tileLimited"] > 0
+    for name, lens, size, surface in (
+        ("close", "pos=0.15,-0.2,0.34; target=0.15,-0.2,0; fov=9;", size, surface),
+        ("lens", "pos=0.19,-0.2,0.25; target=0.19,-0.2,0; fov=7; aperture=0.12; focus=1;",
+         size, surface),
+        ("wrap", "pos=0,0,1.7; target=0,0,0; ortho=0.10;", size, surface),
+        ("small", "pos=0,0,0.72; target=0,0,0; fov=30;", "0.10,0.08,0.01", surface),
+        ("floor", "pos=-0.31,0.32,0.27; target=-0.33,0,0.27; up=0,0,-1; fov=17;",
+         "3,0.02,3", ""),
+        ("far", "pos=0.3,2.5,2; target=0,0,0; fov=40;", size, ""),
+    ):
+        expected, _, _ = draw(name+"-raw", None)
+        actual, views, _ = draw(name, "mip_blocks=256;")
+        assert actual == expected, (backend, name, views)
+        assert 0 < views[0]["tiles"] < 46 and not views[0]["tilePending"], (name, views)
     if backend == "cpu":
         for opt in ("mip_focus=0.5,0.5,1.1;", "mip_focus=-0.1,0.7,0.2;", "mip_focus=0.2,0.3;"):
             draw("bad", opt, expect=2)

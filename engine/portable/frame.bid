@@ -67,7 +67,7 @@ var Capture() => {
             return false;
         const g=scene.geometry;
         const world=scene.world;
-        if (scene.textures.update(frame,world,g.pages)==0 || !scene.bind_images(1) ||
+        if (scene.textures.update_view(frame,world,g.pages,scene.materials)==0 || !scene.bind_images(1) ||
             !g.prepare(frame,world)) return false;
         for (i in 1..world.capacity()) {
             const id=world.handle(i);

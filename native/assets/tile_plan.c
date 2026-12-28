@@ -1,15 +1,22 @@
 #include "tiled.h"
 #include <math.h>
 
-// References sharing one texture also share one conservative visible region.
-static void require(TvtTiles* t, double u, double v, double radius) {
-    double x = fmax(0, u - radius), y = fmax(0, v - radius);
-    double z = fmin(1, u + radius), w = fmin(1, v + radius);
-    t->min_u = t->active ? fmin(t->min_u, x) : x;
-    t->min_v = t->active ? fmin(t->min_v, y) : y;
-    t->max_u = t->active ? fmax(t->max_u, z) : z;
-    t->max_v = t->active ? fmax(t->max_v, w) : w;
-    t->active = true;
+// Keep disjoint views separate. An interval whose end is smaller than
+// its start wraps through 1/0. Heavy instancing falls back to full coverage.
+void tvt_require(TvtWindow* t, TvtArea r) {
+    for (unsigned i = 0; i < t->area_count; ++i) {
+        TvtArea a = t->areas[i];
+        if (a.u0 == 0 && a.v0 == 0 && a.u1 == 1 && a.v1 == 1)
+            return;
+        if (a.u0 == r.u0 && a.u1 == r.u1 && a.v0 == r.v0 && a.v1 == r.v1)
+            return;
+    }
+    if (t->area_count == sizeof(t->areas) / sizeof(*t->areas)) {
+        t->areas[0] = (TvtArea){0, 0, 1, 1};
+        t->area_count = 1;
+    } else {
+        t->areas[t->area_count++] = r;
+    }
 }
 
 int32_t tenon_texture_focus(int64_t id, int32_t material, int32_t pixels, double u, double v,
@@ -22,8 +29,12 @@ int32_t tenon_texture_focus(int64_t id, int32_t material, int32_t pixels, double
         TvtImage* img = a->pool->links[material][s];
         if (!img)
             continue;
-        if (img->tiles)
-            require(img->tiles, u, v, radius);
+        if (img->tiles) {
+            TvtArea r = {fmax(0, u - radius), fmax(0, v - radius), fmin(1, u + radius),
+                         fmin(1, v + radius)};
+            for (unsigned l = 0; l < img->h.root; ++l)
+                tvt_require(&img->tiles->window[l], r);
+        }
         if (img->demand < (unsigned)pixels)
             img->demand = (unsigned)pixels;
     }
@@ -34,8 +45,9 @@ int32_t tenon_texture_focus(int64_t id, int32_t material, int32_t pixels, double
 static bool covers(uint32_t cell, uint32_t width, double from, double to) {
     uint32_t start = cell * TVT_EDGE, end = start + tile_span(width, cell);
     double low = from * width - .5, high = to * width + .5;
-    return (low < end && high >= start) || (low < 0 && end == width) ||
-           (high >= width && !start);
+    if (to < from)
+        return low < end || high >= start;
+    return (low < end && high >= start) || (low < 0 && end == width) || (high >= width && !start);
 }
 
 static int compare(const void* a, const void* b) {
@@ -53,7 +65,8 @@ void tvt_tile_plan(TvtImage* img) {
     for (uint32_t i = 0; i < t->count; ++i) {
         TvtPage* page = t->pages + i;
         page->selected = false;
-        if (page->failed || !t->active)
+        const TvtWindow* view = t->window + page->level;
+        if (page->failed || !view->area_count)
             continue;
         TvtMip next = img->mips[page->level + 1];
         uint32_t edge = next.width > next.height ? next.width : next.height;
@@ -65,10 +78,16 @@ void tvt_tile_plan(TvtImage* img) {
         TvtMip m = img->mips[page->level];
         uint32_t cols = tile_edge(m.width);
         uint32_t x = (i - m.key) % cols, y = (i - m.key) / cols;
-        if (covers(x, m.width, t->min_u, t->max_u) && covers(y, m.height, t->min_v, t->max_v))
-            t->order[t->requests++] = (TvtRequest){i, score};
+        for (unsigned j = 0; j < view->area_count; ++j) {
+            TvtArea a = view->areas[j];
+            if (covers(x, m.width, a.u0, a.u1) && covers(y, m.height, a.v0, a.v1)) {
+                t->order[t->requests++] = (TvtRequest){i, score};
+                break;
+            }
+        }
     }
-    t->active = false;
+    for (unsigned l = 0; l < img->h.root; ++l)
+        t->window[l].area_count = 0;
     qsort(t->order, t->requests, sizeof(TvtRequest), compare);
 }
 
