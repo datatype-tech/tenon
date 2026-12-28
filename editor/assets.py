@@ -26,19 +26,45 @@ def main():
     parser = argparse.ArgumentParser(prog="tenon assets", description="Audit static references in a Tenon project")
     parser.add_argument("app", help=argparse.SUPPRESS)
     parser.add_argument("project", type=Path)
-    parser.add_argument("-o", "--output", type=Path, help="save a .json or self-contained .html report")
+    parser.add_argument("-o", "--output", type=Path, help="save a graph report, .tnw index or .zip asset pack")
     parser.add_argument("--json", action="store_true", help="write graph JSON to stdout")
     parser.add_argument("--strict", action="store_true", help="fail on missing or invalid references")
     parser.add_argument("--rebuild", action="store_true", help="refresh changed tenon.imports outputs first")
     parser.add_argument("--world", type=Path, help="fill region file lists and save a .tnw index")
     parser.add_argument("--why", help="list all direct and indirect referrers to a project-relative path")
     parser.add_argument("--move", nargs=2, metavar=("SOURCE", "DEST"), help="move a project file or directory and update references")
-    parser.add_argument("--dry-run", action="store_true", help="preview a move without applying changes")
+    parser.add_argument("--pack", metavar="ENTRY", action="append", help="package an asset and dependencies, repeatable")
+    parser.add_argument("--unpack", metavar="PACK.zip", type=Path, help="import an asset pack with its dependencies")
+    parser.add_argument("--dry-run", action="store_true", help="preview a move or asset import")
     parser.add_argument("--rewrite-literals", action="store_true", help="include unambiguous Bid path literals")
     args = parser.parse_args()
     root = args.project.resolve(strict=True)
     if not all((root / name).is_file() for name in ("main.bid", "bid.mod")):
         parser.error("expected a Bid project with main.bid and bid.mod")
+    if args.pack or args.unpack:
+        from library import asset_packs
+        if (args.move or args.world or args.why or args.rebuild or args.rewrite_literals or args.strict
+                or bool(args.pack) == bool(args.unpack)):
+            parser.error("choose only one asset operation")
+        if args.pack:
+            if not args.output or args.dry_run:
+                parser.error("--pack requires -o PACK.zip")
+            result = asset_packs.export(args.app, root, args.pack, args.output)
+            text = f"Tenon | {result['count']} files | {result['size']:,} bytes | {args.output}"
+        else:
+            if args.output:
+                parser.error("--unpack writes to the project")
+            result = asset_packs.install(args.app, root, args.unpack, args.dry_run)
+            text = ("Tenon | " + ("preview" if args.dry_run else "imported") +
+                    f" | {len(result['add'])} new | {len(result['reuse'])} reused | {len(result['update'])} lists")
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            print(text)
+            for key in ("files", "add", "reuse", "update"):
+                for name in result.get(key, []):
+                    print(f"  {key} {name}")
+        return 0
     if args.move:
         from library.moves import move
         if args.output or args.why or args.world or args.rebuild:
@@ -54,7 +80,7 @@ def main():
                 print(f"  {name}")
         return 0
     if args.dry_run or args.rewrite_literals:
-        parser.error("--dry-run and --rewrite-literals require --move")
+        parser.error("--dry-run requires --move or --unpack, --rewrite-literals requires --move")
     if args.rebuild:
         from library.reimport import prepare
         prepare(root, args.app, log=lambda line:print(line, file=sys.stderr if args.json else sys.stdout))

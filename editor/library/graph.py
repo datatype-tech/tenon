@@ -89,6 +89,8 @@ class Graph:
         suffix = file.suffix.lower()
         if suffix == ".tnw":
             worlds.index(self, file)
+        elif suffix == ".json":
+            worlds.layout(self, file)
         elif file.name == "tenon.stream":
             for line, entry in enumerate(read(file).splitlines(), 1):
                 entry = entry.strip()
@@ -145,12 +147,12 @@ class Graph:
         self.has_list = not standalone and (self.root / "tenon.assets").is_file()
         if not standalone and (self.root / "tenon.stream").is_file():
             sources.insert(0, local(self.root, self.root, "tenon.stream"))
-        if self.has_list:
-            sources.insert(0, local(self.root, self.root, "tenon.assets"))
+        # Scene and prefab checks depend on the complete shared SDK list.
+        manifests = [local(self.root, self.root, "tenon.assets")] if self.has_list else []
         heads = [p for p in files(library) if p.suffix == ".tnpf" and p.parent == library]
         if standalone and draft:
             heads = sorted(prefab_refs.related(heads, draft[1]))
-        for file in heads + paths + sources:
+        for file in manifests + heads + paths + sources:
             self.node(file)
             try:
                 self.index(file, draft)

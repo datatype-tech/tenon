@@ -32,6 +32,32 @@ def parse(file):
     return data
 
 
+def layout(graph, file):
+    # A world source can contain near/far prototypes outside the compiled
+    # selection. Keep its references visible in the editor and asset packs.
+    try:
+        data = json.loads(read(file))
+    except ValueError:
+        return
+    rows = data.get("regions") if isinstance(data, dict) else None
+    if (not isinstance(rows, list) or not rows or data.get("version") != 1 or
+            not all(isinstance(row, dict) and isinstance(row.get("name"), str)
+                    and str(row.get("level")).endswith(".tnm") for row in rows)):
+        return
+    if len(rows) > 1024:
+        raise ValueError("Expected a maximum of 1024 regions")
+    graph.nodes[graph.node(file)]["layout"] = True
+    for item in entries(data.get("tiles", []), True):
+        for field in ("level", "far"):
+            if field in item:
+                graph.link(file, local(file.parent, file.parent, item[field]),
+                           "tiles." + field, name=item["name"])
+    for row in rows:
+        for item in [row, *entries(row.get("layers", []))]:
+            graph.link(file, local(file.parent, file.parent, item["level"]),
+                       "regions.level", name=item["name"])
+
+
 def index(graph, file):
     data = parse(file)
     if "tiles" in data or "margin" in data:
