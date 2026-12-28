@@ -1,5 +1,6 @@
 #ifndef __wasm__
 #include "desktop.h"
+#include "pace.h"
 #include "photo.h"
 #include <math.h>
 
@@ -33,7 +34,8 @@ int32_t tenon_port_input(int32_t index) {
                    input.device,
                    input.wheel,
                    input.origin_x,
-                   input.origin_y};
+                   input.origin_y,
+                   port_skip_draw};
     return (unsigned)index < sizeof(state) / sizeof(*state) ? state[index] : 0;
 }
 

@@ -1,4 +1,6 @@
 """Compile a standalone project and compare three OS targets with the full renderer."""
+import json
+import time
 import os
 from pathlib import Path
 import shutil
@@ -17,6 +19,20 @@ def run(*args):
     print(log, flush=True)
     assert done.returncode == 0, args
     return log
+
+
+def paced(tag, *cmd):
+    args = [*base, "--renderer", "software", "--demo", "--no-audio", "--rays", "144",
+            "--stride", "8", "--ticks", "19"]
+    start = time.monotonic()
+    path = tag + "-paced.json"
+    run(*cmd, *args, "--realtime", "--trace", path, "--capture", tag + "-paced.png")
+    assert time.monotonic() - start >= .27
+    stages = json.loads((root / path).read_text())["traceEvents"]
+    budgets = [s["args"]["stepBudget"] for s in stages if s.get("cat") == "tenon" and s.get("name") == "trace"]
+    assert budgets == [8, 8, 3], budgets
+    run(*cmd, *args, "--capture", tag + "-flat.png")
+    assert (root / (tag + "-paced.png")).read_bytes() == (root / (tag + "-flat.png")).read_bytes()
 
 
 def marble(path):
@@ -68,6 +84,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
               "--fps", "1", "--record", "full.tnr", "-o", "full.png")
     assert expected in log
     live = game / "linux/bin/game-live"
+    paced("linux", live)
     opts = [*base, "--ticks", "840", "--stride", "120", "--demo"]
     assert expected in run(live, *opts, "--record", "live.tnr", "--capture", "live.png")
     tape = (root / "full.tnr").read_bytes()
@@ -101,6 +118,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
     if Path(wine).is_file() and shutil.which("xvfb-run"):
         env.setdefault("WINEPREFIX", str(root / "wine"))
         exe = game / "windows/game.exe"
+        paced("windows", "xvfb-run", "-a", wine, exe)
         run("xvfb-run", "-a", wine, exe, *photo, "photo-win.png")
         marble(root / "photo-win.png")
         with Image.open(root/"photo1.png") as a, Image.open(root/"photo-win.png") as b:

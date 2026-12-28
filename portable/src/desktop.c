@@ -1,6 +1,7 @@
 #include "monitor.h"
 #include "inspect.h"
 #include "desktop.h"
+#include "pace.h"
 #include "panel.h"
 #include "photo.h"
 #include "gpu.h"
@@ -17,7 +18,7 @@ int config[OPTIONS] = {
 int limit, stride;
 bool port_debug;
 static bool hold;
-static int ticks, frames, step_budget;
+static int ticks, frames, step_budget, batch;
 static char caption[300];
 static double clock_time, lag;
 const char* capture;
@@ -121,9 +122,8 @@ static bool poll_debug(void) {
 }
 
 int32_t tenon_port_pump(void) {
-    if (limit && ticks >= limit)
-        return 0;
-    int steps = stride;
+    if (limit && ticks >= limit) return 0;
+    int steps = port_realtime ? port_pace_tick(ticks, stride, limit) : stride;
     input.wheel = 0;
     if (!headless && stride && limit) {
         // Explicit stride makes an offline capture reproducible, even
@@ -149,23 +149,25 @@ int32_t tenon_port_pump(void) {
     }
     if (limit)
         steps = low(steps, limit - ticks);
-    port_video_begin(!frames);
+    if (!batch) port_video_begin(!frames);
     ticks += steps;
     step_budget = steps;
-    port_metrics_begin();
+    if (!batch) port_metrics_begin();
+    batch += steps;
     return steps;
 }
 bool port_script_pause(int remaining) {
     if (remaining < 0 || remaining >= step_budget)
         return false;
     ticks -= remaining;
-    step_budget -= remaining;
+    batch -= remaining;
     port_debug = hold = true;
     return true;
 }
 int32_t tenon_port_show(void) {
     port_video_end(hold);
-    port_metrics_end(frames, step_budget, hold);
+    port_metrics_end(frames, batch, hold);
+    batch = 0;
     ++frames;
     port_sample_probe();
     if (photo_samples && ticks == limit) {

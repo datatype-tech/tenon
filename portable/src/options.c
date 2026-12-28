@@ -3,6 +3,7 @@
 #include "panel.h"
 #include "inspect.h"
 #include "desktop.h"
+#include "pace.h"
 #include "photo.h"
 #include <runtime.h>
 #include <stdio.h>
@@ -152,6 +153,8 @@ bool port_options(void) {
             headless = false;
         else if (!strcmp(arg, "--headless"))
             headless = true;
+        else if (!strcmp(arg, "--realtime"))
+            port_realtime = true;
         else if (!strcmp(arg, "--profile"))
             port_profile = true;
         else if (!strcmp(arg, "--debug"))
@@ -191,9 +194,7 @@ bool port_options(void) {
     }
     if (config[REPLAY] && (config[DEMO] || config[RECORD]))
         return false;
-    if (headless && !limit && !config[REPLAY])
-        limit = config[DEMO] ? 840 + (config[INTRO] ? 600 : 0) : 1;
-    if (!stride && headless)
-        stride = 30;
+    if (!port_timing_options())
+        return false;
     return !config[OPEN_SETTINGS] || (!config[DEMO] && !config[INTRO] && !config[HIDE_UI]);
 }

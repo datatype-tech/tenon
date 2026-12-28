@@ -17,7 +17,7 @@ static inline void port_usage(void) {
          "  --weather auto|off|clear|sunset|cloudy|rain|storm|snow|fog --wind 0..85\n"
          "  --record FILE.tnr | --replay FILE.tnr --save-dir DIR\n"
          "  --resume FILE.tnr [--resume-tick N] [--record NEW.tnr]\n"
-         "  [--headless] --ticks N [--stride 1..120] --capture FILE.png\n"
+         "  [--headless [--realtime]] --ticks N [--stride 1..120] --capture FILE.png\n"
          "  --no-audio --mute --layout headphones|stereo|5.1|7.1\n"
          "  --photo SPP (1..64, with --ticks and --capture) or F8 for a ray-traced PNG\n"
          "  --audio-out FILE.wav (headless, requires a game with audio)\n"
