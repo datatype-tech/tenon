@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-progress-") as work:
     actor = source.parents[2] / "samples/library/characters/Courier_L2.glb"
     run(cli, "meshpack", actor, "-o", game / "assets/Courier.glb")
     (game / "tenon.assets").write_text("timelines/Courier.tnam\n"
-                                       "levels/Courtyard.tnav\ngame/audio/lantern.ogg\ngame/audio/steam.wav\n")
+                                       "levels/Courtyard.tnav\nlevels/Mezzanine.tnav\ngame/audio/lantern.ogg\ngame/audio/steam.wav\n")
     for target in ("linux-live", "web", "windows"):
         run(cli, "build", game, "--target", target, "--release")
     release = (game / "build").rename(root / "Adventure moved")

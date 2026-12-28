@@ -39,6 +39,11 @@ var Game() => {
         var walk=import("tenon.engine.navigation.mesh").Route();
         if (!mesh.open(library.root()+"/levels/Courtyard.tnav") ||
             !walk.find(mesh,[1.0,3.0],[5.0,3.0],1.0) || walk.length()!=4 || walk.cell(2)!=1) return false;
+        const low=[1.0,0.0,1.0]; const high=[1.0,3.0,1.0];
+        if (!mesh.open(library.root()+"/levels/Mezzanine.tnav") ||
+            !walk.find3(mesh,low,high,1.0,0.1) || walk.link(1)!=0 || walk.distance()!=3.0 ||
+            !mesh.enable_link(0,false) || walk.status()!="stale" || !walk.find3(mesh,low,high,1.0,0.1) ||
+            walk.cells()!=7 || walk.distance()<11.49 || walk.distance()>11.51) return false;
         const actor=import("tenon.engine.assets.gltf").Import(library.project()+"/Courier.glb");
         if (actor.error!="") { print("{str}\n",actor.error); return false; }
         scene=actor.scene;

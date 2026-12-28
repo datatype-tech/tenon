@@ -1,0 +1,36 @@
+// Store y = y0 + dx*(x-x0) + dz*(z-z0) instead of an absolute
+// intercept. Subtraction around the anchor retains precision far from 0.
+private var c=import("std.collections");
+private var math=import("std.math");
+
+var Planes() => {
+    private var data=c.doubles();
+    var height(cell,p) => {
+        if (data.length()==0) return 0.0;
+        const j=5*cell;
+        return data.get(j+1)+(p[0]-data.get(j))*data.get(j+3)+(p[1]-data.get(j+2))*data.get(j+4);
+    }
+    var append(ids,x,y,z) => {
+        const a=ids.get(0);
+        const u=x.get(a); const w=y.get(a); const v=z.get(a);
+        var largest=0.0;
+        var dx=0.0; var dz=0.0;
+        for (var i=2;i<ids.length();i++) {
+            const b=ids.get(i-1); const d=ids.get(i);
+            const bx=x.get(b)-u; const bz=z.get(b)-v;
+            const cx=x.get(d)-u; const cz=z.get(d)-v;
+            const det=bx*cz-bz*cx;
+            if (math.abs(det)<=largest) continue;
+            largest=math.abs(det);
+            dx=((y.get(b)-w)*cz-(y.get(d)-w)*bz)/det;
+            dz=(bx*(y.get(d)-w)-cx*(y.get(b)-w))/det;
+        }
+        if (!(largest>1e-9)) return false;
+        for (id in ids) {
+            const predicted=w+(x.get(id)-u)*dx+(z.get(id)-v)*dz;
+            if (!(math.abs(predicted-y.get(id))<=1e-5)) return false;
+        }
+        data.push(u); data.push(w); data.push(v); data.push(dx); data.push(dz);
+        return true;
+    }
+}

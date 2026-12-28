@@ -1,0 +1,111 @@
+// A stackless BVH indexes the immutable cell bounds. Face costs and closures
+// are checked at lookup time, so opening a door never requires a rebuild.
+private var c=import("std.collections");
+private var m=import("std.math");
+
+private var box(surface,cell,boxes) => {
+    const first=surface.first(cell); const last=surface.limit(cell);
+    var low=surface.center3(cell); var high=surface.center3(cell);
+    var prev=surface.a(last-1);
+    for (var i=first;i<last;i++) {
+        const a=surface.a(i); const b=surface.b(i);
+        const x=a[0]-prev[0]; const z=a[1]-prev[1];
+        const u=b[0]-a[0]; const v=b[1]-a[1];
+        // Match the signed-area tolerance in Surface.inside even for narrow
+        // triangles. Expand both adjacent half-planes before taking bounds.
+        const k=1e-9/(x*v-z*u);
+        const p=[a[0]+(x-u)*k,a[1]+(z-v)*k];
+        const corner=surface.lift(cell,p);
+        const vertex=surface.lift(cell,a);
+        for (axis in 0..3) {
+            low[axis]=m.min(low[axis],m.min(corner[axis],vertex[axis]));
+            high[axis]=m.max(high[axis],m.max(corner[axis],vertex[axis]));
+        }
+        prev=a;
+    }
+    for (v in low) boxes.push(v-1e-7);
+    for (v in high) boxes.push(v+1e-7);
+}
+
+private var split(order,boxes,first,last,axis,pivot) => {
+    var mid=first;
+    for (var i=first;i<last;i++) {
+        const id=order.get(i);
+        const base=id*6+axis;
+        if (boxes.get(base)+boxes.get(base+3)>=pivot) continue;
+        order.set(i,order.get(mid)); order.set(mid,id); mid++;
+    }
+    const min_size=m.max(1,(last-first)/8);
+    return mid-first<min_size || last-mid<min_size ? (first+last)/2 : mid;
+}
+
+private var emit(order,boxes,bounds,skip,offset,size,first,last) => {
+    const base=order.get(first)*6;
+    var low=[boxes.get(base),boxes.get(base+1),boxes.get(base+2)];
+    var high=[boxes.get(base+3),boxes.get(base+4),boxes.get(base+5)];
+    for (var i=first+1;i<last;i++) {
+        const j=order.get(i)*6;
+        for (k in 0..3) {
+            low[k]=m.min(low[k],boxes.get(j+k));
+            high[k]=m.max(high[k],boxes.get(j+k+3));
+        }
+    }
+    for (v in low) bounds.push(v);
+    for (v in high) bounds.push(v);
+    const node=skip.length();
+    skip.push(node+1); offset.push(first);
+    if (last-first<=6) {
+        size.push(last-first);
+        return true;
+    }
+    size.push(0);
+    var axis=0;
+    for (i in 1..3) if (high[i]-low[i]>high[axis]-low[axis]) axis=i;
+    const mid=split(order,boxes,first,last,axis,low[axis]+high[axis]);
+    emit(order,boxes,bounds,skip,offset,size,first,mid);
+    emit(order,boxes,bounds,skip,offset,size,mid,last);
+    return skip.set(node,skip.length());
+}
+
+var Locator() => {
+    private var order=c.numbers();
+    private var bounds=c.doubles();
+    private var skip=c.numbers();
+    private var offset=c.numbers();
+    private var size=c.numbers();
+    var nodes() => skip.length();
+    var build(surface) => {
+        if (surface.count()<24) return;
+        var boxes=c.doubles();
+        for (i in 0..surface.count()) { order.push(i); box(surface,i,boxes); }
+        emit(order,boxes,bounds,skip,offset,size,0,surface.count());
+    }
+    private var overlap(node,p,snap) => {
+        const j=node*6;
+        return p[0]>=bounds.get(j) && p[0]<=bounds.get(j+3) &&
+            p[2]>=bounds.get(j+2) && p[2]<=bounds.get(j+5) &&
+            p[1]+snap>=bounds.get(j+1) && p[1]-snap<=bounds.get(j+4);
+    }
+    var locate(surface,p,snap) => {
+        var best= -1;
+        var limit=snap;
+        const floor=[p[0],p[2]];
+        const linear=skip.length()==0;
+        const n=linear ? 1 : skip.length();
+        for (var node=0;node<n;node++) {
+            if (!linear && !this.overlap(node,p,limit)) { node=skip.get(node)-1; continue; }
+            const first=linear ? 0 : offset.get(node);
+            const end=linear ? surface.count() : first+size.get(node);
+            for (var j=first;j<end;j++) {
+                const cell=linear ? j : order.get(j);
+                if (surface.cost(cell)==0 || !surface.inside(cell,floor)) continue;
+                const dy=m.abs(surface.height(cell,floor)-p[1]);
+                if (dy<limit || (dy==limit && (best<0 || cell<best))) {
+                    best=cell; limit=dy;
+                    if (linear && limit==0.0) return best;
+                }
+            }
+        }
+        return best;
+    }
+}

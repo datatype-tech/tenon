@@ -97,6 +97,7 @@ var Crowd() => {
     var step(mesh,dt,horizon) => {
         if (!(dt>0.0 && dt<=0.25 && horizon>=dt && horizon<=10.0)) return false;
         const surface=mesh.surface;
+        if (surface.layered) return false;
         for (i in 0..this.count()) {
             const cell=cells.get(i);
             if (surface.cost(cell)==0 || !surface.inside(cell,this.position(i)))

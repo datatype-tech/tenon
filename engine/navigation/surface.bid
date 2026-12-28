@@ -9,13 +9,23 @@ var distance(a,b) => {
     const x=a[0]-b[0]; const z=a[1]-b[1];
     return math.sqrt(x*x+z*z);
 }
+var distance3(a,b) => {
+    const x=a[0]-b[0]; const y=a[1]-b[1]; const z=a[2]-b[2];
+    return math.sqrt(x*x+y*y+z*z);
+}
+var xz(p) => [p[0],p[2]];
 var point_ok(p) => math.abs(p[0])<=1000000.0 && math.abs(p[1])<=1000000.0;
 
 // Convex cells use CCW winding in XZ. A shared edge must be referenced by
 // the same two vertex indices in opposite order. Corner contact never links.
 var Surface() => {
     private var x=c.doubles();
+    private var y=c.doubles();
+    var layered=false;
+    private var planes=import("engine.navigation.planes").Planes();
     private var z=c.doubles();
+    private var index=import("engine.navigation.locator").Locator();
+    var tree_nodes() => index.nodes();
     private var centers=c.doubles();
     private var weights=c.numbers();
     private var ranges=c.numbers();
@@ -36,6 +46,10 @@ var Surface() => {
     var vertex(id) => [x.get(id),z.get(id)];
     var a(edge) => this.vertex(starts.get(edge));
     var b(edge) => this.vertex(ends.get(edge));
+    var height(cell,p) => planes.height(cell,p);
+    var lift(cell,p) => [p[0],this.height(cell,p),p[1]];
+    var center3(cell) => this.lift(cell,this.center(cell));
+    var travel(a,b) => layered ? distance3(this.center3(a),this.center3(b)) : distance(this.center(a),this.center(b));
     var owner(edge) => owners.get(edge);
     var neighbor(edge) => adjacent.get(edge);
     var inside(cell,p) => {
@@ -44,9 +58,11 @@ var Surface() => {
             if (area(this.a(j),this.b(j),p)<-1e-9) return false;
         return true;
     }
-    var locate(p) => {
-        if (point_ok(p)) for (i in 0..this.count()) if (weights.get(i)>0 && this.inside(i,p)) return i;
-        return -1;
+    var locate(p) => !layered && point_ok(p) ? index.locate(this,[p[0],0.0,p[1]],0.0) : -1;
+    // Never choose a floor just by mesh order if the caller only knows XZ.
+    var locate3(p,snap) => {
+        if (!(snap>=0.0 && snap<=2000000.0 && math.abs(p[1])<=1000000.0 && point_ok(xz(p)))) return -1;
+        return index.locate(this,p,snap);
     }
 
     // Walk a line segment across shared portals. Reject a corner crossing
@@ -80,9 +96,14 @@ var Surface() => {
 
     private var fail(reason) => { error=reason; return false; }
     private var point(pair) => {
-        if (pair.kind()!="array" || pair.length()!=2) return false;
+        if (pair.kind()!="array" || pair.length()!=(layered ? 3 : 2)) return false;
         const px=std.result(pair.at(0).number());
-        const pz=std.result(pair.at(1).number());
+        const pz=std.result(pair.at(layered ? 2 : 1).number());
+        if (layered) {
+            const py=std.result(pair.at(1).number());
+            if (!py.ok || !(math.abs(py.value)<=1000000.0)) return false;
+            y.push(py.value);
+        }
         if (!px.ok || !pz.ok || !point_ok([px.value,pz.value])) return false;
         x.push(px.value); z.push(pz.value); heads.push(-1);
         return true;
@@ -124,6 +145,7 @@ var Surface() => {
             for (other in ids) if (other!=from && other!=to && !(area(u,v,this.vertex(other))>1e-9)) return false;
             if (from==to || !this.attach(this.count(),from,to)) return false;
         }
+        if (layered && !planes.append(ids,x,y,z)) return false;
         weights.push(weight); ranges.push(starts.length());
         centers.push(cx/double(n)); centers.push(cz/double(n));
         return true;
@@ -134,11 +156,12 @@ var Surface() => {
         const points=std.result(doc.get("points"));
         const faces=std.result(doc.get("faces"));
         const costs=std.result(doc.get("costs"));
-        if (!version.ok || version.value!=1 || !points.ok || points.value.kind()!="array" ||
+        if (!version.ok || (version.value!=1 && version.value!=2) || !points.ok || points.value.kind()!="array" ||
             points.value.length()<3 || points.value.length()>262144 ||
             !faces.ok || faces.value.kind()!="array" || faces.value.length()<1 || faces.value.length()>131072 ||
             (costs.ok && (costs.value.kind()!="array" || costs.value.length()!=faces.value.length())))
             return this.fail("invalid navigation mesh dimensions");
+        layered=version.value==2;
         for (i in 0..points.value.length()) {
             if (!this.point(points.value.at(i))) return this.fail("invalid point "+decimal(i));
         }
@@ -152,6 +175,7 @@ var Surface() => {
             }
             if (!this.face(faces.value.at(i),weight)) return this.fail("invalid convex cell or edge "+decimal(i));
         }
+        index.build(this);
         return true;
     }
 }

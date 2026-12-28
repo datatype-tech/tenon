@@ -6,6 +6,7 @@ private var geo=import("engine.navigation.surface");
 // against static walls belong in the authored (or baked) navigation mesh.
 var Mesh() => {
     var surface=geo.Surface();
+    var links=import("engine.navigation.links").Links();
     private var revision=c.numbers();
     var error="";
     var init() => { revision.push(0); }
@@ -13,6 +14,16 @@ var Mesh() => {
     private var change() => revision.set(0,this.version()+1);
     var count() => surface.count();
     var locate(x,z) => surface.locate([x,z]);
+    var locate3(point,snap) => surface.locate3(point,snap);
+    var link_count() => links.count();
+    var link_name(id) => links.label(id);
+    var link_enabled(id) => links.enabled(id);
+    var enable_link(id,on) => {
+        const previous=links.enabled(id);
+        if (!links.enable(id,on)) return false;
+        if (previous!=on) this.change();
+        return true;
+    }
     var cost(id) => surface.cost(id);
     var set(id,weight) => {
         const previous=surface.cost(id);
@@ -23,7 +34,10 @@ var Mesh() => {
     var load(doc) => {
         var next=geo.Surface();
         if (!next.decode(doc)) { error=next.error; return false; }
-        surface=next;
+        var portals=import("engine.navigation.links").Links();
+        error=portals.decode(next,doc);
+        if (error!="") return false;
+        surface=next; links=portals;
         error="";
         this.change();
         return true;
@@ -46,6 +60,7 @@ var Route() => {
     private var mesh=Mesh();
     private var queue=import("engine.navigation.heap").Queue();
     private var funnel=import("engine.navigation.funnel").Funnel();
+    private var trail=import("engine.navigation.trail").Trail();
     private var stamps=c.numbers();
     private var costs=c.doubles();
     private var came=c.numbers();
@@ -60,20 +75,40 @@ var Route() => {
     private var width=0.0;
     var expanded=0;
     var status() => mesh.version()!=version ? "stale" : state;
-    var length() => this.status()=="found" ? funnel.count() : 0;
-    var distance() => this.length()==0 ? -1.0 : funnel.distance;
-    var point(i) => i>=0 && i<this.length() ? funnel.at(i) : [0.0,0.0];
+    var length() => this.status()=="found" ? (mesh.surface.layered ? trail.count() : funnel.count()) : 0;
+    var cost() => this.status()=="found" ? costs.get(goal) : -1.0;
+    var distance() => this.length()==0 ? -1.0 : (mesh.surface.layered ? trail.distance : funnel.distance);
+    var position(i) => {
+        if (i<0 || i>=this.length()) return [0.0,0.0,0.0];
+        if (mesh.surface.layered) return trail.at(i);
+        const p=funnel.at(i);
+        return [p[0],0.0,p[1]];
+    }
+    var point(i) => geo.xz(this.position(i));
+    // Link used to arrive at waypoint i. Ordinary walking returns -1.
+    var link(i) => mesh.surface.layered && i>=0 && i<this.length() ? trail.action(i) : -1;
     var cells() => this.status()=="found" ? corridor.length() : 0;
     var cell(i) => i>=0 && i<this.cells() ? corridor.get(corridor.length()-1-i) : -1;
-    private var estimate(id) => geo.distance(mesh.surface.center(id),mesh.surface.center(goal));
+    private var estimate(id) => mesh.surface.travel(id,goal);
     var begin(map,origin,destination,min_width) => {
         mesh=map; version=mesh.version();
         expanded=0; state="invalid";
+        if (map.surface.layered) return false;
+        start=origin; end=destination;
+        goal=mesh.surface.locate(destination);
+        return this.search(mesh.surface.locate(origin),min_width);
+    }
+    var begin3(map,origin,destination,min_width,snap) => {
+        mesh=map; version=mesh.version();
+        expanded=0; state="invalid";
+        if (!(snap>=0.0 && snap<=2000000.0)) return false;
+        start=geo.xz(origin); end=geo.xz(destination);
+        goal=map.locate3(destination,snap);
+        return this.search(map.locate3(origin,snap),min_width);
+    }
+    private var search(source,min_width) => {
         if (!(min_width>=0.0 && min_width<=3000000.0)) return false;
         width=min_width;
-        start=origin; end=destination;
-        const source=mesh.surface.locate(origin);
-        goal=mesh.surface.locate(destination);
         if (source<0 || goal<0) { state="blocked"; return false; }
         if (epoch==2147483647) { stamps.clear(); costs.clear(); came.clear(); epoch=0; }
         while (stamps.length()<mesh.count()) { stamps.push(0); costs.push(0.0); came.push(-1); }
@@ -90,12 +125,19 @@ var Route() => {
         while (at>=0) {
             corridor.push(at);
             const edge=came.get(at);
-            if (edge<0) break;
+            if (edge== -1) break;
             pass.push(edge);
-            at=mesh.surface.owner(edge);
+            at=edge>=0 ? mesh.surface.owner(edge) : mesh.links.source(-2-edge);
         }
-        funnel.build(mesh.surface,start,end,pass);
+        if (mesh.surface.layered) trail.build(mesh.surface,mesh.links,at,start,end,pass);
+        else funnel.build(mesh.surface,start,end,pass);
         state="found";
+    }
+    private var relax(next,edge,score) => {
+        const fresh=stamps.get(next)!=epoch;
+        if (!fresh && costs.get(next)<=score) return;
+        stamps.set(next,epoch); costs.set(next,score); came.set(next,edge);
+        queue.metric(next,score,this.estimate(next),fresh);
     }
     private var visit(id) => {
         const s=mesh.surface;
@@ -103,11 +145,13 @@ var Route() => {
             const next=s.neighbor(e);
             if (next<0 || s.cost(next)==0 || stamps.get(next)== -epoch ||
                 geo.distance(s.a(e),s.b(e))<width) continue;
-            const score=costs.get(id)+geo.distance(s.center(id),s.center(next))*double(s.cost(next));
-            const fresh=stamps.get(next)!=epoch;
-            if (!fresh && costs.get(next)<=score) continue;
-            stamps.set(next,epoch); costs.set(next,score); came.set(next,e);
-            queue.metric(next,score,this.estimate(next),fresh);
+            this.relax(next,e,costs.get(id)+s.travel(id,next)*double(s.cost(next)));
+        }
+        const links=mesh.links;
+        for (var arc=links.first(id);arc>=0;arc=links.next(arc)) {
+            const next=links.target(arc);
+            if (s.cost(next)==0 || stamps.get(next)== -epoch || !links.usable(arc,width)) continue;
+            this.relax(next,-2-arc,costs.get(id)+links.cost(arc,s.cost(next)));
         }
     }
     var advance(budget) => {
@@ -122,6 +166,8 @@ var Route() => {
         if (queue.count==0) state="blocked";
         return state;
     }
+    var find3(map,origin,destination,min_width,snap) => this.begin3(map,origin,destination,min_width,snap) &&
+        this.advance(map.count())=="found";
     var find(map,origin,destination,min_width) => this.begin(map,origin,destination,min_width) &&
         this.advance(map.count())=="found";
 }

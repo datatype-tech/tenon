@@ -1,0 +1,44 @@
+private var test=import("std.test");
+private var json=import("std.json");
+private var nav=import("engine.navigation.mesh");
+private var num_value(n) => json.from_integer(n);
+
+private var floors(count) => {
+    var points=json.array();
+    var cells=json.array();
+    for (floor in 0..count) {
+        for (z in 0..7) for (x in 0..9) {
+            var point=json.array().append(num_value(x));
+            if (count>1) point=point.append(num_value(x+floor*3));
+            points=points.append(point.append(num_value(z)));
+        }
+        for (z in 0..6) for (x in 0..8) {
+            const k=floor*63+z*9+x;
+            cells=cells.append(json.array().append(num_value(k)).append(num_value(k+1))
+                .append(num_value(k+10)).append(num_value(k+9)));
+        }
+    }
+    return json.object().put("version",num_value(count==1 ? 1 : 2)).put("points",points).put("faces",cells);
+}
+
+var main() => {
+    var map=nav.Mesh();
+    test.assert(map.load(floors(1)) && map.surface.tree_nodes()>1 && map.locate(1.0,1.0)==0,"edge tie");
+    test.assert(map.set(0,0) && map.locate(1.0,1.0)==1 && map.locate(1.2,-0.0000000005)==1 &&
+        map.locate(1.2,-0.01)== -1,"cost and area tolerance");
+    test.assert(map.load(floors(3)) && map.surface.tree_nodes()>1,"three ramps");
+    var all=true;
+    for (i in 0..144) {
+        const p=map.surface.center3(i);
+        if (map.locate3(p,0.1)!=i || map.locate3([p[0],p[1]+0.4,p[2]],0.1)!= -1 ||
+            map.locate3([p[0],p[1]+0.4,p[2]],11.0)!=i) all=false;
+    }
+    test.assert(all,"nearest tilted face and snap distance");
+    test.assert(map.locate3([2.0,3.5,1.0],1.5)==1 && map.locate3([7.0,10.0,6.0],0.0)==94,
+        "multiple floor and corner ties preserve source order");
+    test.assert(map.set(0,0) && map.locate3([0.5,0.5,0.5],3.0)==48,"closed bottom floor");
+    var path=nav.Route();
+    test.assert(path.find3(map,[0.5,3.5,0.5],[7.5,10.5,0.5],0.1,0.0) && path.length()==2,
+        "coplanar ramp has no redundant corners");
+    return test.report();
+}

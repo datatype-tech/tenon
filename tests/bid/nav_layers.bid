@@ -1,0 +1,80 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var json=import("std.json");
+private var geo=import("engine.navigation.surface");
+private var nav=import("engine.navigation.mesh");
+private var nearby(p,q) => geo.distance3(p,q)<1e-7;
+
+// Check the actual 3D trace, not just whether its XZ projection is reachable.
+private var grounded(map,path) => {
+    var total=0.0;
+    for (var i=1;i<path.length();i++) {
+        const a=path.position(i-1); const b=path.position(i);
+        total+=geo.distance3(a,b);
+        if (path.link(i)>=0) continue;
+        for (j in 0..101) {
+            const t=double(j)/100.0;
+            const p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+            if (map.locate3(p,0.0000001)<0) return false;
+        }
+    }
+    return math.abs(path.distance()-total)<1e-7;
+}
+
+var main() => {
+    var map=nav.Mesh();
+    var path=nav.Route();
+    const file=import("std.process").arg(1);
+    const low=[1.0,0.0,1.0]; const high=[1.0,3.0,1.0]; const top=[1.0,6.0,1.0];
+    test.assert(map.open(file) && map.count()==8 && map.link_count()==2 && map.link_name(0)=="Lift" &&
+        map.link_name(1)=="Drop" && map.link_name(2)=="" && map.link_enabled(0),"mezzanine and roof");
+    test.assert(map.locate(1.0,1.0)== -1 && !path.find(map,[1.0,1.0],[3.0,1.0],0.0) &&
+        path.status()=="invalid","no implicit floor");
+    test.assert(map.locate3(low,0.0)==0 && map.locate3(high,0.0)==6 && map.locate3(top,0.0)==7 &&
+        map.locate3([4.0,1.5,0.1],0.0)==1 && map.locate3([4.0,1.9,0.1],0.1)== -1 &&
+        map.locate3([1.0,2.7,1.0],4.0)==6,"nearest height on overlapping surfaces");
+    test.assert(path.begin3(map,[1.0,0.1,1.0],high,0.75,0.15) && path.advance(1)=="running" &&
+        path.advance(1)=="found" && path.length()==2 && path.link(0)== -1 && path.link(1)==0 &&
+        nearby(path.position(0),low) && nearby(path.position(1),high) && path.distance()==3.0,"snap then lift");
+    test.assert(path.find3(map,top,low,0.75,0.0) && path.cells()==3 && path.length()==5 &&
+        path.link(2)==1 && path.link(3)== -1 && path.link(4)==0 && nearby(path.position(3),high) &&
+        math.abs(path.distance()-6.0-math.sqrt(2.0))<1e-7 && grounded(map,path),"drop and descend");
+    test.assert(!path.find3(map,top,low,0.751,0.0) && !path.find3(map,low,top,0.0,0.0) &&
+        path.status()=="blocked","narrow ledge and one-way descent");
+    const a=[1.0,0.0,0.6]; const b=[7.0,3.0,1.2];
+    test.assert(path.find3(map,a,b,1.0,0.0) && path.length()==4 &&
+        nearby(path.position(1),[2.0,0.0,0.7]) && nearby(path.position(2),[6.0,3.0,1.1]) &&
+        grounded(map,path),"inclined plane and two grade changes");
+    const detour=math.sqrt(1.04)+math.sqrt(25.64)+4.0+math.sqrt(2.0);
+    test.assert(path.find3(map,low,high,1.21,0.0) && path.cells()==7 && math.abs(path.distance()-detour)<1e-7 &&
+        grounded(map,path),"wide passenger takes walking route");
+    test.assert(path.begin3(map,low,high,0.8,0.0) && map.enable_link(0,false) &&
+        !map.link_enabled(0) && path.advance(1)=="stale" && path.length()==0,"lift shutdown");
+    test.assert(path.find3(map,low,high,0.8,0.0) && path.cells()==7 && grounded(map,path) &&
+        map.enable_link(0,false) && path.status()=="found" && !map.enable_link(2,true),"disable once");
+    test.assert(map.set(3,0) && !path.find3(map,low,high,0.8,0.0) && path.status()=="blocked" &&
+        map.enable_link(0,true) && path.find3(map,low,high,0.8,0.0) && path.cells()==2,"restore lift");
+    test.assert(!path.begin3(map,low,high,0.8,-1.0) && path.status()=="invalid" &&
+        !path.find3(map,[1.0,1.5,1.0],high,0.0,0.1),"reject invalid snap and point between floors");
+    test.assert(map.open(file) && path.find3(map,low,low,0.0,0.0) && path.length()==1 &&
+        path.distance()==0.0,"same position");
+    var complete=true;
+    for (i in 0..8) for (j in 0..7) {
+        if (!path.find3(map,map.surface.center3(i),map.surface.center3(j),0.5,0.0) || !grounded(map,path))
+            complete=false;
+    }
+    test.assert(complete,"all reachable floor pairs stay on their surfaces");
+    const doc=json.parse(import("std.fs").read(file));
+    const link=doc.get("links").at(0);
+    const version=map.version();
+    const fields=["from","width","extra","both","to","start","end","name"];
+    const values=["9","0","-1","2","0","[1,3]","[1,2,3]","\"\""];
+    for (i in 0..8) {
+        const broken=link.put(fields[i],json.parse(values[i]));
+        test.assert(!map.load(doc.put("links",json.array().append(broken))) && map.version()==version &&
+            map.error!="","invalid link rejected atomically");
+    }
+    const tilted=json.parse("{\"version\":2,\"points\":[[0,0,0],[1,0,0],[1,1,1],[0,0,1]],\"faces\":[[0,1,2,3]]}");
+    test.assert(!map.load(tilted) && map.count()==8 && map.version()==version,"non-planar cell");
+    return test.report();
+}

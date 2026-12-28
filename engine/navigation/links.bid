@@ -1,0 +1,92 @@
+// Off-mesh actions have one public id and one or two directed arcs.
+// Endpoints store XZ on named cells so a floor can never switch implicitly.
+private var c=import("std.collections");
+private var std=import("std");
+private var geo=import("engine.navigation.surface");
+private var text(n) => import("std.json").from_integer(n).encode();
+
+var Links() => {
+    private var heads=c.numbers();
+    private var after=c.numbers();
+    private var sources=c.numbers();
+    private var targets=c.numbers();
+    private var actions=c.numbers();
+    private var coords=c.doubles();
+    private var lengths=c.doubles();
+    private var labels=c.strings();
+    private var widths=c.doubles();
+    private var extras=c.doubles();
+    private var active=c.numbers();
+    var count() => active.length();
+    var label(id) => id>=0 && id<this.count() ? labels.get(id) : "";
+    var enabled(id) => id>=0 && id<this.count() && active.get(id)!=0;
+    var enable(id,on) => id>=0 && id<this.count() && active.set(id,on ? 1 : 0);
+    var first(cell) => heads.length()>0 ? heads.get(cell) : -1;
+    var next(arc) => after.get(arc);
+    var source(arc) => sources.get(arc);
+    var target(arc) => targets.get(arc);
+    var action(arc) => actions.get(arc);
+    var usable(arc,width) => this.enabled(this.action(arc)) && widths.get(this.action(arc))>=width;
+    var cost(arc,weight) => lengths.get(arc)*double(weight)+extras.get(this.action(arc));
+    var start(arc) => [coords.get(arc*4),coords.get(arc*4+1)];
+    var end(arc) => [coords.get(arc*4+2),coords.get(arc*4+3)];
+    private var append(s,id,from,to,a,b) => {
+        after.push(heads.get(from)); heads.set(from,actions.length());
+        sources.push(from); targets.push(to); actions.push(id);
+        coords.push(a[0]); coords.push(a[1]); coords.push(b[0]); coords.push(b[1]);
+        const origin=s.lift(from,a); const finish=s.lift(to,b);
+        lengths.push(geo.distance3(s.center3(from),origin)+geo.distance3(origin,finish)+
+            geo.distance3(finish,s.center3(to)));
+    }
+    private var endpoint(pair) => {
+        if (pair.kind()!="array" || pair.length()!=2) return false;
+        const x=std.result(pair.at(0).number());
+        const z=std.result(pair.at(1).number());
+        return x.ok && z.ok && geo.point_ok([x.value,z.value]);
+    }
+    private var add(s,row) => {
+        if (row.kind()!="object") return false;
+        const name=std.result(row.get("name").string());
+        const from=std.result(row.get("from").integer());
+        const to=std.result(row.get("to").integer());
+        const a=std.result(row.get("start"));
+        const b=std.result(row.get("end"));
+        const width=std.result(row.get("width").number());
+        if (!name.ok || name.value=="" || name.value.bytes()>96 || !from.ok || !to.ok || from.value==to.value ||
+            !a.ok || !b.ok || !this.endpoint(a.value) || !this.endpoint(b.value) ||
+            !width.ok || !(width.value>0.0 && width.value<=3000000.0)) return false;
+        const start=[a.value.at(0).number(),a.value.at(1).number()];
+        const end=[b.value.at(0).number(),b.value.at(1).number()];
+        if (!s.inside(from.value,start) || !s.inside(to.value,end)) return false;
+        var both=false;
+        const reverse=std.result(row.get("both"));
+        if (reverse.ok) {
+            const flag=std.result(reverse.value.boolean());
+            if (!flag.ok) return false;
+            both=flag.value;
+        }
+        var extra=0.0;
+        const penalty=std.result(row.get("extra"));
+        if (penalty.ok) {
+            const value=std.result(penalty.value.number());
+            if (!value.ok || !(value.value>=0.0 && value.value<=1e9)) return false;
+            extra=value.value;
+        }
+        const id=this.count();
+        labels.push(name.value); widths.push(width.value); extras.push(extra); active.push(1);
+        this.append(s,id,from.value,to.value,start,end);
+        if (both) this.append(s,id,to.value,from.value,end,start);
+        return true;
+    }
+    var decode(s,doc) => {
+        const rows=std.result(doc.get("links"));
+        if (!rows.ok) return "";
+        if (!s.layered || rows.value.kind()!="array" || rows.value.length()>8192)
+            return "expected up to 8192 links on a version 2 navigation mesh";
+        if (rows.value.length()>0) for (i in 0..s.count()) heads.push(-1);
+        for (i in 0..rows.value.length()) {
+            if (!this.add(s,rows.value.at(i))) return "invalid navigation link "+text(i);
+        }
+        return "";
+    }
+}

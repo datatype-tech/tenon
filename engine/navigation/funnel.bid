@@ -7,16 +7,19 @@ private var same(a,b) => geo.distance(a,b)<1e-9;
 var Funnel() => {
     private var coords=c.doubles();
     private var points=c.doubles();
+    private var markers=c.numbers();
+    var portal(i) => markers.get(i);
     var distance=0.0;
     var count() => points.length()/2;
     var at(i) => [points.get(i*2),points.get(i*2+1)];
     private var side(i,offset) => [coords.get(4*i+offset),coords.get(4*i+offset+1)];
-    private var push(point) => {
+    private var push(point,portal_id) => {
         if (this.count()>0) {
             const length=geo.distance(this.at(this.count()-1),point);
             if (length<1e-9) return;
             distance+=length;
         }
+        markers.push(portal_id);
         points.push(point[0]); points.push(point[1]);
     }
     private var add(left,right) => {
@@ -24,8 +27,8 @@ var Funnel() => {
         coords.push(right[0]); coords.push(right[1]);
     }
     var build(surface,start,end,edges) => {
-        coords.clear(); points.clear(); distance=0.0;
-        this.push(start);
+        coords.clear(); points.clear(); markers.clear(); distance=0.0;
+        this.push(start,0);
         this.add(start,start);
         for (var i=edges.length()-1;i>=0;i--) {
             const edge=edges.get(i);
@@ -42,7 +45,7 @@ var Funnel() => {
                 if (same(apex,right) || geo.area(apex,left,r)<0.0) {
                     right=r; ri=i;
                 } else {
-                    this.push(left);
+                    this.push(left,li);
                     apex=left; i=li;
                     right=apex; ri=li;
                     continue;
@@ -52,12 +55,12 @@ var Funnel() => {
                 if (same(apex,left) || geo.area(apex,right,l)>0.0) {
                     left=l; li=i;
                 } else {
-                    this.push(right);
+                    this.push(right,ri);
                     apex=right; i=ri;
                     left=apex; li=ri;
                 }
             }
         }
-        this.push(end);
+        this.push(end,edges.length()+1);
     }
 }
