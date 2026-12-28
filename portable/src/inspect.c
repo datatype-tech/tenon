@@ -29,6 +29,12 @@ EXPOSE("tenon_triangles") int port_triangles(void) {
 EXPOSE("tenon_nodes") int port_nodes(void) {
     return world.nodes_used;
 }
+EXPOSE("tenon_tree_depth") int port_tree_depth(void) {
+    return world.depth;
+}
+EXPOSE("tenon_leaf_size") int port_leaf_size(void) {
+    return world.leaf;
+}
 #endif
 
 // Between frames the CPU owns the same triangles and BVH sent to the GPU.

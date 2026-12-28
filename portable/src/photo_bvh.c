@@ -3,7 +3,7 @@
 
 // Bin along the widest centroid extent. Siblings occupy adjacent slots, so
 // only one link and the bounds are needed for an interior node.
-enum { BINS = 12, LEAF = 5, MAX_LEVELS = 40 };
+enum { BINS = 12, LEAF = 5, MAX_LEAF = 8, MAX_LEVELS = 40 };
 typedef struct {
     V3 lo, hi;
 } Bounds;
@@ -32,26 +32,14 @@ static float area(Bounds a) {
     return d.x * d.y + d.y * d.z + d.x * d.z;
 }
 
-static void split(Build* tree, int slot, int start, int size, int level) {
-    Entry* table = tree->table;
-    int* ids = tree->mesh->ids + start;
-    PhotoNode* node = tree->mesh->nodes + slot;
-    Bounds box = empty, centers = empty;
-    for (int i = 0; i < size; ++i) {
-        Entry e = table[ids[i]];
-        box = join(box, e.bounds);
-        centers = join(centers, (Bounds){e.center, e.center});
-    }
-    *node = (PhotoNode){box.lo, start, box.hi, size};
-    if (size <= LEAF || level == MAX_LEVELS)
-        return;
+static int partition(Entry* table, int* ids, int size, Bounds box, Bounds centers) {
     V3 extent = sub(centers.hi, centers.lo);
     int axis = extent.x > extent.y ? 0 : 1;
     if (extent.z > component(extent, axis))
         axis = 2;
     float length = component(extent, axis);
     if (!(length > 1e-8f))
-        return;
+        return 0;
     float origin = component(centers.lo, axis), step = BINS / length;
     Bounds buckets[BINS];
     int counts[BINS] = {0};
@@ -73,7 +61,9 @@ static void split(Build* tree, int slot, int start, int size, int level) {
     }
     count = 0;
     total = empty;
-    float best = (size - 1) * area(box);
+    // An enclosing roof or floor can make every immediate split appear
+    // uneconomical even when its descendants separate thousands of props.
+    float best = size > MAX_LEAF ? FLT_MAX : (size - 1) * area(box);
     int mid = -1;
     for (int i = BINS - 1; i > 0; --i) {
         count += counts[i];
@@ -85,7 +75,7 @@ static void split(Build* tree, int slot, int start, int size, int level) {
         }
     }
     if (mid < 0)
-        return;
+        return 0;
     int left = 0;
     for (int i = 0; i < size; ++i) {
         int t = ids[i];
@@ -94,8 +84,35 @@ static void split(Build* tree, int slot, int start, int size, int level) {
             ids[left++] = t;
         }
     }
-    if (!left || left == size)
+    return left;
+}
+
+static void split(Build* tree, int slot, int start, int size, int level) {
+    Entry* table = tree->table;
+    int* ids = tree->mesh->ids + start;
+    PhotoNode* node = tree->mesh->nodes + slot;
+    Bounds box = empty, centers = empty;
+    for (int i = 0; i < size; ++i) {
+        Entry e = table[ids[i]];
+        box = join(box, e.bounds);
+        centers = join(centers, (Bounds){e.center, e.center});
+    }
+    *node = (PhotoNode){box.lo, start, box.hi, size};
+    int left = 0;
+    if (size > LEAF && level < MAX_LEVELS) {
+        left = partition(table, ids, size, box, centers);
+        // Keep both children splittable within the fixed CPU/WGSL stack.
+        // Also covers identical centroids where binning gives no split.
+        int64_t capacity = (int64_t)MAX_LEAF << (MAX_LEVELS - level - 1);
+        if (left > capacity || size - left > capacity ||
+            (size > MAX_LEAF && (!left || left == size)))
+            left = size / 2;
+    }
+    if (!left || left == size) {
+        tree->mesh->depth = high(level, tree->mesh->depth);
+        tree->mesh->leaf = high(size, tree->mesh->leaf);
         return;
+    }
     node->first = tree->used;
     node->count = 0;
     tree->used += 2;
@@ -104,6 +121,7 @@ static void split(Build* tree, int slot, int start, int size, int level) {
 }
 
 bool photo_build(PhotoMesh* mesh) {
+    mesh->depth = mesh->leaf = mesh->nodes_used = 0;
     if (!mesh->count)
         return true;
     Entry* table = malloc(mesh->count * sizeof(Entry));

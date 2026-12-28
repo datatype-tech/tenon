@@ -81,7 +81,8 @@ export function probe(canvas,engine,english,reveal) {
             pick.disabled = false;
             mark.hidden = pending.hidden = true;
             submitted = select.value;
-            return {view:submitted,triangles:engine().tenon_triangles(),nodes:engine().tenon_nodes()};
+            return {view:submitted,triangles:engine().tenon_triangles(),nodes:engine().tenon_nodes(),
+                depth:engine().tenon_tree_depth(),leaf:engine().tenon_leaf_size()};
         },
         last() {return latest;},
         cancel() {aim(false); mark.hidden = true;},

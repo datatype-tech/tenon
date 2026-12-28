@@ -14,7 +14,7 @@ typedef struct {
     int count;
     PhotoNode* nodes;
     int* ids;
-    int nodes_used;
+    int nodes_used, depth, leaf;
 } PhotoMesh;
 
 typedef struct {

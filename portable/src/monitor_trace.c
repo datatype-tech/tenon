@@ -76,16 +76,16 @@ static void metadata(void) {
     TraceGrid grid = trace_grid();
     fprintf(out,
             ",\"backend\":\"%s\",\"width\":%d,\"height\":%d,\"triangles\":%d,"
-            "\"nodes\":%d,\"materials\":%d,\"lights\":%d,\"view\":\"%s\","
+            "\"nodes\":%d,\"depth\":%d,\"leaf\":%d,\"materials\":%d,\"lights\":%d,\"view\":\"%s\","
             "\"rays\":%d,\"rows\":%d,\"filmWidth\":%d,\"filmHeight\":%d,"
             "\"pass\":%d,\"passes\":%d,\"cached\":%s,\"tracking\":%s,"
             "\"aa\":\"%s\",\"fx\":%d,\"anisotropy\":%d,\"filter\":\"%s\"",
             screen.hardware ? "compute" : "cpu", screen.width, screen.height, world.count,
-            world.nodes_used, view.materials, view.lights, port_channels[port_channel],
-            grid.columns, grid.rows, grid.width, grid.height, metrics.pass, metrics.passes,
-            metrics.cached ? "true" : "false", metrics.tracking ? "true" : "false",
-            port_aa[config[ANTIALIAS]], config[EFFECTS], config[ANISOTROPY],
-            port_looks[config[FILTER]]);
+            world.nodes_used, world.depth, world.leaf, view.materials, view.lights,
+            port_channels[port_channel], grid.columns, grid.rows, grid.width, grid.height,
+            metrics.pass, metrics.passes, metrics.cached ? "true" : "false",
+            metrics.tracking ? "true" : "false", port_aa[config[ANTIALIAS]], config[EFFECTS],
+            config[ANISOTROPY], port_looks[config[FILTER]]);
     stream_report(out, view.atlas);
     const BufferMetrics b = metrics.buffers;
     if (screen.hardware && b.total)
@@ -101,8 +101,8 @@ static void metadata(void) {
                 "\"hits\":%u,\"evictions\":%u,\"written\":%u,\"binding\":%" PRId64
                 ",\"fixed\":%" PRId64 ",\"heapBudget\":%" PRId64 ",\"heapUsage\":%" PRId64 "}",
                 b.active, b.resident, b.capacity, b.budget, b.hits, b.evictions, b.vertex_bytes,
-                tenon_pages_memory(1, 0), tenon_pages_memory(1, 1),
-                tenon_pages_memory(1, 3), tenon_pages_memory(1, 4));
+                tenon_pages_memory(1, 0), tenon_pages_memory(1, 1), tenon_pages_memory(1, 3),
+                tenon_pages_memory(1, 4));
     if (metrics.gpu_mask) {
         const char* const stages[] = {"trace", "fill", "resolve"};
         const char* separator = "";
@@ -121,8 +121,9 @@ void port_times_script(const char* message) {
         return;
     if (!started)
         origin = metrics.stamp[0];
-    fprintf(out, "%s{\"ph\":\"i\",\"s\":\"t\",\"cat\":\"tenon.script\",\"name\":\"checkpoint\","
-                 "\"pid\":1,\"tid\":1,\"ts\":%lld,\"args\":{\"frame\":%d,\"script\":%s}}",
+    fprintf(out,
+            "%s{\"ph\":\"i\",\"s\":\"t\",\"cat\":\"tenon.script\",\"name\":\"checkpoint\","
+            "\"pid\":1,\"tid\":1,\"ts\":%lld,\"args\":{\"frame\":%d,\"script\":%s}}",
             started ? ",\n" : "", llround((port_seconds() - origin) * 1e6), frame, message);
     started = true;
 }

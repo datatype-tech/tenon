@@ -36,6 +36,7 @@ const TenonTrace = (() => {
         return {
             frame:s.frame, backend:text(s.renderer), host:s.cpu, interval:s.ms, tick:s.tick,
             deferred:s.deferred, wasm:mib(s.bytes), triangles:s.scene?.triangles, nodes:s.scene?.nodes,
+            treeDepth:s.scene?.depth, leaf:s.scene?.leaf,
             rays:s.rays, width:f?.width, height:f?.height, aa:text(s.aa), filter:text(s.filter),
             pass:f?.coverage, passes:f?.passes, cached:f?.cached, tracking:f?.tracking,
             resident:p?.resident, total:p?.count, pending:p?.pending, decoded:mib(p?.bytes),
@@ -59,6 +60,7 @@ const TenonTrace = (() => {
         }
         return Array.from(groups.values(), ({frame, host, stages, args:a}) => ({
             frame, host, stages, backend:text(a.backend), triangles:a.triangles, nodes:a.nodes,
+            treeDepth:a.depth, leaf:a.leaf,
             width:a.filmWidth, height:a.filmHeight, rays:a.rays, filter:text(a.filter), aa:text(a.aa),
             pass:a.pass, passes:a.passes, cached:a.cached, tracking:a.tracking,
             resident:a.pages ? a.resident : undefined, total:a.pages || undefined,
@@ -108,6 +110,7 @@ const TenonTrace = (() => {
     const metrics = {
         host:['主机耗时','ms'], interval:['绘制间隔','ms'], gpuTrace:['设备光追','ms'],
         gpuFill:['缺失像素重建','ms'], gpuPost:['设备后处理','ms'], triangles:['三角形',''],
+        nodes:['BVH 节点',''], treeDepth:['BVH 深度',''], leaf:['最大叶节点','面'],
         resident:['已加载页','页'], decoded:['页缓存','MiB'], received:['累计下载','MiB'],
         textureSent:['贴图上传','MiB'],textureCopied:['贴图设备复制','MiB'],
         buffers:['计算缓冲','MiB'], written:['主机写入','MiB'], wasm:['Wasm 内存','MiB'],
