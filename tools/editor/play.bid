@@ -1,0 +1,12 @@
+// Only immutable engine templates are compiled into the public tour. An asset
+// named editor.scene cannot override this top-level, editor-owned file.
+var main() => {
+    const fs=import("std.fs");
+    if (fs.exists("editor.scene")) return import("gallery").start(fs.read("editor.scene"));
+    const folder=import("tenon.engine.assets.library").project();
+    const game=import("game.meridian").Meridian(folder);
+    var image=import("tenon.engine.app.graphics").Graphics();
+    image.filmic=true;
+    image.anisotropy=4;
+    return import("tenon.engine.app.player").launch_configured(game,"Meridian",image);
+}

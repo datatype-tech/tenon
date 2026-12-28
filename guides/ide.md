@@ -16,9 +16,18 @@ mkdir -p ~/Games
 ./bin/tenon editor --projects ~/Games
 ```
 
-工作区模式列出所选目录下直接包含 `main.bid` 和 `bid.mod` 的子目录。可以选择八个内置模板之一新建独立工程。每个打开的项目使用单独的本机端口。结束终端进程会关闭工作区，停止仍在运行的构建。
+工作区模式列出所选目录下直接包含 `main.bid` 和 `bid.mod` 的子目录。可以选择九个内置模板之一新建独立工程。每个打开的项目使用单独的本机端口。结束终端进程会关闭工作区，停止仍在运行的构建。
 
 只打开受信任的工程。文件服务监听 IPv4 回环，按项目限制读写，隐藏生成目录、点目录和符号链接。构建会运行项目程序以及当前用户环境中的编译和打包工具。请勿将整个编辑服务反向代理到公网。
+
+## 创建场景工程
+
+想从一个小工程开始，可以运行 `tenon init Gallery --template scene` 和 `tenon editor Gallery`。模板「序厅」包含完全可编辑的 `assets/Stage.tnm`，入口在 `main.bid`，固定步长输入、相机和渲染逻辑在 `game.bid`。A / D 环绕，W / S 推拉，空格切换自动环绕，P 暂停，R 复位。模板也支持手柄和触屏。
+
+[网页编辑器](https://code.simalth.me:8080/editor/) 左上角的工程名打开「项目库 · 新建与导入」。可以新建序厅、子午庭，复制当前工程，或从另一个浏览器导入工程 ZIP。内置示例的初始文件受到保护，若要移动或删除它们，请先创建副本。不同工程分别保存修改、标签、历史与偏好。项目链接只标识此浏览器里的副本，跨设备请使用「导出 → 下载当前工程」。
+
+- ZIP 中的 `main.bid` 和 `bid.mod` 要在同一工程根目录，允许外包一层目录。采用 UTF-8 文件名和普通存储或 Deflate。导入上限 4096 个文件及目录、单文件 32 MiB、解压后共 128 MiB。隐藏目录、构建输出和 node_modules 会跳过。只导入可识别的工程与资源类型。
+- 资源和脚本留在当前浏览器的 IndexedDB。请在清理网站数据前导出。网页不会执行导入的脚本、HTML 或构建命令。用本机 SDK 运行外部工程前应先阅读脚本。
 
 ## 从关卡到试玩
 
@@ -61,6 +70,6 @@ mkdir -p ~/Games
 
 在源码根目录执行 `python3 tools/editor/sample.py build/bin/tenon /tmp/TenonTour --photo`，可从干净的子午庭模板生成静态目录。用支持 ES 模块、正确 Wasm 类型和安全上下文的静态服务器提供访问。演示中的保存、恢复、资源导入和 ZIP 打包都在浏览器里进行。首次进入未修改的子午庭会显示一张 1920 × 1080 的光追快照。修改属性、应用镜头或打开其他关卡会在独立 Worker 中运行 Tenon 的 TML 解析和 BVH 构建，按偏好使用 WebGPU 或 Wasm 光追。视口只读取工程资源，不执行工程脚本。部署时请允许 `game/` 下的 Worker 编译 Wasm，并为 `.wasm` 提供 `application/wasm`。
 
-网页版 F5 将当前已保存的 `assets/` 交给另一个 Wasm 实例，运行预编译的子午庭 Bid 脚本。可以编辑 `assets/Atrium.tnm` 并在试玩时看到改动。新增关卡需在脚本中显式加载。编辑过的 Bid、字体配置、网页模板等构建输入需要在本机编译。下载 ZIP 后解压，运行 `tenon editor 解压目录` 即可继续开发。
+网页版 F5 保存工程并将当前 `assets/` 交给另一个 Wasm 实例。子午庭使用内置游戏脚本，其他工程使用序厅相机控制器。运行菜单的「单独试玩当前关卡」或 Ctrl F5 可在子午庭里打开其他场景。自定义脚本、字体配置、网页模板等构建输入需要在本机编译。下载 ZIP 后解压，运行 `tenon editor 解压目录` 即可继续开发。
 
 编辑器运行时已包含 CodeMirror、Lucide 和 ZIP 工具，无需网络下载库。许可文本在工程菜单的「开源许可」中。使用 `-DTENON_PORTABLE_TESTS=ON` 配置并安装 Node、Chrome 后，`ctest --test-dir build -R editor.ide_ --output-on-failure` 会在临时工程里测试 IDE 和 WebGPU 试玩。维护者可用 `python3 tools/editor/build.py --check` 按锁文件复核依赖包。运行 `python3 tools/editor/stdlib.py /path/to/bid --check` 对照本地 Bid 仓库校验速查表。

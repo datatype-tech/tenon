@@ -3,6 +3,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
+import zipfile
 import subprocess
 import sys
 import tempfile
@@ -38,7 +39,16 @@ def check():
                 url = f"http://127.0.0.1:{server.server_port}/"
                 env = os.environ.copy()
                 env.setdefault("CHROME", chrome)
-                subprocess.run([node, driver, url], check=True, timeout=300, env=env)
+                subprocess.run([node, driver, url], check=True, timeout=360, env=env)
+                subprocess.run([node, driver.with_name("ide_projects.mjs"), url, tmp], check=True, timeout=180, env=env)
+                reopened = Path(tmp) / "reopened"
+                with zipfile.ZipFile(Path(tmp) / "Gallery.zip") as archive:
+                    assert archive.testzip() is None
+                    assert set(archive.namelist()) == {"main.bid", "game.bid", "bid.mod", "tenon.assets",
+                                                       "assets/", "assets/Stage.tnm"}
+                    assert b"entity Opal" in archive.read("assets/Stage.tnm")
+                    archive.extractall(reopened)
+                subprocess.run([EXE, "check", reopened], check=True, timeout=60)
             finally:
                 server.shutdown()
                 thread.join()

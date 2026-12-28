@@ -1,10 +1,10 @@
 import {$,state as S,act,el,span,btn,icon,api,request,toast,log,emit,on,base,dir,file,guard,blank,setting,timeout,demo,modified} from './core.js'
-import {menu,confirm} from './dialogs.js'
+import {menu,chooser} from './dialogs.js'
 import {debugOptions,debugSetup} from './debug.js'
 
 const targets={preview:'试玩',check:'检查工程',web:'Web',linux:'Linux',windows:'Windows',all:'全平台',doctor:'环境检查',
     imports:'重新导入','linux-live':'Linux 轻量版','linux-arm64':'Linux ARM64'}
-let tab,frame,origin,last,session=0
+let tab,frame,origin,last,level,session=0
 function control() {
     const working=S.job?.state==='working'
     $('stop').disabled=!S.playing&&!working
@@ -52,7 +52,7 @@ function connect(url,id) {
     $('game').replaceChildren(frame)
     S.playing=true;S.stats=null;S.samples=[]
     control();act.drawInspector()
-    log(demo?'正在载入工程资源 · 子午庭':'正在启动游戏 · '+S.settings.output,'info','Player')
+    log(demo?'正在载入工程资源 · '+(level||'子午庭'):'正在启动游戏 · '+S.settings.output,'info','Player')
 }
 export function send(action){
     if(!frame)return
@@ -119,11 +119,18 @@ export async function run(target='preview',extra={}) {
     if(demo&&target!=='preview')return act.localNotice()
     if(S.playing||tab)await stop()
     if(!await act.save(true))return
+    if(demo){
+        level=extra.level||(S.project.meridian?'':S.tab?.kind==='scene'?S.tab.path:S.scene?.path||
+            [...S.files.values()].find(f=>f.kind==='scene')?.path)
+        if(!level&&!S.project.meridian)return toast('请在 assets 目录中创建关卡。本机 SDK 可以编译该项目。','error')
+        if(level&&(!level.startsWith('assets/')||file(level)?.kind!=='scene'))throw Error('请先打开 assets 下的关卡')
+    }
     const id=++session
     if(target==='preview')player(demo?'载入工程资源':'正在编译 WebGPU 游戏')
     else act.dock('console')
     if(demo){
-        log('使用当前 assets/ 与示例的预编译脚本。编译修改后的 Bid 请用本机 SDK。')
+        log(level?'关卡试玩 · 内置环绕相机，A/D 环绕，W/S 推拉，空格自动环绕，R 复位。导入的 Bid 需要本机 SDK 编译。':
+            '使用当前 assets/ 与子午庭的预编译脚本。编译修改后的 Bid 请用本机 SDK。')
         return connect(S.project.runtime,id)
     }
     try {
@@ -134,16 +141,23 @@ export async function run(target='preview',extra={}) {
         throw e
     }
 }
+function playLevel(){
+    const current=S.tab?.kind==='scene'?S.tab.path:S.scene?.path
+    if(current&&file(current))return run('preview',{level:current})
+    chooser('单独试玩关卡',q=>[...S.files.values()].filter(f=>f.kind==='scene'&&f.path.includes(q))
+        .map(f=>({label:base(f.path),detail:dir(f.path),icon:'Box',run:()=>run('preview',{level:f.path})})),'查找场景')
+}
 function playOptions(){
     menu($('run-options'),[
         ['Play',demo?'使用当前资源试玩':'保存并运行',()=>run(),'F5'],
+        demo&&['Aperture','单独试玩当前关卡',playLevel,'Ctrl F5'],
         ['Bug','调试选项',()=>act.side('debug')],['Activity','调试面板',frame?()=>send('stats'):null,'F3'],
         ['Download','导出运行轨迹',frame?()=>send('trace'):null],
         null,['CircleCheck','检查 Bid',()=>act.diagnose(true)],['Hammer','检查 Web 目标',()=>run('check',{platform:'web'})],
         ['ExternalLink','独立窗口试玩',frame&&!demo?()=>window.open(frame.src,'_blank','noopener'):null]])
 }
 export function play(){
-    Object.assign(act,{run,stop,send})
+    Object.assign(act,{run,stop,send,playLevel})
     debugSetup()
     $('run').onclick=guard(()=>run());$('run-options').onclick=playOptions
     $('pause').onclick=()=>send('freeze');$('step').onclick=()=>send('frame')
@@ -152,7 +166,7 @@ export function play(){
         if(!frame||e.source!==frame.contentWindow||e.origin!==origin||e.data?.tenon!=='player')return
         const {type,value}=e.data
         if(demo&&type==='assets'){
-            e.source.postMessage({tenon:'editor',action:'assets',entries:act.playAssets()},origin)
+            e.source.postMessage({tenon:'editor',action:'assets',level,entries:act.playAssets()},origin)
             return
         }
         if(type==='stats'&&value&&typeof value==='object'){

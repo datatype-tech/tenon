@@ -1,14 +1,12 @@
 // Overlay for the public sample only. A single IndexedDB transaction compares
 // the last revision and writes the new data across all changed tabs.
-import {state as S,ext,base,dir,log,toast} from './core.js'
+import {ext,base,dir,log,toast} from './core.js'
+import {kindOf,editable,valid} from './archive.js'
+import {database,overlay} from './vault.js'
 const enc=new TextEncoder()
 const dec=new TextDecoder('utf-8',{fatal:true})
 const token=()=>crypto.randomUUID()
-const kinds={script:'bid',scene:'tnm',prefab:'tnpf',json:'json gltf',text:'txt md tml toml csv',motion:'tnam',nav:'tnav',
-    code:'js mjs html css wgsl glsl vert frag comp',config:'mod',image:'jpg jpeg png webp gif avif bmp',texture:'hdr exr tga dds ktx2 tvt',
-    model:'glb obj',video:'webm mp4',audio:'mp3 wav ogg flac m4a',font:'ttf otf woff woff2',data:'tgi tnr bin tns'}
-const editable=new Set(['script','scene','prefab','json','motion','text','code','nav','config'])
-let db,local={changes:new Map(),trash:new Map(),history:new Map()},original,build
+let db,owned=false,local={changes:new Map(),trash:new Map(),history:new Map()},original,build
 export const items=()=>[...new Map([...original,...local.changes]).values()].filter(Boolean)
 export const cleanAssets=()=>![...local.changes.keys()].some(path=>path.startsWith('assets/')&&!path.endsWith('.tnm'))
 export const get=path=>local.changes.has(path)?local.changes.get(path):original.get(path)
@@ -17,18 +15,15 @@ export const text=entry=>dec.decode(entry.data).replace(/\r\n/g,'\n')
 export const history=path=>local.history.get(path)||[]
 export const trash=()=>[...local.trash].reverse().map(([id,item])=>({id,path:item.path,size:item.size,time:item.time}))
 
-export async function setup(entries,binaries) {
-    original=new Map(entries.map(e=>[e.path,{...e,data:binaries[e.path]}]))
-    build='sample.1.'+get('bid.mod').stamp
+export async function setup(entries,binaries,id) {
+    original=new Map(entries.map(e=>[e.path,binaries?{...e,data:binaries[e.path]}:e]))
+    owned=!!id
+    build=id?overlay(id):'sample.1.'+get('bid.mod').stamp
     try {
-        db=await new Promise((resolve,reject)=>{
-            const open=indexedDB.open('tenon-samples',1)
-            open.onupgradeneeded=()=>open.result.createObjectStore('projects')
-            open.onsuccess=()=>resolve(open.result)
-            open.onerror=()=>reject(open.error)
-        })
+        db=await database()
         await commit(()=>{})
-    }catch{
+    }catch(error){
+        if(id)throw error
         db=null
         log('此浏览器无法访问 IndexedDB，请在关闭页面前下载工程。','warning')
         toast('浏览器存储不可用，修改仅在当前页面有效','error')
@@ -44,6 +39,9 @@ function commit(fn) {
         const store=tx.objectStore('projects'),read=store.get(build)
         let previous=local,response
         read.onsuccess=()=>{
+            if(owned&&!read.result){
+                tx.abort();reject(Error('项目已在其他页面移除，请先下载草稿'));return
+            }
             local=read.result||{changes:new Map(),history:new Map(),trash:new Map()}
             previous=read.result?structuredClone(local):previous
             try {response=fn();store.put(local,build)}
@@ -54,9 +52,7 @@ function commit(fn) {
     })
 }
 function check(path) {
-    if(typeof path!=='string'||!path||path.length>1024||path.split('/').some(p=>!p||p.startsWith('.')||
-        ['build','node_modules','$sdk','__proto__','prototype','constructor'].includes(p)||/[\\:\x00-\x1f<>"?*|]/.test(p)))
-        throw Error('无效的相对路径')
+    if(!valid(path))throw Error('无效的工程相对路径')
     if(get(path))throw Error('目标已存在')
     if(dir(path)&&get(dir(path))?.kind!=='dir')throw Error('请先创建上级目录')
 }
@@ -72,7 +68,8 @@ function update(item) {
 function save({path,revision,text}) {
     const current=get(path)
     if(!current?.editable||current.stamp!==revision)throw Object.assign(Error('版本已改变，请刷新后再试'),{status:409})
-    const result=update({...current,data:enc.encode(text)})
+    const source=current.eol==='CRLF'?text.replace(/\r?\n/g,'\r\n'):text
+    const result=update({...current,data:enc.encode((current.bom?'\ufeff':'')+source)})
     local.history.set(path,[{id:token(),size:current.size,data:current.data,time:Date.now()},...history(path)].slice(0,32))
     return result
 }
@@ -81,7 +78,7 @@ function mutate(route,arg) {
     if(route==='save')return arg.files.map(save)
     if(route==='create'||route==='upload'){
         check(path)
-        const kind=arg.folder?'dir':Object.keys(kinds).find(key=>kinds[key].split(' ').includes(ext(path)))
+        const kind=arg.folder?'dir':kindOf(path)
         if(!kind)throw Error('不支持该文件类型')
         return update({kind,path,editable:editable.has(kind),mime:arg.mime,data:arg.data||enc.encode(arg.text||'')})
     }
@@ -94,7 +91,7 @@ function mutate(route,arg) {
     }
     const current=get(path)
     if(!current)throw Error('文件不存在')
-    if(route!=='duplicate'&&original.has(path))throw Error('为保留演示资源，请在本机 SDK 中移动或删除原始文件')
+    if(route!=='duplicate'&&!owned&&original.has(path))throw Error('为保留演示资源，请在本机 SDK 中移动或删除原始文件')
     if(items().some(item=>item.path.startsWith(path+'/')))throw Error('请先移走目录中的内容')
     if(route==='trash'){
         const id=token()

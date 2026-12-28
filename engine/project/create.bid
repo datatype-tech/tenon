@@ -50,6 +50,10 @@ private var gallery(root,dir,template) => {
 }
 
 private var sample(root,dir,template) => {
+    if (template=="scene")
+        return starter(root,dir,template) && fs.mkdir(dir+"/assets") &&
+            copy(root+"/templates/scene/Stage.tnm",dir+"/assets/Stage.tnm","") &&
+            fs.write(dir+"/tenon.assets","# Project resources only\n");
     if (template=="optics" || template=="cloister") return gallery(root,dir,template);
     const sailing=template=="voyage";
     const showcase=template=="showcase";

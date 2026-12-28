@@ -1,0 +1,77 @@
+// A scene-first project. Change the starting level in main.bid.
+// All gameplay input goes through the same fixed-step command used by replays.
+private var math=import("std.math");
+private var trace=import("tenon.engine.debug.script");
+private var j=import("std.json");
+
+var Gallery() => {
+    private var path="";
+    private var scene=import("tenon.engine.render.scene").Scene();
+    private var lens=import("tenon.engine.render.camera").Camera();
+    private var ticks=0;
+    private var yaw=0.0;
+    private var zoom=1.0;
+    private var auto_turn=false;
+    private var paused=false;
+
+    var init(file) => { path=file; }
+    var begin(options) => {
+        const source=import("std").result(import("std.fs").read(path));
+        if (!source.ok) { import("std.io").write_error("Cannot load "+path+"\n"); return false; }
+        const stage=import("tenon.engine.assets.level").LevelScene(source.value,path);
+        if (stage.error!="") { import("std.io").write_error(stage.error+"\n"); return false; }
+        scene=stage.scene;
+        lens=scene.camera;
+        if (!lens.follow(scene.world)) return false;
+        lens.entity= -1;
+        const pad=options.game.pad;
+        const zh=options.game.chinese;
+        pad.orbit();
+        return pad.hint("A D",zh ? "环绕" : "Orbit") && pad.hint("W S",zh ? "推拉" : "Dolly") &&
+            pad.hint("Space",zh ? "自动环绕" : "Auto orbit") && pad.hint("R",zh ? "复位" : "Reset") &&
+            pad.button("left","left","‹",zh ? "向左" : "Left") &&
+            pad.button("left","right","›",zh ? "向右" : "Right") &&
+            pad.button("right","aim-up","＋",zh ? "推近" : "Dolly in") &&
+            pad.button("right","aim-down","−",zh ? "拉远" : "Dolly out") &&
+            pad.button("primary","jump","◎",zh ? "自动环绕" : "Auto orbit");
+    }
+    var step(command) => {
+        ticks++;
+        if (command.reset) { yaw=0.0; zoom=1.0; paused=false; auto_turn=false; return true; }
+        if (command.pause) paused=!paused;
+        if (paused) return true;
+        if (command.jump || command.start) auto_turn=!auto_turn;
+        yaw+=command.move*0.76+(auto_turn ? 0.12 : 0.0);
+        if (yaw>360.0) yaw-=360.0;
+        if (yaw < -360.0) yaw+=360.0;
+        zoom=math.max(0.24,math.min(3.0,zoom*(1.0-0.009*command.aim)));
+        if (trace.tracking("view")) trace.mark("view","game.bid",48,j.object()
+            .put("yaw",j.from_number(yaw)).put("zoom",j.from_number(zoom))
+            .put("auto",j.from_bool(auto_turn)));
+        return true;
+    }
+    var pilot() => {
+        var command=import("tenon.engine.gameplay.command").Command();
+        command.move=0.32*math.cos(ticks*math.pi/216.0);
+        command.aim=0.18*math.sin(ticks*math.pi/198.0);
+        return command;
+    }
+    var draw(frame,capture) => {
+        var view=lens;
+        view.orbit(yaw,zoom);
+        if (view.focus>0.0 && view.ortho_height==0.0) view.focus*=zoom;
+        scene.camera=view;
+        return capture.render(frame,scene);
+    }
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Gallery | {num} ticks | {str}\n",ticks,path);
+    var end(success) => { scene.release(); return true; }
+}
+
+var start(path) => {
+    var image=import("tenon.engine.app.graphics").Graphics();
+    image.filmic=true;
+    image.anisotropy=4;
+    return import("tenon.engine.app.player").launch_configured(Gallery(path),"Gallery",image);
+}

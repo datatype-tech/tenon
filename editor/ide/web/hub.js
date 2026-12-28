@@ -1,7 +1,7 @@
 import {hydrate,icon} from './icons.js'
 const ui=id=>document.getElementById(id)
 const titles={
-    meridian:['Sun','子午庭','雕塑与机关'],starter:['Box','灯笼','基础玩法'],cloister:['TreePine','林廊','分区流送'],
+    meridian:['Sun','子午庭','雕塑与机关'],scene:['Aperture','序厅','可编辑场景'],starter:['Box','灯笼','基础玩法'],cloister:['TreePine','林廊','分区流送'],
     optics:['Aperture','余晖','光学实验'],coop:['Network','协作','多人联机'],crossing:['Gamepad2','穿越','动作闯关'],
     showcase:['Boxes','展厅','资源与渲染'],voyage:['Compass','航行','航海探索']
 }

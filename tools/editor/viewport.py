@@ -28,6 +28,9 @@ def build(engine, project, output, game=None):
     with tempfile.TemporaryDirectory(prefix=".editor-", dir=cache) as folder:
         work = Path(folder)
         code = stage(work, ROOT, game or project)
+        if game:
+            shutil.copyfile(HERE / "play.bid", code / "main.bid")
+            shutil.copyfile(ROOT / "templates/scene/game.bid", code / "gallery.bid")
         symbols = compiler.game(work, code, True)
         # The project model data comes from the editor. Ship only shared SDK fonts and sounds.
         shared = work / "shared"

@@ -109,7 +109,7 @@ def levels(project, api):
 
 def ide(root):
     with live("editor", "--projects", root) as hub:
-        assert "meridian" in hub("/projects")["templates"]
+        assert {"meridian", "scene"} <= set(hub("/projects")["templates"])
         hub("/open", {"name": "../elsewhere"}, 400)
         url = hub("/create", {"name": "Game", "template": "starter"})["url"]
         assert url.endswith("/editor/") and hub("/open", {"name": "Game"})["url"] == url

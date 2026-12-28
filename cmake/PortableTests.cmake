@@ -22,6 +22,7 @@ option(TENON_PORTABLE_TESTS "Test builds for Web, Windows and Linux (needs cross
 if(TENON_PORTABLE_TESTS)
     find_program(TENON_TEST_NODE node)
     if(TENON_TEST_NODE)
+        tenon_test(editor.ide_archive "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/ide_archive.mjs")
         set(frames_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/frames.mjs")
         tenon_test(editor.frames "${TENON_TEST_NODE}" "${frames_test}")
         find_program(TENON_TEST_CHROME google-chrome)
@@ -33,7 +34,7 @@ if(TENON_PORTABLE_TESTS)
             endforeach()
             tenon_test(editor.ide_sample "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/ide_sample.py" "${app}" "${TENON_TEST_NODE}" "${TENON_TEST_CHROME}")
-            set_tests_properties(editor.ide_sample PROPERTIES TIMEOUT 660)
+            set_tests_properties(editor.ide_sample PROPERTIES TIMEOUT 960)
             set_tests_properties(editor.ide_player editor.ide_sample PROPERTIES LABELS "portable" RESOURCE_LOCK tenon_wine)
             tenon_test(editor.film_browser "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/film.mjs"
                 "${app}" "${TENON_TEST_CHROME}")

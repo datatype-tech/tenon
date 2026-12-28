@@ -30,6 +30,13 @@ def shell(dest):
         else:
             shutil.copyfile(source, dest / name)
     write(dest / "sdk.json", language.sdk())
+    root = SDK / "templates/scene"
+    version = (SDK / "bid.mod").read_text().split()[2]
+    write(dest / "scene.json", {"bid.mod": f"package game 0.1.0\nrequire tenon {version} .tenon/sdk\n",
+                                "main.bid": (root / "main.bid").read_text(),
+                                "game.bid": (root / "game.bid").read_text(),
+                                "tenon.assets": "# Project resources only\n",
+                                "assets/Stage.tnm": (root / "Stage.tnm").read_text()})
 
 
 def player(root, dest):

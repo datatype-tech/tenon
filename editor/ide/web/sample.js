@@ -1,6 +1,8 @@
-import {zipSync,unzipSync} from './vendor.js'
+import {unzipSync} from './vendor.js'
 import {state as S,act,blob,base,toast,demo,log,modified,el,span,btn,ext,guard} from './core.js'
-import {menu,panel} from './dialogs.js'
+import {current,library} from './collection.js'
+import {encode} from './archive.js'
+import {menu} from './dialogs.js'
 import {stage} from './stage.js'
 import {updateLinks} from './sample-graph.js'
 import {setup,get,items,cleanAssets,metadata,text,history,trash,write} from './store.js'
@@ -20,7 +22,7 @@ function doc(path) {
     }
     const entry=get(path)
     if(!entry?.editable)throw Error('此文件不支持文本编辑')
-    return {...metadata(entry),text:text(entry),revision:entry.stamp,eol:'LF'}
+    return {...metadata(entry),text:text(entry),revision:entry.stamp,eol:entry.eol||'LF'}
 }
 function sampleURL(route,path) {
     const entry=get(path)
@@ -37,26 +39,30 @@ function sampleURL(route,path) {
 }
 async function downloadProject() {
     if(modified().length&&!await act.save(true))return
-    const files=Object.create(null)
-    for(const entry of items())if(entry.kind!=='dir')files[entry.path]=entry.data
-    const zip=zipSync(files,{level:0})
-    blob(zip,'Meridian.zip','application/zip')
+    blob(encode(items()),S.project.title+'.zip','application/zip')
 }
 function sampleExport(){
     menu(document.getElementById('export'),[
-        ['Package','下载当前工程 · ZIP',downloadProject],
+        ['Package','下载当前工程 · ZIP',downloadProject],['Folders','打开浏览器项目库',library],
         ['Download','下载原始示例',()=>{const a=el('a');a.download='Meridian-Original.zip';a.href='Meridian.zip';a.click()}],
         ['Info','编译与发布说明',()=>act.localNotice()]])
 }
 export async function install(){
     if(!demo)throw Error('需要静态示例')
     const playAssets=()=>items().filter(f=>f.kind!=='dir'&&f.path.startsWith('assets/')).map(f=>[f.path,f.data])
-    Object.assign(act,{sampleURL,sampleExport,playAssets})
-    const requests=[load('tree.json'),load('Meridian.zip',true)]
-    const [index,files]=await Promise.all(requests)
-    tree=index
-    for(const row of index.items)row.original=true
-    await setup(tree.items,unzipSync(files))
+    Object.assign(act,{sampleURL,sampleExport,playAssets,library,downloadProject})
+    const [index,record]=await Promise.all([load('tree.json'),current()])
+    if(record){
+        const {meta,entries}=record
+        tree={...index,localId:meta.id,id:'project.'+meta.id,title:meta.title}
+        await setup(entries,null,meta.id)
+        graph={nodes:[],edges:[],issues:[]}
+    }else {
+        tree=index
+        for(const row of index.items)row.original=true
+        await setup(tree.items,unzipSync(await load('Meridian.zip',true)))
+    }
+    tree.meridian=!!get('game/meridian.bid')&&!!get('assets/Atrium.tnm')
 }
 export async function serve(route,data) {
     const url=new URL(route,location.href)
@@ -70,7 +76,7 @@ export async function serve(route,data) {
             if(path.startsWith('$sdk/'))docs??=await load('sdk.json')
             return doc(path)
         case 'scene':{
-            if(data.path==='assets/Atrium.tnm'&&!data.changes&&!data.photo&&!data.camera&&!data.outline&&!data.force){
+            if(!tree.localId&&data.path==='assets/Atrium.tnm'&&!data.changes&&!data.photo&&!data.camera&&!data.outline&&!data.force){
                 snapshot??=await load('view.json')
                 if(data.text===snapshot.text&&cleanAssets())return {...structuredClone(snapshot),snapshot:true}
             }

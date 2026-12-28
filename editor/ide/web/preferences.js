@@ -4,7 +4,8 @@ import {refreshSettings} from './editor.js'
 
 function launch(path) {window.open(path,'_blank','noopener')}
 export function projectMenu(){
-    menu($('project'),[S.project.title+(demo?' · 示例工程':''),S.project.hub&&['Folders','工作区项目',()=>location.assign(S.project.hub)],
+    menu($('project'),[S.project.title+(demo?' · 浏览器项目':''),
+        demo&&['Folders','项目库 · 新建与导入',act.library],S.project.hub&&['Folders','工作区项目',()=>location.assign(S.project.hub)],
         ['FilePlus','新建脚本',()=>act.newFile('script',''),'Ctrl N'],
         ['Search','快速打开',()=>act.palette(),'Ctrl P'],['Command','命令面板',()=>act.palette('commands'),'Ctrl Shift P'],
         ['SaveAll','全部保存',()=>act.save(true),'Ctrl Shift S'],['RefreshCw','刷新工程',()=>act.refresh(true)],null,
@@ -82,7 +83,7 @@ export async function standalone(path) {
 export function localNotice() {
     const box=el('div','stack scroller')
     box.append(el('p','dialog-text','这里使用 Tenon 的 WebAssembly 和 WebGPU 光追编辑场景。修改保存在当前浏览器，可以下载完整工程。'),
-        el('p','dialog-text','试玩会用当前 assets/ 目录重新加载子午庭，运行示例的预编译 Bid 脚本。编译 Bid 脚本、预制体发布和多端构建可用本机 Tenon SDK 完成。'),
+        el('p','dialog-text','F5 用当前资源和内置脚本试玩子午庭或浏览关卡。项目库可创建独立工程和导入 ZIP。编译 Bid 脚本、预制体发布和多端构建可用本机 Tenon SDK 完成。'),
         el('code','','tenon editor MyGame'),el('code','','tenon editor --projects ~/Games'))
     const link=el('a','action solid','查看 SDK 与安装指南')
     link.href='https://github.com/datatype-tech/tenon/blob/main/guides/ide.md'

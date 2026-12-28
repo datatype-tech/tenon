@@ -40,9 +40,10 @@ async function main(){
         await sample.install()
         document.body.classList.add('demo')
         $('run').title='当前资源与预编译脚本 · F5'
-        $('export').title='下载示例工程与草稿'
+        $('export').title='下载当前工程 ZIP 或打开项目库'
     }
     const project=await api('tree')
+    document.title=project.title+' · Tenon Editor'
     await startProject(project)
     Object.assign(act,{metrics,search,searchPane,sceneMenu,entityMenu,hierarchy,standalone,
         complete:()=>codeView()&&startCompletion(codeView())})

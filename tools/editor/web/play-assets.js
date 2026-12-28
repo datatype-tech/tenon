@@ -17,7 +17,13 @@ function fromEditor(){
         function receive(e){
             if(e.origin!==location.origin||e.source!==parent||e.data?.tenon!=='editor'||e.data.action!=='assets')return
             removeEventListener('message',receive);clearTimeout(expire)
-            resolve(e.data.entries.filter(([path])=>path.startsWith('assets/')))
+            const files=e.data.entries.filter(([path])=>path.startsWith('assets/'))
+            const level=e.data.level
+            if(level){
+                if(!level.endsWith('.tnm')||!files.some(([path])=>path===level))return reject(Error('未找到试玩关卡'))
+                files.push(['editor.scene',new TextEncoder().encode(level)])
+            }
+            resolve(files)
         }
         addEventListener('message',receive)
         parent.postMessage({tenon:'player',type:'assets'},location.origin)
