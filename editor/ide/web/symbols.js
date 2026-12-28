@@ -27,7 +27,8 @@ export function parse(path,text) {
         if(token==='}'){const owner=braces.pop();if(owner)owner.end=start+1;continue}
         const piece=text.slice(start,start+480)
         if(token.startsWith('import')){
-            const mod=piece.match(/^import\s*\(\s*"([\w.]+)"\s*\)/)
+            const expr=piece.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,erase)
+            const mod=expr.match(/^import\s*\(\s*"([\w.]+)"\s*\)/)
             if(mod)imports.push({name:mod[1],from:start,to:start+mod[0].length,path:moduleFile(mod[1],path),line:row})
             continue
         }
@@ -101,6 +102,14 @@ export function target(path,pos,text) {
     if(result)return result
     const global=scripts().flatMap(p=>index(p).symbols.filter(s=>s.name===name&&!s.private&&s.depth<2))
     return global.length===1?global[0]:undefined
+}
+export function importsFromScripts(){
+    const edges=[]
+    for(const path of scripts())for(const entry of index(path).imports){
+        if(!S.files.has(entry.path))continue
+        edges.push({from:path,to:entry.path,line:entry.line,field:'import',entity:entry.name})
+    }
+    return edges
 }
 export function occurrences(text,name) {
     return [...clean(text).matchAll(identifier)].filter(token=>token[0]===name).map(token=>token.index)

@@ -1,11 +1,12 @@
 import {state as S,act,$,api,base,ext,query,request,guard,log,emit,on,debounce,dirty,tabFor,file,toast,within,setting,demo} from './core.js'
+import {importsFromScripts} from './symbols.js'
 import {remember} from './drafts.js'
 
 export async function refreshSources() {
     const listing=await api('sources')
     S.sources=listing.files
     if(listing.truncated)log('全局搜索已达到 32 MiB 索引上限。','warning')
-    emit('index')
+    emit('index');refreshGraph()
 }
 let scans=0
 async function graph() {
@@ -13,7 +14,7 @@ async function graph() {
     try {
         const data=await api('graph')
         if(scans!==revision)return
-        S.graph=data
+        S.graph={...data,edges:[...data.edges,...importsFromScripts()]}
         act.issues('assets',data.issues.map(i=>({path:i.file,line:i.line,column:1,source:'资源',severity:i.level,message:i.detail})))
         emit('graph')
     } catch(e){log('无法读取资源引用 · '+e.message,'error')}
@@ -60,6 +61,12 @@ export async function startProject(project) {
     const options=setting('settings')||{}
     Object.assign(S.settings,options)
     Object.assign(act,{refresh,refreshGraph,moveTabs})
+    const updateImports=debounce(()=>{
+        if(!S.graph)return
+        S.graph.edges=[...S.graph.edges.filter(e=>e.field!=='import'),...importsFromScripts()]
+        emit('graph')
+    },400)
+    for(const key of ['change','closed'])on(key,t=>{if(t.kind==='script')updateImports()})
     $('title').textContent=project.title
     $('engine').append(document.createTextNode(project.version))
     const files=[...S.files.values()]

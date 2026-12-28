@@ -8,7 +8,7 @@ import tempfile
 from jobs import Busy
 from library.graph import Graph
 from library.move_tree import portable, key
-from . import history
+from . import history, modules
 from .files import TEXT, UPLOAD_LIMIT, digest, encode, item, kind, locate, read, stamp
 
 
@@ -70,7 +70,7 @@ def require(path, prior, name):
         raise Busy(f"文件已被外部修改，请先比较版本 · {name}")
 
 
-def save(root, changes):
+def save(root, changes, *, finish=None):
     if not isinstance(changes, list) or not 1 <= len(changes) <= 128:
         raise ValueError("请一次保存 1 至 128 个文件")
     files = {}
@@ -104,6 +104,8 @@ def save(root, changes):
                 require(path, prior, name)
                 os.replace(temp, path)
                 committed.append(name)
+            if finish:
+                return finish()
         except BaseException:
             for name in reversed(committed):
                 path, _, data = files[name]
@@ -128,6 +130,8 @@ def operation(project, command, data):
         if not directory:
             graph = Graph(project.app, root, root / "assets").scan()
             refs = sorted({e["from"] for e in graph["edges"] if e["to"] == name and e["from"] != name})
+            if kind(path) == "script":
+                refs.extend(modules.imported_by(root, name))
             if refs:
                 raise ValueError("文件仍被引用，请先移除引用 · " + "、".join(refs[:6]))
         return history.discard(root, path, name, data.get("stamp"))
@@ -144,6 +148,8 @@ def operation(project, command, data):
     if command == "rename" and name not in {"bid.mod", "main.bid"}:
         if path.relative_to(root).parts[0] in {"assets", "sources", "prefabs"}:
             raise ValueError("资源重命名需要先检查引用")
+        if not directory and kind(path) == "script":
+            return modules.rename(root, path, new, data, save, require)
         if not directory and kind(path) == "scene":
             from .scene import copy_level
             if stamp(path) != data.get("stamp"):

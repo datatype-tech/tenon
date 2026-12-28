@@ -81,6 +81,34 @@ def transactions(project, api):
     assert not api("trash") and (project / "texts/c.txt").read_bytes() == body
 
 
+def modules(project, api):
+    src, dst = "script.bid", "texts/sun.bid"
+    main = project / "main.bid"
+    first = main.read_bytes()
+    raw = (b'\xef\xbb\xbf// import("script")\r\nvar ref=import /* \xe6\xb5\x8b */ ("script");\r\n'
+           b'var main()=>{print("import(\\"script\\")");return ref.light;}\r\n')
+    main.write_bytes(raw)
+    client = project / "auxiliary.bid"
+    client.write_text('/* import("script") */\nvar a=import("script");\nvar b=import("script");\n')
+    api("trash", api("document?path=script.bid"), 400)
+    args = {**api("document?path=script.bid"), "destination": dst}
+    api("rename", {**args, "destination": "wrong.name.bid", "preview": True}, 400)
+    plan = api("rename", {**args, "preview": True})
+    assert plan["files"] == 2 and [site["line"] for site in plan["sites"]] == [2, 3, 2]
+    before = client.read_bytes()
+    client.write_bytes(before + b"// new\n")
+    api("rename", {**args, "revision": plan["revision"]}, 409)
+    assert (project / src).is_file() and not (project / dst).exists() and main.read_bytes() == raw
+    plan = api("rename", {**args, "preview": True})
+    api("rename", {**args, "revision": plan["revision"]})
+    assert not (project / src).exists()
+    assert main.read_bytes() == raw.replace(b'*/ ("script")', b'*/ ("texts.sun")')
+    assert client.read_text().count('"texts.sun"') == 2 and '/* import("script") */' in client.read_text()
+    assert api("check", {})["ok"]
+    main.write_bytes(first)
+    client.unlink()
+
+
 def compiler(api):
     assert api("check", {})["ok"]
     source = 'var main()=>{print("示例 🔎");return missing;}\n'
@@ -145,6 +173,7 @@ def ide(root):
         (project / "external").unlink()
         compiler(api)
         transactions(project, api)
+        modules(project, api)
         levels(project, api)
     with live("edit", root / "Game") as request:
         assert request("/editor/api/tree")["title"] == "Game"
