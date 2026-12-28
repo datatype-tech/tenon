@@ -111,7 +111,7 @@ set_tests_properties(temporal.vulkan temporal.compute render.compute effects.com
     cli.play_vk cli.scale_vk cli.ensemble_vk cli.motion_vk effects.vulkan cli.detail_vk cli.panel_vk render.vulkan cli.parity cli.tiles cli.gltf_vk cli.texture_vk cli.frame_parity
     cli.glass_vk cli.glass_compute cli.models_vk cli.mipstream_compute cli.mipstream_vk PROPERTIES
     LABELS "vulkan" SKIP_RETURN_CODE 77)
-
+tenon_bid_test(display.defaults display_file)
 tenon_bid_test(platform.actions actions)
 tenon_bid_test(ui.sprites sprites "${CMAKE_BINARY_DIR}/ui-sprites.png")
 tenon_bid_test(core.arena arena)

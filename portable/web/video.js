@@ -26,11 +26,13 @@ export function video(canvas, gpu, query, limit, instance, english, workers) {
         let saved = {};
         if (!limit) try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
         const mode = aa.options[options[23]]?.value || (limit ? 'off' : effects===2 ? 'taa' : 'fxaa');
-        const defaults = [mode,filter.options[options[24]].value,String(options[25]),'auto',String(options[26])];
+        const sampling = options[22] < 0 ? 'native' : options[22] ? String(options[22]) : 'auto';
+        const defaults = [mode,filter.options[options[24]].value,String(options[25]),sampling,String(options[26])];
         const values = fields.map((el,i) => query.get(el.name) ?? saved[el.name] ?? defaults[i]);
-        const n = Number(values[3]);
-        if (Number.isInteger(n) && n >= 96 && n <= 3840 && ![...rays.options].some(o=>o.value===String(n)))
-            rays.add(new Option(n + ' px', n));
+        for (const n of [Number(sampling),Number(values[3])]) {
+            if (Number.isInteger(n) && n >= 96 && n <= 3840 && ![...rays.options].some(o=>o.value===String(n)))
+                rays.add(new Option(n + ' px', n));
+        }
         for (let i=0;i<fields.length;i++) {
             const el=fields[i], value=String(values[i]);
             const ok = el===gain ? /^\d{1,3}$/.test(value) && +value<=100 :

@@ -10,11 +10,34 @@ var Context() => {
     var id=0;
     private var window=false;
     private var movie=import("engine.app.movie").Session();
+    // Preference is best-effort only at startup. An explicit --dlss on still
+    // uses the strict path, including exit 77 for an unavailable provider.
+    private var preferred_device() => {
+        if (!options.graphics.prefer_dlss || options.upscaler=="dlss") return 0;
+        if (options.backend!=0 && options.vendor!="amd" && options.capture.width>=32 &&
+            options.capture.height>=32 && import("native.dlss").compiled()==1) {
+            var candidate=options;
+            candidate.upscaler="dlss";
+            candidate.graphics.aa="auto";
+            candidate.capture.fxaa=false;
+            candidate.capture.live=false;
+            candidate.capture.scale=2.0/3.0;
+            const handle=import("engine.render.devices").open(candidate);
+            if (handle>0) {
+                options=candidate;
+                return handle;
+            }
+        }
+        io.write_error("Tenon: preferred DLSS unavailable, keeping project ray tracing and AA settings.\n");
+        return 0;
+    }
+
     var open() => {
+        id=this.preferred_device();
         const ready=options.capture.stage.configure(options);
         if (ready!=0) return ready;
         if (!import("engine.app.output").prepare(options)) return 1;
-        id=import("engine.render.devices").open(options);
+        if (id<=0) id=import("engine.render.devices").open(options);
         if (id<=0) {
             if (options.upscaler=="dlss") {
                 io.write_error("Tenon: DLSS provider unavailable. Check the selected NVIDIA GPU, driver and NGX runtime.\n");

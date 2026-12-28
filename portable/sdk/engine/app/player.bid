@@ -1,7 +1,10 @@
 // Linked in place of the desktop SDK launcher. The project's main.bid and
 // its Game object are compiled from the original source on every target.
-var launch_configured(entry,title,graphics) => {
-    if (!graphics.valid()) return 2;
+var launch_configured(entry,title,initial) => {
+    var profile=import("engine.app.display_file").Profile();
+    const graphics=profile.read(initial);
+    if (profile.error!="" || !graphics.valid()) return 2;
+    if (import("native.portable").resolution(graphics.width,graphics.rays)!=1) return 2;
     if (import("native.portable").texture_filter(graphics.anisotropy)!=1) return 2;
     var aa=graphics.aa_id();
     if (graphics.dlss) {
@@ -11,5 +14,9 @@ var launch_configured(entry,title,graphics) => {
     if (import("native.portable").graphics(aa,graphics.style(),graphics.strength,graphics.detail)!=1) return 2;
     return import("engine.portable.loop").start(entry,title,graphics.filmic);
 }
-var launch(entry,title) => import("engine.portable.loop").launch(entry,title);
-var launch_filmic(entry,title) => import("engine.portable.loop").start(entry,title,true);
+var launch(entry,title) => launch_configured(entry,title,import("engine.app.graphics").Graphics());
+var launch_filmic(entry,title) => {
+    var graphics=import("engine.app.graphics").Graphics();
+    graphics.filmic=true;
+    return launch_configured(entry,title,graphics);
+}

@@ -1,7 +1,7 @@
 // Retain the long edge on phones which start in portrait. Wait for
 // browser chrome and fullscreen animations to settle before reallocating.
 export function viewport(canvas, query, limit, number, instance, display, remap) {
-    const automatic = !limit && !query.has('width') && !query.has('height');
+    let automatic = !limit && !query.has('width') && !query.has('height');
     function pixels() {
         const longSide = Math.max(innerWidth, innerHeight);
         const shortSide = Math.min(innerWidth, innerHeight);
@@ -13,9 +13,10 @@ export function viewport(canvas, query, limit, number, instance, display, remap)
         canvas.height = height;
         document.documentElement.style.setProperty('--ratio', width / height);
     }
-    function open() {
+    function open(project=0) {
+        if (project) automatic=false;
         const fixed = number('height',90,2160,0);
-        const width = number('width',160,3840,fixed ? Math.round(fixed * 16 / 9) : pixels());
+        const width = number('width',160,3840,fixed ? Math.round(fixed * 16 / 9) : project || pixels());
         const height = fixed || Math.round(width * 9 / 16);
         mount(width,height);
         return {width,height};

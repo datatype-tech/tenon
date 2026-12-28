@@ -50,6 +50,41 @@ var main() => {
 - `detail` 对应 `--detail-px`，范围 0 到 64。详见[几何细节](detail.md)。
 - 在网页、Windows 和 Linux Live 上，F4 和 F5 分别循环选择抗锯齿及滤镜。网页的画面菜单会按页面路径和游戏名保存选择。地址中的 `?aa=taa&filter=convex&filter-strength=60&rays=960` 优先于已保存的偏好。固定帧数的网页回归不会读写这些偏好。
 
+### 跨平台项目文件
+
+游戏启动器在解析玩家选项前读取 `assets/tenon.graphics.json`。三个启动器都支持。文件可以省略，只有 `version` 是必填字段。缺省项沿用 Bid 脚本的设置。每次修改后需重新打包嵌入资产的客户端。
+
+```json
+{
+  "version": 1,
+  "width": 1280,
+  "rays": 0,
+  "aa": "taa",
+  "anisotropy": 4,
+  "detail": 1.5,
+  "filmic": true,
+  "filter": "vignette",
+  "strength": 35,
+  "dlss": "prefer"
+}
+```
+
+| 字段 | 可选值与作用 |
+| --- | --- |
+| `width` | `0` 保留引擎的自动选择，或 320 至 3840 的 16 倍数，输出为 16∶9。玩家显式指定尺寸优先 |
+| `rays` | Web 和轻量桌面版的射线宽度。交互时 `0` 自适应，`-1` 原生，整数 96 至 3840 固定预算。实际采样不超过输出宽度，HUD 保留输出分辨率 |
+| `aa` | `auto`、`off`、`fxaa`、`taa`、`ssaa2`、`ssaa4` |
+| `anisotropy` | 1、2、4、8、16 |
+| `detail` | 几何簇允许的屏幕误差，0 至 64 像素，0 保留源网格 |
+| `filmic` | 布尔值，是否默认使用电影色调映射 |
+| `filter` | `off`、`convex`、`vignette`、`mono`、`cinema`、`warm`、`cool`、`sepia` |
+| `strength` | 滤镜强度，0 至 100 的整数 |
+| `dlss` | `disabled` 禁用，`available` 允许玩家请求，`prefer` 优先尝试 |
+
+`prefer` 对应 Bid 的 `prefer_dlss=true`。完整客户端优先尝试打开 NGX 设备，缺少前提条件或设备创建失败时保留项目的光追与抗锯齿配置。它不保证之后每一帧的 NGX 调用能够成功。脚本的 `allow_dlss=false` 始终生效。玩家显式选择抗锯齿、超采样、重建方式或渲染比例会覆盖优先尝试策略。`--dlss on` 仍要求提供器实际可用。浏览器与轻量桌面版没有 NGX，沿用其光追路径。
+
+文件最大 8 KiB。类型错误、未知、重复或越界字段会中止游戏启动并返回错误。独立的 `tenon render` 和关卡快照拥有各自的渲染参数。
+
 ## 验收 DLSS
 
 可运行 `tenon qualify run --require rtx --require dlss --build candidate -o GPU.json`，见[设备验收](production.md)。只有 NGX 调用与 Vulkan 输出回读均成功，启用了 `TENON_NGX_TRACE=1` 的进程才会输出该帧的输入尺寸、输出尺寸和历史重置信息。普通运行不输出逐帧记录。

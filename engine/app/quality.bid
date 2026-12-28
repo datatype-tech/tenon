@@ -53,6 +53,10 @@ var Overrides() => {
             if (!filter) c.denoise=true;
             if (!kernel) c.atrous=true;
         }
+        if (o.play && !o.manual && !o.preset && o.graphics.width>0) {
+            c.width=o.graphics.width;
+            c.height=c.width/16*9;
+        }
         if (!tone && !o.play && o.scene=="meridian") c.tone=3;
         if (!o.play && preview) {
             if (!samples) c.spp=1;

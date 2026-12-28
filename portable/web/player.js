@@ -64,7 +64,7 @@ const host = {
         const game = new TextDecoder().decode(bytes.slice(0, bytes.indexOf(0)));
         mount(canvas,game);
         const opts = new Int32Array(memory().buffer, ptr, count);
-        const {width,height} = size.open();
+        const {width,height} = size.open(opts[0]);
         const replay = enabled('replay'), resume = !replay && enabled('resume');
         const demo = enabled('demo') && !replay, intro = enabled('intro'), hide = enabled('no-hud');
         const persist = query.has('save') ? enabled('save') : !demo && !replay;

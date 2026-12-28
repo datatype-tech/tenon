@@ -12,6 +12,8 @@ static double start;
 static RayBudget budget;
 
 void port_default_size(void) {
+    if (!config[WIDTH] && !config[HEIGHT])
+        config[WIDTH] = port_default_width();
     autosize = !headless && !limit && !config[WIDTH] && !config[HEIGHT];
     if (!config[WIDTH] && !config[HEIGHT]) {
         config[WIDTH] = 800;

@@ -9,6 +9,10 @@ var Graphics() => {
     var filmic=false;
     var allow_dlss=true;
     var dlss=false;
+    var prefer_dlss=false;
+    var width=0;
+    var rays=0;
+    private var explicit_aa=false;
     var aa="auto";
     var filter="off";
     var strength=75;
@@ -26,11 +30,18 @@ var Graphics() => {
     }
     var valid() => (anisotropy==1 || anisotropy==2 || anisotropy==4 || anisotropy==8 || anisotropy==16) &&
         this.aa_id()>=-1 && this.style()>=0 && strength>=0 && strength<=100 &&
-        detail>=0.0 && detail<=64.0 && (!dlss || allow_dlss);
+        (width==0 || (width>=320 && width<=3840 && width%16==0)) &&
+        (rays==0 || rays== -1 || (rays>=96 && rays<=3840)) &&
+        detail>=0.0 && detail<=64.0 && (!(dlss || prefer_dlss) || allow_dlss);
     var option(key,value) => {
-        if (key=="--aa") { aa=value; return this.aa_id()>=-1; }
+        if (key=="--dlss" || key=="--upscaler" || key=="--aa" || key=="--render-scale" ||
+            key=="--supersample" || key=="--ssaa") prefer_dlss=false;
+        if (key=="--aa") { explicit_aa=true; aa=value; return this.aa_id()>=-1; }
         if (key=="--filter") { filter=value; return this.style()>=0; }
         return false;
+    }
+    var reconcile(upscaler) => {
+        if (!explicit_aa && upscaler=="dlss" && aa=="taa") aa="auto";
     }
     var resolve(capture,manual_samples) => {
         var c=capture;

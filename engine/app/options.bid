@@ -136,7 +136,6 @@ var Options() => {
         if (key=="--frames") { bounded=true; frames=n; return n>0 && n<=1000000; }
         return false;
     }
-
     var parse() => {
         var headless=false;
         if (!graphics.valid()) return issue("invalid game graphics defaults");
@@ -191,6 +190,7 @@ var Options() => {
             if (!bounded) frames=game.duration(fps);
         }
         if (flags.depth && capture.bounces>0 && capture.probes) return issue("probe GI requires --bounces 0");
+        graphics.reconcile(upscaler);
         if (graphics.aa=="taa" && upscaler=="off") upscaler="temporal";
         capture=flags.resolve(this);
         if (upscaler=="dlss" && !scale_set) capture.scale=2.0/3.0;

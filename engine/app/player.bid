@@ -22,10 +22,12 @@ private var play(entry,title,filmic) => {
 
 var launch_configured(entry,title,graphics) => {
     var options=import("engine.app.options").Options();
-    options.graphics=graphics;
+    var profile=import("engine.app.display_file").Profile();
+    options.graphics=profile.read(graphics);
+    if (profile.error!="") return 2;
     options.play=true;
     options.game.title=title;
-    options.game.filmic=graphics.filmic;
+    options.game.filmic=options.graphics.filmic;
     if (!options.parse()) return 2;
     if (options.game.sample!="") {
         io.write_error("Tenon: --game selects a built-in sample in tenon play only\n");

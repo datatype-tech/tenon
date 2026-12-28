@@ -10,6 +10,19 @@ int32_t tenon_port_filmic(void) {
     photographic = true;
     return 1;
 }
+static int width_hint, ray_hint;
+int32_t tenon_port_resolution(int32_t width, int32_t rays) {
+    if ((width && (width < 320 || width > 3840 || width % 16)) || rays < -1 ||
+        (rays > 0 && (rays < 96 || rays > 3840)))
+        return 0;
+    width_hint = width;
+    ray_hint = rays;
+    return 1;
+}
+int port_default_width(void) {
+    return width_hint;
+}
+
 static int anisotropy = 1;
 int32_t tenon_port_texture_filter(int32_t taps) {
     if (taps < 1 || taps > 16 || (taps & (taps - 1)))
@@ -29,6 +42,7 @@ int32_t tenon_port_graphics(int32_t mode, int32_t filter, int32_t gain, double p
     return 1;
 }
 void port_defaults(int32_t* options) {
+    options[RAY_WIDTH] = ray_hint;
     options[EFFECTS] = photographic ? 2 : 1;
     options[ANTIALIAS] = aa;
     options[FILTER] = style;

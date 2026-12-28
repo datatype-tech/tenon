@@ -1,0 +1,38 @@
+private var t=import("std.test");
+private var g=import("engine.app.graphics");
+private var display=import("engine.app.display_file");
+private const values="{\"version\":1,\"width\":960,\"rays\":512,\"aa\":\"taa\",\"anisotropy\":8,"+
+    "\"filmic\":true,\"filter\":\"convex\",\"strength\":23,\"detail\":1.5,\"dlss\":\"prefer\"}";
+
+var main() => {
+    var src=g.Graphics();
+    var profile=display.Profile();
+    var out=profile.parse(src,values);
+    t.assert(profile.error=="" && out.valid(),"profile "+profile.error);
+    t.assert(out.filmic && out.width==960 && out.rays==512 && out.aa=="taa" && out.anisotropy==8,"defaults");
+    t.assert(out.filter=="convex" && out.strength==23 && out.detail==1.5,"presentation");
+    t.assert(out.allow_dlss && out.prefer_dlss && !out.dlss,"optional NGX");
+    t.assert(!src.filmic && src.aa=="auto" && src.width==0,"source unchanged");
+    out.reconcile("dlss");
+    t.assert(out.aa=="auto","DLSS supersedes default TAA");
+    t.assert(out.option("--aa","taa") && !out.prefer_dlss,"explicit setting supersedes NGX preference");
+    out.reconcile("dlss");
+    t.assert(out.aa=="taa","explicit conflict is preserved for validation");
+    out=profile.parse(src,"{\"version\":1,\"dlss\":\"disabled\"}");
+    t.assert(profile.error=="" && !out.prefer_dlss && !out.allow_dlss,"forbidden");
+    src.allow_dlss=false;
+    out=profile.parse(src,values);
+    t.assert(!out.allow_dlss && !out.prefer_dlss,"script denial cannot be bypassed");
+    src.aa="ssaa4";
+    src.rays= -1;
+    out=profile.parse(src,"{\"version\":1}");
+    t.assert(profile.error=="" && out.aa=="ssaa4" && out.rays== -1,"inherit");
+    for (field in ["\"version\":1","\"filmic\":1","\"anisotropy\":3","\"anisotropy\":4.1","\"width\":371",
+        "\"width\":4096","\"rays\":95","\"rays\":0.1","\"rays\":-2","\"rays\":3800.2","\"detail\":66",
+        "\"aa\":\"bloom\"","\"aa\":true","\"filter\":\"ultra\"","\"strength\":100.01","\"strength\":\"90\"",
+        "\"dlss\":true","\"dlss\":\"always\"","\"vendor\":0","\"rays|dlss\":0","\"rays\":96,\"rays\":192"]) {
+        out=profile.parse(src,"{\"version\":1,"+field+"}");
+        t.assert(profile.error!="" && out.aa==src.aa && out.rays==src.rays,"reject "+field);
+    }
+    return t.report();
+}

@@ -1,0 +1,71 @@
+// Player defaults are read once, before the desktop or browser parses the
+// player's overrides. Files carry only data, never driver or library paths.
+private var std=import("std");
+private var fs=import("std.fs");
+private var math=import("std.math");
+private const allowed="|version|aa|filter|strength|filmic|anisotropy|detail|width|rays|dlss|";
+
+private var integer(n,low,high) => math.finite(n) && n>=low && n<=high && math.floor(n)==n;
+
+var Profile() => {
+    var error="";
+    private var fail(source,reason) => { error=reason; return source; }
+    var parse(source,text) => {
+        error="";
+        if (text.bytes()>8192) return this.fail(source,"display defaults exceed 8 KiB");
+        const json=std.result(import("std.json").parse(text));
+        if (!json.ok || json.value.kind()!="object") return this.fail(source,"expected a JSON object");
+        const data=json.value;
+        var seen=import("std.collections").set();
+        for (i in 0..data.length()) {
+            const key=data.key(i);
+            if (key=="" || key.contains("|") || !allowed.contains("|"+key+"|") || seen.has(key))
+                return this.fail(source,"unknown or duplicate field "+key);
+            seen.add(key);
+        }
+        var f=import("engine.tml.fields").Fields(data);
+        if (f.number("version",0.0)!=1.0) return this.fail(source,"expected version 1");
+        var g=source;
+        g.aa=f.text("aa",source.aa);
+        g.filter=f.text("filter",source.filter);
+        g.filmic=f.flag("filmic",source.filmic);
+        g.detail=f.number("detail",source.detail);
+        const strength=f.number("strength",source.strength*1.0);
+        const taps=f.number("anisotropy",source.anisotropy*1.0);
+        const width=f.number("width",source.width*1.0);
+        const rays=f.number("rays",source.rays*1.0);
+        const dlss=f.text("dlss","");
+        if (f.error!="") return this.fail(source,f.error);
+        if (!integer(strength,0,100)) return this.fail(source,"expected integer strength from 0 to 100");
+        if (!integer(taps,1,16)) return this.fail(source,"invalid anisotropy");
+        if (!integer(width,0,3840) || (width!=0.0 && (width<320.0 || num(width)%16!=0)))
+            return this.fail(source,"width must be 0 or a multiple of 16 from 320 to 3840");
+        if (!integer(rays,-1,3840) || (rays>0 && rays<96))
+            return this.fail(source,"rays must be -1, 0 or an integer from 96 to 3840");
+        g.strength=num(strength);
+        g.anisotropy=num(taps);
+        g.width=num(width);
+        g.rays=num(rays);
+        if (f.has("dlss")) {
+            if (dlss!="disabled" && dlss!="available" && dlss!="prefer")
+                return this.fail(source,"expected disabled, available or prefer for dlss");
+            // A profile cannot enable a provider explicitly forbidden by the game's code.
+            g.allow_dlss=source.allow_dlss && dlss!="disabled";
+            g.dlss=false;
+            g.prefer_dlss=g.allow_dlss && dlss=="prefer";
+        }
+        if (!g.valid()) return this.fail(source,"invalid antialiasing, filter, texture or detail setting");
+        return g;
+    }
+    var read(source) => {
+        error="";
+        const file=import("engine.assets.locations").project()+"/tenon.graphics.json";
+        if (!fs.exists(file)) return source;
+        const text=std.result(fs.read(file));
+        var result=source;
+        if (text.ok) result=this.parse(source,text.value);
+        else error="cannot read display defaults";
+        if (error!="") import("std.io").write_error("Tenon: "+file+": "+error+"\n");
+        return result;
+    }
+}

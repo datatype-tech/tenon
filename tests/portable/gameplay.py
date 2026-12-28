@@ -26,14 +26,22 @@ def run(*cmd):
 
 def play(target, *cmd):
     for word, expected in (("upgraded", current), ("restored", old)):
-        log = run(*cmd, "--headless", "--width", "240", "--height", "135", "--rays", "128",
+        default = word == "upgraded"
+        options = [] if default else ["--width", "240", "--height", "135", "--rays", "128",
+                                     "--aa", "off", "--filter", "off", "--anisotropy", "1"]
+        log = run(*cmd, "--headless", *options,
                   "--ticks", "2", "--stride", "1", "--no-audio", "--save-dir", target,
                   "--renderer", "software", "--capture", f"{target}-{word}.png",
                   "--trace", f"{target}-{word}.json", "--watch", "step:tick==2")
         with Image.open(root / f"{target}-{word}.png") as img:
+            assert img.size == ((320, 180) if default else (240, 135))
+            # A monochrome display pass must never desaturate the game's interface.
             assert img.getpixel((7, 9))[:3] == (13, 87, 164)
             assert img.getpixel((35, 9))[:3] == (171, 69, 40)
         events = json.loads((root / f"{target}-{word}.json").read_bytes())["traceEvents"]
+        trace = next(e["args"] for e in events if e["name"] == "trace")
+        actual = [trace[k] for k in ("width", "height", "rays", "aa", "filter", "anisotropy")]
+        assert actual == ([320, 180, 159, "fxaa", "mono", 8] if default else [240, 135, 128, "off", "off", 1]), actual
         marks = [e["args"] for e in events if e["cat"] == "tenon.script"]
         assert len(marks) == 1 and marks[0]["frame"] == 1 and marks[0]["script"]["tick"] == 2, marks
         assert "Adventure | " + word in log, log
@@ -54,6 +62,9 @@ with tempfile.TemporaryDirectory(prefix="tenon-progress-") as work:
     profile = {"version": 1, "bindings": [["Q", "left"], ["U", "jump"], ["A", "none"]],
                "touch": [["primary", "jump", "U", "Jump high"]]}
     (game / "assets/tenon.controls.json").write_text(json.dumps(profile))
+    graphics = {"version": 1, "width": 320, "rays": 159, "aa": "fxaa", "anisotropy": 8,
+                "dlss": "prefer", "filter": "mono", "strength": 100}
+    (game / "assets/tenon.graphics.json").write_text(json.dumps(graphics))
     hud = {"version": 1, "widgets": [
         {"type": "meter", "id": "Health", "w": 80, "h": 16, "x": 10, "y": 10, "value": 0.5,
          "color": "#0d57a4", "track": "#ab4528"},
