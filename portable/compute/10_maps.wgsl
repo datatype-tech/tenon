@@ -137,9 +137,12 @@ fn unpackSurface(r:Ray,h:Hit) -> Surface {
             }
         }
     }
-    if (dot(g,r.dir)>0.0) { g = -g; }
+    let entering=dot(g,r.dir)<=0.;
+    let optics=row(id,18u);
+    if (!entering) { g = -g; }
     if (dot(n,g)<0.0) { n = -n; }
     if (dot(n,r.dir)> -1e-4) { n=g; }
     return Surface(a.posNx.xyz+ab*h.uv.x+ac*h.uv.y,n,g,base.xyz,emission.xyz,
-                   clamp(emission.w,0.055,1.0),base.w,ao,a.tag>>24u);
+                   clamp(emission.w,0.055,1.0),base.w,ao,a.tag>>24u,
+                   optics.x,optics.y,optics.z,entering);
 }

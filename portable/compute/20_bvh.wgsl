@@ -65,22 +65,35 @@ fn trace(r:Ray,shadow:bool,secondary:bool) -> Hit {
             let alpha=coverage(a,b,c,bc);
             if (alpha<=select(0.0,0.5,secondary && !shadow)) { continue; }
             result=Hit(t,bc,id,alpha);
-            if (shadow && (u32(f[12].w)&128u)==0u) { return result; }
+            if (shadow && (u32(f[12].w)&384u)==0u) { return result; }
         }
     }
     return result;
 }
 
 // Keep the early any-hit path for opaque/cutout-only scenes. Blended
-// layers need depth ordering to skip coplanar triangles at a shared edge.
-fn transmittance(segment:Ray) -> f32 {
+// and glass layers need depth ordering to skip coplanar triangles at a shared edge.
+fn transmittance(segment:Ray) -> vec3f {
     var ray=segment;
-    var value=1.;
+    var value=vec3f(1);
     for (var layer=0u;layer<16u;layer++) {
         let hit=trace(ray,true,true);
         if (hit.id==MISS) { break; }
-        value*=1.-hit.alpha;
-        if (value<.001) { return 0.; }
+        var through=vec3f(0);
+        if ((u32(f[12].w)&256u)!=0u) {
+            let a=verts[faces[hit.id*3u]];
+            let optics=row(a.material,18u);
+            if (optics.x>0.) {
+                let b=verts[faces[hit.id*3u+1u]];
+                let c=verts[faces[hit.id*3u+2u]];
+                let g=cross(b.posNx.xyz-a.posNx.xyz,c.posNx.xyz-a.posNx.xyz);
+                let paint=row(a.material,0u);
+                through=select(vec3f(1),saturate(paint.xyz),dot(g,ray.dir)<=0.)*
+                        ((1.-paint.w)*optics.x*(1.-optics.z));
+            }
+        }
+        value*=mix(vec3f(1),through,hit.alpha);
+        if (top(value)<.001) { return vec3f(0); }
         ray.near=hit.t+max(.00001,hit.t*.000002);
     }
     return value;

@@ -127,6 +127,9 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
         const Texture* t = m->texture;
         put(packet.table[i][0], m->base, m->metal);
         put(packet.table[i][1], m->emission, m->rough);
+        put(packet.table[i][18], vec(m->transmit, m->ior, m->f0), 0);
+        if (m->transmit > 0)
+            features |= 256u;
         int maps = 0;
         for (int slot = 0; t && slot < MAP_COUNT; slot++) {
             if (!t[slot].width)

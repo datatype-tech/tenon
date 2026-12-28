@@ -35,6 +35,10 @@ struct Surface {
     metal: f32,
     ao: f32,
     water: u32,
+    transmit: f32,
+    ior: f32,
+    f0: f32,
+    entering: bool,
 }
 
 @group(0) @binding(0) var<storage, read> f: array<vec4f>;
@@ -52,7 +56,8 @@ const MISS = 0xffffffffu;
 const PI = 3.14159265359;
 
 const TABLE = 185u;
-fn row(mat:u32, slot:u32) -> vec4f { return f[TABLE + mat * 18u + slot]; }
+const MATERIAL_STRIDE = 19u;
+fn row(mat:u32, slot:u32) -> vec4f { return f[TABLE + mat * MATERIAL_STRIDE + slot]; }
 fn screen() -> vec2u { return vec2u(f[10].xy); }
 fn fx() -> u32 { return u32(f[12].x); }
 fn safe(v:vec3f) -> vec3f { return v * inverseSqrt(max(dot(v,v),1e-28)); }

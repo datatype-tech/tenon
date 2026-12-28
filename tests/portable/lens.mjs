@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 
 export async function lens({load,call,result,script,gpu,game}) {
+    if (game==='glass') return glass({load,script,result,gpu});
     if (game==='penumbra') return penumbra({load,script,result,gpu});
     if (game==='beams') return shaft({load,script,result,gpu});
     for(const far of [false,true]) {
@@ -92,5 +93,29 @@ async function penumbra({load,script,result,gpu}) {
         if (aa==='taa') assert.ok(noise<(rays<320?10:3.5),noise);
         assert.ok(Math.max(...columns)-Math.min(...columns)>60);
         assert.ok(aa==='off'?jump>60:jump<10,jump);
+    }
+}
+
+async function glass({load,script,result,gpu}) {
+    for (const mode of ['chart','demo','intro']) {
+        await load(720,540,'?width=320&rays=320&stride=1&no-audio=1&ticks=2&'+mode+'=1',1);
+        const data=await result();
+        assert.equal(data.result,'Glass | drawn');
+        assert.equal(data.renderer,gpu?'webgpu':'wasm-rt');
+        const [center,control,pane,neutral] = await script('('+((hardware) => {
+            const src=document.querySelector(hardware?'#world':'canvas');
+            const ctx=new OffscreenCanvas(320,180).getContext('2d');
+            ctx.drawImage(src,0,0);
+            return [[160,90],[115,90],[170,50],[160,124]].map(([x,y]) =>
+                Array.from(ctx.getImageData(x,y,1,1).data).slice(0,3));
+        }).toString()+')('+gpu+')');
+        console.log(data.renderer,mode,center,control,pane,neutral);
+        if (mode==='demo') {
+            assert.ok(center[1]>200 && center[0]<3 && control[0]>200);
+        } else if (mode==='intro') {
+            assert.ok(center[2]>center[1]+25 && center[1]>center[0]+35 && control[0]>160);
+        } else {
+            assert.ok(pane[2]>215 && pane[0]>100 && pane[0]<145 && neutral.every(n=>n>215));
+        }
     }
 }

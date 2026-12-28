@@ -1,9 +1,9 @@
 fn fresnel(h:Surface,angle:f32) -> vec3f {
-    let v=1.0-saturate(angle);
-    return mix(mix(vec3f(0.04),h.base,h.metal),vec3f(1),v*v*v*v*v);
+    let v=select(1.0-saturate(angle),0.,h.ior==1. && h.metal==0.);
+    return mix(mix(vec3f(h.f0),h.base,h.metal),vec3f(1),v*v*v*v*v);
 }
 fn diffuse(h:Surface,spec:vec3f) -> vec3f {
-    return (1.-spec)*h.base*(1.-h.metal);
+    return (1.-spec)*h.base*((1.-h.metal)*(1.-h.transmit));
 }
 
 // Disk and rectangular offsets match trace_emitter in lights.c.
@@ -62,13 +62,13 @@ fn direct(h:Surface,eye:vec3f,secondary:bool,sample:vec4f,blocked:ptr<function,v
         }
         let nl=dot(n,l);
         if (nl<=0. || gain<=0. || dot(h.geometric,l)<=0.) { continue; }
-        var visibility=1.;
+        var visibility=vec3f(1);
         let guide=any(sample!=vec4f(0)) && (lamp.w==3. || power.w>0.);
         if (lamp.w==0. || (fx()>0u && !secondary)) {
             let shadow=emitterRay(h,l,far,slot,sample);
-            if (dot(h.geometric,shadow.dir)<=0.) { visibility=0.; }
+            if (dot(h.geometric,shadow.dir)<=0.) { visibility=vec3f(0); }
             else { visibility=transmittance(shadow); }
-            if (visibility==0. && !guide) { continue; }
+            if (top(visibility)==0. && !guide) { continue; }
         }
         let halfDir=safe(l+eye);
         let nh=saturate(dot(n,halfDir));
@@ -78,7 +78,7 @@ fn direct(h:Surface,eye:vec3f,secondary:bool,sample:vec4f,blocked:ptr<function,v
         let spec=fresnel(h,dot(eye,halfDir));
         let brdf=diffuse(h,spec)+spec*(g*a2/(b*b));
         let light=power.xyz*(gain*nl/PI)*brdf;
-        if (guide && visibility<1.) { *blocked+=light*(1.-visibility); }
+        if (guide) { *blocked+=light*(1.-visibility); }
         sum+=light*visibility;
     }
     return sum;

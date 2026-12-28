@@ -9,7 +9,7 @@ fn clouds(q:vec2f,depth:f32,color:vec3f) -> vec3f {
     let d=select(safe(vec3f(xy,1)),vec3f(0,0,1),ortho);
     let ndc=(q/vec2f(screen())-0.5)*vec2f(2,-2);
     for (var i=0u;i<u32(f[13].x);i++) {
-        let slot=TABLE+(u32(f[13].y)+i/4u)*18u+(i%4u)*4u;
+        let slot=TABLE+(u32(f[13].y)+i/4u)*MATERIAL_STRIDE+(i%4u)*4u;
         let bounds=f[slot+3u];
         if (any(ndc<bounds.xy)||any(ndc>bounds.zw)) { continue; }
         let center=f[slot];

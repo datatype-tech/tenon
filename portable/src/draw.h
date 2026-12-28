@@ -60,7 +60,7 @@ typedef struct {
 } Varying;
 typedef struct {
     V3 base, emission;
-    float metal, rough, scale;
+    float metal, rough, scale, transmit, ior, f0;
     const Texture* texture;
     const Mapping* mapping;
 } Paint;

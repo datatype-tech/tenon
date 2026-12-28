@@ -27,7 +27,7 @@ const cases = {
     meridian: [840, 'Meridian | 840 ticks | 3/3 seals | solved'],
     beams: [2, 'Shaft | drawn'],
     penumbra: [8, 'Emitter | ready'],
-    defocus: [2, 'DOF | drawn'],
+    defocus: [2, 'DOF | drawn'], glass: [2, 'Glass | drawn'],
     showcase: [1620, 'Showcase | gallery | 1620 ticks | 9 / 9'],
     surface: [12, 'Pool | 12 ticks'],
     layers: [2, 'Layers | drawn'],
@@ -94,7 +94,7 @@ await browser(gpu, async ({call,script,errors}) => {
     await call('Page.enable');
     await call('Runtime.enable');
     await call('Log.enable');
-    if (['defocus','beams','penumbra'].includes(game)) {
+    if (['defocus','glass','beams','penumbra'].includes(game)) {
         await lens({load,call,result,script,gpu,game});
     } else if (game==='meridian') {
         await meridian({script,call,load,result,capture,expected,ticks,gpu,output});

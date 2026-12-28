@@ -58,9 +58,11 @@ static V3 direct(const PhotoMesh* mesh, PhotoSurface h, V3 eye, Sequence s) {
         if (gain <= 0 || dot(h.normal, l) <= 0 || dot(h.geometric, l) <= 0)
             continue;
         PhotoRay ray = {shifted(h), l, .00002f, far_t - .0002f, uniform(s, dim + 2)};
-        if (!photo_cast(mesh, ray, NULL))
-            result = add(result,
-                         scale(multiply(a.energy, brdf(h.paint, h.normal, eye, l, spread)), gain));
+        V3 visibility = glass_shadow(mesh, ray, true);
+        if (peak(visibility) > 0) {
+            V3 light = scale(multiply(a.energy, brdf(h.paint, h.normal, eye, l, spread)), gain);
+            result = add(result, multiply(light, visibility));
+        }
     }
     return result;
 }
@@ -126,10 +128,7 @@ static V3 gloss(const PhotoMesh* mesh, PhotoSurface h, V3 eye, Sequence s, float
     return multiply(w, bounce(mesh, h, l, s, cone, h.paint.rough * .62f));
 }
 
-V3 photo_shade(const Photo* image, PhotoRay ray, PhotoHit hit, Sequence s, PhotoPixel* guide) {
-    float cone = (view.ortho ? 1 : hit.t) / view.focal;
-    PhotoSurface h = photo_surface(&image->mesh, ray, hit, cone);
-    V3 eye = scale(ray.dir, -1);
+static V3 shade(const Photo* image, PhotoSurface h, V3 eye, float cone, Sequence s) {
     V3 result = direct(&image->mesh, h, eye, s);
     V3 kd = diffuse(h.paint, fresnel(h.paint, dot(h.normal, eye)));
     V3 incoming = gloss(&image->mesh, h, eye, s, cone);
@@ -142,10 +141,34 @@ V3 photo_shade(const Photo* image, PhotoRay ray, PhotoHit hit, Sequence s, Photo
     }
     // Bound secondary fireflies from sub-pixel highlights before filtering.
     result = add(result, scale(incoming, h.ao * fminf(1, 12 / fmaxf(1, peak(incoming)))));
-    if (view.fog > 0)
-        result = mix(result, photo_sky(ray.dir), 1 - expf(-view.fog * fmaxf(0, hit.t - 2.6f)));
+    return result;
+}
+
+V3 photo_shade(const Photo* image, PhotoRay ray, PhotoHit hit, Sequence s, PhotoPixel* guide) {
+    float cone = (view.ortho ? 1 : hit.t) / view.focal;
+    PhotoSurface h = photo_surface(&image->mesh, ray, hit, cone);
     guide->depth = hit.t;
     guide->normal = h.normal;
     guide->base = h.paint.base;
+    V3 result = shade(image, h, scale(ray.dir, -1), cone, s);
+    V3 weight = white(), initial = ray.dir;
+    for (int i = 0; i < 8 && h.paint.transmit > 0; ++i) {
+        V3 step = glass_step(h, ray.dir, &ray);
+        weight = multiply(weight, step);
+        if (peak(weight) < .001f)
+            break;
+        s.hash = photo_hash(s.hash + (unsigned)i + 7);
+        ray.threshold = uniform(s, 7);
+        if (!photo_cast(&image->mesh, ray, &hit)) {
+            result = add(result, multiply(weight, photo_sky(ray.dir)));
+            break;
+        }
+        if (!view.ortho)
+            cone += hit.t / view.focal;
+        h = photo_surface(&image->mesh, ray, hit, cone);
+        result = add(result, multiply(weight, shade(image, h, scale(ray.dir, -1), cone, s)));
+    }
+    if (view.fog > 0)
+        result = mix(result, photo_sky(initial), 1 - expf(-view.fog * fmaxf(0, guide->depth - 2.6f)));
     return result;
 }

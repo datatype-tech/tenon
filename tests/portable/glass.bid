@@ -1,0 +1,45 @@
+// Two facing dielectric interfaces are required to recover the stripe
+// spacing. A screen-space offset cannot produce the inside reflection.
+private const zero=[0.0,0.0,0.0];
+private const white=[1.0,1.0,1.0];
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    private var lamp(color) => scene.surface(zero,0.0,0.65,0.0,1.5,color,0,1.0,zero,0.0);
+    private var glass(color,ior) => scene.surface(color,0.0,0.06,1.0,ior,zero,0,1.0,color,0.0);
+    private var panel(name,mat,center,angle,size) =>
+        scene.add(name,0,"box",mat,center,[0.0,angle,0.0],size)>0;
+    var begin(cfg) => {
+        scene.camera.eye=zero;
+        scene.camera.target=[0.0,0.0,-4.0];
+        scene.camera.ortho_height=4.5;
+        scene.zenith=zero; scene.horizon=zero; scene.ground=zero;
+        if (cfg.game.demo) {
+            // The camera is inside glass. Fifty degrees exceeds the
+            // critical angle, sending the central ray to a green emitter.
+            return this.panel("Prism",this.glass(white,1.5),zero,50.0,[12.0,8.0,3.0]) &&
+                   this.panel("Beyond",this.lamp([3.0,0.0,0.0]),[0.0,0.0,-7.0],0.0,[14.0,8.0,0.1]) &&
+                   this.panel("Return",this.lamp([0.0,3.0,0.0]),[0.96,0.0,-2.5],0.0,[0.2,1.8,0.9]);
+        }
+        if (cfg.game.intro) {
+            scene.sun([-1.0,0.0,-1.0],[7.0,7.0,7.0],0.01);
+            const matte=scene.material([0.45,0.45,0.45],0.0,1.0);
+            return this.panel("Wall",matte,[0.0,0.0,-4.0],0.0,[8.0,4.5,0.1]) &&
+                   this.panel("Filter",this.glass([0.025,0.4,1.0],1.5),[2.0,0.0,-2.0],0.0,[1.3,1.8,0.1]);
+        }
+        const mark=this.lamp([3.0,3.0,3.0]);
+        for (i in 0..5) {
+            const name="Bar"+import("std.json").from_integer(i).encode();
+            if (!this.panel(name,mark,[(i-2)*0.9,0.0,-10.0],0.0,[0.20,4.3,0.1])) return false;
+        }
+        const plate=[10.0,1.5,0.8];
+        return this.panel("Glass",this.glass([0.10,0.61,0.96],1.5),[0.0,0.92,-4.0],45.0,plate) &&
+               this.panel("Neutral",this.glass(white,1.0),[0.0,-0.92,-4.0],45.0,plate);
+    }
+    var step(cmd) => true;
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(frame,capture) => capture.render(frame,scene);
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Glass | drawn\n");
+    var end(ok) => { scene.release(); return true; }
+}

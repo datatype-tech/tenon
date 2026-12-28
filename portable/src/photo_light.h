@@ -36,17 +36,21 @@ static inline V3 local_frame(V3 n, V3 d) {
     return add(add(scale(x, d.x), scale(cross(n, x), d.y)), scale(n, d.z));
 }
 static inline V3 fresnel(Paint paint, float angle) {
-    V3 f0 = mix(scale(white(), .04f), paint.base, paint.metal);
-    float t = 1 - sat(angle);
+    V3 f0 = mix(scale(white(), paint.f0), paint.base, paint.metal);
+    float t = paint.ior == 1 && paint.metal == 0 ? 0 : 1 - sat(angle);
     return mix(f0, white(), t * t * t * t * t);
 }
 static inline V3 diffuse(Paint p, V3 f) {
-    return scale(multiply(p.base, sub(white(), f)), 1 - p.metal);
+    return scale(multiply(p.base, sub(white(), f)), (1 - p.metal) * (1 - p.transmit));
 }
 static inline V3 shifted(PhotoSurface h) {
     float distance = fmaxf(fabsf(h.p.x), fmaxf(fabsf(h.p.y), fabsf(h.p.z)));
     return add(h.p, scale(h.geometric, fmaxf(4e-5f, 1.5e-6f * distance)));
 }
+// Reflect at a critical angle, otherwise refract into the adjacent medium.
+// Return the residual dielectric throughput after the visible specular lobe.
+V3 glass_step(PhotoSurface h, V3 dir, PhotoRay* next);
+V3 glass_shadow(const PhotoMesh* mesh, PhotoRay ray, bool stochastic);
 V3 photo_sky(V3 dir);
 V3 photo_shade(const Photo* image, PhotoRay ray, PhotoHit hit, Sequence s, PhotoPixel* guide);
 #endif

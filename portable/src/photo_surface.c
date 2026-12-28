@@ -41,12 +41,13 @@ PhotoSurface photo_surface(const PhotoMesh* mesh, PhotoRay ray, PhotoHit hit, fl
                    a.u1 * i + b.u1 * j + c.u1 * k, a.v1 * i + b.v1 * j + c.v1 * k};
         ao = sample_material(&paint, &basis, uv, &n);
     }
-    if (dot(ng, ray.dir) > 0)
+    bool entering = dot(ng, ray.dir) <= 0;
+    if (!entering)
         ng = scale(ng, -1);
     if (dot(n, ng) < 0)
         n = scale(n, -1);
     if (dot(n, ray.dir) > -0.0001f)
         n = ng;
     paint.rough = clampf(paint.rough, .055f, 1);
-    return (PhotoSurface){paint, p, n, ng, ao, hit.alpha};
+    return (PhotoSurface){paint, p, n, ng, ao, hit.alpha, entering};
 }

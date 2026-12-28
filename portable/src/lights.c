@@ -24,7 +24,7 @@ EmitterSample trace_emitter(uint32_t x, uint32_t y, int tap) {
 
 // Keep the smooth GGX lobe evaluated at the center. Distribute visibility
 // over the emitter with one shadow ray per existing primary AA sample.
-static float lamp_visibility(PhotoSurface h, Lamp a, V3 l, float far_t, const EmitterSample* s) {
+static V3 lamp_visibility(PhotoSurface h, Lamp a, V3 l, float far_t, const EmitterSample* s) {
     if (s && (a.kind == 3 || a.spread > 0)) {
         V3 offset = a.kind == 3
                         ? local_frame(a.d, vec(s->u * .5f * a.inner, s->v * .5f * a.outer, 0))
@@ -34,7 +34,7 @@ static float lamp_visibility(PhotoSurface h, Lamp a, V3 l, float far_t, const Em
             far_t = sqrtf(dot(delta, delta));
         l = unit(delta);
         if (dot(h.geometric, l) <= 0)
-            return 0;
+            return black();
     }
     return trace_visibility(h, l, far_t);
 }
@@ -70,11 +70,11 @@ static V3 direct(PhotoSurface h, V3 eye, bool secondary, EmitterSample* sample) 
         float nl = dot(n, l);
         if (nl <= 0 || gain <= 0 || dot(h.geometric, l) <= 0)
             continue;
-        float visibility = 1;
+        V3 visibility = white();
         if (!a.kind || (trace_quality > 0 && !secondary))
             visibility = lamp_visibility(h, a, l, far_t, sample);
         bool guide = sample && (a.kind == 3 || a.spread > 0);
-        if (visibility == 0 && !guide)
+        if (peak(visibility) == 0 && !guide)
             continue;
         V3 half = unit(add(l, eye));
         float nh = sat(dot(n, half));
@@ -85,9 +85,9 @@ static V3 direct(PhotoSurface h, V3 eye, bool secondary, EmitterSample* sample) 
         V3 f = fresnel(p, dot(eye, half));
         V3 brdf = add(diffuse(p, f), scale(f, g * a2 / (b * b)));
         V3 light = multiply(scale(a.energy, gain * nl * .318309886f), brdf);
-        if (guide && visibility < 1)
-            sample->blocked = add(sample->blocked, scale(light, 1 - visibility));
-        sum = add(sum, scale(light, visibility));
+        if (guide)
+            sample->blocked = add(sample->blocked, multiply(light, sub(white(), visibility)));
+        sum = add(sum, multiply(light, visibility));
     }
     return sum;
 }
@@ -119,7 +119,7 @@ V3 trace_lighting(PhotoSurface h, V3 eye, bool bounce, EmitterSample* sample) {
         Vec4 s = dome_radiance(&view.dome, view.texels, (Vec4){dir.x, dir.y, dir.z, 0}, m.rough);
         sky = vec(s.x, s.y, s.z);
     }
-    if (!bounce && (m.metal > .2f || m.rough < .12f ||
+    if (!bounce && (m.transmit > 0 || m.metal > .2f || m.rough < .12f ||
                     (trace_quality == 2 && m.rough < .48f && (nv < .6f || m.rough < .24f)))) {
         V3 reflection;
         float distance;
@@ -131,7 +131,7 @@ V3 trace_lighting(PhotoSurface h, V3 eye, bool bounce, EmitterSample* sample) {
             sky = photo_sky(dir);
     }
     if (!bounce && trace_quality == 2 && !view.baked.layout.width && !view.dome.image.width &&
-        m.metal <= .2f && m.rough >= .48f) {
+        m.transmit == 0 && m.metal <= .2f && m.rough >= .48f) {
         V3 n = h.normal, sum = black();
         V3 t = unit(cross(n, fabsf(n.y) > .95f ? vec(0, 0, 1) : vec(0, 1, 0)));
         for (int j = 0; j < 4; ++j) {

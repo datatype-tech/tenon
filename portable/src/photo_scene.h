@@ -31,6 +31,7 @@ typedef struct {
     Paint paint;
     V3 p, normal, geometric;
     float ao, opacity;
+    bool entering;
 } PhotoSurface;
 typedef struct {
     V3 beauty, normal, base;

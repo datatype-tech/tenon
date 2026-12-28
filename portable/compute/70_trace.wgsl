@@ -17,10 +17,15 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>) -> vec4f {
         var reflected=vec4f(0);
         var bed=vec4f(0);
         var scatter=false;
+        var glass:GlassRay;
+        var throughput=vec3f(0);
         var count=1u;
         for (var j=0u;j<count;j++) {
             let secondary=j>0u;
-            if (secondary) {
+            let travel=j>=2u && primary.water==0u && !scatter;
+            if (travel) {
+                ray=glass.ray;
+            } else if (secondary) {
                 var dir=reflect(r.dir,primary.normal);
                 var origin=offset(primary);
                 var far=1e9;
@@ -36,6 +41,7 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>) -> vec4f {
             let info=trace(ray,false,secondary);
             if (!secondary) { first=info; }
             if (info.id==MISS) {
+                if (travel) { lit+=throughput*throughSky(ray.dir); }
                 if (f[9].y!=0.) { return vec4f(0); }
                 continue;
             }
@@ -63,7 +69,14 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>) -> vec4f {
             let base=(environment(h,v)*h.ao+sun)*lightTint()+h.emission;
             if (secondary) {
                 let c=base+env*k;
-                if (scatter) {
+                if (travel) {
+                    lit+=throughput*c;
+                    if (j<9u && h.transmit>0.) {
+                        glass=glassStep(h,ray.dir);
+                        throughput*=glass.weight;
+                        if (top(throughput)>=.001) { count++; }
+                    }
+                } else if (scatter) {
                     let falloff=saturate(1.-info.t/1.75);
                     incoming+=c*falloff;
                 } else if (j==1u) { reflected=vec4f(c,info.t); }
@@ -71,9 +84,14 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>) -> vec4f {
             } else {
                 spec=k;
                 lit=base+spec*env;
-                if (h.metal>0.2 || h.rough<0.12 || (fx()==2u && h.rough<0.48 && (nv<0.6 || h.rough<0.24))) {
+                if (h.transmit>0. || h.metal>0.2 || h.rough<0.12 || (fx()==2u && h.rough<0.48 && (nv<0.6 || h.rough<0.24))) {
                     count=2u;
                     incoming=env;
+                    if (h.transmit>0.) {
+                        glass=glassStep(h,ray.dir);
+                        throughput=glass.weight;
+                        if (top(throughput)>=.001) { count=3u; }
+                    }
                 } else if (fx()==2u && f[175].y==0. && f[162].z==0. && h.rough>=0.48) {
                     count=5u;
                     scatter=true;
@@ -93,7 +111,7 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>) -> vec4f {
             if (scatter) { lit+=incoming*spec; }
             else if (reflected.w>0.) {
                 lit+=spec*(reflected.xyz-incoming)*saturate(1.2-primary.rough*1.6);
-            } else if (count==2u && f[162].z==0.) {
+            } else if (count>=2u && f[162].z==0.) {
                 let v=sky(reflect(r.dir,primary.normal));
                 lit+=spec*v*v;
             }

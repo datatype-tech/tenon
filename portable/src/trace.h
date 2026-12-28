@@ -15,7 +15,8 @@ typedef struct {
 EmitterSample trace_emitter(uint32_t x, uint32_t y, int tap);
 V3 trace_lighting(PhotoSurface hit, V3 eye, bool bounce, EmitterSample* sample);
 bool trace_secondary(V3 origin, V3 dir, V3* light, float* distance);
-float trace_visibility(PhotoSurface hit, V3 light, float limit);
+V3 trace_glass(PhotoSurface hit, V3 incoming);
+V3 trace_visibility(PhotoSurface hit, V3 light, float limit);
 typedef struct {
     V3 amount;
     bool valid;

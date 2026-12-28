@@ -68,7 +68,7 @@ fn liquid(h:Surface,eye:vec3f,reflected:vec4f,bed:vec4f) -> vec3f {
             foam=max(foam,0.49*saturate(1.-4.*bed.w));
         }
         if (f[8].z>0.) {
-            shadow=.65+.35*transmittance(Ray(offset(h),f[7].xyz,0.00002,1e9));
+            shadow=.65+.35*top(transmittance(Ray(offset(h),f[7].xyz,0.00002,1e9)));
         }
     }
     let glint=1./(1.+720.*(1.-saturate(dot(dir,f[7].xyz))));
