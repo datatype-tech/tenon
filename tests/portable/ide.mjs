@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
 import {readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import {refactor} from './ide_refactor.mjs'
 import {navigation} from './ide_navigation.mjs'
 import {actor} from './ide_model.mjs'
 import {browser} from './chrome.mjs'
@@ -138,6 +139,8 @@ await browser(mode==='player',async({call,script,errors})=>{
     await until('!!app.sources["game/alignment.bid"]')
     assert(await script("document.querySelectorAll('.cm-line span').length>10"))
     const source=await script("app.tab.saved")
+    await evaluate("await api.goto('game/meridian.bid',29,10)")
+    await refactor({call,click,script,evaluate,until})
     await evaluate("await api.goto('game/meridian.bid',29,10)")
     const hot=async modifiers=>{
         for(const type of ['keyDown','keyUp'])await call('Input.dispatchKeyEvent',{type,key:'F9',code:'F9',modifiers})

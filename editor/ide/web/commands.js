@@ -2,6 +2,7 @@ import {$,act,state as S,on,emit,guard,toast,btn,icon,el,base,dir,file,label,ext
     setting,log,download,url,fileIcon,phone,textOf,join} from './core.js'
 import {menu,ask,confirm,panel,chooser} from './dialogs.js'
 import {codeView,format,undo,refreshSettings} from './editor.js'
+import {symbolAction} from './refactor.js'
 import {definition} from './assistance.js'
 import {createMotion} from './motion-data.js'
 import {scripts,index} from './symbols.js'
@@ -51,7 +52,8 @@ function entries(){
         ['Ctrl F','Search','文档查找与替换',()=>codeView()&&openSearchPanel(codeView())],
         ['Ctrl /','Code','切换注释',()=>codeView()&&toggleComment(codeView())],
         ['Ctrl Space','Braces','代码补全',()=>act.complete()],['F12','ArrowRight','转到定义',()=>definition()||toast('未找到定义')],
-        ['Shift F12','TextSearch','查找引用',references],['Alt Shift F','AlignLeft','整理缩进或格式化 JSON',format],
+        ['F2','Pencil','重命名 Bid 符号',()=>symbolAction(true)],
+        ['Shift F12','TextSearch','查找引用',()=>symbolAction()],['Alt Shift F','AlignLeft','整理缩进或格式化 JSON',format],
         ['','BookOpen','Bid 标准库速查',()=>act.open('$sdk/guides/bid-api.md')],
         ['','ChevronsDownUp','折叠所有代码',()=>codeView()&&foldAll(codeView())],
         ['','List','展开所有代码',()=>codeView()&&unfoldAll(codeView())],
@@ -65,11 +67,6 @@ function entries(){
         ['','RefreshCw','刷新工程',()=>act.refresh(true)],['','History','版本记录与回收站',()=>act.dock('history')],
         ['F1','Keyboard','快捷键',help]
     ]
-}
-function references() {
-    const v=codeView()
-    const w=v?.state.wordAt(v.state.selection.main.head)
-    if(w)act.search(v.state.sliceDoc(w.from,w.to),true)
 }
 function help(){
     const box=el('div','scroller')
@@ -87,6 +84,8 @@ function tabMenu(t,anchor) {
         for(const other of [...S.tabs])if(other!==t&&!await act.close(other))break
     }],['FilePlus','新建脚本',()=>act.newFile('script','')],null,
     t.editable&&['Save','保存',()=>act.save(false,t)],t.editable&&['RefreshCw','检查磁盘版本',()=>act.checkDisk(t,true)],
+    t.kind==='script'&&['TextSearch','查找引用',()=>{act.activate(t);return symbolAction()},'Shift F12'],
+    t.kind==='script'&&t.editable&&['Pencil','重命名 Bid 符号',()=>{act.activate(t);return symbolAction(true)},'F2'],
     t.cm&&['Download','下载当前文本',()=>blob(textOf(t),base(t.path))],
     t.kind!=='player'&&['Clipboard','复制路径',()=>act.copyText(t.path)],
     t.kind!=='player'&&['FolderOpen','在文件树定位',()=>act.reveal(t.path)],
@@ -103,6 +102,7 @@ function keydown(e){
     const tree=e.target.closest('#side-tree')
     const scene=S.tab?.kind==='scene'&&S.tab.mode!=='source'&&!inControl&&(!tree||S.layout.side==='hierarchy')
     if(codeView()?.hasFocus&&['Ctrl /','Ctrl F','Ctrl Space','F12','Shift F12','Alt Shift F'].includes(shortcut))return
+    if(shortcut==='F2'&&!scene&&(S.tab?.kind!=='script'||inControl&&!codeView()?.hasFocus))return
     let fn=entries().find(([k])=>k===shortcut)?.[3]
     if(!inControl&&['Ctrl Z','Ctrl Shift Z','Ctrl Y'].includes(shortcut))fn=()=>undo(shortcut!=='Ctrl Z')
     if(!inControl&&!phone()&&shortcut==='Shift Space')fn=()=>$('maximize').click()
@@ -121,7 +121,7 @@ function keydown(e){
     if(!e.repeat)guard(fn)()
 }
 export function commands(){
-    Object.assign(act,{palette,tabMenu,format,products,localNotice})
+    Object.assign(act,{symbolAction,palette,tabMenu,format,products,localNotice})
     $('palette').onclick=()=>palette()
     $('project').onclick=projectMenu;$('settings').onclick=preferences
     $('export').onclick=exportMenu;$('cursor').onclick=guard(goLine)

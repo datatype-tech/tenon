@@ -1,5 +1,6 @@
 // Lexical index for navigation and completions. Type diagnostics come from bid check.
 import {state as S,source,ext} from './core.js'
+import {scopeIndex} from './bid-scope.js'
 import {standard,standardMembers,apiFile} from './standard.js'
 const cache=new Map()
 const identifier=/[A-Za-z_]\w*/g
@@ -18,7 +19,7 @@ export function moduleFile(name,path='') {
 export function parse(path,text) {
     const masked=mask(text), symbols=[],braces=[],imports=[],fields=new Map()
     let next=null,row=1,prev=0
-    const tokens=/\b(var|const)\s+(?:static\s+)?([A-Za-z_]\w*)|\bdefine\s*\(|\bimplement\s+([\w.:]+)|\bimport\s*\(|[{}]/g
+    const tokens=/\b(var|const)\s+(?:(?:static|const)\s+)?([A-Za-z_]\w*)|\bdefine\s*\(|\bimplement\s+([\w.:]+)|\bimport\s*\(|[{}]/g
     for(const match of masked.matchAll(tokens)){
         const [token,decl,name,implementation]=match
         const start=match.index
@@ -40,7 +41,7 @@ export function parse(path,text) {
         const signature=suffix.match(/^\s*(\([^)]*\))\s*(?:extends\s+[\w.]+(?:\([^)]*\))?\s*)?(=>\s*\{)?/)
         const parent=braces.findLast(Boolean)
         const binding=suffix.match(/^\s*=\s*(?:import\s*\(\s*"([\w.]+)"\s*\)|(\w+))(?:\.(\w+))?/)
-        const type=macro?'macro':signature?(/^[A-Z]/.test(id)?'class':'function'):decl==='const'?'constant':'variable'
+        const type=macro?'macro':signature?(/^[A-Z]/.test(id)?'class':'function'):decl==='const'||/\bconst\s/.test(token)?'constant':'variable'
         const lineStart=text.lastIndexOf('\n',from-1)+1
         const entry={path,name:id,type,from,line:row,column:from-lineStart+1,owner:parent?.name||'',depth:braces.length,
             private:/\bprivate\s*$/.test(text.slice(lineStart,start)),
@@ -51,7 +52,7 @@ export function parse(path,text) {
         if(binding)fields.set(id,entry)
         symbols.push(entry)
     }
-    return {text,symbols,imports,fields}
+    return {path,text,symbols,imports,fields}
 }
 export function index(path,text=source(path)??'') {
     if(cache.get(path)?.text!==text)cache.set(path,parse(path,text))
@@ -70,14 +71,15 @@ function imported(path,name) {
     return source(root)!==undefined?root:null
 }
 export function members(path,before,pos,info=index(path)) {
-    const library=standardMembers(before,info.fields)
+    const fields=scopeIndex(info).visible(pos)
+    const library=standardMembers(before,fields)
     if(library)return library
     const direct=before.match(/import\s*\(\s*"([\w.]+)"\s*\)\s*\.$/)
     const owner=before.match(/(\w+)\s*(?:\.|::)$/)?.[1]
     if(!direct&&!owner)return null
     if(owner==='this')return info.symbols.filter(s=>s.owner===contextAt(path,pos,info)?.name&&s.depth===1)
-    const record=info.fields.get(owner)
-    const mod=direct?.[1]||record?.import||info.fields.get(record?.alias)?.import
+    const record=fields.get(owner)
+    const mod=direct?.[1]||record?.import||fields.get(record?.alias)?.import
     const file=mod?imported(path,mod):path
     const cls=record?.construct||(!mod?owner:'')
     if(!file)return []
@@ -89,18 +91,20 @@ export function target(path,pos,text) {
     const imported=info.imports.find(i=>pos>=i.from+6&&pos<=i.to)
     if(imported&&standard(imported.name))return standard(imported.name)
     if(imported&&source(imported.path)!==undefined)return {path:imported.path,from:0,line:1,name:imported.name,type:'module'}
-    const start=pos-(info.text.slice(Math.max(0,pos-160),pos).match(/\w*$/)?.[0].length||0)
-    const name=info.text.slice(start,start+160).match(/^\w+/)?.[0]
-    if(!name)return
+    const env=scopeIndex(info)
+    const token=env.token(pos)
+    if(token<0)return
+    const start=env.offsets[token]
+    const name=info.text.slice(start).match(/^\w+/)?.[0]
+    const resolved=env.binding(token)
+    if(resolved)return resolved.symbol
     const before=info.text.slice(Math.max(0,start-200),start)
     const candidates=members(path,before,start,info)
     const exact=candidates?.find(s=>s.name===name)
     if(exact)return exact
-    const local=info.symbols.filter(s=>s.name===name)
-    const context=contextAt(path,pos,info)
-    const result=local.findLast(s=>s.from<=pos&&s.owner===context?.name)||local.find(s=>!s.owner)||local[0]
-    if(result)return result
-    const global=scripts().flatMap(p=>index(p).symbols.filter(s=>s.name===name&&!s.private&&s.depth<2))
+    const macro=info.symbols.find(s=>s.type==='macro'&&s.name===name)
+    if(macro&&!candidates)return macro
+    const global=scripts().flatMap(p=>index(p).symbols.filter(s=>s.name===name&&!s.private&&(s.depth===0||candidates&&s.depth===1)))
     return global.length===1?global[0]:undefined
 }
 export function importsFromScripts(){

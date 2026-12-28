@@ -64,3 +64,25 @@ dialog.collection{width:min(600px,calc(100vw - 26px));max-height:88dvh}
 .project-row button span.stack{gap:3px;padding:0}
 @media(max-width:560px){.project-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
 .project-choices button{padding:9px;gap:2px}.project-choices .icon{margin-bottom:2px}}
+
+dialog.rename-box{width:min(660px,calc(100vw - 26px));max-height:88dvh}
+.rename-box .stack{min-height:0}
+.rename-box input{min-width:0;flex:1;font-family:var(--code)}
+.rename-box .solid{flex-shrink:0;gap:6px}
+.rename-box [role=status]{overflow-wrap:anywhere;max-height:6em;overflow:auto}
+.rename-box .row{gap:10px}
+.rename-sites{max-height:43dvh;border-top:1px solid var(--line);padding-top:7px}
+.rename-hit{width:100%;justify-content:flex-start;padding:6px 9px;min-height:34px}
+.rename-hit .number{width:3em;text-align:right;font:12px var(--code);color:var(--muted);flex:none}
+.rename-hit code{flex:1;text-align:left;white-space:pre;font:12.5px var(--code)}
+.rename-hit code{display:flex;min-width:0}
+.rename-hit mark,.rename-hit ins{max-width:44%;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}
+.rename-before{overflow:hidden;flex:0 4 auto;display:flex;justify-content:flex-end;min-width:0}
+.rename-after{min-width:0;flex:0 3 auto}
+.rename-hit mark{color:#f5c681;background:#f4b34515;border-radius:3px}
+.rename-hit .rewrite mark{color:#f9a597;text-decoration:line-through}
+.rename-hit ins{color:#8adbbe;text-decoration:none;background:#66cc9a1a}
+.rename-hit ins:not(:empty){margin-left:6px}
+.rename-hit.decl .small{color:#7dd0ab;flex:none}
+.rename-hit.decl{background:#6ad7ae0b}
+.rename-hit:hover{background:#3c3e47}

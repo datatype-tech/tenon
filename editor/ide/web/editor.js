@@ -24,16 +24,10 @@ function language(t) {
     if(suffix==='md')return [cm.markdown()]
     return []
 }
-function jumpRef(v) {
-    const word=v.state.wordAt(v.state.selection.main.head)
-    if(!word)return false
-    act.search(v.state.sliceDoc(word.from,word.to),true)
-    return true
-}
 function keys() {
     return cm.keymap.of([
         {key:'Tab',run:completeTab},cm.indentWithTab,
-        {key:'F12',run:()=>definition()},{key:'Shift-F12',run:jumpRef},
+        {key:'F12',run:()=>definition()},{key:'Shift-F12',run:()=>{guard(act.symbolAction)();return true}},
         {key:'Mod-/',run:cm.toggleComment},{key:'F8',run:cm.nextDiagnostic},
         {key:'Alt-Shift-f',run:()=>{act.format();return true}},
         ...cm.closeBracketsKeymap,...cm.defaultKeymap,...cm.historyKeymap,...cm.searchKeymap,

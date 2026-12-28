@@ -1,6 +1,7 @@
 import {autocompletion,hoverTooltip,snippetCompletion,syntaxTree,completionStatus,acceptCompletion} from './vendor.js'
 import {act,el,span,ext,state as S,file,label,guard} from './core.js'
-import {index,contextAt,scripts,members,target,modulePath} from './symbols.js'
+import {scopeIndex} from './bid-scope.js'
+import {index,scripts,members,target,modulePath} from './symbols.js'
 import {keywords,builtins,tmlWords} from './bid.js'
 import {standardNames} from './standard.js'
 
@@ -56,11 +57,8 @@ function completions(ctx) {
         const fields=members(path,before,start)
         if(fields)options.push(...fields.map(from))
         else {
-            const owner=contextAt(path,start)
-            const locals=index(path).symbols.filter(s=>s.depth===0||s.owner===owner?.name||s.from<start&&
-                s.from>=owner?.from&&s.end<=owner?.end)
-            const seen=new Set()
-            for(const symbol of locals.reverse())if(!seen.has(symbol.name)){options.push(from(symbol));seen.add(symbol.name)}
+            const symbols=scopeIndex(index(path)).visible(start)
+            options.push(...[...symbols.values()].map(from))
             options.push(...templates,...[...keywords,'private','export','null'].map(label=>({label,type:'keyword'})),
                 ...builtins.map(label=>({label,type:'function',detail:'Bid'})))
         }
