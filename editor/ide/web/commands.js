@@ -1,3 +1,4 @@
+import {togglePair,paired} from './panes.js'
 import {createFilm} from './timeline-files.js'
 import {$,act,state as S,on,emit,guard,toast,btn,icon,el,base,dir,file,label,ext,span,demo,tabFor,modified,blob,dirty,
     setting,log,download,url,fileIcon,phone,textOf,join} from './core.js'
@@ -44,6 +45,8 @@ function entries(){
     return [
         ...(demo?[['','Folders','浏览器项目库 · 新建与导入',()=>act.library()]]:[]),
         ['Ctrl F5','Aperture','单独试玩当前关卡',()=>act.playLevel()],
+        ['Ctrl \\','Columns2',paired()?'合并编辑栏':'并排编辑文件',togglePair],
+        ['Alt F12','SplitSquareHorizontal','在旁边打开定义',()=>definition(undefined,true)||toast('未找到定义')],
         ['Ctrl P','FileSearch','快速打开文件',()=>palette()],['Ctrl Shift P','Command','命令面板',()=>palette('commands')],
         ['Ctrl N','FilePlus','新建 Bid 脚本',()=>act.newFile('script','')],['','Box','新建场景',()=>act.newFile('scene',file('assets')?'assets':'')],
         ['','Gamepad2','操作设置 · 键鼠、手柄、触屏与提示',act.openControls],
@@ -93,6 +96,7 @@ function tabMenu(t,anchor) {
     t.editable&&['Save','保存',()=>act.save(false,t)],t.editable&&['RefreshCw','检查磁盘版本',()=>act.checkDisk(t,true)],
     t.kind==='script'&&['TextSearch','查找引用',()=>{act.activate(t);return symbolAction()},'Shift F12'],
     t.kind==='script'&&t.editable&&['Pencil','重命名 Bid 符号',()=>{act.activate(t);return symbolAction(true)},'F2'],
+    t.cm&&!S.playing&&['Columns2',t===S.tab?'选择并排文件':'在旁边打开',()=>act.pairWith(t)],
     t.cm&&['Download','下载当前文本',()=>blob(textOf(t),base(t.path))],
     t.kind!=='player'&&['Clipboard','复制路径',()=>act.copyText(t.path)],
     t.kind!=='player'&&['FolderOpen','在文件树定位',()=>act.reveal(t.path)],

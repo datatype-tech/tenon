@@ -24,7 +24,7 @@ function from(symbol) {
         info:symbol.detail+'\n'+label(symbol.path)+' · '+symbol.line,boost:2}
 }
 function completions(ctx) {
-    const tab=S.tab
+    const tab=S.tabs.find(t=>t.cm===ctx.state)||S.tab
     if(!tab)return null
     const path=tab.path
     const mod=ctx.matchBefore(/import\s*\(\s*"[\w.]*$/)
@@ -72,8 +72,9 @@ export function completeTab(view) {
     return false
 }
 export const hints=hoverTooltip((view,pos)=>{
-    if(S.tab?.kind!=='script')return null
-    const symbol=target(S.tab.path,pos)
+    const tab=S.tabs.find(t=>t.cm===view.state)
+    if(tab?.kind!=='script')return null
+    const symbol=target(tab.path,pos)
     if(!symbol)return null
     const range=view.state.wordAt(pos)
     if(!range)return null
@@ -85,11 +86,12 @@ export const hints=hoverTooltip((view,pos)=>{
         return {dom}
     }}
 },{hoverTime:420})
-export function definition(pos) {
+export function definition(pos,beside=false) {
     const tab=S.tab
     if(tab?.kind!=='script')return false
     const symbol=target(tab.path,pos??tab.cm.selection.main.head)
     if(!symbol||!file(symbol.path))return false
-    guard(act.goto)(symbol.path,symbol.line,symbol.column||1)
+    if(beside&&!S.playing)guard(act.showDefinition)(symbol)
+    else guard(act.goto)(symbol.path,symbol.line,symbol.column||1)
     return true
 }

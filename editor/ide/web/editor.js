@@ -1,3 +1,4 @@
+import {scrolled,reposition} from './source-position.js'
 import * as cm from './vendor.js'
 import {bid,tml,theme,fold} from './bid.js'
 import {completion,hints,definition,completeTab} from './assistance.js'
@@ -15,12 +16,13 @@ function remember(tab,transaction){
     for(const effect of transaction.effects)if(effect.is(picks))tab.picks=effect.value.after
 }
 let view
+const mounted=new Map()
 const options=new cm.Compartment(),readonly=new cm.Compartment()
 export const codeView=()=>view
 function settings() {
     const config=S.settings
     return [cm.EditorState.tabSize.of(config.tabSize),cm.indentUnit.of(' '.repeat(config.tabSize)),
-        config.wrap||innerWidth<625||S.playing&&S.tab?.kind==='script'&&S.layout.liveSplit?cm.EditorView.lineWrapping:[],cm.EditorView.theme({'&':{fontSize:config.font+'px'}},{dark:true})]
+        config.wrap||innerWidth<625||$('stage').classList.contains('paired')||S.playing&&S.tab?.kind==='script'&&S.layout.liveSplit?cm.EditorView.lineWrapping:[],cm.EditorView.theme({'&':{fontSize:config.font+'px'}},{dark:true})]
 }
 function language(t) {
     const suffix=ext(t.path)
@@ -51,17 +53,21 @@ function create(tab) {
         cm.EditorState.allowMultipleSelections.of(true),cm.search({top:true}),cm.lintGutter(),
         theme,language(tab),suffixHints(tab),keys(),options.of(settings()),readonly.of(cm.EditorState.readOnly.of(!tab.editable)),
         cm.EditorView.contentAttributes.of({'aria-label':'源代码 · '+tab.path,autocapitalize:'off',spellcheck:'false'}),
-        cm.EditorView.domEventHandlers({mousedown(e,v){
+        cm.EditorView.domEventHandlers({scroll(e,pane){
+            if(mounted.get(tab)!==pane||e.target!==pane.scrollDOM)return false
+            scrolled(tab,pane)
+            return false
+        },mousedown(e,v){
             if(!(e.ctrlKey||e.metaKey)||e.button!==0)return false
             const pos=v.posAtCoords(e)
-            if(pos!==null&&definition(pos)){e.preventDefault();return true}
+            if(pos!==null&&definition(pos,e.altKey)){e.preventDefault();return true}
             return false
         }}),cm.EditorView.updateListener.of(update=>{
-            if(view!==update.view||S.tab!==tab)return
+            if(mounted.get(tab)!==update.view)return
             tab.cm=update.state
             for(const tr of update.transactions)remember(tab,tr)
             if(update.docChanged)changed(tab,update.changes)
-            if(update.docChanged||update.selectionSet)cursor()
+            if(S.tab===tab&&(update.docChanged||update.selectionSet))cursor()
         })
     ]})
 }
@@ -69,20 +75,39 @@ export function prepare(tab) {
     if(!tab.cm&&tab.text!==undefined)tab.cm=create(tab)
     return tab
 }
-export function setView(tab) {
-    if(!tab?.cm||$('code').hidden) {
-        if(view){view.destroy();view=null}
-        return
+export function setView(tab,pair) {
+    const docs=pair||[null,tab?.cm&&!$('code').hidden?tab:null]
+    const targets=[$('other-code'),$('code')]
+    for(const [t,pane] of mounted){
+        if(pane.dom.parentElement===targets[docs.indexOf(t)])continue
+        t.scroll=pane.scrollDOM.scrollTop
+        mounted.delete(t)
+        pane.destroy()
     }
-    if(view){if(view.state!==tab.cm)view.setState(tab.cm);else view.requestMeasure()}
-    else view=new cm.EditorView({state:tab.cm,parent:$('code')})
-    view.dispatch({effects:options.reconfigure(settings())})
-    view.scrollDOM.scrollTop=tab.scroll||0
+    for(const [index,t] of docs.entries()){
+        if(!t)continue
+        let pane=mounted.get(t)
+        const mode=pair?2:S.playing&&S.layout.liveSplit?1:0
+        const update=!pane||pane.state!==t.cm||pane.tenonMode!==mode
+        if(!pane){
+            pane=new cm.EditorView({state:t.cm,parent:targets[index]})
+            mounted.set(t,pane)
+        }else if(pane.state!==t.cm)pane.setState(t.cm)
+        if(update){
+            pane.tenonMode=mode
+            pane.dispatch({effects:options.reconfigure(settings())})
+            reposition(t,pane)
+        }
+        pane.requestMeasure()
+    }
+    view=mounted.get(tab)||null
+    act.focusCode=()=>view?.focus()
     cursor()
 }
 export function change(tab,spec) {
     prepare(tab)
-    if(view&&tab===S.tab&&view.state===tab.cm)view.dispatch(spec)
+    const pane=mounted.get(tab)
+    if(pane&&pane.state===tab.cm)pane.dispatch(spec)
     else {
         const transaction=tab.cm.update(spec)
         tab.cm=transaction.state
@@ -129,7 +154,14 @@ export function cursor() {
     emit('cursor',line.number)
 }
 export function refreshSettings() {
-    if(view)view.dispatch({effects:options.reconfigure(settings())})
+    for(const pane of mounted.values()){
+        const head=pane.state.selection.main.head
+        const visible=pane.visibleRanges.some(r=>r.from<=head&&head<=r.to)
+        pane.dispatch({effects:options.reconfigure(settings())})
+        if(visible&&pane.tenonMode===2)requestAnimationFrame(()=>{
+            if(pane.dom.isConnected)pane.dispatch({effects:cm.EditorView.scrollIntoView(pane.state.selection.main.head,{y:'nearest',yMargin:25})})
+        })
+    }
 }
 export function format() {
     const t=S.tab

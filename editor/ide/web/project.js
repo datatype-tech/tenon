@@ -1,7 +1,8 @@
 import {state as S,act,$,api,base,ext,query,request,guard,log,emit,on,debounce,dirty,tabFor,file,toast,within,setting,demo} from './core.js'
 import {importsFromScripts} from './symbols.js'
 import {withLevels,levelsSetup} from './levels.js'
-import {remember} from './drafts.js'
+import {restorePair} from './panes.js'
+import {remember,restorePosition} from './drafts.js'
 
 export async function refreshSources() {
     const listing=await api('sources')
@@ -96,10 +97,11 @@ export async function resumeProject() {
     const film=[...S.files.values()].find(f=>f.path.endsWith('.film.json'))?.path
     const defaults=[level,motion,film,gameplay?.path,'main.bid'].filter(Boolean).map(path=>({path}))
     const tabs=(session?.tabs||defaults).filter(t=>t&&file(t.path)).slice(0,64)
-    for(const {path,mode} of tabs) {
-        try {await act.open(path,mode,false)}
+    for(const info of tabs) {
+        try {restorePosition(await act.open(info.path,info.mode,false),info)}
         catch(e){log(e.message,'error')}
     }
+    restorePair(session?.pair)
     if(!S.tabs.length)await act.open('main.bid')
     else act.activate(tabFor(session?.active)||S.tabs[0])
     act.drawDock()

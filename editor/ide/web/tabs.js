@@ -1,3 +1,4 @@
+import {arrange,markHeaders,headers,exitPane,panesSetup,togglePair,paired} from './panes.js'
 import {isTimeline} from './timeline-files.js'
 import {$,act,base,btn,dir,el,ext,file,fileIcon,guard,icon,span,api,query,emit,state as S,tabFor,dirty,
     toast,setting,phone,demo,modified,log,names,textOf,typeOf,on,join} from './core.js'
@@ -51,24 +52,26 @@ function activate(t) {
     if(codeView()&&old)old.scroll=codeView().scrollDOM.scrollTop
     S.tab=t||null
     S.asset=null;S.inspecting='auto'
+    const pair=arrange(old,t)
     remember();renderTabs()
     const empty=!t,game=t?.kind==='player',scene=t?.kind==='scene'
     const debugging=S.playing&&t?.kind==='script'
-    const split=debugging?S.layout.liveSplit:t?.mode==='split'&&visual(t)
+    const split=debugging?S.layout.liveSplit:!!pair||t?.mode==='split'&&visual(t)
     const code=t?.cm&&(t.mode==='source'||split)
     $('empty').hidden=!empty
     $('visual-pane').hidden=!scene||t.mode==='source'
     $('viewer').hidden=empty||game||scene||t.mode==='source'
     $('code').hidden=!code;$('game').hidden=!(game||debugging&&split)
     $('stage').classList.toggle('split',!!split);$('divider').hidden=!split
-    $('modes').hidden=!visual(t);$('split').disabled=!visual(t)&&!debugging
-    $('split').title=debugging?'并排显示代码与游戏':'拆分代码与视口'
+    headers(pair)
+    $('modes').hidden=!visual(t);$('split').disabled=!visual(t)&&!debugging&&(!code||S.playing)
+    $('split').title=debugging?'并排显示代码与游戏':pair?'合并编辑栏':visual(t)?'拆分代码与视口':'并排编辑文件'
     $('split').setAttribute('aria-label',$('split').title)
     if(visual(t))$('visual').childNodes[1].textContent=scene?'场景':t.kind==='motion'?'动画图':t.kind==='timeline'?'时间轴':t.kind==='controls'?'操作':'模型'
     for(const name of ['source','visual','split'])$(name).setAttribute('aria-pressed',t?.mode===name)
-    if(debugging)$('split').setAttribute('aria-pressed',!!split)
+    if(debugging||pair)$('split').setAttribute('aria-pressed',!!split)
     $('crumb-bar').hidden=empty
-    if(code)setView(t)
+    if(code)setView(t,pair)
     else setView()
     cursor()
     if(empty)welcome()
@@ -123,6 +126,7 @@ function renderTabs() {
     bar.querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'})
 }
 function sync() {
+    markHeaders()
     const t=S.tab, count=modified().length
     const can=!!(t?.editable&&t.cm)
     $('undo').disabled=!can||!undoDepth(t.cm);$('redo').disabled=!can||!redoDepth(t.cm)
@@ -141,9 +145,10 @@ async function close(t=S.tab,force=false) {
         if(!choice||choice==='save'&&!(await act.save(false,t)))return false
     }
     if(t.editable)discard(t.path)
-    const at=S.tabs.indexOf(t)
+    const at=S.tabs.indexOf(t),neighbor=exitPane(t)
     S.tabs.splice(at,1)
-    if(t===S.tab)activate(S.tabs[Math.min(at,S.tabs.length-1)])
+    if(neighbor)activate(neighbor)
+    else if(t===S.tab)activate(S.tabs[Math.min(at,S.tabs.length-1)])
     else {renderTabs();remember();sync()}
     emit('closed',t)
     return true
@@ -159,7 +164,7 @@ async function go(path,line=1,column=1,length=0) {
 export function tabs(){
     new ResizeObserver(()=>$('tabs').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'})).observe($('tabs'))
     Object.assign(act,{open,activate,close,goto:go,sync,renderTabs})
-    navigation()
+    navigation();panesSetup()
     S.layout.liveSplit=setting('game-split')!==false
     protectTabs()
     for(const mode of ['source','visual','split'])$(mode).onclick=()=>{
@@ -167,7 +172,8 @@ export function tabs(){
             S.layout.liveSplit=!S.layout.liveSplit
             setting('game-split',S.layout.liveSplit)
             activate(S.tab)
-        }else if(visual(S.tab)){S.tab.mode=S.tab.mode===mode&&mode==='split'?'visual':mode;activate(S.tab)}
+        }else if(mode==='split'&&(paired()||!visual(S.tab)))togglePair()
+        else if(visual(S.tab)){S.tab.mode=S.tab.mode===mode&&mode==='split'?'visual':mode;activate(S.tab)}
     }
     $('tab-more').onclick=()=>act.tabMenu(S.tab,$('tab-more'))
     $('undo').onclick=()=>undo(false);$('redo').onclick=()=>undo(true)

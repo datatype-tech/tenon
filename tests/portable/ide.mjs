@@ -4,6 +4,7 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {refactor} from './ide_refactor.mjs'
+import {panes} from './ide_panes.mjs'
 import {navigation} from './ide_navigation.mjs'
 import {actor} from './ide_model.mjs'
 import {browser} from './chrome.mjs'
@@ -162,6 +163,7 @@ await browser(mode==='player',async({call,script,errors})=>{
     await evaluate("const a=await import('./assistance.js');a.definition(app.tab.saved.indexOf('write_error')+2)")
     await until("app.tab.path==='$sdk/guides/bid-api.md'")
     assert.equal(await script("app.tab.cm.doc.lineAt(app.tab.cm.selection.main.head).text"),'write_error(str) → bool')
+    await panes({evaluate,script,click,call,until,size,ready})
     await navigation({evaluate,script,click,call,until})
     await open('game/meridian.bid')
     await evaluate("const t=app.tab,pos=t.saved.indexOf('state.step('),code='print(std.math.min(1, 2)); ';"+

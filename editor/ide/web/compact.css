@@ -34,7 +34,7 @@
   #metrics span.row{display:none}
   #stage.split{flex-direction:column}
   #divider{height:5px;width:100%;cursor:row-resize}
-  #stage.split #visual-pane,#stage.split #viewer,#stage.split #game{height:var(--split)}
+  #stage.split #visual-pane,#stage.split #viewer,#stage.split #game,#stage.paired #other-code{height:var(--split)}
   .asset-tree{width:145px}
   #asset-list{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));padding:7px}
   .tree-row{height:33px}
@@ -55,7 +55,7 @@
   input,select{font-size:14px}
   .cm-editor .cm-lineNumbers .cm-gutterElement{min-width:21px;padding-inline:0 2px}
   .cm-editor .cm-gutters{padding:0}
-  #code .cm-line{padding-left:6px}
+  .source-pane .cm-line{padding-left:6px}
 }
 @media(max-width:625px){
   #palette,#project i,#save span,#export span,#run span,#undo-redo+.sep,#metrics,#dock-max{display:none}

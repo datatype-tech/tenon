@@ -54,14 +54,14 @@ export async function checkDisk(t,manual=false) {
         if(manual)await diff(t,fresh)
         return
     }
-    Object.assign(t,fresh,{cm:null,saved:fresh.text,conflict:false})
+    Object.assign(t,fresh,{cm:null,saved:fresh.text,conflict:false,topLine:null})
     if(t.path==='assets/tenon.controls.json')t.kind='controls'
     else if(isTimeline(t.path,t.text))t.kind="timeline"
     prepare(t)
     markers(t,S.issues)
     S.sources[t.path]=fresh.text
     S.files.set(t.path,fresh)
-    if(t===S.tab)act.activate(t)
+    if(t===S.tab||S.pair?.includes(t))act.activate(S.tab)
     log('重新载入 · '+t.path)
 }
 let saving
