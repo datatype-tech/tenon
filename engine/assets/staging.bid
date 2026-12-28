@@ -17,8 +17,19 @@ var Stage() => {
     private var events=0;
     private var spent=0;
 
+    // Only commit swaps the writable slot. A retry can discard a half-built
+    // candidate without modifying the active scene or its shared arrays.
+    var writable=import("engine.render.geometry").Storage();
+    private var live=import("engine.render.geometry").Storage();
+    var commit() => {
+        const old=live;
+        live=writable;
+        writable=old;
+    }
+
     // A take transfers the scene and its native handles to World.
     var clear(take) => {
+        if (take) this.commit();
         if (started && !take) work.scene.release();
         if (started) work=assets.Preparation();
         region= -1; buffered=false; ready=false;
@@ -45,7 +56,7 @@ var Stage() => {
             const source=std.result(import("std.fs").read(file));
             if (!source.ok) return this.fail("cannot read "+file);
             work.begin(source.value,file,true);
-            work.scene.geometry.borrow(active);
+            work.scene.geometry.stage(writable,active);
             work.layers.plan(catalog,region);
             started=true;
             if (work.error!="") return this.fail(work.error);

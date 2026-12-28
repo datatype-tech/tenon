@@ -173,7 +173,7 @@ var World() => {
         var loaded=import("engine.assets.level").Preparation();
         loaded.begin(source.value,file,true);
         loaded.layers.plan(groups,target);
-        loaded.scene.geometry.borrow(scene.geometry);
+        loaded.scene.geometry.stage(stage.writable,scene.geometry);
         loaded.step(0,0.0);
         loaded.scene.geometry.detached();
         io.select(0);
@@ -184,6 +184,7 @@ var World() => {
         }
         if (current>=0) scene.retire(loaded.scene.image_id());
         scene=loaded.scene;
+        stage.commit();
         current=target;
         changed=true;
         return 1;

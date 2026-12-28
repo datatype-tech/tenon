@@ -52,6 +52,8 @@ tenon_test(cli.model_cache "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DI
     "$<TARGET_FILE:tenon_native>")
 tenon_test(cli.regions "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/regions.py"
     "${BID}" "$<TARGET_FILE:tenon_native>")
+tenon_test(cli.region_storage "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/region_storage.py"
+    "${BID}" "$<TARGET_FILE:tenon_native>")
 tenon_test(cli.layers "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/layers.py"
     "${app}" "${BID}" "$<TARGET_FILE:tenon_native>")
 tenon_cli_test(studio studio)

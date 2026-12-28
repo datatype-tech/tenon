@@ -1,0 +1,36 @@
+private var args=import("std.process");
+
+var main() => {
+    var world=import("engine.assets.regions").World();
+    for (n in 0..4) {
+        const staged=n%2==1;
+        if (!world.open(args.arg(staged ? 2 : 1))) return 1;
+        for (i in 0..24) {
+            const side=i%2;
+            var state=world.advance(side,-1);
+            if (staged) {
+                if (state!=0 || (i>0 && world.scene.geometry.position(0)[0]!=99.0)) return 2;
+                state=world.advance(side,-1);
+            }
+            const g=world.scene.geometry;
+            if (state!=1 || !world.changed || world.current!=side || g.parts()!=2 ||
+                g.vertices()!=24576 || g.triangles()!=8192 || g.element(1,0)!=12288 ||
+                g.position(0)[0]!=double(side) || g.position(12288)[0]!=double(1-side) ||
+                g.reused_vertices()!=0) return 3;
+            g.deform(0,[99.0,0.0,0.0],[0.0,1.0,0.0]);
+            if (i%6==2) {
+                // The first declared mesh is valid. The second entity fails.
+                if (staged && world.advance(side,2)!=1) return 4;
+                if (world.advance(2,-1)!= -1 || world.current!=side ||
+                    world.scene.geometry.position(0)[0]!=99.0) return 5;
+                world.retry();
+            }
+            if (staged && i%6==3) {
+                if (world.advance(side,1-side)!=1 || world.advance(side,-1)!=1 ||
+                    world.scene.geometry.position(0)[0]!=99.0 || world.preparing()>=0) return 6;
+            }
+        }
+        world.close();
+    }
+    return 0;
+}

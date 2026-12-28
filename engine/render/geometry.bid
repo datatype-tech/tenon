@@ -3,6 +3,18 @@ private var c=import("std.collections");
 private var indexed=import("native.mesh");
 private var models=import("engine.render.model_handoff");
 
+// Region transitions alternate between two sets of large shared arrays.
+// A new scene still owns its upload ticket, edits and document identities.
+var Storage() => {
+    var data=c.doubles();
+    var history=c.doubles();
+    var animated=c.bools();
+    var changed=c.numbers();
+    var indices=c.numbers();
+    var ranges=c.numbers();
+    var lod=import("engine.render.clusters.hierarchy").Tree();
+}
+
 // A scene owns the decoded geometry. Uploading a new transform does not
 // require the original asset file or a live native decoder.
 var Geometry() => {
@@ -27,6 +39,21 @@ var Geometry() => {
         return copy;
     }
     var borrow(previous) => { pending=previous.sources(); }
+    // Attach only to a fresh candidate before its first entity. The donor
+    // remains readable through cancellation, error and partial decoding.
+    var stage(storage,previous) => {
+        data=storage.data; data.clear();
+        history=storage.history; history.clear();
+        animated=storage.animated; animated.clear();
+        changed=storage.changed; changed.clear();
+        indices=storage.indices; indices.clear();
+        ranges=storage.ranges; ranges.clear();
+        lod=storage.lod;
+        lod.invalidate();
+        lod.order.clear();
+        lod.selected.clear();
+        this.borrow(previous);
+    }
     var detached() => {
         pending.uploaded(documents,this.vertices(),this.triangles(),cache);
         pending=models.Source();
