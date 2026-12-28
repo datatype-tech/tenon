@@ -35,8 +35,8 @@
         const canvas=find('tenon-game')
         const status=find('status')
         setInterval(()=>{
-            const {renderer,frames,completed,workers,submitted,rays,aa}=canvas.dataset
-            send('stats',{renderer,frames,completed,submitted,workers,rays,aa,triangles:canvas.dataset.triangles,width:canvas.width,height:canvas.height,
+            const {renderer,frames,completed,workers,submitted,rays,aa,triangles,retainedTriangles}=canvas.dataset
+            send('stats',{renderer,frames,completed,submitted,workers,rays,aa,triangles,retainedTriangles,width:canvas.width,height:canvas.height,
                 paused:find('freeze')?.getAttribute('aria-pressed')==='true',
                 status:status && !status.hidden ? status.querySelector('span')?.textContent : ''})
         },350)

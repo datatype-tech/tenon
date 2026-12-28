@@ -30,6 +30,7 @@ function stats(){
     pair(root,'分辨率',s.width+' × '+s.height)
     if(s.rays)pair(root,'采样宽度',s.rays+' px'+(s.aa?' · '+s.aa.toUpperCase():''))
     if(s.triangles)pair(root,'三角形',Number(s.triangles).toLocaleString())
+    if(s.retainedTriangles!==undefined)pair(root,'复用三角形',Number(s.retainedTriangles).toLocaleString())
     pair(root,'游戏帧',s.frames||0)
     pair(root,'运行',s.paused?'暂停':'进行中')
     if(s.paused&&+s.submitted>+(s.completed||0))pair(root,'光追任务','等待当前画面完成')

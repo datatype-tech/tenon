@@ -96,7 +96,7 @@ export function inspect(canvas, engine, english, visible, streaming) {
         el('sampling-mode').textContent = (english ? 'Samples ' : '采样 ') + point.rays + ' px · ' +
             point.aa.toUpperCase() + (point.filter==='off' ? '' : ' · '+point.filter);
         el('tenon-count').textContent = (english ? 'Triangles ' : '三角形 ')+point.scene.triangles+
-            ' · BVH '+point.scene.nodes;
+            (english?' · Reused ':' · 复用 ')+point.scene.retainedTriangles+' · BVH '+point.scene.nodes;
         const film = point.film;
         el('sampling-progress').textContent = film ? (english ? 'World ' : '场景 ') +
             film.width+'×'+film.height+' · '+(film.tracking ? (english ? 'reprojecting' : '重投影') :

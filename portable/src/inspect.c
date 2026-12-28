@@ -1,4 +1,5 @@
 #include "inspect.h"
+#include "retained.h"
 #include "trace.h"
 #include "monitor.h"
 #include <stdio.h>
@@ -23,6 +24,9 @@ EXPOSE("tenon_channel") int port_set_channel(int mode) {
 }
 
 #ifdef __wasm__
+EXPOSE("tenon_retained") int port_retained(void) {
+    return port_reused_faces();
+}
 EXPOSE("tenon_triangles") int port_triangles(void) {
     return world.count;
 }

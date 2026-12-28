@@ -51,7 +51,7 @@ def main():
     parser.add_argument("records", nargs="*", metavar="TRACE.json", type=Path)
     parser.add_argument("-o", "--output", required=True, metavar="REPORT.html", type=Path)
     parser.add_argument("--metric", default="host", choices=(
-        "host", "interval", "gpuTrace", "gpuFill", "gpuPost", "triangles",
+        "host", "interval", "gpuTrace", "gpuFill", "gpuPost", "triangles", "retainedTriangles",
         "nodes", "treeDepth", "leaf", "active", "queued", "resident", "decoded", "received",
         "textureSent", "textureCopied", "buffers", "written", "wasm", "gpuSlots", "gpuHits", "gpuEvicted",
         "gpuLimit", "gpuAllocated", "gpuFixed", "gpuBinding", "heapUsage", "heapBudget", "mipBytes",

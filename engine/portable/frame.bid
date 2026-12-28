@@ -15,6 +15,18 @@ private var subset(instance,indices) => {
     }
     return true;
 }
+// A cache hit keeps the exact triangles last emitted by mesh.detailed,
+// including their order, normals and projected coordinates.
+private var solid(b,kind,n) => {
+    const shapes=["box","bevel","sphere","torus","cylinder","ring","plane","triangle"];
+    var code=kind=="cube" ? 1 : 0;
+    for (i in 0..shapes.length()) if (shapes[i]==kind) { code=i+1; break; }
+    const m=b.world;
+    const keep=api.primitive(b.object,b.material,code,n,
+        m[0],m[1],m[2],m[3],m[4],m[5],m[6],m[7],m[8],m[9],m[10],m[11]);
+    if (keep!=0) return keep==1;
+    return mesh.detailed(b,kind,n) && api.remember()==1;
+}
 var Capture() => {
     var detail=0.0;
     var live=true;
@@ -82,7 +94,7 @@ var Capture() => {
             if (kind=="paged") ok=g.pages.draw(b,world.part(id));
             else if (kind=="model") ok=g.submit_cut(b,world.part(id),subset);
             else if (kind=="transient") ok=g.transient.draw(b,world.part(id));
-            else ok=mesh.detailed(b,kind,world.segments(id));
+            else ok=solid(b,kind,world.segments(id));
             if (!ok) return false;
         }
         return scene.terrain.upload(frame,world) && api.finish()==1;

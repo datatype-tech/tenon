@@ -1,5 +1,6 @@
 #include "geometry.h"
 #include "mesh.h"
+#include "retained.h"
 
 // Topology persists across frames. Each instance transforms a shared vertex
 // only once per draw, even when a deformed mesh is bound multiple times.
@@ -16,6 +17,7 @@ static float transforms[2][12];
 static int vertex_count, face_count;
 static unsigned serial;
 static int64_t token;
+static uint64_t revision;
 static int selected, current_material;
 static uint32_t current_tag;
 
@@ -49,6 +51,7 @@ int64_t tenon_mesh_allocate(int64_t frame, int32_t vertices, int32_t n) {
     indices = f;
     vertex_count = vertices;
     face_count = n;
+    ++revision;
     return ++token;
 }
 int32_t tenon_mesh_vertex_uvs(int64_t frame, int32_t i, double x, double y, double z, double nx,
@@ -56,7 +59,11 @@ int32_t tenon_mesh_vertex_uvs(int64_t frame, int32_t i, double x, double y, doub
                               double px, double py, double pz, int32_t animated) {
     if (frame != 1 || (unsigned)i >= (unsigned)vertex_count)
         return 0;
-    sources[i] = (Source){.local = {vec(x, y, z), vec(nx, ny, nz), u, v, u1, v1}, .set = true};
+    Corner local = {vec(x, y, z), vec(nx, ny, nz), u, v, u1, v1};
+    if (sources[i].set && !memcmp(&sources[i].local, &local, sizeof(local)))
+        return 1;
+    ++revision;
+    sources[i] = (Source){.local = local, .set = true};
     return 1;
 }
 int32_t tenon_mesh_face(int64_t frame, int32_t i, int32_t a, int32_t b, int32_t c) {
@@ -64,6 +71,7 @@ int32_t tenon_mesh_face(int64_t frame, int32_t i, int32_t a, int32_t b, int32_t 
         high(a, high(b, c)) >= vertex_count || !sources[a].set || !sources[b].set ||
         !sources[c].set)
         return 0;
+    ++revision;
     indices[i] = (Face){a, b, c};
     return 1;
 }
@@ -120,13 +128,15 @@ int32_t tenon_mesh_submit(int64_t frame, int32_t start, int32_t end, int32_t mat
     if (frame != 1 || start < 0 || start >= end || end > face_count ||
         !prepare(material, object, end - start))
         return 0;
+    if (port_model_range(material, current_tag, start, end, revision, transforms))
+        return 1;
     for (int i = start; i < end; i++) {
         Face f = indices[i];
         if (f.a < 0)
             return 0;
         triangle(f.a, f.b, f.c);
     }
-    return 1;
+    return tenon_port_remember();
 }
 
 // A selected cluster reuses the vertex and transform caches, without

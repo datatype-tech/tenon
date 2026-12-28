@@ -1,4 +1,5 @@
 #include "geometry.h"
+#include "retained.h"
 #include "photo_scene.h"
 #include "gpu.h"
 #include "resident.h"
@@ -8,12 +9,28 @@ _Static_assert(sizeof(Point) == VERTEX_SIZE && sizeof(Face) == 12, "packed verte
 static Point* points;
 static Face* triangles;
 static int used, count, capacity, faces;
+static int old_used, old_count;
+static bool complete, reusable;
+
+int port_vertex_count(void) {
+    return used;
+}
+bool port_advance(int v, int n) {
+    if (!reusable || v > old_used - used || n > old_count - count)
+        return false;
+    used += v;
+    count += n;
+    return true;
+}
 
 PhotoMesh port_photo_mesh(void) {
     return (PhotoMesh){points, triangles, count, NULL, NULL};
 }
 
 void port_begin_geometry(void) {
+    port_begin_ranges();
+    reusable = complete;
+    complete = false;
     used = count = 0;
     port_reset_resident();
 }
@@ -21,6 +38,8 @@ void port_free_geometry(void) {
     port_forget_world();
     free(points);
     free(triangles);
+    complete = false;
+    port_drop_ranges();
     port_free_models();
     port_free_pages();
     port_free_resident();
@@ -122,5 +141,9 @@ int32_t tenon_rt_coordinates(int64_t id, double ax, double ay, double az, double
 }
 
 int port_draw_geometry(void) {
-    return port_resolve(points, used, triangles, count);
+    bool retained = reusable && count == old_count && used == old_used && port_reused_faces() == count;
+    complete = port_resolve(points, used, triangles, count, retained) != 0;
+    old_count = count;
+    old_used = used;
+    return complete;
 }

@@ -23,6 +23,7 @@ export async function refinement({load, result, script, gpu, call}) {
         assert.equal(+state.rows,180);
         assert.equal(+state.passes,rays===160?4:1);
         assert.equal(+state.cached,demo?0:1);
+        if (!demo && ticks>1) assert.equal(+state.retainedTriangles,+state.triangles);
         const trace = await report();
         assert.equal(trace.length,ticks);
         if (gpu) {

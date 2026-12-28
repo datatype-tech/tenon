@@ -7,7 +7,7 @@ const viewer = new URL('../../editor/frames/', import.meta.url);
 const source = readFileSync(new URL('trace.js',viewer),'utf8') + '\nexport default TenonTrace;';
 const {default:{decode, stats, csv}} = await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const web = {version:1, samples:[
-    {frame:2, cpu:0, ms:21, bytes:1048576, scene:{triangles:75,leaf:8,depth:23},
+    {frame:2, cpu:0, ms:21, bytes:1048576, scene:{triangles:75,retainedTriangles:12,leaf:8,depth:23},
         regions:{reused:7, reusedBytes:1048576, blocks:{queued:5}}, pages:{count:8, resident:3}},
     {frame:3, cpu:20.25, ms:30, gpu:{trace:3, estimate:0, resolve:2.5}, pages:{count:8, resident:7}},
     {frame:4, cpu:2.5, ms:22, scene:{triangles:15}, renderer:'<i>backend</i>', buffers:{written:524288, total:4194304}}
@@ -16,7 +16,7 @@ function stage(name, frame, dur, extras={}) {
     return {cat:'tenon', ph:'X', name, dur, args:{frame,...extras}};
 }
 const native = {traceEvents:[
-    stage('trace',2,3000,{backend:'compute',triangles:50,depth:31,leaf:7,regions:{reused:9,reusedBytes:2097152}, pool:{active:21,hits:10,written:65536,
+    stage('trace',2,3000,{backend:'compute',triangles:50,retainedTriangles:25,depth:31,leaf:7,regions:{reused:9,reusedBytes:2097152}, pool:{active:21,hits:10,written:65536,
         fixed:2097152,binding:134217728,heapUsage:33554432,heapBudget:1073741824}, gpuUs:{trace:110,resolve:56}}),
     stage('bvh',2,150), stage('hud',2,13), stage('scene',2,837),
     stage('trace',0,230), stage('pose',0,80), stage('submit',0,100),
@@ -36,6 +36,8 @@ assert.equal(b.byId.get(2).tileCoverage,coverage);
 assert.deepEqual(a.rows[1].scripts,[checkpoint]);
 assert.deepEqual(b.byId.get(2).scripts,[checkpoint]);
 assert.equal(a.rows[0].frame,2);
+assert.equal(a.rows[0].retainedTriangles,12);
+assert.equal(b.byId.get(2).retainedTriangles,25);
 assert.equal(a.rows[0].regionSaved,1);
 assert.equal(a.rows[0].treeDepth,23);
 assert.equal(a.rows[0].queued,5);

@@ -13,6 +13,6 @@ typedef struct {
     uint32_t tag;
 } Point;
 
-int port_resolve(const Point* points, int used, const Face* triangles, int count);
+int port_resolve(const Point* points, int used, const Face* triangles, int count, bool retained);
 void port_forget_world(void);
 #endif

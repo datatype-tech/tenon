@@ -103,8 +103,8 @@ static bool unchanged(const Point* p, int used, const Face* f, int count) {
     return false;
 }
 
-static bool update(const Point* p, int used, const Face* f, int count) {
-    bool same = unchanged(p, used, f, count) && world.count == count;
+static bool update(const Point* p, int used, const Face* f, int count, bool retained) {
+    bool same = (retained || unchanged(p, used, f, count)) && world.count == count;
     if (!count)
         last_count = 0;
     trace_stationary = compatible(same);
@@ -122,11 +122,11 @@ static bool update(const Point* p, int used, const Face* f, int count) {
     return photo_build(&world);
 }
 
-int port_resolve(const Point* points, int used, const Face* triangles, int count) {
+int port_resolve(const Point* points, int used, const Face* triangles, int count, bool retained) {
 #ifndef __wasm__
     port_mark(SCENE_END);
 #endif
-    if (!update(points, used, triangles, count))
+    if (!update(points, used, triangles, count, retained))
         return 0;
 #ifndef __wasm__
     port_mark(BVH_END);

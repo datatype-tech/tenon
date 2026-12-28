@@ -51,7 +51,7 @@ const TenonDetails = (() => {
             vulkan:'Vulkan RT',cpu:'CPU'};
         const backend = Object.hasOwn(deviceNames,row.backend) ? deviceNames[row.backend] : row.backend;
         card('场景 · ' + (backend || '未知后端'), [
-            ['三角形', n('triangles')], ['BVH 节点', n('nodes')],
+            ['三角形', n('triangles')], ['复用三角形', n('retainedTriangles')], ['BVH 节点', n('nodes')],
             ['BVH 深度',n('treeDepth')], ['最大叶节点',n('leaf','面')],
             ['场景像素', numeric(row.width) && numeric(row.height) ? row.width+' × '+row.height : undefined],
             ['射线宽度', n('rays','px')], ['抗锯齿',row.aa?.toUpperCase()],

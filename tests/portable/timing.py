@@ -30,6 +30,7 @@ def check(game, mode, tmp, run, reference):
         assert (info["width"], info["height"], info["rays"], info["rows"]) == (384, 216, 192, 108)
         assert (info["filmWidth"], info["filmHeight"]) == (384, 216)
         assert info["aa"] == "off" and info["view"] == "beauty"
+        assert info["retainedTriangles"] == (info["triangles"] if index else 0)
         assert info["triangles"] >= 12 and info["nodes"] > 0 and info["materials"] >= 2
         assert info["passes"] == 4 and info["pass"] == min(index + 1, 4)
         assert info["cached"] == (index >= 4) and not info["tracking"]

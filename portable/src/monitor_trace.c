@@ -1,6 +1,7 @@
 #ifndef __wasm__
 #include "monitor.h"
 #include "draw.h"
+#include "retained.h"
 #include <inttypes.h>
 #include "inspect.h"
 #include "trace.h"
@@ -75,12 +76,13 @@ bool port_times_open(void) {
 static void metadata(void) {
     TraceGrid grid = trace_grid();
     fprintf(out,
-            ",\"backend\":\"%s\",\"width\":%d,\"height\":%d,\"triangles\":%d,"
+            ",\"backend\":\"%s\",\"width\":%d,\"height\":%d,\"triangles\":%d,\"retainedTriangles\":%d,"
             "\"nodes\":%d,\"depth\":%d,\"leaf\":%d,\"materials\":%d,\"lights\":%d,\"view\":\"%s\","
             "\"rays\":%d,\"rows\":%d,\"filmWidth\":%d,\"filmHeight\":%d,"
             "\"pass\":%d,\"passes\":%d,\"cached\":%s,\"tracking\":%s,"
             "\"aa\":\"%s\",\"fx\":%d,\"anisotropy\":%d,\"filter\":\"%s\"",
             screen.hardware ? "compute" : "cpu", screen.width, screen.height, world.count,
+            port_reused_faces(),
             world.nodes_used, world.depth, world.leaf, view.materials, view.lights,
             port_channels[port_channel], grid.columns, grid.rows, grid.width, grid.height,
             metrics.pass, metrics.passes, metrics.cached ? "true" : "false",
