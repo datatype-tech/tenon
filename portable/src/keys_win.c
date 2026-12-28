@@ -5,6 +5,8 @@
 #include "photo.h"
 
 static int code(WPARAM k) {
+    if (k < 128 && input.bindings.keys[k])
+        return input.bindings.keys[k] - 1;
     switch (k) {
     case 'A':
     case VK_LEFT:
@@ -111,18 +113,19 @@ static int xbox(XINPUT_GAMEPAD p) {
         bits |= UP_KEY;
     if (p.sThumbLY < -9400)
         bits |= DOWN_KEY;
-    if (k & XINPUT_GAMEPAD_A)
-        bits |= JUMP;
-    if ((k & XINPUT_GAMEPAD_X) || p.bRightTrigger > 51)
-        bits |= FIRE;
-    if (k & XINPUT_GAMEPAD_B)
-        bits |= GUARD | BACK_KEY;
+    static const WORD buttons[] = {XINPUT_GAMEPAD_A,
+                                   XINPUT_GAMEPAD_B,
+                                   XINPUT_GAMEPAD_X,
+                                   XINPUT_GAMEPAD_Y,
+                                   XINPUT_GAMEPAD_LEFT_SHOULDER,
+                                   XINPUT_GAMEPAD_RIGHT_SHOULDER};
+    for (int i = 0; i < 6; ++i)
+        if (k & buttons[i])
+            bits |= port_face(&input.bindings, i);
     if (p.bLeftTrigger > 51)
-        bits |= GUARD;
-    if (k & XINPUT_GAMEPAD_RIGHT_SHOULDER)
-        bits |= DASH;
-    if (k & XINPUT_GAMEPAD_Y)
-        bits |= PAUSE_KEY;
+        bits |= port_face(&input.bindings, 6);
+    if (p.bRightTrigger > 51)
+        bits |= port_face(&input.bindings, 7);
     if (k & XINPUT_GAMEPAD_START)
         bits |= (k & XINPUT_GAMEPAD_LEFT_SHOULDER) ? PICTURE_KEY : ACCEPT;
     if (k & XINPUT_GAMEPAD_BACK)

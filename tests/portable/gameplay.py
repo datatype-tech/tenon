@@ -45,6 +45,9 @@ with tempfile.TemporaryDirectory(prefix="tenon-progress-") as work:
     run(cli, "meshpack", actor, "-o", game / "assets/Courier.glb")
     (game / "tenon.assets").write_text("timelines/Courier.tnam\n"
                                        "levels/Courtyard.tnav\nlevels/Mezzanine.tnav\ngame/audio/lantern.ogg\ngame/audio/steam.wav\n")
+    profile = {"version": 1, "bindings": [["Q", "left"], ["U", "jump"], ["A", "none"]],
+               "touch": [["primary", "jump", "U", "Jump high"]]}
+    (game / "assets/tenon.controls.json").write_text(json.dumps(profile))
     for target in ("linux-live", "web", "windows"):
         run(cli, "build", game, "--target", target, "--release")
     release = (game / "build").rename(root / "Adventure moved")

@@ -28,6 +28,7 @@ try {
                 if(d?.state==='error') throw new Error(await script('document.body.innerText'));
                 if(d?.state!=='complete') continue;
                 if(gpu) assert.equal(d.renderer,'webgpu');
+                assert.equal(await script('document.querySelector(".touch .primary")?.title'), 'Jump high')
                 assert.ok(d.result.includes('Adventure | '+word),d.result);
                 const doc=await script('JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.endsWith("/saves/adventure.json"))))');
                 assert.deepEqual(doc,expected);

@@ -18,7 +18,7 @@ globalThis.document = Object.assign(new EventTarget(),{
 });
 let connected;
 Object.defineProperty(globalThis,'navigator',{value:{getGamepads:()=>connected}});
-const {sample, keep, remap} = controls(canvas, ()=>{});
+const {sample, keep, remap, bind} = controls(canvas, ()=>{});
 const values = new Int32Array(11);
 function next(skip=false) {
     sample(values,0,skip);
@@ -79,3 +79,27 @@ remap(2,3);
 assert.deepEqual(next(),[0,click,45,112,0,0,2,0,45,112]);
 assert.deepEqual(next(),[0,click,111,280,0,0,1,0,111,280]);
 assert.deepEqual(next().slice(0,4),[0,0,-1,-1]);
+
+assert.equal(bind('F3',16),0);
+for(const [source,mask] of [['A',0],['Z',1],['W',128],['Shift',16],['2',32],['MouseRight',32],
+    ['PadCircle',64],['PadSquare',1024],['PadL1',2048],['PadR2',16]]) assert.equal(bind(source,mask),1);
+canvas.dataset.orbit = '1';
+for(const [code,value] of [['KeyA',0],['KeyZ',1],['KeyW',128],['ShiftLeft',16],['Digit2',32]]){
+    key(code);
+    assert.equal(next()[1],value,code);
+}
+for(const type of ['pointerdown','pointerup'])
+    emit(canvas,type,{pointerId:7,pointerType:'mouse',button:2,clientX:120,clientY:120});
+assert.equal(next()[1],32); // Rebinding secondary to fire must not send a primary release.
+tap(3,5);
+assert.equal(next()[1],click);
+const physical = {id:'DualSense Wireless Controller',axes:[0,0,0,0],buttons:[]};
+connected = [physical];
+for(const i of [1,2,4,7]) physical.buttons[i]={pressed:true};
+assert.equal(next()[1],4096|64|1024|2048|16);
+physical.mapping = '';
+physical.axes = [0,0,0,0,0,0];
+physical.buttons = [];
+next();
+physical.buttons[0] = {pressed:true};
+assert.equal(next()[1],1024);

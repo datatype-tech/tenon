@@ -22,6 +22,25 @@
 
 用 `Fonts().open_project(拉丁字体,中文字体)` 直接加载项目中的字体。参数相对 `assets`，留空表示内置字体。用法和发布清单见[项目网页与字体](web-template.md)。
 
+## 跨端操作设置
+
+在[项目编辑器](ide.md#操作设置)打开「操作设置」可改绑键盘、鼠标右键和手柄，调整网页触屏按钮及提示。配置文件固定为工程下的 `assets/tenon.controls.json`，启动游戏时读取，随资源一起导出。没有配置文件时沿用内置操作。以下示例停用 A，把向左移到 Q，让键盘 U、鼠标右键和手柄方块键都跳跃。
+
+```json
+{
+  "version": 1,
+  "bindings": [["A","none"], ["Q","left"], ["U","jump"], ["MouseRight","jump"], ["PadSquare","jump"]],
+  "touch": [["left","left","‹","向左"], ["left","right","›","向右"], ["primary","jump","↑","跳跃"]],
+  "hints": [["Q D","移动"], ["U","跳跃"]]
+}
+```
+
+- `bindings` 每个输入至多出现一次。来源为 A 到 Z、0 到 9、`Space`、`Shift`、`MouseRight`、`PadCross`、`PadCircle`、`PadSquare`、`PadTriangle`、`PadL1`、`PadR1`、`PadL2`、`PadR2`。手柄面键依次对应标准布局的 A、B、X、Y。Shift 在网页和 SDL 中指左 Shift，Windows 轻量版按系统 Shift 键处理。不同键盘布局的物理位置与字母可能不同。
+- 动作为 `left`、`right`、`aim-up`、`aim-down`、`jump`、`fire`、`dash`、`guard`、`start`、`pause`、`reset`、`mute`。`none` 停用该键的游戏动作。未列出的输入沿用默认设置。多个来源可以触发同一动作。方向键、摇杆、鼠标左键、菜单返回与调试操作保留。配置作用在记录 `Command` 之前，回放文件不会重新解释键位。
+- `touch` 每项按位置、动作、标记、说明排列，位置支持 `left`、`right`、`primary`。左侧最多 2 个，右侧含主按钮最多 4 个，其中主按钮最多 1 个。触屏还支持 `previous`、`next`、`settings`、`back`，不接受 `none`。
+- `hints` 每项按键名、说明排列，最多 8 项。键名用空格分隔。标记、键名、说明分别最多 12、48、96 个 UTF-8 字节。非空的 `touch` 和 `hints` 分别替换脚本对应布局，空数组保留脚本布局。自定义提示是固定文字，游戏 HUD 中自己绘制的按键说明、语言选择仍由脚本管理。
+- 文件不得超过 64 KiB，不接受重复字段。编辑器的「问题」面板会显示格式错误，引擎启动时也会检查。把文件移出约定位置或在编辑器中移到回收站，下一次启动恢复原操作。
+
 ## 网页操作提示和触屏按钮
 
 在游戏的 `begin(options)` 中声明控件。下面的例子在网页底栏放入移动、跳跃提示，并替换默认的触屏按钮。自定义控件仍然生成与键盘和手柄一样的模拟命令。Windows 和 Linux 桌面播放器无需创建网页控件。

@@ -1,7 +1,8 @@
 #ifndef TENON_DESKTOP_H
 #define TENON_DESKTOP_H
-#include "player.h"
+#include "bindings.h"
 typedef struct {
+    KeyBindings bindings;
     int held, edge, x, y, controller, mouse, move, aim;
     int device, wheel, origin_x, origin_y;
     bool running, fullscreen, orbit, menu;

@@ -25,7 +25,8 @@ var Controls() => {
     private var camera=false;
     private var orbit=import("engine.gameplay.orbit").Orbit();
     var bind() => this.configure(false);
-    var configure(enabled) => {
+    var configure(enabled) => this.apply(enabled,import("engine.gameplay.bindings").Profile());
+    var apply(enabled,profile) => {
         camera=enabled;
         move=actions.action("move");
         aim=actions.action("aim");
@@ -50,41 +51,24 @@ var Controls() => {
         actions.key(next,"Tab",1.0);
         actions.button(prev,2,11,1.0);
         actions.button(next,2,12,1.0);
-        for (key in ["A","Left"]) actions.key(move,key,-1.0);
-        for (key in ["D","Right"]) actions.key(move,key,1.0);
-        actions.key(jump,"Space",1.0);
-        actions.key(camera ? aim : jump,"W",1.0);
+        actions.key(move,"Left",-1.0);
+        actions.key(move,"Right",1.0);
         actions.key(camera ? aim : jump,"Up",1.0);
         if (camera) {
             actions.key(aim,"Down",-1.0);
             actions.button(aim,2,11,1.0);
             actions.button(aim,2,12,-1.0);
         }
-        actions.key(aim,"I",1.0);
-        actions.key(aim,"S",-1.0);
-        actions.key(fire,"J",1.0);
-        actions.key(dash,"K",1.0);
-        actions.key(dash,"Left Shift",1.0);
-        actions.key(guard,"L",1.0);
         actions.key(start,"Return",1.0);
-        actions.key(pause,"P",1.0);
-        actions.key(reset,"R",1.0);
-        actions.key(mute,"M",1.0);
         actions.key(quit,"Escape",1.0);
         actions.button(fire,1,1,1.0);
-        actions.button(guard,1,3,1.0);
-        actions.button(jump,2,0,1.0);
-        actions.button(guard,2,1,1.0);
-        actions.button(fire,2,2,1.0);
-        actions.button(dash,2,10,1.0);
         actions.button(start,2,6,1.0);
-        actions.button(pause,2,3,1.0);
+        actions.button(settings,2,4,1.0);
         actions.button(move,2,13,-1.0);
         actions.button(move,2,14,1.0);
         actions.stick(move,0,1.0,0.16);
         actions.stick(aim,3,-1.0,0.17);
-        actions.stick(guard,4,1.0,0.2);
-        actions.stick(fire,5,1.0,0.2);
+        return import("engine.platform.bindings").configure(actions,profile,camera);
     }
 
     // Several SDL polls may precede one tick. A quick tap must survive that gap,

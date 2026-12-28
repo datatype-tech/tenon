@@ -13,7 +13,6 @@ var Rehearsal() => {
     private var ticks=0;
     private var yaw=0.0;
     private var paused=false;
-
     var init(path) => { folder=path; }
     var begin(options) => {
         const path=folder+"/Rehearsal.tnm";
@@ -28,6 +27,7 @@ var Rehearsal() => {
         if (!lens.follow(scene.world)) return false;
         lens.entity= -1;
         const pad=options.game.pad;
+        pad.orbit();
         const zh=options.game.chinese;
         return pad.hint("A",zh ? "行走" : "Walk") && pad.hint("D",zh ? "奔跑" : "Run") &&
             pad.hint("Space",zh ? "跳跃" : "Jump") && pad.hint("W S",zh ? "环绕" : "Orbit") &&

@@ -161,7 +161,9 @@ var start(entry,title,filmic) => {
     cfg.capture.filmic=filmic;
     if (!cfg.read() || !bridge.configure()) { api.close(); return 2; }
     var game=import("engine.gameplay.loop").Game(entry);
-    const ok=game.begin(cfg) && cfg.game.pad.publish(api.pad) && run(game,cfg);
+    var profile=import("engine.gameplay.bindings").Profile();
+    const ok=game.begin(cfg) && profile.read() && cfg.game.pad.publish(api.pad) &&
+        profile.publish(api.pad) && run(game,cfg);
     const done=game.end(ok);
     const released=scripts.finish();
     return api.close()==1 && ok && done && released ? 0 : 1;

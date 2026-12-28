@@ -35,6 +35,17 @@ static const int keys[SDL_SCANCODE_COUNT] = {[SDL_SCANCODE_LEFT] = LEFT_KEY,
                                              [SDL_SCANCODE_F9] = VIEW_KEY,
                                              [SDL_SCANCODE_BACKSPACE] = BACK_KEY};
 static int key(int scancode) {
+    int id = 0;
+    if (scancode >= SDL_SCANCODE_A && scancode <= SDL_SCANCODE_Z)
+        id = 'A' + scancode - SDL_SCANCODE_A;
+    else if (scancode >= SDL_SCANCODE_1 && scancode <= SDL_SCANCODE_0)
+        id = '0' + (1 + scancode - SDL_SCANCODE_1) % 10;
+    else if (scancode == SDL_SCANCODE_SPACE)
+        id = ' ';
+    else if (scancode == SDL_SCANCODE_LSHIFT)
+        id = MODIFIER_SHIFT;
+    if (input.bindings.keys[id])
+        return input.bindings.keys[id] - 1;
     if (input.orbit || input.menu) {
         if (scancode == SDL_SCANCODE_W)
             return AIM_UP;
@@ -79,19 +90,17 @@ static int controller(void) {
         mask |= UP_KEY;
     if (y > 9400)
         mask |= DOWN_KEY;
-    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_SOUTH))
-        mask |= JUMP;
-    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_EAST))
-        mask |= GUARD | BACK_KEY;
-    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_WEST) ||
-        SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 6553)
-        mask |= FIRE;
+    static const SDL_GamepadButton buttons[] = {
+        SDL_GAMEPAD_BUTTON_SOUTH,         SDL_GAMEPAD_BUTTON_EAST,
+        SDL_GAMEPAD_BUTTON_WEST,          SDL_GAMEPAD_BUTTON_NORTH,
+        SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER};
+    for (int i = 0; i < 6; ++i)
+        if (SDL_GetGamepadButton(pad, buttons[i]))
+            mask |= port_face(&input.bindings, i);
     if (SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 6553)
-        mask |= GUARD;
-    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER))
-        mask |= DASH;
-    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_NORTH))
-        mask |= PAUSE_KEY;
+        mask |= port_face(&input.bindings, 6);
+    if (SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 6553)
+        mask |= port_face(&input.bindings, 7);
     if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_START))
         mask |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) ? PICTURE_KEY : ACCEPT;
     if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK))

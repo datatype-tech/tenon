@@ -1,4 +1,4 @@
-export function pad(memory, attach) {
+export function pad(memory, attach, bind) {
     const hints = document.querySelector('#tenon-player .hints');
     const sides = document.querySelectorAll('#tenon-player .touch div');
     const decode = new TextDecoder();
@@ -9,6 +9,7 @@ export function pad(memory, attach) {
         return decode.decode(src.slice(0,end));
     }
     return (kind,mask,icon,label) => {
+        if (kind===-3) return bind(read(icon),mask);
         if (kind===-2) {
             document.querySelector('#tenon-game').dataset.orbit = String(mask);
         } else if (kind===-1) {

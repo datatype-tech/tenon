@@ -41,12 +41,21 @@ def run():
                 if keys.paused_count(window) != before:
                     break
             assert keys.paused_count(window) == before + 1
+            # Adventure binds Q / U to left / jump. Hold both through resume.
+            if not native:
+                for char in "qu":
+                    code = keys.x.XKeysymToKeycode(display, ord(char))
+                    assert code and keys.xt.XTestFakeKeyEvent(display, code, 1, 0)
+                keys.x.XFlush(display)
+                time.sleep(.12)
             keys.tap(0xffc3)
             log = proc.communicate(timeout=30)[0]
             assert proc.returncode == 0, log
             records = [json.loads(s[13:]) for s in log.splitlines() if s.startswith("TENON_SCRIPT ")]
             assert [s["tick"] for s in records] == list(range(trigger, 15)), log
             assert records[0]["break"] and not any(s["break"] for s in records[1:]), records
+            if not native:
+                assert any(s["values"]["move"] == -1 and s["values"]["jump"] for s in records), log
             print("Paused and stepped at", trigger, "final tick", records[-1]["tick"])
         finally:
             if proc.poll() is None:

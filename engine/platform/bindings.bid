@@ -1,0 +1,46 @@
+private var b=import("engine.gameplay.bindings");
+
+// Fixed menu navigation, window controls and analog sticks are configured
+// separately. Resolve the profile once when the SDL window opens.
+private var connect(actions,source,target) => {
+    if (target=="none") return true;
+    const axis=target=="left" || target=="right" ? "move" :
+        (target=="aim-up" || target=="aim-down" ? "aim" : target);
+    const id=actions.action(axis);
+    const sign=target=="left" || target=="aim-down" ? -1.0 : 1.0;
+    if (source=="MouseRight") return actions.button(id,1,3,sign);
+    const codes=[0,1,2,3,9,10,4,5];
+    for (i in 0..b.face.length()) {
+        if (source!=b.face[i]) continue;
+        if (i>=6) return actions.stick(id,codes[i],sign,0.2);
+        return actions.button(id,2,codes[i],sign);
+    }
+    return actions.key(id,source=="Shift" ? "Left Shift" : source,sign);
+}
+private var key(name,camera) => {
+    if (name=="A") return "left";
+    if (name=="D") return "right";
+    if (name=="W") return camera ? "aim-up" : "jump";
+    if (name=="I") return "aim-up";
+    if (name=="S") return "aim-down";
+    if (name=="J") return "fire";
+    if (name=="K") return "dash";
+    if (name=="L") return "guard";
+    if (name=="P") return "pause";
+    if (name=="R") return "reset";
+    if (name=="M") return "mute";
+    return "none";
+}
+
+var configure(actions,p,camera) => {
+    for (i in 0..b.letters.length()) {
+        const name=b.letters.at(i);
+        if (!connect(actions,name,p.action(name,key(name,camera)))) return false;
+    }
+    const normal=["jump","guard","fire","pause","none","dash","guard","fire"];
+    for (i in 0..b.face.length())
+        if (!connect(actions,b.face[i],p.action(b.face[i],normal[i]))) return false;
+    return connect(actions,"Space",p.action("Space","jump")) &&
+        connect(actions,"Shift",p.action("Shift","dash")) &&
+        connect(actions,"MouseRight",p.action("MouseRight","guard"));
+}

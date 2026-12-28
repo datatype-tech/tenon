@@ -71,7 +71,8 @@ var Loop() => {
         const interactive=options.window && !options.bounded && !cfg.demo && cfg.replay=="";
         const window=options.window;
         if (!tape.start(game,cfg,cfg.record!="",(i,total)=>window ? platform.poll() : 1)) return false;
-        if (options.window) controls.configure(cfg.pad.camera());
+        var profile=import("engine.gameplay.bindings").Profile();
+        if (!profile.read() || (options.window && !controls.apply(cfg.pad.camera(),profile))) return false;
         const start=time.monotonic();
         var last=start;
         var schedule=start;

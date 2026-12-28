@@ -14,6 +14,16 @@ int main(void) {
     CHECK(sony_family(0x54c, 0x0ce6) == 5);
     CHECK(sony_family(0x54c, 0x0df2) == 5);
     CHECK(!sony_family(0x45e, 0x0ce6));
+    KeyBindings map = {0};
+    CHECK(port_bind(&map, "A", 0) && port_bind(&map, "Z", LEFT_KEY));
+    CHECK(map.keys['A'] == 1 && map.keys['Z'] == LEFT_KEY + 1 && map.keys['D'] == 0);
+    CHECK(port_bind(&map, "Shift", DASH) && map.keys[MODIFIER_SHIFT] == DASH + 1);
+    CHECK(!port_bind(&map, "F3", JUMP) && !port_bind(&map, "AA", LEFT_KEY));
+    CHECK(port_bind(&map, "MouseRight", MUTE_KEY));
+    CHECK(port_mouse_mask(&map, GUARD | FIRE) == (MUTE_KEY | FIRE));
+    CHECK(port_bind(&map, "PadCross", RESTART) && port_bind(&map, "PadCircle", 0));
+    CHECK(port_bind(&map, "PadR1", AIM_DOWN) && port_bind(&map, "PadL2", MUTE_KEY));
+    CHECK(port_bind(&map, "PadR2", JUMP) && port_face(&map, 2) == FIRE);
     SonyPad out = {0};
     for (int i = 0; i < 6; i++) {
         int family = i < 2 ? 4 : 5;
@@ -36,6 +46,9 @@ int main(void) {
         CHECK(out.move == -32768 && out.aim == -32768);
         CHECK(out.keys ==
               (JUMP | AIM_UP | RIGHT_KEY | UP_KEY | SLIDE_LEFT | ACCEPT | DASH | GUARD));
+        CHECK(sony_buttons(&out, family, data, size, true, &map));
+        CHECK(out.keys ==
+              (RESTART | AIM_UP | RIGHT_KEY | UP_KEY | SLIDE_LEFT | ACCEPT | AIM_DOWN | MUTE_KEY));
         p[face + 1] = 0x21; // L1 and Options
         CHECK(sony_decode(&out, family, data, size, true));
         CHECK((out.keys & (PICTURE_KEY | ACCEPT)) == PICTURE_KEY);
@@ -44,6 +57,8 @@ int main(void) {
         p[full ? 5 : 8] = 255;
         CHECK(sony_decode(&out, family, data, size, false));
         CHECK(out.keys == (PAUSE_KEY | GUARD | BACK_KEY | FIRE | SLIDE_LEFT | SETTINGS));
+        CHECK(sony_buttons(&out, family, data, size, false, &map));
+        CHECK(out.keys == (PAUSE_KEY | MUTE_KEY | BACK_KEY | JUMP | SLIDE_LEFT | SETTINGS));
         for (int n = 0; n < 10; n++)
             CHECK(!sony_decode(&out, family, data, n, false));
     }

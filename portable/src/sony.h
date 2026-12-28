@@ -1,6 +1,6 @@
 #ifndef TENON_SONY_PAD_H
 #define TENON_SONY_PAD_H
-#include "player.h"
+#include "bindings.h"
 
 // Input reports use the standard PlayStation hat order (clockwise from up).
 // Only consume buttons and axes. No feature reports or output/rumble writes.
@@ -24,8 +24,8 @@ static inline int sony_family(unsigned vendor, unsigned product) {
     }
 }
 
-static inline bool sony_decode(SonyPad* out, int family, const uint8_t* bytes, size_t size,
-                               bool orbit) {
+static inline bool sony_buttons(SonyPad* out, int family, const uint8_t* bytes, size_t size,
+                                bool orbit, const KeyBindings* map) {
     if (!out || !bytes || size < 10 || (family != 4 && family != 5))
         return false;
     const unsigned report = bytes[0];
@@ -55,17 +55,21 @@ static inline bool sony_decode(SonyPad* out, int family, const uint8_t* bytes, s
     if (orbit && (k & DOWN_KEY))
         k |= AIM_DOWN;
     if (front & 0x20)
-        k |= JUMP;
+        k |= port_face(map, 0);
     if (front & 0x40)
-        k |= GUARD | BACK_KEY;
+        k |= port_face(map, 1);
     if (front & 0x80)
-        k |= PAUSE_KEY;
-    if ((front & 0x10) || rt > 51 || (top & 8))
-        k |= FIRE;
+        k |= port_face(map, 3);
+    if (front & 0x10)
+        k |= port_face(map, 2);
+    if (rt > 51 || (top & 8))
+        k |= port_face(map, 7);
     if (lt > 51 || (top & 4))
-        k |= GUARD;
+        k |= port_face(map, 6);
+    if (top & 1)
+        k |= port_face(map, 4);
     if (top & 2)
-        k |= DASH;
+        k |= port_face(map, 5);
     if (top & 16)
         k |= SETTINGS;
     if (top & 32)
@@ -82,5 +86,10 @@ static inline bool sony_decode(SonyPad* out, int family, const uint8_t* bytes, s
         k |= DOWN_KEY;
     *out = (SonyPad){k, move, aim};
     return true;
+}
+
+static inline bool sony_decode(SonyPad* out, int family, const uint8_t* bytes, size_t size,
+                               bool orbit) {
+    return sony_buttons(out, family, bytes, size, orbit, NULL);
 }
 #endif

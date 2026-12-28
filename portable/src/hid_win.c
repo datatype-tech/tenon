@@ -62,7 +62,8 @@ void port_hid_event(HRAWINPUT ref) {
         return;
     for (unsigned i = 0; i < hid->dwCount; ++i) {
         SonyPad state;
-        if (sony_decode(&state, s->family, packet.bytes + offset + n * i, n, input.orbit)) {
+        if (sony_buttons(&state, s->family, packet.bytes + offset + n * i, n, input.orbit,
+                         &input.bindings)) {
             input.edge |= state.keys & ~s->state.keys;
             s->state = state;
         }

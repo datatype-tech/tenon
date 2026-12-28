@@ -1,0 +1,94 @@
+// Optional per-project input overrides. Only gameplay sources can be rebound,
+// so the keyboard always retains a way out of menus and the debugger.
+private var c=import("std.collections");
+private var std=import("std");
+private var fs=import("std.fs");
+private var pad=import("engine.ui.pad");
+const letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+const face=["PadCross","PadCircle","PadSquare","PadTriangle","PadL1","PadR1","PadL2","PadR2"];
+
+private var supported(key) => {
+    if (key.length()==1 && letters.contains(key)) return true;
+    for (name in face) if (key==name) return true;
+    return key=="Space" || key=="Shift" || key=="MouseRight";
+}
+private var fields(row,n) => {
+    if (row.kind()!="array" || row.length()!=n) return false;
+    for (i in 0..n) {
+        const item=row.at(i);
+        if (item.kind()!="string" || !std.result(item.string()).ok || item.string().bytes()>96) return false;
+    }
+    return true;
+}
+
+var Profile() => {
+    private var keys=c.strings();
+    private var targets=c.strings();
+    private var layout=pad.Pad();
+    private var parsed=false;
+    var error="";
+    private var fail(reason) => { error=reason; return false; }
+    var action(source,fallback) => {
+        for (i in 0..keys.length()) if (keys.get(i)==source) return targets.get(i);
+        return fallback;
+    }
+    private var binding(row) => {
+        if (!fields(row,2)) return this.fail("expected [source, action]");
+        const source=row.at(0).string();
+        const target=row.at(1).string();
+        if (!supported(source) || this.action(source,"")!="") return this.fail("unknown or repeated control "+source);
+        if (target!="none" && (pad.mask(target)==0 || target=="previous" || target=="next" ||
+            target=="settings" || target=="back")) return this.fail("unsupported action "+target);
+        keys.push(source); targets.push(target);
+        return true;
+    }
+    private var rows(name,list) => {
+        const limit=name=="bindings" ? 47 : (name=="touch" ? 6 : 8);
+        if (list.kind()!="array" || list.length()>limit) return this.fail("invalid "+name+" list");
+        for (i in 0..list.length()) {
+            const row=list.at(i);
+            if (name=="bindings") {
+                if (!this.binding(row)) return false;
+            } else if (name=="hints") {
+                if (!fields(row,2) || !layout.hint(row.at(0).string(),row.at(1).string()))
+                    return this.fail("invalid key hint");
+            } else if (!fields(row,4) || !layout.button(row.at(0).string(),row.at(1).string(),
+                row.at(2).string(),row.at(3).string())) return this.fail("invalid touch button or group size");
+        }
+        return true;
+    }
+    var parse(text) => {
+        if (parsed || text.bytes()>65536) return this.fail("invalid input profile size or repeated load");
+        parsed=true;
+        const data=std.result(import("std.json").parse(text));
+        if (!data.ok || data.value.kind()!="object") return this.fail("expected an input profile object");
+        const doc=data.value;
+        var seen=c.set();
+        for (i in 0..doc.length()) {
+            const key=doc.key(i);
+            if (seen.has(key)) return this.fail("duplicate field "+key);
+            seen.add(key);
+            const item=doc.get(key);
+            if (key=="version") {
+                if (item.kind()!="number" || item.number()!=1.0) return this.fail("expected version 1");
+            } else if (key=="bindings" || key=="touch" || key=="hints") {
+                if (!this.rows(key,item)) return false;
+            } else return this.fail("unknown input field "+key);
+        }
+        return seen.has("version") || this.fail("missing input profile version");
+    }
+    var read() => {
+        const path=import("engine.assets.locations").project()+"/tenon.controls.json";
+        if (!fs.exists(path)) return true;
+        const file=std.result(fs.read(path));
+        if (file.ok && this.parse(file.value)) return true;
+        if (!file.ok) error="cannot read input profile";
+        import("std.io").write_error("Tenon: "+path+": "+error+"\n");
+        return false;
+    }
+    var publish(send) => {
+        if (error!="") return false;
+        for (i in 0..keys.length()) if (send(-3,pad.mask(targets.get(i)),keys.get(i),"")!=1) return false;
+        return layout.publish(send);
+    }
+}

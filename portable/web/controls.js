@@ -1,4 +1,4 @@
-import {gamepads} from './gamepad.js';
+import {gamepads, inputMap} from './gamepad.js';
 const keys = {
     ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4 | 2097152, KeyW: 16,
     ArrowDown: 8, KeyI: 524288, KeyS: 1048576, Space: 16, KeyJ: 32, KeyK: 64, ShiftLeft: 64, KeyL: 128,
@@ -8,7 +8,9 @@ const keys = {
 
 export function controls(canvas, enableAudio) {
     let held = 0, edge = 0, x = -1, y = -1, pointer = null;
-    const devices = new Map(), pads = gamepads();
+    const profile = inputMap();
+    const devices = new Map(), pads = gamepads(profile.pad);
+    let primary = false;
     const orbit = () => canvas.dataset.orbit === '1';
     const sources = ['keyboard','touch','mouse','playstation','gamepad'];
     let source = window.matchMedia('(pointer:coarse)').matches ? 1 : 0;
@@ -33,11 +35,12 @@ export function controls(canvas, enableAudio) {
         if (event.target.closest?.('input,select,textarea,[contenteditable]')) return;
         if (event.code === 'F11' || event.target.closest?.('#library,#display,#inspector,#studio')) return;
         if (event.target.closest?.('button,a') && ['Space', 'Enter', 'Tab'].includes(event.code)) return;
-        if (keys[event.code] && (event.code !== 'Tab' || document.activeElement === canvas)) {
+        const mask = profile.keys.get(event.code) ?? ((orbit() && camera[event.code]) || keys[event.code]);
+        if (mask && (event.code !== 'Tab' || document.activeElement === canvas)) {
             event.preventDefault();
             beforePress();
             source = 0;
-            put(event.code, (orbit() && camera[event.code]) || keys[event.code]);
+            put(event.code, mask);
         }
     });
     canvas.addEventListener('focus', () => {
@@ -48,7 +51,7 @@ export function controls(canvas, enableAudio) {
         devices.clear();
         queue.length = 0;
         held = 0;
-        edge = pointer === null ? 0 : 65536;
+        edge = pointer === null || !primary ? 0 : 65536;
         x = y = -1;
         pointer = null;
         wheel = 0;
@@ -90,7 +93,8 @@ export function controls(canvas, enableAudio) {
             originX = x;
             originY = y;
         }
-        put('mouse', event.button ? 128 : 32);
+        primary = !event.button;
+        put('mouse', primary ? 32 : (profile.keys.get('MouseRight') ?? 128));
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
         canvas.addEventListener(type, event => {
@@ -98,7 +102,7 @@ export function controls(canvas, enableAudio) {
             if (type === 'pointerup') locate(event);
             else x = y = -1;
             pointer = null;
-            if (devices.get('mouse') === 32) edge |= 65536;
+            if (primary) edge |= 65536;
             put('mouse', 0);
         });
     }
@@ -177,5 +181,5 @@ export function controls(canvas, enableAudio) {
             for (const i of [3,9]) entry[i] = map(entry[i],sy);
         }
     }
-    return {sample,attach,keep,remap};
+    return {sample,attach,keep,remap,bind:profile.bind};
 }

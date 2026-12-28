@@ -28,7 +28,7 @@ var main() => {
     a.finish();
     test.assert(!a.pressed(id) && !a.released(id),"clear transient states");
     var p=import("engine.gameplay.controls").Controls();
-    p.bind();
+    test.assert(p.bind(),"default SDL bindings");
     var cmd=import("engine.gameplay.command").Command();
     const fire=p.actions.action("fire");
     const guard=p.actions.action("guard");
@@ -59,5 +59,31 @@ var main() => {
     view.sample(0,0,0,0,160,90,false,false,-1.0);
     for (i in 0..4) test.assert(view.apply(idle).aim== -1.0,"wheel in ticks");
     test.assert(view.apply(idle).aim==0.0,"wheel returns to zero");
+    var profile=import("engine.gameplay.bindings").Profile();
+    const keys="[[\"A\",\"none\"],[\"Z\",\"left\"],[\"PadSquare\",\"jump\"],[\"MouseRight\",\"dash\"]]";
+    test.assert(profile.parse("{\"version\":1,\"bindings\":"+keys+
+        ",\"hints\":[[\"Z\",\"走\"]],\"touch\":[[\"primary\",\"jump\",\"↑\",\"跳跃\"]]}"),"control profile");
+    test.assert(profile.action("Z","")=="left" && profile.action("D","right")=="right" &&
+        profile.action("A","")=="none","overrides, additions and unbound input");
+    var custom=import("engine.gameplay.controls").Controls();
+    test.assert(custom.apply(true,profile),"resolve SDL profile");
+    var seen=import("std.collections").strings();
+    test.assert(profile.publish((kind,mask,mark,label)=>{
+        if (kind== -3 && mask==0 && mark=="A") seen.push("off");
+        if (kind== -3 && mask==1 && mark=="Z") seen.push("left");
+        if (kind== -3 && mask==16 && mark=="PadSquare") seen.push("jump");
+        if (kind== -3 && mask==64 && mark=="MouseRight") seen.push("dash");
+        if (kind== -1 && mask==3) seen.push("reset");
+        if (kind==0 && mark=="Z" && label=="走") seen.push("hint");
+        if (kind==3 && mask==16 && mark=="↑" && label=="跳跃") seen.push("touch");
+        return 1;
+    }) && seen.length()==7,"resolve portable bindings and touch labels");
+    for (bad in ["\"bindings\":[[\"Z\",\"jump\"],[\"Z\",\"fire\"]]","\"bindings\":[[\"F3\",\"left\"]]",
+        "\"bindings\":[[\"W\",\"debug\"]]","\"touch\":[[\"left\",\"dash\",\"\",\"dash\"]]",
+        "\"hints\":[[\"J\",false]]","\"version\":2","\"script\":false","\"bindings\":null",
+        "\"touch\":[[\"primary\",\"jump\",\"A\",\"jump\"],[\"primary\",\"fire\",\"B\",\"fire\"]]"]) {
+        var invalid=import("engine.gameplay.bindings").Profile();
+        test.assert(!invalid.parse("{\"version\":1,"+bad+"}") && invalid.error!="","reject invalid profile");
+    }
     return test.report();
 }

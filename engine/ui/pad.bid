@@ -3,6 +3,11 @@ private const names=["left","right","previous","next","jump","fire","dash","guar
     "start","pause","reset","mute","back","settings","aim-up","aim-down"];
 private const masks=[1,2,4,8,16,32,64,128,256,512,1024,2048,4096,16384,524288,1048576];
 
+var mask(action) => {
+    for (i in 0..names.length()) if (names[i]==action) return masks[i];
+    return 0;
+}
+
 private var text(s,limit) => {
     if (s.bytes()==0 || s.bytes()>limit) return false;
     for (i in 0..s.bytes()) if (s.byte_at(i)<32) return false;
@@ -49,9 +54,8 @@ var Pad() => {
         const kind=place=="left" ? 1 : (place=="right" ? 2 : (place=="primary" ? 3 : 0));
         if (kind==0 || (kind==1 ? this.size(1)>=2 : this.size(2)+this.size(3)>=4) ||
             (kind==3 && this.size(3)>0)) return false;
-        for (i in 0..names.length()) if (names[i]==action)
-            return this.add(kind,masks[i],mark,label);
-        return false;
+        const code=mask(action);
+        return code!=0 && this.add(kind,code,mark,label);
     }
     var publish(send) => {
         if (this.camera() && send(-2,1,"","")!=1) return false;
