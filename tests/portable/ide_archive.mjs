@@ -9,6 +9,8 @@ const tree={
     'Project/main.bid':bytes('var main() => 0;'),
     'Project/bid.mod':bytes('package game 1.0.0\n'),
     'Project/tenon.assets':bytes(''),
+    'Project/assets/Site.tnw':bytes('{"version":1}'),
+    'Project/assets/Tower.tvg':new Uint8Array([84,86,71,49,0,255]),
     'Project/assets/empty/':bytes(''),
     'Project/assets/Level.tnm':bytes('\uFEFFlevel Level {\r\n}\r\n'),
     'Project/assets/砂岩.jpg':bytes('image'),
@@ -19,6 +21,8 @@ const parsed=unpack(zipSync(tree))
 const maps=rows=>new Map(rows.map(e=>[e.path,e]))
 const out=maps(parsed)
 assert.equal(out.get('main.bid').kind,'script')
+assert.equal(out.get('assets/Site.tnw').editable,true)
+assert.equal(out.get('assets/Tower.tvg').kind,'data')
 assert.equal(out.get('assets/empty').kind,'dir')
 assert.equal(out.get('tenon.assets').kind,'config')
 assert.equal(out.get('assets/Level.tnm').bom,true)

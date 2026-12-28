@@ -3,9 +3,9 @@
 import {unzipSync,zipSync} from './vendor.js'
 
 export const configs=['bid.mod','tenon.assets','tenon.imports','tenon.stream','tenon.workers','tenon.web']
-export const kinds={script:'bid',scene:'tnm',prefab:'tnpf',json:'json gltf',text:'txt md tml toml csv',motion:'tnam',nav:'tnav',
+export const kinds={script:'bid',scene:'tnm',prefab:'tnpf',json:'json gltf tnw',text:'txt md tml toml csv',motion:'tnam',nav:'tnav',
     code:'js mjs html css wgsl glsl vert frag comp',config:'mod',image:'jpg jpeg png webp gif avif bmp',texture:'hdr exr tga dds ktx2 tvt',
-    model:'glb obj',video:'webm mp4',audio:'mp3 wav ogg flac m4a',font:'ttf otf woff woff2',data:'tgi tnr bin tns'}
+    model:'glb obj',video:'webm mp4',audio:'mp3 wav ogg flac m4a',font:'ttf otf woff woff2',data:'tgi tvg tnr bin tns'}
 export const editable=new Set(['script','scene','prefab','json','motion','text','code','nav','config'])
 const extensions=new Map(Object.entries(kinds).flatMap(([kind,list])=>list.split(' ').map(s=>[s,kind])))
 const ext=path=>path.split('/').at(-1).split('.').at(-1).toLowerCase()

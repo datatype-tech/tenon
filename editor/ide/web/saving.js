@@ -1,4 +1,5 @@
 import {isTimeline} from './timeline-files.js'
+import {phrases} from './phrases.js'
 import {MergeView,EditorState,EditorView,lineNumbers} from './vendor.js'
 import {state as S,$,act,api,query,textOf,dirty,modified,el,span,guard,toast,log,emit,on,debounce,base,demo,blob} from './core.js'
 import {replace,prepare,markers} from './editor.js'
@@ -17,7 +18,7 @@ export async function diff(t,other,history=false) {
         [['','关闭'],['download','下载草稿','solid','Download'],
             history?['use','恢复至草稿','primary']:['use','使用磁盘版','solid'],
             !history&&['keep','保留草稿继续编辑','primary']].filter(Boolean),'diff')
-    const extensions=[EditorState.readOnly.of(true),EditorView.editable.of(false),lineNumbers(),theme,
+    const extensions=[EditorState.phrases.of(phrases),EditorState.readOnly.of(true),EditorView.editable.of(false),lineNumbers(),theme,
         t.kind==='script'?bid:t.kind==='scene'?tml:[],EditorView.lineWrapping]
     const view=new MergeView({a:{doc:other.text,extensions},b:{doc:textOf(t),extensions},parent:host,highlightChanges:true,
         gutter:true,collapseUnchanged:{margin:4,minSize:14}})

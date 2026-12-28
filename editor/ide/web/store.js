@@ -1,5 +1,6 @@
 // Overlay for the public sample only. A single IndexedDB transaction compares
 // the last revision and writes the new data across all changed tabs.
+import {checkRevision} from './move-plan.js'
 import {ext,base,dir,log,toast} from './core.js'
 import {kindOf,editable,valid} from './archive.js'
 import {database,overlay} from './vault.js'
@@ -45,7 +46,7 @@ function commit(fn) {
             local=read.result||{changes:new Map(),history:new Map(),trash:new Map()}
             previous=read.result?structuredClone(local):previous
             try {response=fn();store.put(local,build)}
-            catch(e){tx.abort();reject(e)}
+            catch(e){local=previous;tx.abort();reject(e)}
         }
         tx.onabort=()=>{local=previous;reject(tx.error||Error('浏览器存储失败'))}
         tx.oncomplete=()=>resolve(response)
@@ -133,6 +134,32 @@ export async function storeFolder(path,files) {
                 if(!made.has(part))add({path:part},true)
             }
             add(file)
+        }
+    })
+}
+export function applyMove(plan){
+    return commit(()=>{
+        const {revisions,moves,patches}=plan
+        checkRevision(items(),revisions)
+        for(const [path,patch] of patches){
+            const item=get(path)
+            if(patch.data)update({...item,data:patch.data})
+            else{
+                if(path==='assets/tenon.hud.json'&&enc.encode(patch.text).length>131072)
+                    throw Error('移动后界面文件超过 128 KiB')
+                save({path,revision:item.stamp,text:patch.text})
+            }
+        }
+        // Sources and destinations never intersect. Keep each tab's original
+        // history with its file and keep checks in the same IDB transaction.
+        for(const [path,target] of moves){
+            const current=get(path)
+            if(!current||get(target)||(!owned&&original.has(path)))throw Error('文件不可移动 · '+path)
+            local.changes.set(path,null)
+            update({...current,path:target,original:false})
+            const records=history(path)
+            local.history.delete(path)
+            if(records.length)local.history.set(target,[...records,...history(target)].slice(0,32))
         }
     })
 }

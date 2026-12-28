@@ -13,10 +13,10 @@ UPLOAD_LIMIT = 128 << 20
 CONFIG = {"bid.mod", "tenon.assets", "tenon.imports", "tenon.stream", "tenon.workers", "tenon.web"}
 TYPES = {
     "script": "bid", "scene": "tnm", "prefab": "tnpf", "motion": "tnam", "nav": "tnav",
-    "json": "json gltf", "code": "html js mjs css wgsl glsl vert frag comp", "text": "txt md tml csv toml",
+    "json": "json gltf tnw", "code": "html js mjs css wgsl glsl vert frag comp", "text": "txt md tml csv toml",
     "image": "png jpg jpeg webp gif bmp avif", "texture": "hdr exr tga dds ktx2 tvt", "model": "glb obj",
     "audio": "wav ogg mp3 m4a flac", "video": "mp4 webm", "font": "ttf otf woff woff2",
-    "data": "bin tgi tnr tns",
+    "data": "bin tgi tvg tnr tns",
 }
 EXT = {suffix: kind for kind, group in TYPES.items() for suffix in group.split()}
 TEXT = {"script", "scene", "prefab", "motion", "nav", "json", "code", "text", "config"}

@@ -16,6 +16,20 @@ export function moduleFile(name,path='') {
     if(name.startsWith('tenon.'))return '$sdk/'+name.slice(6).replaceAll('.','/')+'.bid'
     return (path.startsWith('$sdk/')?'$sdk/':'')+name.replaceAll('.','/')+'.bid'
 }
+// Walk the exact local import expression. Comments can surround any token,
+// and a long comment must not truncate the argument used by a file move.
+function readImport(text,path,start,line){
+    const next=/\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/|[()]|"[\w.]+"/y
+    next.lastIndex=start+6
+    const read=()=>{
+        for(let token;(token=next.exec(text));)if(!/^[\s/]/.test(token[0]))return token
+    }
+    if(read()?.[0]!=='(')return
+    const value=read()
+    if(value?.[0][0]!=='"'||read()?.[0]!==')')return
+    const name=value[0].slice(1,-1)
+    return {name,from:start,valueFrom:value.index,to:next.lastIndex,path:moduleFile(name,path),line}
+}
 export function parse(path,text) {
     const masked=mask(text), symbols=[],braces=[],imports=[],fields=new Map()
     let next=null,row=1,prev=0
@@ -28,9 +42,8 @@ export function parse(path,text) {
         if(token==='}'){const owner=braces.pop();if(owner)owner.end=start+1;continue}
         const piece=text.slice(start,start+480)
         if(token.startsWith('import')){
-            const expr=piece.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,erase)
-            const mod=expr.match(/^import\s*\(\s*"([\w.]+)"\s*\)/)
-            if(mod)imports.push({name:mod[1],from:start,to:start+mod[0].length,path:moduleFile(mod[1],path),line:row})
+            const entry=readImport(text,path,start,row)
+            if(entry)imports.push(entry)
             continue
         }
         const macro=!decl&&!implementation

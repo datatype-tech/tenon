@@ -15,7 +15,7 @@ function paths(files,manifest){
     }
     return lookup
 }
-function literals(text,fn){
+export function literals(text,fn){
     let start=0,line=1
     for(const match of text.matchAll(/\/\/[^\n\r]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:\\.|[^'\\\r\n])*'|"(?:\\.|[^"\\\r\n])*"/g)){
         if(match[0][0]!=='"')continue
@@ -24,8 +24,9 @@ function literals(text,fn){
         let name
         try{name=JSON.parse(match[0])}catch{continue}
         if(!asset.test(name)||/[:\\\x00-\x1f]/.test(name))continue
+        const value=name
         name=name.replace(/^\/?(assets\/)?/,'')
-        if(!name.split('/').some(s=>!s||s==='.'||s==='..'))fn(name,line)
+        if(!name.split('/').some(s=>!s||s==='.'||s==='..'))fn(name,line,match.index,match[0].length,value)
     }
 }
 const known=new WeakMap()

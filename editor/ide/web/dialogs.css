@@ -45,6 +45,10 @@ dialog.diff{width:min(1200px,96vw);height:min(800px,92dvh)}
 .diff .cm-editor{background:transparent}
 .diff .cm-mergeViewEditors{align-items:stretch}
 .diff .cm-merge-a{border-right:2px solid var(--edge)}
+.diff .cm-content .cm-collapsedLines{background:#2b3038;color:#b4becc;box-shadow:none;border:0;
+  text-align:center;padding:5px 1px;cursor:pointer;font:12px/1.3 system-ui,sans-serif}
+.diff .cm-content .cm-collapsedLines:hover{background:#373f4a;color:#fff}
+.diff .cm-content .cm-collapsedLines:before,.diff .cm-content .cm-collapsedLines:after{content:none}
 .diff .cm-changedLine{background:#f78f5d1f}
 .diff .cm-deletedChunk,.diff .cm-changedText{background:#ef82593d}
 .diff .cm-merge-b .cm-changedText{background:#5dee9252}
@@ -86,3 +90,22 @@ dialog.rename-box{width:min(660px,calc(100vw - 26px));max-height:88dvh}
 .rename-hit.decl .small{color:#7dd0ab;flex:none}
 .rename-hit.decl{background:#6ad7ae0b}
 .rename-hit:hover{background:#3c3e47}
+
+dialog.move-review{width:min(1030px,95vw);height:min(660px,88dvh)}
+.move-summary{padding:10px;background:var(--pane);border-radius:6px;color:var(--sub)}
+.move-summary .icon,.move-label .icon{color:var(--accent);flex-shrink:0}
+.move-detail{display:grid;grid-template-columns:minmax(208px,29%) minmax(0,1fr);gap:14px}
+.move-detail>.stack,.move-files{background:var(--pane);border-radius:6px;padding:6px;min-height:0}
+.move-detail>.stack>.row{padding:4px 12px 0;color:var(--sub)}
+.move-file{width:100%;height:34px;padding:0 8px;justify-content:flex-start;gap:8px}
+.move-file .icon{flex-shrink:0;color:var(--warm)}
+.move-file .small{margin-left:auto}
+.move-file.active{background:var(--selected);color:var(--accent)}
+.move-label{padding:18px;overflow-wrap:anywhere;user-select:text}
+.move-manual{white-space:pre-wrap;overflow-wrap:anywhere;max-height:72px;color:var(--warm)}
+@media(max-width:760px){
+  dialog.move-review{padding:12px;gap:9px}
+  .move-detail{grid-template-columns:100%;grid-template-rows:minmax(45px,28%) minmax(0,1fr);gap:8px}
+  .move-review .cm-mergeView{font-size:11px}
+  .move-review .cm-gutters{display:none}
+}

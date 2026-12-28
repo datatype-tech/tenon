@@ -5,6 +5,7 @@ import {current,library} from './collection.js'
 import {encode} from './archive.js'
 import {menu} from './dialogs.js'
 import {stage} from './stage.js'
+import {relocate} from './move-preview.js'
 import {updateLinks} from './sample-graph.js'
 import {setup,get,items,cleanAssets,metadata,text,history,trash,write} from './store.js'
 
@@ -53,7 +54,7 @@ function sampleExport(){
 export async function install(){
     if(!demo)throw Error('需要静态示例')
     const playAssets=()=>items().filter(f=>f.kind!=='dir'&&f.path.startsWith('assets/')).map(f=>[f.path,f.data])
-    Object.assign(act,{sampleURL,sampleExport,playAssets,library,downloadProject})
+    Object.assign(act,{relocate,sampleURL,sampleExport,playAssets,library,downloadProject})
     const [index,record]=await Promise.all([load('tree.json'),current()])
     if(record){
         const {meta,entries}=record

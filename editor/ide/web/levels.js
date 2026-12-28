@@ -33,7 +33,7 @@ function record(path,{text,nodes},notify=true,base=path,raw=text,shift=0){
             if(!value||typeof value!=='string'||!n.spans[field])continue
             const edge={from:path,entity:n.name,field,line:line(n.spans[field][0])}
             if(files.has(field)){
-                if(!value.startsWith('builtin:'))edges.push({...edge,to:resolve(base,value)})
+                if(!value.startsWith('builtin:'))edges.push({...edge,to:resolve(base,value),span:n.spans[field],value})
                 else if(field==='src'){
                     const asset=value.slice(8),type=asset==='Courier'?'characters':'props',lod=n.values.lod
                     edges.push({...edge,to:'sdk/library/'+type+'/'+asset+(lod?'_L'+lod:'')+'.glb'})
@@ -52,7 +52,8 @@ function record(path,{text,nodes},notify=true,base=path,raw=text,shift=0){
         }
     }
     if(shift)for(const edge of edges)edge.line=0
-    const next={text:raw,edges,names,outline:nodes.map(n=>({name:n.name,line:line(n.start)}))}
+    const next={text:raw,edges,names,identifier:nodes.find(n=>n.name==='Game')?.identifier,
+        outline:nodes.map(n=>({name:n.name,line:line(n.start)}))}
     levels.set(path,next)
     if(notify)emit('levelIndex')
     return next
@@ -106,6 +107,11 @@ export async function scanLevels(progress){
             changed=true
         }
     }finally{if(changed)emit('levelIndex')}
+}
+export function relocationIndex(path,text){
+    const row=levels.get(path)
+    if(!row||row.text!==text||row.issue)throw Error(row?.issue?.detail||'请先刷新关卡索引')
+    return row
 }
 export function outlineFor(t){
     const level=levels.get(t.path)

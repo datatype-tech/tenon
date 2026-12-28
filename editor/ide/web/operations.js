@@ -55,7 +55,9 @@ async function rename(f,destination,copy=false) {
         '修改文件夹路径可移动文件。','继续',[source.length-base(source).length,end])
     if(!destination||source===destination)return
     f=file(source)??f
-    if(!copy&&/^(assets|sources)\//.test(source)&&!demo){
+    if(!copy&&demo){
+        if(!await act.relocate(source,destination))return
+    }else if(!copy&&/^(assets|sources)\//.test(source)){
         const params={source,destination,literals:true}
         const result=await request('/move',{...params,preview:true})
         const paths=result.files||result.changed||result.updated||[]
@@ -64,7 +66,7 @@ async function rename(f,destination,copy=false) {
             (result.scripts.length?'\n将更新脚本中的资源路径\n'+result.scripts.join('\n'):'')
         if(!await confirm('预览引用更新',message,'移动并更新'))return
         await request('/move',{...params,revision:result.revision,preview:false})
-    }else if(!copy&&f.kind==='script'&&!demo){
+    }else if(!copy&&f.kind==='script'){
         const params={path:source,destination,stamp:file(source).stamp}
         const {revision,sites,files}=await api('rename',{...params,preview:true})
         const lines=sites.slice(0,40).map(s=>s.path+' · 第 '+s.line+' 行')
@@ -73,7 +75,6 @@ async function rename(f,destination,copy=false) {
         if(modified().length)throw Error('草稿已更改，请先保存再继续')
         await api('rename',{...params,revision})
     }else{
-        if(!copy&&f.kind==='script'&&!await confirm('重命名脚本','其他脚本中的模块导入需要手动更新。','继续'))return
         await api(copy?'duplicate':'rename',{path:source,stamp:f.stamp,destination,folder})
     }
     if(!copy)await act.moveTabs(source,destination)
