@@ -52,6 +52,20 @@ data['game.bid']='"1/same.wav"'
 assert.equal(update().edges[1].to,'assets/1/same.wav')
 assert.equal(update().issues.length,1)
 
+const hud='assets/tenon.hud.json'
+set.set(hud,file(hud)[1])
+data[hud]=JSON.stringify({latin:'fonts/Main.ttf',han:'../illegal.ttf',
+    widgets:[{id:'Logo',type:'image',src:'icon.png'},{type:'button',src:'unused.png'}]})
+const hudRefs=()=>update().edges.filter(e=>e.from===hud)
+assert.deepEqual(hudRefs().map(e=>[e.to,e.field,e.entity]),
+    [['assets/fonts/Main.ttf','latin',''],['assets/icon.png','src','Logo']])
+assert.equal(update().issues.filter(e=>e.file===hud).length,2)
+set.set('assets/icon.png',file('assets/icon.png')[1])
+assert.equal(update().issues.filter(e=>e.file===hud).length,1)
+assert.deepEqual(referencesTo(update(),'assets/fonts'),[hud])
+data[hud]='{"widgets":[]}'
+assert.deepEqual(hudRefs(),[])
+
 export async function links({click,script,evaluate,until},local){
     const model='assets/marble_bust_01/marble_bust_01.gltf'
     const search='.link-library input'

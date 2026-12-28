@@ -6,6 +6,7 @@ import {multiple} from './ide_batch.mjs'
 import {folders} from './ide_folder.mjs'
 import {videos} from './ide_video.mjs'
 import {timeline} from './ide_timeline.mjs'
+import {hud} from './ide_hud.mjs'
 import {controls} from './ide_controls.mjs'
 import {links} from './ide_links.mjs'
 import {browser} from './chrome.mjs'
@@ -97,6 +98,7 @@ await browser(false,async({call,script,errors})=>{
     await timeline({click,evaluate,until,script,call})
     await videos({click,evaluate,until,script,directory})
     await controls({click,evaluate,until,script,call})
+    await hud({click,evaluate,until,script,call})
     await evaluate('app.settings.output="auto";app.settings.preview=320;await api.open("assets/Courier.tnam","visual")')
     await until('app.tab.machine?.mesh?.clips.length===13')
     await evaluate('await api.rename(app.files.get("assets/Courier.tnam"),"assets/Stage.tnam")')

@@ -55,7 +55,8 @@ export async function checkDisk(t,manual=false) {
         return
     }
     Object.assign(t,fresh,{cm:null,saved:fresh.text,conflict:false,topLine:null})
-    if(t.path==='assets/tenon.controls.json')t.kind='controls'
+    if(t.path==='assets/tenon.hud.json')t.kind='hud'
+    else if(t.path==='assets/tenon.controls.json')t.kind='controls'
     else if(isTimeline(t.path,t.text))t.kind="timeline"
     prepare(t)
     markers(t,S.issues)

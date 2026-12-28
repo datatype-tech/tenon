@@ -120,12 +120,13 @@ export function blank(name,title,detail='') {
     return node
 }
 export const glyph={script:'Braces',scene:'Box',dir:'Folder',prefab:'Boxes',audio:'AudioLines',image:'Image',texture:'Image',
-    video:'Film',font:'Type',text:'FileText',data:'Database',code:'CodeXml',motion:'Activity',timeline:'Film',controls:'Gamepad2',nav:'Route',config:'FileCog',
+    video:'Film',font:'Type',text:'FileText',data:'Database',code:'CodeXml',motion:'Activity',timeline:'Film',controls:'Gamepad2',hud:'LayoutTemplate',nav:'Route',config:'FileCog',
     json:'FileJson',model:'Cuboid',player:'Gamepad2'}
 export const names={script:'Bid',scene:'TML',dir:'文件夹',prefab:'预制体',audio:'音频',image:'图像',texture:'纹理',
-    video:'视频',font:'字体',text:'文本',data:'数据',code:'源码',motion:'动画图',timeline:'时间轴',controls:'操作设置',nav:'导航',config:'配置',json:'JSON',
+    video:'视频',font:'字体',text:'文本',data:'数据',code:'源码',motion:'动画图',timeline:'时间轴',controls:'操作设置',hud:'游戏界面',nav:'导航',config:'配置',json:'JSON',
     model:'3D 模型',player:'试玩'}
-export const typeOf=f=>f?.kind!=='dir'&&f?.path==='assets/tenon.controls.json'?'controls':
+export const typeOf=f=>f?.kind!=='dir'&&f?.path==='assets/tenon.hud.json'?'hud':
+    f?.kind!=='dir'&&f?.path==='assets/tenon.controls.json'?'controls':
     f?.kind!=='dir'&&f?.path?.endsWith('.film.json')?'timeline':ext(f?.path)==='gltf'?'model':f?.kind
 export function fileIcon(f,size=16,open=false) {
     const kind=typeOf(f)

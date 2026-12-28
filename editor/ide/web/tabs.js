@@ -8,14 +8,14 @@ import {discard,protectTabs,recover,remember} from './drafts.js'
 import {codeView,prepare,setView,position,undo,cursor,markers} from './editor.js'
 import {undoDepth,redoDepth} from './vendor.js'
 
-export const visual=t=>t?.kind==='scene'||t?.kind==='motion'||t?.kind==='timeline'||t?.kind==='controls'||typeOf(t)==='model'&&t?.text!==undefined
+export const visual=t=>t?.kind==='scene'||t?.kind==='motion'||t?.kind==='timeline'||t?.kind==='controls'||t?.kind==='hud'||typeOf(t)==='model'&&t?.text!==undefined
 async function load(path,mode) {
     const f=file(path)
     if(!f)throw Error('工程中找不到 '+path)
     if(f.kind==='dir'){act.folder(path);return}
     const text=f.editable||path.startsWith('$sdk/')
     const t=text?await api(query('document',path)):{...f}
-    if(text&&typeOf(t)==='controls')t.kind='controls'
+    if(text&&['controls','hud'].includes(typeOf(t)))t.kind=typeOf(t)
     else if(text&&isTimeline(path,t.text))t.kind="timeline"
     t.saved=t.text
     t.mode=mode||(visual(t)||!text?'visual':'source')
@@ -67,7 +67,7 @@ function activate(t) {
     $('modes').hidden=!visual(t);$('split').disabled=!visual(t)&&!debugging&&(!code||S.playing)
     $('split').title=debugging?'并排显示代码与游戏':pair?'合并编辑栏':visual(t)?'拆分代码与视口':'并排编辑文件'
     $('split').setAttribute('aria-label',$('split').title)
-    if(visual(t))$('visual').childNodes[1].textContent=scene?'场景':t.kind==='motion'?'动画图':t.kind==='timeline'?'时间轴':t.kind==='controls'?'操作':'模型'
+    if(visual(t))$('visual').childNodes[1].textContent=scene?'场景':t.kind==='motion'?'动画图':t.kind==='timeline'?'时间轴':t.kind==='controls'?'操作':t.kind==='hud'?'界面':'模型'
     for(const name of ['source','visual','split'])$(name).setAttribute('aria-pressed',t?.mode===name)
     if(debugging||pair)$('split').setAttribute('aria-pressed',!!split)
     $('crumb-bar').hidden=empty

@@ -23,7 +23,7 @@ Tenon 是用 [Bid](https://github.com/datatype-tech/bid) 开发的树形游戏�
 
 [打开网页编辑器](https://code.simalth.me:8080/editor/) 可以编辑场景、资源和 Bid。点击工程名可创建「序厅」或「排练场」、导入项目 ZIP 或复制子午庭。F5 使用当前资源和内置脚本，Ctrl F5 单独试玩关卡。下载工程 ZIP 后用本机 SDK 编译你修改过的脚本。
 
-用浏览器打开终端显示的本机地址，在[项目编辑器](guides/ide.md)内编辑场景和 Bid、管理资源，按 F5 运行或选择「导出」。用 `./bin/tenon editor --projects ~/Games` 浏览已有工作区或创建新游戏。也可以直接运行 `./bin/tenon edit Garden/assets/Atrium.tnm` 打开关卡，或用 `./bin/tenon package Garden --target web -o Garden.html` 生成可双击运行的网页。
+用浏览器打开终端显示的本机地址，在[项目编辑器](guides/ide.md)内编辑场景和 Bid、[设计游戏界面](guides/hud.md)、管理资源，按 F5 运行或选择「导出」。用 `./bin/tenon editor --projects ~/Games` 浏览已有工作区或创建新游戏。也可以直接运行 `./bin/tenon edit Garden/assets/Atrium.tnm` 打开关卡，或用 `./bin/tenon package Garden --target web -o Garden.html` 生成可双击运行的网页。
 
 打开「子午庭」的 `assets/Atrium.film.json`，在[时间轴](guides/ide.md#过场时间轴)拖动镜头或灯光关键帧，选择「导出影片」。网页版可在本机用 WebCodecs 编码 MP4 或 WebM，SDK 版使用 FFmpeg。想编辑带角色的动作片段，可以打开「排练场」的 `assets/Rehearsal.film.json`。
 

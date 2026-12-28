@@ -7,7 +7,7 @@ import subprocess
 from .dependencies import SDK, TOKEN, builtin, gltf, literals, read
 from .document import Document, FILES, local
 from .store import checked_item, digest, entity
-from . import prefab_refs, reimport, worlds
+from . import prefab_refs, reimport, ui_media, worlds
 
 SKIP = {".git", ".tenon", "build", "out", "dist", "release", "node_modules", "__pycache__", ".history"}
 ERRORS = (ValueError, OSError, RecursionError, subprocess.SubprocessError)
@@ -90,6 +90,7 @@ class Graph:
         if suffix == ".tnw":
             worlds.index(self, file)
         elif suffix == ".json":
+            ui_media.index(self, file)
             worlds.layout(self, file)
         elif file.name == "tenon.stream":
             for line, entry in enumerate(read(file).splitlines(), 1):

@@ -48,7 +48,8 @@ export function addSources(graph,files,source,staticHost=false){
             if(staticHost||source('tenon.assets')!=null)continue
             manifest.push(e)
         }
-        if(e.field==='literal'&&source(e.from)!==undefined)continue
+        if((e.field==='literal'||e.field==='speech'||e.from==='assets/tenon.hud.json')&&
+            source(e.from)!==undefined)continue
         edges.push(e)
     }
     if(staticHost||source('tenon.assets')!=null)for(const [i,l] of (source('tenon.assets')||'').split('\n').entries()){
@@ -73,6 +74,20 @@ export function addSources(graph,files,source,staticHost=false){
                     link(path,pathKey,'literal',line)
                 }
             }
+        }
+        if(path==='assets/tenon.hud.json'){
+            let doc
+            try{doc=JSON.parse(source(path))}catch{continue}
+            if(!Array.isArray(doc?.widgets))continue
+            const attach=(name,key,id='')=>{
+                if(typeof name!=='string'||!name||/[:\\\x00-\x1f]/.test(name)||
+                    name.split('/').some(k=>!k||k==='.'||k==='..'))return
+                const to='assets/'+name
+                if(!files.has(to))issues.push({file:path,level:'error',line:1,detail:'界面资源缺失 '+to})
+                link(path,to,key,0,id)
+            }
+            attach(doc.latin,'latin');attach(doc.han,'han')
+            for(const w of doc.widgets)if(w?.type==='image')attach(w.src,'src',typeof w.id==='string'?w.id:'')
         }
         if(path.endsWith('.film.json')){
             let doc

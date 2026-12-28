@@ -74,7 +74,7 @@ export async function startProject(project) {
     Object.assign(act,{refresh,refreshGraph,moveTabs,scanGraph:graph})
     const updateSources=debounce(updateGraph,400)
     for(const key of ['change','closed'])on(key,t=>{
-        if(t.kind==='script'||t.path.endsWith('.film.json')||t.path==='tenon.assets')updateSources()
+        if(t.kind==='script'||t.path.endsWith('.film.json')||t.path==='tenon.assets'||t.kind==='hud')updateSources()
     })
     $('title').textContent=project.title
     $('engine').append(document.createTextNode(project.version))

@@ -27,6 +27,12 @@ def main(root):
     (root / "main.bid").write_bytes(b'// "models/a b.png"\r\nvar part="/models/a b.png";\r\n')
     original = models / "a b.png"
     shutil.copy(ROOT / "samples/meridian/assets/fern_02/opacity.png", original)
+    hud = assets / "tenon.hud.json"
+    hud.write_text(json.dumps(dict(version=1, widgets=[
+        dict(type="image", id="leaf", src="models/a b.png", w=12, h=12)])))
+    (assets / "click.wav").write_bytes(b"cue")
+    film = assets / "Gallery.film.json"
+    film.write_text(json.dumps({"speech": [[0, "click.wav", 0.3, 1.0]]}))
     scene = assets / "Gallery.tnm"
 
     def prefab(name, body, prior=False):
@@ -75,6 +81,11 @@ def main(root):
 
     cli("--rebuild")
     rename = ("assets/models/a b.png", "assets/纹理/雨 后.png")
+    source = cli()
+    assert any(e["entity"] == "leaf" and e["to"] == rename[0] for e in source["edges"])
+    assert any(e["field"] == "speech" and e["to"] == "assets/click.wav" for e in source["edges"])
+    cli("--move", "assets/click.wav", "assets/sfx/selection.wav")
+    assert json.loads(film.read_text())["speech"] == [[0, "sfx/selection.wav", 0.3, 1.0]]
     saved = state()
     cli("--move", *rename, fails="--rewrite-literals")
     draft = cli("--move", *rename, "--rewrite-literals", "--dry-run")
@@ -99,6 +110,7 @@ def main(root):
     assert state() == saved and not (root / rename[1]).parent.exists()
     done = cli("--move", *rename, "--rewrite-literals")
     assert not done["preview"] and done["revision"] == draft["revision"]
+    assert json.loads(hud.read_text())["widgets"][0]["src"] == "纹理/雨 后.png"
     assert not original.exists() and (root / rename[1]).is_file()
     assert (root / "main.bid").read_bytes() == '// "models/a b.png"\r\nvar part="/纹理/雨 后.png";\r\n'.encode()
     assert "纹理/雨 后.png" in (root / "tenon.web.css").read_text()

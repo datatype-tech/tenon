@@ -11,7 +11,7 @@ export function projectMenu(){
         ['SaveAll','全部保存',()=>act.save(true),'Ctrl Shift S'],['RefreshCw','刷新工程',()=>act.refresh(true)],null,
         ['Layers','场景与关卡',()=>act.side('hierarchy')],['FolderOpen','资源管理器',()=>act.dock('assets')],
         ['Network','资源依赖图',()=>act.openLinks()],
-        ['Gamepad2','操作设置',act.openControls],
+        ['LayoutTemplate','游戏界面',act.openHUD],['Gamepad2','操作设置',act.openControls],
         ['History','历史与回收站',()=>act.dock('history')],['Settings','偏好设置',preferences,'Ctrl ,'],
         ['BookOpen','使用指南',()=>act.open('$sdk/guides/ide.md')],['Keyboard','快捷键',()=>$('shortcuts').click(),'F1'],
         demo&&['Info','关于浏览器演示',localNotice],null,['Info','开源许可',()=>launch('notices.txt')]].filter(i=>i!==''))

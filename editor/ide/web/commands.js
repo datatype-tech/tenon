@@ -1,6 +1,6 @@
 import {togglePair,paired} from './panes.js'
 import {createFilm} from './timeline-files.js'
-import {$,act,state as S,on,emit,guard,toast,btn,icon,el,base,dir,file,label,ext,span,demo,tabFor,modified,blob,dirty,
+import {$,act,state as S,on,emit,guard,fail,toast,btn,icon,el,base,dir,file,label,ext,span,demo,tabFor,modified,blob,dirty,
     setting,log,download,url,fileIcon,phone,textOf,join} from './core.js'
 import {menu,ask,confirm,panel,chooser} from './dialogs.js'
 import {codeView,format,undo,refreshSettings} from './editor.js'
@@ -50,6 +50,7 @@ function entries(){
         ['Ctrl P','FileSearch','快速打开文件',()=>palette()],['Ctrl Shift P','Command','命令面板',()=>palette('commands')],
         ['Ctrl N','FilePlus','新建 Bid 脚本',()=>act.newFile('script','')],['','Box','新建场景',()=>act.newFile('scene',file('assets')?'assets':'')],
         ['','Network','资源依赖图 · 查找引用与缺失文件',()=>act.openLinks()],
+        ['','LayoutTemplate','游戏界面 · 控件、文字与按钮',act.openHUD],
         ['','Gamepad2','操作设置 · 键鼠、手柄、触屏与提示',act.openControls],
         ['','Film','新建过场时间轴',()=>createFilm()],
         ['','Activity','新建动画图',()=>createMotion(act.model(S.tab)?S.tab:null,file('assets')?'assets':'')],
@@ -113,6 +114,12 @@ function keydown(e){
     if(['Alt ArrowLeft','Alt ArrowRight'].includes(shortcut)&&e.target.closest('textarea,input,select'))return
     const tree=e.target.closest('#side-tree')
     const scene=S.tab?.kind==='scene'&&S.tab.mode!=='source'&&!inControl&&(!tree||S.layout.side==='hierarchy')
+    if(S.tab?.hud&&!S.asset&&!inControl&&!$('viewer').hidden&&
+        (e.target===document.body||e.target.closest('.hud-editor,.hud-field'))){
+        try{
+            if(S.tab.hud.keyboard(shortcut)){e.preventDefault();e.stopPropagation();return}
+        }catch(error){e.preventDefault();fail(error);return}
+    }
     if(scene&&tree&&shortcut==='Ctrl Space')return
     if(codeView()?.hasFocus&&['Ctrl /','Ctrl F','Ctrl Space','F12','Shift F12','Alt Shift F'].includes(shortcut))return
     if(shortcut==='F2'&&!scene&&(S.tab?.kind!=='script'||inControl&&!codeView()?.hasFocus))return
