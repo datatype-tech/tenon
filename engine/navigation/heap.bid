@@ -5,12 +5,12 @@ private var c=import("std.collections");
 var Queue() => {
     private var heap=c.numbers();
     private var index=c.numbers();
-    private var score=c.numbers();
-    private var remaining=c.numbers();
+    private var score=c.doubles();
+    private var remaining=c.doubles();
     var count=0;
     var reset(n) => {
         while (index.length()<n) {
-            heap.push(0); index.push(0); score.push(0); remaining.push(0);
+            heap.push(0); index.push(0); score.push(0.0); remaining.push(0.0);
         }
         count=0;
     }
@@ -23,7 +23,8 @@ var Queue() => {
         heap.set(i,id);
         index.set(id,i);
     }
-    var offer(id,g,h,fresh) => {
+    var offer(id,g,h,fresh) => this.metric(id,double(g),double(h),fresh);
+    var metric(id,g,h,fresh) => {
         score.set(id,g+h);
         remaining.set(id,h);
         var i=fresh ? count : index.get(id);

@@ -1,0 +1,115 @@
+// Local steering for small squads. Targets are usually the next corner of
+// a Route. All preferred velocities are computed before any agent moves.
+private var c=import("std.collections");
+private var math=import("std.math");
+private var geo=import("engine.navigation.surface");
+private var sq(x) => x*x;
+
+private var separation(x,z,vx,vz,seconds) => {
+    const speed2=vx*vx+vz*vz;
+    const t=speed2<1e-16 ? 0.0 : math.min(seconds,math.max(0.0,-(x*vx+z*vz)/speed2));
+    return sq(x+t*vx)+sq(z+t*vz);
+}
+
+var Crowd() => {
+    private var x=c.doubles();
+    private var z=c.doubles();
+    private var radius=c.doubles();
+    private var speed=c.doubles();
+    private var gx=c.doubles();
+    private var gz=c.doubles();
+    private var dx=c.doubles();
+    private var dz=c.doubles();
+    private var vx=c.doubles();
+    private var vz=c.doubles();
+    private var cells=c.numbers();
+    var count() => x.length();
+    var position(id) => [x.get(id),z.get(id)];
+    var velocity(id) => [vx.get(id),vz.get(id)];
+    var goal(id,p) => id>=0 && id<this.count() && geo.point_ok(p) && gx.set(id,p[0]) && gz.set(id,p[1]);
+    var add(p,r,max_speed) => {
+        if (this.count()>=128 || !geo.point_ok(p) || !(r>0.0 && r<=1000.0 && max_speed>=0.0 && max_speed<=1000.0))
+            return -1;
+        for (i in 0..this.count()) if (geo.distance(p,this.position(i))<r+radius.get(i)) return -1;
+        x.push(p[0]); z.push(p[1]); radius.push(r); speed.push(max_speed); gx.push(p[0]); gz.push(p[1]);
+        dx.push(0.0); dz.push(0.0); vx.push(0.0); vz.push(0.0); cells.push(-1);
+        return this.count()-1;
+    }
+    private var desired(id,dt) => {
+        const u=gx.get(id)-x.get(id);
+        const v=gz.get(id)-z.get(id);
+        const scale=math.min(1.0/dt,speed.get(id)/math.max(1e-12,math.sqrt(u*u+v*v)));
+        dx.set(id,u*scale); dz.set(id,v*scale);
+    }
+    private var penalty(id,u,v,horizon) => {
+        var worst=0.0;
+        for (j in 0..this.count()) {
+            if (id==j) continue;
+            const rx=x.get(id)-x.get(j);
+            const rz=z.get(id)-z.get(j);
+            const safe=(radius.get(id)+radius.get(j))*1.1;
+            const bound=safe+(speed.get(id)+speed.get(j))*horizon;
+            if (rx*rx+rz*rz>=bound*bound) continue;
+            const d=separation(rx,rz,u-dx.get(j),v-dz.get(j),horizon);
+            if (d<safe*safe) worst=math.max(worst,1.0-d/(safe*safe));
+        }
+        return worst;
+    }
+    private var steer(surface,id,dt,horizon) => {
+        const target_x=dx.get(id); const target_z=dz.get(id);
+        const norm=sq(target_x)+sq(target_z);
+        const old_x=vx.get(id); const old_z=vz.get(id);
+        vx.set(id,0.0); vz.set(id,0.0);
+        if (norm<1e-14) return;
+        const p=this.position(id);
+        var best=1e20;
+        for (scale in [1.0,0.5,0.0]) {
+            for (angle in [0.0,-15.0,15.0,-30.0,30.0,-45.0,45.0,-65.0,65.0,-90.0,90.0]) {
+                const theta=angle*math.pi/180.0;
+                const u=scale*(target_x*math.cos(theta)-target_z*math.sin(theta));
+                const v=scale*(target_x*math.sin(theta)+target_z*math.cos(theta));
+                const cost=sq(u-target_x)+sq(v-target_z)+0.08*(sq(u-old_x)+sq(v-old_z));
+                if (cost>=best) continue;
+                const penalty=cost+5.0*norm*this.penalty(id,u,v,horizon);
+                if (penalty>=best || surface.traverse(cells.get(id),p,[p[0]+dt*u,p[1]+dt*v])<0) continue;
+                best=penalty;
+                vx.set(id,u); vz.set(id,v);
+                if (best<1e-12 || scale==0.0) return;
+            }
+        }
+    }
+    private var stop(id) => { vx.set(id,0.0); vz.set(id,0.0); }
+    private var constrain(dt) => {
+        // If tentative velocities still intersect within the step, stop both
+        // and recheck their neighbors. Every pass removes a moving agent.
+        for (step in 0..this.count()) {
+            var changed=false;
+            for (i in 0..this.count()) for (j in 0..i) {
+                const u=vx.get(i)-vx.get(j); const v=vz.get(i)-vz.get(j);
+                if (u==0.0 && v==0.0) continue;
+                const gap=separation(x.get(i)-x.get(j),z.get(i)-z.get(j),u,v,dt);
+                if (gap+1e-12>=sq(radius.get(i)+radius.get(j))) continue;
+                this.stop(i); this.stop(j); changed=true;
+            }
+            if (!changed) break;
+        }
+    }
+    var step(mesh,dt,horizon) => {
+        if (!(dt>0.0 && dt<=0.25 && horizon>=dt && horizon<=10.0)) return false;
+        const surface=mesh.surface;
+        for (i in 0..this.count()) {
+            const cell=cells.get(i);
+            if (surface.cost(cell)==0 || !surface.inside(cell,this.position(i)))
+                cells.set(i,surface.locate(this.position(i)));
+            if (cells.get(i)<0) return false;
+            this.desired(i,dt);
+        }
+        for (i in 0..this.count()) this.steer(surface,i,dt,horizon);
+        this.constrain(dt);
+        for (i in 0..this.count()) {
+            x.set(i,x.get(i)+vx.get(i)*dt);
+            z.set(i,z.get(i)+vz.get(i)*dt);
+        }
+        return true;
+    }
+}

@@ -1,0 +1,157 @@
+private var c=import("std.collections");
+private var std=import("std");
+private var math=import("std.math");
+private var json=import("std.json");
+private var decimal(n) => json.from_integer(n).encode();
+
+var area(a,b,p) => (b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
+var distance(a,b) => {
+    const x=a[0]-b[0]; const z=a[1]-b[1];
+    return math.sqrt(x*x+z*z);
+}
+var point_ok(p) => math.abs(p[0])<=1000000.0 && math.abs(p[1])<=1000000.0;
+
+// Convex cells use CCW winding in XZ. A shared edge must be referenced by
+// the same two vertex indices in opposite order. Corner contact never links.
+var Surface() => {
+    private var x=c.doubles();
+    private var z=c.doubles();
+    private var centers=c.doubles();
+    private var weights=c.numbers();
+    private var ranges=c.numbers();
+    private var starts=c.numbers();
+    private var ends=c.numbers();
+    private var owners=c.numbers();
+    private var adjacent=c.numbers();
+    private var heads=c.numbers();
+    private var links=c.numbers();
+    var error="";
+    var count() => weights.length();
+    var first(cell) => ranges.get(cell);
+    var limit(cell) => ranges.get(cell+1);
+    var cost(cell) => cell>=0 && cell<this.count() ? weights.get(cell) : 0;
+    var set_cost(cell,weight) => cell>=0 && cell<this.count() && weight>=0 && weight<=255 &&
+        weights.set(cell,weight);
+    var center(cell) => [centers.get(cell*2),centers.get(cell*2+1)];
+    var vertex(id) => [x.get(id),z.get(id)];
+    var a(edge) => this.vertex(starts.get(edge));
+    var b(edge) => this.vertex(ends.get(edge));
+    var owner(edge) => owners.get(edge);
+    var neighbor(edge) => adjacent.get(edge);
+    var inside(cell,p) => {
+        if (!point_ok(p) || cell<0 || cell>=this.count()) return false;
+        for (var j=this.first(cell);j<this.limit(cell);j++)
+            if (area(this.a(j),this.b(j),p)<-1e-9) return false;
+        return true;
+    }
+    var locate(p) => {
+        if (point_ok(p)) for (i in 0..this.count()) if (weights.get(i)>0 && this.inside(i,p)) return i;
+        return -1;
+    }
+
+    // Walk a line segment across shared portals. Reject a corner crossing
+    // when there is no unambiguous walkable neighbor along the segment.
+    var traverse(cell,origin,end) => {
+        if (this.cost(cell)==0 || !this.inside(cell,origin) || !point_ok(end)) return -1;
+        var at=cell;
+        var t=0.0;
+        for (step in 0..this.count()) {
+            var next= -1;
+            var first=2.0;
+            for (var e=this.first(at);e<this.limit(at);e++) {
+                const a=this.a(e); const b=this.b(e);
+                const high=area(a,b,end);
+                if (high>=-1e-9) continue;
+                const low=area(a,b,origin);
+                if (low<=high) return -1;
+                const crossing=low/(low-high);
+                if (crossing<t-1e-8) return -1;
+                if (crossing<first) {
+                    first=crossing;
+                    next=this.neighbor(e);
+                }
+            }
+            if (first>1.0) return at;
+            if (this.cost(next)==0) return -1;
+            at=next; t=first;
+        }
+        return -1;
+    }
+
+    private var fail(reason) => { error=reason; return false; }
+    private var point(pair) => {
+        if (pair.kind()!="array" || pair.length()!=2) return false;
+        const px=std.result(pair.at(0).number());
+        const pz=std.result(pair.at(1).number());
+        if (!px.ok || !pz.ok || !point_ok([px.value,pz.value])) return false;
+        x.push(px.value); z.push(pz.value); heads.push(-1);
+        return true;
+    }
+    private var attach(cell,from,to) => {
+        const key=from<to ? from : to;
+        var peer= -1;
+        for (var j=heads.get(key);j>=0;j=links.get(j)) {
+            if (starts.get(j)==from && ends.get(j)==to) return false;
+            if (starts.get(j)==to && ends.get(j)==from) {
+                if (adjacent.get(j)>=0) return false;
+                peer=owners.get(j);
+                adjacent.set(j,cell);
+                break;
+            }
+        }
+        links.push(heads.get(key)); heads.set(key,starts.length());
+        owners.push(cell); adjacent.push(peer);
+        starts.push(from); ends.push(to);
+        return true;
+    }
+    private var face(doc,weight) => {
+        const n=doc.length();
+        if (doc.kind()!="array" || n<3 || n>32 || starts.length()+n>524288 ||
+            weight<0 || weight>255) return false;
+        var ids=c.numbers();
+        var cx=0.0; var cz=0.0;
+        for (i in 0..n) {
+            const id=std.result(doc.at(i).integer());
+            if (!id.ok || id.value<0 || id.value>=x.length()) return false;
+            ids.push(id.value);
+            cx+=x.get(id.value); cz+=z.get(id.value);
+        }
+        const ccw=area(this.vertex(ids.get(0)),this.vertex(ids.get(1)),this.vertex(ids.get(2)))>0.0;
+        for (i in 0..n) {
+            const from=ids.get(ccw ? i : n-1-i);
+            const to=ids.get(ccw ? (i+1)%n : (2*n-2-i)%n);
+            const u=this.vertex(from); const v=this.vertex(to);
+            for (other in ids) if (other!=from && other!=to && !(area(u,v,this.vertex(other))>1e-9)) return false;
+            if (from==to || !this.attach(this.count(),from,to)) return false;
+        }
+        weights.push(weight); ranges.push(starts.length());
+        centers.push(cx/double(n)); centers.push(cz/double(n));
+        return true;
+    }
+    var decode(doc) => {
+        if (doc.kind()!="object" || ranges.length()!=0) return this.fail("invalid navigation mesh");
+        const version=std.result(doc.get("version").integer());
+        const points=std.result(doc.get("points"));
+        const faces=std.result(doc.get("faces"));
+        const costs=std.result(doc.get("costs"));
+        if (!version.ok || version.value!=1 || !points.ok || points.value.kind()!="array" ||
+            points.value.length()<3 || points.value.length()>262144 ||
+            !faces.ok || faces.value.kind()!="array" || faces.value.length()<1 || faces.value.length()>131072 ||
+            (costs.ok && (costs.value.kind()!="array" || costs.value.length()!=faces.value.length())))
+            return this.fail("invalid navigation mesh dimensions");
+        for (i in 0..points.value.length()) {
+            if (!this.point(points.value.at(i))) return this.fail("invalid point "+decimal(i));
+        }
+        ranges.push(0);
+        for (i in 0..faces.value.length()) {
+            var weight=1;
+            if (costs.ok) {
+                const value=std.result(costs.value.at(i).integer());
+                if (!value.ok) return this.fail("invalid cost "+decimal(i));
+                weight=value.value;
+            }
+            if (!this.face(faces.value.at(i),weight)) return this.fail("invalid convex cell or edge "+decimal(i));
+        }
+        return true;
+    }
+}

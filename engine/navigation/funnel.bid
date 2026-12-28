@@ -1,0 +1,63 @@
+private var c=import("std.collections");
+private var geo=import("engine.navigation.surface");
+private var same(a,b) => geo.distance(a,b)<1e-9;
+
+// String pulling across an ordered sequence of oriented portals. A change
+// of apex restarts scanning immediately after the corner that was chosen.
+var Funnel() => {
+    private var coords=c.doubles();
+    private var points=c.doubles();
+    var distance=0.0;
+    var count() => points.length()/2;
+    var at(i) => [points.get(i*2),points.get(i*2+1)];
+    private var side(i,offset) => [coords.get(4*i+offset),coords.get(4*i+offset+1)];
+    private var push(point) => {
+        if (this.count()>0) {
+            const length=geo.distance(this.at(this.count()-1),point);
+            if (length<1e-9) return;
+            distance+=length;
+        }
+        points.push(point[0]); points.push(point[1]);
+    }
+    private var add(left,right) => {
+        coords.push(left[0]); coords.push(left[1]);
+        coords.push(right[0]); coords.push(right[1]);
+    }
+    var build(surface,start,end,edges) => {
+        coords.clear(); points.clear(); distance=0.0;
+        this.push(start);
+        this.add(start,start);
+        for (var i=edges.length()-1;i>=0;i--) {
+            const edge=edges.get(i);
+            this.add(surface.b(edge),surface.a(edge));
+        }
+        this.add(end,end);
+        var apex=start;
+        var left=start; var right=start;
+        var li=0; var ri=0;
+        for (var i=1;i<coords.length()/4;i++) {
+            const r=this.side(i,2);
+            const l=this.side(i,0);
+            if (geo.area(apex,right,r)>=0.0) {
+                if (same(apex,right) || geo.area(apex,left,r)<0.0) {
+                    right=r; ri=i;
+                } else {
+                    this.push(left);
+                    apex=left; i=li;
+                    right=apex; ri=li;
+                    continue;
+                }
+            }
+            if (geo.area(apex,left,l)<=0.0) {
+                if (same(apex,left) || geo.area(apex,right,l)>0.0) {
+                    left=l; li=i;
+                } else {
+                    this.push(right);
+                    apex=right; i=ri;
+                    left=apex; li=ri;
+                }
+            }
+        }
+        this.push(end);
+    }
+}

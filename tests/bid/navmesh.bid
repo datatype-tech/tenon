@@ -1,0 +1,68 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var json=import("std.json");
+private var nav=import("engine.navigation.mesh");
+private var geo=import("engine.navigation.surface");
+private var near(a,b) => math.abs(a-b)<1e-7;
+
+private var valid(map,path,first,last) => {
+    if (path.length()<1 || geo.distance(path.point(0),first)>1e-6 ||
+        geo.distance(path.point(path.length()-1),last)>1e-6) return false;
+    var total=0.0;
+    for (var i=1;i<path.length();i++) {
+        const a=path.point(i-1);
+        const b=path.point(i);
+        const length=geo.distance(a,b);
+        if (length<=0.0) return false;
+        total+=length;
+        for (j in 0..101) {
+            const t=double(j)/100.0;
+            if (map.locate(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t)<0) return false;
+        }
+    }
+    return near(total,path.distance());
+}
+
+var main() => {
+    var map=nav.Mesh();
+    var path=nav.Route();
+    const file=import("std.process").arg(1);
+    const a=[1.0,3.0];
+    const b=[5.0,3.0];
+    test.assert(map.open(file) && map.count()==8 && map.locate(1.0,3.0)==3 && map.locate(3.0,3.0)== -1,
+        "courtyard mesh");
+    test.assert(path.begin(map,a,b,1.5) && path.advance(1)=="running" && path.expanded==1 && path.length()==0,
+        "frame budget");
+    test.assert(path.advance(8)=="found" && path.cells()==5 && path.cell(2)==1 && path.length()==4 &&
+        near(path.distance(),2.0+2.0*math.sqrt(2.0)) && valid(map,path,a,b),"shortest corridor around courtyard");
+    test.assert(map.set(1,5) && path.status()=="stale" && path.length()==0 && path.cells()==0,"reroute after flood");
+    test.assert(path.find(map,a,b,2.0) && path.cell(2)==6 && valid(map,path,a,b),"prefer cheaper detour");
+    test.assert(map.set(6,2) && !map.set(9,0) && !map.set(1,-1) && path.status()=="found","no spurious change");
+    test.assert(!path.find(map,a,b,2.01) && path.status()=="blocked","narrow passage");
+    test.assert(path.begin(map,a,b,0.0) && map.set(1,0) && path.advance(1)=="stale","door during search");
+    test.assert(map.set(6,0) && !path.find(map,a,b,0.0) && path.status()=="blocked","both doors shut");
+    test.assert(!path.find(map,[3.0,5.0],b,0.0) && !path.find(map,a,[3.0,3.0],0.0),"unreachable endpoints");
+    test.assert(map.open(file) && path.find(map,[0.1,0.1],[5.9,0.1],0.0) && path.length()==2 &&
+        near(path.distance(),5.8),"remove redundant portals");
+    test.assert(path.find(map,a,a,0.0) && path.length()==1 && path.distance()==0.0,"same point");
+    var reachable=true;
+    for (i in 0..8) for (j in 0..8) {
+        const source=map.surface.center(i);
+        const goal=map.surface.center(j);
+        if (!path.find(map,source,goal,0.0) || !valid(map,path,source,goal)) reachable=false;
+    }
+    test.assert(reachable,"all 64 paths stay on walkable cells");
+    const doc=json.parse(import("std.fs").read(file));
+    const v=map.version();
+    for (bad in ["[[0,1,2]]","[[0,0,1]]","[[0,1,50]]","[[0,5,1,4]]","[[0,1,5,4],[0,1,5]]",
+        "[[0,1,5],[1,5,2],[1,5,3]]","[[0,1,5,9,8]]"]) {
+        const other=json.object().put("version",json.from_integer(1)).put("points",doc.get("points"))
+            .put("faces",json.parse(bad));
+        test.assert(!map.load(other) && map.version()==v && map.error!="","bad or non-manifold polygon");
+    }
+    test.assert(!map.load(doc.put("costs",json.array())) && map.count()==8,"atomic load");
+    const triangles=json.parse("{\"version\":1,\"points\":[[0,0],[1,0],[0,1],[1,1],[2,1],[2,2]],\"faces\":[[0,1,2],[2,3,1],[3,4,5]]}");
+    test.assert(map.load(triangles) && map.count()==3 && path.find(map,[0.1,0.1],[0.9,0.9],0.1) &&
+        path.length()==2 && !path.find(map,[0.1,0.1],[1.9,1.2],0.0),"mixed winding and vertex-only contact");
+    return test.report();
+}

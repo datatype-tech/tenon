@@ -1,0 +1,63 @@
+private var math3=import("engine.core.math3");
+private var c=import("std.collections");
+private var io=import("std.io");
+private var fs=import("std.fs");
+private var json=import("std.json");
+private var id(n) => json.from_integer(n).encode();
+
+// Export a dedicated, indexed walk surface. Keep the artist's vertex seams
+// (e.g. a locked gate), including when two positions coincide in XZ.
+private var write(file,geometry,part,t) => {
+    const n=geometry.size(part);
+    var ids=c.numbers();
+    for (i in 0..geometry.vertices()) ids.push(-1);
+    if (!io.put(file,"{\"version\":1,\"points\":[")) return false;
+    var count=0;
+    for (i in 0..(n*3)) {
+        const k=geometry.element(part,i);
+        if (k<0) return false;
+        if (ids.get(k)>=0) continue;
+        const p=math3.point(t,geometry.position(k));
+        if (!import("engine.navigation.surface").point_ok([p[0],p[2]])) return false;
+        const point=json.array().append(json.from_number(p[0])).append(json.from_number(p[2]));
+        if (!io.put(file,(count>0 ? "," : "")+point.encode())) return false;
+        ids.set(k,count);
+        count++;
+    }
+    if (!io.put(file,"],\"faces\":[")) return false;
+    for (i in 0..n) {
+        const a=ids.get(geometry.element(part,i*3));
+        const b=ids.get(geometry.element(part,i*3+1));
+        const d=ids.get(geometry.element(part,i*3+2));
+        if (!io.put(file,(i>0 ? "," : "")+"["+id(a)+","+id(b)+","+id(d)+"]")) return false;
+    }
+    return io.put(file,"]}\n");
+}
+
+private var bake(geometry,part,t,path) => {
+    const cli=import("engine.project.sdk");
+    const temp=path+".new";
+    if (geometry.size(part)>131072 || fs.exists(path) || fs.exists(temp))
+        return cli.error("too many triangles or output already exists");
+    const file=import("std").result(io.open(temp,"w"));
+    if (!file.ok) return cli.error("cannot create "+temp);
+    const success=write(file.value,geometry,part,t);
+    var nav=import("engine.navigation.mesh").Mesh();
+    if (!io.close(file.value) || !success || !nav.open(temp) || !fs.rename(temp,path)) {
+        fs.remove(temp);
+        return cli.error("cannot bake navigation mesh "+nav.error);
+    }
+    print("Tenon navmesh | {num} walkable triangles | {str}\n",nav.count(),path);
+    return 0;
+}
+
+var export_part(scene,part,path) => {
+    const world=scene.world;
+    for (i in 1..world.capacity()) {
+        const node=world.handle(i);
+        if (node>0 && world.kind(node)=="model" && world.part(node)==part) {
+            return bake(scene.geometry,part,world.transform(node),path);
+        }
+    }
+    return import("engine.project.sdk").error("missing model entity");
+}

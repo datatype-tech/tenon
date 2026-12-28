@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-progress-") as work:
     game = root / "Adventure"
     run(cli, "init", game)
     shutil.copyfile(source.with_suffix(".bid"), game / "game.bid")
-    (game / "tenon.assets").write_text("library/characters/Courier_L2.glb\ntimelines/Courier.tnam\n")
+    (game / "tenon.assets").write_text("library/characters/Courier_L2.glb\ntimelines/Courier.tnam\nlevels/Courtyard.tnav\n")
     for target in ("linux-live", "web", "windows"):
         run(cli, "build", game, "--target", target, "--release")
     release = (game / "build").rename(root / "Adventure moved")

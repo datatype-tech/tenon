@@ -1,0 +1,127 @@
+private var c=import("std.collections");
+private var std=import("std");
+private var geo=import("engine.navigation.surface");
+
+// Vertices represent the permitted region for an agent's center. Clearances
+// against static walls belong in the authored (or baked) navigation mesh.
+var Mesh() => {
+    var surface=geo.Surface();
+    private var revision=c.numbers();
+    var error="";
+    var init() => { revision.push(0); }
+    var version() => revision.get(0);
+    private var change() => revision.set(0,this.version()+1);
+    var count() => surface.count();
+    var locate(x,z) => surface.locate([x,z]);
+    var cost(id) => surface.cost(id);
+    var set(id,weight) => {
+        const previous=surface.cost(id);
+        if (!surface.set_cost(id,weight)) return false;
+        if (previous!=weight) this.change();
+        return true;
+    }
+    var load(doc) => {
+        var next=geo.Surface();
+        if (!next.decode(doc)) { error=next.error; return false; }
+        surface=next;
+        error="";
+        this.change();
+        return true;
+    }
+    var open(file) => {
+        const text=std.result(import("std.fs").read(file));
+        if (text.ok && text.value.bytes()<=16777216) {
+            const doc=std.result(import("std.json").parse(text.value));
+            if (doc.ok) return this.load(doc.value);
+        }
+        error="cannot read navigation mesh "+file;
+        return false;
+    }
+}
+
+// Budgeted A* over convex cells with one decrease-key per queued cell.
+// The metric is center distance multiplied by destination cost. Minimum
+// travel cost is one, making straight-line center distance admissible.
+var Route() => {
+    private var mesh=Mesh();
+    private var queue=import("engine.navigation.heap").Queue();
+    private var funnel=import("engine.navigation.funnel").Funnel();
+    private var stamps=c.numbers();
+    private var costs=c.doubles();
+    private var came=c.numbers();
+    private var corridor=c.numbers();
+    private var pass=c.numbers();
+    private var start=[0.0,0.0];
+    private var end=[0.0,0.0];
+    private var version=0;
+    private var epoch=0;
+    private var goal= -1;
+    private var state="idle";
+    private var width=0.0;
+    var expanded=0;
+    var status() => mesh.version()!=version ? "stale" : state;
+    var length() => this.status()=="found" ? funnel.count() : 0;
+    var distance() => this.length()==0 ? -1.0 : funnel.distance;
+    var point(i) => i>=0 && i<this.length() ? funnel.at(i) : [0.0,0.0];
+    var cells() => this.status()=="found" ? corridor.length() : 0;
+    var cell(i) => i>=0 && i<this.cells() ? corridor.get(corridor.length()-1-i) : -1;
+    private var estimate(id) => geo.distance(mesh.surface.center(id),mesh.surface.center(goal));
+    var begin(map,origin,destination,min_width) => {
+        mesh=map; version=mesh.version();
+        expanded=0; state="invalid";
+        if (!(min_width>=0.0 && min_width<=3000000.0)) return false;
+        width=min_width;
+        start=origin; end=destination;
+        const source=mesh.surface.locate(origin);
+        goal=mesh.surface.locate(destination);
+        if (source<0 || goal<0) { state="blocked"; return false; }
+        if (epoch==2147483647) { stamps.clear(); costs.clear(); came.clear(); epoch=0; }
+        while (stamps.length()<mesh.count()) { stamps.push(0); costs.push(0.0); came.push(-1); }
+        epoch++;
+        queue.reset(mesh.count());
+        queue.metric(source,0.0,this.estimate(source),true);
+        stamps.set(source,epoch); costs.set(source,0.0); came.set(source,-1);
+        state="running";
+        return true;
+    }
+    private var finish() => {
+        corridor.clear(); pass.clear();
+        var at=goal;
+        while (at>=0) {
+            corridor.push(at);
+            const edge=came.get(at);
+            if (edge<0) break;
+            pass.push(edge);
+            at=mesh.surface.owner(edge);
+        }
+        funnel.build(mesh.surface,start,end,pass);
+        state="found";
+    }
+    private var visit(id) => {
+        const s=mesh.surface;
+        for (var e=s.first(id);e<s.limit(id);e++) {
+            const next=s.neighbor(e);
+            if (next<0 || s.cost(next)==0 || stamps.get(next)== -epoch ||
+                geo.distance(s.a(e),s.b(e))<width) continue;
+            const score=costs.get(id)+geo.distance(s.center(id),s.center(next))*double(s.cost(next));
+            const fresh=stamps.get(next)!=epoch;
+            if (!fresh && costs.get(next)<=score) continue;
+            stamps.set(next,epoch); costs.set(next,score); came.set(next,e);
+            queue.metric(next,score,this.estimate(next),fresh);
+        }
+    }
+    var advance(budget) => {
+        if (this.status()!="running" || budget<1) return this.status();
+        for (var i=0;i<budget && queue.count>0;i++) {
+            const id=queue.take();
+            stamps.set(id,-epoch);
+            expanded++;
+            if (id==goal) { this.finish(); return state; }
+            this.visit(id);
+        }
+        if (queue.count==0) state="blocked";
+        return state;
+    }
+    var find(map,origin,destination,min_width) => this.begin(map,origin,destination,min_width) &&
+        this.advance(map.count())=="found";
+}

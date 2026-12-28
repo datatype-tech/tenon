@@ -18,6 +18,10 @@ var Game() => {
     private var motion=import("tenon.engine.animation.machine").Machine();
     private var result="";
     var begin(options) => {
+        var mesh=import("tenon.engine.navigation.mesh").Mesh();
+        var walk=import("tenon.engine.navigation.mesh").Route();
+        if (!mesh.open(library.root()+"/levels/Courtyard.tnav") ||
+            !walk.find(mesh,[1.0,3.0],[5.0,3.0],1.0) || walk.length()!=4 || walk.cell(2)!=1) return false;
         const actor=import("tenon.engine.assets.gltf").Import(library.lookup("builtin:Courier",2));
         if (actor.error!="") { print("{str}\n",actor.error); return false; }
         scene=actor.scene;

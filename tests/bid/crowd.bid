@@ -1,0 +1,41 @@
+private var nav=import("engine.navigation.mesh");
+private var geo=import("engine.navigation.surface");
+private var crowd=import("engine.navigation.crowd");
+private var test=import("std.test");
+private var math=import("std.math");
+private var a=[0.7,1.0];
+private var b=[5.3,1.0];
+
+var main() => {
+    var map=nav.Mesh();
+    var group=crowd.Crowd();
+    test.assert(map.open(import("std.process").arg(1)),"navigation surface");
+    test.assert(map.surface.traverse(0,a,b)==2 &&
+        map.surface.traverse(3,[1.0,3.0],[5.0,3.0])<0,"sweep across openings and walls");
+    test.assert(group.add(a,0.21,1.5)==0 && group.add(b,0.21,1.5)==1 &&
+        group.add(a,0.21,1.0)<0 && !group.goal(-1,a) && !group.step(map,0.0,1.0),"invalid commands");
+    test.assert(group.goal(0,b) && group.goal(1,a),"crossing");
+    var safe=true;
+    var nearest=10.0;
+    var deviation=0.0;
+    for (i in 0..240) {
+        const p=group.position(0);
+        if (!group.step(map,1.0/60.0,0.8)) safe=false;
+        const left=group.position(0); const right=group.position(1);
+        if (geo.distance(p,left)>0.025001 || map.surface.locate(left)<0 || map.surface.locate(right)<0) safe=false;
+        nearest=math.min(nearest,geo.distance(left,right));
+        deviation=math.max(deviation,math.abs(left[1]-1.0));
+    }
+    const rest=geo.distance(group.position(0),b)+geo.distance(group.position(1),a);
+    print("Squad | minimum gap {double} | offset {double} | remaining {double}\n",nearest,deviation,rest);
+    test.assert(safe && nearest>=0.42 && deviation>0.2 && rest<0.001,"side step then reach both targets");
+    test.assert(map.set(2,0) && !group.step(map,0.02,0.8) && geo.distance(group.position(0),b)<0.001,
+        "closed cell invalidates movement");
+    var fast=crowd.Crowd();
+    map.set(2,1);
+    fast.add(a,0.2,200.0); fast.add(b,0.2,200.0);
+    fast.goal(0,b); fast.goal(1,a);
+    test.assert(fast.step(map,0.25,0.25) && geo.distance(fast.position(0),fast.position(1))>=0.4 &&
+        geo.distance(fast.position(0),b)>0.01,"no high-speed swap through each other");
+    return test.report();
+}

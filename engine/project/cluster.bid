@@ -3,6 +3,7 @@ private var fs=import("std.fs");
 private var std=import("std");
 
 var help() => {
+    print("       tenon navmesh FILE.glb|FILE.gltf [--part N] -o FILE.tnav\n");
     print("       tenon cluster FILE.glb|FILE.gltf --list\n");
     print("       tenon cluster FILE.glb|FILE.gltf [--part N] -o FILE.tvg\n");
 }
@@ -26,10 +27,11 @@ private var run(scene,index,path) => {
         return 0;
     }
     if (scene.rig.clips.count()>0 || scene.rig.binding.vertices.length()>0)
-        return fail("cluster requires a static mesh without animation, morphs or skinning",2);
+        return fail(proc.arg(1)+" requires a static mesh without animation, morphs or skinning",2);
     if (index<0 && geometry.parts()!=1) return fail("choose --part N from --list",2);
     const part=index<0 ? 0 : index;
     if (part>=geometry.parts()) return fail("mesh part out of range",2);
+    if (proc.arg(1)=="navmesh") return import("engine.project.navmesh").export_part(scene,part,path);
     const error=geometry.bake_pages(part,path);
     return error=="" ? 0 : fail(error,1);
 }
@@ -56,7 +58,8 @@ var execute() => {
             } else if (key=="-o" && path=="") path=value;
             else return fail("unexpected option "+key,2);
         }
-        if (!path.ends_with(".tvg") || fs.exists(path)) return fail("expected a new .tvg file",2);
+        const ext=proc.arg(1)=="navmesh" ? ".tnav" : ".tvg";
+        if (!path.ends_with(ext) || fs.exists(path)) return fail("expected a new "+ext+" file",2);
     }
     var model=import("engine.assets.gltf").Import(src);
     if (model.error!="") return fail(model.error,1);
