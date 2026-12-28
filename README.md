@@ -100,6 +100,7 @@ Linux 完整版可将最终画面和游戏混音直接送入 FFmpeg。用 `--rep
 - [设备验收](guides/production.md#设备验收记录)可用 `tenon qualify` 采集原生客户端和显卡检查结果，导入浏览器记录，导出离线矩阵。
 - [制作能力与发版检查](guides/production.md)列出当前引擎能力、尚待补齐的功能和真机验收步骤。
 - [离线烘焙间接光](guides/irradiance.md)介绍如何用 `tenon bake` 预计算静态场景的漫反射，给网页、桌面和实时预览共用。
+- [联机游戏](guides/networking.md)提供本地房间服务和跨端信标示例。用 `tenon init Yard --template coop` 创建项目。
 - [网页模板和字体](guides/web-template.md)说明如何自定义播放器外框和导入 HUD 字体。
 - [实时光追](guides/live-rays.md)包括采样宽度、静止细化、画面滤镜与帧检查。开发者可在 [Graphics](guides/upscaling.md) 设置抗锯齿和 DLSS 权限。
 - [静态模型分页](guides/virtual-mesh.md)用 `tenon cluster` 构建层次网格并限制解码内存。

@@ -8,6 +8,8 @@
 
 运行 `tenon studio 工程目录` 可打开[发布工作台](studio.md)，自动压缩、计算校验值并保留发布记录。
 
+[联机示例](networking.md)支持 Linux、Windows 和 Web 进入同一房间。在 Ubuntu 24.04 上，使用联机接口的 Linux 轻量游戏需要系统提供 `libcurl4t64`。
+
 项目可通过[自定义 HTML 模板、样式和字体](web-template.md)给网页播放器换肤，也可以直接沿用内置页面。
 
 ## 准备构建主机

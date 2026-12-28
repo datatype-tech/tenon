@@ -72,7 +72,7 @@ def build_one(args):
             objects = host.result()
         out = work / "out"
         out.mkdir()
-        compiler.link(work, out, objects)
+        compiler.link(work, out, objects, symbols)
         notices(sdk, compiler.runtime, compiler.includes, out, fonts, args.target, compiler.sdl, compiler.vk)
         if args.target == "web":
             webpage.stage(sdk, project, out)

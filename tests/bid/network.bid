@@ -1,0 +1,62 @@
+private var p=import("std.process");
+private var time=import("std.time");
+private var check=import("std.test");
+private var profiles=import("engine.networking.snapshot");
+private var session=import("engine.networking.room");
+private var json=import("std.json");
+
+private var snapshots() => {
+    var empty=profiles.Snapshot();
+    var a=profiles.Snapshot();
+    var b=profiles.Snapshot();
+    const base=json.parse("{\"v\":1,\"rate\":30,\"tick\":30,\"you\":1,\"players\":[[1,5,500,300,2]]}");
+    const moved=json.parse("{\"v\":1,\"rate\":30,\"tick\":33,\"you\":1,\"players\":[[1,6,800,300,3],[2,0,0,0,5]]}");
+    check.assert(a.decode(base,empty,5) && b.decode(moved,a,6) && b.id(1)==2 && b.id(2)==0,
+        "new remote player");
+    b.advance(0.05);
+    check.assert(import("std.math").abs(b.position(1)[0]-0.65)<0.00001 && b.buttons(2)==5,
+        "interpolate previous snapshot");
+    b.advance(0.1);
+    check.assert(b.position(1)[0]==0.8 && !profiles.Snapshot().decode(base,b,5) &&
+        !profiles.Snapshot().decode(moved,a,9),"ignore stale tick or wrong acknowledgement");
+    for (text in ["[]","[[1,6,12001,0,0]]","[[1,6,0,0,0],[1,0,0,0,0]]","[[1,6,0,0,false]]"]) {
+        const value=moved.put("players",json.parse(text));
+        check.assert(!profiles.Snapshot().decode(value,a,6),"reject malformed snapshot");
+    }
+}
+
+var main() => {
+    snapshots();
+    const url=p.arg(1);
+    var a=session.Room();
+    var b=session.Room();
+    check.assert(!a.connect(url,"../boat") && !b.connect("file:///level","test"),"invalid endpoint");
+    check.assert(a.connect(url,"port") && b.connect(url,"port") && !a.connect(url,"port"),"join");
+    var ok=true;
+    for (i in 0..90) {
+        ok=ok && a.update(0.01,1.0,0.0,5) && b.update(0.01,0.0,1.0,2);
+        time.sleep(0.01);
+    }
+    print("Network | {str} {num} | {str} {num} | tick {num} | ack {num}\n",
+        a.state,a.error,b.state,b.error,a.tick(),a.acknowledged());
+    check.assert(ok && a.count()==2 && b.count()==2 && b.has(a.local()) && a.has(b.local()) &&
+        b.buttons(a.local())==5 && a.buttons(b.local())==2 && a.acknowledged()>4,"two active clients");
+    check.assert(a.position(b.local())[1]>0.5 && b.position(a.local())[0]>-1.6,"observe movement");
+    const old=b.local();
+    ok=b.leave();
+    for (i in 0..40) {
+        if (b.state!="closed") ok=ok && b.update(0.01,0.0,0.0,0);
+        ok=ok && a.update(0.01,0.0,0.0,0);
+        time.sleep(0.01);
+    }
+    check.assert(ok && a.count()==1 && !a.has(old) && b.state=="closed","graceful leave");
+    ok=b.connect(url,"port");
+    for (i in 0..30) {
+        ok=ok && b.update(0.01,0.0,0.0,0) && a.update(0.01,0.0,0.0,0);
+        time.sleep(0.01);
+    }
+    check.assert(ok && b.local()!=old && a.has(b.local()) && b.count()==2,"explicit reconnect");
+    a.close();
+    b.close();
+    return check.report();
+}

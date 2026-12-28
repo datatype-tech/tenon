@@ -1,0 +1,191 @@
+// Start a local server with 'tenon room'. For Web, add --origin http://127.0.0.1:8080.
+private const endpoint="http://127.0.0.1:27810/room";
+private var debug=import("tenon.engine.debug.script");
+private var json=import("std.json");
+private var math=import("std.math");
+private var lists=import("std.collections");
+private var m=import("tenon.engine.core.math3");
+private const zero=[0.0,0.0,0.0];
+private const unit=[1.0,1.0,1.0];
+private var number(n) => json.from_integer(n).encode();
+private var steer(delta) => math.max(-1.0,math.min(1.0,delta*1.7));
+
+var Game() => {
+    var scene=import("tenon.engine.render.scene").Scene();
+    private var room=import("tenon.engine.networking.room").Room();
+    private var fonts=import("tenon.engine.ui.fonts").Fonts();
+    private var lights=lists.numbers();
+    private var players=lists.numbers();
+    private var plates=lists.numbers();
+    private var tones=lists.numbers();
+    private var tick=0;
+    private var peak=0;
+    private var armed=false;
+    private var active= -1;
+    private var solved=false;
+    private var hud=true;
+    private var zh=false;
+    private var warm=0;
+    private var cool=0;
+    private var dark=0;
+    private var lamp(color) => scene.surface(color,0.05,0.31,0.0,1.5,m.mul(color,3.4),0,1.0,zero,0.0);
+
+    private var build() => {
+        scene.camera.eye=[0.0,21.0,20.0];
+        scene.camera.target=zero;
+        scene.camera.ortho_height=16.0;
+        scene.zenith=[0.035,0.094,0.22];
+        scene.horizon=[0.44,0.49,0.55];
+        scene.sun([0.87,-0.58,0.6],[3.1,2.18,1.56],3.8);
+        const bronze=scene.material([0.54,0.32,0.13],0.89,0.32);
+        const slab=scene.material([0.086,0.14,0.19],0.35,0.31);
+        dark=scene.material([0.02,0.035,0.047],0.51,0.22);
+        warm=this.lamp([1.0,0.47,0.081]);
+        cool=this.lamp([0.045,0.74,1.0]);
+        scene.add("Basin",0,"box",dark,[0.0,-0.42,0.0],zero,[54.0,0.33,54.0]);
+        for (i in 0..25) {
+            const center=[(i%5-2)*5.0,-0.2,(i/5-2)*5.0];
+            const tile=(i+i/5)%3==2 ? bronze : slab;
+            scene.add("Slate"+number(i),0,"box",slab,center,zero,[4.94,0.4,4.94]);
+            scene.add("Stud"+number(i),0,"box",tile,[center[0]+2.34,0.002,center[2]+2.34],
+                      [0.0,45.0,0.0],[0.15,0.007,0.15]);
+        }
+        for (i in 0..2) {
+            const x=8.0*i-4.0;
+            const name="Dock"+number(i);
+            scene.add(name,0,"cylinder",bronze,[x,0.04,1.5],zero,[4.23,0.12,4.23]);
+            scene.add(name+"Inlay",0,"cylinder",dark,[x,0.1,1.5],zero,[4.04,0.06,4.04]);
+            plates.push(scene.add(name+"Halo",0,"ring",dark,[x,0.14,1.5],zero,[3.6,0.04,3.6]));
+            for (j in 0..12) {
+                const a=math.pi*j/6.0;
+                scene.add(name+"Tick"+number(j),0,"box",bronze,
+                          [x+1.56*math.sin(a),0.15,1.5+1.56*math.cos(a)],[0.0,j*30.0,0.0],
+                          [0.046,0.03,j%3==0 ? 0.28 : 0.135]);
+            }
+            scene.add(name+"Lane",0,"box",bronze,[x,0.008,-6.5],zero,[0.057,0.014,11.8]);
+            scene.add(name+"Tail",0,"box",bronze,[x,0.008,8.0],zero,[0.057,0.014,8.6]);
+            for (k in 0..7) {
+                const pos=[x*2.9,0.68,k*3.5-10.5];
+                scene.add(name+"Pillar"+number(k),0,"box",dark,pos,zero,[0.65,1.36,0.65]);
+                scene.add(name+"Rail"+number(k),0,"box",bronze,[pos[0],1.38,pos[2]],zero,[0.72,0.07,0.72]);
+            }
+        }
+        for (i in 0..8) {
+            const name="Beacon"+number(i);
+            const id=scene.add(name,0,"group",0,zero,zero,unit);
+            players.push(id);
+            lights.push(scene.add(name+"Glass",id,"bevel",cool,zero,zero,[0.76,1.01,0.76]));
+            scene.add(name+"Hood",id,"bevel",bronze,[0.0,0.53,0.0],zero,[0.88,0.14,0.88]);
+            scene.add(name+"Foot",id,"bevel",dark,[0.0,-0.54,0.0],zero,[0.85,0.21,0.85]);
+            tones.push(cool);
+        }
+    }
+    var begin(options) => {
+        zh=options.game.chinese;
+        hud=options.game.hud;
+        const pad=options.game.pad;
+        pad.orbit();
+        if (!pad.hint("WASD",zh ? "移动" : "Move") || !pad.hint("Space",zh ? "信标" : "Signal") ||
+            !pad.button("left","left","‹",zh ? "左" : "Left") ||
+            !pad.button("left","right","›",zh ? "右" : "Right") ||
+            !pad.button("right","aim-up","↑",zh ? "前" : "Forward") ||
+            !pad.button("right","aim-down","↓",zh ? "后" : "Back") ||
+            !pad.button("primary","jump","◇",zh ? "信标" : "Signal")) return false;
+        if (hud && !fonts.open(import("tenon.engine.assets.library").root()+"/game/fonts")) return false;
+        this.build();
+        room.connect(endpoint,"yard");
+        this.check();
+        return true;
+    }
+
+    // Only confirmed positions count towards the shared objective.
+    private var check() => {
+        var left=false;
+        var right=false;
+        for (i in 0..room.count()) {
+            const key=room.id(i);
+            if (room.buttons(key)%2==0) continue;
+            const p=room.target(key);
+            const dz=p[1]-1.5;
+            if ((p[0]+4.0)*(p[0]+4.0)+dz*dz<=3.24) left=true;
+            if ((p[0]-4.0)*(p[0]-4.0)+dz*dz<=3.24) right=true;
+        }
+        const mask=(left ? 1 : 0)+(right ? 2 : 0);
+        if (mask==active) return;
+        active=mask;
+        if (mask==3) solved=true;
+        scene.world.set_geometry(plates.get(0),"ring",left ? cool : warm);
+        scene.world.set_geometry(plates.get(1),"ring",right ? cool : warm);
+    }
+    var step(command) => {
+        tick++;
+        if (room.state=="error") {
+            if (command.jump || command.reset) room.connect(endpoint,"yard");
+        } else {
+            if (command.jump) armed=!armed;
+            room.update(1.0/60.0,command.move,-command.aim,(armed || command.fire) ? 1 : 0);
+        }
+        peak=math.max(peak,room.count());
+        this.check();
+        if (debug.tracking("yard")) debug.mark("yard","game.bid",130,json.object()
+            .put("players",json.from_integer(room.count())).put("ack",json.from_integer(room.acknowledged()))
+            .put("tickServer",json.from_integer(room.tick())).put("linked",json.from_integer(solved ? 1 : 0))
+            .put("error",json.from_integer(room.error)));
+        return true;
+    }
+    var pilot() => {
+        var cmd=import("tenon.engine.gameplay.command").Command();
+        if (room.state!="playing") return cmd;
+        const p=room.target(room.local());
+        cmd.move=steer((room.local()%2==0 ? -4.0 : 4.0)-p[0]);
+        cmd.aim=steer(p[1]-1.5);
+        cmd.fire=true;
+        return cmd;
+    }
+    private var panel(c) => {
+        const color=room.state=="error" ? 0xff9876 : 0x98fcf4;
+        c.fade(0.0,9.0,161.0,24.0,0x040c11,203,0);
+        c.disk(16.0,21.0,2.1,color,255);
+        c.text(fonts.latin,"S I G N A L   Y A R D",25.0,24.0,7.5,0,0xfff3d6,255);
+        c.text(fonts.latin,number(room.count())+"  /  8",c.center*2.0-17.0,24.0,8.0,2,color,255);
+        var text=zh ? "分别进入两个圆环，按下信标键" : "Take one circle each and toggle your signal";
+        if (room.state=="error") text=zh ? "未连接，按信标键重试" : "Offline   /   Signal to reconnect";
+        else if (room.state=="joining") text=zh ? "连接中" : "Joining";
+        else if (active==3) text=zh ? "双信标已同步" : "Both beacons linked";
+        else if (room.buttons(room.local())%2==1) text=zh ? "已开启，等待同伴就位" : "Signal on   /   Awaiting link";
+        c.rounded(c.center-102.0,c.bottom-36.0,204.0,20.0,3.0,0x061018,213);
+        c.fit(zh ? fonts.han : fonts.latin,text,c.center,c.bottom-23.0,8.8,189.0,1,color,255);
+    }
+    var draw(frame,capture) => {
+        var extent=14.0;
+        for (i in 0..8) {
+            const node=players.get(i);
+            if (!scene.world.show(node,i<room.count())) return false;
+            if (i>=room.count()) continue;
+            const key=room.id(i);
+            const p=room.position(key);
+            const height=room.buttons(key)%2==1 ? 1.62 : 0.95;
+            const color=key==room.local() ? warm : cool;
+            if (tones.get(i)!=color) {
+                scene.world.set_geometry(lights.get(i),"bevel",color);
+                tones.set(i,color);
+            }
+            const pos=[p[0],height+0.11*math.sin(tick*0.055+i),p[1]];
+            extent=math.max(extent,1.9*math.abs(p[1])+5.0);
+            if (!scene.world.set_local(node,m.transform(pos,[0.0,tick*0.55,0.0],unit))) return false;
+        }
+        scene.camera.ortho_height=math.max(extent,26.8*capture.height/capture.width);
+        if (!capture.render(frame,scene)) return false;
+        if (!hud) return true;
+        if (!capture.display(frame,0)) return false;
+        this.panel(import("tenon.engine.ui.canvas").Canvas(frame,capture.width,capture.height));
+        return true;
+    }
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => {
+        print("Signal Yard | {str} | {num} players | {num} ack | {num} linked | {num} error\n",
+              room.state,peak,room.acknowledged(),solved ? 1 : 0,room.error);
+    }
+    var end(ok) => { room.close(); fonts.close(); scene.release(); return true; }
+}

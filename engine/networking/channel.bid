@@ -1,0 +1,54 @@
+private var api=import("native.network");
+private var chars=import("std.string");
+
+const waiting=0;
+const idle=1;
+const failed= -1;
+const timeout= -2;
+const oversized= -3;
+const bad_text= -4;
+const closed= -5;
+
+// One asynchronous UTF-8 message in flight. Every poll is nonblocking and
+// completed text remains available until the next post or close.
+var Channel() => {
+    private var handle=0;
+    var status=closed;
+    var reply="";
+    var open(endpoint,milliseconds) => {
+        if (handle!=0 || milliseconds<100 || milliseconds>30000) return false;
+        handle=api.open(endpoint,milliseconds);
+        if (handle==0) return false;
+        status=idle;
+        return true;
+    }
+    var close() => {
+        api.close(handle);
+        handle=0;
+        status=closed;
+        reply="";
+    }
+    var post(text) => {
+        if (handle==0 || status==waiting || api.post(handle,text)!=1) return false;
+        status=waiting;
+        reply="";
+        return true;
+    }
+    var poll() => {
+        if (status!=waiting) return status;
+        status=api.poll(handle);
+        if (status<100) return status;
+        var block="";
+        var code=api.next(handle);
+        while (code>0) {
+            block+=chars.from_codepoint(code);
+            if (block.bytes()>=128) { reply+=block; block=""; }
+            code=api.next(handle);
+        }
+        if (code<0) {
+            status=bad_text;
+            reply="";
+        } else reply+=block;
+        return status;
+    }
+}

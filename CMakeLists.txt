@@ -40,6 +40,7 @@ find_package(embree 4 CONFIG REQUIRED)
 find_package(PkgConfig REQUIRED)
 find_package(Freetype REQUIRED)
 find_package(ZLIB REQUIRED)
+pkg_check_modules(CURL REQUIRED IMPORTED_TARGET libcurl)
 pkg_check_modules(HARFBUZZ REQUIRED IMPORTED_TARGET harfbuzz)
 option(TENON_VULKAN "Build Vulkan KHR ray tracing and compute backends" ON)
 option(TENON_NATIVE_PREVIEW "Use optional native mesh, live shading, light probes and RGB kernels" OFF)
@@ -63,6 +64,7 @@ set_source_files_properties(${tenon_shared_physics} PROPERTIES COMPILE_OPTIONS "
 add_library(tenon_native SHARED ${tenon_shared_physics}
     native/libraries.c native/font.c native/platform/glyph.c native/render/screen.c native/jolt.cpp native/physics/world.cpp native/physics/body.cpp
     native/platform/window.c native/platform/input.c portable/src/arena.c portable/src/text_events.c portable/linux/text_sdl.c
+    portable/net/client.c portable/net/worker.c portable/net/http_linux.c
     native/assets/regions.c native/assets/region_io.c
     native/page_writer.c native/assets/pages.c native/assets/page_cache.c native/assets/page_draw.c
     native/assets/blit.c native/assets/sprite.c
@@ -101,7 +103,7 @@ include(cmake/Inspector.cmake)
 add_custom_target(tenon_update_bindings)
 include(cmake/Codec.cmake)
 include(cmake/DLSS.cmake)
-foreach(module report movie api arena dlss mesh pages regions environment portable terrain render gltf platform texture effects audio rays motion physics screen traversal)
+foreach(module report movie api arena dlss mesh pages regions network environment portable terrain render gltf platform texture effects audio rays motion physics screen traversal)
     add_custom_command(TARGET tenon_update_bindings POST_BUILD
         COMMAND "${BID_BIND}" "native/${module}.bind" -o "native/${module}.bid"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -126,7 +128,7 @@ endif()
 target_compile_definitions(tenon_native PRIVATE TENON_WITH_JOLT=1)
 target_include_directories(tenon_native PRIVATE native)
 target_include_directories(tenon_native SYSTEM PRIVATE "${stb_src}" "${cgltf_src}")
-target_link_libraries(tenon_native PRIVATE SDL3::SDL3-static phonon
+target_link_libraries(tenon_native PRIVATE SDL3::SDL3-static phonon PkgConfig::CURL
     Jolt embree ZLIB::ZLIB Freetype::Freetype PkgConfig::HARFBUZZ Threads::Threads m)
 # DT_RUNPATH is not inherited by Embree. Load the bundled TBB from our own $ORIGIN.
 target_sources(tenon_native PRIVATE native/render/cpu/probes.cpp native/render/cpu/atrous.cpp native/render/cpu/shutter.cpp

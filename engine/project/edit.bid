@@ -5,6 +5,7 @@ private var std=import("std");
 
 var help() => {
     print("       tenon motion MODEL.glb [--graph FILE.tnam] -o EDITOR.html | --check FILE.tnam\n");
+    print("       tenon room [--port N] [--origin WEB_ORIGIN]        Run the local co-op server\n");
     print("       tenon meshpack MODEL.glb -o SMALL.glb [--extension khr|ext]   Compress glTF buffers\n");
     print("       tenon assets PROJECT [--strict] [-o GRAPH.html|.json]   Audit project references\n");
     print("       tenon qualify run|report|kit [OPTIONS]                  Check target hardware and collect reports\n");
@@ -53,6 +54,7 @@ var studio() => {
 }
 
 var motion() => run_tool("motion/pack.py",true);
+var room() => run_tool("network/serve.py",false);
 var meshpack() => run_tool("meshpack.py",true);
 var assets() => run_tool("assets.py",true);
 var qualify() => run_tool("qualification/qualify.py",true);

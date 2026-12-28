@@ -7,6 +7,7 @@ import shutil
 import subprocess
 
 import codec
+from netbuild import network
 from cache import bid_key, cached, checked_directory, content, signature
 
 
@@ -162,7 +163,8 @@ class Compiler:
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
             return list(pool.map(compile_one, sources))
 
-    def link(self, work, out, objects):
+    def link(self, work, out, objects, symbols):
+        net = network(self, work, objects, symbols, check)
         check(self.cc + self.common + ["-c", "index.c", "-o", "index.o"], work)
         check(self.cc + ["-c", "assets.s", "-o", "assets.o"], work)
         inputs = ["game.o", "index.o", "assets.o", *objects]
@@ -181,9 +183,9 @@ class Compiler:
                    lambda: check([self.opt, "sync.wasm", *flags, "-o", out / "game.wasm"], work))
         elif self.target == "windows":
             check(self.cc + ["-static", "-s", "-Wl,--gc-sections", "-Wl,--stack,16777216", "-Wl,--no-insert-timestamp",
-                             *inputs, "-lgdi32", "-luser32", "-lwinmm", "-lxinput9_1_0", "-limm32",
+                             *inputs, *net, "-lgdi32", "-luser32", "-lwinmm", "-lxinput9_1_0", "-limm32",
                              "-o", out / "game.exe"], work)
         else:
             check(self.cc + ["-s", "-Wl,--gc-sections", *inputs,
                              self.lib / "libtenon_sdl_player.a", self.lib / "libSDL3.a",
-                             "-lm", "-ldl", "-pthread", "-o", out / "game"], work)
+                             *net, "-lm", "-ldl", "-pthread", "-o", out / "game"], work)

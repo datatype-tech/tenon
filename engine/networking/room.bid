@@ -1,0 +1,124 @@
+private var wire=import("engine.networking.channel");
+private var states=import("engine.networking.snapshot");
+private var std=import("std");
+private var math=import("std.math");
+private var json=import("std.json");
+
+private var valid(name,limit) => {
+    if (name.bytes()<1 || name.bytes()>limit) return false;
+    for (i in 0..name.bytes()) {
+        const v=name.byte_at(i);
+        if ((v<'a' || v>'z') && (v<'A' || v>'Z') && (v<'0' || v>'9') && v!='_' && v!='-') return false;
+    }
+    return true;
+}
+private var axis(v) => json.from_integer(num(math.round(1000.0*v)));
+
+var Room() => {
+    private var channel=wire.Channel();
+    private var room="";
+    private var lease="";
+    private var seq=0;
+    private var op="";
+    private var since=0.0;
+    private var interval=0.0;
+    private var failures=0;
+    private var current=states.Snapshot();
+
+    var state="closed";
+    var error=0;
+    var latency=0.0;
+    var retries=0;
+    var tick() => current.tick;
+    var local() => current.local;
+    var count() => current.count();
+    var id(i) => current.id(i);
+    var has(key) => current.has(key);
+    var position(key) => current.position(key);
+    var target(key) => current.target(key);
+    var buttons(key) => current.buttons(key);
+    var acknowledged() => current.ack(current.local);
+    var close() => {
+        channel.close();
+        lease="";
+        op="";
+        room="";
+        state="closed";
+        current=states.Snapshot();
+    }
+    private var fail(code) => {
+        this.close();
+        error=code;
+        state="error";
+        return false;
+    }
+    private var send(action,body) => {
+        const request=body.put("v",json.from_integer(1)).put("op",json.from_string(action))
+            .put("room",json.from_string(room));
+        if (!channel.post(request.encode())) return this.fail(wire.failed);
+        op=action;
+        since=0.0;
+        interval=0.0;
+        return true;
+    }
+    var connect(url,name) => {
+        if ((state!="closed" && state!="error") || !valid(name,32)) return false;
+        if (!channel.open(url,2000)) return this.fail(wire.failed);
+        room=name;
+        state="joining";
+        error=0; seq=0; failures=0; retries=0; latency=0.0;
+        return this.send("join",json.object());
+    }
+    var leave() => {
+        if (state!="playing") return false;
+        state="leaving";
+        return true;
+    }
+    private var receive() => {
+        const code=channel.poll();
+        if (code==wire.waiting) return true;
+        latency=since;
+        if (code!=200) {
+            if (op=="input" && (code==wire.timeout || code==wire.failed) && failures<2) {
+                failures++; retries++;
+                op="";
+                return true;
+            }
+            return this.fail(code);
+        }
+        if (op=="leave") { this.close(); return true; }
+        const body=std.result(json.parse(channel.reply));
+        if (!body.ok) return this.fail(wire.bad_text);
+        var snapshot=states.Snapshot();
+        if (!snapshot.decode(body.value,current,seq)) return this.fail(wire.bad_text);
+        if (op=="join") {
+            const key=std.result(body.value.get("lease").string());
+            if (!key.ok || !valid(key.value,64)) return this.fail(wire.bad_text);
+            lease=key.value;
+            state="playing";
+        }
+        current=snapshot;
+        failures=0;
+        op="";
+        return true;
+    }
+
+    // Call at the simulation cadence. Cap outbound control samples at 20 Hz,
+    // replacing intermediate controls instead of building a stale backlog.
+    var update(dt,x,z,buttons) => {
+        if (state=="closed" || state=="error" || !(dt>=0.0 && dt<=1.0) ||
+            !(x>= -1.0 && x<=1.0 && z>= -1.0 && z<=1.0) || buttons<0 || buttons>65535) return false;
+        current.advance(dt);
+        since+=dt;
+        interval+=dt;
+        if (op!="" && !this.receive()) return false;
+        if (op!="" || state=="closed") return true;
+        if (state=="playing" && interval+1e-9<0.05) return true;
+        const body=json.object().put("lease",json.from_string(lease));
+        if (state=="leaving") return this.send("leave",body);
+        if (seq>=2147483647) return this.fail(wire.failed);
+        seq++;
+        return this.send("input",body.put("seq",json.from_integer(seq))
+            .put("x",axis(x)).put("z",axis(z)).put("buttons",json.from_integer(buttons)));
+    }
+}

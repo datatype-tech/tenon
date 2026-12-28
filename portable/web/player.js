@@ -4,7 +4,7 @@ import {photography} from './photo.js';
 import {inspect} from './inspector.js';
 import {editor} from './text.js';
 import {pad} from './pad.js';
-import {meshStream} from './stream.js';
+import {requests} from './network.js';
 import {graphics} from './gpu.js';
 import {video} from './video.js';
 import {viewport} from './viewport.js';
@@ -34,7 +34,7 @@ const log = ['', '', ''];
 let engine, stack, steps, skip, ticks = 0, frames = 0, image;
 let restoring = false, deferred = 0, frameStart = performance.now();
 const memory = () => engine.memory;
-const blocks = meshStream(memory);
+const blocks = requests(memory);
 const monitor = inspect(canvas, () => engine, english, enabled('debug'), blocks.stats);
 const studio = photography(canvas, () => engine, english);
 const mixer = audio(memory);
@@ -47,7 +47,7 @@ const advance = clock(gpu,monitor,studio,keep,limit,stride);
 const display = video(canvas,gpu,query,limit,()=>engine,english);
 const size = viewport(canvas,query,limit,number,()=>engine,display,remap);
 const host = {
-    meshBlock: blocks.meshBlock,
+    ...blocks.imports,
     script(key,remaining,ptr) {
         const v=monitor.checkpoint(key,ptr);
         if (key!==-3 || !v) return v;

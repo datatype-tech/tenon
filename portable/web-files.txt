@@ -8,6 +8,7 @@ clock.js
 gamepad.js
 host.js
 stream.js
+network.js
 gpu.js
 compute.js
 video.js

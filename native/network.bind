@@ -1,0 +1,5 @@
+open    tenon_network_open     i64(str,i32)
+post    tenon_network_post     i32(i64,str)
+poll    tenon_network_poll     i32(i64)
+next    tenon_network_next     i32(i64)
+close   tenon_network_close    void(i64)

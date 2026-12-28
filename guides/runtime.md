@@ -4,10 +4,10 @@ Tenon SDK 与完整游戏运行时面向 Linux x86-64，在 Ubuntu 24.04 上构�
 
 ## 运行库
 
-Tenon、Steam Audio、Embree 4 和 TBB 的动态库已随包提供。系统需要 FreeType、HarfBuzz 和标准 C/C++ 运行库。双后端包还需要 Vulkan 加载器，在此包中即使只选 `--backend cpu`，系统动态链接器也会加载它。独立 CPU 包完全不链接 Vulkan。
+Tenon、Steam Audio、Embree 4 和 TBB 的动态库已随包提供。系统需要 FreeType、HarfBuzz、libcurl 4 和标准 C/C++ 运行库。双后端包还需要 Vulkan 加载器，在此包中即使只选 `--backend cpu`，系统动态链接器也会加载它。独立 CPU 包完全不链接 Vulkan。
 
 ```sh
-sudo apt-get install libfreetype6 libharfbuzz0b libstdc++6
+sudo apt-get install libfreetype6 libharfbuzz0b libcurl4t64 libstdc++6
 # 双后端包还需要
 sudo apt-get install libvulkan1
 ```

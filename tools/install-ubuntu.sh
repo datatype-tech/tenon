@@ -25,7 +25,7 @@ fi
 apt-get update
 apt-get install -y --no-install-recommends \
     build-essential cmake ninja-build pkg-config ca-certificates python3 xvfb xauth \
-    libembree-dev libtbb-dev zlib1g-dev libgl-dev libgl1 "$@" \
+    libembree-dev libtbb-dev libcurl4-openssl-dev zlib1g-dev libgl-dev libgl1 "$@" \
     libfreetype-dev libharfbuzz-dev fonts-dejavu-core \
     libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
     libxfixes-dev libxrender-dev libxtst-dev libxkbcommon-dev libwayland-dev \

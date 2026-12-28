@@ -7,7 +7,7 @@ install(CODE "
         NEW_RPATH \"\$ORIGIN/../lib\")
 ")
 install(FILES native/report.h native/movie.h native/arena.h native/portable.h native/api.h native/dlss.h native/mesh.h native/pages.h native/regions.h native/terrain.h native/environment.h native/render.h native/gltf.h native/texture.h native/platform.h
-    native/effects.h
+    native/network.h native/effects.h
     native/audio.h
     native/rays.h
     native/motion.h

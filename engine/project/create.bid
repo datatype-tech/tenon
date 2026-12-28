@@ -18,9 +18,9 @@ private var copy(src,dest,game) => {
     return fs.write(dest,code);
 }
 
-private var starter(root,dir) =>
-    copy(root+"/templates/starter/main.bid",dir+"/main.bid","") &&
-    copy(root+"/templates/starter/game.bid",dir+"/game.bid","");
+private var starter(root,dir,template) =>
+    copy(root+"/templates/"+template+"/main.bid",dir+"/main.bid","") &&
+    copy(root+"/templates/"+template+"/game.bid",dir+"/game.bid","");
 
 private var sample(root,dir,template) => {
     const sailing=template=="voyage";
@@ -68,7 +68,8 @@ var init(sdk,dir,template) => {
     if (!contents.ok || contents.value.length()!=0) return cli.error("expected an empty directory: "+dir);
     if (!sdk.bind(dir) || !fs.write(dir+"/bid.mod","package game 0.1.0\nrequire tenon 0.1.0 .tenon/sdk\n") ||
         !fs.write(dir+"/.gitignore","/.tenon/\n/build/\n/tenon-game.png\n") ||
-        !(template=="starter" ? starter(sdk.root,dir) : sample(sdk.root,dir,template)))
+        !((template=="starter" || template=="coop") ? starter(sdk.root,dir,template) :
+            sample(sdk.root,dir,template)))
         return cli.error("could not initialize "+dir);
     print("Created {str} Bid project in {str}\n",template,dir);
     return 0;
