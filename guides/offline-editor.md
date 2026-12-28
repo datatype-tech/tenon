@@ -1,0 +1,42 @@
+# Tenon 便携编辑器
+
+在没有安装 SDK 的电脑上也能打开 Tenon、编辑 Bid 源码和关卡、查看预制体与资源引用、修改动画图和时间轴。编辑器、引擎、示例工程、光追着色器与视频封装库都内置在一个可执行文件里。电脑需已安装支持现代 JavaScript 与 WebAssembly 的浏览器。
+
+## 在桌面启动
+
+| 平台 | 程序 |
+| --- | --- |
+| Windows x64 | `TenonEditor.exe` |
+| Linux x64 | `TenonEditor-linux-x64` |
+| Linux ARM64 | `TenonEditor-linux-arm64` |
+
+Windows 用户解压后双击程序。Linux 用户在解压目录执行以下命令，ARM64 把文件名改成相应版本。
+
+```sh
+chmod +x TenonEditor-linux-x64
+./TenonEditor-linux-x64
+```
+
+启动器只监听本机回环地址。默认打开 [127.0.0.1:18791](http://127.0.0.1:18791/)。若浏览器没有自动打开，手动访问终端显示的地址。编辑期间保留终端，完成后按 Ctrl+C 退出。启动时加 `--no-open` 不会打开浏览器。默认端口被占用时可用 `--port 18792`。更换浏览器、用户配置、地址或端口，看到的项目库会不同。
+
+点左上角工程名打开项目库。建议从「子午庭」或「排练场」创建自己的副本。按 Ctrl S 将修改保存在本机浏览器，使用「导出 → 下载当前工程」备份 ZIP。清除浏览数据、使用隐私窗口或更换设备前请先备份。启动器本身只提供内置文件，没有远程 API，不接受工程写入或构建请求。
+
+## 从编辑到构建
+
+- F5 使用当前资源和模板预编译的脚本。任意关卡可以用独立相机试玩。Bid 高亮、代码补全、查找引用、重命名和检查点工具在本地工作。修改脚本后，编译器诊断与重新构建游戏需要完整 SDK。
+- 过场时间轴可直接[导出 MP4 或 WebM](video.md#在浏览器导出过场)。渲染器和编码器支持以当前设备为准。
+- 将 ZIP 解压到独立文件夹，在安装了 Tenon SDK 与 Bid 的 Linux 上运行 `tenon check 工程目录` 和 `tenon editor 工程目录`，即可重新编译 Bid、运行自定义游戏并构建各平台版本。了解外部项目来源后再执行它的脚本。
+
+## 在源码目录生成
+
+首先生成网页编辑器。接着把静态目录传给打包器。运行这些命令需要已构建的 SDK、Web 导出工具链，以及对应平台的 GCC。
+
+```sh
+python3 -B tools/editor/sample.py build/bin/tenon build/EditorSite --photo
+python3 -B tools/editor/desktop.py build/EditorSite --target all -o build/Desktop
+python3 -B tests/cli/ide_desktop.py build/EditorSite build/Desktop/TenonEditor-linux-x64
+```
+
+按需将 `all` 换成 `linux`、`linux-arm64` 或 `windows`。对应的编译器为 `x86_64-linux-gnu-gcc`、`aarch64-linux-gnu-gcc`、`x86_64-w64-mingw32-gcc`。只用干净的编辑器目录，目录中所有支持的文件都会写进程序。测试会从随机的本机端口逐项读取资源，并和输入文件比较。
+
+发布时请随附 Tenon 和依赖的许可文件，包括站点的 `notices.txt`、`game/licenses/` 和示例工程的素材署名。启动器生成的 Windows 程序未签名。

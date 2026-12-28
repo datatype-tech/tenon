@@ -5,6 +5,7 @@ import json
 import shutil
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
+import platform
 from pathlib import Path
 import zipfile
 import subprocess
@@ -53,6 +54,9 @@ def check():
     with tempfile.TemporaryDirectory(prefix="tenon-static-ide-") as tmp:
         root = Path(tmp) / "Tour"
         subprocess.run([sys.executable, "-B", ROOT / "tools/editor/sample.py", EXE, root], check=True, timeout=320)
+        if platform.machine() == "x86_64" and shutil.which("x86_64-linux-gnu-gcc"):
+            from ide_desktop import build
+            build(root, "linux")
         driver = ROOT / "tests/portable/ide_sample.mjs"
         with ThreadingHTTPServer(("127.0.0.1", 0), partial(Tour, directory=str(root))) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)

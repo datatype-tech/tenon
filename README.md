@@ -27,6 +27,8 @@ Tenon 是用 [Bid](https://github.com/datatype-tech/bid) 开发的树形游戏�
 
 打开「子午庭」的 `assets/Atrium.film.json`，在[时间轴](guides/ide.md#过场时间轴)拖动镜头或灯光关键帧，选择「导出影片」。网页版可在本机用 WebCodecs 编码 MP4 或 WebM，SDK 版使用 FFmpeg。想编辑带角色的动作片段，可以打开「排练场」的 `assets/Rehearsal.film.json`。
 
+[便携编辑器](guides/offline-editor.md)把编辑器和示例打包成一个程序，支持 Windows x64、Linux x64 与 Linux ARM64。修改自定义脚本后请使用 Linux SDK 编译。
+
 ## 先运行
 
 下载运行包的用户解压后进入包目录。无需安装 Bid 即可运行示例。依赖和目录布局见[独立运行说明](guides/runtime.md)。

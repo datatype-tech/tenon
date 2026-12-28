@@ -117,6 +117,8 @@ mkdir -p ~/Games
 
 ## 独立部署演示
 
+也可以构建[便携编辑器](offline-editor.md)，在 Windows 或 Linux 离线运行。
+
 在源码根目录执行 `python3 tools/editor/sample.py build/bin/tenon /tmp/TenonTour --photo`，可从干净的子午庭模板生成静态目录。用支持 ES 模块、正确 Wasm 类型和安全上下文的静态服务器提供访问。演示中的保存、恢复、资源导入和 ZIP 打包都在浏览器里进行。首次进入未修改的子午庭会显示一张 1920 × 1080 的光追快照。修改属性、应用镜头或打开其他关卡会在独立 Worker 中运行 Tenon 的 TML 解析和 BVH 构建，按偏好使用 WebGPU 或 Wasm 光追。视口只读取工程资源，不执行工程脚本。部署时请允许 `game/` 下的 Worker 编译 Wasm，并为 `.wasm` 提供 `application/wasm`。
 
 网页版 F5 保存工程并将当前 `assets/` 交给另一个 Wasm 实例。子午庭和排练场使用各自的内置脚本，其他工程使用序厅相机控制器。运行菜单的「单独试玩当前关卡」或 Ctrl F5 可在子午庭里打开其他场景。自定义脚本、字体配置、网页模板等构建输入需要在本机编译。下载 ZIP 后解压，运行 `tenon editor 解压目录` 即可继续开发。
