@@ -6,7 +6,7 @@ import re
 import subprocess
 import tempfile
 
-FILES = {"src", "albedo_map", "metal_rough_map", "emissive_map", "normal_map",
+FILES = {"src", "material_file", "albedo_map", "metal_rough_map", "emissive_map", "normal_map",
          "occlusion_map", "opacity_map", "environment", "irradiance"}
 NAME = r"[A-Za-z_][A-Za-z0-9_]{0,95}"
 MARK = re.compile(r"^[ \t]*# @tenon-prefab (" + NAME + r") ([0-9a-f]{64})[ \t]*\r?\n", re.M)

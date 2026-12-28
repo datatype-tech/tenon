@@ -1,3 +1,11 @@
+private var std=import("std");
+private var paths=import("std.path");
+private const channels=["color","metallic","roughness","transmission","ior","emission","pattern",
+                 "attenuation_color","attenuation_distance",
+                 "scale","tint","amount","albedo_map","metal_rough_map","emissive_map",
+                 "normal_map","occlusion_map","opacity_map","opacity","alpha","cutoff",
+                 "mip_kib","mip_blocks","mip_pixels","mip_focus"];
+
 var pattern(name) => {
     const codes=["none","tile","wood","stone","strata","moss"];
     for (i in 0..6) if (codes[i]==name) return i;
@@ -5,11 +13,7 @@ var pattern(name) => {
 }
 
 var check_shared(f,name) => {
-    for (key in ["color","metallic","roughness","transmission","ior","emission","pattern",
-                 "attenuation_color","attenuation_distance",
-                 "scale","tint","amount","albedo_map","metal_rough_map","emissive_map",
-                 "normal_map","occlusion_map","opacity_map","opacity","alpha","cutoff",
-                 "mip_kib","mip_blocks","mip_pixels","mip_focus"])
+    for (key in channels)
         if (f.has(key)) return key+" would override shared material "+name;
     return "";
 }
@@ -42,4 +46,75 @@ var apply(scene,folder,f,mat) => {
         if (!scene.alpha(mat,mode,opacity,cutoff)) return "invalid alpha mode, opacity or cutoff";
     }
     return scene.textures.place(mat,f);
+}
+
+private var local(file) => {
+    if (file=="" || file.bytes()>4095 || paths.is_absolute(file) ||
+        file.contains("\\") || file.contains(":") || file.contains("//")) return false;
+    for (i in 0..file.bytes()) if (file.byte_at(i)<32 || file.byte_at(i)==127) return false;
+    return true;
+}
+
+private var valid_color(v,limit) => {
+    for (c in v) if (!(c>=0.0 && c<=limit)) return false;
+    return true;
+}
+
+private var add(scene,folder,f,asset) => {
+    const zero=[0.0,0.0,0.0];
+    const rgb=f.vec("color",[0.6,0.6,0.6]);
+    const metal=f.number("metallic",0.0);
+    const rough=f.number("roughness",0.5);
+    const transmit=f.number("transmission",0.0);
+    const ior=f.number("ior",1.5);
+    const emit=f.vec("emission",zero);
+    const name=f.text("pattern","none");
+    const scale=f.number("scale",1.0);
+    const tint=f.vec("tint",rgb);
+    const amount=f.number("amount",1.0);
+    if (f.error!="") return f.error;
+    const code=pattern(name);
+    if (code<0) return "unknown pattern "+name;
+    if (asset && (!valid_color(rgb,1.0) || !valid_color(tint,1.0) || !valid_color(emit,10000.0) ||
+        !(metal>=0.0 && metal<=1.0 && rough>=0.0 && rough<=1.0 && transmit>=0.0 && transmit<=1.0 &&
+          amount>=0.0 && amount<=1.0 && ior>=1.0 && ior<=4.0 && scale>0.0 && scale<=10000.0)))
+        return "invalid material color or PBR factor";
+    const mat=scene.surface(rgb,metal,rough,transmit,ior,emit,code,scale,tint,amount);
+    if (mat<0) return "too many materials";
+    return apply(scene,folder,f,mat);
+}
+
+// A file uses the same PBR fields as a level declaration, relative to the
+// asset's own directory. Never mix a local surface with a linked definition.
+private var from_file(scene,folder,text) => {
+    if (text.bytes()>65536) return "material exceeds 64 KiB";
+    const parsed=std.result(import("std.json").parse(text));
+    if (!parsed.ok || parsed.value.kind()!="object") return "expected material JSON object";
+    const data=parsed.value;
+    var f=import("engine.tml.fields").Fields(data);
+    if (f.number("version",0.0)!=1.0) return "expected material version 1";
+    var seen=import("std.collections").set();
+    for (i in 0..data.length()) {
+        const key=data.key(i);
+        var allowed=key=="version";
+        for (name in channels) if (key==name) allowed=true;
+        if (!allowed || seen.has(key)) return "unknown or duplicate material field "+key;
+        seen.add(key);
+        if (key.ends_with("_map") && !local(f.text(key,""))) return "invalid relative path for "+key;
+    }
+    return add(scene,folder,f,true);
+}
+
+var create(scene,folder,f) => {
+    if (!f.has("material_file")) return add(scene,folder,f,false);
+    const src=f.text("material_file","");
+    if (f.error!="") return f.error;
+    if (!src.ends_with(".material.json") || !local(src)) return "expected relative .material.json asset";
+    const conflict=check_shared(f,src);
+    if (conflict!="") return conflict;
+    const file=paths.join(folder,src);
+    const text=std.result(import("std.fs").read(file));
+    if (!text.ok) return "cannot read material "+src;
+    const error=from_file(scene,paths.dirname(file),text.value);
+    return error=="" ? "" : src+": "+error;
 }

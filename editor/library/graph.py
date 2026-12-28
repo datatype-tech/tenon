@@ -7,7 +7,7 @@ import subprocess
 from .dependencies import SDK, TOKEN, builtin, gltf, literals, read
 from .document import Document, FILES, local
 from .store import checked_item, digest, entity
-from . import prefab_refs, reimport, ui_media, worlds
+from . import materials, prefab_refs, reimport, ui_media, worlds
 
 SKIP = {".git", ".tenon", "build", "out", "dist", "release", "node_modules", "__pycache__", ".history"}
 ERRORS = (ValueError, OSError, RecursionError, subprocess.SubprocessError)
@@ -68,6 +68,9 @@ class Graph:
                 line = bisect_right(lines, node["spans"][field][0]) + 1 - shift
                 if field in FILES:
                     try:
+                        if field == "material_file" and (not value.endswith(materials.EXT)
+                                                         or node["values"].get("type") != "material"):
+                            raise ValueError("material_file 需要 type=material 和 .material.json 文件")
                         if field == "src" and value.startswith("builtin:"):
                             path = local(SDK, SDK, builtin(value, node["values"].get("lod", 0)))
                         else:
@@ -89,6 +92,8 @@ class Graph:
         suffix = file.suffix.lower()
         if suffix == ".tnw":
             worlds.index(self, file)
+        elif file.name.endswith(materials.EXT):
+            materials.index(self, file)
         elif suffix == ".json":
             ui_media.index(self, file)
             worlds.layout(self, file)

@@ -5,7 +5,7 @@ import shutil
 import struct
 from urllib.parse import quote, unquote
 
-from . import ui_media
+from . import materials, ui_media
 from .dependencies import LITERAL, MAX_TEXT, PATH, TOKEN, gltf, read
 from .document import splice
 from .partitions import entries as layers
@@ -159,6 +159,9 @@ def rewrite(view, references, allow):
         if name.parts[0] == view.old.parts[0] and name.suffix.lower() in (".glb", ".gltf"):
             model(view, name)
         if view.old.parts[0] == name.parts[0] == "assets" and name.suffix.lower() in (".tnw", ".json"):
+            if name.name.endswith(materials.EXT):
+                materials.rewrite(view, name)
+                continue
             if ui_media.authored(name):
                 ui_media.rewrite(view, name)
             else:

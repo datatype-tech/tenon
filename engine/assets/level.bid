@@ -40,22 +40,8 @@ var Preparation() => {
             visible++;
             return "";
         }
-        const rgb=f.vec("color",[0.6,0.6,0.6]);
-        const metal=f.number("metallic",0.0);
-        const rough=f.number("roughness",0.5);
-        const transmit=f.number("transmission",0.0);
-        const ior=f.number("ior",1.5);
-        const emit=f.vec("emission",zero);
-        const pattern=f.text("pattern","none");
-        const scale=f.number("scale",1.0);
-        const tint=f.vec("tint",rgb);
-        const amount=f.number("amount",1.0);
-        if (f.error!="") return f.error;
-        const code=surfaces.pattern(pattern);
-        if (code<0) return "unknown pattern "+pattern;
-        const mat=scene.surface(rgb,metal,rough,transmit,ior,emit,code,scale,tint,amount);
-        if (mat<0) return "too many materials";
-        const error=surfaces.apply(scene,folder,f,mat);
+        const mat=scene.material_count();
+        const error=surfaces.create(scene,folder,f);
         if (error!="") return error;
         if (kind=="material") {
             materials.put(scene.world.name(id),mat);
@@ -77,6 +63,7 @@ var Preparation() => {
         if (f.error!="") return f.error;
         if (size[0]==0.0 || size[1]==0.0 || size[2]==0.0) return "zero scale";
         if (!scene.world.set_local(id,m.transform(pos,rot,size))) return "invalid transform";
+        if (f.has("material_file") && kind!="material") return "material_file requires type=material";
         if (f.has("material_slot") && kind!="model" && shape!="model") return "material_slot requires a model";
         if (kind=="material") return this.geometry(f,id,kind);
         if (kind=="paged" || shape=="paged") {
