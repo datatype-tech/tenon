@@ -1,0 +1,45 @@
+private var json=import("std.json");
+private var zero=[0.0,0.0,0.0];
+
+var Upgrade() => {
+    var valid(version,data) => {
+        const n=import("std").result(data.get(version==1 ? "hp" : "health").integer());
+        return n.ok && n.value>0 && n.value<=100 && version>=1 && version<=3;
+    }
+    var step(version,data) => {
+        if (version==1) return json.object().put("health",data.get("hp"));
+        return data.put("level",json.from_string("港口"));
+    }
+}
+
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    private var slots=import("tenon.engine.gameplay.saves").Slots("saves");
+    private var result="";
+    var begin(options) => {
+        const gray=scene.material([0.15,0.18,0.21],0.05,0.48);
+        scene.add("Marker",0,"box",gray,zero,zero,[1.0,1.0,1.0]);
+        scene.camera.eye=[0.0,1.0,4.0];
+        scene.camera.target=zero;
+        if (!slots.exists("adventure") &&
+            !slots.put("adventure",1,json.object().put("hp",json.from_integer(68)))) return false;
+        const v=slots.version("adventure");
+        if (v==1) {
+            const data=slots.migrate("adventure",3,Upgrade());
+            if (data.kind()!="object" || data.get("level").string()!="港口" ||
+                data.get("health").integer()!=68 || slots.previous("adventure")!=1) return false;
+            result="upgraded";
+        } else {
+            if (!slots.rollback("adventure",3) || slots.get("adventure",1).get("hp").integer()!=68) return false;
+            result="restored";
+        }
+        return true;
+    }
+    var step(cmd) => true;
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(id,capture) => capture.render(id,scene);
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Adventure | {str}\n",result);
+    var end(ok) => { scene.release(); return true; }
+}

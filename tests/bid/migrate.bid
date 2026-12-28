@@ -1,0 +1,68 @@
+private var test=import("std.test");
+private var fs=import("std.fs");
+private var saves=import("engine.gameplay.saves");
+private var json=import("std.json");
+private var std=import("std");
+
+var Campaign() => {
+    var fail=false;
+    var change="";
+    var valid(version,data) => {
+        const stat=std.result(data.get(version==1 ? "hp" : "health").integer());
+        if (!stat.ok || stat.value<1 || stat.value>100) return false;
+        return version<=2 || (version==3 && data.get("map").kind()=="string");
+    }
+    var step(from,data) => {
+        if (from==1) return json.object().put("health",data.get("hp")).put("title",data.get("title"));
+        if (change!="") fs.write(change,"other session");
+        if (from==2 && !fail) return data.put("map",json.from_string("Dunes"));
+        return json.null();
+    }
+}
+
+var SeekGame() => {
+    var step(slots) => slots.migrate("quest",3,Campaign()).kind()=="null" && !slots.rollback("quest",1);
+    var audio(n) => true;
+}
+
+var main() => {
+    const dir=import("std.process").arg(1);
+    const file=dir+"/quest.json";
+    if (fs.exists(file)) fs.remove(file);
+    var slots=saves.Slots(dir);
+    var plan=Campaign();
+    const data=json.object().put("title",json.from_string("港口")).put("hp",json.from_integer(61));
+    test.assert(slots.put("quest",1,data),"original");
+    const original=fs.read(file);
+    test.assert(import("engine.gameplay.seek").step(SeekGame(),slots) && fs.read(file)==original,
+        "rewind never upgrades");
+    plan.fail=true;
+    test.assert(slots.migrate("quest",3,plan).kind()=="null" && fs.read(file)==original,"failure halfway");
+    plan.fail=false;
+    const result=slots.migrate("quest",3,plan);
+    test.assert(result.get("title").string()=="港口" && result.get("map").string()=="Dunes" &&
+        result.get("health").integer()==61 && slots.version("quest")==3 && slots.previous("quest")==1,"two revisions");
+    const migrated=fs.read(file);
+    test.assert(slots.migrate("quest",3,plan).encode()==result.encode() && fs.read(file)==migrated,"repeat");
+    test.assert(slots.migrate("quest",2,plan).kind()=="null" && !slots.put("quest",2,data) &&
+        !slots.rollback("quest",2) && fs.read(file)==migrated,"no accidental downgrade");
+    test.assert(slots.put("quest",3,result.put("health",json.from_integer(23))) &&
+        slots.previous("quest")==1 && slots.rollback("quest",3) && fs.read(file)==original &&
+        !slots.rollback("quest",1),"explicit one-step recovery");
+    plan.change=file;
+    test.assert(slots.migrate("quest",3,plan).kind()=="null" && fs.read(file)=="other session","stale write");
+    plan.change="";
+    for (bad in ["{damage}", "{\"version\":1,\"data\":{\"hp\":0}}", "{\"version\":1,\"version\":3,\"data\":{}}",
+        "{\"version\":2,\"previous\":{},\"data\":{}}", "{\"version\":1,\"data\":{\"hp\":9,\"hp\":16}}"]) {
+        test.assert(fs.write(file,bad) && slots.migrate("quest",3,plan).kind()=="null" &&
+            !slots.put("quest",3,data) && fs.read(file)==bad,"invalid source");
+    }
+    var text="a";
+    for (i in 0..19) text=text+text;
+    fs.remove(file);
+    test.assert(slots.put("quest",1,data.put("title",json.from_string(text))),"large original");
+    const large=fs.read(file);
+    test.assert(slots.migrate("quest",3,plan).kind()=="null" && fs.read(file)==large,"backup over storage cap");
+    fs.remove(file);
+    return test.report();
+}

@@ -1,0 +1,82 @@
+// Save documents remain compatible with {version,data}. One previous version
+// lives in the same atomic write, without a second filename or storage key.
+private var json=import("std.json");
+private var std=import("std");
+const limit=1048576;
+
+var envelope(version,data) => json.object().put("version",json.from_integer(version)).put("data",data);
+
+private var unique(doc) => {
+    var seen=import("std.collections").set();
+    for (i in 0..doc.length()) {
+        const key=doc.key(i);
+        if (seen.has(key)) return false;
+        seen.add(key);
+    }
+    return true;
+}
+
+var version(doc) => {
+    if (doc.kind()!="object" || !unique(doc)) return 0;
+    const id=std.result(doc.get("version").integer());
+    const data=std.result(doc.get("data"));
+    if (!id.ok || id.value<1 || !data.ok || data.value.kind()!="object" || !unique(data.value)) return 0;
+    return id.value;
+}
+
+var backup(doc) => {
+    const prior=std.result(doc.get("previous"));
+    return prior.ok ? prior.value : json.null();
+}
+
+var parse(text) => {
+    if (text.bytes()>limit) return json.null();
+    const doc=std.result(json.parse(text));
+    if (!doc.ok || version(doc.value)==0) return json.null();
+    const prior=std.result(doc.value.get("previous"));
+    if (prior.ok && (version(prior.value)==0 || version(prior.value)>=version(doc.value) ||
+        prior.value.length()!=2)) return json.null();
+    return doc.value;
+}
+
+var before(file) => {
+    const result=std.result(import("std.fs").read(file));
+    return result.ok && result.value.bytes()<=limit ? result.value : "";
+}
+
+var replace(file,original,doc) => {
+    const text=doc.encode();
+    if (text.bytes()>limit || before(file)!=original || import("engine.gameplay.seek").active()) return false;
+    return import("engine.gameplay.persistence").commit(file,text);
+}
+
+// The game supplies valid(version,data) and step(oldVersion,data). Validation
+// runs on every intermediate object before a single change reaches the disk.
+var upgrade(file,target,recipe) => {
+    const original=before(file);
+    const doc=parse(original);
+    var id=version(doc);
+    if (id==0 || target<id || target-id>1024 ||
+        (id<target && import("engine.gameplay.seek").active())) return json.null();
+    var data=doc.get("data");
+    if (!recipe.valid(id,data)) return json.null();
+    if (id==target) return data;
+    const prior=envelope(id,data);
+    while (id<target) {
+        data=recipe.step(id,data);
+        id++;
+        if (data.kind()!="object" || !unique(data) || data.encode().bytes()>limit ||
+            !recipe.valid(id,data)) return json.null();
+    }
+    const next=envelope(id,data).put("previous",prior);
+    if (!replace(file,original,next)) return json.null();
+    return data;
+}
+
+var rollback(file,expected) => {
+    const original=before(file);
+    const doc=parse(original);
+    if (expected<1 || version(doc)!=expected) return false;
+    const prior=backup(doc);
+    return version(prior)>0 && replace(file,original,prior);
+}

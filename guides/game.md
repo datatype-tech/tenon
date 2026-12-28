@@ -39,7 +39,7 @@
 ./build/bin/tenon play --game voyage --intro --save-dir saves/harbor
 ```
 
-F2 打开面板，方向键选择音量、天气、语言和镜头震动。左右键调整，鼠标可直接拖动音量。按 Esc 返回，面板开启时暂停游戏逻辑。指定 `--save-dir` 后，关闭面板会将设置写入 `settings.json`。两个游戏分别在 `crossing.json` 和 `voyage.json` 保存最高分与最短用时。回放带有初始设置，兼容旧版输入记录。浏览器存储选项见[发布指南](portable.md)。《逐潮》的航标、加速和自动领航见[水体与天气](water-weather.md)。
+F2 打开面板，方向键选择音量、天气、语言和镜头震动。左右键调整，鼠标可直接拖动音量。按 Esc 返回，面板开启时暂停游戏逻辑。指定 `--save-dir` 后，关闭面板会将设置写入 `settings.json`。两个游戏分别在 `crossing.json` 和 `voyage.json` 保存最高分与最短用时。回放带有初始设置，兼容旧版输入记录。浏览器存储选项见[发布指南](portable.md)。跨版本升级与回退见[存档迁移](saves.md)。《逐潮》的航标、加速和自动领航见[水体与天气](water-weather.md)。
 
 ## 无头通关与回放
 

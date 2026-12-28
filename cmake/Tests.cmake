@@ -156,6 +156,7 @@ endif()
 include("${CMAKE_CURRENT_LIST_DIR}/RenderTests.cmake")
 include(cmake/PortableTests.cmake)
 tenon_bid_test(game.saves saves "${CMAKE_BINARY_DIR}")
+tenon_bid_test(game.migrate migrate "${CMAKE_BINARY_DIR}")
 
 tenon_bid_test(ai.navigation navigation)
 tenon_bid_test(animation.blend blend "${CMAKE_CURRENT_SOURCE_DIR}/samples/library/characters/Courier_L2.glb")

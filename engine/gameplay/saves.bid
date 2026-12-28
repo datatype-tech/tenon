@@ -1,4 +1,5 @@
 private var std=import("std");
+private var schema=import("engine.gameplay.schema");
 private var fs=import("std.fs");
 private var json=import("std.json");
 
@@ -22,21 +23,33 @@ var Slots() => {
     var put(name,version,data) => {
         if (!this.enabled() || !key(name) || version<1 || data.kind()!="object") return false;
         if (import("engine.gameplay.seek").active()) return true;
-        const doc=json.object().put("version",json.from_integer(version)).put("data",data);
+        var doc=schema.envelope(version,data);
+        if (schema.version(doc)!=version) return false;
+        const path=this.path(name);
+        if (this.exists(name)) {
+            const original=schema.before(path);
+            const existing=schema.parse(original);
+            if (schema.version(existing)!=version) return false;
+            const backup=schema.backup(existing);
+            if (backup.kind()=="object") doc=doc.put("previous",backup);
+            return schema.replace(path,original,doc);
+        }
         const text=doc.encode();
-        return text.bytes()<=1048576 && import("engine.gameplay.persistence").commit(this.path(name),text);
+        return text.bytes()<=schema.limit && import("engine.gameplay.persistence").commit(path,text);
     }
+    private var read(name) => this.exists(name) ? schema.parse(schema.before(this.path(name))) : json.null();
+    var version(name) => schema.version(this.read(name));
+    var previous(name) => schema.version(schema.backup(this.read(name)));
     var get(name,version) => {
-        if (version<1 || !this.exists(name)) return json.null();
-        const file=std.result(fs.read(this.path(name)));
-        if (!file.ok || file.value.bytes()>1048576) return json.null();
-        const parsed=std.result(json.parse(file.value));
-        if (!parsed.ok || parsed.value.kind()!="object") return json.null();
-        const id=std.result(parsed.value.get("version").integer());
-        if (!id.ok || id.value!=version) return json.null();
-        const data=parsed.value.get("data");
-        return data.kind()=="object" ? data : json.null();
+        const doc=this.read(name);
+        if (version<1 || schema.version(doc)!=version) return json.null();
+        return doc.get("data");
     }
+    var migrate(name,target,recipe) => {
+        if (target<1 || !this.exists(name)) return json.null();
+        return schema.upgrade(this.path(name),target,recipe);
+    }
+    var rollback(name,expected) => this.exists(name) && schema.rollback(this.path(name),expected);
 }
 
 var Best() => {
