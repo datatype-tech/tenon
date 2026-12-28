@@ -1,13 +1,12 @@
 #ifndef TENON_PROCEDURAL_ROCK_HPP
 #define TENON_PROCEDURAL_ROCK_HPP
 #include "../vector.hpp"
+#include "sampling.hpp"
 
 namespace tenon {
 namespace rock {
 inline double random_cell(uint32_t n) {
-    n = n * 747796405u + 2891336453u;
-    n = (n + n / 65536u) * 1597334677u + 3812015801u;
-    return ((n + n / 32768u) * 668265263u + 374761393u) / 4294967296.0;
+    return sampling::hash(n) / 4294967296.0;
 }
 inline double smooth(double lo, double hi, double x) {
     double u = std::clamp((x - lo) / (hi - lo), 0.0, 1.0);

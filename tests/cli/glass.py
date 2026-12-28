@@ -106,5 +106,37 @@ level Lens {
     assert g > .9 and r+b < .001, (r,g,b)
 
 
-check({"glass": glass, "glass_vk": lambda root: glass(root, "vulkan"),
+def preview(root):
+    # Requesting all AOVs disables the Embree scanline shortcut. Keep the
+    # same zero-aperture camera and compare the linear results before grading.
+    src = """
+    level View {
+        entity Lens { type=camera; pos=0,0.8,3; target=0,0.2,0; fov=33; }
+        entity Sun { type=sun; direction=0.6,-1,0.25; intensity=2; angle=1.44; }
+        entity Panel { type=rect; pos=1,2,2; direction=-0.4,-1,-1; intensity=14; width=1; height=2; }
+        entity Glass { type=sphere; pos=0,0.55,0; size=1.1,1.1,1.1; color=0.9,1,1;
+                       ior=1.51; transmission=0.98; roughness=0.1;
+                       attenuation_color=0.07,0.52,0.98; attenuation_distance=0.8; }
+        entity Table { type=box; pos=0,-0.1,0; size=4,0.2,4; roughness=0.56; }
+        entity Post { type=box; pos=-0.4,0.5,-0.78; size=0.08,1,0.2; emission=1.4,0.58,0.25; }
+    """
+    path = root / "View.tnm"
+    image = root / "rgb.pfm"
+    args = ("--scene", path, "--quality", "live", "--width", 120, "--height", 80, "-o", image)
+    for i, layer in enumerate(("", "opacity=0.6;", "pattern=wood;")):
+        path.write_text(src + "entity Layer { type=box;pos=0,0,-1.25;size=4,2,0.1;" + layer + "}}")
+        run(*args, "--aov-dir", root / f"reference-{i}")
+        reference = pfm(image,120,80,3)
+        run(*args)
+        linear = pfm(image,120,80,3)
+        error = sorted(abs(x-y) for x,y in zip(linear,reference))
+        assert sum(error)/len(error)<.0001 and error[-30]<.005, (i,error[-1],error[-30])
+        if layer:
+            assert reference == linear, layer
+        else:
+            run(*args)
+            assert linear == pfm(image,120,80,3)
+
+
+check({"glass_preview": preview, "glass": glass, "glass_vk": lambda root: glass(root, "vulkan"),
        "glass_compute": lambda root: glass(root, "compute")})

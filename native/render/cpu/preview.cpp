@@ -1,4 +1,4 @@
-#include "light.hpp"
+#include "preview_glass.hpp"
 #include "../dome.h"
 #include "../irradiance.h"
 
@@ -62,7 +62,10 @@ extern "C" int32_t tenon_rays_preview(int64_t id) {
         return 0;
     const Scene& scene = f->scene;
     Camera c = scene.current;
-    if (scene.bounces || scene.transmissive || scene.samples != 1 || scene.aa != 1 || c.lens.x ||
+    const bool dielectric = scene.transmissive > 0;
+    if (dielectric && !glass::supported(*f))
+        return 0;
+    if (scene.bounces || scene.samples != 1 || scene.aa != 1 || c.lens.x ||
         c.origin.w || scene.jitter.x || scene.jitter.y)
         return 0;
     const Lighting lighting(*f);
@@ -75,11 +78,13 @@ extern "C" int32_t tenon_rays_preview(int64_t id) {
             V d = unit(scan + step * (x + 0.5));
             Hit h;
             if (!lighting.hit(eye, d, c.lens.z, c.lens.w, h)) {
-                pixels[x] = {preview_sky(lighting, d).vec(), {}, {}, {}};
+                const V bg = dielectric ? limit(glass::sky(lighting, d), 64) : preview_sky(lighting, d);
+                pixels[x] = {bg.vec(), {}, {}, {}};
                 continue;
             }
             const Surface m = lighting.surface(h, d);
-            V light = lighting.direct(h, d, m) + ambient(lighting, h.p, d, h.n, m);
+            V light = dielectric ? glass::preview(lighting, h, m, d, y * scene.width + x)
+                                 : lighting.direct(h, d, m) + ambient(lighting, h.p, d, h.n, m);
             if (f->blended) {
                 // The first visible layer owns depth, normals and object ID.
                 float a = lighting.alpha(h);

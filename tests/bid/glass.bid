@@ -1,0 +1,43 @@
+private var test=import("std.test");
+private var rt=import("native.render");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+private const white=[1.0,1.0,1.0];
+
+var main() => {
+    const frame=rt.create(0,-1);
+    if (frame==0) return 1;
+    var scene=import("engine.render.scene").Scene();
+    scene.camera.eye=[0.0,0.0,3.0];
+    scene.camera.target=zero;
+    const lamp=scene.surface(zero,0.0,1.0,0.0,1.5,white,0,1.0,zero,0.0);
+    const pane=scene.surface(white,0.0,0.0,1.0,1.0,zero,0,1.0,white,0.0);
+    test.assert(scene.add("Emitter",0,"box",lamp,[0.0,0.0,-1.0],zero,[4.0,4.0,0.1])>0 &&
+                scene.add("Filter",0,"box",pane,zero,zero,[2.0,2.0,0.4])>0,"geometry");
+    var c=import("engine.render.capture").Capture();
+    c.width=65; c.height=65;
+    c.live=true; c.live_glass=true;
+    c.spp=1; c.bounces=0; c.denoise=false;
+    test.assert(scene.media.set(pane,[0.5,0.25,1.0],0.4) && c.render(frame,scene),"coloured plate");
+    test.assert(math.abs(rt.sample(frame,32,32,0,0)-0.5)<0.001,"first coefficient");
+    test.assert(scene.media.set(pane,[0.25,0.5,1.0],0.4) && c.render(frame,scene) &&
+                math.abs(rt.sample(frame,32,32,0,0)-0.25)<0.001,"same scene, revised absorption");
+    var e=import("engine.effects.emitter").Emitter();
+    e.velocity=zero; e.spread=0.0; e.turbulence=0.0; e.gravity=0.0;
+    e.radius=0.4; e.color=zero; e.density=1.0; e.kind=0;
+    test.assert(scene.effects.clear(42) && e.burst(scene.effects,[0.0,0.0,1.0],1)==1 &&
+                c.render(frame,scene),"glass with a smoke volume");
+    const smoke=rt.sample(frame,32,32,0,0);
+    test.assert(smoke>0.05 && smoke<0.2,"medium attenuates the plate");
+    c.live=false;
+    test.assert(c.render(frame,scene) && math.abs(rt.sample(frame,32,32,0,0)-smoke)<0.0001,
+                "scalar fallback agrees");
+    c.live=true;
+    test.assert(scene.effects.clear(6) && c.render(frame,scene) &&
+                math.abs(rt.sample(frame,32,32,0,0)-0.25)<0.001,"resume after removing smoke");
+    c.live_glass=false;
+    test.assert(c.render(frame,scene) && rt.sample(frame,32,32,0,0)==0.0,"explicit zero bounce");
+    scene.release();
+    rt.destroy(frame);
+    return test.report();
+}

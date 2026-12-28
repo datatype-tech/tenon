@@ -51,9 +51,11 @@ private var record(ctx,x,y,color) => {
 
 var trace(frame,ctx,options) => {
     if (api.prepare(frame)!=1) return false;
-    if (options.live && ctx.samples==1 && ctx.bounces==0 && !ctx.transmissive &&
-        !ctx.camera.ortho && ctx.camera.aperture==0.0 && options.history==0.0)
-        return import("engine.render.cpu.realtime").render(ctx);
+    if (options.live && ctx.samples==1 && ctx.bounces==0 &&
+        !ctx.camera.ortho && ctx.camera.aperture==0.0 && options.history==0.0) {
+        if (!ctx.transmissive) return import("engine.render.cpu.realtime").render(ctx);
+        if (ctx.live_glass && api.preview(frame)==1) return true;
+    }
     const aa=ctx.aa;
     for (y in 0..ctx.height) {
         for (x in 0..ctx.width) {

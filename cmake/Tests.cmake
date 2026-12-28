@@ -60,6 +60,7 @@ tenon_test(audio.stream "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/
     "$<TARGET_FILE:tenon_native>" "${CMAKE_CURRENT_SOURCE_DIR}/samples/game/audio/lantern.ogg")
 tenon_bid_test(audio.mixer audio "${CMAKE_CURRENT_SOURCE_DIR}/samples/game/audio" "${CMAKE_BINARY_DIR}/mix-")
 set_tests_properties(audio.mixer PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=dummy")
+tenon_bid_test(render.glass glass)
 tenon_bid_test(effects.cpu effects cpu)
 tenon_bid_test(effects.vulkan effects vulkan)
 tenon_bid_test(render.provider provider)
@@ -104,7 +105,7 @@ set_tests_properties(cli.cutout_vk cli.cutout_compute PROPERTIES LABELS "vulkan"
 tenon_cli_test(appearance appearance)
 tenon_cli_test(instances models copies opacity models_vk)
 tenon_cli_test(sequence sequence window frame_parity resume)
-tenon_cli_test(glass glass glass_vk glass_compute)
+tenon_cli_test(glass glass glass_vk glass_compute glass_preview)
 tenon_cli_test(lighting brdf shadows reflection refraction mounts)
 set_tests_properties(temporal.vulkan temporal.compute render.compute effects.compute cli.play_compute cli.compute_tiles cli.compute_parity
     cli.play_vk cli.scale_vk cli.ensemble_vk cli.motion_vk effects.vulkan cli.detail_vk cli.panel_vk render.vulkan cli.parity cli.tiles cli.gltf_vk cli.texture_vk cli.frame_parity

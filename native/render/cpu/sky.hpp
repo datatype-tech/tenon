@@ -5,11 +5,7 @@
 namespace tenon::outdoors {
 using rock::smooth;
 
-inline double uniform(uint32_t i) {
-    i = i * 747796405u + 2891336453u;
-    i = (i + i / 65536u) * 1597334677u + 3812015801u;
-    return (((i + i / 32768u) * 668265263u + 374761393u) >> 8u) / 16777216.0;
-}
+using sampling::uniform;
 
 inline uint32_t index(double x, double y) {
     return uint32_t(int64_t(x)) + uint32_t(int64_t(y)) * 32749u;
