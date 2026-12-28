@@ -1,6 +1,9 @@
 """Batch import a game model, its geometry and textures through the local editor."""
 from io import BytesIO
 import json
+import os
+import shutil
+import time
 import struct
 import subprocess
 import sys
@@ -71,6 +74,43 @@ def folders(api, root):
     assert not (root / "assets/Incomplete").exists() and not list(dest.parent.glob(".tenon-import-*"))
 
 
+def timeline(request, assets):
+    film = assets / "Rehearsal.film.json"
+    text = film.read_text()
+    scene = "assets/Rehearsal.tnm"
+    settings = dict(path=scene, timeline="assets/" + film.name, time=3.55, film=text,
+                    text=(assets / "Rehearsal.tnm").read_text(), width=320)
+    route = "/editor/api/scene"
+    assert request(route, settings)["model"]["camera"]["eye"] == [1.22, 1.87, 3.85]
+    draft = json.loads(text)
+    draft["camera"][3][3] = 41
+    assert request(route, dict(settings, film=json.dumps(draft)))["model"]["camera"]["fov"] == 41
+    assert film.read_text() == text
+    for bad in (dict(timeline=scene), dict(timeline="../other.json"), dict(film={}), dict(time=-1), dict(time=True)):
+        request(route, {**settings, **bad}, 400)
+
+    movie = dict(target="video", scene=scene, timeline=settings["timeline"], format="mp4", width=320, fps=24,
+                 quality="live", backend="cpu", start=3.5, frames=3, shutter=0, spp=1, bounces=2, hud=True,
+                 language="zh", audio=True)
+    for bad in (dict(scene="../file.tnm"), dict(timeline="game.bid"), dict(audio=1), dict(width=8192),
+                dict(frames=True), dict(quality="custom"), dict(start=float("inf")), dict(start=-.1)):
+        request("/run", {**movie, **bad}, 400)
+    if not (os.environ.get("TENON_FFMPEG") or shutil.which("ffmpeg")):
+        return
+    for options in (movie, dict(movie, format="webm", quality="photo", hud=False, language="en", shutter=180)):
+        job = request("/run", options)["job"]
+        for _ in range(240):
+            state = request("/state")
+            if state["job"]["state"] != "working":
+                break
+            time.sleep(.1)
+        current = state["job"]
+        assert current["id"] == job["id"] and current["state"] == "done", current
+        assert current["total"] == current["current"] == 3
+        path = assets.parent / "build/releases" / job["id"] / ("Rehearsal." + options["format"])
+        assert path.stat().st_size > 512 and state["releases"][0]["settings"] == options
+
+
 def rehearsal(folder):
     root = folder / "Rehearsal"
     subprocess.run([EXE, "init", root, "--template", "motion"], check=True)
@@ -81,6 +121,7 @@ def rehearsal(folder):
     subprocess.run([EXE, "motion", assets / "Courier.glb", "--check", assets / "Courier.tnam"], check=True)
     graph = json.loads((assets / "Courier.tnam").read_bytes())
     with live("editor", root) as request:
+        timeline(request, assets)
         steps = [{"dt": 0.1, "set": {"speed": .45}}, {"dt": .09}]
         opts = {"path": "assets/Courier.glb", "width": 320, "motion": json.dumps({"graph": graph, "steps": steps})}
         shot = request("/editor/api/model", opts)

@@ -1,3 +1,4 @@
+import {isTimeline} from './timeline-files.js'
 import {MergeView,EditorState,EditorView,lineNumbers} from './vendor.js'
 import {state as S,$,act,api,query,textOf,dirty,modified,el,span,guard,toast,log,emit,on,debounce,base,demo,blob} from './core.js'
 import {replace,prepare,markers} from './editor.js'
@@ -54,6 +55,7 @@ export async function checkDisk(t,manual=false) {
         return
     }
     Object.assign(t,fresh,{cm:null,saved:fresh.text,conflict:false})
+    if(isTimeline(t.path,t.text))t.kind="timeline"
     prepare(t)
     markers(t,S.issues)
     S.sources[t.path]=fresh.text

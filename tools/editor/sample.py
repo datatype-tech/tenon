@@ -45,6 +45,7 @@ def shell(dest):
         "main.bid": (stage / "main.bid").read_text(), "game.bid": (stage / "game.bid").read_text(),
         "tenon.assets": "# Project resources only\n",
         "assets/Rehearsal.tnm": (stage / "Rehearsal.tnm").read_text(),
+        "assets/Rehearsal.film.json": (stage / "Rehearsal.film.json").read_text(),
         "assets/Courier.tnam": (SDK / "samples/timelines/Courier.tnam").read_text(),
         "assets/Courier.glb": {"base64": base64.b64encode(actor).decode("ascii")},
     })

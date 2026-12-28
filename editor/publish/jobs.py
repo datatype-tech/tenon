@@ -12,7 +12,7 @@ import threading
 import time
 
 from archives import compress
-from products import options, filename, history, artifacts, capture, preview_command
+from products import video_command, options, filename, history, artifacts, capture, preview_command
 
 TOOLS = Path(__file__).resolve().parents[2] / "portable"
 
@@ -49,7 +49,7 @@ class Jobs:
             return {"job": current, "releases": self.releases[:20], "tools": self.tools.copy()}
 
     def start(self, data):
-        args = options(data, self.tapes)
+        args = options(data, self.tapes, self.root)
         with self.lock:
             if self.running:
                 raise Busy("已有任务正在进行")
@@ -140,7 +140,7 @@ class Jobs:
         elif task == "video":
             self.stage("render")
             movie = out / (self.name + "." + data["format"])
-            self.run(self.engine, "package", self.root, "--target", task, "-o", movie, *args)
+            self.run(*video_command(self.engine, self.root, movie, data, args))
         else:
             self.stage("compile")
             staged = temp / "package"

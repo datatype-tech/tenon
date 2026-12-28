@@ -2,7 +2,7 @@ import {$,state as S,act,el,span,btn,icon,api,request,toast,log,emit,on,base,dir
 import {menu,chooser} from './dialogs.js'
 import {debugOptions,debugSetup} from './debug.js'
 
-const targets={preview:'试玩',check:'检查工程',web:'Web',linux:'Linux',windows:'Windows',all:'全平台',doctor:'环境检查',
+const targets={video:'影片导出',preview:'试玩',check:'检查工程',web:'Web',linux:'Linux',windows:'Windows',all:'全平台',doctor:'环境检查',
     imports:'重新导入','linux-live':'Linux 轻量版','linux-arm64':'Linux ARM64'}
 let tab,frame,origin,last,level,session=0
 function control() {
@@ -14,7 +14,8 @@ function control() {
     $('run').classList.toggle('running',!!(working||S.playing))
     $('run').querySelector('svg').replaceWith(icon(working?'LoaderCircle':S.playing?'RotateCw':'Play',14))
     if(working){
-        const label=(targets[S.job.target]||S.job.target)+' · '+(S.job.seconds||0).toFixed(1)+' s'
+        const frames=S.job.total?' '+S.job.current+'/'+S.job.total+' 帧':''
+        const label=(targets[S.job.target]||S.job.target)+frames+' · '+(S.job.seconds||0).toFixed(1)+' s'
         $('message').textContent=label
         if($('job-time'))$('job-time').textContent=label
     }

@@ -1,3 +1,4 @@
+import {checkedJSON} from './json-data.js'
 import {act,state as S,api,setting,file,on,within,stem,dir,join,textOf,toast} from './core.js'
 import {ask,confirm} from './dialogs.js'
 import {normalizeGraph} from './motion-rules.js'
@@ -9,22 +10,7 @@ export const title=edge=>{
     return edge.exit>0?test+' · '+ +(edge.exit*100).toFixed(1)+'%':test
 }
 export const encode=graph=>JSON.stringify(graph,null,2)+'\n'
-export function readMotion(text){
-    if(new TextEncoder().encode(text).length>1048576)throw Error('动画图不得超过 1 MiB')
-    const raw=JSON.parse(text),stack=[]
-    // JSON.parse keeps the last duplicate key. Block graphical edits instead
-    // of silently discarding the earlier fields on the next save.
-    for(const match of text.matchAll(/\{|\}|("(?:\\.|[^"\\])*")(\s*:)?/g)){
-        if(match[0]==='{')stack.push(new Set())
-        else if(match[0]==='}')stack.pop()
-        else if(match[2]){
-            const key=JSON.parse(match[1]),fields=stack.at(-1)
-            if(fields.has(key))throw Object.assign(Error('动画图字段重复 · '+key),{offset:match.index})
-            fields.add(key)
-        }
-    }
-    return normalizeGraph(raw)
-}
+export const readMotion=text=>normalizeGraph(checkedJSON(text,'动画图'))
 export const stateIndex=(g,label)=>g.states.findIndex(s=>s.name===label)
 export const models=()=>[...S.files.values()].filter(f=>act.model(f)).sort((a,b)=>a.path.localeCompare(b.path))
 export const preference=path=>'animator:'+path

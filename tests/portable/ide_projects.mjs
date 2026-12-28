@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
 import fs from 'node:fs'
 import path from 'node:path'
+import {timeline} from './ide_timeline.mjs'
 import {browser} from './chrome.mjs'
 
 const [url,directory]=process.argv.slice(2)
@@ -86,6 +87,7 @@ await browser(false,async({call,script,errors})=>{
     await click('[data-new=motion]')
     await name('Rehearsal')
     assert(await script('app.project.motion&&app.scene.path==="assets/Rehearsal.tnm"'))
+    await timeline({click,evaluate,until,script,call})
     await evaluate('app.settings.output="auto";app.settings.preview=320;await api.open("assets/Courier.tnam","visual")')
     await until('app.tab.machine?.mesh?.clips.length===13')
     await evaluate('await api.rename(app.files.get("assets/Courier.tnam"),"assets/Stage.tnam")')

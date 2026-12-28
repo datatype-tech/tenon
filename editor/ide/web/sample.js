@@ -43,6 +43,7 @@ async function downloadProject() {
 }
 function sampleExport(){
     menu(document.getElementById('export'),[
+        S.tab?.sequence?.data&&['Film','导出当前时间轴…',S.tab.sequence.export],
         ['Package','下载当前工程 · ZIP',downloadProject],['Folders','打开浏览器项目库',library],
         ['Download','下载原始示例',()=>{const a=el('a');a.download='Meridian-Original.zip';a.href='Meridian.zip';a.click()}],
         ['Info','编译与发布说明',()=>act.localNotice()]])
@@ -80,7 +81,7 @@ export async function serve(route,data) {
             return doc(path)
         case 'model':return stage({...data,model:true})
         case 'scene':{
-            if(!tree.localId&&data.path==='assets/Atrium.tnm'&&!data.changes&&!data.photo&&!data.camera&&!data.outline&&!data.force){
+            if(!tree.localId&&data.path==='assets/Atrium.tnm'&&!data.changes&&!data.photo&&!data.film&&!data.camera&&!data.outline&&!data.force){
                 snapshot??=await load('view.json')
                 if(data.text===snapshot.text&&cleanAssets())return {...structuredClone(snapshot),snapshot:true}
             }

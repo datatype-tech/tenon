@@ -1,4 +1,5 @@
 import {state as S,act,$,api,emit,on,debounce,guard,textOf,modified,log,ext,demo,toast} from './core.js'
+import {decode} from './timeline-format.js'
 import {readMotion,bindingProblems} from './motion-data.js'
 import {markers} from './editor.js'
 
@@ -21,12 +22,13 @@ function syntax(t) {
     const text=textOf(t)
     try {
         if(motion)items.push(...bindingProblems(t,readMotion(text),text))
+        else if(t.kind==='timeline')decode(text)
         else JSON.parse(text)
     }
     catch(e){
         const before=textOf(t).slice(0,e.offset??+(e.message.match(/position (\d+)/)?.[1]||0))
         items.push({message:e.message,path:t.path,line:before.split('\n').length,
-            column:before.length-before.lastIndexOf('\n'),severity:'error',source:motion?'动画图':'JSON'})
+            column:before.length-before.lastIndexOf('\n'),severity:'error',source:motion?'动画图':t.kind==='timeline'?'时间轴':'JSON'})
     }
     issues(t.path,items)
 }

@@ -1,3 +1,4 @@
+import {createFilm} from './timeline-files.js'
 import {$,state as S,act,api,query,request,toast,log,el,span,icon,demo,guard,base,ext,dir,stem,file,within,
     dirty,modified,tabFor,join,blob,download,url} from './core.js'
 import {createMotion} from './motion-data.js'
@@ -37,6 +38,7 @@ async function newFile(kind='script',folder='') {
 }
 function newMenu(anchor,folder='') {
     menu(anchor,[['Braces','Bid 脚本',()=>newFile('script',folder)],['Box','游戏场景',()=>newFile('scene',folder)],
+        ['Film','过场时间轴',()=>createFilm(folder)],
         ['Activity','动画图',()=>createMotion(null,folder)],
         ['FileJson','JSON 数据',()=>newFile('json',folder)],['FilePlus','其他文本',()=>newFile('text',folder)],
         ['FolderPlus','文件夹',()=>newFile('dir',folder)],null,['Import','导入文件…',()=>choose(folder)],

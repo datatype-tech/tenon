@@ -1,4 +1,4 @@
-import {$,state as S,act,el,btn,span,icon,input,bytes,setting,demo,log,toast,request,base,guard,modified} from './core.js'
+import {$,state as S,act,el,btn,span,icon,input,bytes,setting,demo,log,toast,request,base,guard,modified,blob} from './core.js'
 import {menu,panel} from './dialogs.js'
 import {refreshSettings} from './editor.js'
 
@@ -54,6 +54,7 @@ export function exportMenu() {
     menu($('export'),['导出游戏',build('web','网页 · ZIP 与独立 HTML','Globe'),build('windows','Windows x64','Monitor'),
         build('linux','Linux x64','Server'),build('linux-live','Linux 轻量版','Package'),
         build('linux-arm64','Linux ARM64','Cpu'),build('all','全平台','Boxes'),
+        S.tab?.sequence?.data&&['Film','导出当前时间轴…',S.tab.sequence.export],
         ['Film','视频与帧调试…',()=>launch('/')],null,['PackageOpen','发布工作台与历史构建',()=>launch('/')],
         ['GitFork','资源引用图',()=>launch('/assets')],['Activity','帧分析',()=>launch('/frames/index.html')],
         ['RefreshCw','更新导入资源',()=>act.run('imports')],['CheckCheck','构建环境检查',()=>act.run('doctor')]])
@@ -68,7 +69,11 @@ export function products(row) {
         a.append(icon('Download'),span(f.name,'fill truncate'),span(f.bytes?bytes(f.bytes):'','small muted'))
         body.append(a)
     }
-    return panel('导出完成 · '+row.target,body,[['ok','完成','primary']])
+    if(row.settings?.timeline){
+        const config=()=>blob(JSON.stringify(row.settings,null,2)+'\n','film-settings.json','application/json')
+        body.append(btn('SlidersHorizontal','下载构建参数',config,'下载构建参数','solid'))
+    }
+    return panel('导出完成 · '+(row.target==='video'?'影片':row.target),body,[['ok','完成','primary']])
 }
 export async function standalone(path) {
     if(!await act.save(true))return

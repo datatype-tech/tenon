@@ -1,3 +1,4 @@
+import {isTimeline} from './timeline-files.js'
 import {$,act,base,btn,dir,el,ext,file,fileIcon,guard,icon,span,api,query,emit,state as S,tabFor,dirty,
     toast,setting,phone,demo,modified,log,names,textOf,typeOf,on,join} from './core.js'
 import {navigation,locationOfTab,record} from './navigation.js'
@@ -6,13 +7,14 @@ import {discard,protectTabs,recover,remember} from './drafts.js'
 import {codeView,prepare,setView,position,undo,cursor,markers} from './editor.js'
 import {undoDepth,redoDepth} from './vendor.js'
 
-export const visual=t=>t?.kind==='scene'||t?.kind==='motion'||typeOf(t)==='model'&&t?.text!==undefined
+export const visual=t=>t?.kind==='scene'||t?.kind==='motion'||t?.kind==='timeline'||typeOf(t)==='model'&&t?.text!==undefined
 async function load(path,mode) {
     const f=file(path)
     if(!f)throw Error('工程中找不到 '+path)
     if(f.kind==='dir'){act.folder(path);return}
     const text=f.editable||path.startsWith('$sdk/')
     const t=text?await api(query('document',path)):{...f}
+    if(text&&isTimeline(path,t.text))t.kind="timeline"
     t.saved=t.text
     t.mode=mode||(visual(t)||!text?'visual':'source')
     if(t.editable){
@@ -61,7 +63,7 @@ function activate(t) {
     $('modes').hidden=!visual(t);$('split').disabled=!visual(t)&&!debugging
     $('split').title=debugging?'并排显示代码与游戏':'拆分代码与视口'
     $('split').setAttribute('aria-label',$('split').title)
-    if(visual(t))$('visual').childNodes[1].textContent=scene?'场景':t.kind==='motion'?'动画图':'模型'
+    if(visual(t))$('visual').childNodes[1].textContent=scene?'场景':t.kind==='motion'?'动画图':t.kind==='timeline'?'时间轴':'模型'
     for(const name of ['source','visual','split'])$(name).setAttribute('aria-pressed',t?.mode===name)
     if(debugging)$('split').setAttribute('aria-pressed',!!split)
     $('crumb-bar').hidden=empty
@@ -154,6 +156,7 @@ async function go(path,line=1,column=1,length=0) {
     }
 }
 export function tabs(){
+    new ResizeObserver(()=>$('tabs').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'})).observe($('tabs'))
     Object.assign(act,{open,activate,close,goto:go,sync,renderTabs})
     navigation()
     S.layout.liveSplit=setting('game-split')!==false

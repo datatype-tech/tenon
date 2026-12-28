@@ -19,8 +19,19 @@ private var vec(v) => {
     return values;
 }
 
-private var draw(scene) => {
+private var draw(scene,job) => {
     if (api.filmic()!=1 || api.texture_filter(4)!=1 || api.open("Tenon")!=1) return fail("无法创建视口");
+    const source=job.get("film").string();
+    if (source!="") {
+        var film=import("tenon.engine.cinematic.film").Film();
+        if (!film.draft(scene,source,true,job.get("timeline").string()))
+            return fail("Tenon timeline: "+film.error);
+        if (!film.timeline.seek(job.get("time").number())) return fail("无法定位时间轴");
+        if (!film.animated() && scene.timeline.count()>0 && !scene.timeline.sample(scene,film.timeline.time,true))
+            return fail("无法应用场景动作");
+        if (!film.pose(scene,1)) return fail("无法应用时间轴");
+        scene.camera=film.timeline.camera(scene.camera);
+    }
     var capture=import("tenon.engine.portable.frame").Capture();
     capture.width=api.option(0);
     capture.height=api.option(1);
@@ -71,7 +82,7 @@ private var model(path,job) => {
         view.fov=lens.get("fov").number();
     }
     scene.camera=view;
-    return draw(scene);
+    return draw(scene,job);
 }
 
 var main() => {
@@ -104,5 +115,5 @@ var main() => {
     }
     const level=import("tenon.engine.assets.level").LevelScene(source,path);
     if (level.error!="") return fail(level.error);
-    return draw(level.scene);
+    return draw(level.scene,job);
 }

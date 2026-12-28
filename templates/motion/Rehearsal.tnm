@@ -18,7 +18,9 @@ level Rehearsal {
     entity RimLight { type=ring; pos=0,-0.07,-0.34; size=2.692,0.026,2.692; material=Neon; }
     entity Inlay { type=ring; pos=0,0,-0.34; size=2.42,0.012,2.42; material=Brass; }
     entity Studio { type=group; pos=-0.76,0,-2.86; rot=0,17,0;
-        entity Back { type=box; pos=0,2.67,0; size=13,5.6,0.2; material=Panel; }
+        entity Back { type=box; pos=0,2.67,0; size=40,14,0.2; material=Panel; }
+        entity WingR { type=box; pos=4.7,2.72,0.12; size=4.93,12,0.12; material=Slate; }
+        entity WingL { type=box; pos=-4.7,2.72,0.12; size=4.93,12,0.12; material=Slate; }
         entity Line1 { type=box; pos=-1.87,1.57,0.12; size=0.033,3.34,0.03; material=Neon; }
         entity Line2 { type=box; pos=1.87,1.57,0.12; size=0.033,3.34,0.03; material=Neon; }
         entity Rail1 { type=box; pos=-1.98,2.18,0.14; size=0.054,4.57,0.05; material=Brass; }

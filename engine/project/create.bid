@@ -54,6 +54,7 @@ private var sample(root,dir,template) => {
         const dest=dir+"/assets";
         if (!starter(root,dir,template) || !fs.mkdir(dest) ||
             !copy(root+"/templates/motion/Rehearsal.tnm",dest+"/Rehearsal.tnm","") ||
+            !copy(root+"/templates/motion/Rehearsal.film.json",dest+"/Rehearsal.film.json","") ||
             !copy(root+"/samples/timelines/Courier.tnam",dest+"/Courier.tnam","")) return false;
         var args=import("std.collections").strings();
         for (s in ["-E","copy",root+"/samples/library/characters/Courier_L2.glb",dest+"/Courier.glb"]) args.push(s);

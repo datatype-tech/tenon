@@ -1,3 +1,4 @@
+import {createFilm} from './timeline-files.js'
 import {$,act,state as S,on,emit,guard,toast,btn,icon,el,base,dir,file,label,ext,span,demo,tabFor,modified,blob,dirty,
     setting,log,download,url,fileIcon,phone,textOf,join} from './core.js'
 import {menu,ask,confirm,panel,chooser} from './dialogs.js'
@@ -43,6 +44,7 @@ function entries(){
         ['Ctrl F5','Aperture','单独试玩当前关卡',()=>act.playLevel()],
         ['Ctrl P','FileSearch','快速打开文件',()=>palette()],['Ctrl Shift P','Command','命令面板',()=>palette('commands')],
         ['Ctrl N','FilePlus','新建 Bid 脚本',()=>act.newFile('script','')],['','Box','新建场景',()=>act.newFile('scene',file('assets')?'assets':'')],
+        ['','Film','新建过场时间轴',()=>createFilm()],
         ['','Activity','新建动画图',()=>createMotion(act.model(S.tab)?S.tab:null,file('assets')?'assets':'')],
         ['Ctrl S','Save','保存当前文档',()=>act.save()],['Ctrl Shift S','SaveAll','全部保存',()=>act.save(true)],
         ['Ctrl Shift E','Files','工程文件',()=>act.side('files')],['Ctrl Shift F','Search','全局搜索',()=>globalFind()],

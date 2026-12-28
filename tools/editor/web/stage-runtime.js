@@ -45,6 +45,8 @@ export function runtime(module,files,data) {
     const usage=[128<<20,0,0]
     const memory=()=>engine.memory
     const tenon={
+        // Speech analysis opens an offline mixer. A still has no queued device audio.
+        drain(){},
         rows:()=>0,meshBlock:()=>0,fetchSave:()=>-1,
         graphics:()=>data.gpu?1:0,
         storage:key=>usage[key]||0,
@@ -63,6 +65,7 @@ export function runtime(module,files,data) {
     engine=new WebAssembly.Instance(module,{tenon,wasi_snapshot_preview1:wasi(memory,log)}).exports
     const assets=new Map(data.outline?[]:files)
     assets.set('editor.json',encoder.encode(JSON.stringify({path:data.path,changes:data.changes||[],
+        timeline:data.timeline||'',film:data.film||'',
         motion:data.motion||'',camera:data.camera||null,clip:data.clip||'',time:data.time||0,
         mode:data.model?'model':data.outline?'outline':'render'})))
     assets.set('draft.tnm',encoder.encode(data.text||''))
@@ -76,7 +79,7 @@ export function runtime(module,files,data) {
     if(!packet&&!image)throw Error('引擎未返回光追数据')
     model.triangles=engine.tenon_triangles()
     model.backend=packet?'WebGPU':'Wasm'
-    return {result,engine,usage,packet,image,modelOnly:data.model||data.thumbnail}
+    return {result,engine,usage,packet,image,modelOnly:data.model||data.thumbnail||!!data.film}
 }
 export function pick(engine,result,columns=640) {
     const w=Math.min(result.model.width,columns),h=w*9/16

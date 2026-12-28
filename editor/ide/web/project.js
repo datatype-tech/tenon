@@ -93,7 +93,8 @@ export async function resumeProject() {
     const level=[...S.files.values()].find(f=>f.kind==='scene')?.path
     const gameplay=scripts.find(t=>t.path==='game.bid'||/\/(meridian|game|showcase|voyage)\.bid$/.test(t.path))||scripts[0]
     const motion=[...S.files.values()].find(f=>f.kind==='motion')?.path
-    const defaults=[level,motion,gameplay?.path,'main.bid'].filter(Boolean).map(path=>({path}))
+    const film=[...S.files.values()].find(f=>f.path.endsWith('.film.json'))?.path
+    const defaults=[level,motion,film,gameplay?.path,'main.bid'].filter(Boolean).map(path=>({path}))
     const tabs=(session?.tabs||defaults).filter(t=>t&&file(t.path)).slice(0,64)
     for(const {path,mode} of tabs) {
         try {await act.open(path,mode,false)}

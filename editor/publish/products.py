@@ -20,10 +20,19 @@ def preview_command(engine, root, args):
             "--preview-scene", args[0]]
 
 
-def options(data, tapes):
+def video_command(engine, root, movie, data, args):
+    if "timeline" in data:
+        return [engine, "render", *args, "-o", movie]
+    return [engine, "package", root, "--target", "video", "-o", movie, *args]
+
+
+def options(data, tapes, root=None):
     if not isinstance(data, dict) or data.get("target") not in TARGETS:
         raise ValueError("Unknown build target")
     fields = set(data) - {"target"}
+    if data["target"] == "video" and "timeline" in fields:
+        from time_video import sequence
+        return sequence(root, data, VIDEO)
     if data["target"] == "preview" and fields == {"level"}:
         level = data["level"]
         if (not isinstance(level, str) or not level.startswith("assets/") or not level.lower().endswith(".tnm")

@@ -1,3 +1,4 @@
+import {createFilm} from './timeline-files.js'
 import {$,state as S,act,guard,clamp,debounce,toast,demo,base,download,stem,setting,icon} from './core.js'
 import {menu} from './dialogs.js'
 import {object} from './scene.js'
@@ -37,6 +38,7 @@ async function useCamera() {
 function cameraMenu() {
     menu($('cam'),[['Camera','还原场景相机',()=>render(null)],['Scan','定位所选实体',focus,'F'],
         ['Check','将当前视角写入相机',S.scene?.camera?useCamera:null],null,
+        ['Film','从当前机位创建时间轴',()=>createFilm('')],null,
         ['ZoomIn','向前推进',()=>render(move(S.scene.model.camera,0,0,.75))],
         ['ZoomOut','向后拉远',()=>render(move(S.scene.model.camera,0,0,1.33))]])
 }

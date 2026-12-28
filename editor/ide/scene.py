@@ -45,7 +45,8 @@ def draft(project, data):
     if level.suffix != ".tnm":
         raise ValueError("请选择 TML 场景")
     width = data.get("width", 1280)
-    if type(width) is not int or width not in (640, 960, 1280, 1600, 1920):
+    if type(width) is not int or (width not in (640, 960, 1280, 1600, 1920) and
+                                  not (width == 320 and "film" in data)):
         raise ValueError("不支持的视口尺寸")
     return Draft(project.app, level, width, width * 9 // 16), encode(data.get("text"))
 
@@ -66,7 +67,16 @@ def scene(project, data):
         if not lens:
             raise ValueError("当前场景没有可调整的相机")
         source = view.apply(source, [{"op": "set", "entity": lens["name"], "fields": camera}])
-    render = picture(view.preview(source, data.get("photo") is True))
+    timeline = None
+    if "film" in data:
+        path = locate(project.root, data.get("timeline"))
+        seconds = data.get("time", 0)
+        if path.suffix != ".json" or not path.is_relative_to(project.root / "assets"):
+            raise ValueError("时间轴须为 assets 下的 JSON")
+        if type(seconds) not in (float, int) or not 0 <= seconds <= 86400:
+            raise ValueError("无效的时间轴位置")
+        timeline = path, encode(data["film"]), seconds
+    render = picture(view.preview(source, data.get("photo") is True, timeline))
     return {**render, "text": text, "nodes": list(doc.nodes.values()), "prefabs": view.library.catalog(text.encode())}
 
 

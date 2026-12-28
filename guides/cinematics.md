@@ -1,5 +1,7 @@
 # 镜头、角色表演和过场动画
 
+在[工程编辑器](ide.md#过场时间轴)中打开 `assets/*.film.json` 可以编辑、预览、检查和导出影片。原有的版本 1 JSON 时间轴放到工程的 `assets/` 目录后也能自动识别。
+
 ## 从一个镜头开始
 
 [Watch.json](../samples/timelines/Watch.json) 是一段六秒的完整表演，使用 [MoonGate.tnm](../samples/levels/MoonGate.tnm) 里的角色和印记。先检查第 3.10 秒的表情，再按每秒 24 帧导出一遍。
