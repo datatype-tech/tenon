@@ -48,7 +48,7 @@ async function title(prompt,suggestion,help) {
 async function make(type,file) {
     const input=type==='zip'
     if(input&&file.size>128*1024*1024)throw Error('请选择不超过 128 MiB 的 ZIP')
-    const suggested=input?stem(file.name):type==='copy'?S.project.title+' 副本':type==='scene'?'My Gallery':'Meridian'
+    const suggested=input?stem(file.name):type==='copy'?S.project.title+' 副本':type==='scene'?'My Gallery':type==='motion'?'Rehearsal':'Meridian'
     const name=await title(input?'导入工程':'新建工程',suggested,'保存在当前浏览器，每个工程独立保存。清理网站数据前请导出 ZIP。')
     if(!name||!await leave())return
     let data
@@ -56,11 +56,13 @@ async function make(type,file) {
     if(input)data=new Uint8Array(await file.arrayBuffer())
     else if(type==='copy')data=encode(items())
     else{
-        const response=await fetch(type==='scene'?'scene.json':'Meridian.zip')
+        const doc=type==='scene'||type==='motion'
+        const response=await fetch(doc?type+'.json':'Meridian.zip')
         if(!response.ok)throw Error('未能读取模板')
-        if(type==='scene'){
+        if(doc){
             const enc=new TextEncoder()
-            data=encode(Object.entries(await response.json()).map(([path,source])=>({path,data:enc.encode(source)})))
+            data=encode(Object.entries(await response.json()).map(([path,source])=>({path,
+                data:typeof source==='string'?enc.encode(source):Uint8Array.from(atob(source.base64),c=>c.charCodeAt(0))})))
         }else data=new Uint8Array(await response.arrayBuffer())
     }
     const entries=await unpack(data)
@@ -95,6 +97,7 @@ export async function library(){
     const close=key=>$('modal').close(key)
     for(const [key,glyph,name,detail] of [
         ['scene','Aperture','序厅','从可编辑场景开始'],['meridian','Sun','子午庭','完整游戏示例'],
+        ['motion','Activity','排练场','角色与动作图'],
         ['zip','FolderOpen','导入 ZIP','打开已有的工程'],['copy','CopyPlus','复制当前','保留已保存的内容']]){
         const b=btn(glyph,name,()=>close(key),'','stack',21)
         b.dataset.new=key

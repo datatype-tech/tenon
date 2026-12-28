@@ -71,7 +71,26 @@ def folders(api, root):
     assert not (root / "assets/Incomplete").exists() and not list(dest.parent.glob(".tenon-import-*"))
 
 
+def rehearsal(folder):
+    root = folder / "Rehearsal"
+    subprocess.run([EXE, "init", root, "--template", "motion"], check=True)
+    subprocess.run([EXE, "check", root], check=True, timeout=60)
+    assets = root / "assets"
+    assert (assets / "Courier.glb").read_bytes() == (ROOT / "samples/library/characters/Courier_L2.glb").read_bytes()
+    assert (assets / "Courier.tnam").read_bytes() == (ROOT / "samples/timelines/Courier.tnam").read_bytes()
+    subprocess.run([EXE, "motion", assets / "Courier.glb", "--check", assets / "Courier.tnam"], check=True)
+    graph = json.loads((assets / "Courier.tnam").read_bytes())
+    with live("editor", root) as request:
+        steps = [{"dt": 0.1, "set": {"speed": .45}}, {"dt": .09}]
+        opts = {"path": "assets/Courier.glb", "width": 320, "motion": json.dumps({"graph": graph, "steps": steps})}
+        shot = request("/editor/api/model", opts)
+        assert shot["motion"]["state"] == "Walk" and shot["motion"]["weight"] == .5
+        for bad in (dict(motion=4), dict(clip="Idle"), dict(motion="{}")):
+            request("/editor/api/model", {**opts, **bad}, 400)
+
+
 def ide_assets(folder):
+    rehearsal(folder)
     root = folder / "Garden"
     subprocess.run([EXE, "init", root, "--template", "meridian"], check=True)
     with live("editor", root) as request:

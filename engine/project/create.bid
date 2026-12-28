@@ -50,6 +50,15 @@ private var gallery(root,dir,template) => {
 }
 
 private var sample(root,dir,template) => {
+    if (template=="motion") {
+        const dest=dir+"/assets";
+        if (!starter(root,dir,template) || !fs.mkdir(dest) ||
+            !copy(root+"/templates/motion/Rehearsal.tnm",dest+"/Rehearsal.tnm","") ||
+            !copy(root+"/samples/timelines/Courier.tnam",dest+"/Courier.tnam","")) return false;
+        var args=import("std.collections").strings();
+        for (s in ["-E","copy",root+"/samples/library/characters/Courier_L2.glb",dest+"/Courier.glb"]) args.push(s);
+        return cli.call("cmake",args)==0 && fs.write(dir+"/tenon.assets","# Project resources only\n");
+    }
     if (template=="scene")
         return starter(root,dir,template) && fs.mkdir(dir+"/assets") &&
             copy(root+"/templates/scene/Stage.tnm",dir+"/assets/Stage.tnm","") &&

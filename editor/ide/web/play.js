@@ -56,7 +56,7 @@ function connect(url,id) {
     S.playing=true;S.stats=null;S.samples=[];emit('connected')
     if(S.tab?.kind==='script')act.activate(S.tab)
     control();act.drawInspector()
-    log(demo?'正在载入工程资源 · '+(level||'子午庭'):'正在启动游戏 · '+S.settings.output,'info','Player')
+    log(demo?'正在载入工程资源 · '+(level||(S.project.motion?'排练场':'子午庭')):'正在启动游戏 · '+S.settings.output,'info','Player')
 }
 export function send(action){
     if(!frame)return
@@ -129,9 +129,9 @@ export async function run(target='preview',extra={}) {
     if(!await act.save(true))return
     level=extra.level
     if(demo){
-        level=level||(S.project.meridian?'':S.tab?.kind==='scene'?S.tab.path:S.scene?.path||
+        level=level||(S.project.meridian||S.project.motion?'':S.tab?.kind==='scene'?S.tab.path:S.scene?.path||
             [...S.files.values()].find(f=>f.kind==='scene')?.path)
-        if(!level&&!S.project.meridian)return toast('请在 assets 目录中创建关卡。本机 SDK 可以编译该项目。','error')
+        if(!level&&!S.project.meridian&&!S.project.motion)return toast('请在 assets 目录中创建关卡。本机 SDK 可以编译该项目。','error')
     }
     if(level&&(!level.startsWith('assets/')||file(level)?.kind!=='scene'))throw Error('请先打开 assets 下的关卡')
     const id=++session
@@ -139,6 +139,7 @@ export async function run(target='preview',extra={}) {
     else act.dock('console')
     if(demo||level){
         log(level?'关卡试玩 · 内置环绕相机，A/D 环绕，W/S 推拉，空格自动环绕，R 复位。此模式不执行自定义脚本。':
+            S.project.motion?'使用当前场景和动画图。A 行走、D 奔跑、空格跳跃、W/S 环绕。修改 Bid 后请在 SDK 中编译。':
             '使用当前 assets/ 与子午庭的预编译脚本。编译修改后的 Bid 请用本机 SDK。')
         if(demo)return connect(S.project.runtime,id)
     }
@@ -175,7 +176,7 @@ export function play(){
         if(!frame||e.source!==frame.contentWindow||e.origin!==origin||e.data?.tenon!=='player')return
         const {type,value}=e.data
         if(demo&&type==='assets'){
-            e.source.postMessage({tenon:'editor',action:'assets',level,entries:act.playAssets()},origin)
+            e.source.postMessage({tenon:'editor',action:'assets',level,motion:S.project.motion,entries:act.playAssets()},origin)
             return
         }
         if(type==='stats'&&value&&typeof value==='object'){

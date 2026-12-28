@@ -1,5 +1,6 @@
 """Export a self-contained, static Editor tour from a fresh public Meridian template."""
 import argparse
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -37,6 +38,16 @@ def shell(dest):
                                 "game.bid": (root / "game.bid").read_text(),
                                 "tenon.assets": "# Project resources only\n",
                                 "assets/Stage.tnm": (root / "Stage.tnm").read_text()})
+    stage = SDK / "templates/motion"
+    actor = (SDK / "samples/library/characters/Courier_L2.glb").read_bytes()
+    write(dest / "motion.json", {
+        "bid.mod": f"package game 0.1.0\nrequire tenon {version} .tenon/sdk\n",
+        "main.bid": (stage / "main.bid").read_text(), "game.bid": (stage / "game.bid").read_text(),
+        "tenon.assets": "# Project resources only\n",
+        "assets/Rehearsal.tnm": (stage / "Rehearsal.tnm").read_text(),
+        "assets/Courier.tnam": (SDK / "samples/timelines/Courier.tnam").read_text(),
+        "assets/Courier.glb": {"base64": base64.b64encode(actor).decode("ascii")},
+    })
 
 
 def player(root, dest):

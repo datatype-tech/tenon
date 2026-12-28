@@ -1,5 +1,6 @@
 """Boot the static, no-write Editor with its two independent Wasm entry points."""
 from functools import partial
+import json
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
@@ -49,6 +50,13 @@ def check():
                     assert b"entity Opal" in archive.read("assets/Stage.tnm")
                     archive.extractall(reopened)
                 subprocess.run([EXE, "check", reopened], check=True, timeout=60)
+                rehearsed = Path(tmp) / "Rehearsal"
+                with zipfile.ZipFile(Path(tmp) / "Rehearsal.zip") as archive:
+                    assert archive.testzip() is None
+                    assert json.loads(archive.read("assets/Courier.tnam"))["entry"] == "Jump"
+                    assert archive.read("assets/Courier.glb") == (ROOT / "samples/library/characters/Courier_L2.glb").read_bytes()
+                    archive.extractall(rehearsed)
+                subprocess.run([EXE, "check", rehearsed], check=True, timeout=60)
             finally:
                 server.shutdown()
                 thread.join()

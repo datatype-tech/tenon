@@ -12,7 +12,7 @@ from project import Project
 from serve import Handler
 from . import files, preview, routes
 
-TEMPLATES = ("scene", "starter", "meridian", "optics", "cloister", "coop", "crossing", "showcase", "voyage")
+TEMPLATES = ("scene", "motion", "starter", "meridian", "optics", "cloister", "coop", "crossing", "showcase", "voyage")
 
 
 def game(folder):

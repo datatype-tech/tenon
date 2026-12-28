@@ -1,0 +1,30 @@
+level Rehearsal {
+    entity Camera { type=camera; pos=1.73,1.72,5.52; target=0,1.23,-0.24; fov=29;
+        focus=6.04; aperture=0.021; exposure=0.1; contrast=1.025; saturation=0.9; vignette=0.26; bloom=0.09; }
+    entity Sky { type=sky; zenith=0.22,0.35,0.53; horizon=0.76,0.8,0.9; ground=0.14,0.12,0.1; }
+    entity Key { type=sun; direction=-0.76,-0.61,-0.55; color=1,0.76,0.54; intensity=3.12; angle=1.65; }
+    entity Rim { type=rect; pos=-1.84,2.4,-1.31; direction=1,-0.6,0.53;
+        color=0.52,0.78,1; intensity=5.7; width=0.32; height=2.5; }
+    entity Fill { type=rect; pos=0.12,3.12,1.45; direction=0,-1,-0.55;
+        color=1,0.87,0.72; intensity=1.98; width=1.25; height=0.3; }
+
+    entity Slate { type=material; color=0.095,0.116,0.138; metallic=0.31; roughness=0.32;
+        pattern=stone; scale=1.28; tint=0.029,0.045,0.058; amount=0.65; }
+    entity Brass { type=material; color=0.82,0.42,0.18; metallic=0.87; roughness=0.216; }
+    entity Neon { type=material; color=1,0.54,0.23; emission=3.8,1.84,0.62; }
+    entity Panel { type=material; color=0.065,0.081,0.097; roughness=0.64; }
+    entity Floor { type=plane; pos=0,-0.11,0; size=64,1,64; material=Slate; }
+    entity Plinth { type=cylinder; pos=0,-0.055,-0.34; size=2.68,0.11,2.68; material=Slate; }
+    entity RimLight { type=ring; pos=0,-0.07,-0.34; size=2.692,0.026,2.692; material=Neon; }
+    entity Inlay { type=ring; pos=0,0,-0.34; size=2.42,0.012,2.42; material=Brass; }
+    entity Studio { type=group; pos=-0.76,0,-2.86; rot=0,17,0;
+        entity Back { type=box; pos=0,2.67,0; size=13,5.6,0.2; material=Panel; }
+        entity Line1 { type=box; pos=-1.87,1.57,0.12; size=0.033,3.34,0.03; material=Neon; }
+        entity Line2 { type=box; pos=1.87,1.57,0.12; size=0.033,3.34,0.03; material=Neon; }
+        entity Rail1 { type=box; pos=-1.98,2.18,0.14; size=0.054,4.57,0.05; material=Brass; }
+        entity Rail2 { type=box; pos=1.98,2.18,0.14; size=0.054,4.57,0.05; material=Brass; }
+        entity Halo { type=ring; pos=0,1.34,0.16; rot=90,0,0; size=2.63,0.087,2.63; material=Brass; }
+    }
+    # Edit the clip graph in Courier.tnam. Keep this the first animated model.
+    entity Courier { type=model; src="Courier.glb"; clip="Idle"; }
+}

@@ -22,7 +22,7 @@ function fromEditor(){
             if(level){
                 if(!level.endsWith('.tnm')||!files.some(([path])=>path===level))return reject(Error('未找到试玩关卡'))
                 files.push(['editor.scene',new TextEncoder().encode(level)])
-            }
+            }else if(e.data.motion)files.push(['editor.motion',new Uint8Array([1])])
             resolve(files)
         }
         addEventListener('message',receive)

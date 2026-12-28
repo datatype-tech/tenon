@@ -1,0 +1,86 @@
+// The first animated model in Rehearsal.tnm owns scene.rig. The graph
+// controls that rig while the rest of the level stays editable in TML.
+private var j=import("std.json");
+private var std=import("std");
+private var trace=import("tenon.engine.debug.script");
+private var fail(message) => { import("std.io").write_error(message+"\n"); return false; }
+
+var Rehearsal() => {
+    private var folder="";
+    private var scene=import("tenon.engine.render.scene").Scene();
+    private var motion=import("tenon.engine.animation.machine").Machine();
+    private var lens=import("tenon.engine.render.camera").Camera();
+    private var ticks=0;
+    private var yaw=0.0;
+    private var paused=false;
+
+    var init(path) => { folder=path; }
+    var begin(options) => {
+        const path=folder+"/Rehearsal.tnm";
+        const text=std.result(import("std.fs").read(path));
+        if (!text.ok) return fail("Cannot load "+path);
+        const data=import("tenon.engine.assets.level").LevelScene(text.value,path);
+        if (data.error!="") return fail(data.error);
+        scene=data.scene;
+        if (!motion.open(scene.rig,folder+"/Courier.tnam")) return fail(motion.error);
+        if (!scene.rig.commit(scene)) return fail("Cannot apply initial pose");
+        lens=scene.camera;
+        if (!lens.follow(scene.world)) return false;
+        lens.entity= -1;
+        const pad=options.game.pad;
+        const zh=options.game.chinese;
+        return pad.hint("A",zh ? "行走" : "Walk") && pad.hint("D",zh ? "奔跑" : "Run") &&
+            pad.hint("Space",zh ? "跳跃" : "Jump") && pad.hint("W S",zh ? "环绕" : "Orbit") &&
+            pad.button("left","left","‹",zh ? "行走" : "Walk") &&
+            pad.button("left","right","›",zh ? "奔跑" : "Run") &&
+            pad.button("right","aim-up","↶",zh ? "左转" : "Turn left") &&
+            pad.button("right","aim-down","↷",zh ? "右转" : "Turn right") &&
+            pad.button("primary","jump","↑",zh ? "跳跃" : "Jump");
+    }
+    var step(command) => {
+        ticks++;
+        if (command.reset) {
+            yaw=0.0; paused=false;
+            if (!motion.play(scene.rig,motion.data.names.get(motion.data.entry),0.0)) return false;
+        }
+        if (command.pause) paused=!paused;
+        if (paused) return true;
+        yaw+=command.aim*1.1;
+        if (yaw>360.0) yaw-=360.0;
+        if (yaw < -360.0) yaw+=360.0;
+        const speed=command.move < -0.1 ? 0.45 : (command.move>0.1 ? command.move : 0.0);
+        motion.set("speed",speed);
+        if (command.jump || command.start) motion.fire("jump");
+        if (!motion.advance(scene.rig,1.0/60.0) || !scene.rig.commit(scene)) return fail(motion.error);
+        if (trace.tracking("animation")) trace.mark("animation","game.bid",55,j.object()
+            .put("state",j.from_string(motion.state)).put("speed",j.from_number(speed))
+            .put("transition",j.from_integer(motion.transition)).put("weight",j.from_number(motion.weight()))
+            .put("elapsed",j.from_number(motion.elapsed)));
+        return true;
+    }
+    var pilot() => {
+        var command=import("tenon.engine.gameplay.command").Command();
+        const phase=ticks%300;
+        if (phase>=30 && phase<105) command.move= -1.0;
+        if (phase>=105 && phase<235) command.move=1.0;
+        command.jump=phase==160;
+        return command;
+    }
+    var draw(frame,capture) => {
+        var view=lens;
+        view.orbit(yaw,1.0);
+        scene.camera=view;
+        return capture.render(frame,scene);
+    }
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Rehearsal | {num} ticks | {str}\n",ticks,motion.state);
+    var end(success) => { scene.release(); return true; }
+}
+
+var start(assets) => {
+    var image=import("tenon.engine.app.graphics").Graphics();
+    image.filmic=true;
+    image.anisotropy=4;
+    return import("tenon.engine.app.player").launch_configured(Rehearsal(assets),"Rehearsal",image);
+}

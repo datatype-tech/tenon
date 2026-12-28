@@ -21,7 +21,7 @@ Tenon 是用 [Bid](https://github.com/datatype-tech/bid) 开发的树形游戏�
 ./bin/tenon editor Garden
 ```
 
-[打开网页编辑器](https://code.simalth.me:8080/editor/) 可以编辑场景、资源和 Bid。点击工程名可创建「序厅」、导入项目 ZIP 或复制子午庭。F5 使用当前资源和内置脚本，Ctrl F5 单独试玩关卡。下载工程 ZIP 后用本机 SDK 编译你修改过的脚本。
+[打开网页编辑器](https://code.simalth.me:8080/editor/) 可以编辑场景、资源和 Bid。点击工程名可创建「序厅」或「排练场」、导入项目 ZIP 或复制子午庭。F5 使用当前资源和内置脚本，Ctrl F5 单独试玩关卡。下载工程 ZIP 后用本机 SDK 编译你修改过的脚本。
 
 用浏览器打开终端显示的本机地址，在[项目编辑器](guides/ide.md)内编辑场景和 Bid、管理资源，按 F5 运行或选择「导出」。用 `./bin/tenon editor --projects ~/Games` 浏览已有工作区或创建新游戏。也可以直接运行 `./bin/tenon edit Garden/assets/Atrium.tnm` 打开关卡，或用 `./bin/tenon package Garden --target web -o Garden.html` 生成可双击运行的网页。
 
@@ -126,7 +126,7 @@ Linux 完整渲染器和游戏可以加 `--save-film shots/first.exr`。运行 `
 - [创建场景](guides/scenes.md)涵盖 TML、glTF 2.0、材质贴图、模型库、细节等级与多角色动画。
 - [山道与细节加载](guides/detail.md)演示 `--scene ridge`、`--detail-px`、地形分页、天气和静态 glTF 快照。
 - [导航与小队避让](guides/navigation.md)支持从静态 glTF 导出导航面，按预算寻路和动态封路。
-- [动画状态机](guides/motion.md)可从 glTF 动作片段创建状态图，在离线编辑器中调整条件和过渡。
+- [动画状态机](guides/motion.md)可从 glTF 动作片段创建状态图，在项目内调整过渡、光追预览混合姿势、导出输入记录，也能生成离线编辑页。
 - [声音、动画和物理](guides/audio-animation.md)介绍 3D 音源、Steam Audio、骨骼与表情、时间线、Jolt、布料、毛发和粒子。
 - [界面与图片](guides/ui.md)包含布局、焦点、字体、中英文输入与撤销、图集、九宫格和逐帧动画。
 - [镜头和过场动画](guides/cinematics.md)介绍关键帧、镜头跟随、调色、剪辑、动作混合、录音驱动的口型、表情、分页字幕、事件与分支对白。

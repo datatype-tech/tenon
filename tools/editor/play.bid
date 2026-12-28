@@ -4,6 +4,7 @@ var main() => {
     const fs=import("std.fs");
     if (fs.exists("editor.scene")) return import("gallery").start(fs.read("editor.scene"));
     const folder=import("tenon.engine.assets.library").project();
+    if (fs.exists("editor.motion")) return import("rehearsal").start(folder);
     const game=import("game.meridian").Meridian(folder);
     var image=import("tenon.engine.app.graphics").Graphics();
     image.filmic=true;

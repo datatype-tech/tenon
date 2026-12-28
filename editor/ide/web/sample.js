@@ -62,13 +62,16 @@ export async function install(){
         for(const row of index.items)row.original=true
         await setup(tree.items,unzipSync(await load('Meridian.zip',true)))
     }
-    tree.meridian=!!get('game/meridian.bid')&&!!get('assets/Atrium.tnm')
 }
 export async function serve(route,data) {
     const url=new URL(route,location.href)
     const params=url.searchParams,path=params.get('path'),cmd=url.pathname.split('/').at(-1)
     switch(cmd){
-        case 'tree':return {...tree,items:items().map(metadata)}
+        case 'tree':{
+            const meridian=!!get('game/meridian.bid')&&!!get('assets/Atrium.tnm')
+            const motion=!meridian&&!!get('assets/Rehearsal.tnm')&&!!get('assets/Courier.tnam')
+            return {...tree,meridian,motion,items:items().map(metadata)}
+        }
         case 'sdk':return docs??=await load('sdk.json')
         case 'graph':return updateLinks(graph??=await load('graph.json'))
         case 'sources':return {files:Object.fromEntries(items().filter(f=>f.editable).map(f=>[f.path,text(f)]))}
