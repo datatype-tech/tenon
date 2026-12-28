@@ -56,6 +56,8 @@ tenon_bid_test(render.atlas atlas "${CMAKE_BINARY_DIR}/atlas.ppm")
 tenon_bid_test(core.level level)
 tenon_bid_test(core.instances instances "${CMAKE_CURRENT_SOURCE_DIR}/samples/levels/Courtyard.tnm")
 tenon_bid_test(native.libraries libraries "${TENON_VULKAN}")
+tenon_test(audio.stream "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/audio_stream.py"
+    "$<TARGET_FILE:tenon_native>" "${CMAKE_CURRENT_SOURCE_DIR}/samples/game/audio/lantern.ogg")
 tenon_bid_test(audio.mixer audio "${CMAKE_CURRENT_SOURCE_DIR}/samples/game/audio" "${CMAKE_BINARY_DIR}/mix-")
 set_tests_properties(audio.mixer PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=dummy")
 tenon_bid_test(effects.cpu effects cpu)

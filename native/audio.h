@@ -11,6 +11,9 @@ extern "C" {
 int64_t tenon_audio_open(int32_t layout, int32_t realtime);
 void tenon_audio_close(int64_t id);
 int64_t tenon_audio_load(int64_t id, const char* path);
+int64_t tenon_audio_stream(int64_t id, const char* path, int32_t kib);
+int64_t tenon_audio_stream_info(int64_t id, int64_t clip, int32_t metric);
+int32_t tenon_audio_prefetch(int64_t id, int64_t clip, int32_t sample);
 int32_t tenon_audio_unload(int64_t id, int64_t clip);
 double tenon_audio_duration(int64_t id, int64_t clip);
 double tenon_audio_pcm(int64_t id, int64_t clip, int32_t sample, int32_t side);

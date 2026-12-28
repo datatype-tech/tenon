@@ -12,12 +12,29 @@ var Upgrade() => {
     }
 }
 
+private var samples() => {
+    var m=import("tenon.engine.audio.mixer").Mixer();
+    if (!m.open(2,false)) return false;
+    const root=library.root()+"/game/audio/";
+    const beat=m.load(root+"steam.wav");
+    const bed=m.stream(root+"lantern.ogg",64);
+    if (beat<=0 || m.cache_bytes(beat)!=0 || bed<=0 || m.cache_bytes(bed)!=65536 ||
+        m.resident_bytes(bed)!=0 || !m.prefetch(bed,0.0) || m.page_reads(bed)!=2) return false;
+    const voice=m.play(bed,1,true,1.0,1.0);
+    if (voice<=0 || !m.advance(16384) || m.level(1)<=0.0 || !m.prefetch(bed,31.99) ||
+        !m.seek(voice,31.99) || !m.advance(4096) || !m.playing(voice) || m.page_seeks(bed)<2 ||
+        m.resident_bytes(bed)>65536 || m.page_errors(bed)!=0 || !m.unload(bed)) return false;
+    m.close();
+    return true;
+}
+
 var Game() => {
     private var scene=import("tenon.engine.render.scene").Scene();
     private var slots=import("tenon.engine.gameplay.saves").Slots("saves");
     private var motion=import("tenon.engine.animation.machine").Machine();
     private var result="";
     var begin(options) => {
+        if (!samples()) return false;
         var mesh=import("tenon.engine.navigation.mesh").Mesh();
         var walk=import("tenon.engine.navigation.mesh").Route();
         if (!mesh.open(library.root()+"/levels/Courtyard.tnav") ||

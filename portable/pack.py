@@ -28,7 +28,7 @@ def selections(sdk, project, symbols):
     includes = []
     if "tenon_screen_font" in symbols:
         includes.append("game/fonts/*.ttf")
-    if "tenon_audio_load" in symbols:
+    if "tenon_audio_load" in symbols or "tenon_audio_stream" in symbols:
         includes.extend(["game/audio/*.wav","game/audio/*.ogg"])
     if "tenon_gltf_open" in symbols:
         includes.append("library/**/*.glb")

@@ -112,6 +112,8 @@ class Compiler:
                     "disk.c": "linux windows", "options.c": "linux windows", "desktop.c": "linux windows"}
         sources = [s for s in sources if self.target in platform.get(s.name, "windows" if s.name.endswith("_win.c") else self.target).split()]
         sources += sorted((self.sdk / "portable/audio").glob("*.c"))
+        sources += [self.sdk / "native/audio" / (name + ".c")
+                    for name in ("clip", "clip_stream", "source", "pcm")]
         if self.target != "web":
             sources.append(self.sdk / "native/audio/wave.c")
             sources += sorted((self.sdk / "portable/vk").glob("*.c"))

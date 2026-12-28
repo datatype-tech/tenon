@@ -9,11 +9,8 @@
 #include <string.h>
 
 enum { RATE = 48000, BLOCK = 256, CHANNELS = 8, CLIPS = 128, VOICES = 48 };
-typedef struct {
-    int64_t id;
-    int frames;
-    float* data;
-} Clip;
+#include "audio/clip_stream.h"
+
 typedef struct {
     float delay[64], filter[2], gain[CHANNELS], lag[2];
     int cursor;

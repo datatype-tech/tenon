@@ -32,7 +32,7 @@ void tenon_audio_close(int64_t id) {
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
     record_abort(&m->wav);
     for (int i = 0; i < CLIPS; i++)
-        SDL_free(m->clips[i].data);
+        audio_clip_clear(m->clips + i);
     for (int i = 0; i < VOICES; i++)
         spatial_clear(m->spatial + i);
     if (m->hrtf)

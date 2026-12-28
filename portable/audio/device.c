@@ -43,7 +43,7 @@ void tenon_audio_close(int64_t id) {
     }
     record_abort(&m->wav);
     for (int i = 0; i < CLIPS; i++)
-        free(m->clips[i].data);
+        audio_clip_clear(m->clips + i);
     devices[id % 4] = NULL;
     free(m);
 }

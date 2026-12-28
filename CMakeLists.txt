@@ -65,7 +65,8 @@ add_library(tenon_native SHARED
     native/assets/blit.c native/assets/sprite.c
     native/assets/atlas.c native/assets/irradiance.c native/assets/dome.c native/assets/mips.c native/assets/image.c native/assets/maps.c
     native/assets/document.c native/assets/motion.c native/assets/layout.c native/assets/primitive.c native/assets/properties.c
-    native/audio/device.c native/audio/clip.c
+    native/audio/device.c native/audio/clip.c native/audio/clip_stream.c
+    native/audio/source.c native/audio/pcm.c
     native/audio/spatial.c native/audio/wave.c
     native/export/report.c native/export/movie.c native/export/encoder.c native/export/snapshot.c native/export/stage.c native/export/materials.c
     native/render/environment.c native/render/volumes.c

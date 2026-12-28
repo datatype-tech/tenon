@@ -18,7 +18,8 @@ file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/tenon.portable"
     CONTENT "${stb_src}\n${cgltf_src}\n${TENON_BID_RUNTIME}\n${sdl_src}\n${player_vk}\n")
 install(FILES cmake/ExportTargets.cmake DESTINATION share/tenon/cmake)
 install(DIRECTORY portable DESTINATION share/tenon PATTERN "__pycache__" EXCLUDE)
-install(FILES native/audio/wave.c DESTINATION share/tenon/native/audio)
+install(FILES native/audio/wave.c native/audio/clip.c native/audio/clip_stream.c
+    native/audio/source.c native/audio/pcm.c DESTINATION share/tenon/native/audio)
 install(DIRECTORY native/assets DESTINATION share/tenon/native)
 install(DIRECTORY native/ DESTINATION share/tenon/native FILES_MATCHING
     PATTERN "*.h" PATTERN "assets" EXCLUDE PATTERN "compat" EXCLUDE)

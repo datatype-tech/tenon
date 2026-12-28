@@ -7,4 +7,5 @@ portable/src/sound.h
 native/text_events.h
 native/text_sdl.h
 native/audio.h
+native/audio/clip_stream.h
 native/portable.h

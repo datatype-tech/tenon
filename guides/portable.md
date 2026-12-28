@@ -145,7 +145,7 @@ $G --resume harbor.tnr --resume-tick 300 --record earlier.tnr
 - 普通项目的 `player.launch` 默认 `--fx 1`。选择 `player.launch_filmic(game,title)` 的写实项目默认 `--fx 2`，网页选项和 `?fx=0/1/2` 或桌面 `--fx` 可以覆盖。最高档使用和完整引擎相同的亮度高光压缩、色域映射与 sRGB 曲线。轻量播放器先从有界的场景画面估计线性亮度，过曝细节受帧缓冲精度限制。CPU 和 GPU 按光线交点计算材质。切至 0 或 1 可节省采样与后处理成本。
 - `--fx 2` 也会采样关卡天空的 [`.tgi` 间接光](irradiance.md)。在 Linux 制作机上用 `tenon bake` 预计算，打包时让它和 `.tnm` 一起进入 `assets/`。在运行时用 `indirect` 控制静态漫反射的混合权重。
 - `--fx 2` 会读取 Bid 透视相机的 `aperture` 和 `focus`，可在过场中从近景平滑拉焦至远景。焦距为 0 时取视点到目标的距离，光圈为 0 时跳过。WebGPU、Vulkan 和 CPU 光追都在 UI 绘制前按深度采样，屏幕外的景物无法参与散景。降低到 `--fx 1` 或 `--fx 0` 会关闭这个通道。
-- 共用 Bid 混音器，支持 WAV、Ogg Vorbis、混音总线、循环、定位、位置和多普勒。两个游戏模板的 `assets/Intro.json` 均可使用[录音驱动的嘴形与旁白](cinematics.md#用对白带动嘴形)。轻量版每个混音器同时加载的全部片段上限为 300 秒。实时输出为双声道，多声道会下混。耳机空间化用双耳延时和滤波近似。录制可选 `headphones`、`stereo`、`5.1`、`7.1`，采样率 48 kHz。轻量文字使用随包字体，复杂文字整形仍以完整 Linux 版为准。
+- 共用 Bid 混音器，支持 WAV、Ogg Vorbis、混音总线、循环、定位、位置和多普勒。两个游戏模板的 `assets/Intro.json` 均可使用[录音驱动的嘴形与旁白](cinematics.md#用对白带动嘴形)。长片段支持[分块解码与预读](audio-animation.md#分块解码)。每个轻量混音器共享相当于 300 秒 48 kHz 双声道浮点的 PCM 预算，按短音效的解码大小和长音频的缓存容量计费。实时输出为双声道，多声道会下混。耳机空间化用双耳延时和滤波近似。录制可选 `headphones`、`stereo`、`5.1`、`7.1`，采样率 48 kHz。轻量文字使用随包字体，复杂文字整形仍以完整 Linux 版为准。
 
 ## 大场景与特效
 

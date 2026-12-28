@@ -28,7 +28,7 @@ var Sound() => {
         for (name in ["step.wav","blast.wav","bolt.wav","bell.wav","hit.wav",
                        "jump.wav","steam.wav","lantern.ogg"]) {
             const handle=mix.load(folder+"/"+name);
-            if (handle<=0) return false;
+            if (handle<=0 || (mix.cache_bytes(handle)>0 && !mix.prefetch(handle,0.0))) return false;
             clips.push(handle);
         }
         mix.room(0.108,0.42);

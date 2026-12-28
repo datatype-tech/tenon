@@ -41,6 +41,14 @@ var Mixer() => {
         mix=import("engine.audio.master").Master();
     }
     var load(path) => api.load(id,path);
+    var stream(path,kib) => kib>=64 && kib<=1024 && kib%32==0 ? api.stream(id,path,kib) : -1;
+    var cache_bytes(clip) => api.stream_info(id,clip,0);
+    var resident_bytes(clip) => api.stream_info(id,clip,1);
+    var page_reads(clip) => api.stream_info(id,clip,2);
+    var page_seeks(clip) => api.stream_info(id,clip,3);
+    var page_errors(clip) => api.stream_info(id,clip,4);
+    var prefetch(clip,seconds) => seconds>=0.0 && seconds<api.duration(id,clip) &&
+        api.prefetch(id,clip,num(seconds*double(voices.rate)))==1;
     var duration(clip) => api.duration(id,clip);
     var unload(clip) => {
         if (api.unload(id,clip)!=1) return false;
