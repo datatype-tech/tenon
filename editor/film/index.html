@@ -71,6 +71,12 @@
       <input type="range" id="threshold" min="0" max="255" step="1" value="0">
       <div class="row"><span id="gate"></span><button id="peak">定位最大差值</button></div>
     </section>
+    <section id="provenance" hidden>
+      <div class="row"><h3>采集记录</h3><span id="device"></span></div>
+      <details><summary id="base-label"></summary><dl id="base-info"></dl></details>
+      <details><summary id="new-label"></summary><dl id="new-info"></dl></details>
+      <p id="recording"></p>
+    </section>
     <section id="compare">
       <div class="row"><h3>线性颜色误差</h3><span id="target" class="muted"></span></div>
       <div id="change"></div>

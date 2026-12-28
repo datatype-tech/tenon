@@ -68,7 +68,12 @@ def compare(args, item):
     label = item.get("label", path.stem).strip()
     if not label or len(label) > 160:
         raise ValueError("use a label of 1..160 characters")
-    (w, h), baseline = image(reference)
+    sources = item.get("sources")
+    expected = None
+    if sources:
+        hd = sources[0]["channel"] == "dlss" or sources[0].get("profile") == "full-hd"
+        expected = (1920, 1080) if hd else (320, 180)
+    (w, h), baseline = image(reference, expected)
     _, current = image(path, (w, h))
     lib = ct.CDLL(str(Path(args.engine).resolve().parent.parent / "lib/libtenon_native.so"))
     checker = lib.tenon_compare_png
@@ -88,6 +93,8 @@ def compare(args, item):
                 equal=counts[0], maximum=peak, peak=[stats[260] % w, stats[260] // w] if peak else None,
                 mean=sum(i*n for i, n in enumerate(counts))/(w*h), box=stats[256:260] if changed else None,
                 passed=None if args.max_changed is None else changed <= args.max_changed)
+    if sources:
+        data["sources"] = sources
     bands = []
     if values is not None:
         view = memoryview(values).cast("B")

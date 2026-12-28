@@ -24,6 +24,23 @@ python3 qualify.py report Linux.json Windows.json GPU.json -o Review.html
 
 完整 Linux 引擎会检查 CPU 参考帧、物理 NVIDIA 显卡和 NGX。要验收 DLSS，需要带 NVIDIA NGX 的完整构建和匹配的驱动与硬件。加 `--require rtx --require dlss` 可以强制要求证据。命令行返回 0 表示选定的必测项通过且没有失败，77 表示必测项未覆盖，1 代表测试失败或输入错误，2 代表参数错误。没有 `--require` 时请检查报告中的待验项目。
 
+## 比较跨端截图
+
+在完整 SDK 的命令后加 `--evidence`，把 `-o` 改为新目录名。输出包含 `record.json`、已验证的截图、输入录制、帧轨迹和游戏提供的离线混音。选用 `--full-hd` 时两端都要开启。Windows 双击版在制作 ZIP 时选定档位。
+
+```sh
+tenon qualify run --client ./linux/bin/game-live --build demo-1 --full-hd --evidence -o Linux
+tenon qualify kit --client ./windows/game.exe --build demo-1 --full-hd -o Win.zip
+
+# 把测试机生成的一个 Test-* 目录复制回来，保留其文件名和内容
+tenon qualify compare Test-* --reference Linux --channel cpu --channel gpu \
+    --pixels --tolerance 2 --max-changed 16 --json -o Compare.html > Compare.json
+```
+
+快速档输出 320 × 180，内部追踪 160 × 90。全高清档在四帧中都追踪 1920 × 1080，开启 TAA 和高档光照。运行中的录制、回放和 GPU 测试每项最长四分钟。请用相同内容及配置比较同一后端。跨版本可以比较，输入录制必须相同。目录比较只在完整 SDK 中运行，可以同时传入多个候选目录。默认只比较 CPU，`--channel gpu` 需要两侧都完成计算光追回放，`--channel dlss` 需要两侧通过 NVIDIA KHR 和 NGX 测试。
+
+各组独立计算 RGBA 最大通道差。示例中超过 2 的像素最多允许 16 个。未设 `--max-changed` 时只生成对照。超限返回 1 并保留报告。缺少有效截图、摘要不匹配、输入录制或采集档位不同也会报错，且不生成对照页。比较用的截图只检验图像变化，软件显卡、模拟器依然在设备验收中标为待验或模拟。记录没有数字签名，汇总请使用可信来源。
+
 ## 触屏、手柄、声道
 
 将网页游戏部署到 HTTPS，在地址末尾加 `?qualify=1&build=demo-1`。进入游戏后拖动画面、切换横竖屏、用 PlayStation 手柄操作并断开重连。点击「设备验收」，在安全音量下点「试听左 / 右」。确认游戏声和提示音在正确声道响起。仅勾选已经在真机观察到的通过项，问题项点「异常」。导出 JSON 后可拖进 Matrix.html。

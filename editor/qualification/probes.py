@@ -51,7 +51,7 @@ def capture(path, size):
     return sha256(data).hexdigest()
 
 
-def full(engine, device):
+def full(engine, device, evidence=None):
     with TemporaryDirectory(prefix="tenon-gpu-") as folder:
         code, info = run([engine, "--list-devices"], folder)
         if code:
@@ -76,6 +76,8 @@ def full(engine, device):
             results.append(test("dlss", "blocked", "NVIDIA KHR hardware probe did not pass"))
         else:
             results.append(dlss(engine, args, folder))
+            if evidence and results[-1]["status"] == "pass":
+                evidence(Path(folder), "dlss.png")
         return results
 
 
@@ -105,7 +107,7 @@ def physical_windows():
     return not hasattr(ctypes.windll.ntdll, "wine_get_version")
 
 
-def desktop(path, wine=None):
+def desktop(path, wine=None, evidence=None, hd=False):
     windows = path.suffix.lower() == ".exe"
     native = physical_windows() if windows else sys.platform == "linux"
     if wine:
@@ -113,8 +115,12 @@ def desktop(path, wine=None):
     tag = ("windows" if windows else "linux") if native else "emulated"
     with TemporaryDirectory(prefix="tenon-player-") as temp:
         work = Path(temp)
-        command = [*([wine] if wine else []), path, "--headless", "--width", "320", "--height", "180",
-                   "--ticks", "24", "--stride", "6", "--fx", "1", "--rays", "160"]
+        size = (1920, 1080) if hd else (320, 180)
+        command = [*([wine] if wine else []), path, "--headless", "--width", str(size[0]), "--height", str(size[1]),
+                   "--ticks", "24", "--stride", "6", "--fx", "2" if hd else "1", "--rays", "native" if hd else "160",
+                   "--aa", "taa" if hd else "off", "--filter", "off", "--view", "beauty", "--anisotropy", "4"]
+        if hd:
+            command.extend(["--lod", "2"])
         record = [*command, "--renderer", "software", "--demo", "--record", "game.tnr",
                   "--capture", "cpu.png", "--audio-out", "mix.wav", "--layout", "stereo", "--trace", "cpu.json"]
         code, log = run(record, temp)
@@ -127,10 +133,10 @@ def desktop(path, wine=None):
             return [test(tag, "fail", log[-480:])]
         results = []
         try:
-            if not all(trace(work/name, "cpu") for name in ("cpu.json", "replay.json")):
+            if not all(trace(work/name, "cpu", size) for name in ("cpu.json", "replay.json")):
                 return [test(tag, "fail", "Incomplete CPU recording or replay trace")]
-            reference = capture(work/"cpu.png", (320, 180))
-            if reference != capture(work/"repeat.png", (320, 180)):
+            reference = capture(work/"cpu.png", size)
+            if reference != capture(work/"repeat.png", size):
                 return [test(tag, "fail", "Demo and replay produced different pixels")]
             # A game can omit the mixer entirely. Keep file generation
             # distinct from actually hearing both output channels.
@@ -138,34 +144,46 @@ def desktop(path, wine=None):
             if (work/"mix.wav").exists():
                 with wave.open(str(work/"mix.wav")) as clip:
                     audio = clip.getnframes()
-                    if (clip.getnchannels(), clip.getframerate(), audio) != (2, 48000, 19200):
+                    if ((clip.getnchannels(), clip.getframerate(), clip.getsampwidth(), audio) != (2, 48000, 2, 19200)
+                            or len(clip.readframes(audio)) != 4*audio):
                         return [test(tag, "fail", "Wrong length or format in offline audio")]
-            results = [test(tag, "pass", "Demo and playback matched at 320×180",
+            results = [test(tag, "pass", f"Demo and playback matched at {size[0]}×{size[1]}",
                             frames=4, recording=sha256((work/"game.tnr").read_bytes()).hexdigest(),
                             image=reference, offlineAudioFrames=audio)]
+            if evidence:
+                evidence(work, "cpu.png", "repeat.png", "cpu.json", "replay.json", "game.tnr")
+                if audio:
+                    evidence(work, "mix.wav")
             code, log = run([*replay, "--renderer", "gpu", "--capture", "gpu.png",
                              "--trace", "trace.json"], temp)
-            results.append(compute(tag, work, code, log))
+            results.append(compute(tag, work, code, log, size))
+            if evidence and results[-1]["metrics"].get("computeVerified"):
+                evidence(work, "gpu.png", "trace.json")
             return results
         except (OSError, ValueError, zlib.error, TypeError, KeyError, wave.Error, EOFError) as error:
             return [*results, test(tag + ("-gpu" if results else ""), "fail", str(error))]
 
 
-def trace(path, backend):
+def trace(path, backend, size):
     events = json.loads(path.read_text(encoding="utf-8"))["traceEvents"]
     rows = [e["args"] for e in events if e.get("cat") == "tenon" and e.get("name") == "trace"
             and e.get("ph") == "X"]
-    return len(rows) == 4 and all((v["frame"], v["stepBudget"], v["backend"], v["width"], v["height"]) ==
-                                  (i, 6, backend, 320, 180) for i, v in enumerate(rows))
+    w, h = size
+    hd = w == 1920
+    expected = dict(stepBudget=6, backend=backend, width=w, height=h, view="beauty",
+                    rays=w if hd else 160, rows=h if hd else 90, filmWidth=w, filmHeight=h,
+                    aa="taa" if hd else "off", fx=2 if hd else 1, anisotropy=4, filter="off")
+    return len(rows) == 4 and all(v["frame"] == i and all(v.get(k) == x for k,x in expected.items())
+                                  for i, v in enumerate(rows))
 
 
-def compute(tag, work, code, log):
+def compute(tag, work, code, log, size):
     key = tag + "-gpu"
     if code:
         unavailable = code == 77 or "Vulkan 1.1 compute unavailable" in log
         return test(key, "blocked" if unavailable else "fail", log[-480:])
-    digest = capture(work/"gpu.png", (320, 180))
-    if not trace(work/"trace.json", "compute"):
+    digest = capture(work/"gpu.png", size)
+    if not trace(work/"trace.json", "compute", size):
         return test(key, "fail", "Incomplete or non-compute playback")
     device = re.search(r"Tenon \| Vulkan compute RT \| (.+)", log)
     meta = re.search(r"Tenon \| Vulkan adapter \| type=(\d+) (.+)", log)

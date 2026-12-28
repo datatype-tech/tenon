@@ -52,19 +52,20 @@ bool screenshot(const wchar_t* name, char hex[65]) {
     IWICBitmapFrameDecode* frame = NULL;
     IWICFormatConverter* convert = NULL;
     UINT w = 0, h = 0;
-    static BYTE pixels[320 * 180 * 4];
+    static BYTE pixels[CHECK_WIDTH * CHECK_HEIGHT * 4];
     bool ok = SUCCEEDED(CoCreateInstance(&CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER,
                                          &IID_IWICImagingFactory, (void**)&factory)) &&
               SUCCEEDED(IWICImagingFactory_CreateDecoderFromFilename(
                   factory, name, &GUID_VendorMicrosoft, GENERIC_READ, WICDecodeMetadataCacheOnLoad,
                   &decoder)) &&
               SUCCEEDED(IWICBitmapDecoder_GetFrame(decoder, 0, &frame)) &&
-              SUCCEEDED(IWICBitmapFrameDecode_GetSize(frame, &w, &h)) && w == 320 && h == 180 &&
+              SUCCEEDED(IWICBitmapFrameDecode_GetSize(frame, &w, &h)) &&
+              w == CHECK_WIDTH && h == CHECK_HEIGHT &&
               SUCCEEDED(IWICImagingFactory_CreateFormatConverter(factory, &convert)) &&
               SUCCEEDED(IWICFormatConverter_Initialize(
                   convert, (IWICBitmapSource*)frame, &GUID_WICPixelFormat32bppRGBA,
                   WICBitmapDitherTypeNone, NULL, 0, WICBitmapPaletteTypeCustom)) &&
-              SUCCEEDED(IWICFormatConverter_CopyPixels(convert, NULL, 320 * 4, sizeof(pixels), pixels));
+              SUCCEEDED(IWICFormatConverter_CopyPixels(convert, NULL, CHECK_WIDTH * 4, sizeof(pixels), pixels));
     if (convert)
         IWICFormatConverter_Release(convert);
     if (frame)
@@ -117,8 +118,10 @@ int count_frames(const wchar_t* path, bool gpu) {
             continue;
         char expected[128];
         snprintf(expected, sizeof(expected), "\"args\":{\"frame\":%d,\"stepBudget\":6,"
-                 "\"backend\":\"%s\",\"width\":320,\"height\":180,", frames, gpu ? "compute" : "cpu");
-        if (!strstr(line, expected)) {
+                 "\"backend\":\"%s\",\"width\":%d,\"height\":%d,", frames, gpu ? "compute" : "cpu",
+                 CHECK_WIDTH, CHECK_HEIGHT);
+        if (!strstr(line, expected) || !strstr(line, "\"view\":\"beauty\"," CHECK_RAYS) ||
+            !strstr(line, CHECK_EFFECTS)) {
             frames = -1;
             break;
         }

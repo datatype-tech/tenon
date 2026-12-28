@@ -53,6 +53,7 @@ bool write_results(const Evidence* e, const char* client, const SYSTEMTIME* time
     n = snprintf(result, sizeof(result),
                  "{\"schema\":\"tenon.hardware/1\",\"build\":%s,"
                  "\"time\":\"%04u-%02u-%02uT%02u:%02u:%02uZ\","
+                 "\"clientProfile\":\"" CHECK_PROFILE "\","
                  "\"system\":\"%s\",\"sha256\":{\"client\":\"%s\"},\"tests\":[%s]}\n",
                  TENON_BUILD, time->wYear, time->wMonth, time->wDay, time->wHour, time->wMinute,
                  time->wSecond, e->wine ? "Wine / Windows x64" : "Windows x64", client, tests);

@@ -50,6 +50,8 @@ function inspect(row,r,t) {
     const item = (k,v) => $('metrics').append(el('dt',k),el('dd',v));
     if (r) {
         item('运行环境',r.system);item('采集时间',new Date(r.time).toLocaleString());
+        if (/^(linux|windows|emulated)(-gpu)?$/.test(row[0]) && t)
+            item('采集档位',r.clientProfile==='full-hd' ? '原生 1920 × 1080 · TAA · 高' : '快速 320 × 180');
         for (const [k,v] of Object.entries(t?.metrics || {}))
             item(metrics[k] ?? k, typeof v==='boolean' ? (v?'是':'否') : String(v));
     }
@@ -152,6 +154,7 @@ async function load(files) {
             if (file.size>131072) throw Error('记录超过 128 KiB。');
             const r = JSON.parse(await file.text());
             if (r?.schema!=='tenon.hardware/1' || ![r.build,r.system,r.time].every(s=>typeof s==='string'&&s&&[...s].length<=160) ||
+                (r.clientProfile!==undefined && !['quick','full-hd'].includes(r.clientProfile)) ||
                 !Number.isFinite(Date.parse(r.time)) || !Array.isArray(r.tests) || !r.tests.length ||
                 new Set(r.tests.map(t=>t?.id)).size!==r.tests.length ||
                 !r.tests.every(t=>t && rows.some(row=>row[0]===t.id) && ['pass','fail','blocked'].includes(t.status) &&

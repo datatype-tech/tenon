@@ -51,6 +51,7 @@ function captureStats(info) {
     $('meta').textContent=info.width+' × '+info.height+'  ·  RGBA8';
     $('median').textContent='最大 '+info.maximum+'  ·  平均 '+fixed(info.mean)+'  ·  相同 '+
         info.equal.toLocaleString()+' px';
+    showSources(info.sources);
     $('threshold').value=info.tolerance;
     $('threshold').setAttribute('aria-describedby','amount verdict');
     $('peak').disabled=!info.peak;
@@ -71,4 +72,27 @@ function readCapture(data,start) {
     cell($('core'),'当前图',now.join(' / '));
     cell($('core'),'绝对差',error.join(' / '));
     cell($('core'),'最大差值',Math.max(...error));
+}
+
+function showSources(sources) {
+    $('provenance').hidden=!sources;
+    if (!sources) return;
+    const pending=sources.some(s=>s.status==='blocked'||s.id.startsWith('emulated'));
+    $('device').textContent=pending ? '含模拟或待验设备' : '已核对摘要';
+    $('recording').textContent=sources[0].recording ?
+        '两端使用相同的 24 步录制。截图对照结果独立于设备验收。' :
+        '同场景连续重建三帧，比较最后一帧。';
+    sources.forEach((s,i)=>{
+        const key=i ? 'new' : 'base';
+        $(key+'-label').textContent=(i ? '当前' : '基准')+' · '+s.build;
+        const list=$(key+'-info');
+        list.replaceChildren();
+        cell(list,'系统',s.system);
+        cell(list,'检查',s.id+' · '+(s.status==='pass' ? '通过' : '待验'));
+        cell(list,'采集',s.time);
+        if (s.profile) cell(list,'档位',s.profile==='full-hd' ? '原生 1080p · TAA · 高' : '快速 · 180p');
+        cell(list,'程序 SHA-256',s.binary);
+        cell(list,'截图 SHA-256',s.image);
+        if (s.recording) cell(list,'输入 SHA-256',s.recording);
+    });
 }

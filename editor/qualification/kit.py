@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 BASE = "Tenon-Check/"
 
 
-def native_client(client, build, work):
+def native_client(client, build, work, hd):
     if not build or not build.strip() or len(build) > 160 or not build.isprintable():
         raise ValueError("Specify a printable build label of 1 to 160 characters")
     source = HERE / "windows"
@@ -44,7 +44,7 @@ def native_client(client, build, work):
     if not cc:
         raise ValueError("Install the Windows export toolchain (x86_64-w64-mingw32-gcc)")
     cmd = [cc, "-Os", "-std=c17", "-Wall", "-Wextra", "-Werror", "-static", "-s", "-municode",
-           "-Wl,--no-insert-timestamp", "-I", work, *sorted(source.glob("*.c")), "-o", exe,
+           *(["-DTENON_FULL_HD=1"] if hd else []), "-Wl,--no-insert-timestamp", "-I", work, *sorted(source.glob("*.c")), "-o", exe,
            "-lbcrypt", "-lole32", "-lwindowscodecs", "-luuid"]
     try:
         subprocess.run(cmd, check=True, timeout=180)
@@ -56,10 +56,10 @@ def native_client(client, build, work):
 def bundle(args, html):
     with TemporaryDirectory(dir=args.output.parent, prefix=".tenon-check-") as tmp:
         work = Path(tmp)
-        files = [(HERE/name, name) for name in ("qualify.py", "probes.py", "kit.py",
+        files = [(HERE/name, name) for name in ("qualify.py", "probes.py", "kit.py", "rules.py", "evidence.py",
                                                 "matrix.css", "matrix.html", "matrix.js", "README.md")]
         if args.client:
-            files.extend(native_client(args.client, args.build if args.build is not None else "local", work))
+            files.extend(native_client(args.client, args.build if args.build is not None else "local", work, args.full_hd))
         elif args.build is not None:
             raise ValueError("--build needs a Windows client in kit mode")
         out = work / "kit.zip"

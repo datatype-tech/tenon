@@ -27,6 +27,19 @@ with tempfile.TemporaryDirectory(prefix="Tenon check ") as folder:
     flags = {t["id"]:t["status"] for t in data["tests"]}
     assert flags["dlss"] == flags["rtx"] == "blocked" and flags["cpu"] == "pass"
     run("run", "-o", native, code=2)
+    run("run", "--full-hd", "-o", root/"no-client.json", code=2)
+    run("kit", "--full-hd", "-o", root/"no-client.zip", code=2)
+    stage = root/"Evidence"
+    run("run", "--evidence", "--require", "rtx", "-o", stage, code=77)
+    assert read(stage/"record.json")["clientProfile"] == "quick"
+    run("run", "--evidence", "-o", stage, code=2)
+    run("compare", stage, "--reference", stage, "-o", root/"absent.html", code=1)
+    assert not (root/"absent.html").exists()
+    try:
+        validate(dict(data,clientProfile="ultra"))
+        raise AssertionError("Accepted an unknown capture profile")
+    except ValueError:
+        pass
     row = {"id":"android", "status":"pass", "metrics":{"completed":12, "automated":True,
            "adapter":"device", "confirmed":True, "switched":True, "distance":86, "ready":True, "renderer":"webgpu"},
            "detail":"</script><aside><b>device</b></aside>"}

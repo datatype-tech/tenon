@@ -3,7 +3,7 @@
 #include "release.h"
 
 static wchar_t game[8192];
-#define COMMON L" --headless --width 320 --height 180 --ticks 24 --stride 6 --fx 1 --rays 160"
+#define COMMON L" --headless --ticks 24 --stride 6 --filter off --view beauty --anisotropy 4" CHECK_TRACING
 #define REPLAY COMMON L" --replay game.tnr"
 
 static int play(const wchar_t* args, const wchar_t* filename) {
@@ -41,6 +41,7 @@ static int play(const wchar_t* args, const wchar_t* filename) {
 }
 
 static void verify(Evidence* e) {
+    puts("Testing " CHECK_RESOLUTION " (" CHECK_PROFILE ")");
     puts("[1/3] Recording 24 ticks on the CPU ray tracer...");
     e->detail = "CPU recording failed. See record.log";
     if (play(COMMON L" --demo --renderer software --capture cpu.png --record game.tnr"
@@ -57,7 +58,7 @@ static void verify(Evidence* e) {
         count_frames(L"replay.json", false) != 4 || !screenshot(L"repeat.png", shot) || strcmp(e->image, shot))
         return;
     e->cpu = true;
-    e->detail = "Demo and playback matched at 320x180";
+    e->detail = "Demo and playback matched at " CHECK_RESOLUTION;
     puts("[3/3] Testing Vulkan compute rays with the same recording...");
     int code = play(REPLAY L" --renderer gpu --capture gpu.png --trace trace.json", L"gpu.log");
     inspect(e);

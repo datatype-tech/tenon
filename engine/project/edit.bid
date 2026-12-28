@@ -13,7 +13,7 @@ var help() => {
     print("       tenon assets PROJECT --unpack PACK.zip [--dry-run]     Import assets and dependencies\n");
     print("       tenon assets PROJECT --move assets/OLD assets/NEW [--dry-run]    Relocate assets\n");
     print("       tenon assets PROJECT [--rebuild] [--strict] [-o GRAPH.html|.json]   Check or rebuild assets\n");
-    print("       tenon qualify run|report|kit [OPTIONS]                  Check target hardware and collect reports\n");
+    print("       tenon qualify run|report|kit|compare [OPTIONS]          Check target hardware and collect reports\n");
     print("       tenon frames [TRACE.json [OTHER.json]] -o REPORT.html   Export the offline frame viewer\n");
     print("       tenon studio PROJECT [--port N]                        Open the local release panel\n");
     print("       tenon edit FILE.tnm [--port N] [--width W] [--height H]  Open a local scene editor\n");
