@@ -46,6 +46,7 @@ var Context() => {
     var bounds=c.doubles();
     var has_smoke=false;
     var transmissive=false;
+    var live_glass=false;
     var blended=false;
     var dome=false;
     var baked=false;
@@ -91,6 +92,7 @@ var Context() => {
             }
             maps.push(flags);
         }
+        live_glass=options.live_glass && !probes && bounces==0 && transmissive;
         zenith=scene.zenith;
         horizon=scene.horizon;
         ground=scene.ground;

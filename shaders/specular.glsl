@@ -1,4 +1,14 @@
 // Mirror of engine/render/cpu/bsdf.bid.
+vec3 bend(vec3 d, vec3 n, vec3 ng, float eta) {
+    vec3 r = refract(d,n,eta);
+    if (dot(r,r)<1e-6) {
+        r = reflect(d,n);
+        if (dot(r,ng)>0.0) return r;
+    } else if (dot(r,ng)<0.0) return normalize(r);
+    r = refract(d,ng,eta);
+    return dot(r,r)<1e-6 ? reflect(d,ng) : normalize(r);
+}
+
 vec3 specular(vec3 d, vec3 n, float rough, vec3 base, out vec3 weight) {
     float a = max(0.0001,rough*rough);
     vec3 v = -d;

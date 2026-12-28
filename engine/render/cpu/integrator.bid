@@ -29,7 +29,8 @@ private var shade(ctx,origin,direction,sequence,first) => {
     var radiance=[0.0,0.0,0.0];
     var throughput=white;
     var min_roughness=0.0;
-    for (depth in 0..=ctx.bounces) {
+    const limit=ctx.live_glass ? 8 : ctx.bounces;
+    for (depth in 0..=limit) {
         const near=depth==0 ? ctx.camera.near : 0.0001;
         const far=depth==0 ? ctx.camera.far : s.far;
         const t=depth==0 ? first : scatter(ctx,p,d,sequence,depth);
@@ -58,9 +59,21 @@ private var shade(ctx,origin,direction,sequence,first) => {
         if ((ctx.dome || ctx.baked) && ctx.bounces==0) {
             const extra=dome.ambient(ctx,h.p,d,n,h.color,h.metal,h.rough,f0,h.occlusion,
                                      ctx.probes ? 0.0 : 1.0-h.transmission,0.0);
-            radiance=m.add(radiance,extra);
+            radiance=m.add(radiance,s.times(throughput,extra));
         }
-        if (depth==ctx.bounces) break;
+        if (depth==limit) break;
+        if (ctx.live_glass) {
+            if (h.transmission<=0.0 || h.metal>=1.0) break;
+            const loss=h.ior==1.0 ? 0.0 : bsdf.fresnel(m.mul(white,ref*ref),-m.dot(n,d))[0];
+            throughput=m.mul(throughput,(1.0-h.metal)*h.transmission*(1.0-loss));
+            d=bsdf.bend(d,n,ng,entering ? 1.0/h.ior : h.ior);
+            if (m.dot(d,ng)<0.0) {
+                p=m.sub(h.p,delta);
+                if (entering) throughput=s.times(throughput,h.color);
+            }
+            if (s.peak(throughput)<0.001) break;
+            continue;
+        }
         const f=bsdf.fresnel(f0,-m.dot(n,d));
         throughput=m.mul(throughput,h.occlusion);
         const chance=s.clamp(s.peak(f),0.05,0.95);
@@ -79,10 +92,8 @@ private var shade(ctx,origin,direction,sequence,first) => {
         } else {
             throughput=s.times(throughput,m.mul(m.sub(white,f),(1.0-h.metal)/(1.0-chance)));
             if (s.uniform(seed+s.stride)<h.transmission) {
-                const r=bsdf.refract(d,n,entering ? 1.0/h.ior : h.ior);
-                if (m.dot(r,r)<1e-6) d=s.reflect(d,n);
-                else {
-                    d=m.unit(r);
+                d=bsdf.bend(d,n,ng,entering ? 1.0/h.ior : h.ior);
+                if (m.dot(d,ng)<0.0) {
                     p=m.sub(h.p,delta);
                     if (entering) throughput=s.times(throughput,h.color);
                 }

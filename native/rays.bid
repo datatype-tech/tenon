@@ -21,6 +21,7 @@ var mode(a0) => _native.call("tenon_rays_mode", "i32(i64)", a0);
 var pixel(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17) => _native.call("tenon_rays_pixel", "i32(i64,i32,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64)", a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17);
 var read(a0, a1, a2, a3) => _native.call("tenon_rays_read", "f64(i64,i32,i32,i32)", a0, a1, a2, a3);
 var rgb(a0, a1, a2, a3, a4, a5) => _native.call("tenon_rays_rgb", "i32(i64,i32,i32,f64,f64,f64)", a0, a1, a2, a3, a4, a5);
+var live_glass(a0) => _native.call("tenon_rays_live_glass", "void(i64)", a0);
 var photo(a0) => _native.call("tenon_rays_photo", "void(i64)", a0);
 var atrous(a0) => _native.call("tenon_rays_atrous", "i32(i64)", a0);
 var shutter(a0, a1) => _native.call("tenon_rays_shutter", "i32(i64,f64)", a0, a1);

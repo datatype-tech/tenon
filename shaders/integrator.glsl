@@ -15,7 +15,9 @@ vec3 shadePath(vec3 origin, vec3 dir) {
     // A diffuse bounce loses directional resolution. Regularize subsequent
     // GGX evaluations so tiny caustics do not dominate a single sample.
     float minRoughness = 0.0;
-    for (uint depth=0; depth<=s.bounces; ++depth) {
+    bool liveGlass = (s.options&32u)!=0u;
+    uint limit = liveGlass ? 8u : s.bounces;
+    for (uint depth=0; depth<=limit; ++depth) {
         float near = depth==0 ? s.camera.lens.z : 0.0001;
         float far = depth==0 ? s.camera.lens.w : FAR;
         if (depth>0u) {
@@ -65,9 +67,21 @@ vec3 shadePath(vec3 origin, vec3 dir) {
             vec3 diffuse=(s.options&8u)!=0u ? vec3(0.0) :
                 mix(sky,gi.rgb,gi.w)*color*(1.0-f)*(1.0-metal)*(1.0-transmission);
             vec3 spec=s.dome.y>0u ? domeSky(reflect(dir,n),rough)*f*(1.0-0.48*rough) : vec3(0.0);
-            radiance+=(diffuse+spec)*occlusion(h.material,m.maps[4],h.coordinate,h.footprint);
+            radiance+=throughput*(diffuse+spec)*occlusion(h.material,m.maps[4],h.coordinate,h.footprint);
         }
-        if (depth==s.bounces) break;
+        if (depth==limit) break;
+        if (liveGlass) {
+            if (transmission<=0.0 || metal>=1.0) break;
+            float loss=ior==1.0 ? 0.0 : fresnel(vec3(ref*ref),-dot(n,dir)).x;
+            throughput*=(1.0-metal)*transmission*(1.0-loss);
+            dir=bend(dir,n,ng,entering ? 1.0/ior : ior);
+            if (dot(dir,ng)<0.0) {
+                origin=h.p-epsilon*ng;
+                if (entering) throughput*=color;
+            }
+            if (max(throughput.r,max(throughput.g,throughput.b))<0.001) break;
+            continue;
+        }
 
         throughput *= occlusion(h.material,m.maps[4],h.coordinate,h.footprint);
         float chance = clamp(max(f.x,max(f.y,f.z)),0.05,0.95);
@@ -87,10 +101,8 @@ vec3 shadePath(vec3 origin, vec3 dir) {
         } else {
             throughput *= (1.0-f)*(1.0-metal)/(1.0-chance);
             if (random01()<transmission) {
-                vec3 r = refract(dir,n,entering ? 1.0/ior : ior);
-                if (dot(r,r)<1e-6) dir = reflect(dir,n);
-                else {
-                    dir = normalize(r);
+                dir = bend(dir,n,ng,entering ? 1.0/ior : ior);
+                if (dot(dir,ng)<0.0) {
                     origin = h.p-epsilon*ng;
                     if (entering) throughput *= color;
                 }

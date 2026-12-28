@@ -1,6 +1,15 @@
 #include "../render.h"
+#include "../rays.h"
 #include "../assets/atlas.h"
 #include <string.h>
+
+// Only the automatic zero-bounce preview continues along glass. Explicit
+// bounce counts are kept intact. begin() rebuilds scene.options every frame.
+void tenon_rays_live_glass(int64_t id) {
+    Frame* f = rt_frame(id);
+    if (f && f->scene.transmissive && !f->scene.bounces)
+        f->scene.options |= 32u;
+}
 
 // The per-frame value is packed into Scene.options for all Vulkan paths.
 int32_t tenon_rt_texture_filter(int64_t id, int32_t taps) {

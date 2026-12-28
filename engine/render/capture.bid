@@ -26,6 +26,7 @@ var Capture() => {
     var atrous=false;
     var photo=false;
     var live=false;
+    var live_glass=false;
     var probes=false;
     var radiance=false;
     var gi_budget=0;
@@ -90,6 +91,7 @@ var Capture() => {
         const mode=rt.begin(frame,w,h,spp,aa,probes ? 0 : bounces,seed,spatial ? 1 : 0,retain);
         if (mode==0 || !stage.prepare(frame)) return false;
         if (photo) rays.photo(frame);
+        if (live_glass && !probes && bounces==0) rays.live_glass(frame);
         if (probes) rays.dome_probes(frame);
         var ok=false;
         var config=this;

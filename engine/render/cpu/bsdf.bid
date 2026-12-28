@@ -14,6 +14,18 @@ var refract(d,n,eta) => {
     return m.sub(m.mul(d,eta),m.mul(n,eta*c+math.sqrt(k)));
 }
 
+// An interpolated shading normal can put the ray on the wrong side of
+// the triangle. Recompute with the geometric normal in that case.
+var bend(d,n,ng,eta) => {
+    var r=refract(d,n,eta);
+    if (m.dot(r,r)<1e-6) {
+        r=s.reflect(d,n);
+        if (m.dot(r,ng)>0.0) return r;
+    } else if (m.dot(r,ng)<0.0) return m.unit(r);
+    r=refract(d,ng,eta);
+    return m.dot(r,r)<1e-6 ? s.reflect(d,ng) : m.unit(r);
+}
+
 // GGX distribution, height-correlated visibility and diffuse albedo.
 var evaluate(n,view,light,h,f0,spread,rough) => {
     const half=m.unit(m.add(light,view));

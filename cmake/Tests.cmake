@@ -104,10 +104,11 @@ set_tests_properties(cli.cutout_vk cli.cutout_compute PROPERTIES LABELS "vulkan"
 tenon_cli_test(appearance appearance)
 tenon_cli_test(instances models copies opacity models_vk)
 tenon_cli_test(sequence sequence window frame_parity resume)
+tenon_cli_test(glass glass glass_vk glass_compute)
 tenon_cli_test(lighting brdf shadows reflection refraction mounts)
 set_tests_properties(temporal.vulkan temporal.compute render.compute effects.compute cli.play_compute cli.compute_tiles cli.compute_parity
     cli.play_vk cli.scale_vk cli.ensemble_vk cli.motion_vk effects.vulkan cli.detail_vk cli.panel_vk render.vulkan cli.parity cli.tiles cli.gltf_vk cli.texture_vk cli.frame_parity
-    cli.models_vk cli.mipstream_compute cli.mipstream_vk PROPERTIES
+    cli.glass_vk cli.glass_compute cli.models_vk cli.mipstream_compute cli.mipstream_vk PROPERTIES
     LABELS "vulkan" SKIP_RETURN_CODE 77)
 
 tenon_bid_test(platform.actions actions)

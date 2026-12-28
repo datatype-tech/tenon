@@ -60,6 +60,7 @@ var Overrides() => {
             if (!depth) c.bounces=0;
         }
         if (c.probes) c.bounces=0;
+        c.live_glass=!depth && !c.probes && (preview || (o.play && o.game.quality=="auto"));
         const automatic=o.play && o.game.quality=="auto" && o.window && !o.bounded;
         c.live=(preview || automatic) && o.aov_dir=="" && o.upscaler!="dlss" && o.upscaler!="temporal";
         return o.graphics.resolve(c,samples);
