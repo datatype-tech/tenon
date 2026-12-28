@@ -67,3 +67,6 @@
 .sample-value{min-height:20px;gap:12px;color:var(--muted);justify-content:space-between;font:12px var(--code)}
 .sample-value code{color:var(--warm);user-select:text;overflow-wrap:anywhere;max-width:70%}
 .sample-value.changed span{color:#6bdacc}
+#multi-pick[aria-pressed=true]{background:#f87b5b30;color:#ff967b}
+.tree[aria-multiselectable] .tree-row.current:not(.lead){background:#58383299;color:#f5c8b8}
+.tree[aria-multiselectable] .tree-row.lead{box-shadow:inset 2px 0 #ef8b71}

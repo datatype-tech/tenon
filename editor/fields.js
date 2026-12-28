@@ -71,11 +71,11 @@ export function controls(doc,container,e,model,patch,change,focus) {
         const tinted=vector && palette.includes(key);
         let color;
         const inputs=[];
-        function send() {
+        function send(index) {
             const result=vector?values.slice():values[0];
             line.classList.toggle('changed',JSON.stringify(result)!==JSON.stringify(base));
             line.classList.toggle('invalid',!values.every(Number.isFinite));
-            change(e.name,key,base,result);
+            change(e.name,key,base,result,index);
         }
         if(tinted) {
             color=el('input');color.type='color';color.value=hex(values);
@@ -100,7 +100,7 @@ export function controls(doc,container,e,model,patch,change,focus) {
             input.oninput=()=>{
                 values[i]=input.valueAsNumber;
                 if(color && values.every(Number.isFinite)) color.value=hex(values);
-                send();
+                send(i);
             };
             input.ondblclick=()=>input.select();
             inputs.push(input);

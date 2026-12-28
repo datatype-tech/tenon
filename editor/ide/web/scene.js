@@ -1,9 +1,10 @@
 import {state as S,act,$,api,demo,file,base,dir,ext,el,btn,span,icon,emit,guard,toast,log,on,debounce,
     textOf,clamp,tabFor,phone,blob,download} from './core.js'
 import {tmlError} from './levels.js'
-import {replace} from './editor.js'
+import {replaceScene} from './editor.js'
 import {axes} from './axes.js'
 import {setupCamera} from './camera.js'
+import {normalize,remember,pick,highlights,marquee} from './selection.js'
 import {sceneActions} from './changes.js'
 
 let revision=0,tool,resizeObserver,applying=false
@@ -11,6 +12,7 @@ export const object=name=>S.scene?.byName.get(name)
 export const entity=name=>S.scene?.nodes.find(n=>n.name===name)
 async function prepare(view) {
     const {model,cols,rows}=view
+    view.entries=new Map(view.nodes.map(n=>[n.name,n]))
     view.byName=new Map(model.entities.map(n=>[n.name,n]))
     const handles=new Map(model.entities.map(n=>[n.handle,n]))
     const owners=new Map()
@@ -32,9 +34,9 @@ async function prepare(view) {
     view.photo='data:image/png;base64,'+view.image
     delete view.ids;delete view.image
 }
-function paint(view,name) {
-    const {cols:w,rows:h,pixels,owners}=view
-    const ids=new Set([...owners].filter(([,owner])=>owner.name===name).map(([id])=>id))
+function paint(view) {
+    const {cols:w,rows:h,pixels}=view
+    const ids=highlights(view)
     const canvas=$('outline')
     canvas.width=w;canvas.height=h
     if(!ids.size)return
@@ -52,13 +54,14 @@ function paint(view,name) {
     }
     context.putImageData(data,0,0)
 }
-export function select(name,open=false) {
+export function select(ids,open=false) {
     const view=S.scene
-    if(!view||!view.byName.has(name))return
-    S.selected=name
-    view.selected=name
-    paint(view,name)
-    emit('select',name)
+    if(!view)return
+    const names=normalize(view,Array.isArray(ids)?ids:[ids])
+    if(!names.length)return
+    remember(view,names)
+    paint(view)
+    emit('select',S.selected)
     act.inspect('auto',open)
 }
 export function bind(e,panel) {
@@ -85,12 +88,13 @@ function show(view,t,selected) {
     size()
     tool?.destroy()
     tool=axes(document,model.camera,()=>guard(act.applyFields)())
-    const name=[selected,view.selected,nodes.find(n=>n.values.type==='model')?.name,
+    const picks=normalize(view,selected===undefined?t.picks||[]:[selected].flat())
+    const name=[view.selected,nodes.find(n=>n.values.type==='model')?.name,
         nodes.find(n=>['sphere','cube','box','bevel'].includes(n.values.type))?.name,nodes[1]?.name,'Game']
         .find(k=>view.byName.has(k))
-    select(name)
+    select(picks.length?picks:name)
     emit('scene',view)
-    $('coords').textContent=view.snapshot?'原始光追快照  ·  修改后重新渲染':'单击选取  ·  Alt 拖动环绕'
+    $('coords').textContent=view.snapshot?'原始光追快照  ·  修改后重新渲染':'单击或拖框选择  ·  Alt 拖动环绕'
     act.metrics()
 }
 function progress(text,error=false) {
@@ -126,7 +130,7 @@ export async function ensureScene(tab,request={},selected) {
         if(proposing&&(id!==revision||S.tab!==tab||textOf(tab)!==text))return false
         if((request.changes||proposing)&&text!==view.text){
             applying=true
-            try {replace(tab,view.text)}finally{applying=false}
+            try {replaceScene(tab,view.text,selected)}finally{applying=false}
         }
         if(background||id!==revision||S.tab!==tab){
             if(request.changes)refresh(tab)
@@ -169,8 +173,9 @@ export function scene() {
         const x=clamp(Math.floor((e.clientX-rect.left)*cols/rect.width),0,cols-1)
         const y=clamp(Math.floor((e.clientY-rect.top)*rows/rect.height),0,rows-1)
         const hit=owners.get(pixels[y*cols+x])
-        if(hit)select(hit.name,e.detail>1)
-        else select('Game')
+        if(hit)pick(hit.name,e,e.detail>1)
+        else if(!e.shiftKey&&!e.metaKey&&!e.ctrlKey&&!S.multiPick)select('Game')
     }
     setupCamera(()=>tool)
+    marquee()
 }

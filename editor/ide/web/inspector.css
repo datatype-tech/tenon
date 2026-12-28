@@ -64,3 +64,12 @@
 .binding .asset-link .muted{flex:none;max-width:42%}
 .binding.over,.group-content.over{background:#ff876a12}
 .info-pair button.parent{max-width:70%;width:auto;padding:0 5px;gap:6px;color:var(--fg)}
+.batch-bar{margin:10px 11px 0;gap:4px}
+.batch-bar button{padding:0 6px;gap:5px}
+.batch-note{display:block;overflow-wrap:anywhere;line-height:1.6;font-size:12px;padding:9px 14px 12px}
+.batch-clear{display:flex;margin:12px auto;max-width:92%;gap:6px}
+.batch-place{gap:6px}
+.batch-place>span{width:51px;font-size:12px;color:var(--sub)}
+.batch-place button:nth-child(2){color:#f98a88}
+.batch-place button:nth-child(3){color:#77dbaa}
+.batch-place button:nth-child(4){color:#87b7ff}

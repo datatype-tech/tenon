@@ -3,6 +3,9 @@ import {object,entity,bind} from './scene.js'
 import {entities} from './explorer.js'
 import {nodeMenu,entityMenu,publish} from './entities.js'
 import {bindings} from './bindings.js'
+import {many,selected,clearPick} from './selection.js'
+import {batchToolbar,batchMenu,canUnwrap,ungroup} from './batch.js'
+import {shared} from './batch-fields.js'
 import {linked} from './structure.js'
 import {controls} from './fields.js'
 import {changeField,clearFields,validFields} from './changes.js'
@@ -66,14 +69,14 @@ function prefab(root,name) {
     if(link.nested)actions.append(btn('PackageOpen','解包一层',()=>change('unpack'),'解包','solid',14))
     box.append(actions)
 }
-function objectFields(root,n) {
+function objectFields(root,n,batch) {
     const name=n.name,type=n.properties.type||n.kind,scene=S.scene
     const buffer=el('div')
-    controls(document,buffer,n,scene.model,S.tab.fields?.get(name)||{},changeField.bind(null,S.tab),id=>act.select(id))
+    controls(document,buffer,n,scene.model,S.tab.fields?.get(name)||{},batch?.change||changeField.bind(null,S.tab),id=>act.select(id))
     let transformBox,lensBox,styleBox
     for(const row of buffer.querySelectorAll('.field')) {
         const key=row.querySelector('input[type=number],select')?.name.split('.')[0]
-        if(!key)continue
+        if(!key||batch&&!batch.keep(row,key))continue
         const vector=!!row.querySelector('input[name$=".2"]')
         row.dataset.key=key
         if(vector){
@@ -91,10 +94,16 @@ function objectFields(root,n) {
             lensBox??=group(root,type==='camera'?'Camera':'Compass',type==='camera'?'镜头':'方向')
             lensBox.append(row)
         }else{
-            const label=['point','light','rect','spot','sun','sky'].includes(type)?'照明':type==='camera'?'后期处理':'材质与表面'
+            const label=batch?'共同属性':['point','light','rect','spot','sun','sky'].includes(type)?'照明':type==='camera'?'后期处理':'材质与表面'
             styleBox??=group(root,'Palette',label)
             styleBox.append(row)
         }
+    }
+    if(batch){
+        if(!transformBox&&!styleBox&&!lensBox)root.append(span('没有可一起编辑的属性','batch-note muted'))
+        batch.arrange(root,group)
+        root.append(btn('Check','结束多选 · Esc',clearPick,'仅保留 '+name,'batch-clear solid'))
+        return
     }
     bindings(root,name,group)
     if(!demo)prefab(root,name)
@@ -107,6 +116,7 @@ function objectFields(root,n) {
         props.append(row)
     }
     pair(props,'场景编号','#'+n.handle)
+    if(canUnwrap(name))props.append(btn('Folders','解组 · Ctrl Shift G',()=>ungroup(name),'解组','solid',14))
     const material=n.properties.material
     if(material)props.append(btn('SwatchBook','定位材质',()=>act.select(material),material,'solid',14))
     if(!demo)props.append(btn('Boxes','发布为预制体',()=>publish(name),'发布为预制体','solid',14))
@@ -122,6 +132,13 @@ export function properties(root) {
         info.append(btn('Plus','添加实体',()=>entityMenu(info.lastChild,'Game'),'添加实体','solid'))
         actions(root)
         if(n)bind(n,root)
+        return
+    }
+    if(many()){
+        heading(root,'Boxes','已选 '+selected().length+' 个实体','主实体 · '+n.name,batchMenu)
+        batchToolbar(root)
+        objectFields(root,n,shared())
+        actions(root);bind(n,root)
         return
     }
     const type=n.properties.type||n.kind

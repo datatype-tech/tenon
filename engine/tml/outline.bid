@@ -22,7 +22,8 @@ var describe(doc,id) => {
         const key=values.key(i);
         const field=name+"."+key;
         ranges=ranges.put(key,span(doc,field));
-        if (key=="clip" || key=="offset" || key=="speed" || key=="loop") {
+        if (key=="clip" || key=="offset" || key=="speed" || key=="loop" ||
+            key=="type" || key=="pos" || key=="rot" || key=="size") {
             const full=j.array().append(j.from_integer(doc.offset(field,2))).append(j.from_integer(doc.offset(field,3)));
             assignments=assignments.put(key,full);
         }

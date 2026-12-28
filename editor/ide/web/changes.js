@@ -1,5 +1,6 @@
 // A field edit belongs to its document, even when another tab owns the inspector.
 import {$,act,state as S,toast,emit,base,textOf} from './core.js'
+import {splice} from './structure.js'
 import {confirm} from './dialogs.js'
 
 const valid=n=>typeof n==='string'||(Array.isArray(n)?n:[n]).every(Number.isFinite)
@@ -21,6 +22,23 @@ export function changeField(t,name,key,original,value) {
     if(!fields.size)return clearFields(t)
     emit('fields',t)
 }
+// Multiple inspector fields in an unchanged visual document share one set of
+// parsed ranges. Avoid running the TML parser once per property and per object.
+function batchSource(view,edits){
+    const chars=Array.from(view.input),patch=[]
+    for(const {entity,fields} of edits){
+        const n=view.entries.get(entity),add=[]
+        if(!n||entity==='Game'||chars[n.body-1]!=='{')throw Error('实体结构已更改，请刷新关卡')
+        for(const [key,value] of Object.entries(fields)){
+            if(!/^[a-z_]+$/.test(key)||typeof value==='string'&&key!=='material')throw Error('不支持的检查器字段')
+            const span=n.spans[key],text=JSON.stringify(value)
+            if(span)patch.push([...span,text])
+            else add.push(' '+key+'='+text+';')
+        }
+        if(add.length)patch.push([n.body,n.body,add.join('')])
+    }
+    return splice(chars,patch)
+}
 let active
 async function apply(t,changes,selected,auto) {
     if(!validFields(t)){
@@ -34,7 +52,12 @@ async function apply(t,changes,selected,auto) {
         if(!S.tabs.includes(t)||textOf(t)!==input)return false
     }
     const sets=Array.from(t.fields||[],([entity,fields])=>({op:'set',entity,fields}))
-    const ok=await act.ensureScene(t,{changes:[...sets,...changes],camera:null},selected)
+    const edits=[...sets,...changes]
+    const batch=!changes.length&&sets.length>1&&S.tab===t&&t.mode!=='source'&&S.scene?.path===t.path&&
+        input===S.scene.input&&input===t.fieldSource&&!S.scene.stale
+    const request=batch?{candidate:batchSource(S.scene,sets)}:{changes:edits}
+    if(edits.some(c=>S.scene?.entries.get(c.entity)?.values.type==='camera'))request.camera=null
+    const ok=await act.ensureScene(t,request,selected)
     if(ok&&sets.length){
         clearFields(t)
         if(S.tab===t)act.drawInspector()
@@ -74,5 +97,5 @@ export async function propose(make,selected) {
     finally{active=null;$('inspector').inert=false}
 }
 export function sceneActions(){
-    Object.assign(act,{patch,flushScene,applyFields:()=>patch([],S.selected)})
+    Object.assign(act,{patch,flushScene,applyFields:()=>patch()})
 }

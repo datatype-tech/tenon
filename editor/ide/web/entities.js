@@ -1,4 +1,6 @@
 import {$,state as S,act,el,btn,span,icon,base,dir,file,guard,api,blank,toast,phone,tabFor,textOf,demo,log,ext} from './core.js'
+import {pick,many} from './selection.js'
+import {batchMenu,copyBranches,removeBranches,canUnwrap,ungroup,chooseOwner} from './batch.js'
 import {treeDrop} from './author.js'
 import {linked} from './structure.js'
 import {entities} from './explorer.js'
@@ -26,10 +28,13 @@ async function add(kind,owner=parent()) {
     if(name)await act.patch([{op:'add',entity:owner,name,kind}],name)
 }
 export async function copyEntity(name) {
+    if(many())return copyBranches()
     const id=await valid('复制实体',next(name.replace(/\d+$/,'')))
+    if(id&&S.scene.nodes.some(n=>n.parent===name))return copyBranches([name],id)
     if(id)await act.patch([{op:'copy',entity:name,name:id}],id)
 }
 export async function removeEntity(name) {
+    if(many())return removeBranches()
     if(name==='Game'||!entity(name))return
     if(await confirm('删除实体','从当前关卡草稿中移除 '+name+' 及其子实体？','移除',true))
         await act.patch([{op:'remove',entity:name}],entity(name).parent)
@@ -62,11 +67,14 @@ function sourceLine(name) {
     return act.goto(view.path,prefix.split('\n').length,1)
 }
 export function nodeMenu(anchor,name) {
+    if(many())return batchMenu(anchor)
     const locked=name==='Game',structural=!locked&&!linked(S.scene,name)
     menu(anchor,[['Scan','定位视角',()=>$('focus').click()],['CodeXml','跳到源码',()=>sourceLine(name)],
         ['Plus','添加子实体',()=>entityMenu(anchor,name)],!locked&&null,
         structural&&['Pencil','重命名实体',()=>act.renameEntity(name),'F2'],
         structural&&['ListTree','更改父实体…',()=>act.chooseParent(name)],
+        structural&&['Move3d','换父级并保留世界姿态…',()=>chooseOwner([name])],
+        canUnwrap(name)&&['Folders','解组',()=>ungroup(name),'Ctrl Shift G'],
         !locked&&['CopyPlus','复制实体',()=>copyEntity(name),'Ctrl D'],
         !demo&&!locked&&['Boxes','发布为预制体',()=>publish(name)],
         !locked&&['Trash2','删除实体',()=>removeEntity(name),'Del','danger']])
@@ -101,7 +109,8 @@ export function hierarchy(list,filter,row,folded) {
                 const mark=icon(linked?'Boxes':root?'Box':entities[kind]||'Box',15)
                 mark.classList.add(linked?'kind-prefab':root?'kind-scene':kind==='material'?'material':
                     ['point','sun','rect','spot','light'].includes(kind)?'lamp':kind==='camera'?'lens':'kind-entity')
-                const r=row(name,q?0:depth,branch,open,mark,S.selected===name,name)
+                const r=row(name,q?0:depth,branch,open,mark,scene.selection.has(name),name)
+                r.classList.toggle('lead',S.selected===name)
                 r.title=name+' · '+kind
                 treeDrop(r,item)
                 if(branch)r.append(el('small','',children.length))
@@ -111,14 +120,18 @@ export function hierarchy(list,filter,row,folded) {
                     if(open)folded.add(name);else folded.delete(name)
                     act.refreshTree()
                 }
-                const pick=async inspect=>{
+                const choose=async (e,inspect)=>{
                     if(S.tab?.path!==scene.path||S.tab.mode==='source')await act.open(scene.path,'visual')
-                    act.select(name,inspect)
-                    if(phone()&&!inspect)act.hideDrawers()
+                    pick(name,e,inspect,true)
+                    if(phone()&&!inspect&&!S.multiPick)act.hideDrawers()
                 }
-                r.onclick=guard(()=>pick(false))
-                r.ondblclick=guard(()=>pick(true))
-                r.oncontextmenu=e=>{e.preventDefault();act.select(name);nodeMenu(e,name)}
+                r.onclick=guard(e=>choose(e,false))
+                r.ondblclick=guard(e=>{if(!S.multiPick&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey)return choose(e,true)})
+                r.oncontextmenu=e=>{
+                    e.preventDefault()
+                    if(!scene.selection.has(name))act.select(name)
+                    nodeMenu(e,name)
+                }
                 list.append(r)
             }
             if(q||open)draw(name,depth+1)

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
 import fs from 'node:fs'
 import path from 'node:path'
+import {multiple} from './ide_batch.mjs'
 import {folders} from './ide_folder.mjs'
 import {videos} from './ide_video.mjs'
 import {timeline} from './ide_timeline.mjs'
@@ -44,6 +45,7 @@ await browser(false,async({call,script,errors})=>{
     await click('[data-new=scene]')
     await name('Gallery')
     assert.equal(await script('app.scene.model.backend'),'Wasm')
+    await multiple({call,script,click,until,evaluate})
     assert(await evaluate("app.settings.preview=640;app.settings.output='auto';"+
         "return api.patch([{op:'add',entity:'Game',name:'Opal',kind:'sphere'}],'Opal')"))
     const count=await script('app.scene.model.triangles')

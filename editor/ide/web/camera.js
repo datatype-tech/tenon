@@ -1,6 +1,8 @@
 import {createFilm} from './timeline-files.js'
 import {$,state as S,act,guard,clamp,debounce,toast,demo,base,download,stem,setting,icon} from './core.js'
 import {menu} from './dialogs.js'
+import {selected} from './selection.js'
+import {average,origin} from './affine.js'
 import {object} from './scene.js'
 const xyz=(a,b,n=1)=>a.map((x,i)=>x+b[i]*n)
 const sub=(a,b)=>xyz(a,b,-1)
@@ -26,9 +28,12 @@ function focus() {
     const obj=object(S.selected)
     if(!obj)return
     const {eye,target}=S.scene.model.camera
-    const center=[3,7,11].map(i=>obj.world[i])
+    const objects=selected().map(id=>object(id))
+    const center=average(objects.map(o=>origin(o.world)))
     const delta=sub(eye,target)
-    const radius=Math.max(.6,Math.hypot(obj.world[1],obj.world[5],obj.world[9])*1.7)
+    const factor=1/Math.tan((S.scene.model.camera.fov||45)*Math.PI/360)
+    const radius=Math.max(.6,...objects.map(({world:w})=>Math.hypot(...sub(origin(w),center))*factor*1.15+
+        Math.hypot(w[1],w[5],w[9])*1.7))
     render({pos:round(xyz(center,delta,radius/Math.hypot(...delta))),target:round(center),focus:radius})
 }
 async function useCamera() {

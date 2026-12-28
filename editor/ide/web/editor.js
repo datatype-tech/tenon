@@ -6,6 +6,14 @@ import {signatureHints} from './signature.js'
 import {gutterFor,refreshProbes} from './checkpoints.js'
 import {phrases} from './phrases.js'
 
+// Scene transactions share the code editor's history. Selection effects are
+// reversible even if undo happens in source mode or another tool changed focus.
+const picks=cm.StateEffect.define()
+const historyPicks=cm.invertedEffects.of(tr=>tr.effects.filter(e=>e.is(picks))
+    .map(({value})=>picks.of({before:value.after,after:value.before})))
+function remember(tab,transaction){
+    for(const effect of transaction.effects)if(effect.is(picks))tab.picks=effect.value.after
+}
 let view
 const options=new cm.Compartment(),readonly=new cm.Compartment()
 export const codeView=()=>view
@@ -38,7 +46,7 @@ function create(tab) {
     return cm.EditorState.create({doc:tab.text??'',extensions:[
         cm.EditorState.phrases.of(phrases),tab.editable&&tab.kind==='script'?gutterFor(tab):[],
         cm.lineNumbers(),cm.highlightActiveLineGutter(),cm.highlightSpecialChars(),
-        cm.history(),cm.foldGutter(),cm.drawSelection(),cm.dropCursor(),cm.indentOnInput(),cm.bracketMatching(),
+        cm.history(),tab.kind==='scene'?historyPicks:[],cm.foldGutter(),cm.drawSelection(),cm.dropCursor(),cm.indentOnInput(),cm.bracketMatching(),
         cm.closeBrackets(),cm.rectangularSelection(),cm.crosshairCursor(),cm.highlightActiveLine(),cm.highlightSelectionMatches(),
         cm.EditorState.allowMultipleSelections.of(true),cm.search({top:true}),cm.lintGutter(),
         theme,language(tab),suffixHints(tab),keys(),options.of(settings()),readonly.of(cm.EditorState.readOnly.of(!tab.editable)),
@@ -51,6 +59,7 @@ function create(tab) {
         }}),cm.EditorView.updateListener.of(update=>{
             if(view!==update.view||S.tab!==tab)return
             tab.cm=update.state
+            for(const tr of update.transactions)remember(tab,tr)
             if(update.docChanged)changed(tab,update.changes)
             if(update.docChanged||update.selectionSet)cursor()
         })
@@ -77,6 +86,7 @@ export function change(tab,spec) {
     else {
         const transaction=tab.cm.update(spec)
         tab.cm=transaction.state
+        remember(tab,transaction)
         if(transaction.docChanged)changed(tab,transaction.changes)
     }
 }
@@ -90,12 +100,18 @@ export function replace(tab,text,reason='input.edit') {
     if(!tab.editable||textOf(tab)===text)return
     change(tab,{changes:{from:0,to:tab.cm.doc.length,insert:text},userEvent:reason})
 }
+export function replaceScene(tab,text,ids){
+    if(!tab.editable||textOf(tab)===text)return
+    const before=tab.picks||[],after=ids===undefined?before:[ids].flat()
+    change(tab,{changes:{from:0,to:tab.cm.doc.length,insert:text},userEvent:'scene',
+        effects:picks.of({before,after}),annotations:cm.isolateHistory.of('full')})
+}
 export function undo(again=false) {
     const t=S.tab
     if(!t?.editable||!t.cm)return
     const undoer=again?cm.redo:cm.undo
     if(view)undoer(view)
-    else undoer({state:t.cm,dispatch(tr){t.cm=tr.state;changed(t,tr.changes)}})
+    else undoer({state:t.cm,dispatch(tr){t.cm=tr.state;remember(t,tr);changed(t,tr.changes)}})
     act.sync()
 }
 export function position(tab,line=1,column=1,length=0) {

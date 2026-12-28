@@ -3,6 +3,8 @@ import {$,act,state as S,on,emit,guard,toast,btn,icon,el,base,dir,file,label,ext
     setting,log,download,url,fileIcon,phone,textOf,join} from './core.js'
 import {menu,ask,confirm,panel,chooser} from './dialogs.js'
 import {codeView,format,undo,refreshSettings} from './editor.js'
+import {groupSelection,ungroup} from './batch.js'
+import {many,clearPick} from './selection.js'
 import {symbolAction} from './refactor.js'
 import {definition} from './assistance.js'
 import {createMotion} from './motion-data.js'
@@ -73,7 +75,9 @@ function entries(){
 function help(){
     const box=el('div','scroller')
     for(const [key,,label,run] of [...entries(),['Q / W / E / R / O',null,'选择 / 移动 / 旋转 / 缩放 / 环绕'],['Alt + 拖动',null,'环绕相机'],
-        ['Shift + 拖动',null,'平移和缩放吸附 0.1，旋转吸附 15°'],['F',null,'定位选中对象'],['Shift Space',null,'专注模式']]){
+        ['Shift + 拖动',null,'平移和缩放吸附 0.1，旋转吸附 15°'],['Ctrl / Shift 单击',null,'多选实体 / 选择连续层级'],
+        ['Ctrl G / Ctrl Shift G',null,'成组 / 解组'],['Ctrl D / Delete',null,'复制 / 删除选中分支'],
+        ['F',null,'定位选中对象'],['Shift Space',null,'专注模式']]){
         if(!key)continue
         const row=btn(null,label,run?()=>{$('modal').close('');return run()}:null,label,'row')
         row.append(el('kbd','',key));box.append(row)
@@ -103,17 +107,21 @@ function keydown(e){
     if(['Alt ArrowLeft','Alt ArrowRight'].includes(shortcut)&&e.target.closest('textarea,input,select'))return
     const tree=e.target.closest('#side-tree')
     const scene=S.tab?.kind==='scene'&&S.tab.mode!=='source'&&!inControl&&(!tree||S.layout.side==='hierarchy')
+    if(scene&&tree&&shortcut==='Ctrl Space')return
     if(codeView()?.hasFocus&&['Ctrl /','Ctrl F','Ctrl Space','F12','Shift F12','Alt Shift F'].includes(shortcut))return
     if(shortcut==='F2'&&!scene&&(S.tab?.kind!=='script'||inControl&&!codeView()?.hasFocus))return
     let fn=entries().find(([k])=>k===shortcut)?.[3]
     if(!inControl&&['Ctrl Z','Ctrl Shift Z','Ctrl Y'].includes(shortcut))fn=()=>undo(shortcut!=='Ctrl Z')
     if(!inControl&&!phone()&&shortcut==='Shift Space')fn=()=>$('maximize').click()
-    if(key==='Escape'&&!inControl)fn=()=>{act.hideDrawers();document.body.classList.remove('zen');act.updateLayout()}
+    if(key==='Escape'&&act.cancelMarquee?.()){e.preventDefault();return}
+    if(key==='Escape'&&!inControl)fn=()=>{if(scene)clearPick();act.hideDrawers();document.body.classList.remove('zen');act.updateLayout()}
     if(scene) {
         const command={Q:'pointer',W:'move',E:'rotate',R:'scale',O:'orbit',F:'focus'}[shortcut]
         if(command)fn=()=>$(command).click()
         if(S.selected&&S.selected!=='Game'){
-            if(shortcut==='F2')fn=()=>act.renameEntity(tree?e.target.closest('.tree-row')?.dataset.id||S.selected:S.selected)
+            if(shortcut==='Ctrl G')fn=groupSelection
+            if(shortcut==='Ctrl Shift G')fn=()=>ungroup()
+            if(shortcut==='F2'&&!many())fn=()=>act.renameEntity(tree?e.target.closest('.tree-row')?.dataset.id||S.selected:S.selected)
             if(shortcut==='Ctrl D')fn=()=>copyEntity(S.selected)
             if(shortcut==='Delete')fn=()=>removeEntity(S.selected)
         }

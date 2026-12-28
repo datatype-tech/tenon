@@ -1,7 +1,7 @@
 // TML offsets come from the engine in Unicode code points, not JS code units.
 // Only splice parsed spans. Source outside an edited entity stays byte-identical.
 const valid=/^[A-Za-z_][A-Za-z0-9_]{0,95}$/
-function splice(chars,edits) {
+export function splice(chars,edits) {
     const parts=[]
     let cursor=0
     for(const [a,b,value] of edits.sort(([a],[b])=>a-b)) {
@@ -11,11 +11,11 @@ function splice(chars,edits) {
     }
     return parts.join('')+chars.slice(cursor).join('')
 }
-function indent(chars,at){
+export function indent(chars,at){
     const before=chars.slice(at?chars.lastIndexOf('\n',at-1)+1:0,at).join('')
     return {indent:before.match(/^[\t ]*/)[0],blank:!before.trim()}
 }
-function insert(chars,parent,text){
+export function insert(chars,parent,text){
     const end=parent.end-1
     if(chars[end]!=='}')throw Error('无效的实体结尾')
     const line=indent(chars,end)
@@ -25,7 +25,7 @@ function insert(chars,parent,text){
     const at=line.blank?end-base.length:end
     return [at,at,(line.blank?'':'\n')+block+'\n'+(line.blank?'':base)]
 }
-function checkName(view,name){
+export function checkName(view,name){
     if(!valid.test(name))throw Error('名称应以字母或下划线开头，最多 96 个英文字母、数字或下划线')
     if(view.nodes.some(n=>n.name===name))throw Error('实体名称已存在 · '+name)
 }

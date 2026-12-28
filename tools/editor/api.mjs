@@ -4,7 +4,7 @@ export {EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLin
   highlightSpecialChars, rectangularSelection, crosshairCursor, dropCursor, tooltips, highlightWhitespace,
   hoverTooltip, showTooltip, Decoration, gutter, GutterMarker, ViewPlugin, showPanel} from "@codemirror/view"
 export {history, historyKeymap, defaultKeymap, indentWithTab, toggleComment, undo, redo, undoDepth,
-  redoDepth, selectLine, indentSelection, moveLineUp, moveLineDown, copyLineDown, insertTab} from "@codemirror/commands"
+  redoDepth, invertedEffects, isolateHistory, selectLine, indentSelection, moveLineUp, moveLineDown, copyLineDown, insertTab} from "@codemirror/commands"
 export {StreamLanguage, HighlightStyle, syntaxHighlighting, bracketMatching, foldGutter, foldKeymap,
   indentOnInput, indentUnit, indentService, foldService, codeFolding, syntaxTree, foldAll, unfoldAll} from "@codemirror/language"
 export {autocompletion, completionKeymap, startCompletion, acceptCompletion, closeBrackets, closeBracketsKeymap,

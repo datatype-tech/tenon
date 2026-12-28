@@ -1,5 +1,7 @@
 import {$,state as S,act,phone,stem,base,dir,file,toast,log,tabFor,textOf} from './core.js'
 import {ask,chooser} from './dialogs.js'
+import {many} from './selection.js'
+import {moveSelection} from './batch.js'
 import {propose} from './changes.js'
 import {instance,rename,reparent,node,linked} from './structure.js'
 import {applyResource,dropTarget} from './bindings.js'
@@ -86,6 +88,8 @@ export function treeDrop(row,item){
         if(!f){
             const [origin,name]=JSON.parse(e.dataTransfer.getData(mime))
             if(origin!==S.scene.path)throw Error('仅支持同一关卡内调整层级')
+            if(many()&&S.scene.selection.has(name))return moveSelection(item.name)
+            if(e.shiftKey)return moveSelection(item.name,[name])
             return moveEntity(name,item.name)
         }
         if(model(f)&&item.values.type!=='material')return addModel(f.path,item.name)

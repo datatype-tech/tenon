@@ -41,3 +41,6 @@
 }
 @container (max-width:346px){#cam,#reset-view{display:none}}
 @container (max-width:222px){#viewport-view{top:auto;bottom:6px}}
+.marquee{position:absolute;z-index:3;pointer-events:none;background:#f47d571f;border:1px solid #ff946f;color:#fff;
+  line-height:22px;text-indent:6px;font-size:11px;text-shadow:0 1px 4px #161619;overflow:hidden;white-space:nowrap}
+.marquee.crossing{background:#599eff24;border:1px dashed #8fc5ff}

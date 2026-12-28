@@ -1,6 +1,7 @@
 import {$,act,file,dir,base,join,el,span,btn,icon,blank,ext,input,state as S,on,guard,dirty,tabFor,fileIcon,setting,
     emit,phone,within,toast,debounce} from './core.js'
 import {draggable,drop} from './operations.js'
+import {togglePick} from './selection.js'
 import {menu} from './dialogs.js'
 const expanded=new Set(['','game','assets','prefabs','$sdk','$sdk/engine'])
 const folded=new Set()
@@ -20,7 +21,10 @@ function treeRow(name,depth,branch,open,marker,selected,id) {
     row.append(arrow,marker,span(name,'truncate fill'))
     row.onkeydown=e=>{
         if(e.target!==row)return
-        if(e.key==='Enter'||e.key===' '){e.preventDefault();row.click()}
+        if(e.key==='Enter'||e.key===' '){
+            e.preventDefault()
+            row.dispatchEvent(new MouseEvent('click',{bubbles:true,ctrlKey:e.ctrlKey,metaKey:e.metaKey,shiftKey:e.shiftKey}))
+        }
         if(e.key==='ArrowDown'||e.key==='ArrowUp') {
             e.preventDefault();(e.key==='ArrowDown'?row.nextElementSibling:row.previousElementSibling)?.focus()
         }
@@ -119,6 +123,10 @@ function drawSide(){
         add('RefreshCw','刷新',()=>act.refresh(true))
     }
     if(name==='hierarchy'){
+        const multi=btn('CheckCheck','多选实体 · Ctrl 单击增减，Shift 单击连续选择',()=>togglePick(),'','tiny',15)
+        multi.id='multi-pick'
+        multi.setAttribute('aria-pressed',!!S.multiPick)
+        actions.append(multi)
         add('Plus','添加实体',e=>act.entityMenu(e.target.closest('button')))
         const scene=S.scene?.path
         const title=btn('Box',scene||'选择场景',e=>act.sceneMenu(e.target.closest('button')),scene?base(scene):'选择场景','level-title',16)
@@ -132,6 +140,7 @@ function drawSide(){
     const bar=filterBar(name==='hierarchy'?'筛选实体':'筛选文件',filters[name],value=>{filters[name]=value;refreshTree()})
     const list=el('div','tree fill scroller')
     list.id='side-tree';list.setAttribute('role','tree')
+    if(name==='hierarchy')list.setAttribute('aria-multiselectable','true')
     body.append(bar,list)
     refreshTree()
 }
@@ -161,10 +170,11 @@ export function explorer(){
     on('select',()=>{
         if(S.layout.side!=='hierarchy')return
         for(const r of $('side-tree')?.children||[]){
-            const active=r.dataset.id===S.selected
+            const active=S.scene.selection.has(r.dataset.id)
             r.setAttribute('aria-selected',active)
             r.classList.toggle('current',active)
-            if(active)r.scrollIntoView({block:'nearest'})
+            r.classList.toggle('lead',r.dataset.id===S.selected)
+            if(r.dataset.id===S.selected)r.scrollIntoView({block:'nearest'})
         }
     })
 }
