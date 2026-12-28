@@ -125,6 +125,15 @@ export function meshStream(memory) {
     return {meshBlock,stats,finish,busy:()=>active.size>0};
 }
 
+// A shared-memory Wasm build needs an ordinary byte copy for TextDecoder.
+export function tileCoverage(wasm) {
+    const start = wasm.tenon_tile_coverage?.();
+    if (!start) return;
+    const bytes = new Uint8Array(wasm.memory.buffer, start, 8192);
+    const length = bytes.indexOf(0);
+    if (length > 0) return JSON.parse(new TextDecoder().decode(bytes.slice(0,length)));
+}
+
 export function residency(metric,streaming) {
     const regions = metric(17)>0 ? {bytes:metric(16),budget:metric(17),readBytes:metric(18),
         evicted:metric(19),pending:metric(20),deferred:metric(21),spent:metric(22),

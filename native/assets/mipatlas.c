@@ -35,6 +35,10 @@ int32_t tenon_texture_stream(int64_t id, int32_t material, int32_t slot, const c
             tvt_close(img);
             return 0;
         }
+        if (img->tiles) {
+            img->tiles->material = (unsigned)material;
+            img->tiles->slot = (unsigned)slot;
+        }
         p->pages += pages;
         p->roots += roots;
         p->resident += roots;

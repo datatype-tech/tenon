@@ -101,7 +101,7 @@ def studio(root):
     with live(project) as (url, request):
         assert b'/frames/index.html' in request("/", raw=True)
         assert b'assets/Light.tnm' in request("/assets", raw=True)
-        for name in ("index.html", "frames.css", "trace.js", "timeline.js", "details.js", "viewer.js"):
+        for name in ("index.html", "frames.css", "trace.js", "timeline.js", "tiles.js", "details.js", "viewer.js"):
             assert request("/frames/" + name, raw=True) == (ROOT / "editor/frames" / name).read_bytes()
         assert request("/project")["imports"] is True
         request("/run", {"target":"imports"})

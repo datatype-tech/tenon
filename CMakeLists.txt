@@ -84,16 +84,6 @@ add_library(tenon_native SHARED ${tenon_shared_physics}
     native/libraries.c native/font.c native/platform/glyph.c native/render/screen.c native/jolt.cpp native/physics/world.cpp native/physics/body.cpp
     native/platform/window.c native/platform/input.c portable/src/arena.c portable/src/text_events.c portable/linux/text_sdl.c
     portable/net/client.c portable/net/worker.c portable/net/http_linux.c
-    native/assets/regions.c native/assets/region_io.c
-    native/page_writer.c native/assets/pages.c native/assets/page_cache.c native/assets/page_draw.c
-    native/assets/page_pressure.c
-    native/assets/blit.c native/assets/sprite.c
-    native/assets/atlas.c native/assets/atlas_reuse.c native/assets/atlas_handoff.c
-    native/assets/irradiance.c native/assets/dome.c native/assets/mips.c native/assets/image.c native/assets/maps.c
-    native/assets/mipfile.c native/assets/mipatlas.c native/assets/mipbudget.c
-    native/assets/tile_index.c native/assets/tile_plan.c native/assets/tile_pages.c native/assets/tile_view.c
-    native/assets/compressed.c
-    native/assets/document.c native/assets/motion.c native/assets/layout.c native/assets/primitive.c native/assets/properties.c
     native/audio/device.c native/audio/clip.c native/audio/clip_stream.c
     native/audio/source.c native/audio/pcm.c
     native/audio/spatial.c native/audio/wave.c
@@ -103,6 +93,7 @@ add_library(tenon_native SHARED ${tenon_shared_physics}
     native/render/clusters/state.c
     native/render/frame.c native/render/dome.c native/render/dlss.c native/render/mesh.cpp native/render/submit.c native/render/material.c native/render/image.c
     native/render/embree.c native/render/cutout.cpp native/render/attachments.c native/render/traversal.c)
+include(cmake/Assets.cmake)
 if(TENON_VULKAN)
     find_library(VULKAN_LOADER vulkan REQUIRED)
     target_link_libraries(tenon_native PRIVATE "${VULKAN_LOADER}")

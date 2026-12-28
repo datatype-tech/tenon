@@ -1,4 +1,4 @@
-import {residency} from './stream.js';
+import {residency,tileCoverage} from './stream.js';
 import {probe} from './probe.js';
 import {cadence} from './clock.js';
 
@@ -173,6 +173,7 @@ export function inspect(canvas, engine, english, visible, streaming) {
             last = now;
             const metric = engine().tenon_page_metric;
             const {pages,regions,mips}=residency(metric,streaming);
+            if (mips?.tableBytes && !panel.hidden) mips.coverage=tileCoverage(engine());
             const d = canvas.dataset;
             const film = d.film ? {anisotropy:+d.anisotropy,width:+d.film,height:+d.rows,coverage:+d.coverage,
                 passes:+d.passes,cached:!!+d.cached,tracking:!!+d.tracking} : undefined;

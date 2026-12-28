@@ -4,6 +4,7 @@
 #include "../pages.h"
 #include "../regions.h"
 #include "../texture.h"
+#include "tile_probe.h"
 #include <inttypes.h>
 #include <stdio.h>
 
@@ -33,6 +34,9 @@ static inline void stream_report(FILE* out, int64_t atlas) {
         fputs(",\"mips\":{", out);
         for (int i = 0; i < 16; ++i)
             fprintf(out, "%s\"%s\":%" PRId64, i ? "," : "", keys[i], tenon_texture_metric(atlas, i));
+        char coverage[TVT_PROBE_BYTES];
+        if (tvt_probe(atlas, coverage))
+            fprintf(out, ",\"coverage\":%s", coverage);
         fputc('}', out);
     }
 }

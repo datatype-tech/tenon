@@ -9,7 +9,7 @@ enum { TVT_TILED = 0x32545654, TVT_BOOK = 0x32535454, TVT_EDGE = 64, TVT_PAGES =
 typedef struct {
     TvtEntry entry;
     uint32_t *pixels, cells, level, offset;
-    bool failed, selected;
+    bool failed, selected, wanted;
 } TvtPage;
 
 typedef struct {
@@ -29,6 +29,7 @@ typedef struct TvtTiles {
     TvtPage* pages;
     TvtRequest* order;
     uint32_t count, requests, kept, next, finest, start, resume;
+    uint32_t material, slot;
     TvtWindow window[TVT_LEVELS - 7];
 } TvtTiles;
 

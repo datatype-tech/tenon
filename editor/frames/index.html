@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="frames.css">
   <script defer src="trace.js"></script>
   <script defer src="timeline.js"></script>
+  <script defer src="tiles.js"></script>
   <script defer src="details.js"></script>
   <script defer src="viewer.js"></script>
 </head>
@@ -72,6 +73,27 @@
         <button class="plain" id="last" aria-label="末帧">›|</button>
       </footer>
     </div>
+    <article id="tiles" hidden>
+      <div class="tools">
+        <h3>虚拟贴图 <small id="tile-frame"></small></h3>
+        <button id="tile-jump">定位缺块</button>
+        <select id="tile-image" aria-label="选择贴图"></select>
+        <select id="tile-mip" aria-label="选择精度层级"></select>
+      </div>
+      <div id="tile-info">
+        <canvas id="tile-grid" tabindex="0" role="img" aria-label="瓦片分布，方向键选择位置"></canvas>
+        <div>
+          <h3 id="tile-grid-size"></h3>
+          <dl id="tile-states"></dl>
+        </div>
+        <div>
+          <h3 id="tile-picked">选中瓦片</h3>
+          <dl id="tile-cell"></dl>
+          <small>点按方格或用方向键选择瓦片</small>
+        </div>
+      </div>
+      <small id="tile-note"></small>
+    </article>
     <div id="details"></div>
     <p id="note"></p>
   </section>

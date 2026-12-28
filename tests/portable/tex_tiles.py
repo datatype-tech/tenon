@@ -30,6 +30,11 @@ def play(name, renderer, *cmd):
     assert [m["tiles"] for m in mips] == [0, 1, 2, 3, 3, 2, 3, 4, 4, 4, 0, 1, 2, 3], mips
     assert [mips[k]["bytes"] for k in (0, 3, 9, 10, 13)] == [3224, 44440, 60824, 3224, 44440]
     assert all(m["spent"] <= 1 and not m["failed"] and m["tableBytes"] == 92 for m in mips)
+    surveys = [m["coverage"] for m in mips]
+    assert all(not p["omitted"] and len(p["maps"]) == 1 for p in surveys)
+    assert surveys[0]["maps"][0]["runs"] == "23x"
+    assert surveys[3] == surveys[13] != surveys[9]
+    assert surveys[3]["maps"][0]["runs"] == "1r14x1r5x1r1x"
     if renderer == "gpu":
         sizes = [(r["buffers"]["textureWritten"], r["buffers"]["textureCopied"]) for r in frames]
         assert sizes[4] == sizes[9] == (0, 0), sizes

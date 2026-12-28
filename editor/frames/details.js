@@ -24,6 +24,7 @@ const TenonDetails = (() => {
         }
     }
     function show(row, reference) {
+        TenonTiles.show(row);
         const root = document.getElementById('details');
         root.replaceChildren();
         function card(label, values) {

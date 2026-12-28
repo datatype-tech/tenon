@@ -64,7 +64,7 @@ void tvt_tile_plan(TvtImage* img) {
     t->resume = 0;
     for (uint32_t i = 0; i < t->count; ++i) {
         TvtPage* page = t->pages + i;
-        page->selected = false;
+        page->selected = page->wanted = false;
         const TvtWindow* view = t->window + page->level;
         if (page->failed || !view->area_count)
             continue;
@@ -81,6 +81,7 @@ void tvt_tile_plan(TvtImage* img) {
         for (unsigned j = 0; j < view->area_count; ++j) {
             TvtArea a = view->areas[j];
             if (covers(x, m.width, a.u0, a.u1) && covers(y, m.height, a.v0, a.v1)) {
+                page->wanted = true;
                 t->order[t->requests++] = (TvtRequest){i, score};
                 break;
             }

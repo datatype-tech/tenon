@@ -22,7 +22,7 @@ FILES = {"/": WEB / "index.html", "/studio.css": WEB / "studio.css", "/tasks.css
          "/mark.svg": WEB.parents[1] / "portable/web/mark.svg",
          "/packs.js": WEB / "packs.js", "/packs.css": WEB / "packs.css",
          "/move.js": WEB / "move.js", "/studio.js": WEB / "studio.js", "/results.js": WEB / "results.js"}
-for name in ("index.html", "frames.css", "trace.js", "timeline.js", "details.js", "viewer.js"):
+for name in ("index.html", "frames.css", "trace.js", "timeline.js", "tiles.js", "details.js", "viewer.js"):
     FILES["/frames/" + name] = WEB.parent / "frames" / name
 
 

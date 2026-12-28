@@ -60,6 +60,8 @@ try {
         const first = normal.samples[0], final = normal.samples.at(-1);
         if (tiles) {
             assert.ok(normal.samples.every(m=>m.tableBytes===92 && m.spent<=1 && m.bytes<=65536));
+            assert.equal(final.coverage.omitted,0);
+            assert.deepEqual(final.coverage.maps,[{id:0,material:0,slot:0,width:257,height:131,runs:'1r14x1r5x1r1x'}]);
             assert.equal(final.tiles,3);
             assert.equal(final.tilePending,0);
             assert.equal(final.bytes,44440);
@@ -72,6 +74,7 @@ try {
             const mixed=await run(base,'software','&partial=1');
             const partial=mixed.samples.at(-1);
             assert.ok(partial.blocks.failed>=1);
+            assert.match(partial.coverage.maps[0].runs,/1w/);
             assert.equal(partial.tiles,2);
             assert.equal(partial.tilePending,1);
             const lost=await run(base,'software','&missing=1');
@@ -80,6 +83,7 @@ try {
             const embedded=await run(pathToFileURL(offline).href,'software');
             assert.equal(embedded.requests,0);
             assert.deepEqual(embedded.samples.slice(0,4).map(m=>m.tiles),[1,2,3,3]);
+            assert.deepEqual(embedded.samples.at(-1).coverage,final.coverage);
             assert.equal(embedded.samples.at(-1).bytes,44440);
             return;
         }

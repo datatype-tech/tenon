@@ -2,6 +2,7 @@
 import ctypes as ct
 import json
 import os
+import re
 import struct
 import subprocess
 
@@ -17,6 +18,21 @@ def bake(root, space="srgb"):
                                    text=True, timeout=60)
     assert "TVT2 257x131" in text
     return result
+
+
+def coverage(mips):
+    probe = mips["coverage"]
+    assert not probe["omitted"] and len(probe["maps"]) == 2
+    states = ""
+    for i, image in enumerate(probe["maps"]):
+        assert image["id"] == i and image["width"] == 257 and image["height"] == 131
+        runs = image["runs"]
+        assert re.fullmatch(r"([1-9][0-9]*[xrwlf])+", runs)
+        decoded = "".join(key * int(n) for n, key in re.findall(r"([0-9]+)(.)", runs))
+        assert len(decoded) == 23
+        states += decoded
+    for mark, key in zip("rwlf", ("tiles", "tilePending", "tileLimited", "failed")):
+        assert states.count(mark) == mips[key], (states, mips)
 
 
 def render(root, backend):
@@ -47,11 +63,14 @@ def render(root, backend):
             return log
         events = json.loads(trace.read_bytes())["traceEvents"]
         stats = [q["args"] for q in events if q["name"] == "trace"]
-        return pfm(out, 161, 91, 3), [q["mips"] for q in stats if "mips" in q], stats
+        surveys = [q["mips"] for q in stats if "mips" in q]
+        for mips in surveys:
+            coverage(mips)
+        return pfm(out, 161, 91, 3), surveys, stats
 
     original, _, _ = draw("original", None)
     full, m, stats = draw("whole", "mip_pixels=512; mip_blocks=13;", 5)
-    assert original == full
+    assert original == full and all(im["runs"] == "23r" for im in m[-1]["coverage"]["maps"])
     assert [s["tiles"] for s in m] == [13, 26, 39, 46, 46], m
     assert [s["tilePending"] for s in m] == [33, 20, 7, 0, 0]
     assert all(s["count"] == 2 and s["tableBytes"] == 184 and s["spent"] <= 13 for s in m)
@@ -107,6 +126,9 @@ def cache(root):
     metric = bind("metric", l, l, i)
     release = bind("release", None, l)
     create = bind("create", l)
+    survey = api.tvt_probe
+    survey.argtypes, survey.restype = [l, ct.c_char_p], ct.c_bool
+    buffer = ct.create_string_buffer(8192)
     data = bytearray(source.read_bytes())
     fine = struct.unpack_from("<I", data, 32)[0]
     tail = struct.unpack_from("<I", data, 32+23*12)[0]
@@ -141,6 +163,9 @@ def cache(root):
             assert focus(a, 1, 512, .5, .5, 1)
             assert advance(a, 300, 256) == 2
             assert metric(a, 13) == 23-damaged and metric(a, 8) == damaged
+            assert survey(a, buffer)
+            probe = json.loads(buffer.value)
+            assert not probe["omitted"] and probe["maps"][0]["runs"] == ("1f22r" if damaged else "23r")
             assert metric(a, 7) == 1 and metric(a, 12) == 92
             assert focus(a, 0, 512, .5, .5, 1)
             assert advance(a, 300, 1) == 1 and metric(a, 6) == 0
@@ -148,6 +173,22 @@ def cache(root):
             assert metric(a, 0) == metric(a, 10) == 3224
         finally:
             release(a)
+
+    # Many independent maps can exhaust the debug output while the atlas
+    # remains valid. Never split a run or a JSON object at the size cap.
+    a = create()
+    try:
+        for mat in range(160):
+            file = root / f"ink{mat}.tvt"
+            file.write_bytes(data)
+            assert attach(a, mat, 0, os.fsencode(file))
+            assert focus(a, mat, 512, .15, .2, .05)
+        assert advance(a, 8192, 8) == 2 and survey(a, buffer)
+        probe = json.loads(buffer.value)
+        assert probe["omitted"] > 0 and probe["omitted"] + len(probe["maps"]) == 160
+        assert metric(a, 13) == 8 and metric(a, 14) == 160*3-8
+    finally:
+        release(a)
 
 
 check({"tex_tiles": lambda p: render(p, "cpu"), "tex_tiles_vk": lambda p: render(p, "vulkan"),

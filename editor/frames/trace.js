@@ -10,7 +10,7 @@ const TenonTrace = (() => {
         return {gpuTrace:units(gpu?.trace), gpuFill:units(gpu?.estimate ?? gpu?.fill),
             gpuPost:units(gpu?.resolve)};
     };
-    const mips = m => ({mipBytes:mib(m?.bytes), mipBudget:mib(m?.budget), mipRoots:mib(m?.roots),
+    const mips = m => ({tileCoverage:m?.coverage, mipBytes:mib(m?.bytes), mipBudget:mib(m?.budget), mipRoots:mib(m?.roots),
         mipRead:mib(m?.readBytes), mipUp:m?.promotions, mipDown:m?.drops, mipCount:m?.count,
         mipWaiting:m?.pending, mipErrors:m?.failed, mipLimited:m?.limited, mipStaged:mib(m?.staged),
         tileIndex:m?.tableBytes || undefined, tileCount:m?.tableBytes ? m.tiles : undefined,

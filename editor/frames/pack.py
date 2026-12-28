@@ -9,7 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 64 * 1024 * 1024
-SCRIPTS = ("trace.js", "timeline.js", "details.js", "viewer.js")
+SCRIPTS = ("trace.js", "timeline.js", "tiles.js", "details.js", "viewer.js")
 
 
 def capture(path):

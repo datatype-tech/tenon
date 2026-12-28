@@ -1,6 +1,7 @@
 #include "gpu.h"
 #include "render.h"
 #include "../../native/pages.h"
+#include "../../native/assets/tile_probe.h"
 #include "../../native/assets/page_pressure.h"
 #include "../../native/regions.h"
 #include "player.h"
@@ -24,6 +25,10 @@ __attribute__((export_name("tenon_page_metric"))) double port_page_metric(int32_
     if (key >= 32)
         return view.atlas ? (double)tenon_texture_metric(view.atlas, key - (key >= 46 ? 34 : 32)) : 0;
     return (double)(key < 16 ? tenon_pages_total(key) : tenon_regions_total(key - 16));
+}
+__attribute__((export_name("tenon_tile_coverage"))) const char* port_tile_coverage(void) {
+    static char text[TVT_PROBE_BYTES];
+    return tvt_probe(view.atlas, text) ? text : NULL;
 }
 HOST(storage) extern double browser_storage(int key);
 HOST(geometry) extern int browser_geometry(const PortPacket* packet);
