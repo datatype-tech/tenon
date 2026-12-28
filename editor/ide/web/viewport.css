@@ -39,4 +39,5 @@
   #triad{transform:scale(.8);right:36px;bottom:31px}
   .floating .square{width:26px;height:26px}
 }
-@container (max-width:282px){#cam,#reset-view{display:none}}
+@container (max-width:346px){#cam,#reset-view{display:none}}
+@container (max-width:222px){#viewport-view{top:auto;bottom:6px}}

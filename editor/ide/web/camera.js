@@ -51,14 +51,15 @@ function renderMenu() {
 }
 export function setupCamera(tool) {
     const frame=$('frame')
+    const tools=['move','rotate','scale','orbit','pointer']
     const mode=name=>{
         S.layout.tool=name
-        for(const id of ['move','orbit','pointer'])$(id).setAttribute('aria-pressed',id===name)
-        tool()?.visible(name==='move')
+        for(const id of tools)$(id).setAttribute('aria-pressed',id===name)
+        tool()?.visible(name)
         frame.dataset.tool=name
     }
-    for(const name of ['move','orbit','pointer'])$(name).onclick=()=>mode(name)
-    mode(S.layout.tool)
+    for(const name of tools)$(name).onclick=()=>mode(name)
+    mode(tools.includes(S.layout.tool)?S.layout.tool:'pointer')
     act.suppressPick=()=>skip
     $('cam').onclick=cameraMenu
     $('render').onclick=renderMenu

@@ -69,8 +69,8 @@ function references() {
 }
 function help(){
     const box=el('div','scroller')
-    for(const [key,,label,run] of [...entries(),['Q / W / O',null,'选择 / 移动 / 环绕'],['Alt + 拖动',null,'环绕相机'],
-        ['Shift + 拖动',null,'移动时吸附 0.1'],['F',null,'定位选中对象'],['Shift Space',null,'专注模式']]){
+    for(const [key,,label,run] of [...entries(),['Q / W / E / R / O',null,'选择 / 移动 / 旋转 / 缩放 / 环绕'],['Alt + 拖动',null,'环绕相机'],
+        ['Shift + 拖动',null,'平移和缩放吸附 0.1，旋转吸附 15°'],['F',null,'定位选中对象'],['Shift Space',null,'专注模式']]){
         if(!key)continue
         const row=btn(null,label,run?()=>{$('modal').close('');return run()}:null,label,'row')
         row.append(el('kbd','',key));box.append(row)
@@ -103,7 +103,7 @@ function keydown(e){
     if(!inControl&&!phone()&&shortcut==='Shift Space')fn=()=>$('maximize').click()
     if(key==='Escape'&&!inControl)fn=()=>{act.hideDrawers();document.body.classList.remove('zen');act.updateLayout()}
     if(scene) {
-        const command={Q:'pointer',W:'move',O:'orbit',F:'focus'}[shortcut]
+        const command={Q:'pointer',W:'move',E:'rotate',R:'scale',O:'orbit',F:'focus'}[shortcut]
         if(command)fn=()=>$(command).click()
         if(S.selected&&S.selected!=='Game'){
             if(shortcut==='F2')fn=()=>act.renameEntity(tree?e.target.closest('.tree-row')?.dataset.id||S.selected:S.selected)

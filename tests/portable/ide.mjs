@@ -4,6 +4,7 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {browser} from './chrome.mjs'
+import {transform} from './ide_transform.mjs'
 import {authoring} from './ide_scene.mjs'
 
 const [url,mode,assetFolder,project]=process.argv.slice(2)
@@ -65,6 +66,7 @@ await browser(mode==='player',async({call,script,errors})=>{
         }finally{await writeFile(path,previous)}
         return
     }
+    await transform({call,script,click,until})
     const point=await script('(()=>{const b=document.querySelector("#asset-list").getBoundingClientRect();return {x:b.x+30,y:b.y+30}})()')
     const data={items:[],files:[assetFolder],dragOperationsMask:1}
     for(const type of ['dragEnter','dragOver','drop'])await call('Input.dispatchDragEvent',{type,...point,data})

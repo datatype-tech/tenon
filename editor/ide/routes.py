@@ -14,7 +14,7 @@ from . import files, folders, history, language, preview, scene, writes
 WEB = Path(__file__).with_name("web")
 STATIC = {f.name: f for f in WEB.iterdir() if not f.is_symlink() and f.suffix in {".js", ".css", ".html", ".txt"}}
 STATIC["mark.svg"] = files.SDK / "portable/web/mark.svg"
-for module in ("axes.js", "fields.js"):
+for module in ("axes.js", "axis-math.js", "fields.js"):
     STATIC[module] = WEB.parents[1] / module
 RENDER = threading.Semaphore(2)
 COMPILER = threading.Semaphore(1)

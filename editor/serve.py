@@ -14,6 +14,7 @@ web = Path(__file__).resolve().parent
 files = {"/": ("index.html", "text/html"), "/layout.css": ("layout.css", "text/css"),
          "/editor.js": ("editor.js", "text/javascript"), "/fields.js": ("fields.js", "text/javascript"),
          "/prefab.js": ("prefab.js", "text/javascript"),
+         "/axis-math.js": ("axis-math.js", "text/javascript"),
          "/axes.js": ("axes.js", "text/javascript"),
          "/tools.js": ("tools.js", "text/javascript"), "/panel.css": ("panel.css", "text/css")}
 

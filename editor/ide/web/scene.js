@@ -65,7 +65,7 @@ export function bind(e,panel) {
     tool.reset()
     const parent=S.scene.handles.get(e.parent)
     if(parent)tool.bind(panel,parent.world)
-    tool.visible(S.layout.tool==='move')
+    tool.visible(S.layout.tool)
 }
 function size() {
     const target=$('viewport'),frame=$('frame'),model=S.scene?.model
