@@ -30,6 +30,7 @@ if(TENON_PORTABLE_TESTS)
         target_compile_options(tenon_looks_test PRIVATE -ffp-contract=off)
         tenon_test(editor.ide_looks "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/ide_looks.mjs"
             "$<TARGET_FILE:tenon_looks_test>")
+        tenon_test(editor.ide_surface "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/ide_surface.mjs" "${app}")
         tenon_test(editor.ide_graphics "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/ide_graphics.mjs")
         tenon_test(editor.ide_hud "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/ide_hud.mjs")
         tenon_test(editor.ide_links "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/ide_links.mjs")

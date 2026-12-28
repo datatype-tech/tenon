@@ -30,7 +30,7 @@ class Draft:
         self.library = Library(app, self.level)
         self.size = ["--width", str(width), "--height", str(height)]
 
-    def preview(self, source, photo=False, timeline=None):
+    def preview(self, source, photo=False, timeline=None, *, image_only=False):
         with tempfile.TemporaryDirectory(prefix="tenon-edit-") as temp:
             folder = Path(temp)
             draft = folder / self.level.name
@@ -42,10 +42,12 @@ class Draft:
                 cut = folder / "timeline.json"
                 cut.write_bytes(content)
                 mode += ["--timeline", path, "--timeline-draft", cut, "--time", str(seconds), "--once", "--no-hud"]
+            image = folder / "preview.png"
+            if not image_only:
+                mode += ["--inspect", report]
             engine(self.app, "render", "--scene", self.level, "--draft", draft, "--headless",
-                   "--backend", "cpu", *mode, "--tone", "filmic", *self.size, "--inspect",
-                   report, "-o", folder / "preview.png")
-            return report.read_bytes()
+                   "--backend", "cpu", *mode, "--tone", "filmic", *self.size, "-o", image)
+            return (image if image_only else report).read_bytes()
 
     def apply(self, source, changes):
         if not isinstance(changes, list) or not 1 <= len(changes) <= 64:

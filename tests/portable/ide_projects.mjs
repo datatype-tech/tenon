@@ -10,6 +10,7 @@ import {relocate} from './ide_relocate.mjs'
 import {graphics} from './ide_graphics.mjs'
 import {hud} from './ide_hud.mjs'
 import {controls} from './ide_controls.mjs'
+import {materials} from './ide_materials.mjs'
 import {links} from './ide_links.mjs'
 import {browser} from './chrome.mjs'
 
@@ -47,6 +48,7 @@ await browser(false,async({call,script,errors})=>{
     await call('Page.navigate',{url})
     await ready('Meridian')
     await links({click,script,evaluate,until},false)
+    await materials({script,evaluate,click,until})
     await library()
     await click('[data-new=scene]')
     await name('Gallery')

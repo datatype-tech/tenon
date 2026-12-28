@@ -7,6 +7,7 @@ import {many,selected,clearPick} from './selection.js'
 import {batchToolbar,batchMenu,canUnwrap,ungroup} from './batch.js'
 import {shared} from './batch-fields.js'
 import {linked} from './structure.js'
+import {openSurfaces,materialLink} from './surface-editor.js'
 import {controls} from './fields.js'
 import {changeField,clearFields,validFields} from './changes.js'
 import {confirm} from './dialogs.js'
@@ -137,16 +138,19 @@ export function properties(root) {
     if(many()){
         heading(root,'Boxes','已选 '+selected().length+' 个实体','主实体 · '+n.name,batchMenu)
         batchToolbar(root)
+        materialLink(root,S.scene,n.name)
         objectFields(root,n,shared())
         actions(root);bind(n,root)
         return
     }
     const type=n.properties.type||n.kind
     heading(root,entities[type]||'Box',n.name,type+'  ·  #'+n.handle,a=>nodeMenu(a,n.name))
+    materialLink(root,S.scene,n.name)
     objectFields(root,n)
     actions(root);bind(n,root)
 }
 export function propertyActions() {
+    act.openSurfaces=openSurfaces
     on('fields',status)
     $('inspector').addEventListener('keydown',e=>{
         if(!S.tab?.fields?.size||e.isComposing)return

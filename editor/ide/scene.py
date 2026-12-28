@@ -67,6 +67,9 @@ def scene(project, data):
         if not lens:
             raise ValueError("当前场景没有可调整的相机")
         source = view.apply(source, [{"op": "set", "entity": lens["name"], "fields": camera}])
+    if data.get("swatch") is True:
+        image = view.preview(source, data.get("photo") is True, image_only=True)
+        return {"image": base64.b64encode(image).decode("ascii"), "model": {"backend": "CPU"}}
     timeline = None
     if "film" in data:
         path = locate(project.root, data.get("timeline"))

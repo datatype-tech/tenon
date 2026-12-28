@@ -79,7 +79,7 @@ export function runtime(module,files,data) {
     if(!packet&&!image)throw Error('引擎未返回光追数据')
     model.triangles=engine.tenon_triangles()
     model.backend=packet?'WebGPU':'Wasm'
-    return {result,engine,usage,packet,image,modelOnly:data.model||data.thumbnail||!!data.film}
+    return {result,engine,usage,packet,image,modelOnly:data.model||data.thumbnail||data.swatch||!!data.film}
 }
 export function pick(engine,result,columns=640) {
     const w=Math.min(result.model.width,columns),h=w*9/16

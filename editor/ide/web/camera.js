@@ -55,6 +55,7 @@ function renderMenu() {
         S.settings.preview===w?'Check':'Monitor',w+' × '+w*9/16,()=>{
             S.settings.preview=w;setting('settings',S.settings);return render(view?.camera)
         }]),null,['Aperture','静帧光追 · 4 采样',()=>render(view?.camera,{photo:true})],
+        ['SwatchBook','材质编辑器',act.openSurfaces],
         ['ZoomIn','查看原始像素',view?()=>inspectImage($('photo'),stem(view.path)+'-view.png'):null],
         ['Download','下载当前渲染图',view?downloadFrame:null]])
 }

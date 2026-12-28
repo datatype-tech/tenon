@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {materials} from './ide_materials.mjs'
 
 // Use Chrome's drop handler, not a synthetic call to a button callback. In
 // particular DataTransfer contents are only available until drop returns.
@@ -21,6 +22,7 @@ export async function authoring({call,script,evaluate,click,until}){
         const data={items:[item],dragOperationsMask:entity?16:1}
         for(const type of ['dragEnter','dragOver','drop'])await call('Input.dispatchDragEvent',{type,...point,data})
     }
+    await materials({script,evaluate,click,until})
     const first=await script('app.scene.model.triangles')
     await evaluate("app.settings.preview=640;window.original=app.scene.text")
     await drop('assets/Sculpture/marble_bust_01.gltf','#viewport')

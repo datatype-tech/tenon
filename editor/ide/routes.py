@@ -13,6 +13,7 @@ from . import files, folders, history, language, preview, scene, writes
 
 WEB = Path(__file__).with_name("web")
 STATIC = {f.name: f for f in WEB.iterdir() if not f.is_symlink() and f.suffix in {".js", ".css", ".html", ".txt"}}
+STATIC.update({f.name: f for f in WEB.glob("finish-*.png") if f.is_file() and not f.is_symlink()})
 STATIC["motion-rules.js"] = WEB.parents[1] / "motion/rules.js"
 STATIC["mark.svg"] = files.SDK / "portable/web/mark.svg"
 for module in ("axes.js", "axis-math.js", "fields.js"):

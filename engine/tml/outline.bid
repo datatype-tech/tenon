@@ -22,11 +22,10 @@ var describe(doc,id) => {
         const key=values.key(i);
         const field=name+"."+key;
         ranges=ranges.put(key,span(doc,field));
-        if (key=="clip" || key=="offset" || key=="speed" || key=="loop" ||
-            key=="type" || key=="pos" || key=="rot" || key=="size") {
-            const full=j.array().append(j.from_integer(doc.offset(field,2))).append(j.from_integer(doc.offset(field,3)));
-            assignments=assignments.put(key,full);
-        }
+        // Removing a property (e.g. converting local shading to a shared material)
+        // must not guess the start, comments or terminator from the value span.
+        const full=j.array().append(j.from_integer(doc.offset(field,2))).append(j.from_integer(doc.offset(field,3)));
+        assignments=assignments.put(key,full);
     }
     return j.object().put("name",j.from_string(name)).put("parent",j.from_string(world.name(world.parent(id))))
         .put("start",j.from_integer(doc.offset(name,0))).put("body",j.from_integer(doc.offset(name,1)))

@@ -67,7 +67,7 @@ export async function install(){
         await setup(tree.items,unzipSync(await load('Meridian.zip',true)))
     }
 }
-export async function serve(route,data) {
+export async function serve(route,data,signal) {
     const url=new URL(route,location.href)
     const params=url.searchParams,path=params.get('path'),cmd=url.pathname.split('/').at(-1)
     switch(cmd){
@@ -88,7 +88,7 @@ export async function serve(route,data) {
                 snapshot??=await load('view.json')
                 if(data.text===snapshot.text&&cleanAssets())return {...structuredClone(snapshot),snapshot:true}
             }
-            return stage(data)
+            return stage(data,signal)
         }
         case 'history':{
             if(!params.has('id'))return history(path).map(metadata)

@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict'
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {users,targets,channels,materials,alphaValue,surfaceSource,fresh,same,validate} from '../../editor/ide/web/surface-data.js'
+import {toHex,fromHex,finishes} from '../../editor/ide/web/surface-library.js'
+import {studio} from '../../editor/ide/web/surface-studio.js'
+
+const folder=mkdtempSync(join(tmpdir(),'tenon-surface-'))
+const path=join(folder,'Stage.tnm')
+function read(text){
+    writeFileSync(path,text)
+    const nodes=JSON.parse(execFileSync(process.argv[2],['edit',path,'--outline'],{encoding:'utf8'}))
+    return {text,nodes,entries:new Map(nodes.map(n=>[n.name,n])),prefabs:{owners:{},links:[]}}
+}
+const value=(view,key)=>view.entries.get(key).values
+try{
+    const view=read('level Stage { # 🎨 雪景\r\n'+
+        '    entity Snow { type=material; color=1,1,1; roughness = 0.76 ; weather="clear"; }\n'+
+        '    entity North { type=bevel; pos=3,0,0; material=Snow; }\n'+
+        '    entity South { type=cylinder; material="Snow"; }\n'+
+        '    entity Meadow {color=[0,0.8,0]; type=plane;\n        roughness=0.2;\n'+
+        '        albedo_map="grass.jpg"; # 玩家 🎲\n        tag="不可删除"; }\n'+
+        '    entity Moss { type=material; color=0.3,0.4,0.1; }\n'+
+        '    entity Statue { type=model; src="bust.glb"; }\n'+
+        '    entity Mist { type=sky; }\n'+
+        '    entity Surface1 { type=group; }\n}\n')
+    assert.deepEqual(materials(view).map(n=>n.name),['Snow','Moss'])
+    assert.deepEqual(users(view,'Snow'),['North','South'])
+    assert.deepEqual(targets(view,['Snow','Meadow','North','Statue','Mist','Surface1']),['Meadow','North'])
+    assert.equal(fresh(view),'Surface2')
+    const snow=channels(value(view,'Snow'))
+    const action={source:'Snow',props:snow,objects:['Meadow','North'],mode:'edit'}
+    assert.equal(surfaceSource(view,action),view.text)
+    assert.equal(surfaceSource(view,{...action,props:{...snow,roughness:.14}}),view.text.replace('0.76','0.14'))
+    const bound=read(surfaceSource(view,{...action,mode:'bind'}))
+    assert.deepEqual(users(bound,'Snow'),['North','South','Meadow'])
+    assert.deepEqual(value(bound,'Meadow'),{type:'plane',material:'Snow',tag:'不可删除'})
+    assert(bound.text.includes('# 玩家 🎲'))
+    assert(bound.text.includes('level Stage { # 🎨 雪景\r\n'))
+    const variant={...action,mode:'variant',name:'Fresh',props:finishes[5][1]}
+    const changed=read(surfaceSource(view,variant))
+    assert.deepEqual(value(changed,'Fresh'),{type:'material',...variant.props})
+    assert.deepEqual(value(changed,'North').pos,[3,0,0])
+    assert.deepEqual(value(changed,'Snow'),value(view,'Snow'))
+    assert.deepEqual(users(changed,'Fresh'),[...action.objects].reverse())
+    assert.deepEqual(users(changed,'Snow'),['South'])
+    assert(!changed.text.includes('grass.jpg'))
+    const copy=read(surfaceSource(changed,{...variant,source:'Fresh',mode:'inline'}))
+    assert.deepEqual(users(copy,'Fresh'),[])
+    assert.deepEqual(channels(value(copy,'North')),variant.props)
+    assert.equal(value(copy,'Meadow').tag,'不可删除')
+    const single=read(surfaceSource(view,{...action,mode:'edit',source:'Meadow',props:finishes[6][1]}))
+    assert.deepEqual(channels(value(single,'Meadow')),finishes[6][1])
+    const extra=read(surfaceSource(view,{...variant,mode:'new',source:''}))
+    assert.deepEqual(value(extra,'Meadow'),value(view,'Meadow'))
+    assert.deepEqual(users(extra,'Fresh'),[])
+    assert.throws(()=>surfaceSource(view,{...variant,name:'Snow'}),/已存在/)
+    assert.throws(()=>surfaceSource(view,{...variant,name:'evil;'}),/名称/)
+    assert.throws(()=>surfaceSource(view,{...variant,objects:['Mist']}),/不能/)
+    assert.throws(()=>surfaceSource(view,{...variant,objects:Array(65).fill('North')}),/64/)
+    assert.throws(()=>surfaceSource(view,{...action,mode:'bind',source:'Moss'}),/声明/)
+    assert.throws(()=>surfaceSource(view,{...action,source:'North'}),/未绑定/)
+    view.prefabs.owners.North='Surface1'
+    assert.deepEqual(targets(view,['North','South']),['South'])
+    assert.throws(()=>surfaceSource(view,variant),/预制体/)
+    view.prefabs.owners={}
+    view.entries.get('Meadow').assignments.color=[1,5]
+    assert.throws(()=>surfaceSource(view,variant),/刷新关卡/)
+    assert.equal(toHex([0,.5,13]),'#00bcff')
+    for(let i=0;i<=255;i++){
+        const hex='#'+i.toString(16).padStart(2,'0').repeat(3)
+        assert.equal(toHex(fromHex(hex)),hex)
+    }
+    assert.equal(alphaValue({opacity:.7}),'blend')
+    assert.equal(alphaValue({opacity_map:'a.png'}),'mask')
+    assert.equal(alphaValue({}),'opaque')
+    assert.equal(alphaValue({alpha:'opaque',opacity_map:'a.png'}),'opaque')
+    assert.throws(()=>fromHex('foo'),/颜色/)
+    for(const invalid of [{extra:1},{opacity_map:'empty.png'},{ior:0},{roughness:2},{alpha:'dither'},{scale:NaN},
+        {color:[Infinity,0,0]},{tint:1},{emission:[0,0]},{amount:-.1},{pattern:'not-found'},{attenuation_color:[1,2,3]},
+        {albedo_map:'bad\nfile'},{albedo_map:'base.jpg',mip_kib:4},{albedo_map:'base.tvt',mip_blocks:257}])
+        assert.throws(()=>validate(invalid))
+    assert.doesNotThrow(()=>validate({albedo_map:'base.tvt',mip_pixels:1024,mip_focus:[0,.5,.75]}))
+    for(const [i,[,data]] of finishes.entries()){
+        const scene=read(studio('assets/Stage.tnm',data,['sphere','torus','bevel'][i%3],['sun','night','soft'][i%3],-18,9))
+        assert(same(channels(value(scene,'Surface')),data))
+        assert.equal(value(scene,'Subject').material,'Surface')
+    }
+}finally{rmSync(folder,{recursive:true,force:true})}
