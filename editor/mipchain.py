@@ -1,4 +1,4 @@
-"""Bake a streamable TVT1 chain using the engine's RGBA8 mip filter."""
+"""Bake TVT1 mip levels or independently streamable TVT2 tiles using the engine's RGBA8 mip filter."""
 import argparse
 import ctypes as ct
 import os
@@ -12,7 +12,28 @@ HEADER = struct.Struct("<4s7I")
 ENTRY = struct.Struct("<3I")
 
 
-def pyramid(engine, source, srgb):
+def pieces(w, h, tiled):
+    count = 0
+    while True:
+        count += ((w+63)//64)*((h+63)//64) if tiled else 1
+        if w == h == 1:
+            return count
+        w, h = (w+1)//2, (h+1)//2
+
+
+def blocks(base, w, h, tiled):
+    view = memoryview((ct.c_ubyte * (4*w*h)).from_address(base)).cast("B")
+    if not tiled or max(w, h) <= 64:
+        yield zlib.compress(view, level=5)
+        return
+    for y in range(0, h, 64):
+        for x in range(0, w, 64):
+            end = min(w, x+64)
+            rows = (view[4*(i*w+x):4*(i*w+end)] for i in range(y, min(h, y+64)))
+            yield zlib.compress(b"".join(rows), level=5)
+
+
+def pyramid(engine, source, srgb, tiled):
     lib = ct.CDLL(str(engine.resolve().parent.parent / "lib/libtenon_native.so"))
     lib.tenon_texture_create.restype = ct.c_int64
     lib.tenon_texture_release.argtypes = [ct.c_int64]
@@ -29,8 +50,11 @@ def pyramid(engine, source, srgb):
         if not base or max(size) > 8192:
             raise ValueError("texture cannot exceed 8192 pixels on either axis")
         w, h = size
+        level = 0
         while True:
-            yield w, h, zlib.compress(ct.string_at(base, w*h*4), level=5)
+            for block in blocks(base, w, h, tiled):
+                yield level, w, h, block
+            level += 1
             if w == h == 1:
                 break
             base += w*h*4
@@ -39,7 +63,8 @@ def pyramid(engine, source, srgb):
         lib.tenon_texture_release(atlas)
 
 
-def bake(engine, source, srgb, output):
+def bake(engine, source, srgb, output, tiled=False):
+    magic = b"TVT2" if tiled else b"TVT1"
     if (source.suffix.lower() not in (".png", ".jpg", ".jpeg") or not source.is_file()
             or source.stat().st_size > 256 * 1024**2):
         raise ValueError("expected PNG or JPEG input up to 256 MiB")
@@ -50,11 +75,11 @@ def bake(engine, source, srgb, output):
         entries = bytearray()
         root = None
         with file.open("wb") as out:
-            for level, (w, h, block) in enumerate(pyramid(engine, source, srgb)):
-                if level == 0:
+            for level, w, h, block in pyramid(engine, source, srgb, tiled):
+                if not entries:
                     width, height = w, h
                     count = (max(w, h)-1).bit_length()+1
-                    out.seek(HEADER.size + count * ENTRY.size)
+                    out.seek(HEADER.size + pieces(w, h, tiled) * ENTRY.size)
                 if root is None and max(w, h) <= 64:
                     root = level
                 entries += ENTRY.pack(out.tell(), len(block), zlib.adler32(block))
@@ -63,10 +88,10 @@ def bake(engine, source, srgb, output):
             fields = (width, height, int(srgb), count, root, length)
             checksum = zlib.adler32(struct.pack("<6I", *fields) + entries)
             out.seek(0)
-            out.write(HEADER.pack(b"TVT1", *fields, checksum))
+            out.write(HEADER.pack(magic, *fields, checksum))
             out.write(entries)
         os.link(file, output)
-    print(f"Tenon | TVT1 {width}x{height} | {count} mips | root {root} | {length} bytes")
+    print(f"Tenon | {magic.decode()} {width}x{height} | {count} mips | root {root} | {length} bytes")
 
 
 def main():
@@ -74,10 +99,11 @@ def main():
     parser.add_argument("engine", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("source", type=Path)
     parser.add_argument("--space", choices=("srgb", "linear"), default="srgb")
+    parser.add_argument("--tiles", action="store_true", help="stream 64x64 fine tiles independently")
     parser.add_argument("-o", "--output", type=Path, required=True)
     args = parser.parse_args()
     try:
-        bake(args.engine, args.source, args.space == "srgb", args.output)
+        bake(args.engine, args.source, args.space == "srgb", args.output, args.tiles)
     except (OSError, ValueError, zlib.error) as error:
         parser.error(str(error))
 

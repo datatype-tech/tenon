@@ -35,6 +35,7 @@ enum {
     MAP_MASK = 1 << 25,
     MAP_SECONDARY = 1 << 26,
     MAP_BLEND = 1 << 27,
+    MAP_TILED = 1 << 28,
     MAP_ALPHA = MAP_MASK | MAP_BLEND
 };
 // Keep texture operations separate so material evaluation does not copy

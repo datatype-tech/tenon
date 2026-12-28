@@ -11,16 +11,46 @@ int border(int i,int size,uint mode) {
     return i<0 ? size-1 : (i>=size ? 0 : i);
 }
 
+bool tiledMap(uvec4 t) {
+    return (t.w&0x10000000u)!=0u && max(t.y,t.z)>64u;
+}
+uint mapAddress(uvec4 t,uint x,uint y) {
+    if (!tiledMap(t)) return t.x+t.y*y+x;
+    uint page=texels[t.x+x/64u+((t.y+63u)/64u)*(y/64u)];
+    uint scale=1u<<(page>>28u);
+    uint u=x/scale,v=y/scale;
+    uint stride=min(64u,(t.y+scale-1u)/scale-u/64u*64u);
+    return (page&0x0fffffffu)+u%64u+stride*(v%64u);
+}
+
 vec3 fetchPixel(uvec4 image,ivec2 p,bool srgb) {
     int x=border(p.x,int(image.y),image.w&3u);
     int y=border(p.y,int(image.z),(image.w>>2)&3u);
-    vec3 color=unpackUnorm4x8(texels[image.x+image.y*uint(y)+uint(x)]).rgb;
+    vec3 color=unpackUnorm4x8(texels[mapAddress(image,uint(x),uint(y))]).rgb;
     if (!srgb) return color;
     return mix(pow((color+0.055)/1.055,vec3(2.4)),color/12.92,lessThanEqual(color,vec3(0.04045)));
 }
 
+uvec4 coarser(uvec4 image) {
+    image.x+=tiledMap(image) ? ((image.y+63u)/64u)*((image.z+63u)/64u) : image.y*image.z;
+    image.yz=(image.yz+1u)/2u;
+    return image;
+}
+
+uvec4 residentMap(uvec4 t,vec2 uv) {
+    if (tiledMap(t)) {
+        ivec2 p=ivec2(uv*vec2(t.yz));
+        uint x=uint(border(p.x,int(t.y),t.w&3u));
+        uint y=uint(border(p.y,int(t.z),(t.w>>2)&3u));
+        uint page=texels[t.x+x/64u+((t.y+63u)/64u)*(y/64u)];
+        for (uint i=0u;i<(page>>28u);++i) t=coarser(t);
+    }
+    return t;
+}
+
 vec3 mipLevel(uvec4 image,vec2 uv,bool srgb) {
     vec2 normalized=vec2(wrapUV(uv.x,image.w&3u),wrapUV(uv.y,(image.w>>2)&3u));
+    image=residentMap(image,normalized);
     vec2 pixel=normalized*vec2(image.yz);
     if ((image.w&16u)!=0u) return fetchPixel(image,ivec2(floor(pixel)),srgb);
     pixel-=0.5;
@@ -31,11 +61,6 @@ vec3 mipLevel(uvec4 image,vec2 uv,bool srgb) {
     return mix(top,bottom,t.y);
 }
 
-uvec4 coarser(uvec4 image) {
-    image.x+=image.y*image.z;
-    image.yz=(image.yz+1u)/2u;
-    return image;
-}
 
 vec2 uvVector(Mapping op,vec2 q) {
     vec2 r=op.rotationMask.xy;

@@ -5,7 +5,7 @@ import {setTimeout as wait} from 'node:timers/promises';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const [folder,offline,kind] = process.argv.slice(2);
-const mips = kind==='mips', ticks=mips ? 42 : 6;
+const mips = kind==='mips', tiles=kind==='tiles', ticks=tiles ? 32 : mips ? 42 : 6;
 const local = fileURLToPath(new URL('../../portable/serve.py',import.meta.url));
 const server = spawn('python3',['-B',local,folder,'--port','0'],{stdio:['ignore','pipe','ignore']});
 process.on('exit',()=>server.kill());
@@ -35,7 +35,7 @@ try {
                 if (d?.state==='error') throw new Error(await script('document.body.innerText'));
                 if (d?.state!=='complete' || (renderer==='gpu' && +d.completed<ticks)) continue;
                 assert.equal(d.renderer,renderer==='gpu'?'webgpu':'wasm-rt');
-                assert.match(d.result,mips ? /Leaves \| 42 frames/ : /Marble \| 6 frames/);
+                assert.match(d.result,tiles ? /Pages \| 32 frames/ : mips ? /Leaves \| 42 frames/ : /Marble \| 6 frames/);
                 const stats = await script(`(async()=>{
                     let file;
                     const make = URL.createObjectURL;
@@ -50,7 +50,7 @@ try {
                 })()`);
                 assert.equal(stats.samples.length,ticks);
                 assert.ok(stats.triangles.every(n=>n>0), JSON.stringify(stats));
-                assert.match(stats.text,mips ? /Mips/ : /blocks/);
+                assert.match(stats.text,tiles ? /Tiles/ : mips ? /Mips/ : /blocks/);
                 console.log(d.renderer,stats.text,stats.triangles,stats.samples.at(-1).blocks);
                 return stats;
             }
@@ -58,6 +58,31 @@ try {
         }
         const normal = await run(base,gpu?'gpu':'software');
         const first = normal.samples[0], final = normal.samples.at(-1);
+        if (tiles) {
+            assert.ok(normal.samples.every(m=>m.tableBytes===92 && m.spent<=1 && m.bytes<=65536));
+            assert.equal(final.tiles,3);
+            assert.equal(final.tilePending,0);
+            assert.equal(final.bytes,44440);
+            assert.equal(normal.requests,3);
+            assert.equal(final.blocks.failed,0);
+            if (gpu) {
+                assert.ok(normal.transfers.every(([w])=>w<=16476));
+                assert.deepEqual(normal.transfers.at(-1),[0,0]);
+            }
+            const mixed=await run(base,'software','&partial=1');
+            const partial=mixed.samples.at(-1);
+            assert.ok(partial.blocks.failed>=1);
+            assert.equal(partial.tiles,2);
+            assert.equal(partial.tilePending,1);
+            const lost=await run(base,'software','&missing=1');
+            assert.ok(lost.samples.every(m=>m.bytes===3224 && m.tilePending===3));
+            await call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+            const embedded=await run(pathToFileURL(offline).href,'software');
+            assert.equal(embedded.requests,0);
+            assert.deepEqual(embedded.samples.slice(0,4).map(m=>m.tiles),[1,2,3,3]);
+            assert.equal(embedded.samples.at(-1).bytes,44440);
+            return;
+        }
         if (mips) {
             assert.equal(first.bytes,21844);
             assert.ok(normal.samples.every(s=>s.count===1 && !s.failed && s.bytes<=s.budget && s.spent<=1));

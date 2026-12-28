@@ -9,7 +9,7 @@ var check_shared(f,name) => {
                  "attenuation_color","attenuation_distance",
                  "scale","tint","amount","albedo_map","metal_rough_map","emissive_map",
                  "normal_map","occlusion_map","opacity_map","opacity","alpha","cutoff",
-                 "mip_kib","mip_blocks","mip_pixels"])
+                 "mip_kib","mip_blocks","mip_pixels","mip_focus"])
         if (f.has(key)) return key+" would override shared material "+name;
     return "";
 }

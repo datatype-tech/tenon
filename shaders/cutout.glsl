@@ -3,11 +3,13 @@
 float alphaAt(uvec4 t,ivec2 p) {
     int x=border(p.x,int(t.y),t.w&3u);
     int y=border(p.y,int(t.z),(t.w>>2)&3u);
-    return unpackUnorm4x8(texels[t.x+t.y*uint(y)+uint(x)]).a;
+    return unpackUnorm4x8(texels[mapAddress(t,uint(x),uint(y))]).a;
 }
 
 float alphaSample(uvec4 t,vec2 uv) {
-    vec2 p=vec2(wrapUV(uv.x,t.w&3u),wrapUV(uv.y,(t.w>>2)&3u))*vec2(t.yz);
+    vec2 p=vec2(wrapUV(uv.x,t.w&3u),wrapUV(uv.y,(t.w>>2)&3u));
+    t=residentMap(t,p);
+    p*=vec2(t.yz);
     if ((t.w&16u)!=0u) return alphaAt(t,ivec2(floor(p)));
     p-=0.5;
     ivec2 i=ivec2(floor(p));

@@ -40,6 +40,7 @@ private var extent(world,id,pages,lens,scale) => {
 var Textures() => {
     private var settings=c.numbers();
     private var targets=c.numbers();
+    private var areas=c.doubles();
     var init() => this.reset();
     var active() => settings.get(0)>0;
     var configure(kib,blocks) => {
@@ -51,6 +52,7 @@ var Textures() => {
     var reset() => {
         settings.clear();
         targets.clear();
+        areas.clear();
         for (n in [0,65536,4,0,0]) settings.push(n);
     }
     var load(atlas,material,slot,path) => {
@@ -58,7 +60,10 @@ var Textures() => {
             import("engine.assets.mipmaps").generate(atlas);
         if (io.stream(atlas,material,slot,path)!=1) return false;
         settings.set(0,atlas);
-        while (targets.length()<=material) targets.push(-2);
+        while (targets.length()<=material) {
+            targets.push(-2);
+            for (n in [0.5,0.5,1.0]) areas.push(n);
+        }
         if (targets.get(material)==-2) targets.set(material,-1);
         return true;
     }
@@ -69,9 +74,22 @@ var Textures() => {
         targets.set(material,pixels);
         return true;
     }
+    // Texture-space centre and half-extent. Radius one restores full coverage.
+    var focus(material,u,v,radius) => {
+        if (material<0 || material>=targets.length() || targets.get(material)==-2 ||
+            !(u>=0.0 && u<=1.0 && v>=0.0 && v<=1.0 && radius>=0.0 && radius<=1.0)) return false;
+        areas.set(3*material,u);
+        areas.set(3*material+1,v);
+        areas.set(3*material+2,radius);
+        return true;
+    }
+    private var demand(material,pixels) => {
+        const k=material*3;
+        return io.focus(settings.get(0),material,pixels,areas.get(k),areas.get(k+1),areas.get(k+2));
+    }
     var place(material,f) => {
         if (targets.length()<=material || targets.get(material)==-2)
-            return (f.has("mip_kib") || f.has("mip_blocks") || f.has("mip_pixels")) ?
+            return (f.has("mip_kib") || f.has("mip_blocks") || f.has("mip_pixels") || f.has("mip_focus")) ?
                 "mip settings require a .tvt map" : "";
         for (i in 0..2) {
             const field=i==0 ? "mip_kib" : "mip_blocks";
@@ -85,6 +103,11 @@ var Textures() => {
             settings.set(i+1,num(n));
         }
         if (this.metric(10)>settings.get(1)*1024) return "mip_kib cannot fit the resident mip tails";
+        if (f.has("mip_focus")) {
+            const uv=f.vec("mip_focus",[0.5,0.5,1.0]);
+            if (f.error!="" || !this.focus(material,uv[0],uv[1],uv[2]))
+                return "mip_focus expects u,v,radius in [0,1]";
+        }
         if (f.has("mip_pixels")) {
             const n=f.number("mip_pixels",0.0);
             if (f.error!="" || !(n>=0.0 && n<=8192.0) || n!=double(num(n)) || !this.request(material,num(n)))
@@ -103,14 +126,14 @@ var Textures() => {
         const scale=0.5*import("native.mesh").budget(frame,1)/math.sqrt(m.dot(lens.up,lens.up));
         for (material in 0..targets.length()) {
             const want=targets.get(material);
-            if (want>=0 && io.demand(atlas,material,want)!=1) return 0;
+            if (want>=0 && this.demand(material,want)!=1) return 0;
         }
         for (i in 1..world.capacity()) {
             const id=world.handle(i);
             if (id<0 || !world.visible(id)) continue;
             const mat=world.material(id);
             if (mat<0 || mat>=targets.length() || targets.get(mat)!=-1) continue;
-            if (io.demand(atlas,mat,extent(world,id,pages,lens,scale))!=1) return 0;
+            if (this.demand(mat,extent(world,id,pages,lens,scale))!=1) return 0;
         }
         return io.advance(atlas,settings.get(1),settings.get(2));
     }
@@ -119,5 +142,8 @@ var Textures() => {
             print("Tenon | streamed textures {num} | pixels {num}/{num} bytes | read {num} | refined {num} | dropped {num} | pending {num} | limited {num} | failed {num}\n",
                 this.metric(7),this.metric(0),this.metric(1),this.metric(2),this.metric(3),
                 this.metric(4),this.metric(5),this.metric(9),this.metric(8));
+        if (this.metric(12)>0)
+            print("Tenon | texture tiles {num} | table {num} bytes | pending {num} | limited {num}\n",
+                this.metric(13),this.metric(12),this.metric(14),this.metric(15));
     }
 }

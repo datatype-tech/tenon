@@ -7,7 +7,7 @@ var help() => {
     print("       tenon motion MODEL.glb [--graph FILE.tnam] -o EDITOR.html | --check FILE.tnam\n");
     print("       tenon ship RELEASE --id ID --version X.Y.Z -o DIR   Build signed or unsigned MSI and DEB packages\n");
     print("       tenon room [--port N] [--origin WEB_ORIGIN]        Run the local co-op server\n");
-    print("       tenon mipmap IMAGE.png -o MAP.tvt [--space srgb|linear]   Bake streamable texture levels\n");
+    print("       tenon mipmap IMAGE.png -o MAP.tvt [--space srgb|linear] [--tiles]   Streamable textures\n");
     print("       tenon meshpack MODEL.glb -o SMALL.glb [--extension khr|ext]   Compress glTF buffers\n");
     print("       tenon assets PROJECT --pack ENTRY -o PACK.zip          Export assets and dependencies\n");
     print("       tenon assets PROJECT --unpack PACK.zip [--dry-run]     Import assets and dependencies\n");

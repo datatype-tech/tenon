@@ -31,7 +31,7 @@ tenon package Garden --target all -o Release
 
 | 工具 | 来源与产物 | 选项 |
 | --- | --- | --- |
-| [mipmap](mip-streaming.md) | PNG、JPEG → TVT | `space` 默认 `srgb`，数值、法线等数据贴图使用 `linear` |
+| [mipmap](mip-streaming.md) | PNG、JPEG → TVT | `space` 默认 `srgb`，数值、法线等数据贴图使用 `linear`。`"tiles": true` 选择 TVT2 分块 |
 | [meshpack](scenes.md) | 单文件 GLB → 压缩 GLB | `extension` 默认 `khr`，也可选择 `ext` |
 | [cluster](virtual-mesh.md) | 静态 glTF、GLB → TVG | `part` 选取从 0 开始的网格编号 |
 | [navmesh](navigation.md) | 静态 glTF、GLB → TNAV | `part` 指向专用行走面，`space` 可选 `xz` 或保留楼层高度的 `xyz` |

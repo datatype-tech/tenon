@@ -136,6 +136,7 @@ export function residency(metric,streaming) {
         pending:metric(8), limited:metric(9), blocks:streaming()} : undefined;
     const mips = metric(39)>0 ? {bytes:metric(32),budget:metric(33),readBytes:metric(34),
         promotions:metric(35),drops:metric(36),pending:metric(37),spent:metric(38),count:metric(39),
-        failed:metric(40),limited:metric(41),roots:metric(42),staged:metric(43),blocks:streaming()} : undefined;
+        failed:metric(40),limited:metric(41),roots:metric(42),staged:metric(43),
+        tableBytes:metric(46),tiles:metric(47),tilePending:metric(48),tileLimited:metric(49),blocks:streaming()} : undefined;
     return {pages,regions,mips};
 }

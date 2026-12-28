@@ -114,7 +114,7 @@ Linux 完整渲染器和游戏可以加 `--save-film shots/first.exr`。运行 `
 - [网页模板和字体](guides/web-template.md)说明如何自定义播放器外框和导入 HUD 字体。
 - [实时光追](guides/live-rays.md)包括采样宽度、静止细化、画面滤镜与帧检查。开发者可在 [Graphics](guides/upscaling.md) 设置抗锯齿和 DLSS 权限。
 - [组合预制体与引用图](guides/prefabs.md)保留关卡覆盖，支持逐层更新和拆分。[资源包](guides/prefabs.md#跨工程资源包)可携带场景、依赖与合并历史跨项目使用。配置[增量导入](guides/imports.md)后，构建会检查源模型、缓冲和贴图，只刷新受影响的产物。
-- [贴图流送](guides/mip-streaming.md)用 `tenon mipmap` 生成贴图层级，按投影大小和预算分块读取，支持断网时保留低清层。
+- [贴图流送](guides/mip-streaming.md)用 `tenon mipmap` 生成贴图层级，按投影大小和预算分块读取。`--tiles` 支持按 UV 区域加载高清瓦片、局部回收和断网时保留低清层。
 - [静态模型分页](guides/virtual-mesh.md)用 `tenon cluster` 构建层次网格并限制解码内存。
 - [关卡编辑器](guides/editor.md)支持在浏览器中拾取物体、拖动三轴控制柄、修改材质与灯光、光追预览、撤销和保存。
 - [调试与分析](guides/debugging.md)介绍 F3 帧统计、F6 冻结、F7 单步、像素拾取、场景树和性能记录。用 `--inspect frame.html` 生成可点击的离线检查报告。工作台的“帧分析”可以比较网页和桌面记录，`tenon frames a.json b.json -o compare.html` 会把两份数据和分析工具打包到同一页。

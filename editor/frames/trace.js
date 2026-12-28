@@ -12,7 +12,9 @@ const TenonTrace = (() => {
     };
     const mips = m => ({mipBytes:mib(m?.bytes), mipBudget:mib(m?.budget), mipRoots:mib(m?.roots),
         mipRead:mib(m?.readBytes), mipUp:m?.promotions, mipDown:m?.drops, mipCount:m?.count,
-        mipWaiting:m?.pending, mipErrors:m?.failed, mipLimited:m?.limited, mipStaged:mib(m?.staged)});
+        mipWaiting:m?.pending, mipErrors:m?.failed, mipLimited:m?.limited, mipStaged:mib(m?.staged),
+        tileIndex:m?.tableBytes || undefined, tileCount:m?.tableBytes ? m.tiles : undefined,
+        tileWaiting:m?.tableBytes ? m.tilePending : undefined, tileLimited:m?.tableBytes ? m.tileLimited : undefined});
     const regions = r => ({regionBytes:mib(r?.bytes), regionBudget:mib(r?.budget), regionTotal:mib(r?.readBytes),
         regionReuse:r?.reused, regionSaved:mib(r?.reusedBytes),
         regionEvictions:r?.evicted, regionPending:r?.pending,regionBlocks:r?.spent,
@@ -120,7 +122,8 @@ const TenonTrace = (() => {
         gpuFixed:['池外缓冲','MiB'], gpuBinding:['单缓冲上限','MiB'],
         heapUsage:['驱动估计用量','MiB'], heapBudget:['驱动预算','MiB'],
         mipBytes:['贴图驻留','MiB'], mipBudget:['贴图预算','MiB'], mipRead:['贴图累计读取','MiB'],
-        mipUp:['累计升级','级'], mipDown:['累计回收','级'], mipErrors:['损坏层级','级'],
+        mipUp:['累计升级','块或级'], mipDown:['累计回收','块或级'], mipErrors:['损坏贴图数据','块或级'],
+        tileCount:['驻留瓦片','块'], tileWaiting:['等待瓦片','块'], tileLimited:['受限瓦片','块'],
         regionReuse:['跨区复用纹理','次'],regionSaved:['累计复用纹理','MiB'],
         vertexWrite:['顶点写入','MiB'], regionTime:['场景准备','ms'], regionBytes:['区域缓存','MiB'], regionTotal:['区域累计读取','MiB']
     };

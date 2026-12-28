@@ -43,9 +43,41 @@ static inline int map_edge(int k, int size, unsigned mode) {
         return (mode & 3u) ? size - 1 : 0;
     return k;
 }
+static inline bool map_tiled(const Texture* t) {
+    return (t->flags & MAP_TILED) && (t->width > 64 || t->height > 64);
+}
+static inline void map_coarser(Texture* t) {
+    t->offset += map_tiled(t) ? ((t->width + 63) / 64) * ((t->height + 63) / 64)
+                              : t->width * t->height;
+    t->width = (t->width + 1) / 2;
+    t->height = (t->height + 1) / 2;
+}
+
+// Filter in the resident mip's coordinate system. Dividing each original
+// tap independently would turn missing high-resolution tiles into point samples.
+static inline Texture map_resident(const uint32_t* pixels, Texture t, float u, float v) {
+    if (map_tiled(&t)) {
+        uint32_t x = map_edge((int)(u * t.width), t.width, t.flags);
+        uint32_t y = map_edge((int)(v * t.height), t.height, t.flags >> 2);
+        uint32_t page = pixels[t.offset + x / 64 + ((t.width + 63) / 64) * (y / 64)];
+        for (uint32_t i = 0; i < (page >> 28); ++i)
+            map_coarser(&t);
+    }
+    return t;
+}
+
 static inline uint32_t map_pixel(const uint32_t* pixels, const Texture* t, int x, int y) {
-    return pixels[t->offset + map_edge(x, t->width, t->flags) +
-                  t->width * map_edge(y, t->height, t->flags >> 2)];
+    uint32_t u = map_edge(x, t->width, t->flags);
+    uint32_t v = map_edge(y, t->height, t->flags >> 2);
+    if (!map_tiled(t))
+        return pixels[t->offset + u + t->width * v];
+    uint32_t page = pixels[t->offset + u / 64 + ((t->width + 63) / 64) * (v / 64)];
+    uint32_t scale = 1u << (page >> 28);
+    u /= scale;
+    v /= scale;
+    unsigned remaining = (t->width + scale - 1) / scale - (u / 64) * 64;
+    unsigned stride = remaining < 64 ? remaining : 64;
+    return pixels[(page & 0x0fffffffu) + u % 64 + stride * (v % 64)];
 }
 static inline float map_alpha(const uint32_t* pixels, const Texture* t, int x, int y) {
     return (map_pixel(pixels, t, x, y) >> 24) * (1.0f / 255);
@@ -55,8 +87,12 @@ static inline float coverage(const uint32_t* pixels, const Texture* t, const Map
         return 1;
     float x, y;
     map_coord(t, op, uv, &x, &y);
-    x = map_repeat(x, t->flags) * t->width;
-    y = map_repeat(y, t->flags >> 2) * t->height;
+    x = map_repeat(x, t->flags);
+    y = map_repeat(y, t->flags >> 2);
+    Texture level = map_resident(pixels, *t, x, y);
+    t = &level;
+    x *= t->width;
+    y *= t->height;
     if (t->flags & 16)
         return map_alpha(pixels, t, (int)x, (int)y);
     int i = (int)floorf(x - .5f), j = (int)floorf(y - .5f);

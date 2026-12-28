@@ -1,11 +1,11 @@
-#include "mipstream.h"
+#include "tiled.h"
 #include <stdio.h>
 #ifdef TENON_PORTABLE
 #include "resources.h"
 #endif
 _Static_assert(sizeof(TvtHeader) == 32 && sizeof(TvtEntry) == 12, "TVT1 directory");
 
-static uint32_t adler(uint32_t sum, const void* data, uint32_t size) {
+uint32_t tvt_check(uint32_t sum, const void* data, uint32_t size) {
     const unsigned char* src = data;
     uint32_t a = sum & 65535, b = sum >> 16;
     while (size) {
@@ -21,7 +21,7 @@ static uint32_t adler(uint32_t sum, const void* data, uint32_t size) {
     return a | (b << 16);
 }
 
-static bool read_at(const TvtImage* img, uint32_t at, void* out, uint32_t len) {
+bool tvt_read(const TvtImage* img, uint32_t at, void* out, uint32_t len) {
     if (at > img->size || len > img->size - at)
         return false;
 #ifdef TENON_PORTABLE
@@ -42,7 +42,7 @@ int tvt_block(TvtImage* img, uint32_t level, uint32_t start, void* out, uint32_t
     if (start % TVT_BLOCK || start >= e.length || len > TVT_BLOCK || len > e.length - start)
         return -1;
     if (img->h.magic == TVT_FULL)
-        return read_at(img, e.offset + start, out, len) ? 1 : -1;
+        return tvt_read(img, e.offset + start, out, len) ? 1 : -1;
 #ifdef TENON_PORTABLE
     uint32_t key = img->mips[level].key + start / TVT_BLOCK;
     if (level < img->h.root)
@@ -53,7 +53,7 @@ int tvt_block(TvtImage* img, uint32_t level, uint32_t start, void* out, uint32_t
 
 bool tvt_decode(TvtImage* img, uint32_t i, const uint8_t* src) {
     const TvtEntry e = img->entries[i];
-    if (adler(1, src, e.length) != e.check)
+    if (tvt_check(1, src, e.length) != e.check)
         return false;
     uint32_t n = tvt_pixels(img, i);
     uint32_t* dst = malloc(n * 4);
@@ -67,13 +67,15 @@ bool tvt_decode(TvtImage* img, uint32_t i, const uint8_t* src) {
 
 static bool directory(TvtImage* img, bool srgb) {
     TvtHeader* h = &img->h;
-    if (!read_at(img, 0, h, sizeof(*h)) || h->srgb != srgb || !h->width || h->width > 8192 ||
+    if (!tvt_read(img, 0, h, sizeof(*h)) || h->srgb != srgb || !h->width || h->width > 8192 ||
         !h->height || h->height > 8192 || !h->levels || h->levels > TVT_LEVELS ||
         h->root != (h->levels > 7 ? h->levels - 7 : 0) || mip_size(h->width, h->height) > MAX_TEXELS)
         return false;
+    if (h->magic == TVT_TILED || h->magic == TVT_BOOK)
+        return tvt_tile_index(img);
     uint32_t bytes = h->levels * sizeof(TvtEntry);
-    if (!read_at(img, sizeof(*h), img->entries, bytes) ||
-        adler(adler(1, (const uint8_t*)h + 4, 24), img->entries, bytes) != h->check)
+    if (!tvt_read(img, sizeof(*h), img->entries, bytes) ||
+        tvt_check(tvt_check(1, (const uint8_t*)h + 4, 24), img->entries, bytes) != h->check)
         return false;
     uint32_t w = h->width, height = h->height, cursor = sizeof(*h) + bytes, keys = 0;
     for (unsigned i = 0; i < h->levels; ++i) {
@@ -91,14 +93,20 @@ static bool directory(TvtImage* img, bool srgb) {
     }
     if (cursor != h->length)
         return false;
-    cursor = sizeof(*h) + bytes;
-    if (h->magic == TVT_FULL) {
+    return tvt_tail(img, bytes, keys);
+}
+
+bool tvt_tail(TvtImage* img, uint32_t bytes, uint32_t keys) {
+    const TvtHeader* h = &img->h;
+    uint32_t cursor = sizeof(*h) + bytes;
+    if (h->magic == TVT_FULL || h->magic == TVT_TILED) {
         if (img->size != h->length)
             return false;
         cursor = img->entries[h->root].offset;
     } else {
         uint32_t end = cursor + h->length - img->entries[h->root].offset;
-        if (h->magic != TVT_SPLIT || !img->embedded || end + keys * 32 != img->size)
+        if ((h->magic != TVT_SPLIT && h->magic != TVT_BOOK) || !img->embedded ||
+            end + keys * 32 != img->size)
             return false;
         img->keys = img->embedded + end;
     }
@@ -106,7 +114,7 @@ static bool directory(TvtImage* img, bool srgb) {
     for (unsigned i = h->root; i < h->levels; ++i) {
         uint32_t size = img->entries[i].length;
         uint8_t* data = malloc(size);
-        bool ok = data && read_at(img, cursor, data, size) && tvt_decode(img, i, data);
+        bool ok = data && tvt_read(img, cursor, data, size) && tvt_decode(img, i, data);
         free(data);
         if (!ok)
             return false;
@@ -120,6 +128,7 @@ void tvt_close(TvtImage* img) {
         return;
     for (unsigned i = 0; i < TVT_LEVELS; ++i)
         free(img->mips[i].pixels);
+    tvt_tile_close(img->tiles);
     free(img->encoded);
     free(img->path);
     free(img);

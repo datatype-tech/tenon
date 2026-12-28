@@ -123,6 +123,8 @@ export function inspect(canvas, engine, english, visible, streaming) {
             const m=point.mips;
             el('counters').textContent += ' · Mips '+Math.ceil(m.bytes/1024)+' / '+
                 Math.ceil(m.budget/1024)+' KiB · '+m.pending+' pending'+(m.failed?' · '+m.failed+' failed':'');
+            if (m.tableBytes) el('counters').textContent += ' · Tiles '+m.tiles+
+                ' / '+m.tilePending+' pending / '+m.tileLimited+' limited';
         }
         if (point.pages) {
             const p = point.pages;

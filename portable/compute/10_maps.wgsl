@@ -30,15 +30,36 @@ fn edge(x:i32,size:u32,mode:u32) -> u32 {
     if ((mode & 3u)!=0u) { return u32(clamp(x,0,n-1)); }
     return u32(select(select(x,0,x>=n),n-1,x<0));
 }
+fn tiledMap(m:Map) -> bool {
+    return (m.flags & 512u)!=0u && max(m.dims.x,m.dims.y)>64u;
+}
+fn mapAddress(m:Map,x:u32,y:u32) -> u32 {
+    if (!tiledMap(m)) { return m.start+x+m.dims.x*y; }
+    let page=atlas[m.start+x/64u+((m.dims.x+63u)/64u)*(y/64u)];
+    let scale=1u<<(page>>28u);
+    let u=x/scale;
+    let v=y/scale;
+    let pitch=min(64u,(m.dims.x+scale-1u)/scale-u/64u*64u);
+    return (page & 0x0fffffffu)+u%64u+pitch*(v%64u);
+}
 fn texel(m:Map,p:vec2i,srgb:bool) -> vec4f {
-    let idx=m.start+edge(p.x,m.dims.x,m.flags)+m.dims.x*edge(p.y,m.dims.y,m.flags>>2u);
+    let idx=mapAddress(m,edge(p.x,m.dims.x,m.flags),edge(p.y,m.dims.y,m.flags>>2u));
     let c=unpack4x8unorm(atlas[idx]);
     if (!srgb) { return c; }
     let v=select(pow((c.xyz+0.055)/1.055,vec3f(2.4)),c.xyz/12.92,c.xyz<=vec3f(0.04045));
     return vec4f(v,c.w);
 }
-fn layer(m:Map,srgb:bool) -> vec4f {
-    let q=vec2f(wrap(m.st.x,m.flags),wrap(m.st.y,m.flags>>2u))*vec2f(m.dims);
+fn layer(source:Map,srgb:bool) -> vec4f {
+    var m=source;
+    let st=vec2f(wrap(m.st.x,m.flags),wrap(m.st.y,m.flags>>2u));
+    if (tiledMap(m)) {
+        let p=vec2i(st*vec2f(m.dims));
+        let x=edge(p.x,m.dims.x,m.flags);
+        let y=edge(p.y,m.dims.y,m.flags>>2u);
+        let page=atlas[m.start+x/64u+((m.dims.x+63u)/64u)*(y/64u)];
+        for (var k=0u;k<(page>>28u);k++) { m=coarser(m); }
+    }
+    let q=st*vec2f(m.dims);
     if ((m.flags & 16u)!=0u) { return texel(m,vec2i(q),srgb); }
     let i=vec2i(floor(q-0.5));
     let s=fract(q-0.5);
@@ -46,7 +67,8 @@ fn layer(m:Map,srgb:bool) -> vec4f {
                mix(texel(m,i+vec2i(0,1),srgb),texel(m,i+vec2i(1),srgb),s.x),s.y);
 }
 fn coarser(m:Map) -> Map {
-    return Map((m.dims+1u)/2u,m.start+m.dims.x*m.dims.y,m.flags,m.st,m.strength,m.texels);
+    let cells=select(m.dims,(m.dims+63u)/64u,tiledMap(m));
+    return Map((m.dims+1u)/2u,m.start+cells.x*cells.y,m.flags,m.st,m.strength,m.texels);
 }
 // Ray differentials use the area of a projected pixel footprint. Compute
 // mips in the original UV set so wrapping cannot produce spurious seams.

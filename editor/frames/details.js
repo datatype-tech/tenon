@@ -70,10 +70,12 @@ const TenonDetails = (() => {
             ['本帧主机写入',numeric(row.written) ? format(row.written*1024,'KiB') : undefined]
         ]);
         card('贴图流送', [
-            ['贴图数量',n('mipCount')], ['驻留像素',n('mipBytes','MiB')], ['预算',n('mipBudget','MiB')],
+            ['贴图数量',n('mipCount')], ['驻留用量',n('mipBytes','MiB')], ['预算',n('mipBudget','MiB')],
             ['常驻低清层',n('mipRoots','MiB')], ['已暂存',n('mipStaged','MiB')], ['累计读取',n('mipRead','MiB')],
             ['累计升级',n('mipUp')], ['累计回收',n('mipDown')], ['等待加载',n('mipWaiting')],
-            ['预算受限',n('mipLimited')], ['读取失败',n('mipErrors')]
+            ['预算受限',n('mipLimited')], ['读取失败',n('mipErrors')],
+            ['页表字节',n('tileIndex')], ['驻留瓦片',n('tileCount')],
+            ['瓦片待加载',n('tileWaiting')], ['瓦片受限',n('tileLimited')]
         ]);
         card('网格分页', [
             ['已加载页', numeric(row.resident) ? n('resident')+' / '+format(row.total) : undefined],

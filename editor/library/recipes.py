@@ -69,6 +69,8 @@ def parse(root, spec):
     allowed = {"tool", "source", "output", field}
     if tool == "navmesh":
         allowed.add("space")
+    if tool == "mipmap":
+        allowed.add("tiles")
     if set(spec) - allowed:
         raise ValueError(f"{tool} 不支持额外参数")
     if file(root, src).suffix not in types or file(root, out, True).suffix != suffix:
@@ -79,6 +81,11 @@ def parse(root, spec):
         if val not in choices and (choices or type(val) is not int or not 0 <= val < (1 << 31)):
             raise ValueError(f"{tool} 的 {field} 参数无效")
         args = ["--"+field, str(val)]
+    if tool == "mipmap" and "tiles" in spec:
+        if type(spec["tiles"]) is not bool:
+            raise ValueError("mipmap 的 tiles 应为布尔值")
+        if spec["tiles"]:
+            args.append("--tiles")
     if tool == "navmesh" and "space" in spec:
         if spec["space"] not in ("xz", "xyz"):
             raise ValueError("navmesh 的 space 应为 xz 或 xyz")

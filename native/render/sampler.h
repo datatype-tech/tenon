@@ -74,8 +74,12 @@ static inline Vec4 map_lerp(Vec4 a, Vec4 b, float t) {
 
 static inline Vec4 map_level(const uint32_t* pixels, const Texture* t, float u, float v,
                              bool srgb) {
-    float x = map_repeat(u, t->flags) * t->width;
-    float y = map_repeat(v, t->flags >> 2) * t->height;
+    float x = map_repeat(u, t->flags);
+    float y = map_repeat(v, t->flags >> 2);
+    Texture level = map_resident(pixels, *t, x, y);
+    t = &level;
+    x *= t->width;
+    y *= t->height;
     if (t->flags & 16)
         return map_value(pixels, t, (int)x, (int)y, srgb);
     int i = (int)floorf(x - .5f), j = (int)floorf(y - .5f);
@@ -85,12 +89,6 @@ static inline Vec4 map_level(const uint32_t* pixels, const Texture* t, float u, 
     Vec4 b =
         map_lerp(map_value(pixels, t, i, j + 1, srgb), map_value(pixels, t, i + 1, j + 1, srgb), x);
     return map_lerp(a, b, y);
-}
-
-static inline void map_coarser(Texture* t) {
-    t->offset += t->width * t->height;
-    t->width = (t->width + 1) / 2;
-    t->height = (t->height + 1) / 2;
 }
 
 static inline float map_amount(Texture t) {

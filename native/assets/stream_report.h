@@ -28,9 +28,10 @@ static inline void stream_report(FILE* out, int64_t atlas) {
     }
     if (atlas && tenon_texture_metric(atlas, 7) > 0) {
         static const char* const keys[] = {"bytes", "budget", "readBytes", "promotions", "drops", "pending",
-                                           "spent", "count", "failed", "limited", "roots", "staged"};
+                                           "spent", "count", "failed", "limited", "roots", "staged",
+                                           "tableBytes", "tiles", "tilePending", "tileLimited"};
         fputs(",\"mips\":{", out);
-        for (int i = 0; i < 12; ++i)
+        for (int i = 0; i < 16; ++i)
             fprintf(out, "%s\"%s\":%" PRId64, i ? "," : "", keys[i], tenon_texture_metric(atlas, i));
         fputc('}', out);
     }

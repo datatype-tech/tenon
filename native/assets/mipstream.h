@@ -17,6 +17,7 @@ typedef struct {
 
 typedef struct TvtImage {
     TvtHeader h;
+    struct TvtTiles* tiles;
     TvtEntry entries[TVT_LEVELS];
     TvtMip mips[TVT_LEVELS];
     char* path;
@@ -32,6 +33,7 @@ typedef struct TexPool {
     TvtImage* links[MAX_MATERIALS][MAP_COUNT];
     uint32_t n, roots, budget, rate, spent, pending, resident, failures, limited;
     uint64_t read, promotions, drops;
+    uint32_t pages, loaded, wanted, denied;
     // Pending I/O retains no host pointer. Each in-flight level is already
     // included in the decoded target. Track encoded staging separately.
     uint64_t turn;
