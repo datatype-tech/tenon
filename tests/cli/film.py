@@ -89,6 +89,7 @@ def roundtrip(root, backend):
     if backend == "cpu":
         assert initial.read_bytes() == after.read_bytes()
         reject(root, film, original, table, row)
+        consistency(root)
     move = root / "moving.exr"
     run(*opts, "--frames", 2, "--orbit", 8, "--shutter", 270, "--aa", "fxaa",
         "--filter", "convex", "--filter-strength", 66, "--save-film", move,
@@ -134,6 +135,31 @@ def moments(root, backend):
     for y in range(h):
         offset = first + y * (8 + 68*w) + 64*w
         assert data[offset:offset+4*w] == bytes(4*w)
+
+
+def consistency(root):
+    # Identical radiance, geometry, material and sample count. Only the per-path
+    # distribution changes. A steady highlight must survive, a single hot path
+    # should be smoothed into the surrounding surface.
+    source, dest = root / "light.exr", root / "value.pfm"
+    w, h = 33, 33
+    run("--width", w, "--height", h, "--quality", "photo", "--aperture", 0,
+        "--save-film", source, "-o", root / "lit.png")
+    data = bytearray(source.read_bytes())
+    _, row = inspect(bytes(data), w, h)
+    fields = (.10, .10, .10, 3, .6, .6, .6, 4, 0, 0, 0, 0, 1, 0, .35, 4, 0)
+    for y in range(h):
+        for k, value in enumerate(fields):
+            struct.pack_into(f"<{w}f", data, row+y*(8+68*w)+4*w*k, *([value]*w))
+    center = row+(h//2)*(8+68*w)+4*(w//2)
+    for k in range(3):
+        struct.pack_into("<f", data, center+4*w*k, 1.5)
+    for noise in (0, 1.96):
+        struct.pack_into("<f", data, center+4*w*16, noise)
+        source.write_bytes(data)
+        develop(source, "--neutral", "-o", dest)
+        value = pfm(dest, w, h, 3)[3*(w*h//2)]
+        assert (value > 1.45 if noise == 0 else .09 < value < .14), value
 
 
 def reject(root, file, data, table, row):

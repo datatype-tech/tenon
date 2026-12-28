@@ -37,6 +37,6 @@ tenon film shots/gallery.exr --aov-dir shots/passes --aov-format pfm -o shots/ag
 | `id roughness specularDistance` | 对象标识、粗糙度和镜面反射距离 |
 | `variance` | 按线性亮度估算的样本均值方差。只有一个样本时写入零 |
 
-对每个像素的 N 条路径，在线累计亮度偏差平方和 M2。N 大于 1 时保存 M2 / (N × (N − 1))。低差异采样和分层采样之间存在相关性，该数值适合用作滤波参考，无法替代独立重复渲染的统计误差。
+对每个像素的 N 条路径，在线累计亮度偏差平方和 M2。N 大于 1 时保存 M2 / (N × (N − 1))。滤波阶段将相对标准误差暂存在每像素一个字节中，不会更改原片中的浮点方差。低差异采样和分层采样之间存在相关性，该数值适合用作滤波参考，无法替代独立重复渲染的统计误差。
 
 `--info` 打印 JSON。`spp` 乘以 `strata` 的平方得到每像素实际路径数。`denoiser` 的 0、1、2 分别代表关闭、空间滤波和 à-trous 降噪。`tone` 的 0 到 3 对应 linear、aces、reinhard、filmic。`filter` 的 0 到 7 对应 off、convex、vignette、mono、cinema、warm、cool、sepia。
