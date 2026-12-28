@@ -1,6 +1,7 @@
 #include "gpu.h"
 #ifdef TENON_COMPUTE
 #include "context.h"
+#include "../../native/assets/page_vulkan.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -104,6 +105,10 @@ static bool open_device(void) {
 #undef OPEN
     vk.GetDeviceQueue(vk.device, vk.family, 0, &vk.queue);
     vk.GetPhysicalDeviceMemoryProperties(vk.gpu, &vk.memory);
+    vk.heap_feedback = tv_has_budget(vk.gpu, vk.EnumerateDeviceExtensionProperties);
+    port_pressure.binding = vk.max_range;
+    if (vk.heap_feedback)
+        tv_query(&port_pressure, vk.gpu, UINT32_MAX, vk.GetPhysicalDeviceMemoryProperties2);
     return compute_programs();
 }
 
@@ -154,6 +159,7 @@ void port_compute_stop(void) {
         dlclose(vk.library);
 #endif
     }
+    port_pressure = (TvPressure){0};
     vk = (Compute){0};
 }
 #else

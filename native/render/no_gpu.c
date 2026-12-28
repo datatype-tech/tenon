@@ -25,6 +25,7 @@ bool gpu_render(Gpu* gpu, Frame* frame, bool denoise) {
     return false;
 }
 
+void gpu_pressure(Gpu* gpu, Frame* frame) { (void)gpu; (void)frame; }
 void gpu_destroy(Gpu* gpu) { (void)gpu; }
 
 int64_t gpu_property(const Gpu* gpu, int field) {

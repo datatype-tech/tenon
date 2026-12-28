@@ -1,4 +1,5 @@
 #include "monitor.h"
+#include "../../native/assets/page_pressure.h"
 #include "inspect.h"
 #include "draw.h"
 #include "gpu.h"
@@ -174,7 +175,7 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     }
     materials += (particle_count + 3) / 4;
     packet.bytes[0] = sizeof(packet.data) + materials * sizeof(packet.table[0]);
-    if (!port_schedule_pages(&packet))
+    if (!port_schedule_pages(&packet, port_pressure.binding))
         return -1;
     return port_gpu_frame(&packet);
 }

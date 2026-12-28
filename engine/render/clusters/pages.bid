@@ -12,7 +12,8 @@ var Pages() => {
     private var view=c.doubles();
     var pool=import("engine.render.clusters.residency").Pool();
     var budget(kib) => pool.budget(kib);
-    var plan(world) => pool.plan(world,books);
+    var shared(kib) => pool.shared(kib);
+    var plan(frame,world) => pool.plan(frame,world,books);
     private var cut=import("engine.render.clusters.cut").Cut();
     var count() => books.length();
     var metric(part,key) => part<0 || part>=books.length() ? -1 : io.metric(books.get(part),key);
@@ -54,6 +55,12 @@ var Pages() => {
             if (f.error!="" || !(gpu>=6.0 && gpu<=98304.0) || gpu!=double(num(gpu)) || !pool.configure(num(gpu)))
                 return "gpu_kib must be a single shared scene budget from 6 to 98304 KiB";
         }
+        if (f.has("gpu_pool_kib")) {
+            const kib=f.number("gpu_pool_kib",0.0);
+            if (f.error!="" || !(kib>=1.0 && kib<=16777216.0) || kib!=double(num(kib)) ||
+                (pool.target()>0 && pool.target()!=num(kib)) || !pool.shared(num(kib)))
+                return "gpu_pool_kib must be a single shared graphics target from 1 to 16777216 KiB";
+        }
         const path=import("std.path").join(folder,file);
         if (!this.attach(world,id,path,world.material(id),num(kib),num(rate),error))
             return "cannot open virtual mesh "+file+" (check format, resident budget and shared settings)";
@@ -73,7 +80,7 @@ var Pages() => {
     var refresh(frame) => {
         if (books.length()==0) return false;
         if (view.length()!=21 || view.get(20)!=import("native.mesh").budget(frame,1)) return true;
-        if (this.pending()) return true;
+        if (pool.changed(frame) || this.pending()) return true;
         for (i in 0..20) if (view.get(i)!=import("native.rays").camera(frame,0,i)) return true;
         return false;
     }
@@ -92,6 +99,9 @@ var Pages() => {
         if (books.length()>0)
             print("Tenon | geometry slots {num}/{num} | gpu_kib {num} | constrained {num}\n",
                 pool.active(),pool.slots(),pool.kib(),pool.limited());
+        if (books.length()>0 && pool.memory(0)>0)
+            print("Tenon | GPU binding {num} | fixed {num} | reclaimable {num} | heap {num}/{num} bytes | gpu_pool_kib {num}\n",
+                pool.memory(0),pool.memory(1),pool.memory(2),pool.memory(4),pool.memory(3),pool.target());
         for (b in books)
             print("Tenon | pages {num}/{num} | resident {num}/{num} bytes | reads {num} ({num} bytes) | evicted {num} | pending {num} | limited {num}\n",
                 io.metric(b,4),io.metric(b,0),io.metric(b,2),io.metric(b,3),io.metric(b,5),

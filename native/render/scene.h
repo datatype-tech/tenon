@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "climate.h"
+#include "../assets/page_pressure.h"
 #include <assert.h>
 
 enum { MAX_VOLUMES = 512, VOLUME_GROUP = 16 };
@@ -113,6 +114,8 @@ typedef struct {
     uint32_t triangles, capacity, material_count;
     bool dirty, camera_set, completed, compute, masked, blended;
     Gpu* gpu;
+    TvPressure pressure;
+    uint32_t paged_faces;
     Bvh* bvh;
     struct Radiance* radiance;
     struct IndexedMesh* mesh;
@@ -139,6 +142,7 @@ typedef struct {
 
 Frame* rt_frame(int64_t id);
 Gpu* gpu_create(int index, bool require_gpu, bool compute, bool dlss, int* status);
+void gpu_pressure(Gpu* gpu, Frame* frame);
 int64_t gpu_property(const Gpu* gpu, int field);
 bool gpu_render(Gpu* gpu, Frame* frame, bool denoise);
 void gpu_destroy(Gpu* gpu);

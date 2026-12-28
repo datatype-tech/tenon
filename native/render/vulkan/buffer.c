@@ -62,6 +62,7 @@ bool buffer_create(Device* d, Buffer* b, VkDeviceSize size, VkBufferUsageFlags u
     if (!VK_OK(vkAllocateMemory(d->device, &alloc, NULL, &b->memory)) ||
         !VK_OK(vkBindBufferMemory(d->device, b->buffer, b->memory, 0)))
         goto fail;
+    b->heap = d->memory.memoryTypes[type].heapIndex;
     if (host) {
         b->cached = (d->memory.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) != 0;
         b->coherent =

@@ -105,8 +105,11 @@ static void metadata(void) {
     if (screen.hardware && b.active)
         fprintf(out,
                 ",\"pool\":{\"active\":%u,\"resident\":%u,\"capacity\":%u,\"budget\":%u,"
-                "\"hits\":%u,\"evictions\":%u,\"written\":%u}",
-                b.active, b.resident, b.capacity, b.budget, b.hits, b.evictions, b.vertex_bytes);
+                "\"hits\":%u,\"evictions\":%u,\"written\":%u,\"binding\":%" PRId64
+                ",\"fixed\":%" PRId64 ",\"heapBudget\":%" PRId64 ",\"heapUsage\":%" PRId64 "}",
+                b.active, b.resident, b.capacity, b.budget, b.hits, b.evictions, b.vertex_bytes,
+                tenon_pages_memory(1, 0), tenon_pages_memory(1, 1),
+                tenon_pages_memory(1, 3), tenon_pages_memory(1, 4));
     if (metrics.gpu_mask) {
         const char* const stages[] = {"trace", "fill", "resolve"};
         const char* separator = "";

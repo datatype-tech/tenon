@@ -29,7 +29,7 @@ extern const uint32_t port_kernel_bytes;
 bool port_compute_start(bool require);
 void port_compute_stop(void);
 #endif
-bool port_schedule_pages(PortPacket* packet);
+bool port_schedule_pages(PortPacket* packet, uint64_t binding);
 int port_accelerate(const void* points, int vertices, const void* faces, int count);
 int port_gpu_frame(const PortPacket* packet);
 #endif

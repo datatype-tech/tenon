@@ -111,8 +111,20 @@ static bool pack(const Point* input, uint32_t vertices, const Face* faces, uint3
     return true;
 }
 
-bool port_schedule_pages(PortPacket* p) {
+bool port_schedule_pages(PortPacket* p, uint64_t binding) {
     p->pool = (PagePlan){0};
+    // A mixed packet also contains ordinary vertices. Clamp unused cache
+    // slots before growing, even if that tail changed during this upload.
+    if (used && binding) {
+        uint64_t reserved = (uint64_t)paged * sizeof(Point);
+        if (p->bytes[1] < reserved || p->bytes[1] - reserved > binding)
+            return false;
+        uint64_t cap = (binding - (p->bytes[1] - reserved)) / (PAGE_POINTS * sizeof(Point));
+        if (cap < used)
+            return false;
+        if (cap < limit)
+            limit = (uint32_t)cap;
+    }
     bool changed = !valid || p->geometry != last_revision || limit != arena.plan.budget ||
                    used != arena.plan.active || paged != last_paged;
     last_paged = paged;

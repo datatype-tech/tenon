@@ -2,6 +2,7 @@
 // No graphics driver required. Exercise interleaved indexed and paged geometry.
 #include "resident.h"
 #include "slots.h"
+#include "assets/page_pressure.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -14,6 +15,7 @@
     } while (0)
 static Point gpu[PAGE_POINTS * 4 + 9];
 static unsigned written, serial;
+static uint64_t binding;
 static PagePlan result;
 
 static int frame(int a, int b, uint32_t slots, int repeated) {
@@ -32,7 +34,7 @@ static int frame(int a, int b, uint32_t slots, int repeated) {
         ++serial;
     PortPacket packet = {
         .geometry = serial, .input = {NULL, p, faces}, .bytes = {0, sizeof(p), sizeof(faces)}};
-    CHECK(port_schedule_pages(&packet));
+    CHECK(port_schedule_pages(&packet, binding));
     result = packet.pool;
     CHECK(result.active == 2 && result.active <= result.resident);
     CHECK(result.resident <= result.capacity && result.capacity <= result.budget);
@@ -53,7 +55,38 @@ static int frame(int a, int b, uint32_t slots, int repeated) {
     return 0;
 }
 
+static int pressure(void) {
+    const uint64_t slot = TV_SLOT_BYTES;
+    TvPressure p = {0}, other = {0};
+    CHECK(tv_admit(&p, 0) == TV_MAX_SLOTS);
+    tv_measure(&p, slot * 13, slot * 24, slot * 9, slot * 5);
+    CHECK(p.fixed == slot * 19 && p.ordinary == slot * 4);
+    CHECK(tv_admit(&p, 0) == 9);
+    CHECK(tv_admit(&p, 23 * 6) == 4);
+    p.budget = slot * 60;
+    p.usage = slot * 41;
+    CHECK(tv_admit(&p, 0) == 3);
+    p.usage = UINT64_MAX;
+    CHECK(tv_admit(&p, 0) == 1);
+    CHECK(tv_admit(&other, 0) == TV_MAX_SLOTS);
+    p.usage = 0;
+    for (int i = 0; i < 100; ++i)
+        CHECK(tv_admit(&p, 0) == 1);
+    for (int i = 1; i <= 30; ++i) {
+        p.usage = i == 17 ? 17 * slot : 0;
+        tv_measure(&p, slot * 13, slot * 24, slot * 9, slot * 5);
+        CHECK(tv_admit(&p, 0) == (i < 30 ? 1 : 6));
+    }
+    CHECK(tv_admit(&p, 1) == 1);
+    p.budget = 0;
+    CHECK(tv_admit(&p, 0) == 9);
+    tv_measure(&p, 100, 7000, 7000, 400);
+    CHECK(tv_admit(&p, 0) == 1);
+    return 0;
+}
+
 int main(void) {
+    CHECK(pressure() == 0);
     CHECK(frame(1, 2, 3, 0) == 0 && result.hits == 0 && written == 18 * sizeof(Point));
     CHECK(frame(1, 2, 3, 1) == 0 && result.hits == 2 && written == 0);
     CHECK(frame(1, 3, 3, 0) == 0 && result.hits == 1 && result.evictions == 0);
@@ -66,6 +99,10 @@ int main(void) {
     CHECK(!port_record_pages(0, 33, 1, 1));
     CHECK(port_record_pages(0, 33, 2, 1));
     CHECK(!port_record_pages(33, 1, 2, 2));
+    binding = (PAGE_POINTS * 2 + 9) * sizeof(Point);
+    CHECK(frame(9, 2, 4096, 0) == 0 && result.capacity == 2);
+    PortPacket packet = {.bytes = {0, 18 * sizeof(Point)}};
+    CHECK(!port_schedule_pages(&packet, binding - 1));
     port_free_resident();
     return 0;
 }

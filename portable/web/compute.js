@@ -2,7 +2,7 @@
 // buffers through short LOD changes. Never replace active temporal history.
 const excess = (size,n) => size>=2*n && size-n>=4*1024*1024;
 
-export async function pipeline(device,world,code,software,canvas,monitor) {
+export async function pipeline(device,world,code,software,canvas,monitor,storage) {
     const stage = GPUShaderStage.COMPUTE;
     const entries = Array.from({length:8},(_,binding)=>({binding,visibility:stage,
         buffer:{type:binding<6?'read-only-storage':'storage'}}));
@@ -48,7 +48,8 @@ export async function pipeline(device,world,code,software,canvas,monitor) {
             const spare = excess(size,n);
             idle[i] = spare ? Math.min(60,idle[i]+1) : 0;
             const trim = (i===6 || i===7) ? spare && reset : idle[i]===60;
-            const fresh = !buffers[i] || size<n || trim;
+            const shrink = i===1 && pool && size-n>=4096;
+            const fresh = !buffers[i] || size<n || trim || shrink;
             if (fresh) {
                 buffers[i]?.destroy();
                 const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST |
@@ -84,7 +85,8 @@ export async function pipeline(device,world,code,software,canvas,monitor) {
         }
         const texture = buffers[5].size;
         const stats = {scene,texture,film,total:scene+texture+film,used,written};
-        if (pool) stats.pool=pool;
+        if (pool) stats.pool={...pool,binding:limit,fixed:stats.total-capacity*4608};
+        storage?.(limit,stats.total,buffers[1].size);
         monitor?.storage?.(stats);
         previous = revision;
         prevAtlas = atlas;

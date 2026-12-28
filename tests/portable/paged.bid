@@ -25,6 +25,9 @@ var Game() => {
         frame++;
         if (frame==4) scene.camera.target=[0.0,0.22,2.0];
         if (frame==5) scene.camera.target=[0.0,0.22,0.0];
+        // Simulate a competing allocation without moving the camera.
+        if (frame==7 && !scene.geometry.pages.shared(1)) return false;
+        if (frame==8 && !scene.geometry.pages.shared(0)) return false;
         if (!capture.render(id,scene)) return false;
         const pages=scene.geometry.pages;
         const drawn=stats.metric(id,0)-stats.metric(id,6);
@@ -40,6 +43,8 @@ var Game() => {
         if (frame==2 && (drawn<=coarse || pages.metric(0,5)!=3)) return false;
         if (frame==4 && (drawn!=coarse || stats.metric(id,7)!=1 || pages.metric(0,10)!=0)) return false;
         if (frame==5 && drawn<=coarse) return false;
+        if (frame==7 && (drawn!=coarse || pages.pool.slots()!=69)) return false;
+        if (frame==8 && (drawn<=coarse || pages.pool.slots()!=128)) return false;
         pages.report();
         return true;
     }

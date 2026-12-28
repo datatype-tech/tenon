@@ -3,6 +3,7 @@ import {pipeline} from './compute.js';
 // WebGPU compute only. A work item launches camera rays through the BVH.
 // Reconstruct missing samples, apply the display pass and present by copy.
 export function graphics(memory, canvas, choice, monitor, fail) {
+    let usage = [0,0,0];
     let device, trace, submitted = 0, forced = false, software = false;
     const pending = new Set();
     let closing = false;
@@ -33,6 +34,7 @@ export function graphics(memory, canvas, choice, monitor, fail) {
         world = fresh;
     };
     const api = {
+        storage(key) { return trace ? usage[key] : 0; },
         graphics() { return trace ? 1 : 0; },
         geometry(ptr) {
             if (!trace) return 0;
@@ -89,8 +91,10 @@ export function graphics(memory, canvas, choice, monitor, fail) {
             const data = new Uint8Array(memory().buffer, wasm.tenon_shader());
             const code = new TextDecoder().decode(data.slice(0, data.indexOf(0)));
             const target = world.cloneNode(false);
-            const compute = await pipeline(device,target,code,software,canvas,monitor);
+            const compute = await pipeline(device,target,code,software,canvas,monitor,
+                (limit,total,vertices)=>{ usage = [limit,total,vertices]; });
             if (failed || closing) return device.destroy();
+            usage[0] = Math.min(device.limits.maxBufferSize,device.limits.maxStorageBufferBindingSize);
             trace = compute;
             canvas.dataset.renderer = 'webgpu';
             canvas.dataset.adapter = software ? 'fallback' : 'device';

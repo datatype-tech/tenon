@@ -35,6 +35,8 @@ static int64_t create(int32_t backend, int32_t device_index, bool dlss) {
         int status;
         f->compute = backend >= 3;
         f->gpu = gpu_create(device_index, backend == 2 || backend == 4, f->compute, dlss, &status);
+        if (f->gpu)
+            gpu_pressure(f->gpu, f);
         if (!f->gpu) {
             free(f);
             return status;
@@ -100,7 +102,7 @@ int32_t tenon_rt_clear(int64_t id) {
     f->detail.terrain = false;
     f->climate.colors = 0;
     for (unsigned i = 0; i < 8; ++i) f->detail.stats[i] = 0;
-    f->material_count = f->scene.light_count = f->triangles = 0;
+    f->material_count = f->scene.light_count = f->triangles = f->paged_faces = 0;
     f->scene.smoke_count = 0;
     f->scene.dome = (Dome){0};
     f->scene.baked = (BakedLight){0};

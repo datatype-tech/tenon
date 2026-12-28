@@ -3,6 +3,8 @@
 
 #ifdef TENON_PORTABLE
 #include "../../portable/src/resident.h"
+#else
+#include "../render/scene.h"
 #endif
 
 int32_t tenon_pages_plan(int64_t stream, int32_t slots) {
@@ -59,6 +61,11 @@ int32_t tenon_pages_draw(int64_t stream, int32_t index, int64_t frame, int32_t m
         return 0;
 #ifdef TENON_PORTABLE
     int first = port_count();
+#else
+    Frame* target = rt_frame(frame);
+    if (!target)
+        return 0;
+    uint32_t first = target->triangles;
 #endif
     unsigned count = s->nodes[index].faces;
     for (unsigned i = 0; i < count; i++) {
@@ -88,6 +95,8 @@ int32_t tenon_pages_draw(int64_t stream, int32_t index, int64_t frame, int32_t m
     uint32_t key = (uint32_t)stream * 1664525u + (uint32_t)index * 73856093u + (uint32_t)object;
     if (!port_record_pages(first, port_count() - first, s->gpu_slots, key))
         return 0;
+#else
+    target->paged_faces += target->triangles - first;
 #endif
     return 1;
 }

@@ -9,6 +9,7 @@ typedef struct {
     VkDeviceMemory memory;
     VkDeviceSize size;
     VkDeviceAddress address;
+    uint32_t heap;
     void* mapped;
     bool coherent, cached;
     uint8_t* mirror;
@@ -22,6 +23,7 @@ typedef struct {
 
 struct Gpu {
     Device d;
+    bool heap_feedback;
     struct Ngx* ngx;
     VkCommandPool pool;
     VkCommandBuffer cmd;

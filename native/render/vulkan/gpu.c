@@ -1,4 +1,5 @@
 #include "gpu.h"
+#include "../../assets/page_vulkan.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -35,11 +36,25 @@ Gpu* gpu_create(int index, bool require_gpu, bool compute, bool dlss, int* statu
         goto fail;
     }
 #endif
+    g->heap_feedback = tv_has_budget(g->d.gpu, vkEnumerateDeviceExtensionProperties);
     *status = 1;
     return g;
 fail:
     gpu_destroy(g);
     return NULL;
+}
+
+void gpu_pressure(Gpu* g, Frame* f) {
+    TvPressure* p = &f->pressure;
+    bool ready = g->vertices.buffer != VK_NULL_HANDLE;
+    if (g->heap_feedback && (p->samples <= 1 || p->samples % 30 == 0))
+        tv_query(p, g->d.gpu, ready ? g->vertices.heap : UINT32_MAX,
+                 vkGetPhysicalDeviceMemoryProperties2);
+    uint64_t total = g->scene.size + g->texels.size + g->pixels.size + g->filtered.size +
+                     g->nodes.size + g->vertices.size + g->instance.size + g->sbt.size +
+                     g->blas.storage.size + g->tlas.storage.size;
+    tv_measure(p, g->d.properties.limits.maxStorageBufferRange, total, g->vertices.size,
+               (uint64_t)f->paged_faces * 3 * sizeof(Vertex));
 }
 
 int64_t gpu_property(const Gpu* g, int field) {
@@ -124,6 +139,11 @@ bool gpu_render(Gpu* g, Frame* frame, bool denoise) {
         return false;
     g->vertices.written = 0;
     if (frame->dirty) {
+        // Command submissions finish before the next scene upload. Return
+        // surplus pages promptly, including the tail of a mixed mesh buffer.
+        size_t needed = (size_t)frame->triangles * 3 * sizeof(Vertex);
+        if (frame->pressure.reclaimable && g->vertices.size > needed + 4095)
+            buffer_free(&g->d, &g->vertices);
         size_t bytes = frame->texel_count * sizeof(uint32_t);
         if (bytes > g->d.properties.limits.maxStorageBufferRange ||
             !(g->d.compute ? upload_compute(g, frame) : acceleration_build(g, frame)) ||
@@ -143,6 +163,7 @@ bool gpu_render(Gpu* g, Frame* frame, bool denoise) {
         !buffer_create(&g->d, &g->filtered, (denoise ? max_pixels : 1) * sizeof(Vec4),
                        VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true))
         return false;
+    gpu_pressure(g, frame);
     descriptors_update(g);
 
     for (uint32_t y = 0; y < h; y += tile_size) {

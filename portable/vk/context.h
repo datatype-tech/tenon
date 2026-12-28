@@ -8,6 +8,7 @@
 
 #define INSTANCE_OPS(X)                                                                            \
     X(DestroyInstance)                                                                             \
+    X(EnumerateDeviceExtensionProperties) X(GetPhysicalDeviceMemoryProperties2)                     \
     X(EnumeratePhysicalDevices)                                                                    \
     X(GetPhysicalDeviceProperties) X(GetPhysicalDeviceMemoryProperties)                            \
         X(GetPhysicalDeviceQueueFamilyProperties) X(CreateDevice) X(GetDeviceProcAddr)
@@ -34,7 +35,7 @@
 typedef struct {
     VkBuffer object;
     VkDeviceMemory memory;
-    uint32_t size, idle;
+    uint32_t size, idle, heap;
     void* mapped;
 } Storage;
 
@@ -65,7 +66,7 @@ typedef struct {
     uint32_t geometry, atlas, texels;
     uint32_t* packed;
     size_t capacity;
-    bool strict;
+    bool strict, heap_feedback;
 } Compute;
 extern Compute vk;
 bool compute_programs(void);

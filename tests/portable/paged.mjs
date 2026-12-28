@@ -30,13 +30,16 @@ export async function paged({load, result, script, expected, gpu, ticks}) {
             pages:trace.samples.map(s=>s.pages),pools:trace.samples.map(s=>s.buffers?.pool)};
     })()`);
     assert.ok(info.different>128*72/10,JSON.stringify(info));
-    assert.match(info.counters,/Pages 6\/525/);
-    assert.deepEqual(info.pages.map(p=>p.reads),[2,3,4,4,5,6]);
+    assert.match(info.counters,/Pages 7\/525/);
+    assert.deepEqual(info.pages.map(p=>p.reads),[2,3,4,4,5,6,6,7]);
     assert.ok(info.pages.every(p=>p.bytes>0 && p.bytes<=p.budget && p.evicted===0));
     assert.equal(info.pages[3].pending,0);
     if(gpu) {
         const p=info.pools;
-        assert.ok(p.every(b=>b.active<=b.resident && b.resident<=b.capacity && b.capacity<=b.budget && b.budget===128));
+        assert.ok(p.every(b=>b.active<=b.resident && b.resident<=b.capacity && b.capacity<=b.budget));
+        assert.deepEqual(p.map(b=>b.budget),[128,128,128,128,128,128,69,128]);
+        assert.ok(p[6].capacity===69 && p[7].active>69);
+        assert.ok(p.every(b=>b.binding>=b.capacity*4608 && b.fixed>0 && !b.heapBudget));
         assert.ok(p[1].evictions>0 && p[2].hits===p[2].active && p[2].written===0);
         assert.ok(p[3].written>0 && p[3].written<2196*144 && p[3].hits>0 && p[3].hits<69);
     }

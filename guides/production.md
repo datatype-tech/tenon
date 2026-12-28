@@ -7,7 +7,7 @@
 | 环节 | 已有能力和验证入口 | 尚需补齐的生产能力 |
 | --- | --- | --- |
 | 工程、关卡 | [TML 编辑器](editor.md)支持拾取、移动、材质、相机、撤销、保存冲突检测、光追预览和[预制体覆盖、跨关卡同步与资源引用](prefabs.md) | 仍需嵌套预制体、跨场景自动重构和多人协作。静态扫描无法穷举运行时组合的路径 |
-| 资产 | [glTF、GLB、材质和动画](scenes.md)、[meshopt 压缩与跨端解码](scenes.md#压缩-gltf-数据)，[细节层级和按页加载地形](detail.md)，[静态模型分层、分块传输与页缓存](virtual-mesh.md)，[GPU 顶点池和预算](virtual-mesh.md)、[跨区域预读模型与贴图](regions.md) | 仍需分区拼接、逐级纹理 mip 驻留和自动重导入依赖的测试 |
+| 资产 | [glTF、GLB、材质和动画](scenes.md)、[meshopt 压缩与跨端解码](scenes.md#压缩-gltf-数据)，[细节层级和按页加载地形](detail.md)，[静态模型分层、分块传输与页缓存](virtual-mesh.md)，[GPU 顶点池、驱动堆预算与自动调度](virtual-mesh.md#根据设备余量改变细节)、[跨区域预读模型与贴图](regions.md) | 仍需分区拼接、逐级纹理 mip 驻留和自动重导入依赖的测试 |
 | 画面 | Linux 完整版支持 Embree CPU、Vulkan 光追管线与计算路径。可检查 [HDR 环境](../tests/cli/dome.py)、[降噪](../tests/cli/photo.py)、[运动模糊](../tests/cli/shutter.py)、[烘焙光照](../tests/cli/bake.py)和[加载后的照明](../tests/portable/panorama.py) | 需要在目标独显、集显实测性能、显存、驱动和长时间稳定性。[轻量版常规帧](live-rays.md)使用 WebGPU、Vulkan 计算光追或 CPU 光追，[浏览器 CPU 光追](web-workers.md)可并行，仍需针对各设备测量实时帧率和线程开销 |
 | 动画、声音、过场 | [骨骼混合、IK、重定向、口型、分页音频和多声道空间混音](audio-animation.md)，[时间轴、事件与字幕](cinematics.md)，[动画状态机、过渡编辑和骨架预览](motion.md) | 还需分层状态机、可视化时间轴、曲线编辑与录音资产管理 |
 | 模拟 | 完整版提供 Jolt、布料和水面模拟。[多高度场分页](detail.md#创建高度场)支持独立更新与总预算。[共享刚体求解器](audio-animation.md#物理与特效)可跨端复用，支持盒、球、胶囊体的直线连续碰撞。[网格与多边形导航](navigation.md)支持 glTF 导出、分帧寻路和平面小队避让 | 需验证极端尺度、高速旋转与跨端长时间回放。还缺多层导航面、自动烘焙障碍物和大规模人群 |

@@ -1,5 +1,6 @@
 #ifdef TENON_COMPUTE
 #include "context.h"
+#include "../../native/assets/page_vulkan.h"
 #include "monitor.h"
 
 static void release(Storage* s) {
@@ -59,6 +60,7 @@ static bool create(Storage* s, uint32_t size, VkBufferUsageFlags usage, bool loc
         if (vk.MapMemory(vk.device, s->memory, 0, size, 0, &s->mapped) != VK_SUCCESS)
             return false;
     }
+    s->heap = vk.memory.memoryTypes[idx].heapIndex;
     s->size = size;
     return true;
 }
@@ -129,7 +131,8 @@ bool compute_buffers(const PortPacket* p) {
     for (int i = 0; i < GPU_BUFFERS; i++) {
         uint32_t n = p->bytes[i];
         Storage* s = &vk.io[i];
-        bool fresh = resize_buffer(i, n, reset);
+        bool shrink = i == 1 && port_pressure.reclaimable && s->size > n + 4095;
+        bool fresh = shrink || resize_buffer(i, n, reset);
         if (fresh && !allocate(i, n))
             return false;
         bytes.used += n;
@@ -168,6 +171,10 @@ bool compute_buffers(const PortPacket* p) {
         bytes.used += scratch;
     bytes.film += vk.io[GPU_BUFFERS].size;
     bytes.total = bytes.scene + bytes.texture + bytes.film;
+    if (vk.heap_feedback && port_pressure.samples % 30 == 0)
+        tv_query(&port_pressure, vk.gpu, vk.io[1].heap, vk.GetPhysicalDeviceMemoryProperties2);
+    tv_measure(&port_pressure, vk.max_range, bytes.total, vk.io[1].size,
+               (uint64_t)p->pool.capacity * 96 * 48);
     metrics.buffers = bytes;
     vk.geometry = p->geometry;
     vk.atlas = p->atlas;

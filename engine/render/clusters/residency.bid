@@ -7,10 +7,28 @@ var blocks(book,index) => (num(io.node(book,index,7))+31)/32;
 var Pool() => {
     private var state=import("std.collections").numbers();
     var init() => {
-        for (v in [0,0,0,0]) state.push(v);
+        for (v in [0,0,0,0,0,0,0,0]) state.push(v);
     }
     var kib() => state.get(0)==0 ? 98304 : state.get(0);
-    var slots() => this.kib()/6;
+    var maximum() => this.kib()/6;
+    var slots() => state.get(4)==0 ? this.maximum() : state.get(4);
+    var target() => state.get(5);
+    var memory(key) => io.memory(state.get(7),key);
+    var shared(kib) => {
+        if (kib<0 || kib>16777216) return false;
+        if (this.target()!=kib) {
+            state.set(5,kib);
+            state.set(3,this.revision()+1);
+        }
+        return true;
+    }
+    private var capacity(frame,roots) => {
+        const allowed=io.capacity(frame,this.target());
+        if (allowed<=0) return -1;
+        if (allowed<roots) return roots;
+        return allowed<this.maximum() ? allowed : this.maximum();
+    }
+    var changed(frame) => frame!=state.get(7) || this.slots()!=this.capacity(frame,state.get(6));
     var active() => state.get(1);
     var limited() => state.get(2);
     var revision() => state.get(3);
@@ -26,7 +44,7 @@ var Pool() => {
 
     // Prepay every visible instance's root, including objects behind the
     // camera. Earlier refinements can never starve later shadow casters.
-    var plan(world,books) => {
+    var plan(frame,world,books) => {
         state.set(1,0);
         state.set(2,0);
         if (books.length()==0) return true;
@@ -39,10 +57,15 @@ var Pool() => {
             const book=books.get(part);
             roots+=blocks(book,io.metric(book,0)-1);
         }
-        if (roots>this.slots()) {
+        if (roots>this.maximum()) {
             import("std.io").write_error("Tenon: gpu_kib cannot fit the visible virtual mesh roots\n");
             return false;
         }
+        const slots=this.capacity(frame,roots);
+        if (slots<1) return false;
+        state.set(4,slots);
+        state.set(6,roots);
+        state.set(7,frame);
         for (book in books) if (io.plan(book,this.slots())!=1) return false;
         state.set(1,roots);
         return true;

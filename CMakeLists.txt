@@ -86,6 +86,7 @@ add_library(tenon_native SHARED ${tenon_shared_physics}
     portable/net/client.c portable/net/worker.c portable/net/http_linux.c
     native/assets/regions.c native/assets/region_io.c
     native/page_writer.c native/assets/pages.c native/assets/page_cache.c native/assets/page_draw.c
+    native/assets/page_pressure.c
     native/assets/blit.c native/assets/sprite.c
     native/assets/atlas.c native/assets/irradiance.c native/assets/dome.c native/assets/mips.c native/assets/image.c native/assets/maps.c
     native/assets/compressed.c

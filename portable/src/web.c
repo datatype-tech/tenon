@@ -1,6 +1,7 @@
 #include "gpu.h"
 #include "render.h"
 #include "../../native/pages.h"
+#include "../../native/assets/page_pressure.h"
 #include "../../native/regions.h"
 #include "player.h"
 #include "sound.h"
@@ -19,6 +20,7 @@ __attribute__((export_name("tenon_shader"))) const char* port_shader(void) {
 __attribute__((export_name("tenon_page_metric"))) double port_page_metric(int32_t key) {
     return (double)(key < 16 ? tenon_pages_total(key) : tenon_regions_total(key - 16));
 }
+HOST(storage) extern double browser_storage(int key);
 HOST(geometry) extern int browser_geometry(const PortPacket* packet);
 HOST(next) extern int browser_next(int32_t* state);
 HOST(present) extern void browser_present(uint32_t* image);
@@ -56,6 +58,9 @@ int32_t tenon_port_open(const char* title) {
         return 0;
     int gpu = browser_graphics();
     screen.hardware = gpu > 0;
+    port_pressure = (TvPressure){0};
+    if (screen.hardware)
+        port_pressure.binding = (uint64_t)browser_storage(0);
     return gpu >= 0;
 }
 __attribute__((export_name("tenon_resize"))) int port_web_resize(int w, int h) {
@@ -80,6 +85,10 @@ __attribute__((export_name("tenon_video"))) int port_video(int samples, int aa, 
     options[FILTER] = style;
     options[FILTER_GAIN] = amount;
     screen.hardware = browser_graphics() > 0;
+    if (!screen.hardware)
+        port_pressure = (TvPressure){0};
+    else
+        port_pressure.binding = (uint64_t)browser_storage(0);
     return 1;
 }
 int32_t tenon_port_pad(int32_t kind, int32_t mask, const char* mark, const char* label) {
@@ -105,7 +114,13 @@ int port_gpu_frame(const PortPacket* packet) {
     _Static_assert(offsetof(PortPacket, bytes) == 24 && offsetof(PortPacket, width) == 56 &&
                        offsetof(PortPacket, pool) == 76 && offsetof(PortPacket, data) == 108,
                    "WebGPU packet");
-    return browser_geometry(packet);
+    int status = browser_geometry(packet);
+    if (status > 0)
+        tv_measure(&port_pressure, browser_storage(0), browser_storage(1), browser_storage(2),
+                   (uint64_t)packet->pool.capacity * 96 * 48);
+    else
+        port_pressure = (TvPressure){0};
+    return status;
 }
 int32_t tenon_port_show(void) {
     int n = screen.width * screen.height;

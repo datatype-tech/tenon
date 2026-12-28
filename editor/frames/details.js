@@ -75,6 +75,8 @@ const TenonDetails = (() => {
         card('显存中的分页几何', [
             ['活跃块',n('gpuSlots')], ['驻留块',n('gpuResident')], ['已分配槽位',n('gpuAllocated')],
             ['槽位上限',n('gpuLimit')], ['本帧复用',n('gpuHits')], ['本帧淘汰',n('gpuEvicted')],
+            ['单缓冲上限',n('gpuBinding','MiB')], ['池外缓冲',n('gpuFixed','MiB')],
+            ['驱动估计用量',n('heapUsage','MiB')], ['驱动预算',n('heapBudget','MiB')],
             ['顶点缓冲写入',numeric(row.vertexWrite) ? format(row.vertexWrite*1024,'KiB') : undefined]
         ]);
         card('区域流送', [

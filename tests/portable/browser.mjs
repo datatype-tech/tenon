@@ -23,7 +23,7 @@ const gpu = renderer === 'gpu';
 const stride = gpu ? (game === 'starter' ? 60 : 120) : 30;
 const cases = {
     refine: [6, 'Settle | 6 ticks'],
-    paged: [6, 'Marble | 6 frames'],
+    paged: [8, 'Marble | 8 frames'],
     meridian: [840, 'Meridian | 840 ticks | 3/3 seals | solved'],
     beams: [2, 'Shaft | drawn'],
     penumbra: [8, 'Emitter | ready'],
