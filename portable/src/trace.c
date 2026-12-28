@@ -68,8 +68,11 @@ V3 trace_pixel(float x, float y, int tap, float* depth, ShadowLoss* loss) {
             // guide. Reflections and translucent layers stay independent.
             bool guide = soft && !layer && h.opacity >= .999f;
             V3 lit = trace_lighting(h, eye, false, guide ? &sample : NULL);
-            if (h.paint.transmit > 0)
+            if (h.paint.transmit > 0) {
                 lit = add(lit, trace_glass(h, ray.dir));
+                if (!h.entering)
+                    lit = absorb(lit, h.paint.absorption, hit.t);
+            }
             c = trace_tone(lit);
             float clear = view.fog > 0 ? expf(-view.fog * fmaxf(0, z - 2.6f)) : 1;
             if (guide) {

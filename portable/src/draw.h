@@ -63,6 +63,7 @@ typedef struct {
     float metal, rough, scale, transmit, ior, f0;
     const Texture* texture;
     const Mapping* mapping;
+    V3 absorption;
 } Paint;
 typedef struct {
     V3 p, d, energy;

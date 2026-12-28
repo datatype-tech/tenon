@@ -73,9 +73,13 @@ var materials(id,scene) => {
     for (i in 0..reader.materials(id)) {
         const color=[reader.material(id,i,0),reader.material(id,i,1),reader.material(id,i,2)];
         const emit=[reader.material(id,i,7),reader.material(id,i,8),reader.material(id,i,9)];
-        scene.surface(color,reader.material(id,i,3),reader.material(id,i,4),reader.material(id,i,5),
-                      reader.material(id,i,6),emit,0,1.0,zero,0.0);
+        const slot=scene.surface(color,reader.material(id,i,3),reader.material(id,i,4),reader.material(id,i,5),
+                                 reader.material(id,i,6),emit,0,1.0,zero,0.0);
+        const distance=reader.material(id,i,13);
+        if (distance!=0.0 && !scene.media.set(slot,
+            [reader.material(id,i,10),reader.material(id,i,11),reader.material(id,i,12)],distance)) return false;
     }
     // glTF primitives without a material use default metallic-roughness factors.
     scene.material([1.0,1.0,1.0],1.0,1.0);
+    return true;
 }

@@ -4,6 +4,7 @@ vec3 visibility(vec3 p, vec3 dir, float limit) {
         return vec3(hit.x<0.0 ? 1.0 : 0.0);
     }
     vec3 power = vec3(1);
+    float entry = 0.0;
     float start = 0.0001;
     for (int i=0; i<24; ++i) {
         if (start>=limit) return power;
@@ -13,8 +14,12 @@ vec3 visibility(vec3 p, vec3 dir, float limit) {
         Material m = sampleMaterial(h.material,h.coordinate,h.footprint);
         float r = (m.surface.y-1.0)/(m.surface.y+1.0);
         float c = dot(dir,h.geometric);
-        float loss = fresnel(vec3(r*r),abs(c)).x;
+        float loss = m.surface.y==1.0 ? 0.0 : fresnel(vec3(r*r),abs(c)).x;
         vec3 tint=c<0.0 ? surfaceColor(m,h.p,h.n,h.coordinate.xyz) : vec3(1.0);
+        if (any(greaterThan(m.absorption.rgb,vec3(0)))) {
+            if (c<0.0) entry=hit.x;
+            else tint=exp(-m.absorption.rgb*(hit.x-entry));
+        }
         vec3 glass=tint*((1.0-loss)*m.surface.x*(1.0-m.color.w));
         power *= mix(vec3(1.0),glass,opacity(hit));
         if (max(power.r,max(power.g,power.b))<0.0001) break;

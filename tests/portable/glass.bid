@@ -31,6 +31,10 @@ var Game() => {
             const name="Bar"+import("std.json").from_integer(i).encode();
             if (!this.panel(name,mark,[(i-2)*0.9,0.0,-10.0],0.0,[0.20,4.3,0.1])) return false;
         }
+        const filter=this.glass(white,1.0);
+        if (!scene.media.set(filter,[0.25,0.5,1.0],0.45) ||
+            !this.panel("Thin",filter,[-0.90,0.0,-7.0],0.0,[0.8,0.28,0.45]) ||
+            !this.panel("Thick",filter,[0.90,0.0,-7.0],0.0,[0.8,0.28,0.90])) return false;
         const plate=[10.0,1.5,0.8];
         return this.panel("Glass",this.glass([0.10,0.61,0.96],1.5),[0.0,0.92,-4.0],45.0,plate) &&
                this.panel("Neutral",this.glass(white,1.0),[0.0,-0.92,-4.0],45.0,plate);

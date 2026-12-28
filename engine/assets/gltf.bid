@@ -63,7 +63,7 @@ var Decoder() => {
         if (first+reader.materials(id)+1>256) return "too many materials";
         const start=scene.geometry.triangles();
         const vertex=scene.geometry.vertices();
-        if (shared_material<0) model.materials(id,scene);
+        if (shared_material<0 && !model.materials(id,scene)) return "invalid volume attenuation";
         var entities=import("std.collections").numbers();
         var tree=scene.world;
         const prefix=root==0 ? "" : tree.name(root)+"_";

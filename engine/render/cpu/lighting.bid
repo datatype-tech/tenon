@@ -15,6 +15,7 @@ private var visibility(ctx,p,d,limit) => {
     }
     var start=0.0001;
     var power=white;
+    var entry=0.0;
     for (i in 0..24) {
         const t=s.cast(ctx.frame,p,d,start,limit,1);
         if (t<0.0) return power;
@@ -23,7 +24,12 @@ private var visibility(ctx,p,d,limit) => {
         const r=(h.ior-1.0)/(h.ior+1.0);
         const cosine=m.dot(d,h.geometric);
         const loss=bsdf.fresnel(m.mul(white,r*r),math.abs(cosine));
-        const glass=m.mul(cosine<0.0 ? h.color : white,(1.0-loss[0])*h.transmission*(1.0-h.metal));
+        var tint=cosine<0.0 ? h.color : white;
+        if (s.peak(h.sigma)>0.0) {
+            if (cosine<0.0) entry=t;
+            else tint=import("engine.render.absorption").through(h.sigma,t-entry);
+        }
+        const glass=m.mul(tint,(h.ior==1.0 ? 1.0 : 1.0-loss[0])*h.transmission*(1.0-h.metal));
         power=s.times(power,s.mix(white,glass,a));
         if (s.peak(power)<0.0001) return black;
         start=t+s.offset(h.p);

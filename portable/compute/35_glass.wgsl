@@ -3,6 +3,7 @@
 struct GlassRay {
     ray: Ray,
     weight: vec3f,
+    sigma: vec3f,
 }
 
 fn bend(d:vec3f,n:vec3f,eta:f32) -> vec4f {
@@ -22,7 +23,8 @@ fn glassStep(h:Surface,dir:vec3f) -> GlassRay {
     let gain=(1.-h.metal)*h.transmit*(1.-h.f0)*(1.-t*t*t*t*t);
     let tint=select(vec3f(1),saturate(h.base),h.entering && outgoing.w<0.);
     let origin=h.pos+h.geometric*outgoing.w*max(4e-5,1.5e-6*top(abs(h.pos)));
-    return GlassRay(Ray(origin,outgoing.xyz,.00008,1e9),gain*tint);
+    let inside=h.entering==(outgoing.w<0.);
+    return GlassRay(Ray(origin,outgoing.xyz,.00008,1e9),gain*tint,select(vec3f(0),h.absorption,inside));
 }
 
 fn throughSky(d:vec3f) -> vec3f {

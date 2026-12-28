@@ -1,6 +1,7 @@
 """Check the low-sample live path against an analytic parallel slab."""
 from math import asin, cos, radians, sin
 from common import check, pfm, run
+import json
 
 
 def glass(root, backend="cpu"):
@@ -44,6 +45,58 @@ level Lens {
     assert min(pix(80,63)) > .999
     assert max(render(pane, "--bounces", 0)(85,26)) < .001
 
+    # Unit IOR and an on-axis ray isolate Beer-Lambert absorption from
+    # Fresnel losses. Doubling path length must square transmittance.
+    volume = """
+    # glTF opens unlit files with a studio sun. Preserve the dark room explicitly.
+    entity Unlit { type=sun; direction=0,-1,0; intensity=0; }
+    entity Dye { type=material; color=1,1,1; transmission=1; ior=1;
+        attenuation_color=0.25,0.5,1; attenuation_distance=0.45; }
+    entity Thin { type=box; pos=-1.5,0,-3; size=1,2,0.45; material=Dye; }
+    entity Thick { type=box; pos=1.5,0,-3; size=1,2,0.90; material=Dye; }
+    entity Screen { type=box; pos=0,0,-6; size=7,4,0.1; emission=1,1,1; }
+"""
+    def close(actual, target):
+        assert max(abs(a-b) for a,b in zip(actual,target)) < .001, (backend,actual,target)
+
+    def expect_filter(img):
+        close(img(50,45), [.25,.5,1])
+        close(img(80,45), [1,1,1])
+        close(img(110,45), [.0625,.25,1])
+
+    expect_filter(render(volume))
+    if backend == "cpu":
+        from snapshot import export
+        dest = root / "Shot"
+        export(root, dest, "--scene", scene)
+        source = dest / "scene.gltf"
+        doc = json.loads(source.read_text())
+        assert "KHR_materials_volume" in doc["extensionsUsed"]
+        doc["extensionsRequired"] = ["KHR_materials_volume", "KHR_materials_transmission"]
+        medium = doc["materials"][0]["extensions"]["KHR_materials_volume"]
+        close(medium["attenuationColor"], [.25,.5,1])
+        assert abs(medium["attenuationDistance"] - .45) < 1e-6
+        source.write_text(json.dumps(doc))
+        run("--scene", source, "--width", width, "--height", height,
+            "--quality", "live", "-o", result)
+        sample = pfm(result,width,height,3)
+        expect_filter(lambda x,y: sample[3*(x+width*y):3*(x+width*y)+3])
+        medium["attenuationColor"][1] = 2
+        source.write_text(json.dumps(doc))
+        run("--scene", source, "-o", result, expect=2)
+        for invalid in ("0", "-1", "yellow"):
+            scene.write_text("level Lens {" + volume.replace("distance=0.45","distance="+invalid) + "}")
+            assert "attenuation_distance" in run("--scene", scene, "-o", result, expect=2)
+
+    wall = render("""
+    entity Wall { type=box; pos=0,0,-4; size=8,4.5,0.1; color=0.5,0.5,0.5; roughness=1; }
+    entity Sun { type=sun; direction=-1,0,-1; intensity=4; angle=0.001; }
+    entity Dye { type=box; pos=2,0,-2; size=1.5,2,0.5; color=1,1,1; transmission=1; ior=1;
+                 attenuation_color=0.25,0.5,1; attenuation_distance=0.70710678; }
+""")
+    r,g,b = wall(80,45)
+    assert b > .1
+    close([r/b,g/b], [.25,.5])
     inside = render("""
     entity Prism { type=box;size=12,8,3;rot=0,50,0;color=1,1,1;transmission=1;ior=1.5; }
     entity Back { type=box;pos=0,0,-7;size=14,8,0.1;emission=1,0,0; }

@@ -12,6 +12,7 @@ float afterLayer(float t) { return t+max(1e-5,t*1e-6); }
 vec3 shadePath(vec3 origin, vec3 dir) {
     vec3 radiance = vec3(0.0);
     vec3 throughput = vec3(1.0);
+    vec3 sigma = vec3(0.0);
     // A diffuse bounce loses directional resolution. Regularize subsequent
     // GGX evaluations so tiny caustics do not dominate a single sample.
     float minRoughness = 0.0;
@@ -53,6 +54,8 @@ vec3 shadePath(vec3 origin, vec3 dir) {
         float metal = m.color.w;
         float rough = m.emission.w;
         float transmission = m.surface.x;
+        if (depth==0u && !entering && transmission>0.0) sigma=m.absorption.rgb;
+        if (any(greaterThan(sigma,vec3(0.0)))) throughput*=exp(-sigma*hit.x);
         float ior = m.surface.y;
         float ref = (ior-1.0)/(ior+1.0);
         vec3 f0 = mix(vec3(ref*ref),color,metal);
@@ -77,6 +80,7 @@ vec3 shadePath(vec3 origin, vec3 dir) {
             dir=bend(dir,n,ng,entering ? 1.0/ior : ior);
             if (dot(dir,ng)<0.0) {
                 origin=h.p-epsilon*ng;
+                sigma=entering ? m.absorption.rgb : vec3(0.0);
                 if (entering) throughput*=color;
             }
             if (max(throughput.r,max(throughput.g,throughput.b))<0.001) break;
@@ -104,6 +108,7 @@ vec3 shadePath(vec3 origin, vec3 dir) {
                 dir = bend(dir,n,ng,entering ? 1.0/ior : ior);
                 if (dot(dir,ng)<0.0) {
                     origin = h.p-epsilon*ng;
+                    sigma = entering ? m.absorption.rgb : vec3(0.0);
                     if (entering) throughput *= color;
                 }
             } else {

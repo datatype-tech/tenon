@@ -27,6 +27,21 @@ static bool vec_ok(Vec4 v, float lo, float hi) {
     return v.x >= lo && v.y >= lo && v.z >= lo && v.x <= hi && v.y <= hi && v.z <= hi;
 }
 
+int32_t tenon_rt_absorption(int64_t id, int32_t slot, double r, double g, double b,
+                             double distance) {
+    Frame* f = rt_frame(id);
+    Vec4 next = {r, g, b, distance};
+    if (!f || (uint32_t)slot >= f->material_count || !vec_ok(next, 0, 1e20f) ||
+        !(distance >= 0 && distance <= 1e38))
+        return 0;
+    Vec4* current = &f->scene.materials[slot].absorption;
+    if (memcmp(current, &next, sizeof(next)) != 0) {
+        *current = next;
+        ++f->shading;
+    }
+    return 1;
+}
+
 static int32_t paint(int64_t id, int64_t atlas, int32_t slot, double r, double g, double b,
                      double metal, double rough, double transmission, double ior, double er,
                      double eg, double eb, int32_t pattern, double scale, double pr, double pg,
@@ -36,7 +51,8 @@ static int32_t paint(int64_t id, int64_t atlas, int32_t slot, double r, double g
                   {er, eg, eb, rough},
                   {transmission, ior, pattern, scale},
                   {pr, pg, pb, amount},
-                  {{0, 0, 0, 0}}};
+                  {{0, 0, 0, 0}},
+                  {0, 0, 0, 0}};
     const Atlas* maps = atlas ? get_atlas(atlas) : NULL;
     if (!f || (atlas && !maps) ||
         (slot < 0 ? f->material_count == MAX_MATERIALS : (uint32_t)slot >= f->material_count) ||
@@ -55,6 +71,7 @@ static int32_t paint(int64_t id, int64_t atlas, int32_t slot, double r, double g
     Material* old = &f->scene.materials[slot];
     f->scene.transmissive -= old->surface.x > 0 && old->color.w < 1;
     f->scene.transmissive += m.surface.x > 0 && m.color.w < 1;
+    m.absorption = old->absorption;
     memcpy(m.maps, old->maps, sizeof(m.maps));
     *old = m;
     if (maps) {

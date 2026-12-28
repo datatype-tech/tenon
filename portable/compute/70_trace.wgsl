@@ -70,6 +70,7 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>) -> vec4f {
             if (secondary) {
                 let c=base+env*k;
                 if (travel) {
+                    throughput*=exp(-glass.sigma*info.t);
                     lit+=throughput*c;
                     if (j<9u && h.transmit>0.) {
                         glass=glassStep(h,ray.dir);
@@ -115,6 +116,7 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>) -> vec4f {
                 let v=sky(reflect(r.dir,primary.normal));
                 lit+=spec*v*v;
             }
+            if (!primary.entering && primary.transmit>0.) { lit*=exp(-primary.absorption*first.t); }
             c=tone(lit);
         }
         let fog=1.-exp(-f[5].w*max(0.,z-2.6));

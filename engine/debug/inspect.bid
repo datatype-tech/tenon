@@ -57,6 +57,7 @@ private var materials(scene) => {
         const n=i*16;
         const data=j.object().put("color",vector([v.get(n),v.get(n+1),v.get(n+2)]))
             .put("metallic",j.from_number(v.get(n+3))).put("roughness",j.from_number(v.get(n+4)))
+            .put("absorption",vector(scene.media.at(i))).put("attenuationDistance",j.from_number(scene.media.distance(i)))
             .put("transmission",j.from_number(v.get(n+5))).put("ior",j.from_number(v.get(n+6)))
             .put("emission",vector([v.get(n+7),v.get(n+8),v.get(n+9)]));
         table=table.append(data);

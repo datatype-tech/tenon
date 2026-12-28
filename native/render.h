@@ -40,6 +40,8 @@ int32_t tenon_rt_light(int64_t id, int32_t kind, double px, double py, double pz
                        double spread, double inner, double outer);
 
 /* Material indices are zero based. Failure returns -1. */
+int32_t tenon_rt_absorption(int64_t id, int32_t slot, double r, double g, double b,
+                             double distance);
 int32_t tenon_rt_material(int64_t id, double r, double g, double b, double metal, double rough,
                           double transmission, double ior, double er, double eg, double eb,
                           int32_t pattern, double scale, double pr, double pg, double pb,

@@ -81,6 +81,7 @@ var Contact() => {
     var metal=0.0;
     var rough=0.0;
     var transmission=0.0;
+    var sigma=[0.0,0.0,0.0];
     var ior=1.0;
     var occlusion=1.0;
 
@@ -100,6 +101,7 @@ var Contact() => {
         metal=a.get(k+3);
         rough=a.get(k+4);
         transmission=a.get(k+5);
+        if (transmission>0.0) sigma=ctx.media.at(index);
         ior=a.get(k+6);
         emission=s.read(a,k+7);
         const kind=num(a.get(k+10));

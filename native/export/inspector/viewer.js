@@ -49,6 +49,7 @@ function properties(entity,p) {
     const material=snapshot.materialTable[entity?.material];
     if(material) fieldset('材质 #'+entity.material,[
         ['基色',material.color],['金属度',material.metallic],['粗糙度',material.roughness],
+        ['吸收系数',material.absorption||[0,0,0]],['参考厚度',material.attenuationDistance||0],
         ['透射',material.transmission],['折射率',material.ior],['自发光',material.emission]
     ]);
     const c=snapshot.camera;

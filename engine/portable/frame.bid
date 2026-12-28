@@ -55,6 +55,10 @@ var Capture() => {
                 a.get(i+7),a.get(i+8),a.get(i+9),a.get(i+11))!=1) return false;
             if ((a.get(i+5)!=0.0 || a.get(i+6)!=1.5) &&
                 api.optics(i/16,a.get(i+5),a.get(i+6))!=1) return false;
+            if (i/16<scene.media.count()) {
+                const sigma=scene.media.at(i/16);
+                if (api.absorption(i/16,sigma[0],sigma[1],sigma[2])!=1) return false;
+            }
         }
         return scene.water.upload(1);
     }

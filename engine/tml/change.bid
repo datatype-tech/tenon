@@ -9,11 +9,11 @@ private var number(v) => {
 }
 
 private var editable(key,v) => {
-    for (field in ["pos","rot","size","target","direction","up","color","emission","tint","horizon","ground","zenith"]) {
+    for (field in ["pos","rot","size","target","direction","up","color","emission","tint","attenuation_color","horizon","ground","zenith"]) {
         if (field==key) return v.kind()=="array" && v.length()==3 &&
             number(v.at(0)) && number(v.at(1)) && number(v.at(2));
     }
-    for (field in ["metallic","roughness","transmission","ior","opacity","cutoff","amount","scale","segments",
+    for (field in ["metallic","roughness","transmission","ior","attenuation_distance","opacity","cutoff","amount","scale","segments",
                    "fov","aperture","focus","ortho","exposure","saturation","contrast","vignette",
                    "bloom","near","far","temperature","hour","fog","indirect",
                    "intensity","range","radius","inner","outer","angle","width","height","yaw"]) {

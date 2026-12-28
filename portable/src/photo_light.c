@@ -151,6 +151,8 @@ V3 photo_shade(const Photo* image, PhotoRay ray, PhotoHit hit, Sequence s, Photo
     guide->normal = h.normal;
     guide->base = h.paint.base;
     V3 result = shade(image, h, scale(ray.dir, -1), cone, s);
+    V3 filter = !h.entering && h.paint.transmit > 0 ? h.paint.absorption : black();
+    float first = hit.t;
     V3 weight = white(), initial = ray.dir;
     for (int i = 0; i < 8 && h.paint.transmit > 0; ++i) {
         V3 step = glass_step(h, ray.dir, &ray);
@@ -165,9 +167,11 @@ V3 photo_shade(const Photo* image, PhotoRay ray, PhotoHit hit, Sequence s, Photo
         }
         if (!view.ortho)
             cone += hit.t / view.focal;
+        weight = glass_segment(weight, h, ray.dir, hit.t);
         h = photo_surface(&image->mesh, ray, hit, cone);
         result = add(result, multiply(weight, shade(image, h, scale(ray.dir, -1), cone, s)));
     }
+    result = absorb(result, filter, first);
     if (view.fog > 0)
         result = mix(result, photo_sky(initial), 1 - expf(-view.fog * fmaxf(0, guide->depth - 2.6f)));
     return result;

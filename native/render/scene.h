@@ -56,6 +56,7 @@ typedef struct {
 typedef struct {
     Vec4 color, emission, surface, pattern;
     Texture maps[MAP_COUNT];
+    Vec4 absorption;
 } Material;
 typedef struct {
     Camera current, previous;
@@ -78,7 +79,7 @@ typedef struct {
     Vec4 albedo_distance;
     Vec4 motion_id;
 } Pixel;
-static_assert(sizeof(Mapping) == 32 && sizeof(Vertex) == 64 && sizeof(Material) == 144 &&
+static_assert(sizeof(Mapping) == 32 && sizeof(Vertex) == 64 && sizeof(Material) == 160 &&
                   offsetof(Scene, lights) == 240 && sizeof(Pixel) == 64,
               "std430 layout");
 

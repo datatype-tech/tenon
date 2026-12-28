@@ -35,15 +35,16 @@ static void texture(FILE* out, const char* name, int index, const Texture* map, 
 
 static void material(FILE* out, const Material* m, const Mapping* op, int* maps) {
     Vec4 a = m->color, e = m->emission, s = m->surface;
+    Vec4 medium = m->absorption;
     bool masked = (m->maps->flags & MAP_MASK) != 0;
     bool blended = (m->maps->flags & MAP_BLEND) != 0;
     float alpha = masked || blended ? op->rotation_mask.w : 1;
     float strength = fmaxf(1, fmaxf(e.x, fmaxf(e.y, e.z)));
     fprintf(out,
-            "{\"doubleSided\":true,\"pbrMetallicRoughness\":{"
+            "{\"doubleSided\":%s,\"pbrMetallicRoughness\":{"
             "\"baseColorFactor\":[%.9g,%.9g,%.9g,%.9g],"
             "\"metallicFactor\":%.9g,\"roughnessFactor\":%.9g",
-            a.x, a.y, a.z, alpha, a.w, e.w);
+            medium.w > 0 ? "false" : "true", a.x, a.y, a.z, alpha, a.w, e.w);
     texture(out, "baseColorTexture", maps[0], m->maps, op, 0);
     texture(out, "metallicRoughnessTexture", maps[1], m->maps + 1, op, 1);
     fprintf(out, "},\"emissiveFactor\":[%.9g,%.9g,%.9g]", e.x / strength, e.y / strength,
@@ -58,8 +59,15 @@ static void material(FILE* out, const Material* m, const Mapping* op, int* maps)
     fprintf(out,
             ",\"extensions\":{\"KHR_materials_emissive_strength\":{\"emissiveStrength\":%.9g},"
             "\"KHR_materials_transmission\":{\"transmissionFactor\":%.9g},"
-            "\"KHR_materials_ior\":{\"ior\":%.9g}}}",
+            "\"KHR_materials_ior\":{\"ior\":%.9g}",
             strength, s.x, s.y);
+    if (medium.w > 0) {
+        double d = medium.w;
+        fprintf(out, ",\"KHR_materials_volume\":{\"thicknessFactor\":1,"
+                     "\"attenuationColor\":[%.9g,%.9g,%.9g],\"attenuationDistance\":%.9g}",
+                exp(-d * medium.x), exp(-d * medium.y), exp(-d * medium.z), d);
+    }
+    fputs("}}", out);
 }
 
 static unsigned wrap(unsigned f) {
@@ -72,6 +80,12 @@ bool snapshot_materials(FILE* out, const Frame* f, const char* dir) {
     fputs("\"extensionsUsed\":[\"KHR_materials_emissive_strength\",\"KHR_materials_transmission\","
           "\"KHR_materials_ior\"",
           out);
+    for (unsigned i = 0; i < f->material_count; ++i) {
+        if (f->scene.materials[i].absorption.w > 0) {
+            fputs(",\"KHR_materials_volume\"", out);
+            break;
+        }
+    }
     bool transforms = false;
     for (unsigned i = 0; i < f->material_count; ++i)
         for (unsigned k = 0; k < MAP_COUNT; ++k)

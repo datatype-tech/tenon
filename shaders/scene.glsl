@@ -7,7 +7,7 @@ struct Volume { vec4 center, axis, energy; };
 struct Mapping { vec4 uv, rotationMask; };
 const uint MAP_TRANSFORM=128u, MAP_UV1=1u<<24, MAP_MASK=1u<<25, MAP_SECONDARY=1u<<26;
 const uint MAP_BLEND=1u<<27, MAP_ALPHA=MAP_MASK|MAP_BLEND;
-struct Material { vec4 color, emission, surface, pattern; uvec4 maps[5]; };
+struct Material { vec4 color, emission, surface, pattern; uvec4 maps[5]; vec4 absorption; };
 struct Pixel {
     vec4 colorDepth;
     vec4 normalRoughness;

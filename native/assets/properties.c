@@ -1,4 +1,5 @@
 #include "document.h"
+#include <float.h>
 
 int32_t tenon_gltf_materials(int64_t id) {
     const Document* d = gltf_document(id);
@@ -24,6 +25,14 @@ double tenon_gltf_material(int64_t id, int32_t index, int32_t field) {
     if (field < 10) {
         float strength = m->has_emissive_strength ? m->emissive_strength.emissive_strength : 1;
         return m->emissive_factor[field - 7] * strength;
+    }
+    if (field < 13)
+        return m->volume.attenuation_color[field - 10];
+    if (field == 13) {
+        if (!m->has_volume || m->volume.thickness_factor == 0 || m->volume.attenuation_distance == FLT_MAX)
+            return 0;
+        return m->volume.thickness_factor > 0 && m->volume.attenuation_distance > 0
+                   ? m->volume.attenuation_distance : NAN;
     }
     return NAN;
 }

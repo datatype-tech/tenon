@@ -1,5 +1,5 @@
 const labels={
-    segments:'环向分段',
+    segments:'环向分段',attenuation_color:'介质透光色',attenuation_distance:'参考厚度',
     indirect:'间接光权重',pos:'位置',rot:'旋转 °',size:'缩放',target:'目标点',up:'上方向',direction:'方向',color:'颜色',emission:'自发光',
     tint:'染色',metallic:'金属度',roughness:'粗糙度',transmission:'透射率',ior:'折射率',opacity:'不透明度',cutoff:'裁切阈值',
     scale:'纹理缩放',amount:'强度',fov:'视角 °',aperture:'光圈半径',focus:'焦平面',ortho:'正交高度',
@@ -7,7 +7,7 @@ const labels={
     range:'范围',radius:'半径',angle:'角度 °',inner:'内锥角 °',outer:'外锥角 °',width:'宽度',height:'高度',
     yaw:'旋转 °',near:'近裁剪',far:'远裁剪',temperature:'冷暖',fog:'雾密度',hour:'时间',ground:'地面',zenith:'天顶',horizon:'地平线'
 };
-const palette=['color','emission','tint','zenith','ground','horizon'];
+const palette=['color','emission','tint','attenuation_color','zenith','ground','horizon'];
 const shapes=['cube','box','bevel','plane','sphere','ring','torus','triangle','cylinder'];
 const lamps=['sun','light','spot','rect','point'];
 const axes=['X','Y','Z'];
@@ -40,6 +40,10 @@ export function defaults(e,camera) {
     if(['cylinder','ring'].includes(shape)) fields.segments=128;
     if(!v.material && (type==='material' || shapes.includes(v.mesh||type)))
         Object.assign(fields,{color:[.6,.6,.6],metallic:0,roughness:.5,transmission:0,ior:1.5,emission:[0,0,0]});
+    if(!v.material && v.transmission>0) {
+        fields.attenuation_distance=1;
+        if(v.attenuation_distance) fields.attenuation_color=[1,1,1];
+    }
     for(const [k,x] of Object.entries(v)) {
         if(Object.hasOwn(labels,k) && (typeof x==='number' ||
             (Array.isArray(x) && x.length===3 && x.every(Number.isFinite)))) fields[k]=x;

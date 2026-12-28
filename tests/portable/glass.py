@@ -35,6 +35,15 @@ def chart(pic, photo):
         r, g, b = pic.getpixel((mid+10, 50))
         assert r > 90 and r+20 < g < b and b > 210, (r,g,b)
         assert min(pic.getpixel((mid, 124))) > 210
+    thin, thick = (pic.getpixel((x,90)) for x in (124,196))
+    if photo:
+        # Filmic compresses highlights according to the luminance of all
+        # three channels. Expect different post-curve red and green values.
+        for actual, target in ((thin, (204,222,253)), (thick, (181,198,252))):
+            assert max(abs(x-y) for x,y in zip(actual,target)) <= 2, (actual,target)
+    else:
+        assert thin[0] > thick[0]+32 and thin[1] > thick[1]+15, (thin,thick)
+        assert abs(thin[0]-thick[1]) <= 1 and thin[2] == thick[2], (thin,thick)
     print("Five parallel bars verified; target displacement", expected, "photo" if photo else "live")
 
 

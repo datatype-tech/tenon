@@ -18,6 +18,8 @@
 - `tenon mipmap` 烘焙[流送贴图](guides/mip-streaming.md)，可以按场景设置逐帧读块限制和驻留预算。Vulkan 和 WebGPU 可在设备上复用常驻层，在帧报告里追踪传输、回收和失败。
 - [虚拟网格](guides/virtual-mesh.md)能根据 Vulkan 堆预算、WebGPU 缓冲上限和场景占用调度 GPU 顶点页，支持[多地形](guides/detail.md)和[区域预读、分帧准备与切换](guides/regions.md)。
 - [glTF 管线](guides/scenes.md)新增 KHR 和 EXT meshopt 解码。`tenon meshpack` 支持无损压缩自包含 GLB。
+- 球体、圆环面、圆柱和空心环可在编辑器或关卡中独立设置环向分段数。
+- 玻璃支持按实际光程吸收颜色，glTF 可读写 `KHR_materials_volume` 的衰减参数。
 - 完整桌面版的实时预设、WebGPU、轻量 Vulkan 与 CPU 光追支持[透明介质](guides/live-rays.md#折射玻璃)的双面折射、全内反射与带色阴影。
 - WebGPU 继续使用计算光追。可启用[多线程 Wasm](guides/web-workers.md)并行执行 CPU 光追和摄影任务。完成的游戏可释放 Wasm 内存和计算缓冲区。
 

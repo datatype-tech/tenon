@@ -28,6 +28,7 @@ private var shade(ctx,origin,direction,sequence,first) => {
     var d=direction;
     var radiance=[0.0,0.0,0.0];
     var throughput=white;
+    var sigma=[0.0,0.0,0.0];
     var min_roughness=0.0;
     const limit=ctx.live_glass ? 8 : ctx.bounces;
     for (depth in 0..=limit) {
@@ -45,6 +46,9 @@ private var shade(ctx,origin,direction,sequence,first) => {
         }
         const h=surfaces.Contact(ctx,p,d,t);
         const entering=m.dot(h.geometric,d)<0.0;
+        if (depth==0 && !entering) sigma=h.sigma;
+        if (s.peak(sigma)>0.0)
+            throughput=s.times(throughput,import("engine.render.absorption").through(sigma,t));
         const ng=entering ? h.geometric : m.mul(h.geometric,-1.0);
         var n=entering ? h.n : m.mul(h.n,-1.0);
         if (m.dot(n,d)>=-0.00001) n=ng;
@@ -69,6 +73,7 @@ private var shade(ctx,origin,direction,sequence,first) => {
             d=bsdf.bend(d,n,ng,entering ? 1.0/h.ior : h.ior);
             if (m.dot(d,ng)<0.0) {
                 p=m.sub(h.p,delta);
+                sigma=entering ? h.sigma : [0.0,0.0,0.0];
                 if (entering) throughput=s.times(throughput,h.color);
             }
             if (s.peak(throughput)<0.001) break;
@@ -95,6 +100,7 @@ private var shade(ctx,origin,direction,sequence,first) => {
                 d=bsdf.bend(d,n,ng,entering ? 1.0/h.ior : h.ior);
                 if (m.dot(d,ng)<0.0) {
                     p=m.sub(h.p,delta);
+                    sigma=entering ? h.sigma : [0.0,0.0,0.0];
                     if (entering) throughput=s.times(throughput,h.color);
                 }
             } else {

@@ -76,6 +76,7 @@ fn trace(r:Ray,shadow:bool,secondary:bool) -> Hit {
 fn transmittance(segment:Ray) -> vec3f {
     var ray=segment;
     var value=vec3f(1);
+    var entry=0.;
     for (var layer=0u;layer<16u;layer++) {
         let hit=trace(ray,true,true);
         if (hit.id==MISS) { break; }
@@ -88,8 +89,14 @@ fn transmittance(segment:Ray) -> vec3f {
                 let c=verts[faces[hit.id*3u+2u]];
                 let g=cross(b.posNx.xyz-a.posNx.xyz,c.posNx.xyz-a.posNx.xyz);
                 let paint=row(a.material,0u);
-                through=select(vec3f(1),saturate(paint.xyz),dot(g,ray.dir)<=0.)*
-                        ((1.-paint.w)*optics.x*(1.-optics.z));
+                let sigma=row(a.material,19u).xyz;
+                if (dot(g,ray.dir)<=0.) {
+                    if (top(sigma)>0.) { entry=hit.t; }
+                    through=saturate(paint.xyz);
+                } else {
+                    through=exp(-sigma*(hit.t-entry));
+                }
+                through*=(1.-paint.w)*optics.x*(1.-optics.z);
             }
         }
         value*=mix(vec3f(1),through,hit.alpha);

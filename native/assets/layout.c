@@ -29,6 +29,7 @@ static bool accessor_ok(const cgltf_accessor* a) {
 static bool supported(const char* extension) {
     static const char* names[] = {"KHR_lights_punctual", "KHR_materials_ior",
                                   "KHR_materials_emissive_strength", "KHR_materials_transmission",
+                                  "KHR_materials_volume",
                                   "KHR_mesh_quantization", "EXT_meshopt_compression",
                                   "KHR_meshopt_compression"};
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i)
@@ -41,6 +42,16 @@ bool gltf_layout_ok(const cgltf_data* d) {
     if (!d->asset.version || strcmp(d->asset.version, "2.0") || d->nodes_count > 65535 ||
         d->materials_count > 255)
         return false;
+    for (size_t i = 0; i < d->materials_count; ++i) {
+        if (!d->materials[i].has_volume)
+            continue;
+        const cgltf_volume* v = &d->materials[i].volume;
+        if (!(v->thickness_factor >= 0 && v->attenuation_distance > 0))
+            return false;
+        for (unsigned k = 0; k < 3; ++k)
+            if (!(v->attenuation_color[k] >= 0 && v->attenuation_color[k] <= 1))
+                return false;
+    }
     for (size_t i = 0; i < d->extensions_required_count; ++i)
         if (!supported(d->extensions_required[i]))
             return false;

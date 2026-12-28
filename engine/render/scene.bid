@@ -5,8 +5,8 @@ private var cameras=import("engine.render.camera");
 private var mesh=import("engine.render.mesh");
 private var rt=import("native.render");
 private var texture=import("native.texture");
-
 var Scene() => {
+    var media=import("engine.render.absorption").Media();
     var atmosphere=import("engine.render.atmosphere").Atmosphere();
     var timeline=import("engine.animation.timeline").Timeline();
     var rig=import("engine.animation.rig").Rig();
@@ -171,7 +171,7 @@ var Scene() => {
             changed.set(k,false);
             for (j in 0..16) uploaded.set(i+j,a.get(i+j));
         }
-        return this.set_sky(frame);
+        return this.set_sky(frame) && media.upload(frame);
     }
 
     var upload(frame) => {
@@ -186,7 +186,7 @@ var Scene() => {
                 return false;
         }
 
-        if (!this.bind_images(frame)) return false;
+        if (!this.bind_images(frame) || !media.upload(frame)) return false;
         if (!mesh.upload(frame,world,geometry) || !terrain.upload(frame,world)) return false;
         submitted.clear();
         uploaded.clear();

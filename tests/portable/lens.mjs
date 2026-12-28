@@ -102,19 +102,21 @@ async function glass({load,script,result,gpu}) {
         const data=await result();
         assert.equal(data.result,'Glass | drawn');
         assert.equal(data.renderer,gpu?'webgpu':'wasm-rt');
-        const [center,control,pane,neutral] = await script('('+((hardware) => {
+        const [center,control,pane,neutral,thin,thick] = await script('('+((hardware) => {
             const src=document.querySelector(hardware?'#world':'canvas');
             const ctx=new OffscreenCanvas(320,180).getContext('2d');
             ctx.drawImage(src,0,0);
-            return [[160,90],[115,90],[170,50],[160,124]].map(([x,y]) =>
+            return [[160,90],[115,90],[170,50],[160,124],[124,90],[196,90]].map(([x,y]) =>
                 Array.from(ctx.getImageData(x,y,1,1).data).slice(0,3));
         }).toString()+')('+gpu+')');
-        console.log(data.renderer,mode,center,control,pane,neutral);
+        console.log(data.renderer,mode,center,control,pane,neutral,thin,thick);
         if (mode==='demo') {
             assert.ok(center[1]>200 && center[0]<3 && control[0]>200);
         } else if (mode==='intro') {
             assert.ok(center[2]>center[1]+25 && center[1]>center[0]+35 && control[0]>160);
         } else {
+            assert.ok(thin[0]>thick[0]+32 && thin[1]>thick[1]+15);
+            assert.ok(Math.abs(thin[0]-thick[1])<=1 && thin[2]===thick[2]);
             assert.ok(pane[2]>215 && pane[0]>100 && pane[0]<145 && neutral.every(n=>n>215));
         }
     }

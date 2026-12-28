@@ -49,6 +49,8 @@ static inline V3 shifted(PhotoSurface h) {
 }
 // Reflect at a critical angle, otherwise refract into the adjacent medium.
 // Return the residual dielectric throughput after the visible specular lobe.
+V3 absorb(V3 light, V3 sigma, float distance);
+V3 glass_segment(V3 light, PhotoSurface h, V3 out, float distance);
 V3 glass_step(PhotoSurface h, V3 dir, PhotoRay* next);
 V3 glass_shadow(const PhotoMesh* mesh, PhotoRay ray, bool stochastic);
 V3 photo_sky(V3 dir);

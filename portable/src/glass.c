@@ -12,6 +12,27 @@ int32_t tenon_port_optics(int32_t index, double transmit, double ior) {
     return 1;
 }
 
+int32_t tenon_port_absorption(int32_t index, double r, double g, double b) {
+    if (index < 0 || index >= view.materials ||
+        !(r >= 0 && g >= 0 && b >= 0 && r <= 1e20 && g <= 1e20 && b <= 1e20))
+        return 0;
+    view.paint[index].absorption = vec(r, g, b);
+    return 1;
+}
+
+V3 absorb(V3 light, V3 sigma, float distance) {
+    if (peak(sigma) <= 0)
+        return light;
+    return vec(light.x * expf(-sigma.x * distance), light.y * expf(-sigma.y * distance),
+               light.z * expf(-sigma.z * distance));
+}
+
+V3 glass_segment(V3 light, PhotoSurface h, V3 out, float distance) {
+    // Entry by transmission or internal reflection keeps this segment in glass.
+    bool inside = h.entering == (dot(out, h.geometric) < 0);
+    return inside ? absorb(light, h.paint.absorption, distance) : light;
+}
+
 static V3 tint(V3 c) {
     return vec(sat(c.x), sat(c.y), sat(c.z));
 }
@@ -53,6 +74,7 @@ V3 trace_glass(PhotoSurface h, V3 incoming) {
         PhotoHit hit;
         if (!photo_cast(&world, ray, &hit))
             return add(result, multiply(weight, photo_sky(ray.dir)));
+        weight = glass_segment(weight, h, ray.dir, hit.t);
         h = photo_surface(&world, ray, hit, (view.ortho ? 1 : hit.t) / view.focal);
         incoming = ray.dir;
         V3 radiance = trace_lighting(h, scale(incoming, -1), true, NULL);
@@ -67,6 +89,7 @@ V3 glass_shadow(const PhotoMesh* mesh, PhotoRay ray, bool stochastic) {
     if (!view.blended)
         return photo_cast(mesh, ray, NULL) ? black() : white();
     V3 light = white();
+    float entry = 0;
     for (int layer = 0; layer < 16; ++layer) {
         PhotoHit hit;
         if (!photo_cast(mesh, ray, &hit))
@@ -79,7 +102,13 @@ V3 glass_shadow(const PhotoMesh* mesh, PhotoRay ray, bool stochastic) {
             V3 a = p[face.a].data.position;
             V3 g = cross(sub(p[face.b].data.position, a), sub(p[face.c].data.position, a));
             float gain = (1 - m.metal) * m.transmit * (1 - m.f0);
-            through = scale(dot(g, ray.dir) <= 0 ? tint(m.base) : white(), gain);
+            if (dot(g, ray.dir) <= 0) {
+                if (peak(m.absorption) > 0)
+                    entry = hit.t;
+                through = scale(tint(m.base), gain);
+            } else {
+                through = scale(absorb(white(), m.absorption, hit.t - entry), gain);
+            }
         }
         light = multiply(light, mix(white(), through, stochastic ? 1 : hit.alpha));
         if (peak(light) < .001f)

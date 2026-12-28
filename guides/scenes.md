@@ -55,6 +55,7 @@ level Desk {
 | 几何体 | `type` 或 `mesh` 取 box、cube、bevel、plane、triangle、sphere、torus、cylinder、ring |
 | 曲面 | `segments` 为环向分段数，取 8 到 256 之间的 8 的倍数。球体和圆环面默认 64，圆柱和空心环默认 128。物体属性独立于共享材质。球体面数为 `n × (n - 2)`，远景可用 16 或 32，近景可尝试 96 至 128。Bid 中用 `scene.world.tessellate(id,n)` 修改，传 0 恢复默认 |
 | 材质 | 线性 RGB `color`、`emission`。`metallic`、`roughness`、`transmission` 范围 0 到 1，折射率 `ior` 范围 1 到 4 |
+| 介质 | `attenuation_color` 是光线经过 `attenuation_distance` 个世界单位后的线性 RGB 比例，范围 0 到 1。参考距离必须为正数，缺省关闭体吸收。见[玻璃参数](live-rays.md#折射玻璃) |
 | 程序纹理 | `pattern` 取 none、tile、wood、stone，搭配 `scale`、`tint` 和 `amount` |
 | 透明度 | `alpha=opaque`、`alpha=mask` 或 `alpha=blend`。单独指定 `opacity=0.6` 时采用混合，指定 `cutoff=0.5` 时默认采用遮罩。两个数值都在 0 到 1 之间。 |
 | 贴图 | `albedo_map`、`metal_rough_map`、`emissive_map`、`normal_map`、`occlusion_map`，使用相对于关卡的图片路径 |
@@ -137,6 +138,7 @@ entity Guard {
 `--scene path/to/asset.gltf` 和 `--scene path/to/asset.glb` 读取默认场景、首个场景或无场景时的根节点。没有相机时按世界包围盒构图，没有灯光时增加一盏方向光。
 
 - 支持节点矩阵或 TRS、多个图元、索引和非索引三角形、三角带、三角扇。缺少法线时使用面法线。无效或重复的名称会生成唯一块名，原名存为 `label`。
+- `KHR_materials_volume` 支持非零 `thicknessFactor` 启用体吸收，读取 `attenuationColor`、`attenuationDistance`，使用光线实际穿过实体的距离。暂不读取厚度纹理。快照导出用 `thicknessFactor=1` 标识有参考厚度的介质，保留距离与透光色。
 - 支持首个相机、`KHR_lights_punctual`、金属度与粗糙度、透射及折射率因子。基础色、金属度与粗糙度、自发光、法线与遮蔽贴图从相对路径、data URI 或 buffer view 读取。
 - 每张贴图可单独选择 `TEXCOORD_0` 或 `TEXCOORD_1`。支持最近邻和双线性，以及重复、镜像和边缘钳制。色彩贴图按 sRGB 解码，遮蔽取 R，粗糙度取 G，金属度取 B。按屏幕覆盖范围选取 mip 层级。
 - [KHR_texture_transform](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_texture_transform/README.md) 按缩放、旋转、偏移顺序应用。扩展里的 `texCoord` 优先。法线贴图以变换后的坐标计算切线，支持负缩放。遇到贴图使用的 UV 集不存在时，导入会失败。
