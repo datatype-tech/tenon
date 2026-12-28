@@ -23,7 +23,7 @@ export function load(engine,assets){
         if(!engine.stage_file(name,offset,data.length))throw Error('无法载入资源包')
     }
 }
-function rows(text,result){
+function rows(text,result,model){
     const entities=[]
     for(const line of text.split('\n')){
         if(line[0]==='N'&&line[1]==='{')result.nodes.push(JSON.parse(line.slice(1)))
@@ -32,11 +32,14 @@ function rows(text,result){
         if(line[0]==='M'&&line[1]==='{')Object.assign(result.model,JSON.parse(line.slice(1)))
     }
     result.model.entities=entities
-    if(!result.nodes.length)throw Error('未读取到 TML 场景')
+    if(model&&!result.model.mesh)throw Error('未读取到模型数据')
+    if(!model&&!result.nodes.length)throw Error('未读取到 TML 场景')
 }
 export function runtime(module,files,data) {
     let engine,out='',error='',packet=0,image
-    const width=data.width||640,height=width*9/16
+    const size=data.width||640,shape=data.model&&data.shape
+    const width=shape==='portrait'||shape==='square'?size*3/4:size
+    const height=shape==='portrait'?size:shape==='square'?width:size*9/16
     const model={width,height}
     const usage=[128<<20,0,0]
     const memory=()=>engine.memory
@@ -59,19 +62,20 @@ export function runtime(module,files,data) {
     engine=new WebAssembly.Instance(module,{tenon,wasi_snapshot_preview1:wasi(memory,log)}).exports
     const assets=new Map(data.outline?[]:files)
     assets.set('editor.json',encoder.encode(JSON.stringify({path:data.path,changes:data.changes||[],
-        camera:data.camera||null,mode:data.outline?'outline':'render'})))
-    assets.set('draft.tnm',encoder.encode(data.text))
+        camera:data.camera||null,clip:data.clip||'',time:data.time||0,
+        mode:data.model?'model':data.outline?'outline':'render'})))
+    assets.set('draft.tnm',encoder.encode(data.text||''))
     load(engine,assets)
     let status
     try{status=engine.__main_void()}catch(e){throw Error(error.trim()||'引擎无法打开场景 · '+e.message)}
     if(status!==0)throw Error(error.trim()||'视口初始化失败')
     const result={model,text:data.text,nodes:[],prefabs:{links:[],owners:{},items:[],problems:[]}}
-    rows(out,result)
+    rows(out,result,data.model)
     if(data.outline)return {result,engine}
     if(!packet&&!image)throw Error('引擎未返回光追数据')
     model.triangles=engine.tenon_triangles()
     model.backend=packet?'WebGPU':'Wasm'
-    return {result,engine,usage,packet,image}
+    return {result,engine,usage,packet,image,modelOnly:data.model||data.thumbnail}
 }
 export function pick(engine,result,columns=640) {
     const w=Math.min(result.model.width,columns),h=w*9/16

@@ -122,6 +122,9 @@ def post(handler, project, length):
     if endpoint == "check":
         with COMPILER:
             result = language.check(project, data)
+    elif endpoint == "model":
+        with RENDER:
+            result = scene.model(project, data)
     elif endpoint == "scene":
         with RENDER:
             result = scene.scene(project, data)

@@ -25,12 +25,13 @@ function next(path){
     for(let i=2;i<100000;i++)if(!known.has(name+i))return name+i
     throw Error('场景中实体过多')
 }
-async function addModel(path,owner=target(),pos) {
+async function addModel(path,owner=target(),pos,shot) {
     if(!model(file(path)))throw Error('请选取 assets 内的 .gltf 或 .glb 模型')
+    if(shot)shot={clip:shot.clip,time:shot.time}
     if(!await edit())return
     const name=next(path)
     if(!pos&&owner==='Game')pos=S.scene.model.camera.target.map(n=>Number(n.toFixed(4)))
-    if(await propose(view=>instance(view,owner,name,path,pos),name)){
+    if(await propose(view=>instance(view,owner,name,path,pos,shot),name)){
         act.findEntity(name)
         if(phone())act.hideDrawers()
         toast('已添加 '+name+' · 按 W 调整位置')

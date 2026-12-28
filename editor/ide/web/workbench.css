@@ -79,3 +79,24 @@
 .probe-marker:not(.off)::before{background:currentColor}
 .probe-marker.hit::after{content:'';position:absolute;right:-2px;border:4px solid transparent;border-left:5px solid #ffcf65}
 .cm-editor .probe-line{background-color:#ffbc4021;box-shadow:inset 2px 0 #f5bb56}
+
+.model-view{height:100%;width:100%;min-height:0;gap:0;container-type:inline-size}
+.model-stage{position:relative;display:grid;place-items:center;flex:1;min-height:0;overflow:hidden;cursor:grab;touch-action:none}
+.model-stage:active{cursor:grabbing}
+.model-stage img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;user-select:none;pointer-events:none}
+.model-tools{top:12px;left:12px;gap:2px;cursor:default}
+.model-count,.model-busy{left:12px;bottom:12px;padding:4px 8px;font-size:11.5px;color:#e5e6eb;cursor:default}
+.model-busy{right:12px;left:auto;color:var(--warm)}
+.model-busy.error{max-width:calc(100% - 24px);overflow-wrap:anywhere;color:var(--red);max-height:70%;overflow:auto}
+.model-controls:empty{display:none}
+.model-motion{padding:10px 14px;gap:10px;background:var(--pane);border-top:1px solid var(--line)}
+.model-motion select{width:28%;max-width:190px}
+.model-motion input{flex:1;accent-color:var(--accent);cursor:pointer;border:0}
+.model-motion .small{font-variant-numeric:tabular-nums;color:var(--sub)}
+@container (max-width:460px){
+  .model-motion{padding:7px 10px;gap:8px;flex-wrap:wrap}
+  .model-motion select{flex:1}
+  .model-motion input{order:5;flex:1 1 100%;height:18px}
+  .model-count{bottom:8px;left:8px}
+  .model-busy{right:8px;bottom:36px}
+}

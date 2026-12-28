@@ -45,6 +45,7 @@ var Level() => {
         return values;
     }
     private var attribute(id) => {
+        const declaration=scan.start;
         const key=scan.token;
         if (!tree.valid_name(key)) return scan.fail("invalid property '"+key+"'");
         const index=world.name(id)+"."+key;
@@ -53,10 +54,11 @@ var Level() => {
         if (!scan.expect("=")) return false;
         const start=scan.start;
         const value=this.read_value();
+        const end=scan.end;
         if (scan.error!="" || !scan.expect(";")) return false;
         ranges.put(index,offsets.length());
-        offsets.push(start);
-        offsets.push(last);
+        offsets.push(start); offsets.push(last);
+        offsets.push(declaration); offsets.push(end);
         if (key=="pos") {
             var props=fields.Fields(json.object().put(key,value));
             const p=props.vec(key,[0.0,0.0,0.0]);
@@ -81,9 +83,8 @@ var Level() => {
         }
         return scan.expect("}");
     }
-    // Entity and field names occupy disjoint namespaces in the range index.
-    // Record the declaration start, the body start and the closing brace.
-    var offset(key,i) => ranges.has(key) && i>=0 && i<(key.contains(".") ? 2 : 4) ? offsets.get(ranges.get(key)+i) : -1;
+    // Four offsets per key. Fields store the value span then the full assignment (through the semicolon).
+    var offset(key,i) => ranges.has(key) && i>=0 && i<4 ? offsets.get(ranges.get(key)+i) : -1;
     private var opened(id,start,identifier) => {
         ranges.put(world.name(id),offsets.length());
         offsets.push(start);

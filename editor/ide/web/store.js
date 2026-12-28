@@ -62,6 +62,7 @@ function update(item) {
     if(item.editable&&data.byteLength>4*1024*1024)throw Error('文本文件不能超过 4 MiB')
     if(item.editable)text(item)
     const row={...item,stamp:token(),size:data?.byteLength||0}
+    delete row.thumbnail
     local.changes.set(path,row)
     return {...metadata(row),revision:row.stamp}
 }

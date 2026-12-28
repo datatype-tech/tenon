@@ -31,7 +31,7 @@ async function compute(frame,photo){
     current.pushErrorScope('validation');current.pushErrorScope('out-of-memory')
     try{
         const rendering=trace(engine.memory.buffer,packet)
-        pick(engine,result,960)
+        if(!frame.modelOnly)pick(engine,result,960)
         await rendering
         if(photo){
             const camera=result.model.camera
@@ -45,7 +45,7 @@ async function compute(frame,photo){
 }
 function software(frame,photo) {
     const {engine,result,image}=frame
-    pick(engine,result,640)
+    if(!frame.modelOnly)pick(engine,result,640)
     let {address,w,h}=image
     if(photo){
         address=engine.tenon_photo_begin(4,0,0,result.model.camera.aperture)
@@ -82,8 +82,8 @@ async function render(data){
         software(frame,data.photo)
     }
     const result=frame.result
-    result.blob=await surface.convertToBlob({type:'image/png'})
-    return result
+    const blob=await surface.convertToBlob({type:'image/png'})
+    return data.thumbnail?{blob}:{...result,blob}
 }
 
 onmessage=async({data:{job,assets}})=>{

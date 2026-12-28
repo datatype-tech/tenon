@@ -69,11 +69,19 @@ function asset(root,f,selected) {
     details.append(span(f.path,'file-path'))
     pair(details,'大小',bytes(f.size||0))
     if(f.dimensions)pair(details,'尺寸',f.dimensions)
+    if(f.mesh){
+        const mesh=group(root,'Box','模型数据')
+        for(const [key,label] of Object.entries({vertices:'顶点',triangles:'三角形',materials:'材质',joints:'关节',morphs:'变形目标'}))
+            if(f.mesh[key]!=null)pair(mesh,label,f.mesh[key].toLocaleString())
+        pair(mesh,'动画片段',f.mesh.clips.length)
+        for(const c of f.mesh.clips)pair(mesh,c.name,c.duration.toFixed(2)+' s')
+    }
     if(f.duration)pair(details,'时长',f.duration)
     if(f.cm)pair(details,'编码','UTF-8'+(f.bom?' BOM':'')+' · '+f.eol)
     if(selected)details.append(btn('ExternalLink','打开文件',()=>act.open(f.path),'打开文件','solid',14))
     details.append(btn('ClipboardCopy','复制路径',()=>act.copyText(f.path),'复制路径','solid',14))
-    if(S.scene&&act.model(f))details.append(btn('Box','添加模型到场景',()=>act.addModel(f.path),'添加到当前场景','primary',14))
+    if(S.scene&&act.model(f))details.append(btn('Box','添加模型到场景',()=>act.addModel(f.path,undefined,undefined,f.shot),
+        f.shot?.clip?'连同动作添加到场景':'添加到当前场景','primary',14))
     if(kind==='prefab'&&S.scene&&!demo){
         const item=S.scene.prefabs.items.find(i=>i.name+'.tnpf'===base(f.path))
         if(item)details.append(btn('Boxes','添加到当前场景',async()=>{

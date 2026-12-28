@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
 import {readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import {actor} from './ide_model.mjs'
 import {browser} from './chrome.mjs'
 import {transform} from './ide_transform.mjs'
 import {authoring} from './ide_scene.mjs'
@@ -95,6 +96,7 @@ await browser(mode==='player',async({call,script,errors})=>{
     await until("app.files.has('assets/Sculpture/marble_bust_01.gltf')")
     await until("app.graph?.edges.filter(e=>e.from==='assets/Sculpture/marble_bust_01.gltf').length===4")
     await authoring({call,script,evaluate,click,until})
+    await actor({call,evaluate,script,click,until},'CPU')
     const panel='[name="rot.1"]'
     const field=value=>evaluate("const e=document.querySelector("+JSON.stringify(panel)+");e.value="+value+
         ";e.dispatchEvent(new Event('input'))")

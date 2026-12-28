@@ -65,6 +65,27 @@ private var materials(scene) => {
     return table;
 }
 
+// Use the clips and rig accepted by the engine, including encoded GLBs.
+var mesh_info(scene) => {
+    const rig=scene.rig;
+    var used=import("std.collections").bools();
+    for (i in 0..rig.skeleton.count()) used.push(false);
+    var joints=0;
+    for (node in rig.binding.joints) {
+        if (!used.get(node)) joints++;
+        used.set(node,true);
+    }
+    var clips=j.array();
+    for (i in 0..rig.clips.count()) {
+        const item=j.object().put("name",j.from_string(rig.clips.names.get(i)))
+            .put("duration",j.from_number(rig.clips.duration.get(i)));
+        clips=clips.append(item);
+    }
+    return j.object().put("vertices",j.from_integer(scene.geometry.vertices()))
+        .put("joints",j.from_integer(joints)).put("morphs",j.from_integer(rig.skeleton.targets.length()))
+        .put("clips",clips);
+}
+
 var save(frame,scene,view,control,width,height,x,y) => {
     const sample=pixel(frame,scene.world,x,y);
     if (control.picked) print("Tenon pick | {str}\n",sample.encode());
@@ -86,6 +107,6 @@ var save(frame,scene,view,control,width,height,x,y) => {
         .put("declarations",j.from_integer(scene.declarations))
         .put("materials",j.from_integer(scene.material_count()))
         .put("lights",j.from_integer(scene.lights.resolved.length()/14))
-        .put("camera",camera).put("materialTable",materials(scene)).put("pick",sample).encode();
+        .put("mesh",mesh_info(scene)).put("camera",camera).put("materialTable",materials(scene)).put("pick",sample).encode();
     return api.write(frame,meta.slice(0,meta.length()-1))==1 && tree(frame,scene.world);
 }

@@ -38,10 +38,10 @@ function run(job){
     })
 }
 export function stage(job){
-    const id=job.outline?pending:++pending
+    const id=job.outline||job.thumbnail?pending:++pending
     const work=queue.then(()=>{
         if(id!==pending&&!job.changes&&!job.outline)throw new DOMException('预览已过期','AbortError')
-        return run({...job,renderer:S.settings.viewport})
+        return run({...job,renderer:job.thumbnail?'wasm':S.settings.viewport})
     })
     queue=work.catch(()=>{})
     return work

@@ -5,9 +5,9 @@ const xyz=(a,b,n=1)=>a.map((x,i)=>x+b[i]*n)
 const sub=(a,b)=>xyz(a,b,-1)
 const round=v=>v.map(x=>+x.toFixed(5))
 let dragging,skip=false
-function move(cam,dx,dy,scale=1,pan=false) {
+export function move(cam,dx,dy,scale=1,pan=false,minimum=.08) {
     const eye=cam.pos||cam.eye,offset=sub(eye,cam.target)
-    const d=Math.max(.01,Math.hypot(...offset))
+    const d=Math.max(Math.min(.01,minimum),Math.hypot(...offset))
     const a=Math.atan2(offset[0],offset[2])-dx*.009
     const p=clamp(Math.asin(offset[1]/d)+dy*.009,-1.515,1.515)
     if(pan){
@@ -15,7 +15,7 @@ function move(cam,dx,dy,scale=1,pan=false) {
         return {pos:round(xyz(eye,shift)),target:round(xyz(cam.target,shift))}
     }
     const v=[Math.sin(a)*Math.cos(p),Math.sin(p),Math.cos(a)*Math.cos(p)]
-    const radius=clamp(d*scale,.08,20000)
+    const radius=clamp(d*scale,minimum,Math.max(d,20000))
     return {pos:round(xyz(cam.target,v,radius)),target:cam.target,focus:+radius.toFixed(4)}
 }
 function render(camera,extra={}) {

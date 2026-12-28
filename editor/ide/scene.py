@@ -1,6 +1,7 @@
 """Ray-traced editing. Export only the engine's snapshot, colour image and pick IDs."""
 import base64
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -73,6 +74,52 @@ def publish(project, data):
     view, source = draft(project, data)
     view.library.publish(view.library.document(source), [data.get("prefab")])
     return view.library.catalog(source)
+
+
+def model(project, data):
+    path = locate(project.root, data.get("path"))
+    if path.suffix.lower() not in (".glb", ".gltf"):
+        raise ValueError("请选择 glTF 2.0 模型")
+    width, clip, time = data.get("width", 960), data.get("clip", ""), data.get("time", 0)
+    if type(width) is not int or width not in (320, 640, 960, 1280, 1600, 1920):
+        raise ValueError("不支持的模型预览尺寸")
+    shape = data.get("shape", "wide")
+    if shape not in ("wide", "square", "portrait"):
+        raise ValueError("不支持的模型画幅")
+    height = width * 9 // 16 if shape == "wide" else width if shape == "portrait" else width * 3 // 4
+    if shape != "wide":
+        width = width * 3 // 4
+    if not isinstance(clip, str) or len(clip) > 256 or "\0" in clip or clip.startswith("-"):
+        raise ValueError("无效的动画片段")
+    if type(time) not in (float, int) or not 0 <= time <= 86400:
+        raise ValueError("无效的动画时间")
+    with tempfile.TemporaryDirectory(prefix="tenon-model-") as folder:
+        out = Path(folder)
+        args = ["--clip", clip or "bind", "--time", str(time), "--once"]
+        camera = data.get("camera")
+        if camera is not None:
+            def vector(v):
+                return isinstance(v, list) and len(v) == 3 and all(
+                    type(x) in (float, int) and -1e8 <= x <= 1e8 for x in v)
+            if not isinstance(camera, dict) or not all(vector(camera.get(k)) for k in ("pos", "target")):
+                raise ValueError("无效的模型相机位置")
+            fov = camera.get("fov")
+            if type(fov) not in (float, int) or not 1 <= fov <= 175:
+                raise ValueError("无效的模型相机视角")
+            duration = max(1, math.ceil(time))
+            key = [camera["pos"], camera["target"], fov, 1, 0, True]
+            lens = dict(version=1, duration=duration, fade=0, bars=False,
+                        camera=[[0, *key], [duration, *key]])
+            target = out / "lens.json"
+            target.write_text(json.dumps(lens))
+            args += ["--timeline", target]
+        report = out / "frame.html"
+        engine(project.app, "render", "--scene", path, "--headless", "--backend", "cpu", "--quality", "live",
+               "--tone", "filmic", "--width", str(width), "--height", str(height),
+               *args, "--inspect", report, "-o", out / "frame.png")
+        result = report.read_bytes()
+        return {"model": json.loads(block(result, b"snapshot")[1]),
+                "image": block(result, b"beauty")[1].decode("ascii")}
 
 
 def thumbnail(project, name, full=False):

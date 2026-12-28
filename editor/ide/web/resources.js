@@ -3,8 +3,10 @@ import {$,state as S,act,el,span,icon,btn,blank,guard,base,dir,join,within,file,
 import {drop,draggable} from './operations.js'
 import {filterBar} from './explorer.js'
 import {menu} from './dialogs.js'
+import {miniature} from './thumbnails.js'
+import {showModel} from './model.js'
 
-let filter='',category='',flat=setting('flat')??true,sequence=0
+let dispose,filter='',category='',flat=setting('flat')??true,sequence=0
 const groups={scene:'场景',model:'模型',prefab:'预制体',image:'图片',texture:'纹理',script:'Bid',audio:'音频',video:'视频',font:'字体'}
 const order=['dir',...Object.keys(groups),'motion','nav','code','json','data','text']
 const picture=f=>['scene','model'].includes(typeOf(f))&&ext(f.path)!=='obj'
@@ -14,7 +16,9 @@ export function thumbnail(f,parent) {
         const image=el('img')
         image.alt='';image.loading='lazy';image.draggable=false
         image.onerror=()=>image.replaceWith(fileIcon(f,32))
-        image.src=f.path===S.scene?.path?S.scene.photo:url(type==='image'?'media':'thumbnail',f.path)
+        const src=f.path===S.scene?.path?S.scene.photo:url(type==='image'?'media':'thumbnail',f.path)
+        if(demo&&src==='mark.svg')return miniature(f,parent,image)
+        image.src=src
         parent.append(image)
     }else if(type==='font')parent.append(span('Aa','specimen'))
     else parent.append(fileIcon(f,type==='dir'?40:32))
@@ -22,7 +26,9 @@ export function thumbnail(f,parent) {
 export async function viewAsset(t) {
     const target=$('viewer')
     const href=url('media',t.path),kind=typeOf(t),id=++sequence
+    dispose?.();dispose=null
     target.replaceChildren()
+    if(act.model(t)){dispose=showModel(t,target);return}
     if(kind==='image'||picture(t)) {
         const img=el('img')
         img.alt=base(t.path);img.draggable=false
@@ -176,7 +182,7 @@ export function resources(){
     })
     on('saved',show)
     on('active',t=>{
-        if($('viewer').hidden){sequence++;$('viewer').replaceChildren()}
+        if($('viewer').hidden){dispose?.();dispose=null;sequence++;$('viewer').replaceChildren()}
         for(const b of $('asset-list')?.children||[])b.classList.toggle('selected',b.dataset.path===t?.path)
     })
 }

@@ -44,6 +44,21 @@ def folders(api, root):
     assert any("textures/" in link for link in links)
     assert api("thumbnail?path=" + name, raw=True).startswith(b"\x89PNG")
 
+    sample = dict(path=name, width=640)
+    response = api("model", sample)
+    assert response["model"]["mesh"]["vertices"] == 9746
+    assert response["model"]["triangles"] == 17456
+    assert response["image"].startswith("iVBOR")
+    lens = dict(pos=[1, 2, 3], target=[0, 0, 0], fov=43)
+    shot = api("model", dict(sample, width=320, camera=lens))
+    assert shot["model"]["camera"]["eye"] == lens["pos"] and shot["image"] != response["image"]
+    tall = api("model", dict(sample, shape="portrait"))["model"]
+    assert (tall["width"], tall["height"]) == (480, 640)
+    for bad in (dict(shape="3:2"), dict(width=128), dict(path="assets/Atrium.tnm"), dict(time=-1), dict(time=True),
+                dict(camera=[]), dict(camera=dict(lens, fov=0)), dict(camera=dict(lens, pos=[1, 2])),
+                dict(clip="--output"), dict(path="../outside.glb")):
+        api("model", {**sample, **bad}, 400)
+
     # A mid-body disconnection must never make a partly extracted directory visible.
     sys.path[:0] = [str(ROOT / "editor/publish"), str(ROOT / "editor"), str(ROOT)]
     from ide.folders import upload

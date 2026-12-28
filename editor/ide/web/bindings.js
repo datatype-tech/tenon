@@ -1,4 +1,5 @@
 import {state as S,act,el,span,btn,fail,base,dir,ext,file,url,fileIcon} from './core.js'
+import {clipFields} from './clips.js'
 import {chooser,menu} from './dialogs.js'
 import {node,assign,resolve} from './structure.js'
 import {propose} from './changes.js'
@@ -106,5 +107,6 @@ export function bindings(root,name,group) {
         if(!filled.length&&n.values.type!=='material'&&n.values.type!=='sky')refs.parentNode.open=false
         refs.append(add)
     }
+    if(choices.includes('src'))clipFields(root,n,group)
     if(choices.length)dropTarget(refs,(f,e)=>applyResource(f,name,e))
 }

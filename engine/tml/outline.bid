@@ -17,14 +17,20 @@ var describe(doc,id) => {
         values=values.put("pos",point);
     }
     var ranges=j.object();
+    var assignments=j.object();
     for (i in 0..values.length()) {
         const key=values.key(i);
-        ranges=ranges.put(key,span(doc,name+"."+key));
+        const field=name+"."+key;
+        ranges=ranges.put(key,span(doc,field));
+        if (key=="clip" || key=="offset" || key=="speed" || key=="loop") {
+            const full=j.array().append(j.from_integer(doc.offset(field,2))).append(j.from_integer(doc.offset(field,3)));
+            assignments=assignments.put(key,full);
+        }
     }
     return j.object().put("name",j.from_string(name)).put("parent",j.from_string(world.name(world.parent(id))))
         .put("start",j.from_integer(doc.offset(name,0))).put("body",j.from_integer(doc.offset(name,1)))
         .put("end",j.from_integer(doc.offset(name,2))).put("identifier",j.from_integer(doc.offset(name,3)))
-        .put("spans",ranges).put("values",values);
+        .put("spans",ranges).put("assignments",assignments).put("values",values);
 }
 
 var write(path) => {

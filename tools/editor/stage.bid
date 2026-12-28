@@ -19,11 +19,8 @@ private var vec(v) => {
     return values;
 }
 
-private var draw(text,path) => {
+private var draw(scene) => {
     if (api.filmic()!=1 || api.texture_filter(4)!=1 || api.open("Tenon")!=1) return fail("无法创建视口");
-    const level=import("tenon.engine.assets.level").LevelScene(text,path);
-    if (level.error!="") return fail(level.error);
-    const scene=level.scene;
     var capture=import("tenon.engine.portable.frame").Capture();
     capture.width=api.option(0);
     capture.height=api.option(1);
@@ -36,7 +33,8 @@ private var draw(text,path) => {
         .put("focus",j.from_number(view.focus)).put("aperture",j.from_number(view.aperture));
     const meta=j.object().put("declarations",j.from_integer(scene.declarations))
         .put("materials",j.from_integer(scene.material_count()))
-        .put("lights",j.from_integer(scene.lights.resolved.length()/14)).put("camera",lens);
+        .put("lights",j.from_integer(scene.lights.resolved.length()/14)).put("camera",lens)
+        .put("mesh",inspect.mesh_info(scene));
     print("M{str}\n",meta.encode());
     for (i in 0..scene.world.capacity()) {
         const id=scene.world.handle(i);
@@ -45,9 +43,36 @@ private var draw(text,path) => {
     return 0;
 }
 
+private var point(value) => [value.at(0).number(),value.at(1).number(),value.at(2).number()];
+
+private var model(path,job) => {
+    const asset=import("tenon.engine.assets.gltf").Import(path);
+    if (asset.error!="") return fail(asset.error);
+    var scene=asset.scene;
+    const label=job.get("clip").string();
+    if (label!="") {
+        const id=scene.rig.clips.find(label);
+        if (id<0 || !scene.rig.sample(id,job.get("time").number(),false) || !scene.rig.commit(scene))
+            return fail("不能采样指定的动画片段");
+    }
+    var view=scene.camera;
+    if (!view.follow(scene.world)) return fail("无法定位模型相机");
+    const lens=job.get("camera");
+    if (lens.kind()=="object") {
+        view.entity= -1;
+        view.eye=point(lens.get("pos"));
+        view.target=point(lens.get("target"));
+        view.up=[0.0,1.0,0.0];
+        view.fov=lens.get("fov").number();
+    }
+    scene.camera=view;
+    return draw(scene);
+}
+
 var main() => {
     const job=j.parse(fs.read("editor.json"));
     const path=job.get("path").string();
+    if (job.get("mode").string()=="model") return model(path,job);
     var source=fs.read("draft.tnm");
     const edits=job.get("changes");
     for (i in 0..edits.length()) {
@@ -72,5 +97,7 @@ var main() => {
         source=edit.apply(source,path,override);
         if (source=="") return fail("临时相机参数无效");
     }
-    return draw(source,path);
+    const level=import("tenon.engine.assets.level").LevelScene(source,path);
+    if (level.error!="") return fail(level.error);
+    return draw(level.scene);
 }

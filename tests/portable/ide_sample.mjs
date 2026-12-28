@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {setTimeout as delay} from 'node:timers/promises'
+import {actor} from './ide_model.mjs'
 import {browser} from './chrome.mjs'
 
 const [url]=process.argv.slice(2)
@@ -65,4 +66,5 @@ await browser(true,async({call,script,errors})=>{
     assert.equal(await script('app.scene.model.triangles'),edited)
     assert.equal(await script('app.scene.model.backend'),'Wasm')
     assert(await script('app.scene.byName.has("Pearl")&&!app.scene.snapshot'))
+    await actor({call,evaluate,script,click,until},'Wasm')
 })

@@ -53,12 +53,13 @@ export function relative(level,path){
     while(from.length&&from[0]===to[0]){from.shift();to.shift()}
     return '../'.repeat(from.length)+to.join('/')
 }
-export function instance(view,parent,name,path,position=[0,0,0]) {
+export function instance(view,parent,name,path,position=[0,0,0],shot) {
     checkName(view,name)
     const owner=node(view,parent,true)
     const chars=Array.from(view.text)
     const value=JSON.stringify(relative(view.path,path))
-    const block=`entity ${name} { type=model; src=${value}; pos=${position}; rot=0,0,0; size=1,1,1; }`
+    const motion=shot?.clip?` clip=${JSON.stringify(shot.clip)}; offset=${+shot.time||0}; loop=true;`:''
+    const block=`entity ${name} { type=model; src=${value}; pos=${position}; rot=0,0,0; size=1,1,1;${motion} }`
     return splice(chars,[insert(chars,owner,block)])
 }
 export function assign(view,name,key,path) {
@@ -71,6 +72,32 @@ export function assign(view,name,key,path) {
     const indentText=indent(chars,n.start).indent
     const before=chars[n.body]==='\n'?'\n'+indentText+'    ':' '
     return splice(chars,[[n.body,n.body,before+key+'='+text+';']])
+}
+export function animation(view,name,values,path) {
+    const n=node(view,name,true),chars=Array.from(view.text)
+    if(n.values.src!==path||chars[n.body-1]!=='{')throw Error('实体模型已更换，请重新选择片段')
+    const changes=[],add=[]
+    for(const [key,value] of Object.entries(values)) {
+        const span=n.spans[key]
+        if(!values.clip){
+            if(!span)continue
+            const full=n.assignments?.[key]
+            if(!full||full[0]<n.body||chars[full[1]-1]!==';')throw Error('无法定位动画属性，请刷新场景')
+            let [a,b]=full
+            const line=chars.lastIndexOf('\n',a-1)+1
+            const end=chars.indexOf('\n',b)
+            if(end>=0&&!chars.slice(line,a).join('').trim()&&!chars.slice(b,end).join('').trim()){
+                a=line;b=end+1
+            }else if(chars[a-1]===' ')a--
+            changes.push([a,b,''])
+        }else if(span)changes.push([...span,JSON.stringify(value)])
+        else add.push(key+'='+JSON.stringify(value)+';')
+    }
+    if(add.length){
+        const sep=chars[n.body]==='\n'?'\n'+indent(chars,n.start).indent+'    ':' '
+        changes.push([n.body,n.body,sep+add.join(sep)])
+    }
+    return splice(chars,changes)
 }
 export function rename(view,name,next) {
     if(name==='Game')throw Error('不能重命名场景根实体')

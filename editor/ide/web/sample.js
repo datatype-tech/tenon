@@ -75,6 +75,7 @@ export async function serve(route,data) {
         case 'document':
             if(path.startsWith('$sdk/'))docs??=await load('sdk.json')
             return doc(path)
+        case 'model':return stage({...data,model:true})
         case 'scene':{
             if(!tree.localId&&data.path==='assets/Atrium.tnm'&&!data.changes&&!data.photo&&!data.camera&&!data.outline&&!data.force){
                 snapshot??=await load('view.json')
