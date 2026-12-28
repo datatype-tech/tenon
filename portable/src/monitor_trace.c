@@ -110,8 +110,10 @@ static void metadata(void) {
     if (screen.hardware && b.total)
         fprintf(out,
                 ",\"buffers\":{\"scene\":%" PRIu64 ",\"texture\":%" PRIu64 ",\"film\":%" PRIu64
-                ",\"total\":%" PRIu64 ",\"used\":%" PRIu64 ",\"written\":%" PRIu64 "}",
-                b.scene, b.texture, b.film, b.total, b.used, b.written);
+                ",\"total\":%" PRIu64 ",\"used\":%" PRIu64 ",\"written\":%" PRIu64
+                ",\"textureWritten\":%u,\"textureCopied\":%u}",
+                b.scene, b.texture, b.film, b.total, b.used, b.written, b.texture_written,
+                b.texture_copied);
     if (screen.hardware && b.active)
         fprintf(out,
                 ",\"pool\":{\"active\":%u,\"resident\":%u,\"capacity\":%u,\"budget\":%u,"

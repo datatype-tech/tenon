@@ -36,6 +36,9 @@ def play(name, renderer, *cmd):
     assert all(m["spent"] <= 1 and m["count"] == 1 and not m["failed"] for m in mips)
     if renderer == "gpu":
         sizes = [row["buffers"]["texture"] for row in frames]
+        amounts = [(row["buffers"]["textureWritten"], row["buffers"]["textureCopied"]) for row in frames]
+        assert amounts[:7] == [(21844,0),(65536,21844),(262144,87380),(1048576,349524),
+                               (0,0),(4194304,1398100),(0,21844)], amounts
         assert sizes[5] >= 5592404 and sizes[0] == sizes[6] < 30000, sizes
     print(name, renderer, mips[-1])
 

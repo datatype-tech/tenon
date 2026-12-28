@@ -62,6 +62,8 @@ int64_t gpu_property(const Gpu* g, int field) {
     const uint32_t values[] = {0, p->vendorID, p->deviceType, p->deviceID, p->apiVersion};
     if (field == 5 || field == 6)
         return (int64_t)(field == 5 ? g->vertices.written : g->vertices.size);
+    if (field >= 7)
+        return (int64_t)(field == 7 ? g->texels.written : field == 8 ? g->texel_copied : g->texels.size);
     return values[field];
 }
 
@@ -137,7 +139,7 @@ bool gpu_render(Gpu* g, Frame* frame, bool denoise) {
     if ((!g->d.compute && max_pixels > g->d.rt.maxRayDispatchInvocationCount) ||
         (size_t)max_pixels * sizeof(Pixel) > g->d.properties.limits.maxStorageBufferRange)
         return false;
-    g->vertices.written = 0;
+    g->vertices.written = g->texels.written = g->texel_copied = 0;
     if (frame->dirty) {
         // Command submissions finish before the next scene upload. Return
         // surplus pages promptly, including the tail of a mixed mesh buffer.
@@ -145,18 +147,10 @@ bool gpu_render(Gpu* g, Frame* frame, bool denoise) {
         if (frame->pressure.reclaimable && g->vertices.size > needed + 4095)
             buffer_free(&g->d, &g->vertices);
         size_t bytes = frame->texel_count * sizeof(uint32_t);
-        if (g->texels.size > bytes + 4095)
-            buffer_free(&g->d, &g->texels);
         if (bytes > g->d.properties.limits.maxStorageBufferRange ||
             !(g->d.compute ? upload_compute(g, frame) : acceleration_build(g, frame)) ||
-            !buffer_create(&g->d, &g->texels, bytes ? bytes : 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                           true))
+            !buffer_texels(g, frame))
             return false;
-        if (bytes) {
-            memcpy(g->texels.mapped, frame->texels, bytes);
-            if (!buffer_sync(&g->d, &g->texels, false))
-                return false;
-        }
     }
     memcpy(g->scene.mapped, &frame->scene, sizeof(Scene));
     if (!buffer_sync(&g->d, &g->scene, false) ||

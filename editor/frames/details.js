@@ -65,6 +65,7 @@ const TenonDetails = (() => {
         card('内存与传输', [
             ['Wasm 内存',n('wasm','MiB')], ['计算缓冲',n('buffers','MiB')], ['有效数据',n('used','MiB')],
             ['场景',n('scene','MiB')], ['贴图',n('texture','MiB')], ['画面',n('film','MiB')],
+            ['贴图上传',n('textureSent','MiB')], ['贴图设备复制',n('textureCopied','MiB')],
             ['本帧主机写入',numeric(row.written) ? format(row.written*1024,'KiB') : undefined]
         ]);
         card('贴图流送', [

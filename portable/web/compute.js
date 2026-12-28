@@ -1,3 +1,5 @@
+import {atlasChanges} from './transfers.js';
+
 // Trim a large allocation only when at least half is idle. Keep input
 // buffers through short LOD changes. Never replace active temporal history.
 const excess = (size,n) => size>=2*n && size-n>=4*1024*1024;
@@ -18,8 +20,6 @@ export async function pipeline(device,world,code,software,canvas,monitor,storage
     if (errors.length) throw new Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'));
     const programs = await Promise.all(['raygen','estimate','denoise','resolve'].map((entryPoint,i)=>
         device.createComputePipelineAsync({layout:layouts[+(i>=2)],compute:{module,entryPoint}})));
-    // Software adapters can compute without an accelerated compositor.
-    // Only those adapters need a staging copy for presentation.
     const buffers = [], timers = [], staging = [];
     const present = presentation(device,world,software,staging);
     const idle = new Uint8Array(9);
@@ -42,18 +42,22 @@ export async function pipeline(device,world,code,software,canvas,monitor,storage
         const tracking = new Float32Array(memory,from[0]+(176*4+3)*4,1)[0];
         const reset = !cached && !phase && !tracking;
         let scene = 0, film = 0, written = 0, used = denoise ? scratch : 0;
+        const encoder = device.createCommandEncoder();
+        const changes = atlasChanges(memory,ptr+108,prevAtlas,prevSize,bytes[5]);
+        let old, traffic = {textureWritten:0,textureCopied:0};
         for (let i=0;i<9;i++) {
             const n = i===8 ? scratch : bytes[i];
             const size = buffers[i]?.size || 0;
             const spare = excess(size,n);
             idle[i] = spare ? Math.min(60,idle[i]+1) : 0;
             const trim = (i===6 || i===7) ? spare && reset : idle[i]===60;
-            const shrink = ((i===1 && pool) || i===5) && size-n>=4096;
+            const shrink = ((i===1 && pool) || (i===5 && changes.streamed)) && size-n>=4096;
             const fresh = !buffers[i] || size<n || trim || shrink;
             if (fresh) {
-                buffers[i]?.destroy();
+                if (i===5 && changes.retain) old=buffers[i];
+                else buffers[i]?.destroy();
                 const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST |
-                              (i===7 ? GPUBufferUsage.COPY_SRC : 0);
+                              (i===7 || i===5 ? GPUBufferUsage.COPY_SRC : 0);
                 const size = Math.min(limit,Math.max(64,Math.ceil(n/4096)*4096));
                 buffers[i] = device.createBuffer({size,usage});
                 bind=final=null;
@@ -63,7 +67,12 @@ export async function pipeline(device,world,code,software,canvas,monitor,storage
             if (i<8) used+=n;
             if (i>=6 || !n) continue;
             if (!fresh && i>0 && i<5 && previous===revision) continue;
-            if (!fresh && i===5 && atlas===prevAtlas && prevSize===n) continue;
+            if (i===5) {
+                if (!fresh && atlas===prevAtlas && prevSize===n) continue;
+                traffic=changes.apply(device,encoder,from[i],buffers[i],old,fresh);
+                written+=traffic.textureWritten;
+                continue;
+            }
             if (i===1 && pool) {
                 if (!fresh) {
                     const updates = new Uint32Array(memory,spans,count*2);
@@ -84,7 +93,7 @@ export async function pipeline(device,world,code,software,canvas,monitor,storage
             device.queue.writeBuffer(buffers[i],0,memory,from[i],n);
         }
         const texture = buffers[5].size;
-        const stats = {scene,texture,film,total:scene+texture+film,used,written};
+        const stats = {scene,texture,film,total:scene+texture+film,used,written,...traffic};
         if (pool) stats.pool={...pool,binding:limit,fixed:stats.total-capacity*4608};
         storage?.(limit,stats.total,buffers[1].size);
         monitor?.storage?.(stats);
@@ -95,7 +104,6 @@ export async function pipeline(device,world,code,software,canvas,monitor,storage
             ({binding,resource:{buffer}}))});
         final ??= device.createBindGroup({layout:look,entries:post.map(binding=>
             ({binding,resource:{buffer:buffers[binding]}}))});
-        const encoder = device.createCommandEncoder();
         const [columns,rows] = new Float32Array(memory,from[0]+42*4,2);
         Object.assign(canvas.dataset,{film:w,rows:h,tracking,passes,coverage:Math.min(passes,phase+1),cached});
         const timing = monitor?.measuring() && device.features?.has('timestamp-query')
@@ -110,15 +118,15 @@ export async function pipeline(device,world,code,software,canvas,monitor,storage
             pass.dispatchWorkgroups(Math.ceil((i?w:columns)/8),Math.ceil((i?h:rows)/8));
             pass.end();
         }
-        if (!timing) return present(encoder,buffers[7],pitch,w,h);
         const serial = (+canvas.dataset.submitted || 0) + 1;
-        timing.copy(encoder);
+        timing?.copy(encoder);
         const done = present(encoder,buffers[7],pitch,w,h);
+        old?.destroy();
+        if (!timing) return done;
         const read = timing.measure(serial, cached, denoise, monitor).then(()=>timers.push(timing));
         return Promise.all([done,read]);
     }
-    // Only after the queue and map callbacks finish. Keep the configured
-    // canvas intact so the final pixels remain available to the host page.
+    // Keep the canvas intact after callbacks finish so final pixels stay visible.
     launch.release = () => {
         for (const resource of [...buffers,...staging,...timers]) resource.destroy();
     };

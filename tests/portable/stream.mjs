@@ -43,7 +43,8 @@ try {
                     HTMLAnchorElement.prototype.click = ()=>{};
                     document.getElementById('trace').click();
                     const traces = JSON.parse(await file.text()).samples;
-                    return {samples:traces.map(t=>t.mips||t.pages),buffers:traces.map(t=>t.buffers?.texture), text:document.getElementById('counters').textContent,
+                    return {transfers:traces.map(t=>[t.buffers?.textureWritten,t.buffers?.textureCopied]),
+                        samples:traces.map(t=>t.mips||t.pages),buffers:traces.map(t=>t.buffers?.texture), text:document.getElementById('counters').textContent,
                         requests:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".tpg")).length,
                         triangles:traces.map(t=>t.scene.triangles)};
                 })()`);
@@ -65,6 +66,8 @@ try {
             assert.equal(final.blocks.failed,0);
             assert.equal(normal.requests,5);
             if (gpu) {
+                assert.deepEqual(normal.transfers[22],[0,21844]);
+                assert.ok(normal.transfers.some(([sent,kept])=>sent===4194304 && kept===1398100));
                 assert.ok(normal.buffers[22]<30000);
                 assert.ok(normal.buffers.at(-1)>=5592404);
             }

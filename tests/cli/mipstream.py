@@ -120,4 +120,4 @@ def scheduler(root):
 
 if __name__ == "__main__":
     check({"mipstream": rendering, "mipstream_compute": lambda root: rendering(root, "compute"),
-           "mip_budget": scheduler})
+           "mipstream_vk": lambda root: rendering(root, "vulkan"), "mip_budget": scheduler})

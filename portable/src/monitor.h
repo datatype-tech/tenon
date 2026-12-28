@@ -7,6 +7,7 @@
 // query resources are separate from the buffers bound to the shaders.
 typedef struct {
     uint64_t scene, texture, film, total, used, written;
+    uint32_t texture_written, texture_copied;
     uint32_t active, resident, capacity, budget, hits, evictions, vertex_bytes;
 } BufferMetrics;
 

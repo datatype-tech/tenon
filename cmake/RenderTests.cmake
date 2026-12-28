@@ -1,4 +1,10 @@
 tenon_cli_test(picture picture)
+foreach(mode vulkan compute)
+    tenon_test(vulkan.tex_${mode} "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/tex_transfer.py"
+        "${app}" "${BID}" "$<TARGET_FILE:tenon_native>" "${mode}")
+    set_tests_properties(vulkan.tex_${mode} PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
+endforeach()
 tenon_bid_test(vulkan.vertex_upload vertex_upload vulkan)
 tenon_bid_test(vulkan.compute_upload vertex_upload compute)
 set_tests_properties(vulkan.vertex_upload vulkan.compute_upload PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)

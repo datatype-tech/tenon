@@ -51,7 +51,7 @@ static int64_t create(int32_t backend, int32_t device_index, bool dlss) {
 
 int64_t tenon_rt_device_info(int64_t id, int32_t field) {
     Frame* f = rt_frame(id);
-    if (!f || (unsigned)field > 6)
+    if (!f || (unsigned)field > 9)
         return -1;
     if (!f->gpu)
         return 0;

@@ -21,6 +21,7 @@ const TenonTrace = (() => {
         heapUsage:p?.heapBudget>0 ? mib(p.heapUsage) : undefined,
         gpuAllocated:p?.capacity, gpuHits:p?.hits, gpuEvicted:p?.evictions, vertexWrite:mib(p?.written)});
     const memory = b => ({buffers:mib(b?.total), used:mib(b?.used), texture:mib(b?.texture),
+        textureSent:mib(b?.textureWritten), textureCopied:mib(b?.textureCopied),
         scene:mib(b?.scene), film:mib(b?.film), written:mib(b?.written)});
     const stages = {
         scene:'场景', bvh:'加速结构', trace:'光追', hud:'界面', pose:'姿态', submit:'场景提交',
@@ -104,6 +105,7 @@ const TenonTrace = (() => {
         host:['主机耗时','ms'], interval:['绘制间隔','ms'], gpuTrace:['设备光追','ms'],
         gpuFill:['缺失像素重建','ms'], gpuPost:['设备后处理','ms'], triangles:['三角形',''],
         resident:['已加载页','页'], decoded:['页缓存','MiB'], received:['累计下载','MiB'],
+        textureSent:['贴图上传','MiB'],textureCopied:['贴图设备复制','MiB'],
         buffers:['计算缓冲','MiB'], written:['主机写入','MiB'], wasm:['Wasm 内存','MiB'],
         gpuSlots:['活跃几何块','块'], gpuHits:['复用几何块','块'], gpuEvicted:['淘汰几何块','块'],
         gpuLimit:['几何槽位上限','块'], gpuAllocated:['已分配槽位','块'],

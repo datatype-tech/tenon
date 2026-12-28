@@ -93,7 +93,7 @@ tenon_cli_test(options invalid unsupported devices)
 tenon_cli_test(capture stable denoise formats camera parity tiles compute_parity compute_tiles)
 tenon_cli_test(assets level gltf bad_asset gltf_vk)
 tenon_cli_test(meshpack meshpack mesh_filters)
-tenon_cli_test(mipstream mipstream mipstream_compute mip_budget)
+tenon_cli_test(mipstream mipstream mipstream_compute mipstream_vk mip_budget)
 tenon_cli_test(textures detail detail_vk textures sampler texture_vk)
 tenon_cli_test(anisotropy anisotropy anisotropy_compute anisotropy_vk)
 set_tests_properties(cli.anisotropy_vk cli.anisotropy_compute PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
@@ -107,7 +107,7 @@ tenon_cli_test(sequence sequence window frame_parity resume)
 tenon_cli_test(lighting brdf shadows reflection refraction mounts)
 set_tests_properties(temporal.vulkan temporal.compute render.compute effects.compute cli.play_compute cli.compute_tiles cli.compute_parity
     cli.play_vk cli.scale_vk cli.ensemble_vk cli.motion_vk effects.vulkan cli.detail_vk cli.panel_vk render.vulkan cli.parity cli.tiles cli.gltf_vk cli.texture_vk cli.frame_parity
-    cli.models_vk cli.mipstream_compute PROPERTIES
+    cli.models_vk cli.mipstream_compute cli.mipstream_vk PROPERTIES
     LABELS "vulkan" SKIP_RETURN_CODE 77)
 
 tenon_bid_test(platform.actions actions)

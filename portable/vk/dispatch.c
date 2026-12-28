@@ -72,6 +72,7 @@ static bool present(const PortPacket* p) {
 }
 int port_gpu_frame(const PortPacket* p) {
     if (submit(p) && present(p)) {
+        storage_release(&vk.retired);
         compute_clock_read();
         return 1;
     }

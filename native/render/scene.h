@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include "climate.h"
 #include "../assets/page_pressure.h"
+#include "../assets/textransfer.h"
 #include <assert.h>
 
 enum { MAX_VOLUMES = 512, VOLUME_GROUP = 16 };
@@ -105,7 +106,9 @@ typedef struct {
     Detail detail;
     Climate climate;
     uint32_t* texels;
-    uint32_t texel_count, anisotropy;
+    uint32_t texel_count, anisotropy, texel_revision, texel_bytes;
+    TexDelta updates;
+    TexKeep ranges[MAX_MATERIALS * MAP_COUNT + 1];
     int64_t revision;
     uint64_t shading;
     Vertex* vertices;

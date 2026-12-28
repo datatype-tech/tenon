@@ -149,18 +149,40 @@ int32_t tenon_texture_alpha(int64_t id, int32_t material, int32_t mode, double v
 }
 
 #ifndef TENON_PORTABLE
+typedef struct {
+    uint8_t* dst;
+    const uint8_t* source;
+} AtlasCopy;
+
+static void changed(void* ctx, uint32_t src, uint32_t dst, uint32_t bytes) {
+    (void)src;
+    AtlasCopy* copy = ctx;
+    memcpy(copy->dst + dst, copy->source + dst, bytes);
+}
+
 int32_t tenon_texture_attach(int64_t id, int64_t frame) {
     const Atlas* a = get_atlas(id);
     Frame* f = rt_frame(frame);
     if (!a || !f || a->pending)
         return 0;
-    uint32_t count = atlas_size(a);
-    if (count) {
-        uint32_t* p = realloc(f->texels, count * sizeof(*p));
+    uint32_t count = atlas_size(a), size = count * 4;
+    if (size && (f->texel_bytes != size || a->revision != f->texel_revision)) {
+        uint32_t* p = realloc(f->texels, size);
         if (!p)
             return 0;
         f->texels = p;
-        memcpy(p, atlas_pixels(a), count * sizeof(*p));
+        TexDelta plan = atlas_delta(a);
+        f->updates = plan;
+        if (plan.count) {
+            memcpy(f->ranges, plan.ranges, plan.count * sizeof(TexKeep));
+            f->updates.ranges = f->ranges;
+        }
+        if (!tex_matches(plan, f->texel_revision, f->texel_bytes))
+            plan.count = 0;
+        AtlasCopy copy = {(uint8_t*)p, (const uint8_t*)atlas_pixels(a)};
+        tex_apply(plan, size, false, changed, &copy);
+        f->texel_revision = a->revision;
+        f->texel_bytes = size;
     }
     f->texel_count = count;
     f->scene.dome = a->dome;

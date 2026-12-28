@@ -56,26 +56,56 @@ int32_t tenon_texture_demand(int64_t id, int32_t material, int32_t pixels) {
     return 1;
 }
 
+TexDelta atlas_delta(const Atlas* a) {
+    return a && a->pool ? a->pool->updates : (TexDelta){0};
+}
+
+static void keep(TexPool* p, uint32_t from, uint32_t to, uint32_t count) {
+    if (!count)
+        return;
+    TexKeep* last = p->ranges + p->updates.count;
+    if (p->updates.count && last[-1].src + last[-1].bytes == from * 4 &&
+        last[-1].dst + last[-1].bytes == to * 4) {
+        last[-1].bytes += count * 4;
+    } else {
+        *last = (TexKeep){from * 4, to * 4, count * 4};
+        ++p->updates.count;
+    }
+}
+
 bool tvt_join(Atlas* a) {
     TexPool* p = a->pool;
     if (p->resident > MAX_TEXELS - a->count)
         return false;
     uint32_t count = a->count + p->resident;
+    bool first = !p->joined;
     uint32_t* merged = realloc(p->joined, count * sizeof(*merged));
     if (!merged)
         return false;
-    if (a->count)
+    p->updates = (TexDelta){p->ranges, 0, a->revision, (first ? a->count : p->count) * 4};
+    if (a->count && (first || p->original != a->count))
         memcpy(merged, a->pixels, a->count * 4);
+    if (first || p->original == a->count)
+        keep(p, 0, 0, a->count);
     p->joined = merged;
     p->count = count;
     p->original = a->count;
     uint32_t cursor = a->count;
     for (unsigned i = 0; i < p->n; ++i) {
         TvtImage* img = p->images[i];
+        TvtMip top = img->mips[img->level];
+        uint32_t total = (uint32_t)mip_size(top.width, top.height);
+        // Both incarnations end with the same immutable coarse levels.
+        uint32_t overlap = total < img->published ? total : img->published;
+        uint32_t old = img->offset + img->published - overlap;
+        uint32_t next = cursor + total - overlap;
+        keep(p, old, next, overlap);
         img->offset = cursor;
+        img->published = total;
         for (unsigned l = img->level; l < img->h.levels; ++l) {
             uint32_t size = tvt_pixels(img, l);
-            memcpy(merged + cursor, img->mips[l].pixels, size * 4);
+            if (old != next || cursor < next)
+                memcpy(merged + cursor, img->mips[l].pixels, size * 4);
             cursor += size;
         }
     }

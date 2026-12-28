@@ -24,6 +24,7 @@ typedef struct {
 struct Gpu {
     Device d;
     bool heap_feedback;
+    uint32_t texel_revision, texel_copied;
     struct Ngx* ngx;
     VkCommandPool pool;
     VkCommandBuffer cmd;
@@ -43,6 +44,7 @@ void ngx_close(Gpu* g);
 bool buffer_create(Device* d, Buffer* b, VkDeviceSize size, VkBufferUsageFlags usage, bool host);
 void buffer_free(Device* d, Buffer* b);
 bool buffer_sync(Device* d, Buffer* b, bool reading);
+bool buffer_texels(Gpu* g, const Frame* frame);
 bool buffer_vertices(Device* d, Buffer* b, const Vertex* data, size_t size);
 bool commands_begin(Gpu* g);
 bool commands_submit(Gpu* g);

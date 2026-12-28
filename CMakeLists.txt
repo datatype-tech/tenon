@@ -105,7 +105,7 @@ if(TENON_VULKAN)
     find_library(VULKAN_LOADER vulkan REQUIRED)
     target_link_libraries(tenon_native PRIVATE "${VULKAN_LOADER}")
     target_sources(tenon_native PRIVATE native/vulkan.c
-    native/render/vulkan/acceleration.c native/render/vulkan/buffer.c
+    native/render/vulkan/acceleration.c native/render/vulkan/buffer.c native/render/vulkan/texels.c
     native/render/vulkan/descriptors.c native/render/vulkan/device.c
     native/render/vulkan/gpu.c native/render/vulkan/pipeline.c)
 else()

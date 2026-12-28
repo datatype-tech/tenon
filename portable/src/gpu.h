@@ -1,5 +1,6 @@
 #ifndef TENON_PORTABLE_GPU_H
 #define TENON_PORTABLE_GPU_H
+#include "../../native/assets/textransfer.h"
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -18,6 +19,7 @@ typedef struct {
     uint32_t bytes[GPU_BUFFERS];
     uint32_t width, height, pitch, geometry, atlas;
     PagePlan pool;
+    TexDelta updates;
     float data[PARAMS][4];
     float table[512][TABLE_WIDTH][4];
 } PortPacket;

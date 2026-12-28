@@ -39,6 +39,7 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     packet.pitch = pitch;
     packet.geometry = geometry_revision;
     packet.atlas = view.texel_revision;
+    packet.updates = atlas_delta(get_atlas(view.atlas));
     packet.input[0] = packet.data;
     packet.input[1] = points;
     packet.input[2] = faces;

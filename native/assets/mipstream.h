@@ -22,7 +22,7 @@ typedef struct TvtImage {
     char* path;
     const uint8_t *embedded, *keys;
     uint32_t size, level, goal, demand, offset;
-    uint32_t blocked, cursor;
+    uint32_t blocked, cursor, published;
     uint8_t* encoded;
     uint64_t waiting;
 } TvtImage;
@@ -38,6 +38,8 @@ typedef struct TexPool {
     uint32_t cursor;
     // A contiguous view keeps each existing ray backend's sampling ABI.
     uint32_t *joined, count, original;
+    TexDelta updates;
+    TexKeep ranges[MAX_MATERIALS * MAP_COUNT + 1];
     bool dirty;
 } TexPool;
 

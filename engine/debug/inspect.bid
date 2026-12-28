@@ -75,6 +75,9 @@ var save(frame,scene,view,control,width,height,x,y) => {
         .put("focus",j.from_number(view.focus)).put("aperture",j.from_number(view.aperture));
     const meta=j.object().put("version",j.from_integer(1))
         .put("backend",j.from_string(mode==0 ? "cpu" : (mode==1 ? "vulkan" : "compute")))
+        .put("textureBytes",j.from_integer(rt.device_info(frame,9)))
+        .put("textureWritten",j.from_integer(rt.device_info(frame,7)))
+        .put("textureCopied",j.from_integer(rt.device_info(frame,8)))
         .put("vertexBytes",j.from_integer(rt.device_info(frame,6)))
         .put("vertexWritten",j.from_integer(rt.device_info(frame,5)))
         .put("width",j.from_integer(width)).put("height",j.from_integer(height))

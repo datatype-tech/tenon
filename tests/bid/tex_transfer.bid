@@ -1,0 +1,40 @@
+private var test=import("std.test");
+private var rt=import("native.render");
+private var proc=import("std.process");
+
+var main() => {
+    const frame=rt.create(proc.arg(1)=="compute" ? 3 : 1,-1);
+    if (frame==0) return 77;
+    if (frame<0) return 1;
+    const zero=[0.0,0.0,0.0];
+    var s=import("engine.render.scene").Scene();
+    s.camera.eye=[0.0,0.0,0.6];
+    s.camera.target=zero;
+    const ink=s.material([0.8,0.65,0.32],0.0,0.39);
+    s.sun([0.2,-0.5,-1.0],[2.5,2.3,2.1],3.0);
+    test.assert(s.add("Tile",0,"box",ink,zero,zero,[3.0,3.0,0.1])>0,"receiver");
+    test.assert(s.map(ink,4,proc.arg(3)) && s.map(ink,0,proc.arg(2)),"static and streamed");
+    test.assert(s.textures.configure(5500,1),"one block per frame");
+    var c=import("engine.render.capture").Capture();
+    c.width=96; c.height=64; c.spp=1; c.bounces=0; c.denoise=false;
+    const fixed=5592404;
+    const levels=[21844,87380,349524,1398100,1398100,5592404,21844,21844];
+    var previous=0;
+    for (i in 0..8) {
+        const pixels=i==0 || i>=6 ? 0 : 1024;
+        test.assert(s.textures.request(ink,pixels) && c.render(frame,s),"trace");
+        const total=fixed+levels[i];
+        const written=rt.device_info(frame,7);
+        const copied=rt.device_info(frame,8);
+        print("frame {num} storage {num} upload {num} copy {num}\n",i,rt.device_info(frame,9),written,copied);
+        test.assert(rt.device_info(frame,9)==total,"exact texture capacity");
+        test.assert(written==(total>previous ? total-previous : 0),"host writes only new levels");
+        test.assert(copied==(total==previous ? 0 : total-written),"device preserves shared texels");
+        previous=total;
+    }
+    test.assert(s.upload(frame) && c.render(frame,s) && rt.device_info(frame,7)==0 &&
+                rt.device_info(frame,8)==0,"unchanged atlas survives geometry upload");
+    rt.destroy(frame);
+    s.release();
+    return test.report();
+}
