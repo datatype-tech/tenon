@@ -1,0 +1,92 @@
+// Used by the SDK CLI and compiled unchanged into the offline route inspector.
+private var std=import("std");
+private var io=import("std.io");
+private var json=import("std.json");
+private var nav=import("engine.navigation.mesh");
+private var n(i) => json.from_integer(i).encode();
+private var d(x) => json.from_number(x).encode();
+
+private var fail(message) => {
+    io.write_error("Tenon: "+message+"\n");
+    return 2;
+}
+
+private var valid(p,layered) => {
+    if (p.kind()!="array" || (p.length()!=3 && (layered || p.length()!=2))) return false;
+    for (i in 0..p.length()) {
+        const v=std.result(p.at(i).number());
+        if (!v.ok || !(import("std.math").abs(v.value)<=1000000.0)) return false;
+    }
+    return true;
+}
+
+private var point(p) => {
+    if (p.length()==2) return [p.at(0).number(),0.0,p.at(1).number()];
+    return [p.at(0).number(),p.at(1).number(),p.at(2).number()];
+}
+
+private var setting(doc,key,default_value) => {
+    const field=std.result(doc.get(key));
+    if (!field.ok) return default_value;
+    const value=std.result(field.value.number());
+    return value.ok ? value.value : -1.0;
+}
+
+private var disable(map,doc) => {
+    const field=std.result(doc.get("disabled"));
+    if (!field.ok) return true;
+    const list=field.value;
+    if (list.kind()!="array" || list.length()>8192) return false;
+    for (i in 0..list.length()) {
+        const id=std.result(list.at(i).integer());
+        if (!id.ok || !map.enable_link(id.value,false)) return false;
+    }
+    return true;
+}
+
+private var report(route,source,goal) => {
+    io.write("{\"status\":\""+route.status()+"\",\"distance\":"+d(route.distance())+",\"cost\":"+d(route.cost())+
+        ",\"source\":"+n(source)+",\"goal\":"+n(goal)+",\"expanded\":"+n(route.expanded)+",\"cells\":[");
+    for (i in 0..route.cells()) io.write((i==0 ? "" : ",")+n(route.cell(i)));
+    io.write("],\"points\":[");
+    for (i in 0..route.length()) {
+        const p=route.position(i);
+        io.write((i==0 ? "" : ",")+"["+d(p[0])+","+d(p[1])+","+d(p[2])+"]");
+    }
+    io.write("],\"links\":[");
+    for (i in 0..route.length()) io.write((i==0 ? "" : ",")+n(route.link(i)));
+    return io.write("]}\n") ? 0 : 2;
+}
+
+var run(file,request) => {
+    var map=nav.Mesh();
+    if (!map.open(file)) return fail(map.error);
+    if (request=="") {
+        io.write("{\"cells\":"+n(map.count())+",\"links\":"+n(map.link_count())+
+            ",\"nodes\":"+n(map.surface.tree_nodes())+"}\n");
+        return 0;
+    }
+    const input=std.result(import("std.fs").read(request));
+    if (!input.ok || input.value.bytes()>1048576) return fail("cannot read navigation query");
+    const parsed=std.result(json.parse(input.value));
+    if (!parsed.ok || parsed.value.kind()!="object") return fail("expected a JSON object");
+    const doc=parsed.value;
+    var seen=import("std.collections").set();
+    for (i in 0..doc.length()) {
+        const key=doc.key(i);
+        if (seen.has(key) || (key!="start" && key!="end" && key!="snap" && key!="width" && key!="disabled"))
+            return fail("invalid query field "+key);
+        seen.add(key);
+    }
+    const start=std.result(doc.get("start"));
+    const end=std.result(doc.get("end"));
+    if (!start.ok || !end.ok || !valid(start.value,map.surface.layered) || !valid(end.value,map.surface.layered))
+        return fail("expected start and end positions");
+    const width=setting(doc,"width",0.0);
+    const snap=setting(doc,"snap",0.25);
+    if (!disable(map,doc)) return fail("invalid disabled link");
+    var path=nav.Route();
+    path.find3(map,point(start.value),point(end.value),width,snap);
+    if (path.status()=="invalid") return fail("invalid width or snap");
+    return report(path,map.locate3(point(start.value),snap),map.locate3(point(end.value),snap));
+}

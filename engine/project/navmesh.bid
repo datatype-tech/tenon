@@ -7,11 +7,11 @@ private var id(n) => json.from_integer(n).encode();
 
 // Export a dedicated, indexed walk surface. Keep the artist's vertex seams
 // (e.g. a locked gate), including when two positions coincide in XZ.
-private var write(file,geometry,part,t) => {
+private var write(file,geometry,part,t,layered) => {
     const n=geometry.size(part);
     var ids=c.numbers();
     for (i in 0..geometry.vertices()) ids.push(-1);
-    if (!io.put(file,"{\"version\":1,\"points\":[")) return false;
+    if (!io.put(file,"{\"version\":"+(layered ? "2" : "1")+",\"points\":[")) return false;
     var count=0;
     for (i in 0..(n*3)) {
         const k=geometry.element(part,i);
@@ -19,7 +19,9 @@ private var write(file,geometry,part,t) => {
         if (ids.get(k)>=0) continue;
         const p=math3.point(t,geometry.position(k));
         if (!import("engine.navigation.surface").point_ok([p[0],p[2]])) return false;
-        const point=json.array().append(json.from_number(p[0])).append(json.from_number(p[2]));
+        var point=json.array().append(json.from_number(p[0]));
+        if (layered) point=point.append(json.from_number(p[1]));
+        point=point.append(json.from_number(p[2]));
         if (!io.put(file,(count>0 ? "," : "")+point.encode())) return false;
         ids.set(k,count);
         count++;
@@ -34,14 +36,14 @@ private var write(file,geometry,part,t) => {
     return io.put(file,"]}\n");
 }
 
-private var bake(geometry,part,t,path) => {
+private var bake(geometry,part,t,path,layered) => {
     const cli=import("engine.project.sdk");
     const temp=path+".new";
     if (geometry.size(part)>131072 || fs.exists(path) || fs.exists(temp))
         return cli.error("too many triangles or output already exists");
     const file=import("std").result(io.open(temp,"w"));
     if (!file.ok) return cli.error("cannot create "+temp);
-    const success=write(file.value,geometry,part,t);
+    const success=write(file.value,geometry,part,t,layered);
     var nav=import("engine.navigation.mesh").Mesh();
     if (!io.close(file.value) || !success || !nav.open(temp) || !fs.rename(temp,path)) {
         fs.remove(temp);
@@ -51,12 +53,12 @@ private var bake(geometry,part,t,path) => {
     return 0;
 }
 
-var export_part(scene,part,path) => {
+var export_part(scene,part,path,layered) => {
     const world=scene.world;
     for (i in 1..world.capacity()) {
         const node=world.handle(i);
         if (node>0 && world.kind(node)=="model" && world.part(node)==part) {
-            return bake(scene.geometry,part,world.transform(node),path);
+            return bake(scene.geometry,part,world.transform(node),path,layered);
         }
     }
     return import("engine.project.sdk").error("missing model entity");

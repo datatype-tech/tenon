@@ -58,6 +58,7 @@ var studio() => {
     return serve("publish/serve.py");
 }
 
+var navigation() => run_tool("navigation/pack.py",true);
 var motion() => run_tool("motion/pack.py",true);
 var ship() => run_tool("shipping/ship.py",false);
 var room() => run_tool("network/serve.py",false);

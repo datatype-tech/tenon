@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{HASH}}' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>导航检查器 · Tenon</title>
+<style>{{CSS}}</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="29" height="29" viewBox="0 0 28 28" aria-hidden="true">
+      <path d="M2 8 14 2l12 6-12 6ZM2 14l12 6 12-6M2 20l12 6 12-6" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    </svg>
+    <strong>TENON</strong><span>导航检查器</span>
+  </div>
+  <div class="tools">
+    <button id="undo" disabled>撤销</button>
+    <button id="save-query" disabled>保存查询</button>
+    <button id="save-mesh" class="primary" disabled>导出网格</button>
+  </div>
+</header>
+<main>
+  <section id="stage" aria-label="导航示意图">
+    <canvas id="map" aria-label="选择导航面以更换起终点，拖拽平移，滚轮缩放"></canvas>
+    <div id="title"><h1></h1><p id="info"></p></div>
+    <div id="camera" class="tools">
+      <button id="view">俯视</button>
+      <button id="rotate" aria-label="旋转视图" title="旋转视图">↻</button>
+      <button id="out" aria-label="缩小">−</button>
+      <button id="in" aria-label="放大">+</button>
+      <button id="fit" aria-label="恢复视图" title="恢复视图">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4" stroke="currentColor" fill="none" stroke-width="1.5"/>
+        </svg>
+      </button>
+    </div>
+    <div id="legend"><span>路径</span><span>特殊连接</span><span>封闭</span></div>
+    <div id="hint"></div>
+  </section>
+  <aside>
+    <section id="summary">
+      <div class="row"><h2>路径分析</h2><span id="status" role="status">正在计算</span></div>
+      <div id="stats">
+        <div>长度 · m<b id="length">—</b></div><div>通行代价<b id="cost">—</b></div>
+        <div>展开面数<b id="expanded">—</b></div>
+      </div>
+      <p id="notice" role="alert" hidden></p>
+    </section>
+    <section>
+      <div class="row"><h2>拾取模式</h2><button id="swap" class="text">交换起终点 ⇅</button></div>
+      <div class="tabs">
+        <button id="start" aria-pressed="true">起点 A</button>
+        <button id="end" aria-pressed="false">终点 B</button>
+        <button id="paint" aria-pressed="false">面代价</button>
+      </div>
+      <div id="positions">
+        <div class="xyz axes" aria-hidden="true"><span></span><span>X</span><span>Y</span><span>Z</span></div>
+        <div id="origin" class="xyz"><em>A</em></div>
+        <div id="goal" class="xyz"><em>B</em></div>
+      </div>
+      <label id="weight-row" hidden>面代价 · 0 表示封路<input id="weight" type="number" required min="0" max="255" value="0"></label>
+      <div class="pair">
+        <label>通行宽度 · m<input id="width" type="number" min="0" max="3000000" step="any"></label>
+        <label>吸附高度 · m<input id="snap" type="number" min="0" max="2000000" step="any"></label>
+      </div>
+    </section>
+    <section id="connections">
+      <div class="row"><h2>特殊连接</h2><button id="add-link" class="text" disabled>＋ 连接 A 和 B</button></div>
+      <p>开关只影响本次查询，增删连接会写入导出的网格。</p>
+      <div id="links"></div>
+      <form id="new-link" hidden>
+        <label>动作名<input id="name" maxlength="48" required placeholder="例如 Lift"></label>
+        <div class="pair">
+          <label>最大宽度<input id="limit" type="number" min="0.01" max="3000000" step="any" value="1.2" required></label>
+          <label>附加代价<input id="extra" type="number" min="0" max="1000000000" step="any" value="0" required></label>
+        </div>
+        <div class="row"><label><input type="checkbox" id="both">双向</label><button type="button" id="cancel">取消</button>
+          <button class="primary">创建</button></div>
+      </form>
+    </section>
+    <section><div class="row"><h2>路径明细</h2><small id="total"></small></div><ol id="steps"></ol></section>
+  </aside>
+</main>
+<script id="data" type="application/json">{{PAYLOAD}}</script>
+<script>{{CODE}}</script>
+</body>
+</html>

@@ -34,7 +34,7 @@ tenon package Garden --target all -o Release
 | [mipmap](mip-streaming.md) | PNG、JPEG → TVT | `space` 默认 `srgb`，数值、法线等数据贴图使用 `linear` |
 | [meshpack](scenes.md) | 单文件 GLB → 压缩 GLB | `extension` 默认 `khr`，也可选择 `ext` |
 | [cluster](virtual-mesh.md) | 静态 glTF、GLB → TVG | `part` 选取从 0 开始的网格编号 |
-| [navmesh](navigation.md) | 静态 glTF、GLB → TNAV | `part` 指向专用行走面 |
+| [navmesh](navigation.md) | 静态 glTF、GLB → TNAV | `part` 指向专用行走面，`space` 可选 `xz` 或保留楼层高度的 `xyz` |
 
 - 最多 1024 条规则。使用相对于工程根目录的路径、正斜杠和小写扩展名。每个产物位于 `assets/` 下，且只能有一个生成规则。禁止符号链接、越界路径、循环依赖和自定义 shell 命令。多部件模型先用 `tenon cluster MODEL.glb --list` 查看编号。
 - 规则可以任意排列。产物作为其他规则的来源时自动先生成。外置缓冲和贴图需和 glTF 放在同一资源根目录下，保留相对路径。glTF 内部 URI 只指向原始素材。中间生成的压缩 GLB 也在 `assets/` 中，会随客户端一起分发。

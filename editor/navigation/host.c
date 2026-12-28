@@ -1,0 +1,36 @@
+// Each query gets its own Wasm instance. Borrow two immutable UTF-8 buffers
+// from the inspector and stream the JSON result to its worker.
+#include "runtime.h"
+#include <string.h>
+#include <stdlib.h>
+
+static char* inputs[2];
+__attribute__((import_module("tenon"), import_name("emit")))
+extern void emit(int channel, const char* text, size_t count);
+
+__attribute__((export_name("input")))
+char* input(int slot, size_t size) {
+    if (slot < 0 || slot > 1 || size > (slot ? 1 : 16) * 1024 * 1024 || inputs[slot])
+        return NULL;
+    return inputs[slot] = calloc(size + 1, 1);
+}
+
+const char* bid_fs_read(const char* path) {
+    bid_clear_error();
+    const char* data = !strcmp(path, "mesh.tnav") ? inputs[0] : !strcmp(path, "query.json") ? inputs[1] : NULL;
+    if (!data)
+        bid_fail("missing in-memory query input");
+    return data ? data : "";
+}
+
+int32_t bid_io_write(const char* text) {
+    bid_clear_error();
+    emit(1, text, strlen(text));
+    return 1;
+}
+
+int32_t bid_io_write_error(const char* text) {
+    bid_clear_error();
+    emit(2, text, strlen(text));
+    return 1;
+}

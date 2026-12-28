@@ -1,4 +1,4 @@
-# 平面导航与小队避让
+# 多层导航、路径检查与小队避让
 
 格子地图沿用 `engine.navigation.grid` 和 `engine.navigation.path`。连续坐标的关卡使用 `engine.navigation.mesh`。在游戏工程内导入引擎模块时加上 `tenon.` 前缀。导航只依赖 Bid，可以在完整客户端、桌面轻量版和 Wasm 上运行。
 
@@ -7,13 +7,43 @@
 ```sh
 tenon navmesh Plaza.glb --list
 tenon navmesh Plaza.glb --part 0 -o assets/Plaza.tnav
+tenon navmesh Gallery.glb --part 1 --space xyz -o assets/Gallery.tnav
+tenon navmesh assets/Gallery.tnav --check
 ```
 
-在建模软件中单独建立低面数的静态行走面。引擎应用节点世界变换，提取选中网格的三角形并投影到 XZ，写入前先用运行时加载器验证。相邻三角形要共用顶点索引，贴图或法线接缝拆开的顶点也会拆开导航连接。垂直面投影后退化，导出会报错。只选取一个楼层，楼上楼下可分别导出。
+在建模软件中单独建立低面数的静态行走面。引擎应用节点世界变换，提取选中网格的三角形，写入前先用运行时加载器验证。默认的 `--space xz` 生成平面网格。`--space xyz` 保留世界高度，可把多层走廊、坡道和桥面放在同一张图中。相邻三角形要共用顶点索引，贴图或法线接缝拆开的顶点也会拆开导航连接。垂直面投影后退化，导出会报错。同一位置有多个楼层时使用三维格式。
 
 也可以直接编写 JSON。参考 [Courtyard.tnav](../samples/levels/Courtyard.tnav)，中庭空洞两侧各有一条路。第 1 版中 `points` 每项为 `[x,z]`，`faces` 每项为 3 到 32 个顶点索引，沿严格凸多边形边界排列，顺逆时针均可。`costs` 可省略，默认每个面代价为 1，0 封闭，1 到 255 为通行权重。同一条边最多连接两个面。仅在角点接触不会连通。关卡作者需避免面重叠、断边和 T 形接缝。
 
-## 查询
+## 分层行走面
+
+[Mezzanine.tnav](../samples/levels/Mezzanine.tnav) 在 XZ 重叠位置有 0、3 和 6 米三个高度。`version` 为 2，顶点格式为 `[x,y,z]`。每个面在 XZ 中必须严格凸，顶点落在同一平面，允许的高度误差为 0.00001。弯曲桥面可拆成三角形。共享边的坡道直接连通。`links` 可以省略，用于梯子、电梯或跳落等特殊动作。
+
+```json
+{"name":"Lift","from":0,"to":6,"start":[1,1],"end":[1,1],"width":1.2,"both":true,"extra":0.5}
+```
+
+- `from` 和 `to` 是两个不同的面编号。`start` 和 `end` 为两端面内的 `[x,z]`，高度从对应面计算。`name` 为游戏动作名，`width` 是允许的最大通行宽度。`both` 默认为单向，`extra` 为非负的附加代价，默认 0。最多 8192 个连接，序号从 0 开始。
+- `mesh.locate3(position,snap)` 在允许垂直误差 `snap` 内选择最近的可走面，高度差相同时取较小编号。未找到返回 -1。二维查询不会猜测三维地图中的楼层。
+- `path.begin3(mesh,start,end,width,snap)` 与 `path.advance(budget)` 配合做分帧搜索。一次查完用 `path.find3(mesh,start,end,width,snap)`。端点为世界坐标 `[x,y,z]`。返回路径在坡度变化处保留折点。在每段路径中，`path.link(i)` 标记到达 `path.position(i)` 使用的连接，普通行走返回 -1。特殊段的起点是 `path.position(i-1)`。游戏负责执行跳落、攀爬、等待或播放动画。
+- `mesh.enable_link(id,false)` 临时停用该连接的两个方向，修改会使旧路失效。`mesh.link_count()`、`mesh.link_name(id)` 和 `mesh.link_enabled(id)` 可用于匹配动作与开关状态。`path.cost()` 为搜索累计的通行代价，含权重与特殊动作附加代价。`path.distance()` 按实际三维路点长度累加，跨连接使用两端直线距离。
+- 普通边的搜索代价为相邻面心的空间距离乘目标面权重。特殊连接计算从面心走到入口、通过连接、再走到目标面心的总距离，乘目标面权重后加上 `extra`。平滑路线在每个步行段内使用 XZ 漏斗。角色半径、头顶净空、最大坡度和可落脚范围由作者制作行走面时确定。
+
+## 离线检查器
+
+```sh
+printf '%s\n' '{"start":[1,0,1],"end":[1,3,1],"width":0.8,"snap":0.25,"disabled":[0]}' > query.json
+tenon navmesh samples/levels/Mezzanine.tnav --query query.json
+tenon navmesh samples/levels/Mezzanine.tnav --route query.json -o Route.html
+```
+
+命令行 `--query` 返回 JSON，包含状态、搜索代价、距离、面序列和三维路点。`disabled` 可以省略。不可达返回 `blocked` 和空路径，输入无效则命令失败。`--route` 用于指定页面的初始查询，省略后可直接从图上选择位置。单文件 HTML 内嵌网格和编译为 WebAssembly 的同一个 Bid 寻路模块。生成页面需要 Bid、Python 3、Clang、wasm-ld 和 [WASI 工具链](portable.md)。生成后可在现代浏览器离线使用。页面含源数据，请按工程文件管理。
+
+1. 点击「起点 A」或「终点 B」再选择导航面，或输入 X、Y、Z。用立体视图和旋转按钮区分重叠楼层。
+2. 勾选 `Lift` 会从绕行坡道切换到直达路线。开关和通行宽度随「保存查询」保存。用「面代价」选择代价值，再点击目标面。设为 0 可模拟封路。
+3. 在两个不同可行走面上选择起终点，点击「连接 A 和 B」，填入动作名、宽度、附加代价与方向。可撤销最近 24 次修改。「导出网格」下载含面代价和连接编辑的 TNAV 文件，原文件保留。将下载的网格放进游戏项目前用 `--check` 复核，手工修改应与自动生成的导入产物分开保存。
+
+## 平面查询
 
 ```bid
 private var nav=import("tenon.engine.navigation.mesh");
@@ -35,12 +65,12 @@ var update() => {
 - 起终点均应位于可行走面内。最后一个参数是允许通过的最小公共边长。请在建模时按角色半径内缩墙边和拐角，保证中心可达。边长过滤只能剔除过窄的连接。
 - `advance(n)` 每次至多扩展 n 个面，返回 `running`、`found`、`blocked`、`invalid` 或 `stale`。小图也可直接用 `path.find(mesh,start,end,width)`。查询用面心距离乘以目标面的权重选择通道，再以漏斗算法删去通道中的冗余拐点。多通道的连续空间最短路没有全局最优保证。
 - `distance()` 是平滑路径长度，`cells()` 与 `cell(i)` 返回经过的面。`mesh.set(i,0)` 可模拟关门。代价变化或成功重载后重新规划，旧路径和进行中的搜索均失效。加载失败保留原网格。
-- 当前单图上限为 16 MiB、262144 个顶点、131072 个面及 524288 条有向边。定位端点需要遍历面。大关卡可分区管理。
+- 当前单图上限为 16 MiB、262144 个顶点、131072 个面及 524288 条有向边。达到 24 个面时构建空间索引，查询按包围盒跳过无关区域。修改权重或临时封路时可复用索引。
 
 ## 局部避让
 
-`tenon.engine.navigation.crowd.Crowd()` 为同一张图上的小队采样速度。用 `add([x,z],radius,max_speed)` 加入互不重叠的角色，返回编号，失败为 -1。用 `goal(id,point)` 指向下一个转角，`step(mesh,1.0/60.0,0.8)` 前进一帧并预测未来 0.8 秒的冲突。`position(id)` 和 `velocity(id)` 可驱动移动、朝向和动画。
+`tenon.engine.navigation.crowd.Crowd()` 为同一张第 1 版平面图上的小队采样速度。用 `add([x,z],radius,max_speed)` 加入互不重叠的角色，返回编号，失败为 -1。用 `goal(id,point)` 指向下一个转角，`step(mesh,1.0/60.0,0.8)` 前进一帧并预测未来 0.8 秒的冲突。`position(id)` 和 `velocity(id)` 可驱动移动、朝向和动画。
 
 所有角色先计算意向速度，再提交位置。将穿过封闭面的速度会被排除，同一步仍有碰撞风险的角色会停止。支持最多 128 名角色，邻居检查成本随人数平方增长。拥挤的单行通道可能需要让行、排队或重新寻路。移动目标、跨层连接、动态障碍物更新及最终物理碰撞由游戏管理。
 
-参见[路径与封路测试](../tests/bid/navmesh.bid)、[迎面避让](../tests/bid/crowd.bid)、[导出验证](../tests/cli/navmesh.py)和[跨端运行](../tests/portable/gameplay.bid)。
+参见[多层与连接测试](../tests/bid/nav_layers.bid)、[边界和索引测试](../tests/bid/nav_index.bid)、[离线检查页测试](../tests/portable/nav_inspector.py)、[路径与封路测试](../tests/bid/navmesh.bid)、[迎面避让](../tests/bid/crowd.bid)、[导出验证](../tests/cli/navmesh.py)和[跨端运行](../tests/portable/gameplay.bid)。

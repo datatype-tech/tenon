@@ -75,6 +75,12 @@ def imports(tmp):
     if shutil.which("node") and shutil.which(os.getenv("CHROME", "google-chrome")):
         subprocess.run(["node", __file__.replace(".py", ".mjs"), html], check=True, timeout=60)
 
+    rules[3]["space"] = "xyz"
+    rules[3]["part"] = 0
+    save()
+    assert "1 updated" in rebuild()
+    assert prior[:3] == snapshot()[:3] and json.loads(nav.read_bytes())["version"] == 2
+    prior = snapshot()
     rules[1]["space"] = "linear"
     save()
     run("check", root, code=2)

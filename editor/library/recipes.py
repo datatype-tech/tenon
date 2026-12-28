@@ -66,7 +66,10 @@ def parse(root, spec):
         raise ValueError("未知的导入工具")
     tool, src, out = spec["tool"], spec.get("source"), spec.get("output")
     types, suffix, field, choices = TOOLS[tool]
-    if set(spec) - {"tool", "source", "output", field}:
+    allowed = {"tool", "source", "output", field}
+    if tool == "navmesh":
+        allowed.add("space")
+    if set(spec) - allowed:
         raise ValueError(f"{tool} 不支持额外参数")
     if file(root, src).suffix not in types or file(root, out, True).suffix != suffix:
         raise ValueError(f"{tool} 需要 {types} → {suffix}")
@@ -76,6 +79,10 @@ def parse(root, spec):
         if val not in choices and (choices or type(val) is not int or not 0 <= val < (1 << 31)):
             raise ValueError(f"{tool} 的 {field} 参数无效")
         args = ["--"+field, str(val)]
+    if tool == "navmesh" and "space" in spec:
+        if spec["space"] not in ("xz", "xyz"):
+            raise ValueError("navmesh 的 space 应为 xz 或 xyz")
+        args.extend(["--space", spec["space"]])
     return {"tool":tool, "source":src, "output":out, "args":args, "inputs":[src]}
 
 
