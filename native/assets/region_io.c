@@ -69,8 +69,9 @@ int region_block(RegionFile* f, uint32_t length) {
     int ok = port_block_read(key, dst, length);
 #ifdef __wasm__
     if (!ok) {
-        // Queue nearby blocks but never exceed the shared HTTP queue.
-        for (uint32_t j = i + 1; j < i + 4 && j * REGION_BLOCK < f->size; ++j)
+        // The importer deduplicates the current request. Submit it again as a
+        // hint in case all four HTTP slots were busy. Only digests are queued.
+        for (uint32_t j = i; j < i + 16 && j * REGION_BLOCK < f->size; ++j)
             port_block_read(f->table + 36 * j, NULL, 0);
     }
 #endif

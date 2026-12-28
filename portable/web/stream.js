@@ -1,6 +1,6 @@
 // The CPU mesh cache always has a drawable parent. The synchronous Wasm
 // import only copies completed blocks. Fetches never retain a Wasm pointer.
-const blockSize = 65536, capacity = 64, maxRequests = 4;
+const blockSize = 65536, capacity = 64, maxRequests = 4, maxQueued = 12;
 function hex(bytes) {
     return bytes.toHex?.() ?? Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 }
@@ -34,6 +34,9 @@ async function download(key, signal) {
 
 export function meshStream(memory) {
     const cache = new Map(), active = new Map(), errors = new Map();
+    // Store only digest strings. The Wasm heap may move before a slot opens.
+    // Keep the in-flight and waiting windows together below cache capacity.
+    const queued = new Set();
     let closed = false;
     let bytes = 0, requests = 0, received = 0, evicted = 0, failed = 0, reads = 0;
     function admit(key,data) {
@@ -46,10 +49,14 @@ export function meshStream(memory) {
         cache.set(key,data);
         bytes += data.length;
     }
-    async function request(key) {
-        if (active.size>=maxRequests || active.has(key)) return;
+    async function request(key, prefetch=false) {
+        if (closed || active.has(key) || cache.has(key) || queued.has(key)) return;
         const last = errors.get(key);
         if (last?.retry>performance.now()) return;
+        if (active.size>=maxRequests) {
+            if (prefetch && queued.size<maxQueued) queued.add(key);
+            return;
+        }
         requests++;
         const controller = new AbortController();
         active.set(key,controller);
@@ -71,6 +78,11 @@ export function meshStream(memory) {
             clearTimeout(timer);
             controller.abort();
             active.delete(key);
+            while (!closed && queued.size && active.size<maxRequests) {
+                const next=queued.keys().next().value;
+                queued.delete(next);
+                void request(next);
+            }
         }
     }
     function meshBlock(ptr,offset,out,length) {
@@ -84,7 +96,7 @@ export function meshStream(memory) {
         } else {
             const part = document.getElementById('tenon-block-'+key);
             if (!part) {
-                void request(key);
+                void request(key,!out && !length);
                 return 0;
             }
             const text = part.textContent;
@@ -100,11 +112,12 @@ export function meshStream(memory) {
     }
     function stats() {
         if (requests || reads) return {requests,received,reads,evicted,failed,bytes,
-            cached:cache.size,pending:active.size,limit:capacity*blockSize};
+            cached:cache.size,pending:active.size,queued:queued.size,limit:capacity*blockSize};
     }
     function finish() {
         closed = true;
         for (const task of active.values()) task.abort();
+        queued.clear();
         errors.clear();
         cache.clear();
         bytes = 0;

@@ -79,20 +79,46 @@ assert.equal(new Uint8Array(mem.buffer)[512],102);
 assert.equal(fetches,before);
 console.log(stream.stats());
 
-// A late response cannot repopulate the cache after the game has ended.
-let resolve, signal;
-globalThis.fetch = (_,opts) => {
-    signal = opts.signal;
-    return new Promise(r=>{ resolve = r; });
+// A region can fill the next window in one tick, even if the Wasm heap
+// moves before the first request completes. Non-prefetch misses stay bounded.
+deliver = name => new Response(store.get(name));
+const hint = id => {
+    address(id);
+    return stream.meshBlock(0,0,0,0);
 };
-assert.equal(read(150),0);
+const beforeBatch = fetches;
+for(let i=110;i<132;i++) {
+    assert.equal(hint(i),0);
+    assert.equal(hint(i),0);
+}
+assert.equal(fetches-beforeBatch,4);
+assert.equal(stream.stats().pending,4);
+assert.equal(stream.stats().queued,12);
+mem.grow(1);
+await drain();
+assert.equal(fetches-beforeBatch,16);
+assert.equal(stream.stats().queued,0);
+for(let i=110;i<126;i++) {
+    assert.equal(read(i),1);
+    assert.equal(new Uint8Array(mem.buffer)[512],i);
+}
+
+// A late response cannot repopulate the cache after the game has ended.
+const pending=[];
+globalThis.fetch = (_,opts) => new Promise(resolve=>pending.push({resolve,signal:opts.signal}));
+for(let i=150;i<160;i++) assert.equal(hint(i),0);
+assert.equal(stream.stats().queued,6);
 const failed=stream.stats().failed;
 assert.equal(stream.busy(),true);
 stream.finish();
-assert.equal(signal.aborted,true);
-resolve(new Response(Buffer.alloc(65536,150)));
+assert.equal(stream.stats().queued,0);
+for(const [i,{resolve,signal}] of pending.entries()){
+    assert.equal(signal.aborted,true);
+    resolve(new Response(Buffer.alloc(65536,150+i)));
+}
 await drain();
 assert.equal(stream.stats().failed,failed);
+assert.equal(pending.length,4);
 assert.equal(stream.stats().cached,0);
 assert.equal(stream.stats().bytes,0);
 assert.equal(read(102),-1);
