@@ -100,7 +100,10 @@ def prepare(app, root, stage, source, data, preview, revision):
     stamp = sha256(encode([data, sorted((str(path), meta) for path, meta in initial.items())])).hexdigest()
     if revision is not None and stamp != revision:
         raise ValueError("预览后目标项目或资源包已变化。请重新预览。")
-    check_paths(root, [*data["files"], "tenon.assets", "tenon.stream"])
+    configs = ["tenon.assets", "tenon.stream"]
+    if "rules" in data:
+        configs.extend(["tenon.imports", "tenon.imports.lock"])
+    check_paths(root, [*data["files"], *configs])
     for relative in initial:
         dest = draft / relative
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -123,6 +126,9 @@ def prepare(app, root, stage, source, data, preview, revision):
             continue
         if extend(draft, name, values):
             update.append(name)
+    if "rules" in data:
+        from .asset_recipes import merge
+        merge(root, draft, source, data, update)
     prior, before = audit(app, root)
     after, edges = audit(app, draft)
     if after - prior:
@@ -136,4 +142,4 @@ def prepare(app, root, stage, source, data, preview, revision):
     if not preview:
         publish(root, draft, add, update, initial)
     return dict(preview=preview, roots=data["roots"], revision=stamp, add=add, reuse=reuse, update=update,
-                size=sum(data["files"][p]["size"] for p in add))
+                rules=data.get("rules", []), size=sum(data["files"][p]["size"] for p in add))

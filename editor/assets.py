@@ -34,6 +34,7 @@ def main():
     parser.add_argument("--why", help="list all direct and indirect referrers to a project-relative path")
     parser.add_argument("--move", nargs=2, metavar=("SOURCE", "DEST"), help="move a project file or directory and update references")
     parser.add_argument("--pack", metavar="ENTRY", action="append", help="package an asset and dependencies, repeatable")
+    parser.add_argument("--with-sources", action="store_true", help="include upstream import rules and source assets")
     parser.add_argument("--unpack", metavar="PACK.zip", type=Path, help="import an asset pack with its dependencies")
     parser.add_argument("--dry-run", action="store_true", help="preview a move or asset import")
     parser.add_argument("--rewrite-literals", action="store_true", help="include unambiguous Bid path literals")
@@ -41,6 +42,8 @@ def main():
     root = args.project.resolve(strict=True)
     if not all((root / name).is_file() for name in ("main.bid", "bid.mod")):
         parser.error("expected a Bid project with main.bid and bid.mod")
+    if args.with_sources and not args.pack:
+        parser.error("--with-sources requires --pack")
     if args.pack or args.unpack:
         from library import asset_packs
         if (args.move or args.world or args.why or args.rebuild or args.rewrite_literals or args.strict
@@ -49,7 +52,7 @@ def main():
         if args.pack:
             if not args.output or args.dry_run:
                 parser.error("--pack requires -o PACK.zip")
-            result = asset_packs.export(args.app, root, args.pack, args.output)
+            result = asset_packs.export(args.app, root, args.pack, args.output, args.with_sources)
             text = f"Tenon | {result['count']} files | {result['size']:,} bytes | {args.output}"
         else:
             if args.output:

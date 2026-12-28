@@ -14,7 +14,8 @@
 }
 #pack-items label:hover { background: #ffffff0d }
 #pack-items label:has(:checked) { background: #ff896d15; color: #ffb499 }
-#pack-items input { appearance: auto; accent-color: var(--accent); flex: 0 0 16px; height: 16px }
+#pack-origin { font-size: 13px; cursor: pointer; gap: 9px; color: #e2e2e8 }
+#pack-origin input, #pack-items input { appearance: auto; accent-color: var(--accent); flex: 0 0 16px; height: 16px }
 #pack-items.inactive { pointer-events: none; opacity: .64 }
 #pack-items p { padding: 20px; text-align: center }
 #pack-count, #pack-name { color: var(--muted); font-size: 12px }

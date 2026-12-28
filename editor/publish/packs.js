@@ -3,13 +3,14 @@ import {$, bytes} from "./results.js";
 export function connectPackDialog(request, refresh) {
     const dialog = $("#pack"), close = $("#pack-close"), note = $("#pack-note"), action = $("#pack-apply");
     const outgoing = $("#pack-out"), incoming = $("#pack-in"), list = $("#pack-items"), clear = $("#pack-clear");
+    const sources = $("#pack-sources");
     const file = $("#pack-file"), check = $("#pack-check"), filter = $("#pack-filter"), changes = $("#pack-changes");
     const selected = new Set();
     let names = [], restoring = false, busy = false, revision = "";
 
     function controls(lock = false) {
         busy = lock;
-        for (const button of [incoming, outgoing, close, filter, file]) button.disabled = lock;
+        for (const button of [incoming, outgoing, close, filter, file, sources]) button.disabled = lock;
         list.inert = lock;
         list.classList.toggle("inactive", lock);
         clear.disabled = lock || !selected.size;
@@ -62,6 +63,7 @@ export function connectPackDialog(request, refresh) {
         restoring = restore;
         revision = "";
         file.value = filter.value = "";
+        sources.checked = false;
         $("#pack-name").textContent = "也可将文件拖到这里";
         selected.clear();
         outgoing.setAttribute("aria-pressed", !restore);
@@ -92,12 +94,12 @@ export function connectPackDialog(request, refresh) {
     }
 
     async function download() {
-        const data = JSON.stringify({roots: [...selected]});
+        const data = JSON.stringify({roots: [...selected], sources: sources.checked});
         const response = await post("export", data, {"Content-Type": "application/json"});
         const blob = await response.blob();
         const link = document.createElement("a");
         link.href = URL.createObjectURL(blob);
-        link.download = $("#title").textContent + "-Assets.zip";
+        link.download = $("#title").textContent + (sources.checked ? "-Sources.zip" : "-Assets.zip");
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
         feedback("资源包已生成，文件大小 " + bytes(blob.size) + "。");
@@ -120,13 +122,21 @@ export function connectPackDialog(request, refresh) {
                 rows.append(row);
             }
         }
+        for (const rule of result.rules ?? []) {
+            const row = document.createElement("li"), label = document.createElement("em");
+            label.className = "update";
+            label.textContent = "规则";
+            row.append(label, rule.tool + " · " + rule.source + " → " + rule.output);
+            rows.append(row);
+        }
         changes.replaceChildren(rows);
         changes.hidden = false;
         changes.scrollTop = 0;
         const different = result.add.length || result.update.length;
         if (preview && different) revision = result.revision;
         const intro = !preview ? "导入完成" : different ? "预览" : "已全部存在，无需导入";
-        feedback(intro + " · 新增 " + result.add.length + " 项（" + bytes(result.size) + "），复用 " +
+        const verified = result.rules?.length ? " · 已复核 " + result.rules.length + " 条规则" : "";
+        feedback(intro + verified + " · 新增 " + result.add.length + " 项（" + bytes(result.size) + "），复用 " +
             result.reuse.length + " 项，更新 " + result.update.length + " 份清单。");
         if (!preview) await refresh();
     }

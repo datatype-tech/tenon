@@ -34,7 +34,7 @@ def download(handler, project, data):
     with tempfile.TemporaryDirectory(prefix="tenon-pack-") as tmp:
         archive = Path(tmp) / "Tenon-Assets.zip"
         with idle(project):
-            asset_packs.export(project.app, project.root, data.get("roots"), archive)
+            asset_packs.export(project.app, project.root, data.get("roots"), archive, data.get("sources", False))
         handler.transfer(archive, False)
 
 

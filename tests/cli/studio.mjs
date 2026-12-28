@@ -30,11 +30,15 @@ await browser(false, async ({call, script, errors}) => {
     await script("const search = document.querySelector('#pack-filter'); search.value='LIGHT';" +
         "search.dispatchEvent(new Event('input'))");
     assert.equal(await script('document.querySelectorAll("#pack-items input").length'), 1);
+    assert.equal(await script('document.querySelector("#pack-sources").checked'), false);
+    await click("#pack-sources");
+    assert.equal(await script('document.querySelector("#pack-sources").checked'), true);
     await click("#pack-items input");
     assert.equal(await script('document.querySelector("#pack-apply").disabled'), false);
     await click("#pack-apply");
     await until('document.querySelector("#pack-note").textContent.includes("已生成")');
     await click("#pack-in");
+    assert.equal(await script('document.querySelector("#pack-sources").checked'), false);
     assert.equal(await script('document.querySelector("#pack-apply").disabled'), true);
     const {root} = await call("DOM.getDocument");
     const {nodeId} = await call("DOM.querySelector", {nodeId:root.nodeId, selector:"#pack-file"});

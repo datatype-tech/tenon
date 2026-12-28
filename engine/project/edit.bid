@@ -9,7 +9,7 @@ var help() => {
     print("       tenon room [--port N] [--origin WEB_ORIGIN]        Run the local co-op server\n");
     print("       tenon mipmap IMAGE.png -o MAP.tvt [--space srgb|linear] [--tiles]   Streamable textures\n");
     print("       tenon meshpack MODEL.glb -o SMALL.glb [--extension khr|ext]   Compress glTF buffers\n");
-    print("       tenon assets PROJECT --pack ENTRY -o PACK.zip          Export assets and dependencies\n");
+    print("       tenon assets PROJECT --pack ENTRY [--with-sources] -o PACK.zip   Export assets and dependencies\n");
     print("       tenon assets PROJECT --unpack PACK.zip [--dry-run]     Import assets and dependencies\n");
     print("       tenon assets PROJECT --move assets/OLD assets/NEW [--dry-run]    Relocate assets\n");
     print("       tenon assets PROJECT [--rebuild] [--strict] [-o GRAPH.html|.json]   Check or rebuild assets\n");

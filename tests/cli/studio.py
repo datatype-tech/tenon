@@ -112,6 +112,12 @@ def studio(root):
         archive = request("/packs/export", {"roots":["assets/Light.tnm"]}, raw=True)
         assert archive.startswith(b"PK")
         formats = {"Content-Type":"application/zip"}
+        authored = {"roots":["assets/gen/Leaf.tvt"], "sources":True}
+        source_zip = request("/packs/export", authored, raw=True)
+        preview = request("/packs/preview", source_zip, headers=formats)
+        assert preview["rules"][0]["tool"] == "mipmap" and not preview["update"]
+        assert preview["reuse"] == ["assets/gen/Leaf.tvt", "sources/Leaf.png"]
+        request("/packs/export", dict(authored, sources="1"), expect=400)
         request("/packs/export", {"roots":["main.bid"]}, expect=400)
         request("/packs/preview", archive, headers={**formats,"Origin":"null"}, expect=403)
         request("/packs/preview", archive, expect=403)

@@ -167,4 +167,5 @@ def round_trip(root):
     cli(source, *args, "-o", root / "missing.zip", fail=True)
 
 
-check({"asset_packs": round_trip})
+if __name__ == "__main__":
+    check({"asset_packs": round_trip})

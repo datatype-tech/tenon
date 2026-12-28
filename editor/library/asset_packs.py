@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 
+from . import asset_recipes
 from . import asset_zip as archive
 from .dependencies import read
 from .document import local
@@ -82,15 +83,21 @@ def streams(root, names):
 
 def validate(app, unpacked, data):
     roots, files, sdk = collect(app, unpacked, data["roots"])
-    if roots != data["roots"] or sdk != data["sdk"] or files != set(data["files"]):
-        raise ValueError("资源包内的文件与入口引用不一致。")
+    if roots != data["roots"] or sdk != data["sdk"]:
+        raise ValueError("资源包中的入口或 SDK 依赖不一致。")
     allowed = {p for p in files if Path(p).suffix.lower() in (".tvg", ".tvt")}
     allowed.update("world " + p for p in files if p.endswith(".tnw"))
     if not set(data["stream"]) <= allowed:
         raise ValueError("资源包中的流送设置无效。")
+    if "rules" in data:
+        asset_recipes.reproduce(app, unpacked, data, files)
+    if files != set(data["files"]):
+        raise ValueError("资源包内的文件与入口引用不一致。")
 
 
-def export(app, root, entries, output):
+def export(app, root, entries, output, sources=False):
+    if type(sources) is not bool:
+        raise ValueError("无效的源文件选项")
     if output.suffix.lower() != ".zip" or output.exists() or output.is_symlink():
         raise ValueError("请指定新的 ZIP 文件名。")
     if any(root / d in output.resolve().parents for d in ("assets", "prefabs", "sources")):
@@ -99,6 +106,8 @@ def export(app, root, entries, output):
         initial = snapshot(root)
         roots, files, sdk = collect(app, root, entries)
         spec = dict(roots=roots, sdk=sdk, stream=streams(root, files))
+        if sources:
+            asset_recipes.include(root, files, spec)
         output.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".tenon-assets-", dir=output.parent) as stage:
             path = Path(stage) / "pack.zip"

@@ -14,13 +14,14 @@ from .recipes import unique
 INDEX = "tenon-pack.json"
 SUFFIXES = set(".tnm .tnw .tgi .tvg .tvt .tnam .tnav .gltf .glb .bin .hdr .jpg .jpeg .png .webp "
                ".wav .ogg .flac .mp3 .ttf .otf .json .txt .md".split())
+SOURCES = {".gltf", ".glb", ".bin", ".png", ".jpg", ".jpeg", ".webp"}
 LIMIT = 1024**3
 COUNT = 16384
 MANIFEST_BYTES = 4 * 1024**2
 ARCHIVE_BYTES = LIMIT + 16 * 1024**2
 
 
-def asset(name, root=False):
+def asset(name, root=False, author=False):
     if not isinstance(name, str) or len(name.encode()) > 4095:
         raise ValueError("无效的资源名")
     p = PurePosixPath(name)
@@ -32,6 +33,9 @@ def asset(name, root=False):
         if len(p.parts) != 2:
             raise ValueError(f"无效的预制体路径 {name}")
         identifier(p.stem)
+    elif author and not root and p.parts[0] == "sources":
+        if p.suffix.lower() not in SOURCES:
+            raise ValueError(f"不支持打包此类源文件 {name}")
     elif p.parts[0] != "assets" or p.suffix.lower() not in SUFFIXES:
         raise ValueError(f"不能打包此类文件 {name}")
     for part in p.parts:
@@ -41,12 +45,12 @@ def asset(name, root=False):
     return name
 
 
-def paths(names):
+def paths(names, author=False):
     if not 1 <= len(names) <= COUNT:
         raise ValueError(f"每个资源包允许 1–{COUNT} 个文件")
     seen = {}
     for name in names:
-        asset(name)
+        asset(name, author=author)
         path = PurePosixPath(name)
         for part in (path, *path.parents):
             text = part.as_posix()
@@ -81,14 +85,14 @@ def copy(source, dest, budget):
 
 def write(root, output, spec, names):
     record = {}
-    paths(names)
+    paths(names, "rules" in spec)
     budget = LIMIT
     with ZipFile(output, "x", allowZip64=False) as archive:
         for name in sorted(names):
             with (root / name).open("rb") as src, archive.open(info(name), "w") as dest:
                 record[name] = copy(src, dest, budget)
             budget -= record[name]["size"]
-        data = dict(spec, files=record, version=1)
+        data = dict(spec, files=record, version=2 if "rules" in spec else 1)
         manifest = encode(data)
         if len(manifest) > MANIFEST_BYTES:
             raise ValueError("资源包清单超过 4 MiB")
@@ -111,11 +115,16 @@ def _read(archive, root):
     if INDEX not in names or archive.getinfo(INDEX).file_size > MANIFEST_BYTES:
         raise ValueError(f"需要包含 {INDEX} 的 Tenon 资源包")
     names.remove(INDEX)
-    paths(names)
     data = json.loads(archive.read(INDEX), object_pairs_hook=unique)
-    if (not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1 or
-            set(data) != {"version", "roots", "files", "stream", "sdk"} or
-            not isinstance(data["files"], dict) or set(data["files"]) != names):
+    if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] not in (1, 2):
+        raise ValueError("无效的资源包版本")
+    keys = {"version", "roots", "files", "stream", "sdk"}
+    if data["version"] == 2:
+        keys.add("rules")
+        if not isinstance(data.get("rules"), list) or not 1 <= len(data["rules"]) <= 1024:
+            raise ValueError("无效的资源包导入规则")
+    paths(names, data["version"] == 2)
+    if set(data) != keys or not isinstance(data["files"], dict) or set(data["files"]) != names:
         raise ValueError("资源包与清单不符")
     for field in ("roots", "stream", "sdk"):
         entries = data[field]
