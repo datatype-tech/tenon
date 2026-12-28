@@ -57,7 +57,7 @@ function create(tab) {
         }}),cm.EditorView.updateListener.of(update=>{
             if(view!==update.view||S.tab!==tab)return
             tab.cm=update.state
-            if(update.docChanged)changed(tab)
+            if(update.docChanged)changed(tab,update.changes)
             if(update.docChanged||update.selectionSet)cursor()
         })
     ]})
@@ -83,10 +83,11 @@ export function change(tab,spec) {
     else {
         const transaction=tab.cm.update(spec)
         tab.cm=transaction.state
-        if(transaction.docChanged)changed(tab)
+        if(transaction.docChanged)changed(tab,transaction.changes)
     }
 }
-function changed(tab) {
+function changed(tab,changes) {
+    if(changes)emit('mapped',{tab,changes})
     tab.text=tab.cm.doc.toString()
     tab.generation=(tab.generation||0)+1
     emit('change',tab)
@@ -100,12 +101,12 @@ export function undo(again=false) {
     if(!t?.editable||!t.cm)return
     const undoer=again?cm.redo:cm.undo
     if(view)undoer(view)
-    else undoer({state:t.cm,dispatch(tr){t.cm=tr.state;changed(t)}})
+    else undoer({state:t.cm,dispatch(tr){t.cm=tr.state;changed(t,tr.changes)}})
     act.sync()
 }
 export function position(tab,line=1,column=1,length=0) {
-    const doc=tab.cm.doc,row=doc.line(clamp(+line||1,1,doc.lines))
-    const start=clamp(row.from+(+column||1)-1,row.from,row.to)
+    const doc=tab.cm.doc,row=doc.line(clamp(Math.floor(+line||1),1,doc.lines))
+    const start=clamp(row.from+Math.floor(+column||1)-1,row.from,row.to)
     change(tab,{selection:{anchor:start,head:Math.min(start+length,doc.length)},
         effects:cm.EditorView.scrollIntoView(start,{y:'center'})})
     if(view&&S.tab===tab&&!phone())view.focus()

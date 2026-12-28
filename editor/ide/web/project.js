@@ -58,6 +58,7 @@ export async function moveTabs(before,after) {
     const active=S.tab?.path
     const relocated=S.tabs.filter(t=>within(t.path,before)).map(t=>[t,t.path.replace(before,()=>after),t.mode])
     for(const [tab] of relocated)await act.close(tab,true)
+    emit('moved',{before,after})
     await refresh()
     for(const [tab,path,mode] of relocated)await act.open(path,mode,active===tab.path)
     if(S.tab)act.activate(S.tab)

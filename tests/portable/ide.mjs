@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
 import {readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import {navigation} from './ide_navigation.mjs'
 import {actor} from './ide_model.mjs'
 import {browser} from './chrome.mjs'
 import {transform} from './ide_transform.mjs'
@@ -158,6 +159,7 @@ await browser(mode==='player',async({call,script,errors})=>{
     await evaluate("const a=await import('./assistance.js');a.definition(app.tab.saved.indexOf('write_error')+2)")
     await until("app.tab.path==='$sdk/guides/bid-api.md'")
     assert.equal(await script("app.tab.cm.doc.lineAt(app.tab.cm.selection.main.head).text"),'write_error(str) → bool')
+    await navigation({evaluate,script,click,call,until})
     await open('game/meridian.bid')
     await evaluate("const t=app.tab,pos=t.saved.indexOf('state.step('),code='print(std.math.min(1, 2)); ';"+
         "edit.change(t,{changes:{from:pos,insert:code},selection:{anchor:pos+code.indexOf('2')}})")

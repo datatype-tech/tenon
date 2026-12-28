@@ -44,6 +44,7 @@ function entries(){
         ['Ctrl S','Save','保存当前文档',()=>act.save()],['Ctrl Shift S','SaveAll','全部保存',()=>act.save(true)],
         ['Ctrl Shift E','Files','工程文件',()=>act.side('files')],['Ctrl Shift F','Search','全局搜索',()=>globalFind()],
         ['Ctrl Shift H','ReplaceAll','批量替换',()=>globalFind(true)],['Ctrl Shift O','ListTree','当前文件符号',()=>palette('symbols')],
+        ['Alt ArrowLeft','ArrowLeft','后退到上一个位置',act.back],['Alt ArrowRight','ArrowRight','前进到下一个位置',act.forward],
         ['Ctrl T','Variable','工程符号',()=>palette('all-symbols')],['Ctrl G','Hash','转到行',goLine],
         ['Ctrl F','Search','文档查找与替换',()=>codeView()&&openSearchPanel(codeView())],
         ['Ctrl /','Code','切换注释',()=>codeView()&&toggleComment(codeView())],
@@ -96,6 +97,7 @@ function keydown(e){
     const inControl=e.target.closest('input,select,textarea,[contenteditable]')
     const mod=e.ctrlKey||e.metaKey
     const shortcut=(mod?'Ctrl ':'')+(e.altKey?'Alt ':'')+(e.shiftKey?'Shift ':'')+(key===' '?'Space':key)
+    if(['Alt ArrowLeft','Alt ArrowRight'].includes(shortcut)&&e.target.closest('textarea,input,select'))return
     const tree=e.target.closest('#side-tree')
     const scene=S.tab?.kind==='scene'&&S.tab.mode!=='source'&&!inControl&&(!tree||S.layout.side==='hierarchy')
     if(codeView()?.hasFocus&&['Ctrl /','Ctrl F','Ctrl Space','F12','Shift F12','Alt Shift F'].includes(shortcut))return

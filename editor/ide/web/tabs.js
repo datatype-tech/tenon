@@ -1,5 +1,6 @@
 import {$,act,base,btn,dir,el,ext,file,fileIcon,guard,icon,span,api,query,emit,state as S,tabFor,dirty,
     toast,setting,phone,demo,modified,log,names,textOf,typeOf,on,join} from './core.js'
+import {navigation,locationOfTab,record} from './navigation.js'
 import {menu,panel} from './dialogs.js'
 import {discard,protectTabs,recover,remember} from './drafts.js'
 import {codeView,prepare,setView,position,undo,cursor,markers} from './editor.js'
@@ -43,6 +44,7 @@ async function open(path,mode,focus=true) {
 }
 function activate(t) {
     const old=S.tab
+    if(old&&old!==t&&t?.kind!=='player'&&S.tabs.includes(old))record(locationOfTab())
     if(codeView()&&old)old.scroll=codeView().scrollDOM.scrollTop
     S.tab=t||null
     S.asset=null;S.inspecting='auto'
@@ -144,11 +146,16 @@ async function close(t=S.tab,force=false) {
     return true
 }
 async function go(path,line=1,column=1,length=0) {
+    const here=S.tab?.path===path&&locationOfTab()
     const t=await open(path,'source')
-    if(t?.cm)position(t,line,column,length)
+    if(t?.cm){
+        position(t,line,column,length)
+        if(here)record(here,true)
+    }
 }
 export function tabs(){
     Object.assign(act,{open,activate,close,goto:go,sync,renderTabs})
+    navigation()
     S.layout.liveSplit=setting('game-split')!==false
     protectTabs()
     for(const mode of ['source','visual','split'])$(mode).onclick=()=>{
