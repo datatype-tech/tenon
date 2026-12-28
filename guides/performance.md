@@ -33,6 +33,10 @@
 - `buffers.textureWritten` 和 `textureCopied` 区分本帧主机上传与设备内复用。完整 Vulkan 还给出 `pool.written`（顶点写入）、`binding`（单缓冲限制）和 `fixed`（不可回收缓冲）。这些只涵盖引擎记录的缓冲区。
 - 驱动支持堆预算查询时才显示 `heapBudget` 和 `heapUsage`。它们是驱动估算，包含引擎计数之外的占用。工具会忽略旧报告缺少的指标。
 
+### 区域路线对照
+
+用[《林廊》](cloister.md)的 Linux 轻量客户端，固定 `--headless --demo --width 288 --height 162 --ticks 840 --stride 10 --renderer gpu --rays 144 --fx 1 --debug --no-audio`，在 llvmpipe 上回放 84 帧。汇总 `trace.args.buffers.textureWritten`，最初主机上传约 328 MiB，复用解码结果和部分纹理区段后约 162.7 MiB，完整匹配的区域保留图集布局后约 72 MiB。其中包含首次上传。最后一组另有 112 MiB 设备内复制。分别对照第 130、140、300、310、460、470、620、630 和 840 个逻辑步的 PNG，九张图均与原版相同。数值只适用于这组素材与回放。
+
 ## 轻量客户端的三角形加速树
 
 Windows、Linux 轻量版和 Web 共用三角形 BVH。帧报告里的“BVH 深度”从根节点 0 开始，最高 40 层。“最大叶节点”是单个叶节点包含的最大面数，上限 8。空场景两者均为 0。遇到覆盖整张地图的地板、成排立柱和大量相同重心的面，构建器会继续分裂过大的节点。移动已有网格时，保持拓扑并从叶节点重新计算包围盒。

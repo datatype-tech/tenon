@@ -39,6 +39,7 @@ var Scene() => {
         }
         return atlas.get(0);
     }
+    var image_id() => atlas.length()>0 ? atlas.get(0) : 0;
     var bind_images(frame) => atlas.length()==0 || texture.attach(atlas.get(0),frame)!=0;
     var environment(path,yaw,exposure) => {
         if (texture.dome(this.images(),path,yaw,exposure)!=1) return false;
@@ -71,16 +72,15 @@ var Scene() => {
         submitted.clear();
         return true;
     }
-    var release() => {
+    var release() => this.retire(0);
+    var retire(successor) => {
         geometry.pages.close();
         textures.reset();
-        if (atlas.length()>0) texture.release(atlas.get(0));
+        if (atlas.length()>0) texture.retire(atlas.get(0),successor);
         atlas.clear();
         submitted.clear();
     }
-    // Painted bounce light may follow the sun, while true emitters (lamps,
-    // windows, fire) keep their authored radiance at night. Never scale the
-    // source table in place, it can be shared by several cameras and shots.
+    // Preserve authored emitters and the source table shared by multiple cameras.
     private var tints=c.numbers();
     var sunlit(index) => {
         if (index<0 || index>=this.material_count()) return false;
@@ -163,7 +163,7 @@ var Scene() => {
             var dirty=changed.get(k);
             for (j in 0..16) if (uploaded.get(i+j)!=a.get(i+j)) { dirty=true; break; }
             if (!dirty) continue;
-            const maps=atlas.length()==0 ? 0 : atlas.get(0);
+            const maps=this.image_id();
             if (rt.revise(frame,maps,k,a.get(i),a.get(i+1),a.get(i+2),a.get(i+3),a.get(i+4),
                     a.get(i+5),a.get(i+6),a.get(i+7),a.get(i+8),a.get(i+9),num(a.get(i+10)),
                     a.get(i+11),a.get(i+12),a.get(i+13),a.get(i+14),a.get(i+15))<0)

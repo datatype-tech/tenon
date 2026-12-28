@@ -141,7 +141,7 @@ var World() => {
         if (!activate) return target<0 ? 0 : 1;
         if (status<0) error=stage.error;
         if (status<=0) return status;
-        if (current>=0) scene.release();
+        if (current>=0) scene.retire(stage.work.scene.image_id());
         scene=stage.work.scene;
         stage.clear(true);
         current=target;
@@ -179,7 +179,7 @@ var World() => {
             loaded.scene.release();
             return -1;
         }
-        if (current>=0) scene.release();
+        if (current>=0) scene.retire(loaded.scene.image_id());
         scene=loaded.scene;
         current=target;
         changed=true;

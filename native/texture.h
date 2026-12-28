@@ -28,6 +28,8 @@ int32_t tenon_texture_alpha(int64_t atlas, int32_t material, int32_t mode, doubl
 int32_t tenon_texture_read_gltf(int64_t atlas, int64_t document, const char* file, int32_t first);
 int32_t tenon_texture_irradiance(int64_t atlas, const char* path, double weight);
 int32_t tenon_texture_attach(int64_t atlas, int64_t frame);
+// Release one atlas and preserve its pixel layout in a complete successor.
+void tenon_texture_retire(int64_t previous, int64_t successor);
 void tenon_texture_release(int64_t atlas);
 /* Decode queue for Bid mip generation. Fields 0..2 are width, height and sRGB.
  * Pixel offsets are relative to this image and are packed little-endian RGBA8. */

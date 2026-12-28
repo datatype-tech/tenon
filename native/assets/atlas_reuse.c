@@ -7,14 +7,6 @@
 // A serial names one loaded file in one region library. A path by itself
 // is only a cache key inside the same atlas. Never hold a pointer to a
 // donor after a call: either scene may be released on the next game tick.
-typedef struct FileImage {
-    struct FileImage* next;
-    Texture image;
-    uint64_t serial, mask;
-    bool srgb;
-    char path[];
-} FileImage;
-
 void forget_images(Atlas* a) {
     while (a->files) {
         FileImage* next = a->files->next;

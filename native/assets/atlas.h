@@ -4,6 +4,13 @@
 #include "../texture.h"
 
 enum { MAX_TEXELS = 33554432, ATLAS_SLOTS = 16 };
+typedef struct FileImage {
+    struct FileImage* next;
+    Texture image;
+    uint64_t serial, mask;
+    bool srgb;
+    char path[];
+} FileImage;
 typedef struct {
     uint32_t offset, width, height, size;
     bool srgb;
@@ -18,7 +25,7 @@ typedef struct {
     uint32_t pending, written;
     Dome dome;
     BakedLight baked;
-    struct FileImage* files;
+    FileImage* files;
     struct TexPool* pool;
     uint32_t revision;
     uint64_t dome_serial;

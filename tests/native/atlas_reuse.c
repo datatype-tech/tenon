@@ -60,7 +60,33 @@ int main(int argc, char** argv) {
     CHECK(!plan.ranges[1].src && plan.ranges[1].dst == dome * 4 &&
           plan.ranges[1].bytes == pixels * 4);
     CHECK(!tex_matches(plan, now->revision, old->count * 4));
-    tenon_texture_release(donor);
+    const uint32_t* storage = old->pixels;
+    uint32_t revision = old->revision, table = old->dome.image.flags;
+    tenon_texture_retire(donor, next);
+    CHECK(!get_atlas(donor) && get_atlas(next) == now && now->pixels == storage);
+    CHECK(now->revision == revision && !atlas_delta(now).count);
+    CHECK(now->maps[5][2].offset == 0 && now->maps[6][0].offset == 0);
+    CHECK(now->dome.image.offset == pixels && now->dome.image.flags == table);
+    CHECK(now->dome.control.z == 2 && now->dome.control.y == 1);
+    CHECK(tenon_texture_load(next, 7, 0, png) && now->maps[7][0].offset == 0);
+
+    // A same-size successor with an independently decoded prefix has a gap
+    // in its transfer plan. Keep every descriptor and its own backing store.
+    const int64_t source = tenon_texture_create(), mixed = tenon_texture_create();
+    CHECK(tenon_texture_dome(source, hdr, 0, 0) && tenon_texture_load(source, 0, 0, png));
+    CHECK(tenon_regions_select(0));
+    CHECK(tenon_texture_load(mixed, 0, 0, png) && tenon_texture_chain(mixed, dims));
+    CHECK(tenon_regions_select(world) && tenon_texture_dome(mixed, hdr, 0, 0));
+    const Atlas* part = get_atlas(mixed);
+    storage = part->pixels;
+    CHECK(part->count == get_atlas(source)->count && part->inherited.count == 1);
+    CHECK(part->inherited.previous == get_atlas(source)->revision);
+    tenon_texture_retire(source, mixed);
+    CHECK(part->pixels == storage && part->maps[0][0].offset == 0 &&
+          part->dome.image.offset == pixels);
+    tenon_texture_release(mixed);
+    const int64_t hits = tenon_regions_metric(world, 16);
+    CHECK(hits == 5);
 
     // A combined base+opacity chain has its own identity. A second mask
     // on top is another multiplication and cannot reuse the first result.
@@ -80,7 +106,7 @@ int main(int argc, char** argv) {
     CHECK(tenon_texture_opacity(peer, 1, png) && !tenon_texture_pending(peer, 0));
     const Atlas* combined = get_atlas(peer);
     CHECK(combined->maps[1][0].offset == pixels && combined->maps[0][0].offset == pixels);
-    CHECK(combined->count == 2 * pixels && tenon_regions_metric(world, 16) == 4);
+    CHECK(combined->count == 2 * pixels && tenon_regions_metric(world, 16) == hits + 2);
     CHECK(!memcmp(combined->pixels + pixels, now->pixels + now->maps[6][0].offset, pixels * 4));
     CHECK(tenon_texture_opacity(peer, 1, png) && tenon_texture_pending(peer, 0) > 0);
     tenon_texture_release(peer);
@@ -93,7 +119,7 @@ int main(int argc, char** argv) {
     CHECK(region_serial(png) && serial != region_serial(png));
     const int64_t cold = tenon_texture_create();
     CHECK(tenon_texture_load(cold, 0, 0, png) && tenon_texture_pending(cold, 0) > 0);
-    CHECK(tenon_regions_metric(world, 16) == 4);
+    CHECK(tenon_regions_metric(world, 16) == hits + 2);
     tenon_texture_release(cold);
     tenon_regions_close(world);
     CHECK(!region_serial(png) && !tenon_regions_total(17));
