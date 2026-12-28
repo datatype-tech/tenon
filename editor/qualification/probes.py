@@ -66,10 +66,10 @@ def full(engine, device):
         code, log = run([engine, "verify", *args], folder)
         if code == 77:
             results.append(test("rtx", "blocked", "No compatible NVIDIA Vulkan KHR adapter"))
-        elif code or not all(x in log for x in ("physical GPU", "NVIDIA", "Vulkan RT", "Tenon verify PASS")):
+        elif code or not all(x in log for x in ("physical GPU", "NVIDIA", "Tenon verify | Vulkan RT", "Tenon verify PASS")):
             results.append(test("rtx", "fail", log[-480:]))
         else:
-            results.append(test("rtx", "pass", log[-480:]))
+            results.append(test("rtx", "pass", log[log.index("Tenon verify |"):]))
         if "NGX compiled" not in info:
             results.append(test("dlss", "blocked", "No NVIDIA NGX provider in this build"))
         elif results[-1]["status"] != "pass":
@@ -116,16 +116,19 @@ def desktop(path, wine=None):
         command = [*([wine] if wine else []), path, "--headless", "--width", "320", "--height", "180",
                    "--ticks", "24", "--stride", "6", "--fx", "1", "--rays", "160"]
         record = [*command, "--renderer", "software", "--demo", "--record", "game.tnr",
-                  "--capture", "cpu.png", "--audio-out", "mix.wav", "--layout", "stereo"]
+                  "--capture", "cpu.png", "--audio-out", "mix.wav", "--layout", "stereo", "--trace", "cpu.json"]
         code, log = run(record, temp)
         if code:
             return [test(tag, "fail", log[-480:])]
         replay = [*command, "--replay", "game.tnr"]
-        code, log = run([*replay, "--renderer", "software", "--capture", "repeat.png"], temp)
+        code, log = run([*replay, "--renderer", "software", "--capture", "repeat.png",
+                         "--trace", "replay.json"], temp)
         if code:
             return [test(tag, "fail", log[-480:])]
         results = []
         try:
+            if not all(trace(work/name, "cpu") for name in ("cpu.json", "replay.json")):
+                return [test(tag, "fail", "Incomplete CPU recording or replay trace")]
             reference = capture(work/"cpu.png", (320, 180))
             if reference != capture(work/"repeat.png", (320, 180)):
                 return [test(tag, "fail", "Demo and replay produced different pixels")]
@@ -148,19 +151,25 @@ def desktop(path, wine=None):
             return [*results, test(tag + ("-gpu" if results else ""), "fail", str(error))]
 
 
+def trace(path, backend):
+    events = json.loads(path.read_text(encoding="utf-8"))["traceEvents"]
+    rows = [e["args"] for e in events if e.get("cat") == "tenon" and e.get("name") == "trace"
+            and e.get("ph") == "X"]
+    return len(rows) == 4 and all((v["frame"], v["stepBudget"], v["backend"], v["width"], v["height"]) ==
+                                  (i, 6, backend, 320, 180) for i, v in enumerate(rows))
+
+
 def compute(tag, work, code, log):
     key = tag + "-gpu"
     if code:
         unavailable = code == 77 or "Vulkan 1.1 compute unavailable" in log
         return test(key, "blocked" if unavailable else "fail", log[-480:])
     digest = capture(work/"gpu.png", (320, 180))
-    events = json.loads((work/"trace.json").read_text())["traceEvents"]
-    rows = [e["args"] for e in events if e.get("name") == "trace" and e.get("ph") == "X"]
-    if len(rows) != 4 or not all(r.get("backend") == "compute" for r in rows):
+    if not trace(work/"trace.json", "compute"):
         return test(key, "fail", "Incomplete or non-compute playback")
     device = re.search(r"Tenon \| Vulkan compute RT \| (.+)", log)
     meta = re.search(r"Tenon \| Vulkan adapter \| type=(\d+) (.+)", log)
     physical = meta and meta[1] in ("1", "2") and tag != "emulated"
     detail = (device[1].strip() if device else "Unknown") + " · " + (meta[2].strip() if meta else "No device type")
-    return test(key, "pass" if physical else "blocked", detail, frames=len(rows), sha256=digest,
+    return test(key, "pass" if physical else "blocked", detail, frames=4, sha256=digest,
                 deviceType=int(meta[1]) if meta else -1, computeVerified=True)

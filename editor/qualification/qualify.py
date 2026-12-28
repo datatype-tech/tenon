@@ -6,8 +6,8 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import platform
+import re
 import sys
-import zipfile
 
 from probes import desktop, full
 
@@ -36,15 +36,36 @@ def validate(record):
                 not isinstance(row.get("detail"), str) or not isinstance(row.get("metrics"), dict)):
             raise ValueError("Invalid check data")
         if row["status"] == "pass":
-            check_pass(row["id"], row["metrics"])
+            check_pass(row["id"], row["metrics"], row["detail"])
+    passed = {t["id"] for t in rows if t["status"] == "pass"}
+    for key, required in (("dlss", "rtx"), ("linux-gpu", "linux"), ("windows-gpu", "windows")):
+        if key in passed and required not in passed:
+            raise ValueError(key + " requires a matching " + required + " test")
     return record
 
 
-def check_pass(key, metrics):
-    if key in ("windows-gpu", "linux-gpu"):
-        if metrics.get("deviceType") not in (1, 2) or metrics.get("computeVerified") is not True:
-            raise ValueError("A software adapter cannot qualify a physical GPU")
-    if key == "dlss" and (metrics.get("evaluations") != 3 or metrics.get("resets") != 1):
+def check_pass(key, metrics, detail):
+    def digest(field):
+        value = metrics.get(field)
+        return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value)
+    if key in ("rtx", "cpu"):
+        marks = (("Vulkan RT | NVIDIA (vendor 4318,", "physical GPU") if key == "rtx" else
+                 ("CPU | CPU (vendor 0,", "software"))
+        if not all(x in detail for x in (*marks, "3 frames 96x56", "Tenon verify PASS")):
+            raise ValueError("Missing three-frame reference comparison")
+    if key in ("windows", "linux", "emulated"):
+        audio = metrics.get("offlineAudioFrames")
+        if (not digest("image") or not digest("recording") or metrics.get("frames") != 4 or
+                type(audio) is not int or audio not in (0, 19200)):
+            raise ValueError("Incomplete client replay")
+    if key in ("windows-gpu", "linux-gpu", "emulated-gpu"):
+        kind = metrics.get("deviceType")
+        if (key == "emulated-gpu" or type(kind) is not int or kind not in (1, 2)
+                or metrics.get("computeVerified") is not True or metrics.get("frames") != 4
+                or not digest("sha256")):
+            raise ValueError("Expected four frames on a hardware adapter")
+    if key == "dlss" and (metrics.get("evaluations") != 3 or type(metrics.get("resets")) is not int
+                          or metrics["resets"] != 1 or not digest("sha256")):
         raise ValueError("Incomplete NGX evaluation")
     if key in ("android", "touch", "playstation", "audio", "webgpu"):
         if metrics.get("confirmed") is not True or metrics.get("automated") is not False:
@@ -113,7 +134,9 @@ def main(argv):
     run.add_argument("--build", default="local", help="Build or release identifier")
     report = commands.add_parser("report", help="Create a self-contained local hardware matrix")
     report.add_argument("records", type=Path, nargs="*")
-    kit = commands.add_parser("kit", help="Portable Python 3.9+ test runner and report template")
+    kit = commands.add_parser("kit", help="Portable report kit with optional native Windows checks")
+    kit.add_argument("--client", type=Path, help="Bundle an exported game.exe and a native Windows runner")
+    kit.add_argument("--build", help="Build or release identifier for the bundled client")
     for cmd in (run, report, kit):
         cmd.add_argument("-o", "--output", type=Path, required=True)
     for cmd in (run, report):
@@ -123,10 +146,8 @@ def main(argv):
     if args.output.exists() or args.output.is_symlink():
         parser.error("Output already exists")
     if args.command == "kit":
-        with zipfile.ZipFile(args.output, "x", compression=zipfile.ZIP_DEFLATED) as kit:
-            for name in ("qualify.py", "probes.py", "matrix.css", "matrix.html", "matrix.js", "README.md"):
-                kit.write(HERE/name, "Tenon-Check/"+name)
-            kit.writestr("Tenon-Check/Matrix.html", page([]))
+        from kit import bundle
+        bundle(args, page([]))
         return 0
     if args.command == "report":
         if len(args.records) > 64:

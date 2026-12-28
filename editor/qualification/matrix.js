@@ -118,11 +118,23 @@ function render() {
         body.append(tr);
     }
 }
-function coherent(t) {
+function coherent(t, r) {
     if (t.status!=='pass') return true;
     const m=t.metrics;
-    if (['windows-gpu','linux-gpu'].includes(t.id)) return [1,2].includes(m.deviceType) && m.computeVerified===true;
-    if (t.id==='dlss') return m.evaluations===3 && m.resets===1;
+    const passed = id => cell(r,id)?.status==='pass';
+    const digest = v => typeof v==='string' && /^[a-f0-9]{64}$/.test(v);
+    if (t.id==='cpu'||t.id==='rtx') {
+        const marks = t.id==='cpu' ? ['CPU | CPU (vendor 0,','software'] :
+            ['Vulkan RT | NVIDIA (vendor 4318,','physical GPU'];
+        return [...marks,'3 frames 96x56','Tenon verify PASS'].every(word=>t.detail.includes(word));
+    }
+    if (['windows','linux','emulated'].includes(t.id))
+        return digest(m.image) && digest(m.recording) && m.frames===4 && [0,19200].includes(m.offlineAudioFrames);
+    if (t.id==='emulated-gpu') return false;
+    if (['windows-gpu','linux-gpu'].includes(t.id))
+        return passed(t.id.slice(0,-4)) && [1,2].includes(m.deviceType) && m.computeVerified===true &&
+            m.frames===4 && digest(m.sha256);
+    if (t.id==='dlss') return passed('rtx') && m.evaluations===3 && m.resets===1 && digest(m.sha256);
     if (!['android','touch','playstation','audio','webgpu'].includes(t.id)) return true;
     if (m.automated!==false || m.confirmed!==true || m.ready!==true) return false;
     if (t.id==='playstation') return [m.paired,m.axis,m.button,m.returned,m.padUsed].every(v=>v===true);
@@ -139,11 +151,11 @@ async function load(files) {
         for (const file of files) {
             if (file.size>131072) throw Error('记录超过 128 KiB。');
             const r = JSON.parse(await file.text());
-            if (r?.schema!=='tenon.hardware/1' || ![r.build,r.system,r.time].every(s=>typeof s==='string'&&s) ||
+            if (r?.schema!=='tenon.hardware/1' || ![r.build,r.system,r.time].every(s=>typeof s==='string'&&s&&[...s].length<=160) ||
                 !Number.isFinite(Date.parse(r.time)) || !Array.isArray(r.tests) || !r.tests.length ||
                 new Set(r.tests.map(t=>t?.id)).size!==r.tests.length ||
                 !r.tests.every(t=>t && rows.some(row=>row[0]===t.id) && ['pass','fail','blocked'].includes(t.status) &&
-                typeof t.detail==='string' && t.metrics && typeof t.metrics==='object' && coherent(t)))
+                typeof t.detail==='string' && t.metrics && typeof t.metrics==='object' && !Array.isArray(t.metrics) && coherent(t,r)))
                 throw Error('请载入 Tenon 设备验收记录。');
             list.push(r);
         }

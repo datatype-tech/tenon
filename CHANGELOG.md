@@ -23,7 +23,7 @@
 
 - 可单独构建 [Linux ARM64 游戏和轻量 SDK](guides/arm64.md)。Web、Windows x86-64、Linux x86-64 保留原有 `all` 目录布局。
 - [安装包工具](guides/installers.md)生成 MSI、DEB 和 SHA-256 清单。签名需要发行方自己的证书和密钥。
-- [设备验收](guides/production.md)区分物理设备、软件图形后端和未验证项目。增加可选 NGX 帧证据、移动触控、手柄与双声道检查。
+- [设备验收](guides/production.md)区分物理设备、软件图形后端和未验证项目。支持带游戏的 Windows 双击测试包、可选 NGX 帧证据、移动触控、手柄与双声道检查。
 - 恢复独立的旧版生命周期 ABI v1 构建。依赖准备脚本使用固定 Bid 提交与带摘要校验的源码包。
 
 ### 验收范围

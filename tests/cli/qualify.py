@@ -37,6 +37,14 @@ with tempfile.TemporaryDirectory(prefix="Tenon check ") as folder:
             raise AssertionError("Accepted incomplete evidence")
         except ValueError:
             pass
+    for bad in ("linux", "windows", "windows-gpu", "emulated", "emulated-gpu", "cpu", "rtx", "dlss"):
+        fake = dict(row, id=bad, metrics={"frames":4, "deviceType":2, "computeVerified":True,
+                                         "evaluations":3, "resets":1})
+        try:
+            validate(dict(data, tests=[fake]))
+            raise AssertionError("Accepted missing trace, capture or prerequisite: " + bad)
+        except ValueError:
+            pass
     row["status"]="blocked"
     phone = root/"phone.json"
     phone.write_text(json.dumps(web))
@@ -48,6 +56,11 @@ with tempfile.TemporaryDirectory(prefix="Tenon check ") as folder:
     row["status"]="fail"
     phone.write_text(json.dumps(web))
     run("report", phone, "-o", root/"failed.html", code=1)
+    broken = root / "game.exe"
+    broken.write_bytes(b"MZ")
+    run("kit", "--client", broken, "-o", root/"tools.zip", code=1)
+    run("kit", "--build", "qa", "-o", root/"tools.zip", code=1)
+    assert not (root/"tools.zip").exists()
     run("kit", "-o", root/"tools.zip")
     with zipfile.ZipFile(root/"tools.zip") as z:
         assert z.testzip() is None
