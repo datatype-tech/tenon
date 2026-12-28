@@ -72,10 +72,17 @@ const target={
 Object.assign(globalThis,{document:{getElementById:()=>target},GPUShaderStage:{COMPUTE:4},
     GPUBufferUsage:{STORAGE:1,COPY_SRC:2,COPY_DST:4},GPUTextureUsage:{COPY_DST:1,RENDER_ATTACHMENT:2}});
 const adapter={info:{isFallbackAdapter:false},requestDevice:async()=>device};
-Object.defineProperty(globalThis,'navigator',{value:{gpu:{requestAdapter:async()=>adapter}}});
-const host = {dataset:{}};
+const attempts=[]; let available=false;
+Object.defineProperty(globalThis,'navigator',{value:{gpu:{requestAdapter:async settings=>{
+    attempts.push(settings); return attempts.length>1 && available ? adapter : null;
+}}}});
+const missing = graphics(()=>memory,{dataset:{}},'webgpu',{},assert.fail);
+await assert.rejects(missing.prepare({},()=>{}),/adapter unavailable/);
+assert.deepEqual(attempts.splice(0),[{powerPreference:"high-performance"},undefined]);
+available=true; const host = {dataset:{}};
 const player = graphics(()=>memory,host,'webgpu',{storage:b=>stats=b,measuring:()=>false});
 await player.prepare({tenon_shader:()=>0},()=>{});
+assert.deepEqual(attempts,[{powerPreference:"high-performance"},undefined]);
 assert.equal(player.api.graphics(),1);
 const ptr=64;
 const packet = new Uint32Array(memory.buffer,ptr,19);

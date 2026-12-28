@@ -77,7 +77,10 @@ export function graphics(memory, canvas, choice, monitor, fail) {
         if (choice !== 'auto' && !forced) throw new Error('Invalid renderer');
         try {
             if (!navigator.gpu) throw new Error(isSecureContext ? 'WebGPU unavailable' : 'WebGPU requires HTTPS');
-            const adapter = await navigator.gpu.requestAdapter({powerPreference:'high-performance'});
+            let adapter = await navigator.gpu.requestAdapter({powerPreference:'high-performance'});
+            if (!adapter) await new Promise(done=>setTimeout(done,100));
+            if (closing) return;
+            adapter ??= await navigator.gpu.requestAdapter();
             if (!adapter) throw new Error('WebGPU adapter unavailable');
             software = !!adapter.info?.isFallbackAdapter;
             const features = adapter.features?.has('timestamp-query') ? ['timestamp-query'] : [];
