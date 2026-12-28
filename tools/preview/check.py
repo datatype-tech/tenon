@@ -10,6 +10,7 @@ class Gallery(HTMLParser):
     def __init__(self):
         super().__init__()
         self.assets = set()
+        self.apps = set()
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
@@ -19,6 +20,9 @@ class Gallery(HTMLParser):
             assert values.get("alt") and values.get("src")
         for field in ("href", "src", "poster"):
             item = values.get(field, "")
+            if tag == "a" and field == "href" and item in {"/editor/", "/play/"}:
+                self.apps.add(item)
+                continue
             if item and item not in ("/", "preview.css") and not item.startswith("#"):
                 assert re.fullmatch(r"Tenon-[-a-zA-Z0-9]+\.(mp4|png)", item), item
                 self.assets.add(item)
@@ -30,6 +34,7 @@ def verify(folder):
     page.feed((source / "index.html").read_text())
     files = {name: digest for digest, name in
              (line.split() for line in (source / "media.sha256").read_text().splitlines())}
+    assert page.apps == {"/editor/", "/play/"}
     assert files and page.assets == files.keys(), page.assets.symmetric_difference(files)
     if folder:
         for name in ("preview.css", "index.html"):

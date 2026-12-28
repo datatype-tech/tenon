@@ -19,6 +19,13 @@ header { padding:1.3rem 0; border-bottom:1px solid var(--line) }
 .brand i:after { height:100%; width:38%; left:31%; clip-path:polygon(32% 0,68% 0,68% 46%,100% 46%,100% 100%,0 100%,0 46%,32% 46%) }
 nav { gap:clamp(1.1rem,4vw,3.5rem); font-size:.92rem }
 a { text-decoration:none; color:inherit }
+.open { gap:1.35rem; line-height:1; white-space:nowrap; font-size:.89rem }
+.open span { color:var(--gold) }
+.open b { font-weight:inherit }
+@media(max-width:370px) { .open b { display:none } }
+.open a:last-child { border:1px solid #a2885d; border-radius:.35em; padding:.73em .9em; color:var(--gold) }
+.open a:last-child:hover, .open a:last-child:focus-visible { background:#f2c5791c }
+.open a:last-child span { margin-left:.35em; font-size:1.08em }
 a:hover, a:focus-visible, figcaption a { color:var(--gold) }
 a:focus-visible, video:focus-visible { outline:2px solid var(--gold); outline-offset:5px }
 section { padding:clamp(2.5rem,5vw,4.7rem) 0; border-bottom:1px solid var(--line) }
@@ -44,6 +51,13 @@ small, footer { color:var(--muted) }
 .three { grid-template-columns:repeat(3,1fr) }
 footer { padding:2rem 0 3rem; font-size:.76rem }
 footer strong { letter-spacing:.24em }
+@media(max-width:690px) {
+  header { flex-wrap:wrap; gap:.8rem; padding:1rem 0 .65rem }
+  .chapters { order:3; width:100%; font-size:.86rem; color:var(--muted) }
+  .chapters a { padding:.25rem 0 }
+  .open { gap:1rem; font-size:.85rem }
+}
+@media(max-width:370px) { .open { gap:.72rem } .open a:last-child { padding:.7em } }
 @media(max-width:800px) {
   .hero { display:flex; flex-direction:column; align-items:stretch; gap:2rem }
   .portrait { display:flex; flex-direction:column-reverse; gap:2rem; align-items:stretch }
