@@ -67,7 +67,7 @@ export async function applyResource(f,name,anchor){
     if(!name||!S.scene)throw Error('请先选择一个实体')
     if(S.tab?.path!==S.scene.path||S.tab.mode==='source')await act.open(S.scene.path,'visual')
     const n=node(S.scene,name)
-    const target=n.values.material||name
+    const target=act.model(f)?name:n.values.material||name
     const slots=keys(node(S.scene,target)).filter(key=>valid(f,key))
     if(!slots.length)throw Error('当前实体不能使用此资源 · '+base(f.path))
     return chooseSlot(anchor,slots,key=>bindAsset(target,key,f.path))

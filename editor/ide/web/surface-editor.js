@@ -6,7 +6,7 @@ import {linked} from './structure.js'
 import {createList,footer} from './surface-list.js'
 import {createPreview} from './surface-preview.js'
 import {surfaceFields} from './surface-fields.js'
-import {materials,channels,targets,fresh,same,surfaceSource,shared} from './surface-data.js'
+import {materials,channels,targets,imported,modelSlots,fresh,same,surfaceSource,shared} from './surface-data.js'
 import {toHex} from './surface-library.js'
 
 function build(view){
@@ -15,12 +15,16 @@ function build(view){
     const list=el('div','mat-library stack'),center=el('div','mat-center stack'),tools=el('div','mat-options scroller')
     const title=span('','truncate mat-active')
     const objects=targets(view,selected(view))
-    const v={view,objects,source:'',props:{},colors:new Map(),opened:new Map(),mode:'edit',
+    const models=objects.filter(name=>imported(view.entries.get(name)))
+    const slots=modelSlots(view,models)
+    const ids=new Set(models.map(n=>view.entries.get(n).values.material_slot))
+    const slot=ids.size===1&&slots.some(([id])=>ids.has(id))?[...ids][0]:null
+    const v={view,objects,models,slots,slot,source:'',props:{},colors:new Map(),opened:new Map(),mode:'edit',
         choose,replace,patch,commit,
         restoreInputs:()=>restore(0),
-        entry:()=>v.source&&view.entries.get(v.source),changed:()=>!same(v.props,v.history[0]),
+        entry:()=>view.entries.get(v.source),changed:()=>!same(v.props,v.history[0]),
         set:data=>{patch(data);commit()},
-        plan:()=>({objects,mode:v.mode,name:v.name,source:v.source,props:v.props}),sourceText:()=>surfaceSource(view,v.plan())}
+        plan:()=>({objects,slot:v.slot,mode:v.mode,name:v.name,source:v.source,props:v.props}),sourceText:()=>surfaceSource(view,v.plan())}
     const pages=[['library','SwatchBook','材质'],['center','ScanEye','预览'],['options','SlidersHorizontal','参数']]
         .map(([key,glyph,label])=>{
             const b=btn(glyph,label,()=>page(key),label,'mat-page',14)
@@ -54,7 +58,7 @@ function build(view){
         }
         pending.hidden=true
         v.source=source
-        v.name=fresh(view,source?source+'Copy':'Surface')
+        v.name=fresh(view,source?source+'Copy':models.length===1?models[0]+'Finish':'Surface')
         v.mode=source?'edit':objects.length?'variant':'new'
         v.props=source?structuredClone(channels(v.entry().values)):{color:[.62,.59,.54],roughness:.42}
         v.history=[structuredClone(v.props)]
@@ -110,7 +114,7 @@ function build(view){
     const reference=current?.values.material
     const selectedName=reference||current?.name
     const choice=available.find(n=>n.name===selectedName)?.name||
-        (objects.includes(selectedName)?selectedName:available[0]?.name)
+        (models.includes(selectedName)?'':objects.includes(selectedName)?selectedName:available[0]?.name)
     choose(choice||'')
     return {v,wrap}
 }
@@ -160,7 +164,8 @@ export function materialLink(root,view,name){
     const material=view.entries.get(item?.values.material)||item
     const button=btn('SwatchBook','材质编辑器',openSurfaces,'材质编辑器','mat-launch solid',15)
     const chip=el('i','mat-chip')
-    chip.style.backgroundColor=toHex(material?.values.color||[.6,.6,.6])
-    button.append(el('i','fill'),chip,span(item?.values.material||name,'truncate small'),icon('ChevronRight',13))
+    chip.hidden=imported(material)
+    if(!chip.hidden)chip.style.backgroundColor=toHex(material?.values.color||[.6,.6,.6])
+    button.append(el('i','fill'),chip,span(item?.values.material||(imported(item)?'模型原材质':name),'truncate small'),icon('ChevronRight',13))
     root.append(button)
 }

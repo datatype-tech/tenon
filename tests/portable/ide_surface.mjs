@@ -3,7 +3,7 @@ import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {users,targets,channels,materials,alphaValue,surfaceSource,fresh,same,validate} from '../../editor/ide/web/surface-data.js'
+import {users,targets,modelSlots,channels,materials,alphaValue,surfaceSource,fresh,same,validate} from '../../editor/ide/web/surface-data.js'
 import {toHex,fromHex,finishes} from '../../editor/ide/web/surface-library.js'
 import {studio} from '../../editor/ide/web/surface-studio.js'
 
@@ -23,17 +23,34 @@ try{
         '    entity Meadow {color=[0,0.8,0]; type=plane;\n        roughness=0.2;\n'+
         '        albedo_map="grass.jpg"; # 玩家 🎲\n        tag="不可删除"; }\n'+
         '    entity Moss { type=material; color=0.3,0.4,0.1; }\n'+
-        '    entity Statue { type=model; src="bust.glb"; }\n'+
+        '    entity Statue { type=model; src="bust.glb"; opacity_map="alpha.png"; opacity_material=0; }\n'+
         '    entity Mist { type=sky; }\n'+
         '    entity Surface1 { type=group; }\n}\n')
     assert.deepEqual(materials(view).map(n=>n.name),['Snow','Moss'])
     assert.deepEqual(users(view,'Snow'),['North','South'])
-    assert.deepEqual(targets(view,['Snow','Meadow','North','Statue','Mist','Surface1']),['Meadow','North'])
+    assert.deepEqual(targets(view,['Snow','Meadow','North','Statue','Mist','Surface1']),['Meadow','North','Statue'])
     assert.equal(fresh(view),'Surface2')
     const snow=channels(value(view,'Snow'))
     const action={source:'Snow',props:snow,objects:['Meadow','North'],mode:'edit'}
     assert.equal(surfaceSource(view,action),view.text)
     assert.equal(surfaceSource(view,{...action,props:{...snow,roughness:.14}}),view.text.replace('0.76','0.14'))
+    const actor={...action,mode:'bind',objects:['Statue'],slot:0}
+    const dressed=read(surfaceSource(view,actor))
+    const source=value(view,'Statue')
+    assert.deepEqual(value(dressed,'Statue'),{...source,material:'Snow',material_slot:0})
+    const all=read(surfaceSource(dressed,{...actor,slot:null}))
+    assert.deepEqual(value(all,'Statue'),{...source,material:'Snow'})
+    const original=read(surfaceSource(dressed,{...actor,mode:'original'}))
+    assert.deepEqual(value(original,'Statue'),source)
+    assert.throws(()=>surfaceSource(view,{...actor,slot:.25}),/材质槽/)
+    assert.throws(()=>surfaceSource(view,{...actor,mode:'inline'}),/导入模型/)
+    const entities=[{handle:1,name:'Model'},{handle:2,name:'Other'},
+        {handle:3,parent:1,kind:'group'},{handle:4,parent:3,kind:'model',name:'Hat',properties:{source_slot:0}},
+        {handle:5,parent:3,kind:'model',name:'Glass',properties:{source_slot:1,label:'Visor'}},
+        {handle:6,parent:2,kind:'model',name:'Mask',properties:{source_slot:1}}]
+    const lookup={model:{declarations:3,entities},handles:new Map(entities.map(n=>[n.handle,n]))}
+    assert.deepEqual(modelSlots(lookup,['Model','Other']),[[1,['Visor','Mask']]])
+    assert.deepEqual(modelSlots(lookup,['Model']),[[0,['Hat']],[1,['Visor']]])
     const bound=read(surfaceSource(view,{...action,mode:'bind'}))
     assert.deepEqual(users(bound,'Snow'),['North','South','Meadow'])
     assert.deepEqual(value(bound,'Meadow'),{type:'plane',material:'Snow',tag:'不可删除'})

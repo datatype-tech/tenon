@@ -17,12 +17,35 @@ export function same(left,right){
     return JSON.stringify(left)===JSON.stringify(right)
 }
 export const primitive=n=>!!n&&n.values.type!=='material'&&n.values.type!=='model'&&shapes.has(n.values.mesh||n.values.type)
+export const imported=n=>n?.values.type==='model'||n?.values.mesh==='model'
 export const shared=n=>n?.values.type==='material'
 export const channels=values=>Object.fromEntries(keys.filter(k=>own(values,k)).map(k=>[k,values[k]]))
 export const users=(view,name)=>view.nodes.filter(n=>n.values.material===name).map(n=>n.name)
 export const materials=view=>view.nodes.filter(shared)
 export function targets(view,names){
-    return names.filter(name=>primitive(view.entries.get(name))&&!linked(view,name))
+    return names.filter(name=>{
+        const entry=view.entries.get(name)
+        return (primitive(entry)||imported(entry))&&!linked(view,name)
+    })
+}
+// Group only the decoder's children. Names can be truncated or collide with
+// user entities, so walk parent handles up to the first TML declaration.
+export function modelSlots(view,models){
+    if(!models.length)return []
+    const table=new Map(models.map(name=>[name,new Map()]))
+    for(const n of view.model?.entities||[]){
+        if(n.kind!=='model'||!Number.isInteger(n.properties.source_slot))continue
+        let parent=n
+        while(parent&&parent.handle>=view.model.declarations)parent=view.handles.get(parent.parent)
+        const slots=table.get(parent?.name)
+        if(!slots)continue
+        const id=n.properties.source_slot
+        if(!slots.has(id))slots.set(id,[])
+        slots.get(id).push(n.properties.label||n.name)
+    }
+    const names=[...table.values()]
+    return [...names[0].keys()].sort((a,b)=>a-b).filter(id=>names.every(slots=>slots.has(id)))
+        .map(id=>[id,names.flatMap(slots=>slots.get(id))])
 }
 export function fresh(view,root='Surface'){
     let n=1
@@ -61,10 +84,10 @@ export function validate(data){
 }
 
 export const literals=props=>Object.entries(props).map(([k,v])=>k+'='+JSON.stringify(v)+';').join(' ')
-function patch(chars,n,wanted,edits){
+function patch(chars,n,wanted,edits,fields=[...keys,'material']){
     if(chars[n.body-1]!=='{')throw Error('实体位置已更改，请刷新场景')
     const add={}
-    for(const key of [...keys,'material']){
+    for(const key of fields){
         const span=n.spans[key],has=own(wanted,key)
         if(!span){
             if(has)add[key]=wanted[key]
@@ -91,15 +114,21 @@ function patch(chars,n,wanted,edits){
 
 // One parsed scene, one source transaction. Always emit a new declaration
 // before existing users. Binding never moves a source past an unrelated entity.
-export function surfaceSource(view,{mode,name,source,props,objects}){
+export function surfaceSource(view,{mode,name,source,props,objects,slot=null}){
     validate(props)
     const chars=Array.from(view.text),edits=[]
     const entry=source?node(view,source,true):null
     const bind=['bind','variant','inline'].includes(mode)
-    if(!['edit','bind','variant','inline','new'].includes(mode))throw Error('未知的材质操作')
-    if(bind&&(!objects.length||objects.length>64||new Set(objects).size!==objects.length))
+    if(!['edit','bind','variant','inline','new','original'].includes(mode))throw Error('未知的材质操作')
+    if((bind||mode==='original')&&(!objects.length||objects.length>64||new Set(objects).size!==objects.length))
         throw Error('请先选择 1 到 64 个可编辑的几何体')
-    if(mode==='new'||mode==='variant'){
+    if(mode==='original'){
+        for(const name of objects){
+            const n=node(view,name,true)
+            if(!imported(n))throw Error('只能还原导入模型的材质')
+            patch(chars,n,{},edits,['material','material_slot'])
+        }
+    }else if(mode==='new'||mode==='variant'){
         checkName(view,name)
         const root=node(view,'Game')
         if(chars[root.body-1]!=='{')throw Error('无效的关卡开头')
@@ -112,9 +141,18 @@ export function surfaceSource(view,{mode,name,source,props,objects}){
     }
     if(bind)for(const object of objects){
         const n=node(view,object,true)
-        if(!primitive(n))throw Error('不能为该实体分配材质 · '+object)
         if(mode==='bind'&&entry.start>=n.start)throw Error('共享材质要声明在物体之前。可改用「新建并绑定」。')
-        patch(chars,n,mode==='inline'?props:{material:mode==='variant'?name:source},edits)
+        const wanted={material:mode==='variant'?name:source}
+        if(imported(n)){
+            if(mode==='inline')throw Error('导入模型需要共享材质')
+            if(slot!==null){
+                if(!Number.isInteger(slot)||slot<0||slot>255)throw Error('请指定有效的模型材质槽')
+                wanted.material_slot=slot
+            }
+            // Keep the original model's opacity map and its source slot intact.
+            patch(chars,n,wanted,edits,['material','material_slot'])
+        }else if(primitive(n))patch(chars,n,mode==='inline'?props:wanted,edits)
+        else throw Error('不能为该实体分配材质 · '+object)
     }
     return splice(chars,edits.sort(([a,b],[c,d])=>a-c||b-d))
 }

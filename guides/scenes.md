@@ -103,6 +103,8 @@ entity Lantern {
   --width 640 --height 360 --spp 16 -o build/courtyard.png
 ```
 
+给模型实例设置 `material=Brass;` 会覆盖所有导入部件的材质。再加 `material_slot=3;` 则只覆盖使用 glTF 第 3 号材质的部件，槽号从 0 开始。必须提前声明共享材质，填入模型实际使用的槽。删除这两个字段即可恢复原材质。其他实例仍共享原始模型，TML 中手写的子实体保持不变。见[模型材质覆盖](surfaces.md#覆盖模型材质)。
+
 ## 内置模型和动画实例
 
 ```sh
@@ -152,7 +154,7 @@ entity Guard {
 - 支持蒙皮、每顶点最多八个关节权重、形变目标和动画通道，包含 STEP、LINEAR 和 CUBICSPLINE。直接打开带动画的模型时默认播放第一段动作。
 - 暂不支持第三套及以上的 UV 和 Draco 编码的几何。请使用可信的本地资源。
 
-#TML 材质也可以引用[按距离分层加载的 TVT 贴图](mip-streaming.md)。
+TML 材质也可以引用[按距离分层加载的 TVT 贴图](mip-streaming.md)。
 
 ## 压缩 glTF 数据
 
