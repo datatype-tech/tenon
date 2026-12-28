@@ -58,3 +58,9 @@
 #inspector .local-notice p{color:var(--fg);font-size:12px}
 @media(max-width:1200px){.field .vector-input>span{padding-left:2px}.field .vector-input input[type=number]{font-size:11.5px}
   .group-content{padding-inline:11px}.field .vector-input{gap:2px}.group-content .field>span{width:47px}}
+.binding{gap:3px}
+.binding .asset-link{display:flex;align-items:center;gap:6px;min-width:0}
+.binding .asset-link img{width:20px;height:20px;object-fit:cover;border-radius:3px;flex:none}
+.binding .asset-link .muted{flex:none;max-width:42%}
+.binding.over,.group-content.over{background:#ff876a12}
+.info-pair button.parent{max-width:70%;width:auto;padding:0 5px;gap:6px;color:var(--fg)}

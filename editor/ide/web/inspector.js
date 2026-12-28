@@ -72,6 +72,7 @@ function asset(root,f,selected) {
     if(f.cm)pair(details,'编码','UTF-8'+(f.bom?' BOM':'')+' · '+f.eol)
     if(selected)details.append(btn('ExternalLink','打开文件',()=>act.open(f.path),'打开文件','solid',14))
     details.append(btn('ClipboardCopy','复制路径',()=>act.copyText(f.path),'复制路径','solid',14))
+    if(S.scene&&act.model(f))details.append(btn('Box','添加模型到场景',()=>act.addModel(f.path),'添加到当前场景','primary',14))
     if(kind==='prefab'&&S.scene&&!demo){
         const item=S.scene.prefabs.items.find(i=>i.name+'.tnpf'===base(f.path))
         if(item)details.append(btn('Boxes','添加到当前场景',async()=>{

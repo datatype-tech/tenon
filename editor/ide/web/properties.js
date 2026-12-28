@@ -2,6 +2,8 @@ import {$,el,span,btn,icon,guard,state as S,act,file,dir,base,join,tabFor,demo,t
 import {object,entity,bind} from './scene.js'
 import {entities} from './explorer.js'
 import {nodeMenu,entityMenu,publish} from './entities.js'
+import {bindings} from './bindings.js'
+import {linked} from './structure.js'
 import {controls} from './fields.js'
 import {changeField,clearFields,validFields} from './changes.js'
 import {confirm} from './dialogs.js'
@@ -94,19 +96,16 @@ function objectFields(root,n) {
             styleBox.append(row)
         }
     }
-    const links=Object.entries(n.properties).filter(([key,v])=>typeof v==='string'&&
-        (['environment','irradiance','src'].includes(key)||key.endsWith('_map')))
-    if(links.length){
-        const refs=group(root,'Link','资源引用',String(links.length))
-        for(const [key,value] of links){
-            const path=join(dir(scene.path),value)
-            const link=btn('FileBox',value,()=>file(path)?act.open(path):act.references(scene.path),base(value),'asset-link',15)
-            link.prepend(span(key==='src'?'模型':key,'muted small'));refs.append(link)
-        }
-    }
+    bindings(root,name,group)
     if(!demo)prefab(root,name)
     const props=group(root,'Box','实体信息')
-    pair(props,'父实体',scene.handles.get(n.parent)?.name||'—')
+    const parent=scene.handles.get(n.parent)?.name||'—'
+    if(linked(scene,name))pair(props,'父实体',parent)
+    else{
+        const row=el('div','row info-pair')
+        row.append(span('父实体','muted'),btn('ListTree','更改父实体',()=>act.chooseParent(name),parent,'tiny parent',13))
+        props.append(row)
+    }
     pair(props,'场景编号','#'+n.handle)
     const material=n.properties.material
     if(material)props.append(btn('SwatchBook','定位材质',()=>act.select(material),material,'solid',14))

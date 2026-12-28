@@ -1,4 +1,6 @@
 import {$,state as S,act,el,btn,span,icon,base,dir,file,guard,api,blank,toast,phone,tabFor,textOf,demo,log,ext} from './core.js'
+import {treeDrop} from './author.js'
+import {linked} from './structure.js'
 import {entities} from './explorer.js'
 import {menu,ask,confirm,panel} from './dialogs.js'
 import {object,entity} from './scene.js'
@@ -39,7 +41,7 @@ export async function instantiate(item,owner=parent()) {
 export function entityMenu(anchor,owner=parent()) {
     if(!S.scene||S.tab?.path!==S.scene.path)return act.sceneMenu(anchor)
     const prefabs=S.scene.prefabs.items
-    menu(anchor,['添加到 '+owner,...Object.entries(types).map(([kind,title])=>[entities[kind]||'Box',title,()=>add(kind,owner)]),
+    menu(anchor,['添加到 '+owner,['Box','从项目添加模型…',()=>act.pickModel(owner)],null,...Object.entries(types).map(([kind,title])=>[entities[kind]||'Box',title,()=>add(kind,owner)]),
         prefabs.length?'预制体':false,...prefabs.map(p=>['Boxes',p.name,()=>instantiate(p,owner)])])
 }
 export async function publish(name) {
@@ -60,9 +62,11 @@ function sourceLine(name) {
     return act.goto(view.path,prefix.split('\n').length,1)
 }
 export function nodeMenu(anchor,name) {
-    const locked=name==='Game'
+    const locked=name==='Game',structural=!locked&&!linked(S.scene,name)
     menu(anchor,[['Scan','定位视角',()=>$('focus').click()],['CodeXml','跳到源码',()=>sourceLine(name)],
         ['Plus','添加子实体',()=>entityMenu(anchor,name)],!locked&&null,
+        structural&&['Pencil','重命名实体',()=>act.renameEntity(name),'F2'],
+        structural&&['ListTree','更改父实体…',()=>act.chooseParent(name)],
         !locked&&['CopyPlus','复制实体',()=>copyEntity(name),'Ctrl D'],
         !demo&&!locked&&['Boxes','发布为预制体',()=>publish(name)],
         !locked&&['Trash2','删除实体',()=>removeEntity(name),'Del','danger']])
@@ -99,6 +103,7 @@ export function hierarchy(list,filter,row,folded) {
                     ['point','sun','rect','spot','light'].includes(kind)?'lamp':kind==='camera'?'lens':'kind-entity')
                 const r=row(name,q?0:depth,branch,open,mark,S.selected===name,name)
                 r.title=name+' · '+kind
+                treeDrop(r,item)
                 if(branch)r.append(el('small','',children.length))
                 r.querySelector('.tree-arrow').onclick=e=>{
                     if(!branch)return

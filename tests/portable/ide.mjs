@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
 import {browser} from './chrome.mjs'
+import {authoring} from './ide_scene.mjs'
 
 const [url,mode,assetFolder]=process.argv.slice(2)
 await browser(mode==='player',async({call,script,errors})=>{
@@ -51,6 +52,7 @@ await browser(mode==='player',async({call,script,errors})=>{
     await click('[data-answer="yes"]')
     await until("app.files.has('assets/Sculpture/marble_bust_01.gltf')")
     await until("app.graph?.edges.filter(e=>e.from==='assets/Sculpture/marble_bust_01.gltf').length===4")
+    await authoring({call,script,evaluate,click,until})
     const panel='[name="rot.1"]'
     const field=value=>evaluate("const e=document.querySelector("+JSON.stringify(panel)+");e.value="+value+
         ";e.dispatchEvent(new Event('input'))")

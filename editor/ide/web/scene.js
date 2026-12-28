@@ -111,6 +111,8 @@ export async function ensureScene(tab,request={},selected) {
     if(!background&&!match){$('frame').hidden=true;tool?.reset()}
     const camera=Object.hasOwn(request,'camera')?request.camera:match?S.scene.camera:null
     const data={path:tab.path,text,width:S.settings.preview,...request}
+    const proposing=typeof request.candidate==='string'
+    if(proposing){data.text=request.candidate;delete data.candidate}
     if(demo&&Object.keys(request).length)data.force=true
     if(camera)data.camera=camera;else delete data.camera
     if(background)data.outline=true
@@ -118,7 +120,10 @@ export async function ensureScene(tab,request={},selected) {
     try {
         const view=await api('scene',data)
         if(textOf(tab)!==text||!S.tabs.includes(tab))return false
-        if(request.changes&&text!==view.text){
+        if(proposing&&(id!==revision||S.tab!==tab))return false
+        if(proposing)await prepare(view)
+        if(proposing&&(id!==revision||S.tab!==tab||textOf(tab)!==text))return false
+        if((request.changes||proposing)&&text!==view.text){
             applying=true
             try {replace(tab,view.text)}finally{applying=false}
         }
@@ -126,7 +131,7 @@ export async function ensureScene(tab,request={},selected) {
             if(request.changes)refresh(tab)
             return true
         }
-        await prepare(view)
+        if(!proposing)await prepare(view)
         if(id!==revision||S.tab!==tab)return true
         view.camera=camera;view.input=textOf(tab)
         if(match)view.selected=S.selected
@@ -134,6 +139,11 @@ export async function ensureScene(tab,request={},selected) {
         return true
     }catch(error){
         if(!S.tabs.includes(tab)||textOf(tab)!==text||(!request.changes&&id!==revision))return false
+        if(proposing){
+            progress('');log(error.message,'error','TML');toast('未应用 · '+error.message,'error')
+            act.drawInspector()
+            return false
+        }
         if(!background&&S.tab===tab)progress('预览未更新 · 查看问题',true)
         const line=+(error.message.match(/(?:line |:)(\d+)[:\s]/)?.[1]||1)
         act.issues(tab.path,[{path:tab.path,line,column:1,severity:'error',message:error.message,source:'TML'}])

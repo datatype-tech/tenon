@@ -135,8 +135,15 @@ function drawSide(){
     body.append(bar,list)
     refreshTree()
 }
+function findEntity(name){
+    filters.hierarchy=''
+    const parent=new Map(S.scene.nodes.map(n=>[n.name,n.parent]))
+    for(let p=parent.get(name);p;p=parent.get(p))folded.delete(p)
+    act.side('hierarchy',!phone())
+    $('side-tree')?.querySelector('.current')?.scrollIntoView({block:'nearest'})
+}
 export function explorer(){
-    Object.assign(act,{drawSide,refreshTree,reveal})
+    Object.assign(act,{drawSide,refreshTree,reveal,findEntity})
     on('sdk',()=>{if(S.layout.side==='library')refreshTree()})
     on('active',()=>{
         if(!['search','debug'].includes(S.layout.side))drawSide()

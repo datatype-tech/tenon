@@ -8,6 +8,7 @@ import {commands} from './commands.js'
 import {diagnostics} from './diagnostics.js'
 import {dockSetup} from './dock.js'
 import {search,searchPane} from './search.js'
+import {author} from './author.js'
 import {scene} from './scene.js'
 import {sceneMenu,entityMenu,hierarchy} from './entities.js'
 import {inspector} from './inspector.js'
@@ -45,7 +46,7 @@ async function main(){
     await startProject(project)
     Object.assign(act,{metrics,search,searchPane,sceneMenu,entityMenu,hierarchy,standalone,
         complete:()=>codeView()&&startCompletion(codeView())})
-    for(const part of [layout,operations,tabs,savingSetup,diagnostics,explorer,inspector,scene,dockSetup,play,commands,mobile])part()
+    for(const part of [layout,operations,tabs,savingSetup,diagnostics,explorer,inspector,scene,author,dockSetup,play,commands,mobile])part()
     on('active',metrics);on('change',metrics)
     await resumeProject()
     if(demo)$('message').textContent='试玩使用当前资源与预编译脚本'

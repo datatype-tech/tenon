@@ -93,7 +93,8 @@ function keydown(e){
     const inControl=e.target.closest('input,select,textarea,[contenteditable]')
     const mod=e.ctrlKey||e.metaKey
     const shortcut=(mod?'Ctrl ':'')+(e.altKey?'Alt ':'')+(e.shiftKey?'Shift ':'')+(key===' '?'Space':key)
-    const scene=S.tab?.kind==='scene'&&S.tab.mode!=='source'&&!inControl
+    const tree=e.target.closest('#side-tree')
+    const scene=S.tab?.kind==='scene'&&S.tab.mode!=='source'&&!inControl&&(!tree||S.layout.side==='hierarchy')
     if(codeView()?.hasFocus&&['Ctrl /','Ctrl F','Ctrl Space','F12','Shift F12','Alt Shift F'].includes(shortcut))return
     let fn=entries().find(([k])=>k===shortcut)?.[3]
     if(!inControl&&['Ctrl Z','Ctrl Shift Z','Ctrl Y'].includes(shortcut))fn=()=>undo(shortcut!=='Ctrl Z')
@@ -103,6 +104,7 @@ function keydown(e){
         const command={Q:'pointer',W:'move',O:'orbit',F:'focus'}[shortcut]
         if(command)fn=()=>$(command).click()
         if(S.selected&&S.selected!=='Game'){
+            if(shortcut==='F2')fn=()=>act.renameEntity(tree?e.target.closest('.tree-row')?.dataset.id||S.selected:S.selected)
             if(shortcut==='Ctrl D')fn=()=>copyEntity(S.selected)
             if(shortcut==='Delete')fn=()=>removeEntity(S.selected)
         }

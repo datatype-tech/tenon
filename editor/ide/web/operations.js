@@ -90,6 +90,7 @@ function actions(f,anchor){
     const folder=f.kind==='dir',local=!f.path.startsWith('$sdk/'),target=folder?f.path:dir(f.path)
     const locked=demo&&f.original||['bid.mod','main.bid','assets','prefabs','sources'].includes(f.path)
     menu(anchor,[['FolderOpen','打开',()=>folder?act.folder(f.path):act.open(f.path)],
+        S.scene&&act.model(f)&&['Box','添加到当前场景',()=>act.addModel(f.path)],
         f.editable&&['CodeXml','以源码打开',()=>act.open(f.path,'source')],
         folder&&local&&['FilePlus','新建脚本',()=>newFile('script',target)],
         folder&&local&&['FolderPlus','新建文件夹',()=>newFile('dir',target)],

@@ -1,5 +1,5 @@
 // A field edit belongs to its document, even when another tab owns the inspector.
-import {$,act,state as S,demo,toast,emit,base,textOf} from './core.js'
+import {$,act,state as S,toast,emit,base,textOf} from './core.js'
 import {confirm} from './dialogs.js'
 
 const valid=n=>typeof n==='string'||(Array.isArray(n)?n:[n]).every(Number.isFinite)
@@ -58,6 +58,20 @@ async function flushScene(tabs,auto=false) {
         if(t?.fields?.size&&!await patch([],undefined,t,auto))return false
     }
     return true
+}
+// Structural edits use the engine's parsed offsets; validate the new world before
+// accepting the source as one undoable transaction.
+export async function propose(make,selected) {
+    const t=S.tab
+    if(!t?.editable||t.kind!=='scene'||t.mode==='source')throw Error('请先打开可编辑的场景')
+    if(active||!await flushScene([t]))return false
+    if(S.tab!==t||t.path!==S.scene?.path||textOf(t)!==S.scene.input)throw Error('请等待场景预览更新')
+    const candidate=make(S.scene)
+    if(candidate===S.scene.input){act.select(selected);return true}
+    $('inspector').inert=true
+    active=act.ensureScene(t,{candidate},selected)
+    try{return await active}
+    finally{active=null;$('inspector').inert=false}
 }
 export function sceneActions(){
     Object.assign(act,{patch,flushScene,applyFields:()=>patch([],S.selected)})
