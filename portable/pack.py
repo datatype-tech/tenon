@@ -46,14 +46,23 @@ def assets(target, sdk, project, symbols):
             yield Path("tenon/panel") / name, sdk / "portable/panel" / name
 
 
-def pack(work, target, sdk, project, symbols):
+def scene_assets(project, work, level):
+    marker = work / "editor.scene"
+    marker.write_text(level, encoding="utf-8")
+    yield Path(marker.name), marker
+    for item in files_at(project / "assets"):
+        yield item.relative_to(project), item
+
+
+def pack(work, target, sdk, project, symbols, level=None):
     # Compiler receives a fixed relative .incbin directive. User-supplied
     # filenames enter the C table only as UTF-8 byte escapes.
     index = ['#include "resources.h"', 'const PortAsset port_index[] = {']
-    streamed = chunks.requested(project)
+    files = scene_assets(project, work, level) if level else assets(target, sdk, project, symbols)
+    streamed = set() if level else chunks.requested(project)
     fonts = False
     with (work / "assets.bin").open("wb") as data:
-        for name, path in assets(target, sdk, project, symbols):
+        for name, path in files:
             fonts |= name.parts[0] == "samples" and name.suffix == ".ttf"
             name = name.as_posix()
             if "\\" in name or len(name.encode()) > 4095:

@@ -55,6 +55,20 @@ def stage(work, sdk, project):
     return root
 
 
+def scene_viewer(work, sdk, project, level):
+    # Never interpolate a project path into Bid or select a project's HTML.
+    path = project / level
+    if (not level.startswith("assets/") or not level.lower().endswith(".tnm") or "\\" in level
+            or path.resolve() != path or path.relative_to(project).as_posix() != level or not path.is_file()):
+        raise ValueError("Expected a local .tnm scene in assets/")
+    viewer = work / "viewer"
+    viewer.mkdir()
+    shutil.copyfile(sdk / "templates/scene/game.bid", viewer / "game.bid")
+    (viewer / "main.bid").write_text('var main() => import("game").start(import("std.fs").read("editor.scene"));\n')
+    (viewer / "bid.mod").write_text(f'package game 0.1.0\nrequire tenon {manifest.current(sdk)} .tenon/sdk\n')
+    return viewer
+
+
 def build_one(args):
     sdk = Path(__file__).resolve().parent.parent
     project = args.project.resolve()
@@ -62,14 +76,18 @@ def build_one(args):
     if (project / "build").is_symlink() or not (project / "main.bid").is_file():
         raise ValueError("Expected a Bid game with a local build directory")
     output.mkdir(exist_ok=True)
-    compiler = Compiler(sdk, project, args.engine_build.resolve(), args.target, args.bid)
+    level = getattr(args, "preview_scene", None)
+    if level is not None and (not level or args.target != "web"):
+        raise ValueError("Scene previews require a level and the Web target")
     with tempfile.TemporaryDirectory(prefix=".tenon-", dir=output) as directory:
         work = Path(directory)
-        root = stage(work, sdk, project)
+        source = scene_viewer(work, sdk, project, level) if level else project
+        compiler = Compiler(sdk, project, args.engine_build.resolve(), args.target, args.bid, scene=bool(level))
+        root = stage(work, sdk, source)
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
             host = pool.submit(compiler.host, work)
             symbols = compiler.game(work, root, args.release)
-            fonts = pack(work, compiler.target, sdk, project, symbols)
+            fonts = pack(work, compiler.target, sdk, project, symbols, level)
             shaders(work, sdk, args.target)
             objects = host.result()
         out = work / "out"
@@ -77,10 +95,10 @@ def build_one(args):
         compiler.link(work, out, objects, symbols)
         notices(sdk, compiler.runtime, compiler.includes, out, fonts, compiler.target, compiler.sdl, compiler.vk)
         if args.target == "web":
-            webpage.stage(sdk, project, out)
+            webpage.stage(sdk, source, out)
             wasm.stamp(compiler, out)
         if not args.check:
-            destination = output / ("linux-live" if args.target == "linux" else args.target)
+            destination = output / ("web-scene" if level else "linux-live" if args.target == "linux" else args.target)
             if destination.is_symlink():
                 raise ValueError(f"Build output is a symbolic link: {destination}")
             destination.mkdir(exist_ok=True)
@@ -104,6 +122,7 @@ def main():
     parser.add_argument("target", choices=["web", "windows", "linux", "linux-arm64"])
     parser.add_argument("--engine-build", type=Path, default=Path("build"))
     parser.add_argument("--bid", default="bid")
+    parser.add_argument("--preview-scene")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--release", action="store_true")
     try:

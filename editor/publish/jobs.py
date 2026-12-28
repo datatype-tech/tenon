@@ -12,7 +12,7 @@ import threading
 import time
 
 from archives import compress
-from products import options, filename, history, artifacts, capture
+from products import options, filename, history, artifacts, capture, preview_command
 
 TOOLS = Path(__file__).resolve().parents[2] / "portable"
 
@@ -22,13 +22,11 @@ class Busy(ValueError):
 class Stopped(Exception):
     pass
 
-
 def directory(path):
     if path.is_symlink():
         raise ValueError(f"Expected a regular directory at {path.name}")
     path.mkdir(exist_ok=True)
     return path
-
 
 class Jobs:
     def __init__(self, engine, project, tapes):
@@ -60,6 +58,8 @@ class Jobs:
             target = data["target"]
             stamp = time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(4)
             self.job = {"id": stamp, "target": target, "state": "working", "stage": "prepare", "log": ""}
+            if "level" in data:
+                self.job["level"] = data["level"]
             if target == "video":
                 self.job.update(current=0, total=data["frames"])
             self.running = threading.Thread(target=self.worker, args=(data, args))
@@ -175,7 +175,7 @@ class Jobs:
                     raise ValueError("有构建工具不可用，请查看环境检查结果")
             elif task == "preview":
                 self.stage("compile")
-                self.run(self.engine, "build", self.root, "--target", "web")
+                self.run(*preview_command(self.engine, self.root, args))
             elif task in ("check", "imports"):
                 self.stage(task)
                 command = ["assets", self.root, "--rebuild"] if task == "imports" else ["check", self.root, *args]

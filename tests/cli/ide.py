@@ -130,6 +130,8 @@ def ide(root):
             api("create", {"path": bad}, 400)
         assert "external" not in {f["path"] for f in api("tree")["items"]}
         (project / "external").unlink()
+        for bad in ["../Game/assets/Test.tnm", "assets/.cache.tnm", "assets/icon.png", "assets/../Test.tnm", 42]:
+            request("/run", {"target": "preview", "level": bad}, 400)
         compiler(api)
         transactions(project, api)
         modules(project, api)

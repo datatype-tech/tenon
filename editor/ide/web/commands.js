@@ -37,8 +37,8 @@ function globalFind(replacing=false) {
 }
 function entries(){
     return [
-        ...(demo?[['','Folders','浏览器项目库 · 新建与导入',()=>act.library()],
-            ['Ctrl F5','Aperture','单独试玩当前关卡',()=>act.playLevel()]]:[]),
+        ...(demo?[['','Folders','浏览器项目库 · 新建与导入',()=>act.library()]]:[]),
+        ['Ctrl F5','Aperture','单独试玩当前关卡',()=>act.playLevel()],
         ['Ctrl P','FileSearch','快速打开文件',()=>palette()],['Ctrl Shift P','Command','命令面板',()=>palette('commands')],
         ['Ctrl N','FilePlus','新建 Bid 脚本',()=>act.newFile('script','')],['','Box','新建场景',()=>act.newFile('scene',file('assets')?'assets':'')],
         ['Ctrl S','Save','保存当前文档',()=>act.save()],['Ctrl Shift S','SaveAll','全部保存',()=>act.save(true)],

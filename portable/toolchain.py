@@ -66,10 +66,10 @@ def check_layout(sdk, directory):
 
 
 class Compiler:
-    def __init__(self, sdk, project, build, target, bid):
+    def __init__(self, sdk, project, build, target, bid, *, scene=False):
         self.bid = tool("BID", bid)
         self.sdk, self.target = sdk, target
-        self.cache = project / "build" / ".tenon-objects" / target
+        self.cache = project / "build" / ".tenon-objects" / ("web-scene" if scene else target)
         self.runtime, self.includes, self.sdl, self.vk = locate(sdk, self.bid, build)
         self.lib = sdk / "portable/lib"
         if not self.lib.is_dir():
@@ -90,7 +90,7 @@ class Compiler:
                     "linux-arm64": "linux-arm64"}[target]
         self.nm = tool("TENON_NM", "llvm-nm-18")
         if target == "web":
-            self.threads = wasm.workers(project)
+            self.threads = 1 if scene else wasm.workers(project)
             self.common.append("-Dbid_alloc=port_arena_alloc")
             self.sysroot = Path(os.getenv("TENON_WASI_SYSROOT", "/usr")).resolve()
             self.cc = [tool("TENON_WASM_CC", "clang-18"), "--target=wasm32-wasi",

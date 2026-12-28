@@ -23,7 +23,7 @@ def browser():
         with live("editor", project) as request:
             env = os.environ.copy()
             env.setdefault("CHROME", chrome)
-            subprocess.run([node, driver, request.url, mode, import_tree], check=True, timeout=230, env=env)
+            subprocess.run([node, driver, request.url, mode, import_tree, project], check=True, timeout=440, env=env)
         for path, expected in original.items():
             assert path.read_bytes() == expected, path
 

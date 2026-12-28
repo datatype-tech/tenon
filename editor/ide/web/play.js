@@ -119,19 +119,20 @@ export async function run(target='preview',extra={}) {
     if(demo&&target!=='preview')return act.localNotice()
     if(S.playing||tab)await stop()
     if(!await act.save(true))return
+    level=extra.level
     if(demo){
-        level=extra.level||(S.project.meridian?'':S.tab?.kind==='scene'?S.tab.path:S.scene?.path||
+        level=level||(S.project.meridian?'':S.tab?.kind==='scene'?S.tab.path:S.scene?.path||
             [...S.files.values()].find(f=>f.kind==='scene')?.path)
         if(!level&&!S.project.meridian)return toast('请在 assets 目录中创建关卡。本机 SDK 可以编译该项目。','error')
-        if(level&&(!level.startsWith('assets/')||file(level)?.kind!=='scene'))throw Error('请先打开 assets 下的关卡')
     }
+    if(level&&(!level.startsWith('assets/')||file(level)?.kind!=='scene'))throw Error('请先打开 assets 下的关卡')
     const id=++session
-    if(target==='preview')player(demo?'载入工程资源':'正在编译 WebGPU 游戏')
+    if(target==='preview')player(demo?'载入工程资源':level?'正在构建关卡预览 · '+base(level):'正在编译 WebGPU 游戏')
     else act.dock('console')
-    if(demo){
-        log(level?'关卡试玩 · 内置环绕相机，A/D 环绕，W/S 推拉，空格自动环绕，R 复位。导入的 Bid 需要本机 SDK 编译。':
+    if(demo||level){
+        log(level?'关卡试玩 · 内置环绕相机，A/D 环绕，W/S 推拉，空格自动环绕，R 复位。此模式不执行自定义脚本。':
             '使用当前 assets/ 与子午庭的预编译脚本。编译修改后的 Bid 请用本机 SDK。')
-        return connect(S.project.runtime,id)
+        if(demo)return connect(S.project.runtime,id)
     }
     try {
         const info=await request('/run',{target,...extra})
@@ -142,15 +143,15 @@ export async function run(target='preview',extra={}) {
     }
 }
 function playLevel(){
-    const current=S.tab?.kind==='scene'?S.tab.path:S.scene?.path
+    const current=tab&&S.tab===tab&&level?level:S.tab?.kind==='scene'?S.tab.path:S.scene?.path
     if(current&&file(current))return run('preview',{level:current})
-    chooser('单独试玩关卡',q=>[...S.files.values()].filter(f=>f.kind==='scene'&&f.path.includes(q))
+    chooser('单独试玩关卡',q=>[...S.files.values()].filter(f=>f.kind==='scene'&&f.path.startsWith('assets/')&&f.path.includes(q))
         .map(f=>({label:base(f.path),detail:dir(f.path),icon:'Box',run:()=>run('preview',{level:f.path})})),'查找场景')
 }
 function playOptions(){
     menu($('run-options'),[
         ['Play',demo?'使用当前资源试玩':'保存并运行',()=>run(),'F5'],
-        demo&&['Aperture','单独试玩当前关卡',playLevel,'Ctrl F5'],
+        ['Aperture','单独试玩当前关卡',playLevel,'Ctrl F5'],
         ['Bug','调试选项',()=>act.side('debug')],['Activity','调试面板',frame?()=>send('stats'):null,'F3'],
         ['Download','导出运行轨迹',frame?()=>send('trace'):null],
         null,['CircleCheck','检查 Bid',()=>act.diagnose(true)],['Hammer','检查 Web 目标',()=>run('check',{platform:'web'})],
@@ -159,7 +160,7 @@ function playOptions(){
 export function play(){
     Object.assign(act,{run,stop,send,playLevel})
     debugSetup()
-    $('run').onclick=guard(()=>run());$('run-options').onclick=playOptions
+    $('run').onclick=guard(()=>tab&&level?playLevel():run());$('run-options').onclick=playOptions
     $('pause').onclick=()=>send('freeze');$('step').onclick=()=>send('frame')
     $('stop').onclick=guard(stop)
     addEventListener('message',e=>{
@@ -178,7 +179,7 @@ export function play(){
             S.samples.push(value)
             if(S.samples.length>240)S.samples.shift()
             emit('sample',value)
-        }else if(type==='command'&&['stop','run'].includes(value))guard(act[value])()
+        }else if(type==='command'&&['stop','run'].includes(value))guard(value==='run'&&level?playLevel:act[value])()
         else if(['error','warn','log'].includes(type))log(String(value).slice(0,8192),type==='warn'?'warning':type,'Player')
     })
     if(!demo)guard(async()=>{

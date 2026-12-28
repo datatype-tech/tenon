@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import sys
 
 
 TARGETS = ("preview", "web", "windows", "linux", "linux-live", "linux-arm64", "all", "video", "debug", "doctor", "check", "imports")
@@ -11,10 +12,24 @@ VIDEO = {"format": ("mp4", "webm"), "width": (320, 640, 960, 1280, 1920),
          "fps": (24, 25, 30, 50, 60), "hud": (False, True)}
 
 
+def preview_command(engine, root, args):
+    if not args:
+        return [engine, "build", root, "--target", "web"]
+    builder = Path(__file__).resolve().parents[2] / "portable/build.py"
+    return [sys.executable, "-B", builder, root, "web", "--engine-build", engine.parent.parent,
+            "--preview-scene", args[0]]
+
+
 def options(data, tapes):
     if not isinstance(data, dict) or data.get("target") not in TARGETS:
         raise ValueError("Unknown build target")
     fields = set(data) - {"target"}
+    if data["target"] == "preview" and fields == {"level"}:
+        level = data["level"]
+        if (not isinstance(level, str) or not level.startswith("assets/") or not level.lower().endswith(".tnm")
+                or re.search(r"[\\\x00-\x1f]", level) or any(not x or x.startswith(".") for x in level.split("/"))):
+            raise ValueError("Expected a .tnm scene in assets/")
+        return [level]
     if data["target"] == "check" and fields == {"platform"}:
         if data["platform"] not in ("web", "windows", "linux", "linux-live", "linux-arm64", "all"):
             raise ValueError("Unknown check platform")

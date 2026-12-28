@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from jobs import Busy
 from .files import SDK
 
-RUNTIME = {"game.wasm"}
+RUNTIME = {"game.wasm", "game.parallel.wasm"}
 if (SDK / "portable/web-files.txt").is_file():
     RUNTIME.update((SDK / "portable/web-files.txt").read_text().splitlines())
 BRIDGE = Path(__file__).with_name("bridge.js")
@@ -24,10 +24,11 @@ class Game(BaseHTTPRequestHandler):
     def do_GET(self):
         s = self.server
         path = urlsplit(self.path).path
-        if self.headers.get("Host") != s.host or not path.startswith(s.base):
+        base, root = s.route
+        if self.headers.get("Host") != s.host or not path.startswith(base):
             return self.send_error(404)
-        name = path[len(s.base):] or "index.html"
-        path = s.root / name
+        name = path[len(base):] or "index.html"
+        path = root / name
         if name == "bridge.js":
             path = BRIDGE
         elif name not in RUNTIME and not re.fullmatch(r"pages/[0-9a-f]{64}\.tpg", name):
@@ -69,13 +70,17 @@ def runtime(server, key):
         game = getattr(server, "game", None)
         if not game:
             game = ThreadingHTTPServer(("127.0.0.1", 0), Game)
-            game.root = project.root / "build/web"
             game.host = "127.0.0.1:" + str(game.server_port)
             game.ide = "http://" + server.host
-            game.base = "/" + secrets.token_urlsafe(18) + "/"
+            game.key = None
+        if game.key != key:
+            root = project.root / "build" / ("web-scene" if job.get("level") else "web")
+            game.route = ("/" + secrets.token_urlsafe(18) + "/", root)
+            game.key = key
+        if not getattr(server, "game", None):
             threading.Thread(target=game.serve_forever, daemon=True).start()
             server.game = game
-        return {"url": "http://" + game.host + game.base}
+        return {"url": "http://" + game.host + game.route[0]}
 
 
 def close(server):

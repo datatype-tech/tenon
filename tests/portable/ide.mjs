@@ -1,10 +1,12 @@
 // Exercise CodeMirror, in-memory drafts, engine picks and the isolated debug player together.
 import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
+import {readFile,writeFile} from 'node:fs/promises'
+import {join} from 'node:path'
 import {browser} from './chrome.mjs'
 import {authoring} from './ide_scene.mjs'
 
-const [url,mode,assetFolder]=process.argv.slice(2)
+const [url,mode,assetFolder,project]=process.argv.slice(2)
 await browser(mode==='player',async({call,script,errors})=>{
     for(const name of ['Page','Runtime','Log'])await call(name+'.enable')
     const size=(width,height,mobile=false)=>call('Emulation.setDeviceMetricsOverride',{width,height,mobile,deviceScaleFactor:1})
@@ -35,6 +37,7 @@ await browser(mode==='player',async({call,script,errors})=>{
         await until('app.stats?.renderer==="webgpu"&&app.stats.paused&&+app.stats.completed>0',1200)
         assert.notEqual(await script('new URL(document.querySelector("#game iframe").src).origin'),new URL(url).origin)
         assert.equal(await script('app.samples.at(-1).tick'),3)
+        const gameURL=await script('document.querySelector("#game iframe").src')
         const frame=Number(await script('app.stats.frames'))
         await click('#step')
         await until('Number(app.stats.frames)==='+String(frame+1))
@@ -43,6 +46,23 @@ await browser(mode==='player',async({call,script,errors})=>{
         await until('!app.stats.paused')
         await click('#stop')
         await until('!document.querySelector("#game iframe")&&app.tab.kind==="scene"')
+        // This temporary project has already built its game. The scene viewer
+        // must continue to work with a broken script, without touching that build.
+        const path=join(project,'main.bid'),previous=await readFile(path)
+        const game=join(project,'build','web','game.wasm'),binary=await readFile(game)
+        try{
+            await writeFile(path,'var main( => THIS DOES NOT COMPILE')
+            await writeFile(join(project,'tenon.web.html'),'invalid template')
+            for(const type of ['keyDown','keyUp'])await call('Input.dispatchKeyEvent',{type,key:'F5',code:'F5',modifiers:2})
+            await until('app.playing&&app.stats?.renderer==="webgpu"&&app.stats.paused&&+app.stats.completed>0',1800)
+            assert.equal(await script('app.job.level'),'assets/Atrium.tnm')
+            assert.equal(await script('+app.stats.triangles'),await script('app.scene.model.triangles'))
+            assert.equal(await script('app.samples.at(-1).tick'),3)
+            assert.notEqual(await script('document.querySelector("#game iframe").src'),gameURL)
+            assert.deepEqual(await readFile(game),binary)
+            await click('#stop')
+            await until('app.tab.kind==="scene"')
+        }finally{await writeFile(path,previous)}
         return
     }
     const point=await script('(()=>{const b=document.querySelector("#asset-list").getBoundingClientRect();return {x:b.x+30,y:b.y+30}})()')
