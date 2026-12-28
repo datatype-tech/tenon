@@ -1,5 +1,6 @@
 #include "photo_scene.h"
 #include "material.h"
+#include "pattern.h"
 
 static Varying surface_point(Corner c) {
     return (Varying){.position = c.position, .u = c.u, .v = c.v, .u1 = c.u1, .v1 = c.v1};
@@ -18,6 +19,11 @@ PhotoSurface photo_surface(const PhotoMesh* mesh, PhotoRay ray, PhotoHit hit, fl
         n = ng;
     Paint paint = view.paint[points[f.a].material];
     float ao = 1;
+    Vec4 uv = {0};
+    if (paint.texture || paint.pattern) {
+        uv = (Vec4){a.u * i + b.u * j + c.u * k, a.v * i + b.v * j + c.v * k,
+                    a.u1 * i + b.u1 * j + c.u1 * k, a.v1 * i + b.v1 * j + c.v1 * k};
+    }
     if (paint.texture) {
         Varying x = surface_point(a), y = surface_point(b), z = surface_point(c);
         // Convert the camera ray cone at the hit to a UV mip footprint.
@@ -37,9 +43,12 @@ PhotoSurface photo_surface(const PhotoMesh* mesh, PhotoRay ray, PhotoHit hit, fl
                                    dot(e, e) * k * k,
                                    limit};
         }
-        Vec4 uv = {a.u * i + b.u * j + c.u * k, a.v * i + b.v * j + c.v * k,
-                   a.u1 * i + b.u1 * j + c.u1 * k, a.v1 * i + b.v1 * j + c.v1 * k};
         ao = sample_material(&paint, &basis, uv, &n);
+    }
+    if (paint.pattern) {
+        const Pattern* pat = paint.pattern;
+        float t = grain_strength(pat->kind, paint.scale, p, n, vec(uv.x, uv.y, uv.z));
+        paint.base = mix(paint.base, pat->tint, sat(t * pat->amount));
     }
     bool entering = dot(ng, ray.dir) <= 0;
     if (!entering)

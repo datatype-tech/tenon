@@ -30,7 +30,7 @@ const cases = {
     defocus: [2, 'DOF | drawn'], glass: [2, 'Glass | drawn'],
     showcase: [1620, 'Showcase | gallery | 1620 ticks | 9 / 9'],
     surface: [12, 'Pool | 12 ticks'],
-    layers: [2, 'Layers | drawn'],
+    layers: [2, 'Layers | drawn'], patterns: [2, 'Gallery | 2 ticks | assets/Stage.tnm'],
     transforms: [2, 'Layers | drawn'],
     stripes: [2, 'Layers | drawn'],
     particles: [2, 'Puffs | 2 frames'],
@@ -112,8 +112,8 @@ await browser(gpu, async ({call,script,errors}) => {
     } else if (game==='paged') {
         const {paged} = await import('./paged.mjs');
         await paged({load,result,script,expected,gpu,ticks});
-    } else if (['terrain','joins','particles','surface','layers','transforms'].includes(game)) {
-        await preview({game, gpu, call, script, load, result, expected, ticks});
+    } else if (['terrain','joins','particles','surface','layers','transforms','patterns'].includes(game)) {
+        await preview({game, gpu, call, script, load, result, expected, ticks, output});
     } else {
         await load(1180,760,'?width=480&rays=240&demo=1&intro=1&record=1&save=1&ticks='+ticks+'&stride='+stride);
         const demo = await result();

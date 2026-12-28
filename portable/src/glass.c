@@ -1,5 +1,17 @@
 #include "trace.h"
 
+int32_t tenon_port_pattern(int32_t index, int32_t kind, double r, double g, double b, double amount) {
+    if (index < 0 || index >= view.materials || (unsigned)kind > 5 ||
+        !(r >= 0 && r <= 1 && g >= 0 && g <= 1 && b >= 0 && b <= 1 && amount >= 0 && amount <= 1))
+        return 0;
+    Paint* p = &view.paint[index];
+    if (!(p->scale > 0 && p->scale <= 1e4f))
+        return 0;
+    view.pattern[index] = (Pattern){vec(r, g, b), amount, kind};
+    p->pattern = kind && amount > 0 ? &view.pattern[index] : NULL;
+    return 1;
+}
+
 int32_t tenon_port_optics(int32_t index, double transmit, double ior) {
     if (index < 0 || index >= view.materials || !(transmit >= 0 && transmit <= 1 && ior >= 1 && ior <= 4))
         return 0;
@@ -105,6 +117,10 @@ V3 glass_shadow(const PhotoMesh* mesh, PhotoRay ray, bool stochastic) {
             if (dot(g, ray.dir) <= 0) {
                 if (peak(m.absorption) > 0)
                     entry = hit.t;
+                if (m.pattern || m.texture) {
+                    m = photo_surface(mesh, ray, hit, (view.ortho ? 1 : hit.t) / view.focal).paint;
+                    gain = (1 - m.metal) * m.transmit * (1 - m.f0);
+                }
                 through = scale(tint(m.base), gain);
             } else {
                 through = scale(absorb(white(), m.absorption, hit.t - entry), gain);

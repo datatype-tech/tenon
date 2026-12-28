@@ -91,8 +91,8 @@ int32_t tenon_port_material(int32_t index, double r, double g, double b, double 
                             double er, double eg, double eb, double mapping_scale) {
     if (index != view.materials || (unsigned)index >= MAX_MATERIALS)
         return 0;
-    view.paint[view.materials++] =
-        (Paint){vec(r, g, b), vec(er, eg, eb), metal, rough, mapping_scale, 0, 1.5f, .04f, NULL, NULL, {0, 0, 0}};
+    view.paint[view.materials++] = (Paint){.base = vec(r, g, b), .emission = vec(er, eg, eb),
+        .metal = metal, .rough = rough, .scale = mapping_scale, .ior = 1.5f, .f0 = .04f};
     return 1;
 }
 

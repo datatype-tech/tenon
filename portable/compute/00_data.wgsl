@@ -57,7 +57,7 @@ const MISS = 0xffffffffu;
 const PI = 3.14159265359;
 
 const TABLE = 185u;
-const MATERIAL_STRIDE = 20u;
+const MATERIAL_STRIDE = 21u;
 fn row(mat:u32, slot:u32) -> vec4f { return f[TABLE + mat * MATERIAL_STRIDE + slot]; }
 fn screen() -> vec2u { return vec2u(f[10].xy); }
 fn fx() -> u32 { return u32(f[12].x); }

@@ -59,11 +59,17 @@ typedef struct {
     float u, v, u1, v1;
 } Varying;
 typedef struct {
+    V3 tint;
+    float amount;
+    int kind;
+} Pattern;
+typedef struct {
     V3 base, emission;
     float metal, rough, scale, transmit, ior, f0;
     const Texture* texture;
     const Mapping* mapping;
     V3 absorption;
+    const Pattern* pattern;
 } Paint;
 typedef struct {
     V3 p, d, energy;
@@ -92,6 +98,7 @@ typedef struct {
     Liquid water[128];
     Lamp light[MAX_LIGHTS];
     Paint paint[MAX_MATERIALS];
+    Pattern pattern[MAX_MATERIALS];
     const uint32_t* texels;
     int texel_count, atlas;
     uint32_t texel_revision;

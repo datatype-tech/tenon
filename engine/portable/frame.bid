@@ -53,6 +53,8 @@ var Capture() => {
         for (var i=0;i<a.length();i+=16) {
             if (api.material(i/16,a.get(i),a.get(i+1),a.get(i+2),a.get(i+3),a.get(i+4),
                 a.get(i+7),a.get(i+8),a.get(i+9),a.get(i+11))!=1) return false;
+            if (a.get(i+10)!=0.0 && api.pattern(i/16,num(a.get(i+10)),
+                a.get(i+12),a.get(i+13),a.get(i+14),a.get(i+15))!=1) return false;
             if ((a.get(i+5)!=0.0 || a.get(i+6)!=1.5) &&
                 api.optics(i/16,a.get(i+5),a.get(i+6))!=1) return false;
             if (i/16<scene.media.count()) {

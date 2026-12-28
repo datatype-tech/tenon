@@ -127,8 +127,10 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
         const Texture* t = m->texture;
         put(packet.table[i][0], m->base, m->metal);
         put(packet.table[i][1], m->emission, m->rough);
-        put(packet.table[i][18], vec(m->transmit, m->ior, m->f0), 0);
-        put(packet.table[i][19], m->absorption, 0);
+        const Pattern pattern = m->pattern ? *m->pattern : (Pattern){0};
+        put(packet.table[i][18], vec(m->transmit, m->ior, m->f0), pattern.kind);
+        put(packet.table[i][19], m->absorption, m->scale);
+        put(packet.table[i][20], pattern.tint, pattern.amount);
         if (m->transmit > 0)
             features |= 256u;
         int maps = 0;

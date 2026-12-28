@@ -88,10 +88,14 @@ fn transmittance(segment:Ray) -> vec3f {
                 let b=verts[faces[hit.id*3u+1u]];
                 let c=verts[faces[hit.id*3u+2u]];
                 let g=cross(b.posNx.xyz-a.posNx.xyz,c.posNx.xyz-a.posNx.xyz);
-                let paint=row(a.material,0u);
+                var paint=row(a.material,0u);
                 let sigma=row(a.material,19u).xyz;
                 if (dot(g,ray.dir)<=0.) {
                     if (top(sigma)>0.) { entry=hit.t; }
+                    if (optics.w>0. || row(a.material,17u).z>0.) {
+                        let h=unpackSurface(ray,hit);
+                        paint=vec4f(h.base,h.metal);
+                    }
                     through=saturate(paint.xyz);
                 } else {
                     through=exp(-sigma*(hit.t-entry));

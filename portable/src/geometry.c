@@ -84,9 +84,11 @@ int32_t tenon_rt_triangle(int64_t id, int32_t material, int32_t object, double a
         return 0;
     uint32_t tag = port_surface_tag(object);
     triangles[count++] = (Face){used, used + 1, used + 2};
-    port_emit((Corner){vec(ax, ay, az), vec(anx, any, anz), ax, ay, 0, 0}, material, tag);
-    port_emit((Corner){vec(bx, by, bz), vec(bnx, bny, bnz), bx, by, 0, 0}, material, tag);
-    port_emit((Corner){vec(cx, cy, cz), vec(cnx, cny, cnz), cx, cy, 0, 0}, material, tag);
+    const Pattern* pat = view.paint[material].pattern;
+    bool wood = pat && pat->kind == 2;
+    port_emit((Corner){vec(ax, ay, az), vec(anx, any, anz), ax, ay, wood ? az : 0, 0}, material, tag);
+    port_emit((Corner){vec(bx, by, bz), vec(bnx, bny, bnz), bx, by, wood ? bz : 0, 0}, material, tag);
+    port_emit((Corner){vec(cx, cy, cz), vec(cnx, cny, cnz), cx, cy, wood ? cz : 0, 0}, material, tag);
     return 1;
 }
 int32_t tenon_rt_coordinates2(int64_t id, double ax, double ay, double az, double aw, double bx,
@@ -111,8 +113,12 @@ int32_t tenon_rt_coordinates(int64_t id, double ax, double ay, double az, double
     const Paint* paint = &view.paint[points[used - 1].material];
     Vec4 uv[3] = {{ax, ay, az, 0}, {bx, by, bz, 0}, {cx, cy, cz, 0}};
     project_primitive(uv, paint->texture, paint->scale);
-    return tenon_rt_coordinates2(id, uv[0].x, uv[0].y, 0, 0, uv[1].x, uv[1].y, 0, 0, uv[2].x,
-                                 uv[2].y, 0, 0);
+    // Keep local Z only for unprojected wood. Ordinary primitives do not
+    // supply a second UV channel. Imported vertices go through coordinates2.
+    if (!paint->pattern || paint->pattern->kind != 2)
+        uv[0].z = uv[1].z = uv[2].z = 0;
+    return tenon_rt_coordinates2(id, uv[0].x, uv[0].y, uv[0].z, 0, uv[1].x, uv[1].y, uv[1].z, 0,
+                                 uv[2].x, uv[2].y, uv[2].z, 0);
 }
 
 int port_draw_geometry(void) {
