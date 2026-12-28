@@ -1,6 +1,8 @@
+import {referencesTo} from './link-sources.js'
+import {scanLevels} from './levels.js'
 import {createFilm} from './timeline-files.js'
 import {$,state as S,act,api,query,request,toast,log,el,span,icon,demo,guard,base,ext,dir,stem,file,within,
-    dirty,modified,tabFor,join,blob,download,url} from './core.js'
+    dirty,modified,join,blob,download,url} from './core.js'
 import {createMotion} from './motion-data.js'
 import {dropped,folders} from './folders.js'
 import {menu,panel,ask,confirm} from './dialogs.js'
@@ -80,11 +82,22 @@ async function rename(f,destination,copy=false) {
     act.reveal(destination)
 }
 async function remove(f) {
-    const tab=tabFor(f.path)
-    if(dirty(tab))throw Error('请先保存或关闭该文档')
-    if(!await confirm('移到回收站',f.path+'\n可从底部的历史面板恢复。','移动',true))return
+    const affected=()=>S.tabs.filter(t=>within(t.path,f.path))
+    function check(){
+        if(affected().some(dirty))throw Error('请先保存或关闭该路径下的草稿')
+    }
+    check()
+    await scanLevels()
+    const graph=await act.scanGraph()
+    const refs=referencesTo(graph||S.graph,f.path)
+    const risks=refs.length?'\n\n以下 '+refs.length+' 个文件的引用可能失效\n'+refs.slice(0,12).join('\n')+
+        (refs.length>12?'\n…':''):''
+    const warning=graph?'动态引用可能未收录。':'依赖索引未能刷新，可能遗漏引用。'
+    const title=f.path+risks+'\n\n'+warning+'可从底部的历史面板恢复。'
+    if(!await confirm('移到回收站',title,'移动',true))return
+    check()
     await api('trash',{path:f.path,stamp:f.stamp,folder:f.kind==='dir'})
-    if(tab)await act.close(tab,true)
+    for(const t of affected())if(!dirty(t))await act.close(t,true)
     await act.refresh();toast('已移到回收站')
 }
 export async function copyText(text) {
@@ -102,6 +115,7 @@ function actions(f,anchor){
         folder&&local&&['Import','导入文件…',()=>choose(target)],
         folder&&local&&['FolderPlus','导入文件夹…',()=>act.chooseFolder(target)],null,
         ['Clipboard','复制路径',()=>copyText(f.path)],
+        local&&['Network','资源依赖图',()=>act.openLinks(f.path)],
         !folder&&['GitFork','查看引用',()=>act.references(f.path)],
         !folder&&['Download','下载文件',()=>download(url('download',f.path),base(f.path))],
         local&&null,local&&!folder&&['CopyPlus','创建副本',()=>rename(f,null,true)],

@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+
+const load=name=>import('data:text/javascript;base64,'+readFileSync(
+    new URL('../../editor/ide/web/link-'+name+'.js',import.meta.url)).toString('base64'))
+const {indexLinks,closure,routes,arrangeLinks,impact}=await load('index')
+const {addSources,referencesTo}=await load('sources')
+const file=(path,size=10)=>[path,{path,size}]
+const files=new Map(['start','a','b','last'].map(p=>file(p)))
+const edge=(from,to,field='src',line=1)=>({from,to,field,line})
+const sample=edges=>({nodes:[],edges,issues:[]})
+const graph=sample([edge('start','a'),edge('start','b'),edge('a','last'),edge('b','last'),edge('b','last','map',8),
+    edge('a','a','material'),edge('last','start'),edge('b','lost'),edge('b','sdk/one')])
+const all=indexLinks(graph,files)
+assert.equal(all.get('last').incoming.get('b').length,2)
+assert.equal(all.get('a').local.length,1)
+assert.equal(closure(all,'start','outgoing',1).count,2)
+assert.equal(closure(all,'start','incoming').count,3)
+assert.deepEqual(routes(all,'start','outgoing','last'),['start','a','last'])
+assert.deepEqual(routes(all,'start','incoming','lost'),[])
+const report=impact(all,'start')
+assert.equal(report.outgoing.size,30)
+assert.equal(report.outgoing.count,5)
+assert.equal(report.outgoing.missing,1)
+assert.equal(report.outgoing.unknown,1)
+assert.equal(report.edges.length,graph.edges.length)
+const layout=arrangeLinks(all,'start',2)
+assert.equal(layout.positions.size,6)
+assert.equal(layout.positions.get('last').col,-1)
+assert.equal(layout.wires.length,7)
+assert.equal(arrangeLinks(all,'start',2,'incoming').positions.size,4)
+const wide=indexLinks(sample(Array.from({length:200},(_,i)=>edge('root','asset'+i))),new Map())
+assert.equal(arrangeLinks(wide,'root').omitted,81)
+assert.equal(impact(wide,'root').outgoing.count,200)
+const refs=sample([edge('main','lib/a'),edge('lib/a','lib/b'),edge('main','lib/b'),edge('main','lib/a'),
+    edge('other','library')])
+assert.deepEqual(referencesTo(refs,'lib'),['main'])
+assert.deepEqual(referencesTo(refs,'lib/b'),['lib/a','main'])
+const data={
+    'tenon.assets':'# library\ngame/audio/bell.wav\n',
+    'game.bid':'// "unused.tnm"\n"/assets/Game.tnm"; /* \n "missing.tnm" */ "bell.wav"; "same.wav"; "lost.tnm";',
+    'assets/tracks/Cut.film.json':'{"speech":[[1,"lines/wave.ogg"],[5,"lost.ogg"]]}'
+}
+const set=new Map([...Object.keys(data),'assets/Game.tnm','assets/tracks/lines/wave.ogg',
+    'assets/1/same.wav','assets/2/same.wav'].map(p=>file(p)))
+const update=()=>addSources(sample([]),set,path=>data[path],true)
+const first=update()
+assert.deepEqual(first.edges.map(e=>[e.to,e.line]),[['sdk/game/audio/bell.wav',2],['assets/Game.tnm',2],
+    ['sdk/game/audio/bell.wav',3],['assets/lost.tnm',3],['assets/tracks/lines/wave.ogg',0],['assets/tracks/lost.ogg',0]])
+assert.equal(first.issues.length,2)
+data['game.bid']='"1/same.wav"'
+assert.equal(update().edges[1].to,'assets/1/same.wav')
+assert.equal(update().issues.length,1)
+
+export async function links({click,script,evaluate,until},local){
+    const model='assets/marble_bust_01/marble_bust_01.gltf'
+    const search='.link-library input'
+    const set=(selector,value)=>evaluate('const f=document.querySelector('+JSON.stringify(selector)+
+        '); f.value='+JSON.stringify(value)+';f.dispatchEvent(new Event("input"));f.dispatchEvent(new Event("change"))')
+    await click('#project')
+    await click('#popup button[title="资源依赖图"]')
+    await until('!!document.querySelector("#modal[open] .link-card")')
+    await set(search,'MARBLE_BUST_01.gltf')
+    assert.equal(await script('document.querySelectorAll(".link-file").length'),1)
+    await click('.link-file')
+    assert.equal(await script('document.querySelector(".link-card.central").title'),model)
+    assert.equal(await script('document.querySelectorAll(".link-card").length'),6)
+    assert.equal(await script('document.querySelectorAll(".link-world>svg>path").length'),5)
+    await set('.link-tools [aria-label="依赖深度"]','3')
+    const bid='.link-card[data-resource="game/meridian.bid"]'
+    await click(bid)
+    assert.equal(await script('document.querySelectorAll(".link-world path.route").length'),2)
+    await click('.link-data [title="以此文件为中心"]')
+    assert.equal(await script('document.querySelector(".link-card.central").title'),'game/meridian.bid')
+    await click('.link-tools [title="上一个中心"]')
+    assert.equal(await script('document.querySelector(".link-card.central").title'),model)
+    await set('.link-tools [aria-label="显示方向"]','outgoing')
+    assert.equal(await script('document.querySelectorAll(".link-card").length'),5)
+    await set('.link-tools [aria-label="显示方向"]','incoming')
+    await click('.link-card[data-resource="assets/Atrium.tnm"]')
+    await click('.link-data .link-location[title^="game/meridian.bid"]')
+    await until('app.tab.path==="game/meridian.bid"&&!!app.tab.cm')
+    assert.equal(await script('app.tab.cm.doc.lineAt(app.tab.cm.selection.main.head).number'),14)
+    await evaluate('await api.open("assets/Atrium.tnm","visual")')
+    await until('app.scene?.path==="assets/Atrium.tnm"')
+    if(local){
+        // Cancel a folder move. References from within the folder itself
+        // should not be presented as external dependents.
+        await script('void api.remove(app.files.get("assets/marble_bust_01"))')
+        await until('document.querySelector("#modal[open] .dialog-text")?.textContent.includes("Atrium.tnm")')
+        assert(!await script('document.querySelector("#modal .dialog-text").textContent.includes(".gltf")'))
+        await click('#modal [data-answer=""]')
+        await until('!document.getElementById("modal").open')
+        assert(await script('app.files.has('+JSON.stringify(model)+')'))
+    }
+}

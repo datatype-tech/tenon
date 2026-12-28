@@ -10,6 +10,7 @@ export function projectMenu(){
         ['Search','快速打开',()=>act.palette(),'Ctrl P'],['Command','命令面板',()=>act.palette('commands'),'Ctrl Shift P'],
         ['SaveAll','全部保存',()=>act.save(true),'Ctrl Shift S'],['RefreshCw','刷新工程',()=>act.refresh(true)],null,
         ['Layers','场景与关卡',()=>act.side('hierarchy')],['FolderOpen','资源管理器',()=>act.dock('assets')],
+        ['Network','资源依赖图',()=>act.openLinks()],
         ['Gamepad2','操作设置',act.openControls],
         ['History','历史与回收站',()=>act.dock('history')],['Settings','偏好设置',preferences,'Ctrl ,'],
         ['BookOpen','使用指南',()=>act.open('$sdk/guides/ide.md')],['Keyboard','快捷键',()=>$('shortcuts').click(),'F1'],
@@ -57,7 +58,7 @@ export function exportMenu() {
         build('linux-arm64','Linux ARM64','Cpu'),build('all','全平台','Boxes'),
         S.tab?.sequence?.data&&['Film','导出当前时间轴…',S.tab.sequence.export],
         ['Film','视频与帧调试…',()=>launch('/')],null,['PackageOpen','发布工作台与历史构建',()=>launch('/')],
-        ['GitFork','资源引用图',()=>launch('/assets')],['Activity','帧分析',()=>launch('/frames/index.html')],
+        ['GitFork','资源报告',()=>launch('/assets')],['Activity','帧分析',()=>launch('/frames/index.html')],
         ['RefreshCw','更新导入资源',()=>act.run('imports')],['CheckCheck','构建环境检查',()=>act.run('doctor')]])
 }
 export function products(row) {

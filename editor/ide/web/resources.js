@@ -174,7 +174,8 @@ export function assets(host) {
     filterButton.setAttribute('aria-pressed',!!category)
     const search=filterBar('搜索资源',filter,v=>{filter=v;show()})
     const add=btn('Plus','新建',()=>act.newMenu(add,path),'','tiny')
-    top.append(crumb,count,recursive,filterButton,search,btn('Import','导入文件或文件夹',e=>act.importMenu(path,e.target.closest('button')),'导入','solid',14),add)
+    const links=btn('Network','资源依赖图',()=>act.openLinks(),'','tiny',15)
+    top.append(crumb,count,links,recursive,filterButton,search,btn('Import','导入文件或文件夹',e=>act.importMenu(path,e.target.closest('button')),'导入','solid',14),add)
     const list=el('div','scroller fill');list.id='asset-list'
     list.oncontextmenu=e=>{if(e.target===list){e.preventDefault();act.newMenu(e,path)}}
     content.append(top,list);area.append(content);host.append(area)

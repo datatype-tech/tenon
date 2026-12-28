@@ -7,6 +7,7 @@ import {refactor} from './ide_refactor.mjs'
 import {panes} from './ide_panes.mjs'
 import {navigation} from './ide_navigation.mjs'
 import {actor} from './ide_model.mjs'
+import {links} from './ide_links.mjs'
 import {browser} from './chrome.mjs'
 import {transform} from './ide_transform.mjs'
 import {authoring} from './ide_scene.mjs'
@@ -90,6 +91,7 @@ await browser(mode==='player',async({call,script,errors})=>{
         }finally{await writeFile(path,previous)}
         return
     }
+    await links({click,script,evaluate,until},true)
     await transform({call,script,click,until})
     const point=await script('(()=>{const b=document.querySelector("#asset-list").getBoundingClientRect();return {x:b.x+30,y:b.y+30}})()')
     const data={items:[],files:[assetFolder],dragOperationsMask:1}

@@ -1,6 +1,7 @@
 import {$,act,api,query,state as S,el,span,btn,icon,file,blank,base,dir,ext,bytes,on,guard,emit,log,toast,blob,
     time,tabFor,debounce,phone,demo} from './core.js'
 import {assets,resources} from './resources.js'
+import {openLinks} from './link-editor.js'
 import {confirm} from './dialogs.js'
 import {filterBar} from './explorer.js'
 let forPath='',trash=false,token=0,queryText=''
@@ -39,9 +40,10 @@ function references(host) {
     const path=forPath||S.asset||S.tab?.path
     const bar=el('div','row dock-tools')
     bar.append(icon('GitFork',15),span(path||'选择文件','truncate fill'),
+        btn('Network','资源依赖图',()=>openLinks(path),'依赖图','solid',14),
         btn('RefreshCw','刷新引用',()=>act.refreshGraph(),'','tiny',14))
     if(!demo){
-        const a=el('a','action small','完整依赖图')
+        const a=el('a','action small','资源报告')
         a.href='/assets';a.target='_blank';a.rel='noopener';a.append(icon('ExternalLink',14));bar.append(a)
     }
     const list=el('div','dock-list scroller')
@@ -100,7 +102,7 @@ export function draw() {
 }
 export function dockSetup(){
     resources()
-    Object.assign(act,{drawDock:draw,references(path){forPath=path;act.dock('references')}})
+    Object.assign(act,{openLinks,drawDock:draw,references(path){forPath=path;act.dock('references')}})
     on('active',()=>{
         forPath=''
         if(['history','references'].includes(S.layout.dock))draw()

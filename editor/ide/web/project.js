@@ -1,4 +1,5 @@
-import {state as S,act,$,api,base,ext,query,request,guard,log,emit,on,debounce,dirty,tabFor,file,toast,within,setting,demo} from './core.js'
+import {state as S,act,$,api,base,ext,query,request,guard,log,emit,on,debounce,dirty,tabFor,file,toast,within,setting,demo,source} from './core.js'
+import {addSources} from './link-sources.js'
 import {importsFromScripts} from './symbols.js'
 import {withLevels,levelsSetup} from './levels.js'
 import {restorePair} from './panes.js'
@@ -13,17 +14,18 @@ export async function refreshSources() {
 let scans=0,baseGraph
 function updateGraph(){
     if(!baseGraph)return
-    const data=withLevels(baseGraph)
+    const data=addSources(withLevels(baseGraph),S.files,source,demo)
     S.graph={...data,edges:[...data.edges,...importsFromScripts()]}
     act.issues('assets',data.issues.map(i=>({path:i.file,line:i.line,column:1,source:'资源',severity:i.level,message:i.detail})))
     emit('graph')
 }
 async function graph() {
+    refreshGraph.cancel()
     const revision=++scans
     try {
         const data=await api('graph')
         if(scans!==revision)return
-        baseGraph=data;updateGraph()
+        baseGraph=data;updateGraph();return S.graph
     } catch(e){log('无法读取资源引用 · '+e.message,'error')}
 }
 export const refreshGraph=debounce(graph,350)
@@ -69,13 +71,11 @@ export async function startProject(project) {
     levelsSetup();on('levelIndex',updateGraph)
     const options=setting('settings')||{}
     Object.assign(S.settings,options)
-    Object.assign(act,{refresh,refreshGraph,moveTabs})
-    const updateImports=debounce(()=>{
-        if(!S.graph)return
-        S.graph.edges=[...S.graph.edges.filter(e=>e.field!=='import'),...importsFromScripts()]
-        emit('graph')
-    },400)
-    for(const key of ['change','closed'])on(key,t=>{if(t.kind==='script')updateImports()})
+    Object.assign(act,{refresh,refreshGraph,moveTabs,scanGraph:graph})
+    const updateSources=debounce(updateGraph,400)
+    for(const key of ['change','closed'])on(key,t=>{
+        if(t.kind==='script'||t.path.endsWith('.film.json')||t.path==='tenon.assets')updateSources()
+    })
     $('title').textContent=project.title
     $('engine').append(document.createTextNode(project.version))
     const files=[...S.files.values()]

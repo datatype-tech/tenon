@@ -7,6 +7,7 @@ import {folders} from './ide_folder.mjs'
 import {videos} from './ide_video.mjs'
 import {timeline} from './ide_timeline.mjs'
 import {controls} from './ide_controls.mjs'
+import {links} from './ide_links.mjs'
 import {browser} from './chrome.mjs'
 
 const [url,directory]=process.argv.slice(2)
@@ -42,6 +43,7 @@ await browser(false,async({call,script,errors})=>{
     }
     await call('Page.navigate',{url})
     await ready('Meridian')
+    await links({click,script,evaluate,until},false)
     await library()
     await click('[data-new=scene]')
     await name('Gallery')

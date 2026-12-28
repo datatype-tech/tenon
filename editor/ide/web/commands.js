@@ -49,6 +49,7 @@ function entries(){
         ['Alt F12','SplitSquareHorizontal','在旁边打开定义',()=>definition(undefined,true)||toast('未找到定义')],
         ['Ctrl P','FileSearch','快速打开文件',()=>palette()],['Ctrl Shift P','Command','命令面板',()=>palette('commands')],
         ['Ctrl N','FilePlus','新建 Bid 脚本',()=>act.newFile('script','')],['','Box','新建场景',()=>act.newFile('scene',file('assets')?'assets':'')],
+        ['','Network','资源依赖图 · 查找引用与缺失文件',()=>act.openLinks()],
         ['','Gamepad2','操作设置 · 键鼠、手柄、触屏与提示',act.openControls],
         ['','Film','新建过场时间轴',()=>createFilm()],
         ['','Activity','新建动画图',()=>createMotion(act.model(S.tab)?S.tab:null,file('assets')?'assets':'')],
