@@ -8,13 +8,22 @@ def number(value, low=-1e9):
     return type(value) in (int, float) and low <= value <= 1e9
 
 
+def level_path(level, name):
+    if not isinstance(level, str) or not level.isprintable() or len(level.encode()) > 4095:
+        raise ValueError(f"Invalid layer level for {name}")
+    key = PurePosixPath(level)
+    if (key.is_absolute() or ".." in key.parts or str(key) != level or key.suffix != ".tnm"
+            or ":" in level or "\\" in level):
+        raise ValueError(f"Invalid layer level {level!r}")
+
+
 def entries(layers, tiles=False):
     cap = 4096 if tiles else 64
     if not isinstance(layers, list) or len(layers) > cap:
         raise ValueError(f"Expected a list with up to {cap} layers")
     fields = {"name", "level", "pos"}
     if tiles:
-        fields.add("radius")
+        fields.update(("radius", "far", "far_radius"))
     names = set()
     for item in layers:
         if not isinstance(item, dict) or set(item) - fields:
@@ -29,13 +38,11 @@ def entries(layers, tiles=False):
             raise ValueError(f"Invalid layer position {name}")
         if tiles and (not number(item.get("radius"), 0) or not item["radius"]):
             raise ValueError(f"Expected a positive tile radius for {name}")
-        level = item.get("level")
-        if not isinstance(level, str) or not level.isprintable() or len(level.encode()) > 4095:
-            raise ValueError(f"Invalid layer level for {name}")
-        key = PurePosixPath(level)
-        if (key.is_absolute() or ".." in key.parts or str(key) != level or key.suffix != ".tnm"
-                or ":" in level or "\\" in level):
-            raise ValueError(f"Invalid layer level {level!r}")
+        if tiles and ("far" in item or "far_radius" in item):
+            if not number(item.get("far_radius")) or item["far_radius"] <= item["radius"]:
+                raise ValueError(f"Expected a larger far radius for {name}")
+            level_path(item.get("far"), name)
+        level_path(item.get("level"), name)
     return layers
 
 
@@ -80,8 +87,11 @@ def expand(data):
         members = list(entries(region.get("layers", [])))
         for tile in tiles:
             tx, _, tz = tile.get("pos", [0, 0, 0])
-            if math.hypot(x-tx, z-tz) <= radius + tile["radius"] + margin:
-                members.append({k: v for k, v in tile.items() if k != "radius"})
+            edge = math.hypot(x-tx, z-tz) - radius - margin
+            if edge <= tile.get("far_radius", tile["radius"]):
+                layer = {k: tile[k] for k in ("name", "pos") if k in tile}
+                layer["level"] = tile["level"] if edge <= tile["radius"] else tile["far"]
+                members.append(layer)
                 used.add(tile["name"])
                 if len(members) > 64:
                     raise ValueError(f"More than 64 layers overlap {name}")
@@ -90,3 +100,4 @@ def expand(data):
     for tile in tiles:
         if tile["name"] not in used:
             raise ValueError(f'Tile {tile["name"]} is outside every region')
+    return tiles

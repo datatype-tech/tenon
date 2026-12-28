@@ -72,6 +72,14 @@ def zones(view, name):
     parts = list(layers(doc.get("tiles", []), True))
     for row in doc["regions"]:
         parts.extend(layers(row.get("layers", [])))
+    for row in parts:
+        if "far" in row:
+            new = view.relative(name, row["far"])
+            if ".." in Path(new).parts:
+                raise ValueError(f"区域资源必须保留在清单所在目录内 {name}")
+            if row["far"] != new:
+                changed = True
+                row["far"] = new
     for row in [*doc["regions"], *parts]:
         if not isinstance(row, dict) or not isinstance(row.get("level"), str) or not row["level"].endswith(".tnm"):
             raise ValueError(f"无效的区域定义 {name}")

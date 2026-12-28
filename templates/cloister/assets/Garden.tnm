@@ -1,0 +1,12 @@
+level Garden {
+    entity Slate { type=material; color=0.062,0.075,0.062; metallic=0.17; roughness=0.4; }
+    entity Soil { type=material; color=0.041,0.029,0.022; roughness=0.89; }
+    entity Planter { type=bevel; pos=0,0.237,0; size=0.65,0.474,2.9; material=Slate; }
+    entity Bed { type=box; pos=0,0.483,0; size=0.55,0.022,2.78; material=Soil; }
+    entity FernA { type=model; src="fern_02/fern_02.gltf"; opacity_map="fern_02/opacity.png";
+        pos=0,0.5,0.92; size=1.42,1.42,1.42; rot=0,191,0; }
+    entity FernB { type=model; src="fern_02/fern_02.gltf"; opacity_map="fern_02/opacity.png";
+        pos=0,0.5,-0.01; size=1.97,1.97,1.97; rot=0,-45,0; }
+    entity FernC { type=model; src="fern_02/fern_02.gltf"; opacity_map="fern_02/opacity.png";
+        pos=0,0.5,-0.93; size=1.36,1.36,1.36; rot=0,124,0; }
+}

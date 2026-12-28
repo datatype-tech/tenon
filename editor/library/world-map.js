@@ -37,9 +37,14 @@ function inspectWorld(node) {
     panel.append(toolbar,chart,stats,legend,layers);
     const axis=key=>[Math.min(...regions.map(r=>r[key]-r.radius)), Math.max(...regions.map(r=>r[key]+r.radius))];
     const [l,r]=axis('x'), [t,b]=axis('z');
-    const zoom=Math.min(680/Math.max(1e-9,r-l),178/Math.max(1e-9,b-t));
-    const project=(x,z)=>[370+zoom*(x-(l+r)/2),106+zoom*(z-(t+b)/2)];
-    const point=zone=>project(zone.x,zone.z);
+    const turn=b-t>r-l;
+    const zoom=Math.min(660/Math.max(1e-9,turn?b-t:r-l),157/Math.max(1e-9,turn?r-l:b-t));
+    const point=zone=>{
+        const x=zoom*(zone.x-(l+r)/2), z=zoom*(zone.z-(t+b)/2);
+        return turn?[370-z,111+x]:[370+x,111+z];
+    };
+    const axes=turn?'−Z →   +X ↓':'+X →   +Z ↓';
+    chart.setAttribute('aria-label',turn?'区域覆盖范围。向右为负 Z，向下为正 X':'区域覆盖范围。向右为正 X，向下为正 Z');
     function badge(label,amount,tip){
         const metric=create('div','');
         metric.append(create('small',label),create('b',size(amount)));
@@ -75,10 +80,12 @@ function inspectWorld(node) {
         }
         if(a!==c) chart.append(make('line',{x1:sx,y1:sy,x2:dx,y2:dy,stroke:'#f2e4cd','stroke-opacity':.7,
             'stroke-dasharray':'4 5','pointer-events':'none'}));
-        for(const [zone,offset] of [[a,-15],[c,27]]){
-            if(zone===a && offset>0) break;
+        const directions=make('text',{x:15,y:23,fill:'#a2afc0',class:'axes','pointer-events':'none'});
+        directions.textContent=axes;chart.append(directions);
+        const labels=sy<=dy?[[a,-14],[c,29]]:[[a,29],[c,-14]];
+        for(const [zone,offset] of (a===c?labels.slice(0,1):labels)){
             const [x,y]=point(zone);
-            const text=make('text',{x:Math.min(672,Math.max(68,x)),y:Math.max(24,Math.min(202,y+offset)),
+            const text=make('text',{x:Math.min(638,Math.max(102,x)),y:Math.max(24,Math.min(202,y+offset)),
                 'text-anchor':'middle',fill:zone===a?'#a2f5da':'#ffbaa5','pointer-events':'none'});
             text.textContent=zone.name.length>14?zone.name.slice(0,13)+'…':zone.name;
             chart.append(text);
@@ -92,7 +99,8 @@ function inspectWorld(node) {
         badge('新增读取',extra,'假定当前文件仍驻留');
         badge('缓存预算',budget,'只计编码文件');
         const diff=both>budget?'两区同时驻留超出 '+size(both-budget):'两区同时驻留余量 '+size(budget-both);
-        legend.textContent=diff+' · 新增 '+reads+' 块，按每帧 '+blocks+' 块至少 '+Math.ceil(reads/blocks)+' 帧。未计解码、网络与显存。';
+        const duration=reads?'，按每帧 '+blocks+' 块至少 '+Math.ceil(reads/blocks)+' 帧':'';
+        legend.textContent=diff+' · 新增 '+reads+' 块'+duration+'。未计解码、网络与显存。';
         legend.className=both>budget?'warning':'';
         showLayer({name:base(c.level),level:c.level,pos:[0,0,0]},a.level===c.level);
         for(const item of c.layers){

@@ -1,0 +1,13 @@
+level Orbits {
+    entity Gold { type=material; metallic=0.93; color=0.92,0.527,0.173; roughness=0.19; }
+    entity Stand { type=material; color=0.037,0.03,0.022; roughness=0.26; metallic=0.65; }
+    entity Amber { type=material; transmission=1; ior=1.53; color=1,1,1; roughness=0.06;
+        attenuation_color=1,0.47,0.057; attenuation_distance=0.46; }
+    entity Stage { type=cylinder; pos=0,0.41,0; size=0.72,0.82,0.72; material=Stand; }
+    entity Plinth { type=cylinder; pos=0,0.839,0; size=0.83,0.038,0.83; material=Gold; }
+    entity Socket { type=cylinder; pos=0,0.918,0; size=0.25,0.12,0.25; material=Stand; }
+    entity Hoop { type=torus; segments=96; pos=0,1.553,0; size=1.18,0.123,1.18; rot=0,0,90; material=Gold; }
+    entity Axis { type=cylinder; pos=0,1.553,0; size=0.034,1.32,0.034; rot=47,0,0; material=Gold; }
+    entity Inner { type=torus; segments=96; pos=0,1.553,0; size=0.94,0.123,0.94; rot=57,0,31; material=Gold; }
+    entity Jewel { type=sphere; segments=96; pos=0,1.553,0; size=0.62,0.62,0.62; material=Amber; }
+}

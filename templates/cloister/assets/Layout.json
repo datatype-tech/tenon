@@ -1,0 +1,35 @@
+{
+  "version": 1, "budget_kib": 9000, "blocks": 48, "prepare": 48,
+  "margin": 2, "lookahead": 1.9,
+  "regions": [
+    {"name":"入口","level":"Base.tnm","z":0,"radius":4.5},
+    {"name":"蕨庭","level":"Base.tnm","z":-8,"radius":4.5},
+    {"name":"天球","level":"Base.tnm","z":-16,"radius":4.5},
+    {"name":"肖像","level":"Base.tnm","z":-24,"radius":4.5},
+    {"name":"暮门","level":"Base.tnm","z":-32,"radius":4.5}
+  ],
+  "tiles": [
+    {"name":"Span1","level":"Bay.tnm","pos":[0,0,4],"radius":2.7,"far":"Distant.tnm","far_radius":38},
+    {"name":"Span2","level":"Bay.tnm","pos":[0,0,0],"radius":2.7,"far":"Distant.tnm","far_radius":38},
+    {"name":"Span3","level":"Bay.tnm","pos":[0,0,-4],"radius":2.7,"far":"Distant.tnm","far_radius":38},
+    {"name":"Span4","level":"Bay.tnm","pos":[0,0,-8],"radius":2.7,"far":"Distant.tnm","far_radius":38},
+    {"name":"Span5","level":"Bay.tnm","pos":[0,0,-12],"radius":2.7,"far":"Distant.tnm","far_radius":38},
+    {"name":"Span6","level":"Bay.tnm","pos":[0,0,-16],"radius":2.7,"far":"Distant.tnm","far_radius":38},
+    {"name":"Span7","level":"Bay.tnm","pos":[0,0,-20],"radius":2.7,"far":"Distant.tnm","far_radius":38},
+    {"name":"Span8","level":"Bay.tnm","pos":[0,0,-24],"radius":2.7,"far":"Distant.tnm","far_radius":38},
+    {"name":"Span9","level":"Bay.tnm","pos":[0,0,-28],"radius":2.7,"far":"Distant.tnm","far_radius":38},
+    {"name":"Span10","level":"Bay.tnm","pos":[0,0,-32],"radius":2.7,"far":"Distant.tnm","far_radius":38},
+    {"name":"Span11","level":"Bay.tnm","pos":[0,0,-36],"radius":2.7,"far":"Distant.tnm","far_radius":38},
+    {"name":"Laurel","level":"Garden.tnm","pos":[1.695,0,-2],"radius":2},
+    {"name":"Portrait","level":"Exhibit.tnm","pos":[-1.614,0,-2],"radius":1.34},
+    {"name":"Moss","level":"Court.tnm","pos":[0,0,-13],"radius":5.4},
+    {"name":"East","level":"Garden.tnm","pos":[-1.695,0,-10],"radius":2},
+    {"name":"West","level":"Garden.tnm","pos":[1.695,0,-14],"radius":2},
+    {"name":"Astrolabe","level":"Orbits.tnm","pos":[-1.68,0,-14],"radius":1.21},
+    {"name":"Sun","level":"Orbits.tnm","pos":[1.68,0,-18],"radius":1.21},
+    {"name":"Archive","level":"Exhibit.tnm","pos":[-1.61,0,-22],"radius":1.34},
+    {"name":"Fern","level":"Garden.tnm","pos":[1.695,0,-26],"radius":2},
+    {"name":"Last","level":"Court.tnm","pos":[0,0,-30],"radius":5.4},
+    {"name":"Light","level":"Garden.tnm","pos":[-1.695,0,-30],"radius":2}
+  ]
+}

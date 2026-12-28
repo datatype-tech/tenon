@@ -139,5 +139,31 @@ def optics(root):
     assert "optics" in (root / "observation.json").read_text()
 
 
-check(dict(project=project, project_optics=optics, project_voyage=voyage,
+def cloister(root):
+    name = "林廊 日光"
+    game = root / name
+    cli(root, "init", name, "--template", "cloister")
+    cli(root, "check", game)
+    assert "0 errors" in cli(root, "assets", game, "--strict")
+    rows = json.loads((game / "assets/Walk.tnw").read_bytes())["regions"]
+    assert len(rows) == 5 and set(rows[0]["files"]) < set(rows[1]["files"])
+    def layer(index):
+        return next(item for item in rows[index]["layers"] if item["name"] == "Span5")
+    assert layer(0)["level"] == "Distant.tnm" and layer(1)["level"] == "Bay.tnm"
+    assert layer(0)["pos"] == layer(1)["pos"]
+    log = cli(root, "run", game, "--release", "--", "--demo", "--headless", "--backend", "cpu",
+              "--no-audio", "--quality", "live", "--width", 160, "--height", 90,
+              "--frames", 84, "--fps", 6, "--watch", "walk", "--trace", "walk.json", "-o", "end.png")
+    assert "Cloister | 840 ticks | 暮门 | visits 5 | warm 4" in log, log[-1100:]
+    png(root / "end.png", 160, 90)
+    events = json.loads((root / "walk.json").read_bytes())["traceEvents"]
+    stats = [e["args"]["regions"] for e in events if e["name"] == "trace"]
+    assert len(stats) == 84 and stats[-1]["hits"] == 4 and stats[-1]["failed"] == 0
+    assert stats[0]["readBytes"] < stats[-1]["readBytes"]
+    assert all(s["bytes"] <= s["budget"] == 9000*1024 for s in stats)
+    assert {e["args"]["script"]["values"]["zone"] for e in events if e["name"] == "checkpoint"} >= {
+        row["name"] for row in rows}
+
+
+check(dict(project=project, project_cloister=cloister, project_optics=optics, project_voyage=voyage,
            project_game=crossing, project_package=package))

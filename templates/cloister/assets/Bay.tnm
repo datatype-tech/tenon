@@ -1,0 +1,34 @@
+# A structural bay. Reusing this level creates a new transform hierarchy.
+level Bay {
+    entity Travertine { type=material; color=0.61,0.585,0.54; roughness=0.69; scale=0.37;
+        albedo_map="concrete_wall_007/Diffuse.jpg"; normal_map="concrete_wall_007/nor_gl.jpg";
+        metal_rough_map="concrete_wall_007/arm.jpg"; occlusion_map="concrete_wall_007/arm.jpg"; }
+    entity Bronze { type=material; metallic=0.92; roughness=0.24; color=0.72,0.363,0.115; }
+    entity Basalt { type=material; metallic=0.65; roughness=0.34; color=0.062,0.056,0.048; }
+    entity Slat { type=material; metallic=0.47; roughness=0.49; color=0.14,0.086,0.05; }
+    entity ColumnL { type=bevel; pos=-2.232,1.997,0; size=0.53,3.835,0.5; material=Travertine; }
+    entity ColumnR { type=bevel; pos=2.232,1.997,0; size=0.53,3.835,0.5; material=Travertine; }
+    entity FootL { type=bevel; pos=-2.23,0.44,0; size=0.631,0.16,0.629; material=Basalt; }
+    entity FootR { type=bevel; pos=2.23,0.44,0; size=0.631,0.16,0.629; material=Basalt; }
+    entity InlayL { type=box; pos=-2.23,0.529,0; size=0.58,0.027,0.58; material=Bronze; }
+    entity InlayR { type=box; pos=2.23,0.529,0; size=0.58,0.027,0.58; material=Bronze; }
+    entity InsetL { type=box; pos=-1.93,1.966,0; size=0.11,2.872,0.148; material=Basalt; }
+    entity InsetR { type=box; pos=1.93,1.966,0; size=0.11,2.872,0.148; material=Basalt; }
+    entity CapL { type=bevel; pos=-2.2,3.49,0; size=0.72,0.42,0.615; material=Travertine; }
+    entity CapR { type=bevel; pos=2.2,3.49,0; size=0.72,0.42,0.615; material=Travertine; }
+    entity Lintel { type=bevel; pos=0,3.591,0; size=4.76,0.341,0.42; material=Basalt; }
+    entity Trim { type=bevel; pos=0,3.475,0.199; size=4.66,0.055,0.044; material=Bronze; }
+    entity TieA { type=box; pos=0,3.878,-1.5; size=4.32,0.267,0.12; material=Slat; }
+    entity TieB { type=box; pos=0,3.878,-1; size=4.32,0.267,0.12; material=Slat; }
+    entity TieC { type=box; pos=0,3.878,-0.5; size=4.32,0.267,0.12; material=Slat; }
+    entity TieD { type=box; pos=0,3.878,0.5; size=4.32,0.267,0.12; material=Slat; }
+    entity TieE { type=box; pos=0,3.878,1; size=4.32,0.267,0.12; material=Slat; }
+    entity TieF { type=box; pos=0,3.878,1.5; size=4.32,0.267,0.12; material=Slat; }
+    entity TieG { type=box; pos=0,3.878,2; size=4.32,0.267,0.12; material=Slat; }
+    entity Seam { type=box; pos=0,0,0; size=4.29,0.001,0.013; material=Basalt; }
+    entity Cable { type=cylinder; pos=0,3.27,0; size=0.022,0.403,0.022; segments=16; material=Bronze; }
+    entity Flange { type=cylinder; pos=0,3.088,0; size=0.26,0.056,0.26; segments=40; material=Bronze; }
+    entity Globe { type=sphere; segments=32; pos=0,2.955,0; size=0.33,0.33,0.33; color=1,0.9,0.76; emission=2.9,1.76,0.72; }
+    entity Band { type=ring; segments=48; pos=0,2.946,0; size=0.351,0.024,0.351; material=Bronze; }
+    entity Bell { type=cylinder; segments=32; pos=0,2.817,0; size=0.207,0.024,0.207; material=Bronze; }
+}

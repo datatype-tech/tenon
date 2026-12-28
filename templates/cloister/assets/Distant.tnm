@@ -1,0 +1,23 @@
+# Simplified silhouette. The posts, lintel and light stay on their original axes.
+level Distant {
+    entity Stone { type=material; color=0.61,0.585,0.54; roughness=0.69; scale=0.37;
+        albedo_map="concrete_wall_007/Diffuse.jpg"; normal_map="concrete_wall_007/nor_gl.jpg";
+        metal_rough_map="concrete_wall_007/arm.jpg"; occlusion_map="concrete_wall_007/arm.jpg"; }
+    entity Steel { type=material; color=0.067,0.056,0.046; metallic=0.58; roughness=0.36; }
+    entity ColumnL { type=box; pos=-2.232,1.997,0; size=0.53,3.835,0.5; material=Stone; }
+    entity ColumnR { type=box; pos=2.232,1.997,0; size=0.53,3.835,0.5; material=Stone; }
+    entity InsetL { type=box; pos=-1.93,1.966,0; size=0.11,2.872,0.148; material=Steel; }
+    entity InsetR { type=box; pos=1.93,1.966,0; size=0.11,2.872,0.148; material=Steel; }
+    entity CapL { type=box; pos=-2.2,3.49,0; size=0.72,0.42,0.615; material=Stone; }
+    entity CapR { type=box; pos=2.2,3.49,0; size=0.72,0.42,0.615; material=Stone; }
+    entity Lintel { type=box; pos=0,3.591,0; size=4.76,0.341,0.42; material=Steel; }
+    entity TieA { type=box; pos=0,3.878,-1.5; size=4.32,0.267,0.12; material=Steel; }
+    entity TieB { type=box; pos=0,3.878,-1; size=4.32,0.267,0.12; material=Steel; }
+    entity TieC { type=box; pos=0,3.878,-0.5; size=4.32,0.267,0.12; material=Steel; }
+    entity TieD { type=box; pos=0,3.878,0.5; size=4.32,0.267,0.12; material=Steel; }
+    entity TieE { type=box; pos=0,3.878,1; size=4.32,0.267,0.12; material=Steel; }
+    entity TieF { type=box; pos=0,3.878,1.5; size=4.32,0.267,0.12; material=Steel; }
+    entity TieG { type=box; pos=0,3.878,2; size=4.32,0.267,0.12; material=Steel; }
+    entity Cable { type=box; pos=0,3.27,0; size=0.034,0.404,0.034; material=Steel; }
+    entity Globe { type=sphere; segments=16; pos=0,2.955,0; size=0.33,0.33,0.33; color=1,0.9,0.76; emission=2.9,1.76,0.72; }
+}

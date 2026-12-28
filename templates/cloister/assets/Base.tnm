@@ -1,0 +1,29 @@
+# The entire promenade, including the far silhouette, is visible at all times.
+level Base {
+    entity Eye { type=camera; pos=0.28,1.55,1; target=0.0,1.62,-6; fov=51; aperture=0.019; focus=4.6;
+        exposure=0.23; contrast=1.08; vignette=0.24; saturation=0.92; bloom=0.16; }
+    entity Pines { type=sky; environment="forest_slope.hdr"; yaw=188; exposure=-0.89; }
+    entity Morning { type=sun; direction=-0.858,-0.703,-0.524; intensity=6.85; color=1,0.775,0.476; angle=1.55; }
+    entity Concrete { type=material; color=0.47,0.5,0.53; metallic=0.06; roughness=0.61; scale=0.42;
+        albedo_map="concrete_wall_007/Diffuse.jpg"; normal_map="concrete_wall_007/nor_gl.jpg";
+        metal_rough_map="concrete_wall_007/arm.jpg"; occlusion_map="concrete_wall_007/arm.jpg"; }
+    entity Terrace { type=box; pos=0,-0.452,-16; size=15,0.28,46; material=Concrete; }
+    entity Approach { type=box; pos=0,-0.14,-16; size=4.84,0.28,46; material=Concrete; }
+    entity VergeL { type=box; pos=-2.32,0.19,-16; size=0.58,0.38,46; material=Concrete; }
+    entity VergeR { type=box; pos=2.32,0.19,-16; size=0.58,0.38,46; material=Concrete; }
+    entity Copper { type=material; color=0.64,0.306,0.102; metallic=0.83; roughness=0.255; }
+    entity Steel { type=material; color=0.064,0.059,0.052; metallic=0.74; roughness=0.36; }
+    entity RailL { type=box; pos=-2.32,0.39,-16; size=0.59,0.03,46; material=Steel; }
+    entity RailR { type=box; pos=2.32,0.39,-16; size=0.59,0.03,46; material=Steel; }
+    entity StripL { type=box; pos=-1.06,0.001,-16; size=0.028,0.002,46; material=Copper; }
+    entity StripR { type=box; pos=1.06,0.001,-16; size=0.028,0.002,46; material=Copper; }
+    entity EavesL { type=box; pos=-2.3,3.81,-16; size=1.08,0.25,46; material=Concrete; }
+    entity EavesR { type=box; pos=2.3,3.81,-16; size=1.08,0.25,46; material=Concrete; }
+    entity BeamL { type=box; pos=-1.77,3.72,-16; size=0.09,0.12,46; material=Steel; }
+    entity BeamR { type=box; pos=1.77,3.72,-16; size=0.09,0.12,46; material=Steel; }
+    entity Finial { type=bevel; pos=0,1.92,-36.32; size=4.74,3.84,0.48; material=Concrete; }
+    entity EndDial { type=ring; pos=0,1.91,-36.05; size=2.62,0.102,2.62; rot=90,0,0; material=Copper; }
+    entity DialFace { type=cylinder; pos=0,1.91,-36.02; size=2.18,0.16,2.18; rot=90,0,0; material=Steel; }
+    entity EndHalo { type=torus; segments=128; pos=0,1.91,-35.9; size=1.59,0.15,1.59; rot=90,0,0; material=Copper; }
+    entity Spark { type=sphere; pos=0,1.91,-35.33; size=0.56,0.56,0.56; color=0.8,0.36,0.153; emission=3.7,2.16,0.74; }
+}

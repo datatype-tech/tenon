@@ -93,7 +93,15 @@ def write(root, data, source, output, layouts):
         if edge["from"] != edge["to"] and edge["field"] not in ("prefab", "recipe", "import") and not edge["to"].startswith("sdk/"):
             refs[edge["from"]].add(edge["to"])
     world = parse(template)
-    expand(world)
+    # Check both authored levels, even if no currently active region selects
+    # a particular distance band. An unselected level consumes no payload.
+    for tile in expand(world):
+        for field in ("level", "far"):
+            if field not in tile:
+                continue
+            key = local(template.parent, template.parent, tile[field]).relative_to(root).as_posix()
+            if key not in nodes or nodes[key]["missing"] or key in problem:
+                raise ValueError(f"{key} · {problem.get(key, 'missing')}")
     names, unique = set(), set()
     for row in world["regions"]:
         name = row.get("name")

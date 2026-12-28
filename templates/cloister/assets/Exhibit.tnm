@@ -1,0 +1,14 @@
+level Exhibit {
+    entity Marble { type=material; color=0.45,0.46,0.42; roughness=0.57; scale=0.64;
+        albedo_map="concrete_wall_007/Diffuse.jpg"; normal_map="concrete_wall_007/nor_gl.jpg";
+        metal_rough_map="concrete_wall_007/arm.jpg"; occlusion_map="concrete_wall_007/arm.jpg"; }
+    entity Brass { type=material; metallic=0.91; roughness=0.24; color=0.72,0.367,0.128; }
+    entity Onyx { type=material; color=0.033,0.03,0.028; roughness=0.19; metallic=0.55; }
+    entity Base { type=bevel; pos=0,0.448,0; size=0.703,0.896,0.703; material=Marble; }
+    entity Bronze { type=bevel; pos=0,0.892,0; size=0.745,0.041,0.745; material=Brass; }
+    entity Plinth { type=bevel; pos=0,0.95,0; size=0.742,0.095,0.742; material=Onyx; }
+    entity Plate { type=box; pos=0.351,0.717,0; size=0.017,0.106,0.295; material=Brass; }
+    entity Head { type=model; src="marble_bust_01/marble_bust_01.gltf"; pos=0,0.999,0; rot=0,61,0; size=2.17,2.17,2.17; }
+    entity Disc { type=cylinder; pos=-0.37,1.57,0; size=1.53,0.092,1.53; rot=0,0,90; material=Onyx; }
+    entity Circlet { type=ring; pos=-0.32,1.57,0; size=1.49,0.026,1.49; rot=0,0,90; material=Brass; }
+}
