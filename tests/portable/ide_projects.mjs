@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
 import fs from 'node:fs'
 import path from 'node:path'
+import {folders} from './ide_folder.mjs'
 import {videos} from './ide_video.mjs'
 import {timeline} from './ide_timeline.mjs'
 import {browser} from './chrome.mjs'
@@ -117,4 +118,6 @@ await browser(false,async({call,script,errors})=>{
     const sceneZip=path.join(directory,'Rehearsal.zip')
     for(let i=0;i<100&&!fs.existsSync(sceneZip);i++)await wait(100)
     assert(fs.statSync(sceneZip).size>400000)
+    await folders({evaluate,script,click,until,library,name})
+    assert.deepEqual(errors,[])
 })

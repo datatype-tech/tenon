@@ -61,14 +61,8 @@ function directory(bytes){
     if(cursor!==end)throw Error('ZIP 目录长度不匹配')
     return rows
 }
-export function unpack(bytes) {
-    const rows=directory(bytes)
-    const clean=path=>!path.split('/').some(s=>s.startsWith('.')||['build','node_modules','__MACOSX'].includes(s))
-    const candidates=[...rows.keys()].filter(p=>clean(p)&&(p==='bid.mod'||p.endsWith('/bid.mod')))
-    const root=candidates.find(p=>rows.has(p.slice(0,-7)+'main.bid'))
-    if(!root)throw Error('未找到同时包含 bid.mod 和 main.bid 的工程')
-    const prefix=root.slice(0,-7)
-    if(!valid(root))throw Error('无效工程根目录')
+export const clean=path=>!path.split('/').some(s=>s.startsWith('.')||['build','node_modules','__MACOSX'].includes(s))
+export function projectTree(){
     const found=new Map(),lookup=new Map()
     function add(path,kind,data){
         if(!valid(path))throw Error('不支持的文件名 · '+path)
@@ -91,6 +85,30 @@ export function unpack(bytes) {
         const mime=mimes[suffix]||(['audio','video','image','font'].includes(kind)?kind+'/'+suffix:'application/octet-stream')
         found.set(path,{path,kind,data:kind==='dir'?undefined:data,size:data.length,mime,bom,eol,editable:text,stamp:crypto.randomUUID()})
     }
+    let total=0
+    function push(path,kind,bytes){
+        if(!kind)throw Error('不支持此工程文件 · '+path)
+        if(bytes.length>32*mb||(total+=bytes.length)>limit)throw Error('文件最大 32 MiB，合计最大 128 MiB')
+        const components=path.split('/')
+        for(let i=1;i<components.length;i++)add(components.slice(0,i).join('/'),'dir',new Uint8Array())
+        add(path,kind,bytes)
+    }
+    function finish(){
+        for(const path of ['bid.mod','main.bid'])if(!found.get(path)?.editable)throw Error('缺少可编辑的 '+path)
+        if(!found.has('assets'))add('assets','dir',new Uint8Array())
+        if(found.get('assets').kind!=='dir')throw Error('assets 必须为文件夹')
+        return [...found.values()]
+    }
+    return {push,finish}
+}
+export function unpack(bytes) {
+    const rows=directory(bytes)
+    const candidates=[...rows.keys()].filter(p=>clean(p)&&(p==='bid.mod'||p.endsWith('/bid.mod')))
+    const root=candidates.find(p=>rows.has(p.slice(0,-7)+'main.bid'))
+    if(!root)throw Error('未找到同时包含 bid.mod 和 main.bid 的工程')
+    const prefix=root.slice(0,-7)
+    if(!valid(root))throw Error('无效工程根目录')
+    const tree=projectTree()
     const keep=new Map()
     for(const [name,row] of rows){
         if(!clean(row.path)||row.folder&&row.path===prefix.slice(0,-1))continue
@@ -108,14 +126,9 @@ export function unpack(bytes) {
     for(const [key,row] of keep){
         const bytes=data[key]
         if(!bytes||bytes.length!==row.length||checksum(bytes)!==row.crc)throw Error('文件校验失败 · '+key)
-        const components=row.path.split('/')
-        for(let i=1;i<components.length;i++)add(components.slice(0,i).join('/'),'dir',new Uint8Array())
-        add(row.path,row.kind,bytes)
+        tree.push(row.path,row.kind,bytes)
     }
-    for(const path of ['bid.mod','main.bid'])if(!found.get(path)?.editable)throw Error('缺少可编辑的 '+path)
-    if(!found.has('assets'))add('assets','dir',new Uint8Array())
-    if(found.get('assets').kind!=='dir')throw Error('assets 必须为文件夹')
-    return [...found.values()]
+    return tree.finish()
 }
 export function encode(entries) {
     const archive=Object.create(null)

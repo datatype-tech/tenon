@@ -50,7 +50,7 @@ dialog.diff{width:min(1200px,96vw);height:min(800px,92dvh)}
 .diff .cm-merge-b .cm-changedText{background:#5dee9252}
 dialog.collection{width:min(600px,calc(100vw - 26px));max-height:88dvh}
 .project-hub{gap:13px;min-height:0}
-.project-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.project-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .project-choices button{align-items:flex-start;height:auto;gap:6px;border:1px solid #ffffff0f;background:#1f2025;padding:14px 11px;text-align:left}
 .project-choices button:hover{background:#313239;border-color:#ff886566}
 .project-choices .icon{color:var(--accent);margin-bottom:7px}

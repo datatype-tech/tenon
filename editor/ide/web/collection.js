@@ -2,6 +2,7 @@ import {state as S,act,$,el,btn,span,stem,bytes,guard,modified,toast,log} from '
 import {ask,panel,confirm} from './dialogs.js'
 import {items} from './store.js'
 import {project,catalogue,create,retitle,remove} from './vault.js'
+import {chooseProject,readDirectory} from './project-directory.js'
 import {encode} from './archive.js'
 
 function destination(id) {
@@ -46,13 +47,19 @@ async function title(prompt,suggestion,help) {
     return name
 }
 async function make(type,file) {
-    const input=type==='zip'
+    const folder=type==='folder',input=type==='zip'
     if(input&&file.size>128*1024*1024)throw Error('请选择不超过 128 MiB 的 ZIP')
-    const suggested=input?stem(file.name):type==='copy'?S.project.title+' 副本':type==='scene'?'My Gallery':type==='motion'?'Rehearsal':'Meridian'
-    const name=await title(input?'导入工程':'新建工程',suggested,'保存在当前浏览器，每个工程独立保存。清理网站数据前请导出 ZIP。')
+    const suggested=folder?file.name:input?stem(file.name):type==='copy'?S.project.title+' 副本':type==='scene'?'My Gallery':type==='motion'?'Rehearsal':'Meridian'
+    const message=folder?'将磁盘工程读取为独立副本。浏览器内的修改仅保存到项目库。':
+        '保存在当前浏览器，每个工程独立保存。清理网站数据前请导出 ZIP。'
+    const name=await title(input||folder?'导入工程':'新建工程',suggested,message)
     if(!name||!await leave())return
     let data
     toast('正在准备工程…')
+    if(folder){
+        const meta=await create(name,await readDirectory(file))
+        return location.assign(destination(meta.id))
+    }
     if(input)data=new Uint8Array(await file.arrayBuffer())
     else if(type==='copy')data=encode(items())
     else{
@@ -98,6 +105,7 @@ export async function library(){
     for(const [key,glyph,name,detail] of [
         ['scene','Aperture','序厅','从可编辑场景开始'],['meridian','Sun','子午庭','完整游戏示例'],
         ['motion','Activity','排练场','角色与动作图'],
+        ['folder','FolderInput','导入文件夹','从磁盘读取副本'],
         ['zip','FolderOpen','导入 ZIP','打开已有的工程'],['copy','CopyPlus','复制当前','保留已保存的内容']]){
         const b=btn(glyph,name,()=>close(key),'','stack',21)
         b.dataset.new=key
@@ -131,6 +139,7 @@ export async function library(){
     if(action==='open'){if(meta&&await leave())location.assign(destination(id));return}
     if(action==='rename')return change(meta)
     if(action==='remove')return erase(meta)
+    if(action==='folder')return chooseProject(file=>make('folder',file))
     if(action==='zip')return upload()
     return make(action)
 }

@@ -1,5 +1,6 @@
 import {unzipSync} from './vendor.js'
 import {state as S,act,blob,base,toast,demo,log,modified,el,span,btn,ext,guard} from './core.js'
+import {canSelect,saveDirectory} from './project-directory.js'
 import {current,library} from './collection.js'
 import {encode} from './archive.js'
 import {menu} from './dialogs.js'
@@ -44,7 +45,8 @@ async function downloadProject() {
 function sampleExport(){
     menu(document.getElementById('export'),[
         S.tab?.sequence?.data&&['Film','导出当前时间轴…',S.tab.sequence.export],
-        ['Package','下载当前工程 · ZIP',downloadProject],['Folders','打开浏览器项目库',library],
+        ['Package','下载当前工程 · ZIP',downloadProject],
+        canSelect()&&['FolderDown','另存工程文件夹',saveDirectory],['Folders','打开浏览器项目库',library],
         ['Download','下载原始示例',()=>{const a=el('a');a.download='Meridian-Original.zip';a.href='Meridian.zip';a.click()}],
         ['Info','编译与发布说明',()=>act.localNotice()]])
 }
