@@ -1,0 +1,59 @@
+import {$,state as S,act,hydrate,guard,fail,el,span,icon,btn,api,demo,setting,on,phone,log,toast,base} from './core.js'
+import {startProject,resumeProject} from './project.js'
+import {operations} from './operations.js'
+import {tabs} from './tabs.js'
+import {layout} from './layout.js'
+import {explorer} from './explorer.js'
+import {commands} from './commands.js'
+import {diagnostics} from './diagnostics.js'
+import {dockSetup} from './dock.js'
+import {search,searchPane} from './search.js'
+import {scene} from './scene.js'
+import {sceneMenu,entityMenu,hierarchy} from './entities.js'
+import {inspector} from './inspector.js'
+import {play} from './play.js'
+import {savingSetup} from './saving.js'
+import {codeView} from './editor.js'
+import {startCompletion} from './vendor.js'
+import {standalone} from './preferences.js'
+import {mobile} from './mobile.js'
+
+function metrics() {
+    const bar=$('metrics'),t=S.tab,model=S.scene?.model
+    bar.replaceChildren()
+    if(t?.kind==='scene'&&model&&t.mode!=='source'&&S.scene.path===t.path){
+        const info=span('','row')
+        info.append(icon('Box',13),span(model.triangles.toLocaleString()+' 三角形'))
+        bar.append(info,span(model.width+' × '+model.height),span(demo?'光追快照':model.backend.toUpperCase()+' 光追'))
+    }else if(t?.kind==='player'&&S.stats){
+        const s=S.stats
+        bar.append(span(s.renderer||''),span(s.width+' × '+s.height),span(s.paused?'已暂停':'帧 '+(s.frames||0)))
+    }else if(t?.cm){
+        bar.append(span(t.cm.doc.lines+' 行'),span('缩进 '+S.settings.tabSize))
+    }
+}
+async function main(){
+    hydrate()
+    if(demo){
+        const sample=await import('./sample.js')
+        await sample.install()
+        document.body.classList.add('demo')
+        $('run').title='运行预构建样例 · F5'
+        $('export').title='下载示例工程与草稿'
+    }
+    const project=await api('tree')
+    await startProject(project)
+    Object.assign(act,{metrics,search,searchPane,sceneMenu,entityMenu,hierarchy,standalone,
+        complete:()=>codeView()&&startCompletion(codeView())})
+    for(const part of [layout,operations,tabs,savingSetup,diagnostics,explorer,inspector,scene,dockSetup,play,commands,mobile])part()
+    on('active',metrics);on('change',metrics)
+    await resumeProject()
+    if(demo)$('message').textContent='预构建试玩 · 本机 SDK 可编译修改'
+    document.body.dataset.ready='true'
+}
+main().catch(e=>{
+    fail(e)
+    const box=$('welcome')
+    box.replaceChildren(icon('CircleAlert',32),el('h2','','工程未能打开'),span(e.message),btn('RefreshCw','重新载入',()=>location.reload(),'重新载入','solid'))
+    console.error(e)
+})

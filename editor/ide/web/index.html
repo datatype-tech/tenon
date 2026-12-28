@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d1f23">
+<title>Tenon Editor</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="layout.css">
+<link rel="stylesheet" href="explorer.css">
+<link rel="stylesheet" href="inspector.css">
+<link rel="stylesheet" href="workbench.css">
+<link rel="stylesheet" href="viewport.css">
+<link rel="stylesheet" href="dock.css">
+<link rel="stylesheet" href="dialogs.css">
+<link rel="stylesheet" href="compact.css">
+</head>
+<body>
+<header id="top" class="row">
+  <button id="project" class="row" aria-haspopup="menu" title="工程菜单">
+    <span class="brand"><img src="mark.svg" alt=""><span>TENON</span></span>
+    <span class="sep"></span><span id="title" class="truncate">编辑器</span><i data-icon="ChevronDown" data-size="14"></i>
+  </button>
+  <button id="palette" data-icon="Search" title="快速打开 · Ctrl P"><span>快速打开</span><kbd>Ctrl P</kbd></button>
+  <div class="row" id="transport" aria-label="运行控制">
+    <div class="row" id="play-split">
+      <button id="run" title="保存并试玩 · F5" data-icon="Play"><span>运行</span></button>
+      <button id="run-options" class="square" data-icon="ChevronDown" data-size="13" title="试玩选项"></button>
+    </div>
+    <button id="pause" class="square" data-icon="Pause" title="暂停或继续 · F6" disabled></button>
+    <button id="step" class="square" data-icon="StepForward" title="前进一步 · F7" disabled></button>
+    <button id="stop" class="square" data-icon="Square" title="停止 · Shift F5" disabled></button>
+  </div>
+  <div class="fill"></div>
+  <div class="row" id="arrange">
+    <button class="square" id="toggle-left" title="侧栏 · Ctrl B" data-icon="PanelLeft"></button>
+    <button class="square" id="toggle-dock" title="底部面板 · Ctrl J" data-icon="PanelBottom"></button>
+    <button class="square" id="toggle-right" title="检查器 · Ctrl Alt I" data-icon="PanelRight"></button>
+  </div>
+  <span class="sep"></span>
+  <button id="save" data-icon="SaveAll" title="全部保存 · Ctrl Shift S"><span>保存</span></button>
+  <button id="export" class="primary" data-icon="Package" title="构建与导出"><span>导出</span></button>
+</header>
+<main id="workspace">
+  <nav class="stack" id="rail" aria-label="工作区">
+    <button data-side="hierarchy" title="场景层级" data-icon="Layers"></button>
+    <button data-side="files" title="工程文件 · Ctrl Shift E" data-icon="Files"></button>
+    <button data-side="search" title="全局搜索 · Ctrl Shift F" data-icon="Search"></button>
+    <button data-side="debug" title="运行和调试" data-icon="Bug"></button>
+    <button data-side="library" title="引擎与文档" data-icon="BookOpen"></button>
+    <span class="fill"></span>
+    <button id="shortcuts" data-icon="Keyboard" title="快捷键 · F1"></button>
+    <button id="settings" data-icon="Settings" title="偏好设置 · Ctrl ,"></button>
+  </nav>
+  <div id="backdrop" hidden></div>
+  <aside id="left" class="pane stack">
+    <div id="side-title" class="bar row"><h2 class="fill"></h2><div class="row mini"></div></div>
+    <div class="stack fill" id="side-content"></div>
+  </aside>
+  <section id="center" class="stack" aria-label="编辑区域">
+    <div id="tabbar" class="row">
+      <div id="tabs" class="row fill" role="tablist"></div>
+      <button id="new-tab" class="square" title="新建文件 · Ctrl N" data-icon="Plus"></button>
+      <div class="fill"></div>
+      <button id="split" class="square" title="拆分代码与视口" data-icon="Columns2"></button>
+      <button id="maximize" class="square" title="专注模式 · Shift 空格" data-icon="Maximize" data-size="15"></button>
+      <button id="tab-more" class="square" title="文档操作" data-icon="Ellipsis"></button>
+    </div>
+    <div id="crumb-bar" class="row">
+      <div class="row fill" id="crumbs"></div>
+      <div class="row mini" id="undo-redo">
+        <button id="undo" class="tiny" data-icon="Undo2" data-size="15" title="撤销 · Ctrl Z"></button>
+        <button id="redo" class="tiny" data-icon="Redo2" data-size="15" title="重做 · Ctrl Shift Z"></button>
+      </div>
+      <div id="modes" class="row" hidden>
+        <button id="visual" data-icon="Box" data-size="13">场景</button>
+        <button id="source" data-icon="CodeXml" data-size="14">源码</button>
+      </div>
+    </div>
+    <div id="stage" class="fill">
+      <div id="visual-pane" class="stage-pane" hidden>
+        <div id="viewport">
+          <div id="frame"><img id="photo" draggable="false" alt="光追场景预览"><canvas id="outline"></canvas></div>
+          <div class="row floating" id="viewport-tools">
+            <button id="pointer" class="square" title="选取 · Q" data-icon="MousePointer2"></button>
+            <button id="move" class="square" title="移动 · W" data-icon="Move3d"></button>
+            <button id="orbit" class="square" title="环绕视角 · O" data-icon="Orbit"></button>
+            <button id="focus" class="square" title="定位选中实体 · F" data-icon="Scan"></button>
+          </div>
+          <div class="row floating" id="viewport-view">
+            <button id="cam" title="相机与视角" data-icon="Camera"><span>相机</span><i data-icon="ChevronDown" data-size="12"></i></button>
+            <button id="grid" title="构图辅助线" data-icon="Grid3x3" class="square"></button>
+            <button id="render" title="渲染设置" class="square" data-icon="Aperture"></button>
+            <button id="reset-view" title="重置视角" class="square" data-icon="RotateCcw"></button>
+          </div>
+          <div id="triad" aria-hidden="true"></div>
+          <div id="coords" class="floating"></div>
+          <div id="render-progress" class="row floating" hidden></div>
+        </div>
+      </div>
+      <div id="divider" hidden></div>
+      <div id="code" class="stage-pane" hidden></div>
+      <div id="viewer" class="stage-pane" hidden></div>
+      <div id="game" class="stage-pane" hidden></div>
+      <div id="empty" class="stage-pane"><div class="stack" id="welcome"><img src="mark.svg" alt=""><h2>正在打开工程…</h2></div></div>
+    </div>
+    <div id="mobile-tools" class="row" hidden></div>
+  </section>
+  <aside id="right" class="pane stack">
+    <div class="bar row">
+      <h2 class="row fill" data-icon="SlidersHorizontal" data-size="15">检查器</h2>
+      <button id="right-mode" class="tiny" title="切换检查内容" data-icon="Ellipsis"></button>
+    </div>
+    <div id="inspector" class="fill scroller"></div>
+  </aside>
+  <section id="dock" class="stack pane">
+    <div id="dock-tabbar" class="row bar">
+      <div class="row fill" id="dock-tabs" role="tablist">
+        <button data-dock="assets" data-icon="FolderOpen">资源管理器</button>
+        <button data-dock="console" data-icon="Terminal">控制台</button>
+        <button data-dock="problems" data-icon="CircleAlert">问题<span id="count">0</span></button>
+        <button data-dock="references" data-icon="GitFork">引用</button>
+        <button data-dock="history" data-icon="History">历史</button>
+      </div>
+      <button class="square" id="dock-max" title="展开面板" data-icon="ChevronUp"></button>
+      <button class="square" id="dock-close" title="收起面板" data-icon="X"></button>
+    </div>
+    <div id="dock-content" class="fill"></div>
+  </section>
+  <div data-resize="left" class="sash"></div><div data-resize="right" class="sash"></div><div data-resize="dock" class="sash"></div>
+</main>
+<footer class="row" id="bottom">
+  <button id="engine" class="row" data-icon="Cpu" data-size="14"></button>
+  <button id="sync" class="row"></button>
+  <div id="message" class="truncate fill" role="status"></div>
+  <div id="metrics" class="row"></div>
+  <button id="cursor" title="转到行 · Ctrl G"></button>
+  <button id="language" title="当前文档"></button>
+  <button id="issues-button" title="问题 · Ctrl Shift M" data-icon="CircleAlert" data-size="14"><span>0</span></button>
+</footer>
+<div id="touchbar" hidden></div>
+<div id="toast" role="status" hidden></div>
+<div id="popup" hidden></div>
+<dialog id="modal"></dialog>
+<input type="file" id="import-files" multiple hidden>
+<script type="module" src="app.js"></script>
+</body></html>

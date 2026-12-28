@@ -1,0 +1,111 @@
+"""Private revision snapshots and reversible deletes. Never overwrite a restored path."""
+import json
+import os
+import re
+import secrets
+import time
+
+from .files import decode, digest, locate
+from jobs import Busy, directory
+
+
+def internal(root, name):
+    base = directory(directory(directory(root / ".tenon") / "editor") / name)
+    if not base.is_dir() or base.resolve() != base:
+        raise ValueError("编辑历史目录不可用")
+    return base
+
+
+def shelf(root, name):
+    return directory(internal(root, "history") / digest(name.encode()))
+
+
+def token():
+    return f"{time.time_ns()}-{secrets.token_hex(8)}"
+
+
+def valid(key):
+    return isinstance(key, str) and re.fullmatch(r"\d{16,21}-[0-9a-f]{16}", key)
+
+
+def remember(root, name, data):
+    folder = shelf(root, name)
+    dest = folder / token()
+    with dest.open("xb") as stream:
+        stream.write(data)
+    for old in sorted(folder.iterdir(), reverse=True)[32:]:
+        if valid(old.name) and not old.is_symlink() and old.is_file():
+            old.unlink()
+
+
+def snapshots(root, name, key=None):
+    locate(root, name)
+    folder = shelf(root, name)
+    if key is not None:
+        if not valid(key) or (folder / key).is_symlink() or not (folder / key).is_file():
+            raise ValueError("历史记录不存在")
+        return decode((folder / key).read_bytes())
+    return [{"id": f.name, "size": f.stat().st_size, "time": int(f.name.split("-")[0]) // 10**6}
+            for f in sorted(folder.iterdir(), reverse=True)
+            if valid(f.name) and not f.is_symlink() and f.is_file()]
+
+
+def discard(root, path, name, mark):
+    from .files import stamp
+    if name in {"main.bid", "bid.mod"}:
+        raise ValueError("不能删除项目入口")
+    if path.is_dir() and any(path.iterdir()):
+        raise ValueError("请先移走目录中的文件")
+    if not path.is_dir() and stamp(path) != mark:
+        raise Busy("文件已更改，请刷新后再试")
+    key = token()
+    folder = internal(root, "trash") / key
+    folder.mkdir()
+    try:
+        with (folder / "info").open("x", encoding="utf8") as stream:
+            json.dump({"path": name, "id": key, "time": time.time_ns() // 10**6,
+                       "size": path.stat().st_size, "directory": path.is_dir()}, stream)
+        os.rename(path, folder / "file")
+    except BaseException:
+        (folder / "info").unlink(missing_ok=True)
+        folder.rmdir()
+        raise
+    return {"id": key}
+
+
+def entry(folder):
+    if not valid(folder.name) or folder.is_symlink() or not folder.is_dir():
+        raise ValueError("未知的回收站记录")
+    for p in (folder / "info", folder / "file"):
+        if p.is_symlink() or not p.exists():
+            raise ValueError("回收站记录不完整")
+    data = json.loads((folder / "info").read_bytes())
+    if not isinstance(data, dict) or data.get("id") != folder.name or not isinstance(data.get("path"), str):
+        raise ValueError("未知的回收站记录")
+    return data
+
+
+def trash(root):
+    return [entry(p) for p in sorted(internal(root, "trash").iterdir(), reverse=True) if valid(p.name)]
+
+
+def restore(root, key):
+    if not valid(key):
+        raise ValueError("需要回收站记录")
+    folder = internal(root, "trash") / key
+    data = entry(folder)
+    old = folder / "file"
+    path = locate(root, data["path"], new=True, folder=old.is_dir())
+    if old.is_dir():
+        if any(old.iterdir()):
+            raise ValueError("只允许还原空目录")
+        path.mkdir()
+        old.rmdir()
+    elif old.is_file():
+        os.link(old, path)
+        old.unlink()
+    else:
+        raise ValueError("只允许还原普通文件")
+    (folder / "info").unlink()
+    folder.rmdir()
+    return data

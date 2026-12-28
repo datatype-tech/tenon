@@ -1,0 +1,167 @@
+import {$,state as S,act,el,span,btn,icon,api,request,toast,log,emit,on,base,dir,file,guard,blank,setting,timeout,demo,modified} from './core.js'
+import {menu,confirm} from './dialogs.js'
+import {debugOptions,debugSetup} from './debug.js'
+
+const targets={preview:'试玩',check:'检查工程',web:'Web',linux:'Linux',windows:'Windows',all:'全平台',doctor:'环境检查',
+    imports:'重新导入','linux-live':'Linux 轻量版','linux-arm64':'Linux ARM64'}
+let tab,frame,origin,last,session=0
+function control() {
+    const working=S.job?.state==='working'
+    $('stop').disabled=!S.playing&&!working
+    $('pause').disabled=$('step').disabled=!S.playing||!frame
+    $('run').disabled=working
+    $('run').querySelector('span').textContent=working?'构建中':S.playing?'重启':'运行'
+    $('run').classList.toggle('running',!!(working||S.playing))
+    $('run').querySelector('svg').replaceWith(icon(working?'LoaderCircle':S.playing?'RotateCw':'Play',14))
+    if(working){
+        const label=(targets[S.job.target]||S.job.target)+' · '+(S.job.seconds||0).toFixed(1)+' s'
+        $('message').textContent=label
+        if($('job-time'))$('job-time').textContent=label
+    }
+}
+function player(message) {
+    if(!tab){
+        last=S.tab
+        tab={path:'游戏试玩',kind:'player',mode:'visual'}
+        S.tabs.push(tab)
+    }
+    act.activate(tab)
+    const screen=el('div','stack')
+    screen.id='player-wait'
+    const info=blank('LoaderCircle',message,'')
+    const clock=span('','small muted')
+    clock.id='job-time'
+    info.append(clock,el('div','progress'))
+    screen.append(info)
+    $('game').replaceChildren(screen)
+}
+function connect(url,id) {
+    if(id!==session)return
+    const target=new URL(url,location.href)
+    const debug=debugOptions()
+    target.searchParams.set('renderer',S.settings.output)
+    if(debug.mode!=='off'&&debug.rule)target.searchParams.set(debug.mode,debug.rule)
+    if(debug.demo)target.searchParams.set('demo','1')
+    if(debug.stats)target.searchParams.set('debug','1')
+    origin=target.origin
+    frame=el('iframe')
+    frame.title='Tenon · '+S.project.title
+    frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-pointer-lock allow-downloads')
+    frame.allow='autoplay; fullscreen; gamepad; cross-origin-isolated'
+    frame.src=target.href
+    $('game').replaceChildren(frame)
+    S.playing=true;S.stats=null;S.samples=[]
+    control();act.drawInspector()
+    log(demo?'已加载预构建样例 · 本地草稿不会改变试玩内容':'正在启动游戏 · '+S.settings.output,'info','Player')
+}
+export function send(action){
+    if(!frame)return
+    frame.contentWindow.postMessage({tenon:'editor',action},origin)
+    frame.focus()
+}
+async function stop() {
+    session++
+    S.playing=false
+    if(S.job?.state==='working'){
+        const info=await request('/cancel',{id:S.job.id})
+        S.job=info.job
+        guard(track)(info.job,session,false)
+    }
+    frame=null;origin=null
+    $('game').replaceChildren()
+    if(tab){
+        const active=S.tab===tab
+        await act.close(tab,true);tab=null
+        if(active&&last&&S.tabs.includes(last))act.activate(last)
+    }
+    control();act.metrics()
+}
+function report(job) {
+    const text=job.log||''
+    if(S.job?.id===job.id&&text===S.job.log)return
+    const suffix=S.job?.id===job.id&&text.startsWith(S.job.log)?text.slice(S.job.log.length):text
+    if(suffix.trim())log(suffix.trim(),job.state==='error'?'error':'info','Build')
+}
+async function track(job,id,own=true) {
+    let data
+    while(id===session) {
+        report(job);S.job=job;control()
+        if(job.state!=='working')break
+        await timeout(620)
+        data=await request('/state')
+        if(job.id!==data.job.id)return
+        job=data.job
+    }
+    if(id!==session)return
+    const label=targets[job.target]||job.target
+    $('message').textContent=label+' · '+({done:'完成',cancelled:'已取消',error:'失败'}[job.state]||'')
+    emit('job',job)
+    if(!own)return
+    if(job.state!=='done'){
+        if(tab)await stop()
+        if(job.state==='error'){
+            act.dock('console');throw Error(label+'失败，请查看控制台')
+        }
+        return
+    }
+    log(label+'完成 · '+job.seconds+' s','info','Build')
+    if(job.target==='preview'){
+        const result=await api('runtime',{id:job.id})
+        connect(result.url,id)
+    }else{
+        if(job.target==='imports')await act.refresh()
+        const row=data?.releases?.find(r=>r.id===job.id)
+        if(row)act.products(row);else toast(label+'完成')
+    }
+}
+export async function run(target='preview',extra={}) {
+    if(S.job?.state==='working')return toast('已有任务正在进行')
+    if(demo&&target!=='preview')return act.localNotice()
+    if(S.playing||tab)await stop()
+    if(!demo&&!await act.save(true))return
+    const id=++session
+    if(target==='preview')player(demo?'加载预构建样例':'正在编译 WebGPU 游戏')
+    else act.dock('console')
+    if(demo)return connect(S.project.runtime,id)
+    try {
+        const info=await request('/run',{target,...extra})
+        return await track(info.job,id)
+    } catch(e){
+        if(id===session&&tab)await stop()
+        throw e
+    }
+}
+function playOptions(){
+    menu($('run-options'),[
+        ['Play',demo?'预构建试玩':'保存并运行',()=>run(),'F5'],
+        ['Bug','调试选项',()=>act.side('debug')],['Activity','调试面板',frame?()=>send('stats'):null,'F3'],
+        ['Download','导出运行轨迹',frame?()=>send('trace'):null],
+        null,['CircleCheck','检查 Bid',()=>act.diagnose(true)],['Hammer','检查 Web 目标',()=>run('check',{platform:'web'})],
+        ['ExternalLink','独立窗口试玩',frame?()=>window.open(frame.src,'_blank','noopener'):null]])
+}
+export function play(){
+    Object.assign(act,{run,stop,send})
+    debugSetup()
+    $('run').onclick=guard(()=>run());$('run-options').onclick=playOptions
+    $('pause').onclick=()=>send('freeze');$('step').onclick=()=>send('frame')
+    $('stop').onclick=guard(stop)
+    addEventListener('message',e=>{
+        if(!frame||e.source!==frame.contentWindow||e.origin!==origin||e.data?.tenon!=='player')return
+        const {type,value}=e.data
+        if(type==='stats'&&value&&typeof value==='object'){
+            S.stats=value
+            $('pause').setAttribute('aria-pressed',!!value.paused)
+            $('pause').replaceChildren(icon(value.paused?'Play':'Pause',14))
+            act.metrics();emit('stats',value)
+        }else if(type==='sample'&&value&&typeof value==='object') {
+            S.samples.push(value)
+            if(S.samples.length>240)S.samples.shift()
+            emit('sample',value)
+        }else if(type==='command'&&['stop','run'].includes(value))guard(act[value])()
+        else if(['error','warn','log'].includes(type))log(String(value).slice(0,8192),type==='warn'?'warning':type,'Player')
+    })
+    if(!demo)guard(async()=>{
+        const {job}=await request('/state')
+        if(job.state==='working'&&!S.job)await track(job,session,false)
+    })()
+}

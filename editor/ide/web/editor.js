@@ -1,0 +1,145 @@
+import * as cm from './vendor.js'
+import {bid,tml,theme,fold} from './bid.js'
+import {completion,hints,definition,completeTab} from './assistance.js'
+import {$,act,log,emit,ext,textOf,state as S,modified,clamp,phone,guard,debounce} from './core.js'
+import {phrases} from './phrases.js'
+
+let view
+const options=new cm.Compartment(),readonly=new cm.Compartment()
+export const codeView=()=>view
+function settings() {
+    const config=S.settings
+    return [cm.EditorState.tabSize.of(config.tabSize),cm.indentUnit.of(' '.repeat(config.tabSize)),
+        config.wrap||innerWidth<625?cm.EditorView.lineWrapping:[],cm.EditorView.theme({'&':{fontSize:config.font+'px'}},{dark:true})]
+}
+function language(t) {
+    const suffix=ext(t.path)
+    if(suffix==='bid'||suffix==='tnm')return [suffix==='bid'?bid:tml,fold,completion,hints]
+    if(['json','gltf','tnam','tnpf','tnav'].includes(suffix))return [cm.json(),cm.autocompletion()]
+    if(['js','mjs'].includes(suffix))return [cm.javascript(),cm.autocompletion()]
+    if(suffix==='css')return [cm.css(),cm.autocompletion()]
+    if(suffix==='html')return [cm.html(),cm.autocompletion()]
+    if(suffix==='md')return [cm.markdown()]
+    return []
+}
+function jumpRef(v) {
+    const word=v.state.wordAt(v.state.selection.main.head)
+    if(!word)return false
+    act.search(v.state.sliceDoc(word.from,word.to),true)
+    return true
+}
+function keys() {
+    return cm.keymap.of([
+        {key:'Tab',run:completeTab},cm.indentWithTab,
+        {key:'F12',run:()=>definition()},{key:'Shift-F12',run:jumpRef},
+        {key:'Mod-/',run:cm.toggleComment},{key:'F8',run:cm.nextDiagnostic},
+        {key:'Alt-Shift-f',run:()=>{act.format();return true}},
+        ...cm.closeBracketsKeymap,...cm.defaultKeymap,...cm.historyKeymap,...cm.searchKeymap,
+        ...cm.foldKeymap,...cm.completionKeymap,...cm.lintKeymap])
+}
+function create(tab) {
+    return cm.EditorState.create({doc:tab.text??'',extensions:[
+        cm.EditorState.phrases.of(phrases),cm.lineNumbers(),cm.highlightActiveLineGutter(),cm.highlightSpecialChars(),
+        cm.history(),cm.foldGutter(),cm.drawSelection(),cm.dropCursor(),cm.indentOnInput(),cm.bracketMatching(),
+        cm.closeBrackets(),cm.rectangularSelection(),cm.crosshairCursor(),cm.highlightActiveLine(),cm.highlightSelectionMatches(),
+        cm.EditorState.allowMultipleSelections.of(true),cm.search({top:true}),cm.lintGutter(),
+        theme,language(tab),keys(),options.of(settings()),readonly.of(cm.EditorState.readOnly.of(!tab.editable)),
+        cm.EditorView.contentAttributes.of({'aria-label':'源代码 · '+tab.path,autocapitalize:'off',spellcheck:'false'}),
+        cm.EditorView.domEventHandlers({mousedown(e,v){
+            if(!(e.ctrlKey||e.metaKey)||e.button!==0)return false
+            const pos=v.posAtCoords(e)
+            if(pos!==null&&definition(pos)){e.preventDefault();return true}
+            return false
+        }}),cm.EditorView.updateListener.of(update=>{
+            if(view!==update.view||S.tab!==tab)return
+            tab.cm=update.state
+            if(update.docChanged)changed(tab)
+            if(update.docChanged||update.selectionSet)cursor()
+        })
+    ]})
+}
+export function prepare(tab) {
+    if(!tab.cm&&tab.text!==undefined)tab.cm=create(tab)
+    return tab
+}
+export function setView(tab) {
+    if(!tab?.cm||$('code').hidden) {
+        if(view){view.destroy();view=null}
+        return
+    }
+    if(view&&view.state===tab.cm){view.requestMeasure();return}
+    if(view)view.setState(tab.cm)
+    else view=new cm.EditorView({state:tab.cm,parent:$('code')})
+    view.dispatch({effects:options.reconfigure(settings())})
+    view.scrollDOM.scrollTop=tab.scroll||0
+    cursor()
+}
+export function change(tab,spec) {
+    prepare(tab)
+    if(view&&tab===S.tab&&view.state===tab.cm)view.dispatch(spec)
+    else {
+        const transaction=tab.cm.update(spec)
+        tab.cm=transaction.state
+        if(transaction.docChanged)changed(tab)
+    }
+}
+function changed(tab) {
+    tab.text=tab.cm.doc.toString()
+    tab.generation=(tab.generation||0)+1
+    emit('change',tab)
+}
+export function replace(tab,text,reason='input.edit') {
+    if(!tab.editable||textOf(tab)===text)return
+    change(tab,{changes:{from:0,to:tab.cm.doc.length,insert:text},userEvent:reason})
+}
+export function undo(again=false) {
+    const t=S.tab
+    if(!t?.editable||!t.cm)return
+    const undoer=again?cm.redo:cm.undo
+    if(view)undoer(view)
+    else undoer({state:t.cm,dispatch(tr){t.cm=tr.state;changed(t)}})
+    act.sync()
+}
+export function position(tab,line=1,column=1,length=0) {
+    const doc=tab.cm.doc,row=doc.line(clamp(+line||1,1,doc.lines))
+    const start=clamp(row.from+(+column||1)-1,row.from,row.to)
+    change(tab,{selection:{anchor:start,head:Math.min(start+length,doc.length)},
+        effects:cm.EditorView.scrollIntoView(start,{y:'center'})})
+    if(view&&S.tab===tab&&!phone())view.focus()
+}
+export function cursor() {
+    if(!view||$('code').hidden){$('cursor').hidden=true;return}
+    const {doc,selection}=view.state,pos=selection.main.head,line=doc.lineAt(pos)
+    $('cursor').hidden=false
+    $('cursor').textContent='行 '+line.number+'，列 '+(pos-line.from+1)+(selection.main.empty?'':'  ·  '+(selection.main.to-selection.main.from)+' 已选')
+    emit('cursor',line.number)
+}
+export function refreshSettings() {
+    if(view)view.dispatch({effects:options.reconfigure(settings())})
+}
+export function format() {
+    const t=S.tab
+    if(!view||!t?.editable)return
+    try {
+        if(['json','gltf','tnam','tnpf','tnav'].includes(ext(t.path))){
+            replace(t,JSON.stringify(JSON.parse(textOf(t)),null,S.settings.tabSize)+'\n')
+        }else{
+            const sel=view.state.selection
+            if(sel.main.empty) view.dispatch({selection:{anchor:0,head:view.state.doc.length}})
+            cm.indentSelection(view)
+            if(sel.main.empty)view.dispatch({selection:{anchor:Math.min(sel.main.head,view.state.doc.length)}})
+        }
+    }catch(e){log(e.message,'error')}
+}
+export function markers(t,issues) {
+    if(!t.cm)return
+    const doc=t.cm.doc
+    const diagnostics=issues.filter(i=>i.path===t.path).map(i=>{
+        const line=doc.line(clamp(i.line||1,1,doc.lines))
+        const from=clamp(line.from+(i.column||1)-1,line.from,line.to)
+        const word=t.cm.wordAt(from)
+        return {from,to:word?.to>from?word.to:Math.min(from+1,line.to),severity:i.severity==='note'?'info':i.severity,
+            message:i.message,source:i.source||'Tenon'}
+    })
+    change(t,cm.setDiagnostics(t.cm,diagnostics))
+}

@@ -17,6 +17,7 @@ WEB = Path(__file__).resolve().parent
 sys.path.insert(0, str(WEB.parent))
 from assets import Graph, report  # noqa: E402
 import packs  # noqa: E402
+from ide import routes, preview  # noqa: E402
 
 FILES = {"/": WEB / "index.html", "/studio.css": WEB / "studio.css", "/tasks.css": WEB / "tasks.css",
          "/mark.svg": WEB.parents[1] / "portable/web/mark.svg",
@@ -92,6 +93,8 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         path = url.path
         try:
+            if path.startswith("/editor/"):
+                return routes.get(self, project, url)
             if path in FILES:
                 file = FILES[path]
                 return self.reply(file.read_bytes(), mimetypes.guess_type(file.name)[0])
@@ -121,6 +124,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         uploading = self.path in ("/packs/preview", "/packs/import")
         mime = "application/zip" if uploading else "application/json"
+        if urlsplit(self.path).path == "/editor/api/upload":
+            mime = "application/octet-stream"
         if (self.headers.get("Host") != self.server.host or
                 self.headers.get("Origin") != "http://" + self.server.host or
                 self.headers.get_content_type() != mime):
@@ -128,6 +133,8 @@ class Handler(BaseHTTPRequestHandler):
         project = self.server.project
         try:
             length = int(self.headers.get("Content-Length", "0"))
+            if self.path.startswith("/editor/api/"):
+                return routes.post(self, project, length)
             if uploading:
                 return packs.upload(self, project, length)
             if not 0 < length <= (1048576 if self.path == "/packs/export" else 8192):
@@ -163,14 +170,20 @@ def main():
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("expected port 0..65535")
+    run(args)
+
+
+def run(args, editor=False):
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         server.host = "127.0.0.1:" + str(server.server_port)
         server.project = Project(args.engine, args.project)
         signal.signal(signal.SIGTERM, signal.default_int_handler)
         try:
-            print("Tenon studio   http://" + server.host + "/", flush=True)
+            label = "Tenon editor" if editor else "Tenon studio"
+            print(label + "   http://" + server.host + ("/editor/" if editor else "/"), flush=True)
             server.serve_forever()
         finally:
+            preview.close(server)
             server.project.close()
 
 

@@ -1,0 +1,118 @@
+@media(max-width:1040px){
+  #arrange{display:none}#project .brand span{display:none}
+  #project{max-width:26vw}
+  #project .sep{display:none}
+  #transport{left:49%}
+  #top{padding:0 8px;gap:3px}
+  #top>.sep{display:none}
+  #top #save span{display:none}
+}
+@media(max-width:900px){
+  body{--head:44px;--rail:0px}
+  #project .brand img{width:21px;height:21px}
+  #project{max-width:32vw;gap:6px}
+  #transport{left:50%;gap:1px}
+  #workspace,body.zen #workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) min(var(--dock),43dvh);
+    gap:1px}
+  #center{grid-area:1/1/2/2}
+  #dock{grid-area:2/1/3/2;min-width:0}
+  #left,#right{position:absolute;top:0;bottom:0;grid-area:auto;z-index:36;box-shadow:var(--shade);width:min(335px,86vw)}
+  #left{left:0}
+  #right{right:0}
+  #backdrop{position:absolute;inset:0;z-index:35;background:#090b1069}
+  #workspace>.sash,#rail,#maximize,#arrange{display:none}
+  #touchbar{display:flex;flex:none;padding:2px 7px;background:#212327;border-top:1px solid #ffffff10;
+    align-items:center;justify-content:space-around;height:49px}
+  #touchbar .touch-action{flex-direction:column;gap:1px;padding:0;height:100%;flex:1;min-width:0;font-size:10.5px}
+  #mobile-tools{display:flex;overflow-x:auto;scrollbar-width:none;background:var(--pane);border-top:1px solid var(--line);
+    padding:3px;gap:1px;flex:none}
+  #mobile-tools button{flex:1;min-width:28px;font:16px var(--code);height:30px;color:var(--white);border-radius:3px}
+  #bottom{height:22px;padding-inline:5px;font-size:10.5px;gap:5px}
+  #engine{display:none}
+  #message{font-size:10.5px}
+  #metrics{gap:6px}
+  #metrics span.row{display:none}
+  #stage.split{flex-direction:column}
+  #divider{height:5px;width:100%;cursor:row-resize}
+  #stage.split #visual-pane,#stage.split #viewer{height:var(--split)}
+  .asset-tree{width:145px}
+  #asset-list{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));padding:7px}
+  .tree-row{height:33px}
+  .menu-item{height:35px}
+  #toast{bottom:76px}
+  #dock-tabbar{height:36px}
+  #dock-tabs>button{padding:0 8px;gap:5px}
+  .property-group summary{height:38px}
+  .field input[type=number],.field select,.vector-input{height:32px}
+  #tabbar>.square{min-width:30px}
+  .tab button{opacity:1}
+  .group-content .field>span{width:60px}
+  #inspector{font-size:13px}
+  .field .vector-input input[type=number]{font-size:13px}
+  .asset-link{height:32px}
+  #viewer>img{touch-action:pinch-zoom}
+  #cam span{display:none}
+  input,select{font-size:14px}
+  .cm-editor .cm-lineNumbers .cm-gutterElement{min-width:21px;padding-inline:0 2px}
+  .cm-editor .cm-gutters{padding:0}
+  #code .cm-line{padding-left:6px}
+}
+@media(max-width:625px){
+  #palette,#project i,#save span,#export span,#run span,#undo-redo+.sep,#metrics,#dock-max{display:none}
+  #top{gap:1px;padding:0 5px}
+  #project{padding:0 2px;max-width:calc(50vw - 81px)}
+  #title{font-size:12px}
+  #transport{left:50%}
+  #top #save,#top #export{width:31px;height:30px;padding:0;justify-content:center}
+  #top #export{background:#f6785d1f;color:var(--accent);margin-left:4px}
+  #transport .square{width:27px}
+  #transport #run-options{width:18px}
+  #play-split #run{padding:0 6px}
+  #tabbar,#crumb-bar{padding:0 5px;gap:1px}
+  #tabs .tab{max-width:164px;padding:0 5px 0 9px;gap:6px}
+  #crumb-bar{gap:6px}
+  #crumbs>button:not(:last-child),#crumbs>svg{display:none}
+  #crumbs>button:last-child{flex-shrink:1}
+  #modes button{padding:0 6px}
+  #language{font-size:10px;max-width:110px;overflow:hidden}
+  .asset-tree,#asset-count,#dock-tabs>button .icon{display:none}
+  #dock-tabs{gap:0;flex-shrink:1;overflow:auto}
+  #dock-tabs>button{padding:0 7px;font-size:12px}
+  .asset-tools,.dock-tools{height:37px;padding:0 6px;gap:2px}
+  .asset-tools .tree-filter{flex:1;width:auto;min-width:70px}
+  .asset-tools .asset-crumb{flex:0 1 auto;max-width:20vw}
+  .asset-tools .solid{width:29px;gap:0;padding:0}
+  .asset-tools .solid span{display:none}
+  #asset-list{grid-template-columns:repeat(auto-fill,minmax(89px,1fr));gap:3px;padding:5px}
+  #asset-list .tile{padding:3px}
+  .history-row{gap:5px}
+  .history-row svg,.problem .muted:not(:last-child){display:none}
+  .history-row span,.log-row,.log-row pre{font-size:11px}
+  .log-row{grid-template-columns:48px 1fr;padding-inline:5px}
+  .log-row .muted{display:none}
+  .problem{gap:5px;font-size:11px;padding-inline:4px}
+  .choice .muted{display:none}
+  .choice .truncate:first-of-type{max-width:85%}
+}
+@media(max-width:900px) and (max-height:540px){
+  body{--head:37px}
+  #touchbar{height:34px}
+  #touchbar .touch-action{flex-direction:row;gap:4px}
+  #bottom{display:none}
+  #tabbar{height:32px}
+  #crumb-bar{height:29px}
+  #viewport-tools,#viewport-view{top:5px}
+  #mobile-tools{display:none}
+}
+
+/* A portrait viewport leaves space for a live inspector beneath a widescreen scene. */
+@media(max-width:625px) and (min-height:650px) and (orientation:portrait) {
+  body.portrait-scene.hide-right.hide-dock #workspace{grid-template-rows:min(57dvh,calc(56.25vw + 124px)) minmax(0,1fr)}
+  body.portrait-scene.hide-right.hide-dock #right{position:relative;display:flex;grid-area:2/1/3/2;width:auto;box-shadow:none;z-index:1}
+  body.portrait-scene.hide-right.hide-dock #right>.bar{display:none}
+  body.portrait-scene.hide-right.hide-dock .inspector-name{min-height:49px;padding:8px 15px}
+  body.portrait-scene.hide-right.hide-dock #viewport{align-items:end}
+  body.portrait-scene.hide-right.hide-dock #viewport-tools,body.portrait-scene.hide-right.hide-dock #viewport-view{top:7px}
+  body.portrait-scene.hide-right.hide-dock #workspace #frame{margin-bottom:0}
+  .property-group summary{height:33px}
+}

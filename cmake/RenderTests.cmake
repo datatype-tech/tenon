@@ -55,6 +55,8 @@ tenon_test(cli.regions "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/t
 tenon_test(cli.layers "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/layers.py"
     "${app}" "${BID}" "$<TARGET_FILE:tenon_native>")
 tenon_cli_test(studio studio)
+tenon_cli_test(ide ide)
+set_tests_properties(cli.ide PROPERTIES ENVIRONMENT "BID=${BID}")
 tenon_cli_test(frames frames)
 tenon_cli_test(qualify qualify)
 tenon_cli_test(shutter shutter shutter_game shutter_vk shutter_compute)

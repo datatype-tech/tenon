@@ -22,12 +22,49 @@ def engine(*args):
     return result.stdout
 
 
-class Workspace:
+class Draft:
+    """Render and patch a caller-owned in-memory level."""
     def __init__(self, app, level, width, height):
         self.app = app
         self.level = level.parent.resolve() / level.name
         self.library = Library(app, self.level)
         self.size = ["--width", str(width), "--height", str(height)]
+
+    def preview(self, source, photo=False):
+        with tempfile.TemporaryDirectory(prefix="tenon-edit-") as temp:
+            folder = Path(temp)
+            draft = folder / self.level.name
+            draft.write_bytes(source)
+            report = folder / "inspection.html"
+            mode = ["--quality", "photo", "--spp", "4"] if photo else ["--quality", "live"]
+            engine(self.app, "render", "--scene", self.level, "--draft", draft, "--headless",
+                   "--backend", "cpu", *mode, "--tone", "filmic", *self.size, "--inspect",
+                   report, "-o", folder / "preview.png")
+            return report.read_bytes()
+
+    def apply(self, source, changes):
+        if not isinstance(changes, list) or not 1 <= len(changes) <= 64:
+            raise ValueError("Expected a list of 1–64 edits")
+        result = source
+        with tempfile.TemporaryDirectory(prefix="tenon-patch-") as temp:
+            folder = Path(temp)
+            draft = folder / self.level.name
+            request = folder / "change.json"
+            for change in changes:
+                if isinstance(change, dict) and change.get("op") in OPS:
+                    result = self.library.patch(result, change)
+                else:
+                    draft.write_bytes(result)
+                    request.write_text(json.dumps(change, allow_nan=False), encoding="utf-8")
+                    result = engine(self.app, "edit", draft, "--apply", request)
+                if not result or len(result) > 8 * 1024 * 1024:
+                    raise ValueError("Invalid or oversized edit")
+        return result
+
+
+class Workspace(Draft):
+    def __init__(self, app, level, width, height):
+        super().__init__(app, level, width, height)
         self.lock = threading.Lock()
         self.revision = self.cursor = 0
         self.saved = self.read()
@@ -48,36 +85,8 @@ class Workspace:
                 "dirty": self.history[self.cursor] != self.saved,
                 "undo": self.cursor > 0, "redo": self.cursor + 1 < len(self.history)}
 
-    def preview(self, source, photo=False):
-        with tempfile.TemporaryDirectory(prefix="tenon-edit-") as temp:
-            folder = Path(temp)
-            draft = folder / self.level.name
-            draft.write_bytes(source)
-            report = folder / "inspection.html"
-            mode = ["--quality", "photo", "--spp", "4"] if photo else ["--quality", "live"]
-            engine(self.app, "render", "--scene", self.level, "--draft", draft, "--headless",
-                   "--backend", "cpu", *mode, "--tone", "filmic", *self.size, "--inspect",
-                   report, "-o", folder / "preview.png")
-            return report.read_bytes()
-
     def patch(self, changes):
-        if not isinstance(changes, list) or not 1 <= len(changes) <= 64:
-            raise ValueError("Expected a list of 1–64 edits")
-        result = self.history[self.cursor]
-        with tempfile.TemporaryDirectory(prefix="tenon-patch-") as temp:
-            folder = Path(temp)
-            draft = folder / self.level.name
-            request = folder / "change.json"
-            for change in changes:
-                if isinstance(change, dict) and change.get("op") in OPS:
-                    result = self.library.patch(result, change)
-                else:
-                    draft.write_bytes(result)
-                    request.write_text(json.dumps(change, allow_nan=False), encoding="utf-8")
-                    result = engine(self.app, "edit", draft, "--apply", request)
-                if not result or len(result) > 8 * 1024 * 1024:
-                    raise ValueError("Invalid or oversized edit")
-        return result
+        return self.apply(self.history[self.cursor], changes)
 
     def require_current(self):
         if self.read() != self.saved:

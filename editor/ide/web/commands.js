@@ -1,0 +1,121 @@
+import {$,act,state as S,on,emit,guard,toast,btn,icon,el,base,dir,file,label,ext,span,demo,tabFor,modified,blob,dirty,
+    setting,log,download,url,fileIcon,phone,textOf,join} from './core.js'
+import {menu,ask,confirm,panel,chooser} from './dialogs.js'
+import {codeView,format,undo,refreshSettings} from './editor.js'
+import {definition} from './assistance.js'
+import {scripts,index} from './symbols.js'
+import {toggleComment,openSearchPanel,foldAll,unfoldAll} from './vendor.js'
+import {removeEntity,copyEntity} from './entities.js'
+import {preferences,projectMenu,exportMenu,products,localNotice} from './preferences.js'
+
+export function palette(mode='files') {
+    if(mode==='symbols'&&S.tab?.kind!=='script')mode='all-symbols'
+    const commands=mode==='commands',symbols=mode.endsWith('symbols')
+    const title=commands?'命令面板':symbols?'转到符号':'快速打开'
+    const choices=commands?entries().map(([key,glyph,label,run])=>({label,key,icon:glyph,run})):
+        symbols?(mode==='symbols'?[S.tab.path]:scripts()).flatMap(path=>index(path).symbols.map(s=>({
+            label:s.signature,detail:path+' · '+s.line,icon:s.type==='function'?'SquareFunction':'Variable',
+            run:()=>act.goto(path,s.line,s.column)}))):
+        [...S.files.values(),...Object.keys(S.sdk).map(file)].filter(f=>f?.kind!=='dir').map(f=>({
+            label:base(f.path),detail:dir(label(f.path)),path:f.path,run:()=>act.open(f.path)}))
+    chooser(title,q=>{
+        const terms=q.toLowerCase().split(/\s+/)
+        const items=choices.filter(item=>terms.every(k=>(item.label+' '+(item.detail||'')).toLowerCase().includes(k)))
+        if(q)items.sort((a,b)=>+b.label.toLowerCase().startsWith(terms[0])-a.label.toLowerCase().startsWith(terms[0]))
+        return items.slice(0,150).map(item=>item.path?{...item,node:fileIcon(file(item.path))}:item)
+    },commands?'输入命令…':symbols?'输入符号名称…':'输入文件名或路径…')
+}
+async function goLine(){
+    if(!codeView())return
+    const value=await ask('转到行','1','行号或行号,列号','转到')
+    if(value){const [line,column]=value.split(/[,:，：]/).map(Number);await act.goto(S.tab.path,line,column)}
+}
+function globalFind(replacing=false) {
+    const v=codeView(),s=v?.state.selection.main
+    const value=s&&!s.empty?v.state.sliceDoc(s.from,s.to).split('\n')[0]:undefined
+    act.search(value,false,replacing)
+}
+function entries(){
+    return [
+        ['Ctrl P','FileSearch','快速打开文件',()=>palette()],['Ctrl Shift P','Command','命令面板',()=>palette('commands')],
+        ['Ctrl N','FilePlus','新建 Bid 脚本',()=>act.newFile('script','')],['','Box','新建场景',()=>act.newFile('scene',file('assets')?'assets':'')],
+        ['Ctrl S','Save','保存当前文档',()=>act.save()],['Ctrl Shift S','SaveAll','全部保存',()=>act.save(true)],
+        ['Ctrl Shift E','Files','工程文件',()=>act.side('files')],['Ctrl Shift F','Search','全局搜索',()=>globalFind()],
+        ['Ctrl Shift H','ReplaceAll','批量替换',()=>globalFind(true)],['Ctrl Shift O','ListTree','当前文件符号',()=>palette('symbols')],
+        ['Ctrl T','Variable','工程符号',()=>palette('all-symbols')],['Ctrl G','Hash','转到行',goLine],
+        ['Ctrl F','Search','文档查找与替换',()=>codeView()&&openSearchPanel(codeView())],
+        ['Ctrl /','Code','切换注释',()=>codeView()&&toggleComment(codeView())],
+        ['Ctrl Space','Braces','代码补全',()=>act.complete()],['F12','ArrowRight','转到定义',()=>definition()||toast('未找到定义')],
+        ['Shift F12','TextSearch','查找引用',references],['Alt Shift F','AlignLeft','整理缩进或格式化 JSON',format],
+        ['','ChevronsDownUp','折叠所有代码',()=>codeView()&&foldAll(codeView())],
+        ['','List','展开所有代码',()=>codeView()&&unfoldAll(codeView())],
+        ['Ctrl Shift M','CircleAlert','问题面板',()=>act.dock('problems')],['Ctrl Enter','CheckCheck','检查 Bid',()=>act.diagnose(true)],
+        ['F5','Play','运行游戏',()=>act.run()],['Shift F5','Square','停止运行',()=>act.stop()],
+        ['F6','Pause','暂停或继续游戏',()=>act.send('freeze')],['F7','StepForward','前进一步',()=>act.send('frame')],
+        ['Ctrl B','PanelLeft','切换侧栏',()=>act.toggle('left')],['Ctrl J','PanelBottom','切换底部面板',()=>act.toggle('dock')],
+        ['Ctrl Alt I','PanelRight','切换检查器',()=>act.toggle('right')],
+        ['Ctrl ,','Settings','偏好设置',preferences],['','Package','构建与导出',exportMenu],
+        ['','RefreshCw','刷新工程',()=>act.refresh(true)],['','History','版本记录与回收站',()=>act.dock('history')],
+        ['F1','Keyboard','快捷键',help]
+    ]
+}
+function references() {
+    const v=codeView()
+    const w=v?.state.wordAt(v.state.selection.main.head)
+    if(w)act.search(v.state.sliceDoc(w.from,w.to),true)
+}
+function help(){
+    const box=el('div','scroller')
+    for(const [key,,label,run] of [...entries(),['Q / W / O',null,'选择 / 移动 / 环绕'],['Alt + 拖动',null,'环绕相机'],
+        ['Shift + 拖动',null,'移动时吸附 0.1'],['F',null,'定位选中对象'],['Shift Space',null,'专注模式']]){
+        if(!key)continue
+        const row=btn(null,label,run?()=>{$('modal').close('');return run()}:null,label,'row')
+        row.append(el('kbd','',key));box.append(row)
+    }
+    panel('快捷键',box,[],'shortcuts')
+}
+function tabMenu(t,anchor) {
+    if(!t)return act.newMenu(anchor)
+    menu(anchor,[['X','关闭',()=>act.close(t)],['Files','关闭其他标签',async()=>{
+        for(const other of [...S.tabs])if(other!==t&&!await act.close(other))break
+    }],['FilePlus','新建脚本',()=>act.newFile('script','')],null,
+    t.editable&&['Save','保存',()=>act.save(false,t)],t.editable&&['RefreshCw','检查磁盘版本',()=>act.checkDisk(t,true)],
+    t.cm&&['Download','下载当前文本',()=>blob(textOf(t),base(t.path))],
+    t.kind!=='player'&&['Clipboard','复制路径',()=>act.copyText(t.path)],
+    t.kind!=='player'&&['FolderOpen','在文件树定位',()=>act.reveal(t.path)],
+    t.editable&&['History','查看历史版本',()=>{act.activate(t);act.dock('history')}],
+    t.kind==='scene'&&!demo&&['ExternalLink','独立场景编辑器',()=>act.standalone(t.path)]])
+}
+function keydown(e){
+    if(e.isComposing||$('modal').open||!$('popup').hidden)return
+    const key=e.key.length===1?e.key.toUpperCase():e.key
+    const inControl=e.target.closest('input,select,textarea,[contenteditable]')
+    const mod=e.ctrlKey||e.metaKey
+    const shortcut=(mod?'Ctrl ':'')+(e.altKey?'Alt ':'')+(e.shiftKey?'Shift ':'')+(key===' '?'Space':key)
+    const scene=S.tab?.kind==='scene'&&S.tab.mode!=='source'&&!inControl
+    if(codeView()?.hasFocus&&['Ctrl /','Ctrl F','Ctrl Space','F12','Shift F12','Alt Shift F'].includes(shortcut))return
+    let fn=entries().find(([k])=>k===shortcut)?.[3]
+    if(!inControl&&['Ctrl Z','Ctrl Shift Z','Ctrl Y'].includes(shortcut))fn=()=>undo(shortcut!=='Ctrl Z')
+    if(!inControl&&!phone()&&shortcut==='Shift Space')fn=()=>$('maximize').click()
+    if(key==='Escape'&&!inControl)fn=()=>{act.hideDrawers();document.body.classList.remove('zen');act.updateLayout()}
+    if(scene&&!demo) {
+        const command={Q:'pointer',W:'move',O:'orbit',F:'focus'}[shortcut]
+        if(command)fn=()=>$(command).click()
+        if(S.selected&&S.selected!=='Game'){
+            if(shortcut==='Ctrl D')fn=()=>copyEntity(S.selected)
+            if(shortcut==='Delete')fn=()=>removeEntity(S.selected)
+        }
+    }
+    if(!fn)return
+    e.preventDefault();e.stopPropagation()
+    if(!e.repeat)guard(fn)()
+}
+export function commands(){
+    Object.assign(act,{palette,tabMenu,format,products,localNotice})
+    $('palette').onclick=()=>palette()
+    $('project').onclick=projectMenu;$('settings').onclick=preferences
+    $('export').onclick=exportMenu;$('cursor').onclick=guard(goLine)
+    $('language').onclick=preferences
+    $('shortcuts').onclick=help
+    document.addEventListener('keydown',keydown,true)
+}

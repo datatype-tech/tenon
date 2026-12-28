@@ -19,6 +19,7 @@ var start() => {
         if (cmd=="assets") return import("engine.project.edit").assets();
         if (cmd=="qualify") return import("engine.project.edit").qualify();
         if (cmd=="frames") return import("engine.project.edit").frames();
+        if (cmd=="editor") return import("engine.project.edit").editor();
         if (cmd=="studio") return import("engine.project.edit").studio();
         if (cmd=="edit") return import("engine.project.edit").execute();
         if (cmd=="snapshot") return import("engine.project.snapshot").execute();

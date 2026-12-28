@@ -1,0 +1,95 @@
+import {state as S,act,$,api,base,ext,query,request,guard,log,emit,on,debounce,dirty,tabFor,file,toast,within,setting,demo} from './core.js'
+import {remember} from './drafts.js'
+
+export async function refreshSources() {
+    const listing=await api('sources')
+    S.sources=listing.files
+    if(listing.truncated)log('全局搜索已达到 32 MiB 索引上限。','warning')
+    emit('index')
+}
+let scans=0
+async function graph() {
+    const revision=++scans
+    try {
+        const data=await api('graph')
+        if(scans!==revision)return
+        S.graph=data
+        act.issues('assets',data.issues.map(i=>({path:i.file,line:i.line,column:1,source:'资源',severity:i.level,message:i.detail})))
+        emit('graph')
+    } catch(e){log('无法读取资源引用 · '+e.message,'error')}
+}
+export const refreshGraph=debounce(graph,350)
+function accept(data) {
+    S.project=data
+    S.files=new Map(data.items.map(f=>[f.path,f]))
+}
+export async function refresh(notify=false) {
+    const data=await api('tree')
+    const old=S.files
+    accept(data)
+    const changed=[]
+    for(const t of [...S.tabs]){
+        if(!t.editable)continue
+        if(!S.files.has(t.path)){
+            if(!t.removed)log('磁盘上已找不到文件 · '+t.path,'warning')
+            t.removed=true;t.conflict=true;continue
+        }
+        if(t.removed||old.get(t.path)?.stamp!==S.files.get(t.path).stamp){
+            t.removed=false
+            changed.push(act.checkDisk(t))
+        }
+    }
+    await Promise.allSettled(changed)
+    if(S.layout.folder&&!S.files.has(S.layout.folder))S.layout.folder=''
+    if(S.asset&&!S.files.has(S.asset))S.asset=null
+    emit('files')
+    refreshGraph();act.diagnoseSoon()
+    await refreshSources()
+    if(notify)toast('工程文件已刷新')
+}
+export async function moveTabs(before,after) {
+    const active=S.tab?.path
+    const relocated=S.tabs.filter(t=>within(t.path,before)).map(t=>[t,t.path.replace(before,()=>after),t.mode])
+    for(const [tab] of relocated)await act.close(tab,true)
+    await refresh()
+    for(const [tab,path,mode] of relocated)await act.open(path,mode,active===tab.path)
+    if(S.tab)act.activate(S.tab)
+}
+export async function startProject(project) {
+    accept(project)
+    const options=setting('settings')||{}
+    Object.assign(S.settings,options)
+    Object.assign(act,{refresh,refreshGraph,moveTabs})
+    $('title').textContent=project.title
+    $('engine').append(document.createTextNode(project.version))
+    const files=[...S.files.values()]
+    if(!S.files.has('assets'))S.layout.folder=''
+    const level=files.find(f=>f.kind==='scene')?.path
+    S.layout.side=level?'hierarchy':'files'
+    S.layout.folder=setting('folder')??S.layout.folder
+    if(S.layout.folder&&!S.files.has(S.layout.folder))S.layout.folder=''
+    log(project.version+'  ·  '+project.title+'  ·  '+files.filter(f=>f.kind!=='dir').length+' 个文件')
+    const tasks=[refreshSources(),api('sdk').then(data=>{S.sdk=data;emit('sdk')})]
+    for(const task of tasks)task.catch(e=>log(e.message,'error'))
+}
+export async function resumeProject() {
+    const session=setting('session')
+    const scripts=[...S.files.values()].filter(f=>f.kind==='script'&&f.path!=='main.bid')
+    const level=[...S.files.values()].find(f=>f.kind==='scene')?.path
+    const gameplay=scripts.find(t=>t.path==='game.bid'||/\/(meridian|game|showcase|voyage)\.bid$/.test(t.path))||scripts[0]
+    const defaults=[level,gameplay?.path,'main.bid'].filter(Boolean).map(path=>({path}))
+    const tabs=(session?.tabs||defaults).filter(t=>t&&file(t.path)).slice(0,64)
+    for(const {path,mode} of tabs) {
+        try {await act.open(path,mode,false)}
+        catch(e){log(e.message,'error')}
+    }
+    if(!S.tabs.length)await act.open('main.bid')
+    else act.activate(tabFor(session?.active)||S.tabs[0])
+    act.drawDock()
+    refreshGraph()
+    if(!demo)window.addEventListener('focus',debounce(guard(async()=>{
+        if($('modal').open||S.job?.state==='working')return
+        const next=await api('tree')
+        if(next.items.length!==S.files.size||next.items.some(f=>file(f.path)?.stamp!==f.stamp))await refresh()
+    }),450))
+}

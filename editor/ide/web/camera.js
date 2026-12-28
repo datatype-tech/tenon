@@ -1,0 +1,99 @@
+import {$,state as S,act,guard,clamp,debounce,toast,demo,base,download,stem,setting,icon} from './core.js'
+import {menu} from './dialogs.js'
+import {object} from './scene.js'
+const xyz=(a,b,n=1)=>a.map((x,i)=>x+b[i]*n)
+const sub=(a,b)=>xyz(a,b,-1)
+const round=v=>v.map(x=>+x.toFixed(5))
+let dragging,skip=false
+function move(cam,dx,dy,scale=1,pan=false) {
+    const eye=cam.pos||cam.eye,offset=sub(eye,cam.target)
+    const d=Math.max(.01,Math.hypot(...offset))
+    const a=Math.atan2(offset[0],offset[2])-dx*.009
+    const p=clamp(Math.asin(offset[1]/d)+dy*.009,-1.515,1.515)
+    if(pan){
+        const shift=[-dx*Math.cos(a)*d*.001,dy*d*.001,dx*Math.sin(a)*d*.001]
+        return {pos:round(xyz(eye,shift)),target:round(xyz(cam.target,shift))}
+    }
+    const v=[Math.sin(a)*Math.cos(p),Math.sin(p),Math.cos(a)*Math.cos(p)]
+    const radius=clamp(d*scale,.08,20000)
+    return {pos:round(xyz(cam.target,v,radius)),target:cam.target,focus:+radius.toFixed(4)}
+}
+function render(camera,extra={}) {
+    if(demo)return act.localNotice()
+    return act.ensureScene(S.tab,{camera,...extra})
+}
+function focus() {
+    const obj=object(S.selected)
+    if(!obj)return
+    const {eye,target}=S.scene.model.camera
+    const center=[3,7,11].map(i=>obj.world[i])
+    const delta=sub(eye,target)
+    const radius=Math.max(.6,Math.hypot(obj.world[1],obj.world[5],obj.world[9])*1.7)
+    render({pos:round(xyz(center,delta,radius/Math.hypot(...delta))),target:round(center),focus:radius})
+}
+async function useCamera() {
+    const lens=S.scene?.nodes.find(n=>n.values.type==='camera')
+    if(lens&&S.scene.camera)await act.patch([{op:'set',entity:lens.name,fields:S.scene.camera}],lens.name)
+}
+function cameraMenu() {
+    menu($('cam'),[['Camera','还原场景相机',()=>render(null)],['Scan','定位所选实体',focus,'F'],
+        ['Check','将当前视角写入相机',S.scene?.camera?useCamera:null],null,
+        ['ZoomIn','向前推进',()=>render(move(S.scene.model.camera,0,0,.75))],
+        ['ZoomOut','向后拉远',()=>render(move(S.scene.model.camera,0,0,1.33))]])
+}
+function renderMenu() {
+    const view=S.scene
+    const downloadFrame=()=>download(view.photo,stem(view.path)+'-view.png')
+    menu($('render'),['光追视口',...[640,960,1280,1600,1920].map(w=>[
+        S.settings.preview===w?'Check':'Monitor',w+' × '+w*9/16,demo?null:()=>{
+            S.settings.preview=w;setting('settings',S.settings);return render(view?.camera)
+        }]),null,['Aperture','静帧光追 · 4 采样',demo?null:()=>render(view?.camera,{photo:true})],
+        ['Download','下载当前渲染图',view?downloadFrame:null]])
+}
+export function setupCamera(tool) {
+    const frame=$('frame')
+    const mode=name=>{
+        S.layout.tool=name
+        for(const id of ['move','orbit','pointer'])$(id).setAttribute('aria-pressed',id===name)
+        tool()?.visible(name==='move'&&!demo)
+        frame.dataset.tool=name
+    }
+    for(const name of ['move','orbit','pointer'])$(name).onclick=()=>demo&&name!=='pointer'?act.localNotice():mode(name)
+    mode(S.layout.tool)
+    act.suppressPick=()=>skip
+    $('cam').onclick=cameraMenu
+    $('render').onclick=renderMenu
+    $('reset-view').onclick=()=>render(null)
+    $('focus').onclick=focus
+    $('grid').onclick=()=>$('grid').setAttribute('aria-pressed',frame.classList.toggle('grid'))
+    frame.oncontextmenu=e=>e.preventDefault()
+    frame.onpointerdown=e=>{
+        if(!S.scene||e.target.closest('#axes'))return
+        skip=false
+        if(demo||!(S.layout.tool==='orbit'||e.button===2||e.button===1||e.altKey))return
+        dragging={x:e.clientX,y:e.clientY,id:e.pointerId,camera:S.scene.model.camera,pan:e.button===1||e.shiftKey}
+        frame.setPointerCapture(e.pointerId)
+    }
+    frame.onpointermove=e=>{
+        if(e.pointerId!==dragging?.id)return
+        const dx=e.clientX-dragging.x,dy=e.clientY-dragging.y
+        if(!skip&&Math.abs(dx)+Math.abs(dy)<3)return
+        skip=true
+        dragging.change=move(dragging.camera,dx,dy,1,dragging.pan)
+        $('coords').textContent='相机   '+dragging.change.pos.map(n=>n.toFixed(2)).join('   ')+'   ·   松开以更新'
+    }
+    frame.onpointerup=e=>{
+        if(e.pointerId!==dragging?.id)return
+        if(dragging.change)render(dragging.change)
+        dragging=null
+    }
+    frame.onpointercancel=()=>dragging=null
+    let wheel
+    const zoom=debounce(()=>{render(wheel);wheel=null},180)
+    frame.onwheel=e=>{
+        if(!S.scene||demo)return
+        e.preventDefault()
+        wheel=move(wheel||S.scene.model.camera,0,0,Math.exp(clamp(e.deltaY,-180,180)*.0013))
+        zoom()
+    }
+}

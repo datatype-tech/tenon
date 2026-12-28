@@ -103,14 +103,21 @@ export function axes(doc,camera,preview) {
     }
     overlay.onpointerup=e=>{if(e.pointerId===drag?.pointer) finish(true);};
     overlay.onlostpointercapture=overlay.onpointercancel=e=>{if(e.pointerId===drag?.pointer) finish(false);};
-    doc.addEventListener('keydown',e=>{
+    function cancel(e) {
         if(e.key==='Escape' && drag) {e.preventDefault();e.stopImmediatePropagation();finish(false);}
-    },true);
+    }
+    doc.addEventListener('keydown',cancel,true);
     const observer=new doc.defaultView.ResizeObserver(draw);
     observer.observe(frame);
-    doc.defaultView.addEventListener('pagehide',()=>observer.disconnect(),{once:true});
+    function destroy() {
+        observer.disconnect();overlay.remove();
+        doc.removeEventListener('keydown',cancel,true);
+        doc.defaultView.removeEventListener('pagehide',destroy);
+    }
+    doc.defaultView.addEventListener('pagehide',destroy,{once:true});
     draw();
     return {
+        destroy,
         visible(value) {enabled=value;draw();},
         reset() {finish(false);inputs=null;draw();},
         bind(panel,matrix) {

@@ -15,6 +15,7 @@ var help() => {
     print("       tenon assets PROJECT [--rebuild] [--strict] [-o GRAPH.html|.json]   Check or rebuild assets\n");
     print("       tenon qualify run|report|kit|compare [OPTIONS]          Check target hardware and collect reports\n");
     print("       tenon frames [TRACE.json [OTHER.json]] -o REPORT.html   Export the offline frame viewer\n");
+    print("       tenon editor [PROJECT] [--port N]                      Open the Tenon game editor and Bid IDE\n");
     print("       tenon studio PROJECT [--port N]                        Open the local release panel\n");
     print("       tenon edit FILE.tnm [--port N] [--width W] [--height H]  Open a local scene editor\n");
     print("       tenon edit FILE.tnm --outline                           Print TML declarations and source ranges\n");
@@ -41,11 +42,14 @@ var execute() => {
         return proc.argc()<=2 ? 2 : 0;
     }
     const path=proc.arg(2);
+    if (fs.exists(path+"/main.bid") && fs.exists(path+"/bid.mod")) return editor();
     if (!path.ends_with(".tnm") || !fs.exists(path)) return cli.error("expected a local TML level");
     if (proc.argc()==4 && proc.arg(3)=="--outline") return import("engine.tml.outline").write(path);
     if (proc.argc()==5 && proc.arg(3)=="--apply") return change(path,proc.arg(4));
     return serve("serve.py");
 }
+
+var editor() => serve("ide/launch.py");
 
 var studio() => {
     if (proc.argc()<=2 || proc.arg(2)=="--help" || proc.arg(2)=="-h") {

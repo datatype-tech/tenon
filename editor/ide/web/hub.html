@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>项目工作区 · Tenon</title>
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="hub.css">
+</head>
+<body>
+<header class="row"><div class="brand"><img src="mark.svg" alt="">TENON</div>
+<span class="sep"></span><span class="sub">项目工作区</span><span class="fill"></span>
+<span class="row muted small" data-icon="HardDrive" id="root"></span></header>
+<main>
+<section><div class="row"><h1 class="fill">项目</h1><button id="refresh" class="square" title="刷新" data-icon="RefreshCw"></button></div>
+<div id="projects" class="stack"></div></section>
+<form class="stack" id="create">
+<h2>新建游戏</h2><p class="muted small">选择模板，创建独立的 Tenon 游戏工程。</p>
+<div id="templates"></div><label for="name">项目名称</label>
+<input id="name" placeholder="MyGame" autocomplete="off" required maxlength="72">
+<button class="primary" id="new" data-icon="Plus">创建并打开</button>
+<p role="alert" id="error"></p>
+</form>
+</main><script type="module" src="hub.js"></script>
+</body></html>

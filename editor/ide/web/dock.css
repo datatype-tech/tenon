@@ -1,0 +1,62 @@
+#dock-tabbar{height:37px;padding:0 6px;gap:1px}
+#dock-tabs{gap:0;overflow-x:auto;scrollbar-width:none;height:100%}
+#dock-tabs>button{height:100%;padding:0 13px;position:relative;font-size:12.5px;border-radius:0;gap:7px}
+#dock-tabs>button[aria-selected=true]{color:var(--white)}
+#dock-tabs>button[aria-selected=true] svg{color:var(--accent)}
+#dock-tabs>button[aria-selected=true]:after{content:"";position:absolute;left:9px;right:9px;bottom:0;height:2px;background:var(--accent)}
+#dock-tabs>button svg{width:15px;height:15px}
+#count{display:inline-block;font-size:10px;padding:1px 5px;border-radius:6px;background:#ffffff13;font-weight:550}
+#dock-content{display:flex;flex-direction:column;overflow:hidden;background:#1b1d21}
+.asset-body{align-items:stretch;gap:0;flex:1}
+.asset-tree{width:var(--left);border-right:1px solid var(--line);padding:8px;background:var(--pane);flex-shrink:0}
+.asset-folder{height:26px;justify-content:flex-start;width:100%;text-align:left;font-size:12.5px;border-radius:4px;padding-right:3px}
+.asset-folder svg{color:#d8b276}
+.asset-folder:first-child svg{color:var(--sub)}
+.asset-folder.here{background:#ffffff0e;color:var(--white)}
+.asset-folder.here svg{color:var(--warm)}
+.asset-area{gap:0}
+.asset-tools,.dock-tools{height:37px;flex:none;padding:0 12px;border-bottom:1px solid #ffffff08;gap:5px}
+.asset-tools .tree-filter{width:min(26%,198px);height:24px;padding:0 6px;gap:6px}
+.asset-tools .tree-filter input{font-size:11.5px}
+.asset-tools .solid{font-size:11.5px;padding:0 8px;height:24px}
+.asset-tools .tiny[aria-pressed=true]{background:#ef795724;color:var(--accent)}
+.asset-tools .asset-crumb{gap:0;color:var(--muted);overflow:hidden}
+.asset-crumb button{height:23px;padding:0 5px;font-size:12px}
+.asset-crumb button:last-child{color:var(--fg)}
+#asset-count{font-size:11px;margin-right:8px}
+#asset-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));align-content:start;
+  gap:8px 7px;padding:9px 12px 12px;overflow-x:hidden}
+#asset-list>.blank{grid-column:1/-1}
+.tile{height:auto;padding:4px;gap:4px;flex-direction:column;align-items:stretch;text-align:left;justify-content:start;position:relative;
+  min-width:0;border:1px solid transparent;border-radius:6px}
+.tile:enabled:hover{background:#ffffff0a}
+.tile.selected{border-color:#ed896b94;background:#f16e4f17;color:#ffb9a4}
+.thumbnail{display:flex;align-items:center;justify-content:center;aspect-ratio:1.54;border-radius:5px;
+  background:#131518;overflow:hidden;position:relative;isolation:isolate;box-shadow:0 1px 4px #0002}
+.thumbnail img{width:100%;height:100%;object-fit:cover;background:#101216}
+.thumbnail>.icon{opacity:.85}
+.filetag{position:absolute;right:4px;bottom:4px;max-width:90%;padding:1px 4px;overflow:hidden;text-overflow:ellipsis;
+  border-radius:3px;font:9.5px/1.4 var(--code);letter-spacing:.03em;background:#101216cc;color:#d7dbe1}
+.tile-label{height:19px;gap:4px;padding:0 1px;font-size:11.5px}
+.specimen{font-size:30px;font-weight:600;letter-spacing:-.04em}
+.dock-tools button{font-size:12px;height:24px}
+.dock-tools .tree-filter{height:24px;width:min(380px,70%)}
+.dock-list{padding:4px 6px;flex:1;min-width:0;scroll-padding-block:6px}
+.dock-list>.blank{min-height:100%;padding-block:7px}
+.console-log{user-select:text;cursor:text;font-family:var(--code);font-size:12px}
+.log-row{padding:3px 8px;display:grid;grid-template-columns:65px 78px minmax(0,1fr);gap:8px;border-bottom:1px solid #ffffff06}
+.log-row pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.log-row .source{color:#94b5e2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.problem,.edge,.history-row{display:flex;width:100%;justify-content:flex-start;text-align:left;font-size:12px;gap:12px;padding:0 9px;
+  min-width:0;color:var(--fg);height:27px}
+.problem .truncate:last-child{max-width:min(40%,420px)}
+.problem.error svg{color:var(--red)}
+.problem.warning svg{color:var(--warm)}
+.edge>.muted{max-width:25%}
+.history-row{height:34px}
+.history-row .solid{height:24px;font-size:12px}
+@media(max-height:800px){
+  #asset-list{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));padding:5px 9px 10px}
+  .thumbnail{aspect-ratio:1.65}
+  .asset-tools{height:33px}
+}

@@ -1,0 +1,112 @@
+"""Ray-traced editing. Export only the engine's snapshot, colour image and pick IDs."""
+import base64
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+import zlib
+
+from workspace import Draft, engine
+from library.document import Document, FILES, local, splice
+from .files import encode, locate
+
+
+def block(report, key):
+    pos = report.find(b'id="' + key + b'"')
+    if pos < 0:
+        raise ValueError("缺少场景预览信息")
+    start = report.index(b">", pos)
+    end = report.index(b"</script>", start)
+    return report[pos:start], report[start + 1:end]
+
+
+def picture(report):
+    model = json.loads(block(report, b"snapshot")[1])
+    header, layer = block(report, b"layers")
+    dims = re.search(rb'data-w="(\d+)" data-h="(\d+)"', header)
+    if not dims:
+        raise ValueError("缺少像素尺寸")
+    width, height = map(int, dims.groups())
+    raw = zlib.decompress(base64.b64decode(layer))
+    if len(raw) != width * height * 20:
+        raise ValueError("拾取图损坏")
+    objects = bytearray(width * height * 4)
+    for channel in range(4):
+        objects[channel::4] = raw[channel::20]
+    return {"model": model, "image": block(report, b"beauty")[1].decode("ascii"),
+            "ids": base64.b64encode(zlib.compress(objects, 3)).decode("ascii"),
+            "cols": width, "rows": height}
+
+
+def draft(project, data):
+    level = locate(project.root, data.get("path"))
+    if level.suffix != ".tnm":
+        raise ValueError("请选择 TML 场景")
+    width = data.get("width", 1280)
+    if type(width) is not int or width not in (640, 960, 1280, 1600, 1920):
+        raise ValueError("不支持的视口尺寸")
+    return Draft(project.app, level, width, width * 9 // 16), encode(data.get("text"))
+
+
+def scene(project, data):
+    view, source = draft(project, data)
+    if "changes" in data:
+        source = view.apply(source, data["changes"])
+    text = source.decode()
+    doc = Document(project.app, view.level, text)
+    if data.get("outline") is True:
+        return {"text": text, "nodes": list(doc.nodes.values())}
+    if "camera" in data:
+        camera = data["camera"]
+        if not isinstance(camera, dict) or set(camera) - {"pos", "target", "fov", "aperture", "focus"}:
+            raise ValueError("相机参数不正确")
+        lens = next((n for n in doc.nodes.values() if n["values"].get("type") == "camera"), None)
+        if not lens:
+            raise ValueError("当前场景没有可调整的相机")
+        source = view.apply(source, [{"op": "set", "entity": lens["name"], "fields": camera}])
+    render = picture(view.preview(source, data.get("photo") is True))
+    return {**render, "text": text, "nodes": list(doc.nodes.values()), "prefabs": view.library.catalog(text.encode())}
+
+
+def publish(project, data):
+    view, source = draft(project, data)
+    view.library.publish(view.library.document(source), [data.get("prefab")])
+    return view.library.catalog(source)
+
+
+def thumbnail(project, name, full=False):
+    path = locate(project.root, name)
+    if path.suffix.lower() not in (".tnm", ".glb", ".gltf"):
+        raise ValueError("不支持渲染该格式")
+    with tempfile.TemporaryDirectory(prefix="tenon-thumbnail-") as folder:
+        out = Path(folder) / "model.png"
+        width, height = (1280, 960) if full else (288, 192)
+        engine(project.app, "render", "--scene", path, "--backend", "cpu", "--quality", "live", "--tone", "filmic",
+               "--headless", "--width", str(width), "--height", str(height), "-o", out)
+        return out.read_bytes()
+
+
+def copy_level(project, old, new):
+    from .files import read
+    text = read(old).decode("utf8")
+    doc = Document(project.app, old, text)
+    start = doc.nodes["Game"]["identifier"]
+    if text[start:start + len(old.stem)] != old.stem:
+        raise ValueError("无法定位场景声明")
+    edits = [(start, start + len(old.stem), new.stem)]
+    assets = project.root / "assets"
+    if new.parent != old.parent:
+        if assets not in old.parents or assets not in new.parents:
+            raise ValueError("跨目录复制场景时需要在 assets 内操作")
+        for node in doc.nodes.values():
+            for field in FILES.intersection(node["values"]):
+                value = node["values"][field]
+                if not isinstance(value, str) or not value or value.startswith("builtin:"):
+                    continue
+                target = local(assets, old.parent, value)
+                raw = json.dumps(os.path.relpath(target, new.parent), ensure_ascii=False)
+                edits.append((*node["spans"][field], raw))
+    result = splice(text, edits)
+    Document(project.app, new, result)
+    return result

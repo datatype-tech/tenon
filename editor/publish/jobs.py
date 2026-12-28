@@ -16,10 +16,8 @@ from products import options, filename, history, artifacts, capture
 
 TOOLS = Path(__file__).resolve().parents[2] / "portable"
 
-
 class Busy(ValueError):
     pass
-
 
 class Stopped(Exception):
     pass
@@ -175,6 +173,9 @@ class Jobs:
                     self.run(self.engine, "doctor", "--target", platform, "--json", probe=True)
                 if not all(t["ok"] for t in self.tools):
                     raise ValueError("有构建工具不可用，请查看环境检查结果")
+            elif task == "preview":
+                self.stage("compile")
+                self.run(self.engine, "build", self.root, "--target", "web")
             elif task in ("check", "imports"):
                 self.stage(task)
                 command = ["assets", self.root, "--rebuild"] if task == "imports" else ["check", self.root, *args]

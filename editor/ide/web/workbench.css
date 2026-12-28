@@ -1,0 +1,67 @@
+.tok-keyword{color:#cf9dff}
+.tok-control{color:#ed9cce}
+.tok-name{color:#dbe2ec}
+.tok-definition{color:#9bd1ff}
+.tok-call{color:#87c6fc}
+.tok-function{color:#ffce8a}
+.tok-type{color:#6fdcca}
+.tok-builtin{color:#faac87}
+.tok-number{color:#ffab82}
+.tok-string{color:#a6d990}
+.tok-escape{color:#efc06f}
+.tok-property{color:#a4c8ee}
+.tok-comment{color:#818b9e;font-style:italic}
+#code{user-select:text;background:#191b20}
+#code .cm-editor{height:100%;color:#d3d8e1;background:transparent;outline:none;line-height:1.7;--cm-accent:#f2937c}
+.cm-scroller{font-family:var(--code)!important;font-variant-ligatures:none}
+#code .cm-content{padding:16px 0 max(35%,80px) 0;caret-color:#f29277}
+#code .cm-line{padding:0 16px 0 10px}
+.cm-editor .cm-cursor{border-left:2px solid #ff977e}
+.cm-editor .cm-gutters{background:transparent;color:#707584;border:0;padding-right:5px;border-right:1px solid #ffffff06}
+.cm-editor .cm-lineNumbers .cm-gutterElement{min-width:35px;padding:0 6px 0 3px;font-size:.9em}
+.cm-editor .cm-activeLineGutter{color:#e4cabc;background:#ffffff05}
+.cm-editor .cm-foldGutter .cm-gutterElement span{color:#737785}
+.cm-editor .cm-activeLine{background:#ffffff06}
+.cm-editor.cm-focused .cm-activeLine{background:#ffffff08}
+.cm-editor .cm-selectionBackground,.cm-editor.cm-focused>.cm-scroller>.cm-selectionLayer .cm-selectionBackground{background:#3b485e}
+.cm-editor .cm-selectionMatch{background:#7187a733;outline:1px solid #879fc54a}
+.cm-editor .cm-matchingBracket{outline:1px solid #ffffff45;background:#52b6aa30!important;color:white}
+.cm-editor .cm-foldPlaceholder{background:var(--lift);border-color:#464a55;color:var(--sub)}
+.cm-editor .cm-tooltip,.cm-editor .cm-tooltip-autocomplete>ul>li,.cm-editor .cm-panel{font-family:var(--code);font-size:12px}
+.cm-editor .cm-tooltip,.cm-editor .cm-tooltip.cm-tooltip-autocomplete{border-radius:6px;border:1px solid #464952;
+  box-shadow:var(--shade);background:#24272e;color:var(--fg)}
+.cm-editor .cm-tooltip-autocomplete>ul{padding:4px}
+.cm-editor .cm-tooltip-autocomplete>ul>li{border-radius:3px;padding:3px 7px}
+.cm-editor .cm-tooltip-autocomplete>ul>li[aria-selected]{background:#485a73;color:white}
+.cm-editor .cm-completionMatchedText{color:#ffb18c;text-decoration:none}
+.cm-editor .cm-completionIcon{color:#9cceff;opacity:1}
+.cm-editor .cm-completionDetail{color:#b4bdca;margin-left:13px}
+.cm-editor .cm-tooltip-section{padding:6px 9px}
+.symbol-tip{padding:9px 12px;cursor:pointer;max-width:min(430px,75vw);gap:4px;overflow-wrap:anywhere}
+.symbol-tip code{color:#ffd09a;white-space:pre-wrap}
+.cm-editor .cm-panels{background:var(--lift);color:var(--fg);border:0}
+.cm-editor .cm-panel.cm-search{padding:5px 26px 6px 8px;display:flex;flex-wrap:wrap;align-items:center;gap:3px;font-family:inherit}
+.cm-editor .cm-panel.cm-search .cm-textfield{height:25px;max-width:170px;background:var(--bg);border:1px solid #424650;
+  border-radius:4px;color:var(--fg);padding:1px 6px}
+.cm-editor .cm-panel .cm-button{height:24px;padding:0 7px;background:var(--surface);color:var(--fg);border:1px solid #464a55;
+  border-radius:4px;cursor:pointer}
+.cm-editor .cm-panel.cm-search label{display:flex;align-items:center;gap:4px;font-size:11px}
+.cm-editor .cm-searchMatch{background:#fbce683b;outline:1px solid #ffce726b}
+.cm-editor .cm-searchMatch-selected{background:#fa8d4f80}
+.cm-editor .cm-diagnosticText{white-space:pre-wrap}
+.cm-editor .cm-lintRange-error{background-color:#ee6e7114}
+.cm-editor .cm-lint-marker{width:12px;height:12px}
+#viewer,#game{overflow:hidden;background:#131417}
+#viewer{display:flex;align-items:center;justify-content:center;background-image:radial-gradient(#ffffff0d 1px,transparent 1px);
+  background-size:14px 14px;overflow:auto}
+#viewer>img,#viewer>video{max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 6px 28px #0003}
+#viewer>audio{width:min(450px,92%)}
+#viewer .font-test{display:block;width:min(90%,720px);color:var(--white);line-height:1.6;font-size:clamp(22px,4vw,58px);
+  user-select:text;white-space:pre-wrap;overflow-wrap:anywhere}
+#game iframe{display:block;width:100%;height:100%;border:0;background:#0a0b0c}
+#player-wait{position:absolute;inset:0;display:grid;place-content:center}
+#player-wait .blank{gap:13px}
+#player-wait .stack{align-items:center}
+#player-wait .progress{height:2px;width:min(60%,320px);background:#414248;overflow:hidden;position:relative}
+.progress:after{content:"";display:block;width:30%;height:100%;background:var(--accent);animation:busy 1.7s ease-in-out infinite}
+@keyframes busy{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}

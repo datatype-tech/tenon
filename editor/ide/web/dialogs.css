@@ -1,0 +1,50 @@
+#popup,dialog{background:#26282e;color:var(--fg);border:1px solid #41434b;border-radius:10px;box-shadow:var(--shade)}
+#popup{position:fixed;z-index:85;padding:5px;min-width:210px;max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px);
+  overflow:auto;overscroll-behavior:contain}
+#popup hr{border:0;border-top:1px solid #3c3e46;margin:5px}
+.menu-item{width:100%;padding:0 10px;gap:10px;justify-content:start;height:30px;font-size:12.5px;color:var(--fg);text-align:left}
+.menu-item kbd,.choice kbd{margin-left:auto;padding-left:18px}
+.menu-heading{display:block;font-size:11px;color:var(--muted);padding:5px 10px}
+.menu-item:not(:disabled):hover,.menu-item:focus-visible,.choice.chosen{background:#40434d;color:var(--white);outline:0}
+dialog{width:min(448px,calc(100vw - 28px));padding:18px 20px 20px;max-height:90dvh;overscroll-behavior:contain}
+dialog[open]{display:flex;flex-direction:column;gap:18px}
+dialog::backdrop{background:#090a0e96}
+dialog .stack{gap:10px}
+.modal-header{flex:none}
+.modal-header h2{font-size:15px;color:var(--white);font-weight:600;letter-spacing:.02em}
+.modal-actions{flex:none;justify-content:flex-end;gap:9px}
+.modal-actions button{min-width:68px;height:32px}
+.dialog-text{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;line-height:1.75}
+dialog input:not([type=checkbox]),dialog select{height:34px;flex-shrink:0}
+dialog.picker{margin-top:min(14vh,110px);width:min(605px,calc(100vw - 26px));padding:12px;max-height:72dvh;gap:9px}
+.picker .modal-header{padding-left:6px}
+.picker input{height:38px!important;font-size:14px;padding-inline:12px}
+.palette{max-height:50vh;min-height:35px;overflow-x:hidden}
+.choice{width:100%;height:33px;gap:10px;justify-content:flex-start;overflow:hidden;color:var(--fg);padding-inline:9px}
+.choice:hover{color:var(--white)}
+.choice .muted{flex:1;text-align:left}
+.choice .truncate:first-of-type{max-width:72%;flex-shrink:0}
+.none{display:block;padding:7px}
+#toast{position:fixed;bottom:36px;right:16px;z-index:98;background:#303239;color:var(--white);padding:11px 16px;
+  max-width:min(490px,85vw);border-radius:7px;border:1px solid #464952;box-shadow:var(--shade);user-select:text;
+  font-size:12.5px;line-height:1.6;gap:10px;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none}
+#toast svg{color:var(--blue)}
+#toast.error svg{color:var(--red)}
+#toast span{max-height:24vh;overflow:hidden}
+.blank{align-items:center;justify-content:center;text-align:center;padding:20px 12px;color:var(--muted);width:100%;min-height:min(100%,130px);gap:9px}
+.blank svg{opacity:.75}
+.blank span{overflow-wrap:anywhere;max-width:100%;white-space:pre-wrap}
+.prefs .row{min-height:34px;justify-content:space-between}
+.prefs input[type=number],.prefs select{width:135px}
+.shortcuts{width:min(490px,calc(100vw - 24px))}
+.shortcuts .row{width:100%;height:30px;justify-content:space-between;flex-shrink:0;border-bottom:1px solid var(--edge)}
+.shortcuts kbd,.keys{font-family:var(--code);padding:1px 5px;color:var(--sub);background:#16171b;border-radius:4px}
+dialog.diff{width:min(1200px,96vw);height:min(800px,92dvh)}
+.diff .cm-mergeView{background:var(--bg);font-size:13px;user-select:text;overflow-anchor:none}
+.diff .cm-scroller{font-family:var(--code)}
+.diff .cm-editor{background:transparent}
+.diff .cm-mergeViewEditors{align-items:stretch}
+.diff .cm-merge-a{border-right:2px solid var(--edge)}
+.diff .cm-changedLine{background:#f78f5d1f}
+.diff .cm-deletedChunk,.diff .cm-changedText{background:#ef82593d}
+.diff .cm-merge-b .cm-changedText{background:#5dee9252}

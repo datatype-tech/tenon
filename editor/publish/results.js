@@ -1,6 +1,6 @@
 export const $ = selector => document.querySelector(selector);
 export const targets = {
-    all: "全平台", web: "Web", windows: "Windows", linux: "Linux", "linux-live": "Linux 轻量版", "linux-arm64": "Linux ARM64",
+    preview: "编辑器试玩", all: "全平台", web: "Web", windows: "Windows", linux: "Linux", "linux-live": "Linux 轻量版", "linux-arm64": "Linux ARM64",
     debug: "帧调试", video: "视频", check: "项目检查", doctor: "环境检查", imports: "资产导入"
 };
 const stages = {

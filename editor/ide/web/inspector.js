@@ -1,0 +1,127 @@
+import {state as S,act,$,el,span,btn,icon,file,blank,base,dir,ext,bytes,textOf,names,typeOf,glyph,on,guard,debounce,
+    fileIcon,url,demo,download,log,phone} from './core.js'
+import {menu} from './dialogs.js'
+import {group,pair,heading,properties,propertyActions} from './properties.js'
+import {thumbnail} from './resources.js'
+import {index,contextAt} from './symbols.js'
+import {codeView} from './editor.js'
+import {instantiate,compass} from './entities.js'
+
+function outline(root,t){
+    const info=index(t.path)
+    const imports=info.imports,symbols=info.symbols.filter(s=>s.depth===0||s.type==='function'||s.type==='class')
+    const list=group(root,'ListTree','符号大纲',String(symbols.length))
+    list.className='stack symbol-list'
+    for(const s of symbols){
+        const fn=s.type==='function',cls=s.type==='class'
+        const button=btn(cls?'Box':fn?'SquareFunction':s.import?'Import':'Variable',s.detail,
+            ()=>act.goto(t.path,s.line,s.column),s.signature,'symbol',14)
+        button.querySelector('svg').classList.add(cls?'type':fn?'fn':'var')
+        button.style.paddingLeft=(8+s.depth*14)+'px'
+        button.append(el('small','',s.line));button.dataset.line=s.line
+        list.append(button)
+    }
+    if(!symbols.length)list.append(span('此脚本还没有声明','small muted'))
+    if(imports.length){
+        const modules=group(root,'Import','导入模块',String(imports.length))
+        modules.className='stack symbol-list'
+        for(const imp of imports){
+            const link=btn('Braces',imp.path,()=>act.open(imp.path),imp.name,'symbol',14)
+            link.disabled=!file(imp.path)
+            modules.append(link)
+        }
+    }
+}
+function edges(root,path) {
+    const graph=S.graph
+    if(!graph)return
+    for(const [k,title] of [['to','被引用'],['from','依赖项']]){
+        const all=graph.edges.filter(e=>e[k]===path)
+        if(!all.length)continue
+        const box=group(root,'GitFork',title,String(all.length))
+        box.className='stack symbol-list'
+        const other=k==='to'?'from':'to',seen=new Set()
+        for(const edge of all) {
+            const name=edge[other]
+            if(seen.has(name))continue
+            seen.add(name)
+            const ref=btn('Link2',name,()=>k==='to'&&edge.line?act.goto(name,edge.line):act.open(name),base(name),'symbol',14)
+            ref.disabled=!file(name);box.append(ref)
+            if(seen.size===10)break
+        }
+        box.append(btn('ExternalLink','全部引用',()=>act.references(path),'查看全部引用','symbol',14))
+    }
+}
+function asset(root,f,selected) {
+    const kind=typeOf(f)
+    heading(root,glyph[kind]||'File',base(f.path),names[kind]||'文件',a=>act.fileMenu(f,a))
+    const details=group(root,'File','文件信息')
+    if(selected&&['image','model','scene','texture','font'].includes(kind)){
+        const box=el('div','resource-box')
+        thumbnail(f,box)
+        details.append(box)
+    }
+    if(selected&&kind==='audio'){
+        const audio=el('audio');audio.controls=true;audio.src=url('media',f.path);details.append(audio)
+    }
+    details.append(span(f.path,'file-path'))
+    pair(details,'大小',bytes(f.size||0))
+    if(f.dimensions)pair(details,'尺寸',f.dimensions)
+    if(f.duration)pair(details,'时长',f.duration)
+    if(f.cm)pair(details,'编码','UTF-8'+(f.bom?' BOM':'')+' · '+f.eol)
+    if(selected)details.append(btn('ExternalLink','打开文件',()=>act.open(f.path),'打开文件','solid',14))
+    details.append(btn('ClipboardCopy','复制路径',()=>act.copyText(f.path),'复制路径','solid',14))
+    if(kind==='prefab'&&S.scene&&!demo){
+        const item=S.scene.prefabs.items.find(i=>i.name+'.tnpf'===base(f.path))
+        if(item)details.append(btn('Boxes','添加到当前场景',async()=>{
+            await act.open(S.scene.path,'visual');await instantiate(item,'Game')
+        },'添加到当前场景','primary',14))
+    }
+    edges(root,f.path)
+}
+function draw() {
+    const root=$('inspector')
+    const previous=root.dataset.key
+    const t=S.tab
+    const key=(S.asset||t?.path||'')+S.inspecting+(S.selected||'')
+    const scroll=previous===key?root.scrollTop:0
+    root.dataset.key=key
+    root.replaceChildren()
+    if(S.inspecting==='asset'&&file(S.asset))asset(root,file(S.asset),true)
+    else if(!t)root.append(blank('SlidersHorizontal','选择一个资源或实体'))
+    else if(t.kind==='player')act.playerInspector(root)
+    else if(S.inspecting==='file')asset(root,t,false)
+    else if(t.kind==='scene'&&t.mode!=='source'&&t.path===S.scene?.path)properties(root)
+    else if(t.kind==='script'){
+        heading(root,'Braces',base(t.path),'Bid  ·  '+t.cm.doc.lines+' 行'+(t.editable?'':'  ·  只读'))
+        outline(root,t);edges(root,t.path)
+    }else if(t.kind==='scene'&&t.mode==='source'&&t.path===S.scene?.path){
+        heading(root,'Box',base(t.path),'场景源码')
+        const entities=group(root,'Layers','实体',String(S.scene.nodes.length))
+        entities.className='stack symbol-list'
+        for(const n of S.scene.nodes)entities.append(btn('Box',n.name,()=>{
+            const line=Array.from(S.scene.text).slice(0,n.start).join('').split('\n').length
+            return act.goto(t.path,line)
+        },n.name,'symbol',14))
+    }else if(t.kind==='scene'&&t.mode!=='source')root.append(blank('LoaderCircle','正在读取场景'))
+    else asset(root,t,false)
+    root.scrollTop=scroll
+}
+export function inspector() {
+    propertyActions()
+    act.drawInspector=draw
+    act.inspectorMenu=()=>menu($('right-mode'),[
+        ['SlidersHorizontal','跟随当前选择',()=>act.inspect()],['File','文件信息',()=>act.inspect('file')],
+        ['GitFork','引用关系',()=>act.references(S.asset||S.tab?.path)],['History','历史版本',()=>act.dock('history')],
+        null,['PanelRightClose','隐藏检查器',()=>act.toggle('right',false)]])
+    on('active',draw)
+    on('sdk',()=>{if(S.tab?.kind==='script')draw()})
+    on('graph',()=>{if(S.tab?.kind!=='scene'||S.asset)draw()})
+    on('scene',view=>compass(view.model))
+    on('change',debounce(t=>{if(t===S.tab&&t.kind==='script')draw()},450))
+    on('cursor',line=>{
+        const list=$('inspector').querySelectorAll('.symbol[data-line]')
+        const active=[...list].findLast(n=>+n.dataset.line<=line)
+        for(const row of list)row.classList.toggle('current',row===active)
+    })
+}

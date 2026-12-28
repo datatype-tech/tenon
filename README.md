@@ -1,6 +1,6 @@
 # Tenon
 
-[0.4.0 更新记录](CHANGELOG.md) · [工程升级与兼容](guides/compatibility.md) · [生产验收清单](guides/production.md)
+[Tenon 游戏编辑器与 Bid IDE](guides/ide.md) · [0.4.0 更新记录](CHANGELOG.md) · [工程升级与兼容](guides/compatibility.md) · [生产验收清单](guides/production.md)
 
 Tenon 是用 [Bid](https://github.com/datatype-tech/bid) 开发的树形游戏引擎。`Game` 是根实体，嵌套的实体组成世界。同一套 Bid 游戏源码可构建成网页游戏、Windows x86-64、Linux x86-64 和 [Linux ARM64](guides/arm64.md) 游戏。完整 Linux 运行时还可无头出图、导出过场动画和离线混音。
 
@@ -18,10 +18,10 @@ Tenon 是用 [Bid](https://github.com/datatype-tech/bid) 开发的树形游戏�
 ./bin/tenon play --game meridian --quality live
 ./bin/tenon render --scene meridian --quality photo -o atrium.png
 ./bin/tenon init Garden --template meridian
-./bin/tenon studio Garden
+./bin/tenon editor Garden
 ```
 
-用浏览器打开终端显示的本机地址，选择「编辑关卡」或导出目标。也可以直接运行 `./bin/tenon edit Garden/assets/Atrium.tnm` 打开关卡，或用 `./bin/tenon package Garden --target web -o Garden.html` 生成可双击运行的网页。
+用浏览器打开终端显示的本机地址，在[项目编辑器](guides/ide.md)内编辑场景和 Bid、管理资源，按 F5 运行或选择「导出」。用 `./bin/tenon editor --projects ~/Games` 浏览已有工作区或创建新游戏。也可以直接运行 `./bin/tenon edit Garden/assets/Atrium.tnm` 打开关卡，或用 `./bin/tenon package Garden --target web -o Garden.html` 生成可双击运行的网页。
 
 ## 先运行
 
