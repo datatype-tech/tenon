@@ -15,6 +15,15 @@ def parse(file):
     if (not isinstance(cells, list) or not 1 <= len(cells) <= 1024 or data.get("version") != 1 or
             any(not isinstance(row, dict) for row in cells)):
         raise ValueError("Expected world version 1 with 1–1024 regions")
+    for field, default, low, high in (("budget_kib", 32768, 64, 524288), ("blocks", 4, 1, 256),
+                                      ("prepare", 0, 0, 1024), ("prepare_ms", 0, 0, 1000),
+                                      ("lookahead", 2, 0, 60)):
+        n = data.get(field, default)
+        if (type(n) not in (int, float) or not low <= n <= high or
+                (field not in ("lookahead", "prepare_ms") and int(n) != n)):
+            raise ValueError(f"Invalid {field}")
+    if data.get("prepare_ms") and not data.get("prepare"):
+        raise ValueError("prepare_ms needs a positive prepare")
     return data
 
 
@@ -40,11 +49,6 @@ def write(root, data, source, output):
         if edge["from"] != edge["to"] and edge["field"] not in ("prefab", "recipe", "import") and not edge["to"].startswith("sdk/"):
             refs[edge["from"]].add(edge["to"])
     world = parse(template)
-    for field, default, low, high in (("budget_kib", 32768, 64, 524288), ("blocks", 4, 1, 256),
-                                      ("lookahead", 2, 0, 60)):
-        n = world.get(field, default)
-        if type(n) not in (int, float) or not low <= n <= high or (field != "lookahead" and int(n) != n):
-            raise ValueError(f"Invalid {field}")
     names = set()
     for row in world["regions"]:
         name = row.get("name")

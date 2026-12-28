@@ -88,7 +88,10 @@ const TenonDetails = (() => {
         ]);
         card('区域流送', [
             ['编码缓存',n('regionBytes','MiB')], ['预算',n('regionBudget','MiB')], ['本轮请求块',n('regionBlocks')],
-            ['等待读取',n('regionPending')], ['已淘汰',n('regionEvictions')], ['累计读取',n('regionTotal','MiB')]
+            ['等待读取',n('regionPending')], ['已淘汰',n('regionEvictions')], ['累计读取',n('regionTotal','MiB')],
+            ['本轮实体',n('regionEntities')], ['已准备实体',n('regionDone')], ['声明数',n('regionCount')],
+            ['场景准备',n('regionTime','ms')], ['候选已就绪',n('regionPrepared')], ['直接切换',n('regionHits')],
+            ['取消准备',n('regionCancelled')], ['准备失败',n('regionFailed')]
         ]);
         card('资源传输', [
             ['已请求块',n('requests')], ['已缓存块',n('blocks')], ['正在请求',n('active')],

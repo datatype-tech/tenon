@@ -28,7 +28,11 @@ def manifest(project, name):
             not isinstance(data.get("regions"), list) or not 1 <= len(data["regions"]) <= 1024):
         raise ValueError(f"Expected 1–1024 regions in {name!r}")
     budget = data.get("budget_kib", 32768)
-    if not isinstance(budget, int) or not 64 <= budget <= 524288:
+    prepare, duration = data.get("prepare", 0), data.get("prepare_ms", 0)
+    if (type(prepare) not in (int, float) or not 0 <= prepare <= 1024 or int(prepare) != prepare or
+            type(duration) not in (int, float) or not 0 <= duration <= 1000 or duration and not prepare):
+        raise ValueError("Invalid region preparation limit")
+    if type(budget) not in (int, float) or not 64 <= budget <= 524288 or int(budget) != budget:
         raise ValueError("Invalid region cache size")
     names = set()
     for region in data["regions"]:

@@ -16,7 +16,7 @@
 
 - [增量导入](guides/imports.md)能在构建时刷新压缩网格、几何分页、导航和流送贴图，支持工作台更新及离线检查。
 - `tenon mipmap` 烘焙[流送贴图](guides/mip-streaming.md)，可以按场景设置逐帧读块限制和驻留预算。Vulkan 和 WebGPU 可在设备上复用常驻层，在帧报告里追踪传输、回收和失败。
-- [虚拟网格](guides/virtual-mesh.md)能根据 Vulkan 堆预算、WebGPU 缓冲上限和场景占用调度 GPU 顶点页，支持[多地形](guides/detail.md)和[按区域预读](guides/regions.md)。
+- [虚拟网格](guides/virtual-mesh.md)能根据 Vulkan 堆预算、WebGPU 缓冲上限和场景占用调度 GPU 顶点页，支持[多地形](guides/detail.md)和[区域预读、分帧准备与切换](guides/regions.md)。
 - [glTF 管线](guides/scenes.md)新增 KHR 和 EXT meshopt 解码。`tenon meshpack` 支持无损压缩自包含 GLB。
 - WebGPU 继续使用计算光追。可启用[多线程 Wasm](guides/web-workers.md)并行执行 CPU 光追和摄影任务。完成的游戏可释放 Wasm 内存和计算缓冲区。
 

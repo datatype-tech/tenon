@@ -47,40 +47,7 @@ int32_t tenon_regions_add(int64_t id, int32_t group, const char* file) {
     Library* p = library(id);
     if (!p || p->epoch || (unsigned)group >= REGION_COUNT || !file || !*file)
         return 0;
-    char* path = region_path(file);
-    if (!path)
-        return 0;
-    unsigned index = 0;
-    while (index < p->count && strcmp(p->assets[index].path, path))
-        ++index;
-    if (index == p->count) {
-        RegionFile f = {.path = path};
-        if (index == REGION_FILES || !region_info(&f)) {
-            free(path);
-            return 0;
-        }
-        RegionFile* assets = realloc(p->assets, (index + 1) * sizeof(RegionFile));
-        if (!assets) {
-            free(path);
-            return 0;
-        }
-        p->assets = assets;
-        p->assets[p->count++] = f;
-    } else
-        free(path);
-    Region* region = p->groups + group;
-    for (unsigned i = 0; i < region->count; ++i)
-        if ((unsigned)region->files[i] == index)
-            return 1;
-    if (region->size + p->assets[index].size > p->budget)
-        return -1;
-    int* files = realloc(region->files, (region->count + 1) * sizeof(int));
-    if (!files)
-        return 0;
-    region->files = files;
-    region->files[region->count++] = (int)index;
-    region->size += p->assets[index].size;
-    return 1;
+    return region_add(p, group, file);
 }
 
 static bool reserve(Library* p, RegionFile* f) {
@@ -140,10 +107,13 @@ static int load(Library* p, Region* g) {
 
 int32_t tenon_regions_tick(int64_t id, int32_t current, int32_t predicted) {
     Library* p = library(id);
-    if (!p || selected || (unsigned)current >= REGION_COUNT || predicted < -1 || predicted >= REGION_COUNT)
+    if (!p || selected || current < -1 || current >= REGION_COUNT || predicted < -1 ||
+        predicted >= REGION_COUNT || (current < 0 && predicted >= 0))
         return -1;
     ++p->epoch;
     p->pending = p->spent = 0;
+    if (current < 0)
+        return 0;
     Region* g = p->groups + current;
     for (unsigned i = 0; i < g->count; ++i)
         p->assets[g->files[i]].pin = p->epoch;
@@ -175,16 +145,32 @@ const uint8_t* region_data(const char* file, int* length) {
     return region_lookup(selected, file, length);
 }
 
+void tenon_regions_stage(int64_t id, int32_t spent, int32_t done, int32_t count, int32_t flags, int64_t us) {
+    Library* p = library(id);
+    if (!p)
+        return;
+    p->stage[0] = spent;
+    p->stage[1] = done;
+    p->stage[2] = count;
+    p->stage[3] = !!(flags & 1);
+    p->stage[4] += !!(flags & 2);
+    p->stage[5] += !!(flags & 4);
+    p->stage[6] += !!(flags & 8);
+    p->stage[7] = us;
+}
+
 int64_t tenon_regions_metric(int64_t id, int32_t key) {
     Library* p = library(id);
     if (!p)
         return -1;
+    if (key >= 8 && key < 16)
+        return p->stage[key - 8];
     const int64_t values[] = {p->used,p->budget,p->read,p->evicted,p->pending,p->deferred,p->spent,p->count};
     return (unsigned)key < sizeof(values) / sizeof(*values) ? values[key] : -1;
 }
 
 int64_t tenon_regions_total(int32_t key) {
-    if ((unsigned)key >= 8)
+    if ((unsigned)key >= 16)
         return -1;
     int64_t sum = 0;
     for (int i = 0; i < LIBRARIES; ++i)

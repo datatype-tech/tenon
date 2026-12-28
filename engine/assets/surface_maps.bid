@@ -1,3 +1,18 @@
+var pattern(name) => {
+    const codes=["none","tile","wood","stone","strata","moss"];
+    for (i in 0..6) if (codes[i]==name) return i;
+    return -1;
+}
+
+var check_shared(f,name) => {
+    for (key in ["color","metallic","roughness","transmission","ior","emission","pattern",
+                 "scale","tint","amount","albedo_map","metal_rough_map","emissive_map",
+                 "normal_map","occlusion_map","opacity_map","opacity","alpha","cutoff",
+                 "mip_kib","mip_blocks","mip_pixels"])
+        if (f.has(key)) return key+" would override shared material "+name;
+    return "";
+}
+
 // Read the maps before applying alpha flags so virtual and static slots share the same material.
 var apply(scene,folder,f,mat) => {
     const maps=["albedo_map","metal_rough_map","emissive_map","normal_map","occlusion_map"];

@@ -51,6 +51,7 @@ const display = video(canvas,gpu,query,limit,()=>engine,english,workers);
 const size = viewport(canvas,query,limit,number,()=>engine,display,remap);
 const host = {
     ...blocks.imports,
+    seconds: () => performance.now()*0.001,
     script(key,remaining,ptr) {
         const v=monitor.checkpoint(key,ptr);
         if (key!==-3 || !v) return v;

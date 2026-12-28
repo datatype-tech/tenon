@@ -21,7 +21,7 @@ try {
             'location.search.includes("missing=1")&&String(src).includes('+JSON.stringify(blocked)+')'+
             '?Promise.resolve(new Response(null,{status:404})):actualFetch(src,...args)'});
         async function run(url,render,missing=false) {
-            const target=url+'?width=240&rays=128&debug=1&stride=1&ticks=20&fx=0&no-audio=1&renderer='+
+            const target=url+'?width=240&rays=128&debug=1&stride=1&ticks=38&fx=0&no-audio=1&renderer='+
                 render+(missing?'&missing=1':'');
             await call('Page.navigate',{url:target});
             for(let i=0;i<1200;i++){
@@ -29,7 +29,7 @@ try {
                 assert.deepEqual(errors,[]);
                 const d=await script('location.href==='+JSON.stringify(target)+'&&({...document.querySelector("canvas")?.dataset})');
                 if(d?.state==='error') throw new Error(await script('document.body.innerText'));
-                if(d?.state!=='complete'||(render==='gpu' && +d.completed<20)) continue;
+                if(d?.state!=='complete'||(render==='gpu' && +d.completed<38)) continue;
                 assert.equal(d.renderer,render==='gpu'?'webgpu':'wasm-rt');
                 console.log(d.renderer,d.result);
                 assert.match(d.result,missing?/2 swaps [|] Town/:/3 swaps [|] East [|] warm 1/);
@@ -42,10 +42,18 @@ try {
                     const traces=JSON.parse(await file.text()).samples;
                     return traces.map(t=>t.regions);
                 })()`);
-                assert.equal(stats.length,20);
-                assert.ok(stats.every(s=>s.bytes<=s.budget && s.budget===262144 && s.spent<=1));
+                assert.equal(stats.length,38);
+                assert.ok(stats.every(s=>s.bytes<=s.budget && s.budget===196608 && s.spent<=1 && s.entities<=1));
                 assert.ok(stats[0].pending>0 && stats[12].evicted>0);
                 const end=stats.at(-1);
+                assert.equal(end.failed,1);
+                assert.equal(end.hits,missing?1:2);
+                assert.ok(stats.some(s=>s.prepared && s.done===4 && s.total===4));
+                const switches=missing?[18]:[18,35];
+                for (const index of switches) {
+                    assert.equal(stats[index].spent+stats[index].entities,0);
+                    assert.equal(stats[index-1].prepared,1);
+                }
                 if(missing) assert.ok(end.blocks.failed>0);
                 else {
                     assert.equal(end.readBytes,410987);

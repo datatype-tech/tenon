@@ -14,7 +14,9 @@ const TenonTrace = (() => {
         mipRead:mib(m?.readBytes), mipUp:m?.promotions, mipDown:m?.drops, mipCount:m?.count,
         mipWaiting:m?.pending, mipErrors:m?.failed, mipLimited:m?.limited, mipStaged:mib(m?.staged)});
     const regions = r => ({regionBytes:mib(r?.bytes), regionBudget:mib(r?.budget), regionTotal:mib(r?.readBytes),
-        regionEvictions:r?.evicted, regionPending:r?.pending,regionBlocks:r?.spent});
+        regionEvictions:r?.evicted, regionPending:r?.pending,regionBlocks:r?.spent,
+        regionEntities:r?.entities, regionDone:r?.done, regionCount:r?.total, regionPrepared:r?.prepared,
+        regionHits:r?.hits, regionCancelled:r?.cancelled, regionFailed:r?.failed, regionTime:numeric(r?.prepareUs) ? r.prepareUs/1000 : undefined});
     const slots = p => ({gpuSlots:p?.active, gpuResident:p?.resident, gpuLimit:p?.budget,
         gpuBinding:mib(p?.binding), gpuFixed:mib(p?.fixed),
         heapBudget:p?.heapBudget>0 ? mib(p.heapBudget) : undefined,
@@ -113,7 +115,7 @@ const TenonTrace = (() => {
         heapUsage:['驱动估计用量','MiB'], heapBudget:['驱动预算','MiB'],
         mipBytes:['贴图驻留','MiB'], mipBudget:['贴图预算','MiB'], mipRead:['贴图累计读取','MiB'],
         mipUp:['累计升级','级'], mipDown:['累计回收','级'], mipErrors:['损坏层级','级'],
-        vertexWrite:['顶点写入','MiB'], regionBytes:['区域缓存','MiB'], regionTotal:['区域累计读取','MiB']
+        vertexWrite:['顶点写入','MiB'], regionTime:['场景准备','ms'], regionBytes:['区域缓存','MiB'], regionTotal:['区域累计读取','MiB']
     };
     function csv(rows) {
         const keys = Object.keys(metrics);

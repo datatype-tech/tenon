@@ -1,4 +1,4 @@
-// A region's binary dependencies stream before a synchronous TML import.
+// Encoded files stream first. A world can also stage decoded declarations over multiple ticks.
 // The previously decoded scene stays drawable through misses and I/O failures.
 private var std=import("std");
 private var math=import("std.math");
@@ -28,6 +28,11 @@ var World() => {
     var changed=false;
     var warmed=false;
     private var handle=0;
+    private var stage=import("engine.assets.staging").Stage();
+    var preparing() => stage.region;
+    var prepared() => stage.ready;
+    var preparation_error() => stage.error;
+    var retry() => stage.clear(false);
     private var names=c.strings();
     private var levels=c.strings();
     private var bounds=c.doubles();
@@ -37,6 +42,7 @@ var World() => {
     var metric(key) => io.metric(handle,key);
     var ready() => current>=0;
     var close() => {
+        stage.clear(false);
         if (handle>0) io.close(handle);
         if (current>=0) scene.release();
         scene=render.Scene();
@@ -89,12 +95,17 @@ var World() => {
         var header=fields.Fields(doc.value);
         const budget=header.number("budget_kib",32768.0);
         const rate=header.number("blocks",4.0);
+        const prepare=header.number("prepare",0.0);
+        stage.milliseconds=header.number("prepare_ms",0.0);
         horizon=header.number("lookahead",2.0);
         const parts=std.result(doc.value.get("regions"));
         if (header.number("version",0.0)!=1.0 || header.error!="" ||
             !natural(budget,64.0,524288.0) || !natural(rate,1.0,256.0) ||
+            !natural(prepare,0.0,1024.0) || !(stage.milliseconds>=0.0 && stage.milliseconds<=1000.0) ||
+            (prepare==0.0 && stage.milliseconds!=0.0) ||
             !(horizon>=0.0 && horizon<=60.0) || !parts.ok || parts.value.kind()!="array" ||
             parts.value.length()<1 || parts.value.length()>1024) return this.fail("invalid world settings");
+        stage.limit=num(prepare);
         handle=io.open(num(budget),num(rate));
         if (handle<=0) return this.fail("cannot allocate region stream");
         const folder=path.dirname(filename);
@@ -122,6 +133,22 @@ var World() => {
         return best;
     }
 
+    private var staged(target,next) => {
+        const activate=target>=0 && target!=current;
+        const index=activate ? target : (next==current ? -1 : next);
+        const status=stage.run(handle,index,index<0 ? "" : levels.get(index),activate);
+        warmed=!activate && stage.buffered;
+        if (!activate) return target<0 ? 0 : 1;
+        if (status<0) error=stage.error;
+        if (status<=0) return status;
+        if (current>=0) scene.release();
+        scene=stage.work.scene;
+        stage.clear(true);
+        current=target;
+        changed=true;
+        return 1;
+    }
+
     // A tick returns 1 when the target is active, 0 while pending or outside,
     // and -1 on a recoverable failure. Check ready() before drawing.
     var advance(target,next) => {
@@ -132,7 +159,8 @@ var World() => {
             error="invalid region";
             return -1;
         }
-        if (target<0 && next<0) return 0;
+        if (stage.limit>0) return this.staged(target,next);
+        if (target<0 && next<0) { io.tick(handle,-1,-1); return 0; }
         const state=io.tick(handle,target<0 ? next : target,target<0 ? -1 : next);
         if (state<0) { error="region block unavailable"; return -1; }
         warmed=state==3 || (target<0 && state==1);

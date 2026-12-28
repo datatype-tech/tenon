@@ -28,13 +28,16 @@ def play(name, *cmd):
     trace = name + ".json"
     renderer = "gpu" if gpu and name == "linux" else "software"
     log = run(*cmd, "--headless", "--width", "240", "--height", "135", "--rays", "128",
-              "--ticks", "20", "--stride", "1", "--no-audio", "--debug", "--trace", trace,
+              "--ticks", "38", "--stride", "1", "--no-audio", "--debug", "--trace", trace,
               "--capture", name + ".png", "--renderer", renderer)
     assert "3 swaps | East | warm 1 | bytes 410987" in log, log
     events = json.loads((root / trace).read_text())["traceEvents"]
     samples = [e["args"]["regions"] for e in events if e["name"] == "trace"]
-    assert len(samples) == 20 and samples[-1]["files"] == 4
-    assert all(s["spent"] <= 1 and s["bytes"] <= s["budget"] == 262144 for s in samples)
+    assert len(samples) == 38 and samples[-1]["files"] == 4
+    assert all(s["spent"] <= 1 and s["entities"] <= 1 and s["bytes"] <= s["budget"] == 196608 for s in samples)
+    assert samples[17]["prepared"] == 1 and samples[34]["prepared"] == 1
+    assert samples[-1]["hits"] == 2 and samples[-1]["failed"] == 1
+    assert all(not samples[i]["entities"] and not samples[i]["spent"] for i in (18, 35))
     assert samples[0]["pending"] and samples[12]["evicted"] and samples[-1]["readBytes"] == 410987
 
 
@@ -43,6 +46,8 @@ with tempfile.TemporaryDirectory(prefix="tenon-world-") as work:
     game = root / "River"
     run(cli, "init", game)
     file, data = project(game)
+    data.update(prepare=1, budget_kib=192)
+    file.write_text(json.dumps(data))
     template = file.parent / "zones.json"
     template.write_text(json.dumps({**data, "regions": [
         {k: v for k, v in row.items() if k != "files"} for row in data["regions"][:3]]}))
@@ -50,6 +55,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-world-") as work:
     run(cli, "assets", game, "--world", template, "-o", planned)
     for a, b in zip(json.loads(planned.read_bytes())["regions"], data["regions"]):
         assert a["name"] == b["name"] and a["files"] == sorted(b["files"])
+    assert json.loads(planned.read_bytes())["prepare"] == 1
     template.unlink()
     planned.unlink()
     shutil.copyfile(Path(__file__).with_suffix(".bid"), game / "game.bid")

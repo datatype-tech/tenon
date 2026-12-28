@@ -47,12 +47,28 @@ def main():
         file, data = project(folder)
         invalid = []
         for i, params in enumerate([{"budget_kib": 128}, {"blocks": 0}, {"regions": []},
+                                    {"prepare": -1}, {"prepare": 1.5}, {"prepare": 1025},
+                                    {"prepare": False}, {"prepare": 0, "prepare_ms": 1.0},
+                                    {"prepare": 1, "prepare_ms": 1001},
                                     {"regions": [dict(data["regions"][0], files=["../untrusted.jpg"])]}]):
             other = file.parent / f"Invalid{i}.tnw"
             other.write_text(json.dumps(dict(data, **params)))
             invalid.append(other)
         subprocess.run([sys.argv[1], "run", "-O2", "--root", ROOT, "--link", sys.argv[2],
                         ROOT / "tests/bid/regions.bid", "--", file, *invalid], check=True, timeout=120)
+
+
+        wrong = file.parent / "Wrong.tnm"
+        wrong.write_text("""level Wrong {
+            entity Floor { type=box; albedo_map="west.png"; }
+            entity Missing { type=sphere; material=Unknown; }
+        }""")
+        data["regions"].append(dict(data["regions"][0], name="Wrong", level=wrong.name))
+        staged, timed = file.parent / "Staged.tnw", file.parent / "Timed.tnw"
+        staged.write_text(json.dumps(dict(data, budget_kib=192, prepare=1)))
+        timed.write_text(json.dumps(dict(data, prepare=2, prepare_ms=0.00001)))
+        subprocess.run([sys.argv[1], "run", "-O2", "--root", ROOT, "--link", sys.argv[2],
+                        ROOT / "tests/bid/stage.bid", "--", staged, timed], check=True, timeout=120)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,22 @@
 #include "regions.h"
 #include "page_format.h"
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef TENON_PORTABLE
+#ifdef __wasm__
+__attribute__((import_module("tenon"), import_name("seconds")))
+#endif
+extern double port_seconds(void);
+double tenon_regions_clock(void) { return port_seconds(); }
+#else
+#include <time.h>
+double tenon_regions_clock(void) {
+    struct timespec t;
+    return clock_gettime(CLOCK_MONOTONIC, &t) == 0 ? t.tv_sec + t.tv_nsec * 1e-9 : 0.0;
+}
+#endif
 
 #ifdef TENON_PORTABLE
 #include "resources.h"
@@ -107,4 +123,41 @@ const uint8_t* region_lookup(const Library* selected, const char* file, int* len
     if (match)
         *length = (int)match->size;
     return match ? match->data : NULL;
+}
+
+int region_add(Library* p, int32_t group, const char* file) {
+    char* path = region_path(file);
+    if (!path)
+        return 0;
+    unsigned index = 0;
+    while (index < p->count && strcmp(p->assets[index].path, path))
+        ++index;
+    if (index == p->count) {
+        RegionFile f = {.path = path};
+        if (index == REGION_FILES || !region_info(&f)) {
+            free(path);
+            return 0;
+        }
+        RegionFile* assets = realloc(p->assets, (index + 1) * sizeof(RegionFile));
+        if (!assets) {
+            free(path);
+            return 0;
+        }
+        p->assets = assets;
+        p->assets[p->count++] = f;
+    } else
+        free(path);
+    Region* region = p->groups + group;
+    for (unsigned i = 0; i < region->count; ++i)
+        if ((unsigned)region->files[i] == index)
+            return 1;
+    if (region->size + p->assets[index].size > p->budget)
+        return -1;
+    int* files = realloc(region->files, (region->count + 1) * sizeof(int));
+    if (!files)
+        return 0;
+    region->files = files;
+    region->files[region->count++] = (int)index;
+    region->size += p->assets[index].size;
+    return 1;
 }

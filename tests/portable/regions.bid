@@ -19,12 +19,12 @@ var Game() => {
     var pilot() => import("tenon.engine.gameplay.command").Command();
     var draw(id,capture) => {
         frame++;
-        const x=frame<=10 ? 0.0 : (frame<=12 ? 10.0 : (frame<=19 ? 20.0 : 30.0));
+        const x=frame<=18 ? 0.0 : (frame<=35 ? 10.0 : (frame<=37 ? 20.0 : 30.0));
         const result=world.tick(x,0.0,x<20.0 ? 5.0 : 0.0,0.0);
         if (world.changed) swaps++;
         if (world.warmed) warm=true;
-        if (world.metric(0)>world.metric(1) || world.metric(6)>1) return false;
-        if (result<0 && frame<20) {
+        if (world.metric(0)>world.metric(1) || world.metric(6)>1 || world.metric(8)>1) return false;
+        if (result<0 && frame<38) {
             print("regions: {str}\n",world.error);
             return false;
         }
@@ -33,7 +33,7 @@ var Game() => {
     }
     var audio(samples) => true;
     var live(seconds) => true;
-    var stats() => print("River | {num} swaps | {str} | warm {num} | bytes {num} | evicted {num}\n",
-        swaps,world.name(world.current),warm ? 1 : 0,world.metric(2),world.metric(3));
+    var stats() => print("River | {num} swaps | {str} | warm {num} | bytes {num} | evicted {num} | hits {num}\n",
+        swaps,world.name(world.current),warm ? 1 : 0,world.metric(2),world.metric(3),world.metric(12));
     var end(ok) => { world.close(); loading.release(); return true; }
 }

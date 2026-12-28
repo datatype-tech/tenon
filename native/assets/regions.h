@@ -22,10 +22,12 @@ typedef struct {
     int64_t id;
     uint64_t epoch, clock, read, evicted, deferred;
     uint32_t budget, used, rate, count, pending, spent;
+    int64_t stage[8];
     RegionFile* assets;
     Region groups[REGION_COUNT];
 } Library;
 
+int region_add(Library* p, int32_t group, const char* file);
 char* region_path(const char* path);
 bool region_info(RegionFile* file);
 int region_block(RegionFile* file, uint32_t length);

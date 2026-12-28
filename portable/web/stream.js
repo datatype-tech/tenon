@@ -115,7 +115,8 @@ export function meshStream(memory) {
 export function residency(metric,streaming) {
     const regions = metric(17)>0 ? {bytes:metric(16),budget:metric(17),readBytes:metric(18),
         evicted:metric(19),pending:metric(20),deferred:metric(21),spent:metric(22),
-        files:metric(23),blocks:streaming()} : undefined;
+        files:metric(23),entities:metric(24),done:metric(25),total:metric(26),prepared:metric(27),
+        hits:metric(28),cancelled:metric(29),failed:metric(30),prepareUs:metric(31),blocks:streaming()} : undefined;
     const pages = metric(0) ? {count:metric(0), resident:metric(4), bytes:metric(2),
         budget:metric(3), reads:metric(5), readBytes:metric(6), evicted:metric(7),
         pending:metric(8), limited:metric(9), blocks:streaming()} : undefined;

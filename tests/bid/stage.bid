@@ -1,0 +1,60 @@
+private var test=import("std.test");
+private var proc=import("std.process");
+
+var main() => {
+    var w=import("engine.assets.regions").World();
+    test.assert(w.open(proc.arg(1)),"open staged world");
+    var frames=0;
+    while (frames<10 && !w.ready()) {
+        const status=w.advance(0,1);
+        test.assert(status>=0 && w.metric(6)<=1 && w.metric(8)<=1,"bounded load");
+        if (status==0) test.assert(!w.ready(),"hide partial scene");
+        frames++;
+    }
+    test.assert(frames==4 && w.current==0 && w.metric(9)==3 && w.metric(10)==3,"first activation");
+    const atlas=w.scene.images();
+    for (i in 0..4) {
+        test.assert(w.advance(0,1)==1 && !w.changed && w.preparing()==1 && !w.prepared() &&
+                    w.metric(6)<=1 && w.metric(8)<=1,"one block, one declaration");
+    }
+    test.assert(w.warmed && w.metric(9)==2 && w.metric(10)==4 && w.metric(3)>0 &&
+                w.scene.images()==atlas && w.scene.world.find("Crate")<0,"candidate remains private");
+    test.assert(w.advance(1,2)==0 && w.current==0 && w.metric(9)==3,"continue partial after crossing");
+    test.assert(w.advance(1,2)==1 && w.current==1 && w.changed && w.scene.world.find("Crate")>0 &&
+                w.metric(12)==0,"glTF children are not extra declarations");
+    const town=w.scene.images();
+    for (i in 0..7) {
+        test.assert(w.advance(1,2)==1 && w.metric(0)<=w.metric(1) && w.metric(6)<=1 &&
+                    w.metric(8)<=1 && w.metric(15)>=0 && w.scene.images()==town,"stage ahead under pressure");
+    }
+    const bytes=w.metric(2);
+    test.assert(w.prepared() && w.preparing()==2 && w.warmed && w.metric(11)==1 &&
+                bytes==410987,"one cached copy of shared model");
+    test.assert(w.advance(2,-1)==1 && w.changed && w.current==2 && w.metric(6)==0 &&
+                w.metric(8)==0 && w.metric(2)==bytes && w.metric(12)==1 && !w.prepared(),
+                "hot activation needs no reads or import");
+    test.assert(w.advance(2,3)==1 && w.error=="" && w.preparation_error()!="" &&
+                w.metric(14)==1,"malformed prediction isolated");
+    test.assert(w.advance(3,-1)<0 && w.error!="" && w.metric(14)==1 && w.current==2,
+                "remember failure, preserve current scene");
+    w.retry();
+    test.assert(w.advance(3,-1)<0 && w.metric(14)==2,"explicit retry");
+    const east=w.scene.images();
+    for (i in 0..32) {
+        for (j in 0..4) w.advance(2,0);
+        test.assert(w.prepared() && w.preparing()==0,"staged scene has its own atlas");
+        test.assert(w.advance(2,-1)==1 && w.preparing()<0 && !w.warmed && w.metric(13)==i+1 &&
+                    w.current==2 && w.scene.images()==east,"turn back, release candidate");
+    }
+    for (i in 0..3) w.advance(2,4);
+    test.assert(w.preparation_error().contains("unknown material") && w.current==2 &&
+                w.metric(14)==3 && w.metric(8)==0,"release partial resources after semantic error");
+    test.assert(w.advance(-1,0)==0 && w.preparing()==0,"prepare from outside");
+    for (i in 0..5) w.advance(-1,0);
+    test.assert(w.prepared() && w.advance(0,-1)==1 && w.metric(12)==2,"activate from outside");
+    test.assert(w.open(proc.arg(2)) && w.preparing()== -1 && w.metric(12)==0,"fresh deadline");
+    for (i in 0..15) w.advance(1,-1);
+    test.assert(w.current==1 && w.scene.world.find("Crate")>0,"soft deadline still makes progress");
+    w.close();
+    return test.report();
+}

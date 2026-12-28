@@ -1,0 +1,75 @@
+// Hold one decoded candidate. The active scene owns all its imports and no
+// longer pins encoded files, even when two neighbouring cells exceed the cache.
+private var io=import("native.regions");
+private var assets=import("engine.assets.level");
+private var std=import("std");
+
+var Stage() => {
+    var work=assets.Preparation();
+    var limit=0;
+    var milliseconds=0.0;
+    var region= -1;
+    var buffered=false;
+    var ready=false;
+    var error="";
+    private var failed=false;
+    private var started=false;
+    private var events=0;
+    private var spent=0;
+
+    // A take transfers the scene and its native handles to World.
+    var clear(take) => {
+        if (started && !take) work.scene.release();
+        if (started) work=assets.Preparation();
+        region= -1; buffered=false; ready=false;
+        started=false; failed=false; error="";
+    }
+    private var fail(reason) => {
+        error=reason;
+        events+=8;
+        failed=true;
+        if (started) work.scene.release();
+        return -1;
+    }
+    private var progress(handle,file,until) => {
+        if (region<0 || failed || ready) {
+            io.tick(handle,-1,-1);
+            return failed ? -1 : (ready ? 1 : 0);
+        }
+        error="";
+        const result=io.tick(handle,region,-1);
+        if (result<0) { error="region block unavailable"; return -1; }
+        if (result==0) return 0;
+        buffered=true;
+        if (!started) {
+            const source=std.result(import("std.fs").read(file));
+            if (!source.ok) return this.fail("cannot read "+file);
+            work.begin(source.value,file,true);
+            started=true;
+            if (work.error!="") return this.fail(work.error);
+            if (until>0.0 && io.clock()>=until) return 0;
+        }
+        if (io.select(handle)!=1) return this.fail("cannot select region cache");
+        const before=work.processed;
+        const state=work.step(limit,until);
+        io.select(0);
+        spent=work.processed-before;
+        if (state<0) return this.fail(work.error);
+        ready=state==1;
+        return state;
+    }
+    var run(handle,index,file,activate) => {
+        const start=io.clock();
+        events=0; spent=0;
+        if (region!=index) {
+            if (region>=0 && !failed) events+=4;
+            this.clear(false);
+            region=index;
+        }
+        if (ready && activate) events+=2;
+        const state=this.progress(handle,file,milliseconds>0.0 ? start+milliseconds*0.001 : 0.0);
+        io.stage(handle,spent,work.processed,work.total,events+(ready && !activate ? 1 : 0),
+                 num((io.clock()-start)*1e6));
+        return state;
+    }
+}

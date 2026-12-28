@@ -90,13 +90,14 @@ static void metadata(void) {
             port_looks[config[FILTER]], (long long)tenon_pages_total(0),
             (long long)tenon_pages_total(4), (long long)tenon_pages_total(8),
             (long long)tenon_pages_total(2));
-    if (tenon_regions_total(1))
-        fprintf(out, ",\"regions\":{\"bytes\":%lld,\"budget\":%lld,\"readBytes\":%lld,"
-                     "\"evicted\":%lld,\"pending\":%lld,\"deferred\":%lld,\"spent\":%lld,\"files\":%lld}",
-                (long long)tenon_regions_total(0), (long long)tenon_regions_total(1),
-                (long long)tenon_regions_total(2), (long long)tenon_regions_total(3),
-                (long long)tenon_regions_total(4), (long long)tenon_regions_total(5),
-                (long long)tenon_regions_total(6), (long long)tenon_regions_total(7));
+    if (tenon_regions_total(1)) {
+        const char* keys[] = {"bytes", "budget", "readBytes", "evicted", "pending", "deferred", "spent", "files",
+                              "entities", "done", "total", "prepared", "hits", "cancelled", "failed", "prepareUs"};
+        fputs(",\"regions\":{", out);
+        for (int i = 0; i < 16; ++i)
+            fprintf(out, "%s\"%s\":%" PRId64, i ? "," : "", keys[i], tenon_regions_total(i));
+        fputc('}', out);
+    }
     if (view.atlas && tenon_texture_metric(view.atlas, 7) > 0) {
         const char* keys[] = {"bytes", "budget", "readBytes", "promotions", "drops", "pending",
                               "spent", "count", "failed", "limited", "roots", "staged"};
