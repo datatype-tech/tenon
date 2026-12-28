@@ -1,0 +1,50 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var json=import("std.json");
+private var arg(i) => import("std.process").arg(i);
+private var distance(a,b) => {
+    var x=0.0;
+    for (i in 0..a.length()) x=math.max(x,math.abs(a.get(i)-b.get(i)));
+    return x;
+}
+
+var main() => {
+    var doc=import("engine.assets.gltf").Import(arg(1));
+    const rig=doc.scene.rig;
+    var m=import("engine.animation.machine").Machine();
+    test.assert(doc.error=="" && !m.advance(rig,0.1) && m.open(rig,arg(2)) && m.state=="Idle","bind entry");
+    test.assert(!m.fire("speed") && !m.set("jump",1.0) && !m.set("missing",1.0) && !m.advance(rig,-0.1),"typed inputs");
+    test.assert(m.set("speed",0.3) && m.advance(rig,0.04) && m.state=="Walk" && m.weight()==0.0,"enter transition");
+    const start=rig.pose.snapshot();
+    rig.sample(rig.clips.find("Idle"),0.04,true);
+    test.assert(distance(start,rig.pose)<1e-8,"no pose pop");
+    test.assert(m.advance(rig,0.09) && math.abs(m.weight()-0.5)<1e-9 && distance(start,rig.pose)>0.001,"half blend");
+    const half=rig.pose.snapshot();
+    test.assert(m.set("speed",1.0) && m.fire("jump") && m.advance(rig,0.0) && m.state=="Jump" &&
+        distance(half,rig.pose)<1e-8 && m.transition==0,"priority and interrupt");
+    const seconds=rig.clips.duration.get(rig.clips.find("Jump"))/1.1;
+    test.assert(m.advance(rig,seconds*0.5) && m.state=="Jump" && math.abs(m.progress()-0.5)<1e-9 &&
+        rig.commit(doc.scene),"speed and skinning");
+    test.assert(m.advance(rig,seconds*0.51) && m.state=="Idle" && m.transition==1,"exit time");
+    test.assert(m.advance(rig,0.1) && m.state=="Walk" && m.advance(rig,0.1) && m.state=="Run","one edge per tick");
+    test.assert(m.set("speed",0.67) && m.advance(rig,0.4) && m.state=="Run" && m.weight()==1.0,"hysteresis");
+    test.assert(!m.play(rig,"x",0.1) && !m.play(rig,"Run",-0.1) && m.play(rig,"Idle",0.0),"direct play");
+    const graph=json.parse(import("std.fs").read(arg(2)));
+    for (fields in ["[{\"name\":\"Idle\",\"clip\":\"missing\"}]",
+        "[{\"name\":\"Idle\",\"clip\":\"Walk\"},{\"name\":\"Idle\",\"clip\":\"Idle\"}]",
+        "[{\"name\":\"Idle\",\"clip\":\"Walk\",\"speed\":0}]",
+        "[{\"name\":\"Idle\",\"clip\":\"Walk\",\"loop\":0}]"]) {
+        test.assert(!m.load(rig,graph.put("states",json.parse(fields))) && m.error!="" && m.state=="Idle",
+            "bad node leaves active graph intact");
+    }
+    for (edges in ["[{\"from\":\"Run\",\"to\":\"Missing\"}]",
+        "[{\"from\":\"Run\",\"to\":\"Idle\",\"fade\":-1}]",
+        "[{\"from\":\"Run\",\"to\":\"Walk\",\"test\":\"bogus\"}]",
+        "[{\"from\":\"Run\",\"to\":\"Idle\",\"test\":\"event\"}]",
+        "[{\"from\":\"Run\",\"to\":\"Idle\",\"test\":\">\",\"input\":\"x\"},{\"from\":\"*\",\"to\":\"Walk\",\"test\":\"event\",\"input\":\"x\"}]"]) {
+        test.assert(!m.load(rig,graph.put("transitions",json.parse(edges))) && m.error!="","bad edge");
+    }
+    test.assert(m.load(rig,graph) && m.advance(rig,0.5) && m.state=="Idle" && m.error=="","reset inputs");
+    doc.scene.release();
+    return test.report();
+}

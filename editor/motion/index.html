@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Tenon · 动画状态机</title>
+<style>/*STYLE*/</style>
+<header>
+ <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 5h28v6H19v17h-6V11H2zM2 15h6v6H2zm22 0h6v6h-6z"/></svg>TENON</div>
+ <div class="title">动画状态机</div><span class="name" id="title"></span>
+ <nav>
+  <button id="undo" aria-label="撤销" title="撤销 Ctrl Z">↶</button><button id="redo" aria-label="重做" title="重做 Ctrl Shift Z">↷</button>
+  <button id="open">导入</button><input type="file" id="file" hidden accept=".tnam,.json">
+  <button id="save" class="primary">导出 .tnam</button>
+ </nav>
+</header>
+<main>
+ <section class="board">
+  <div class="toolbar"><h2>状态图</h2><span id="count"></span><select aria-label="选择状态" id="pick"></select>
+   <button id="add">＋ 状态</button><button id="connect">＋ 过渡</button>
+   <button id="fit">居中</button>
+  </div>
+  <svg id="map" aria-label="动作状态与有向过渡" viewBox="0 0 800 360">
+   <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+     <path d="M0 0L8 4 0 8Z" fill="#87929e"/>
+    </marker>
+   </defs>
+   <g id="paths"></g><g id="nodes"></g>
+  </svg>
+  <div class="caption"><span>拖动节点排布 · 点选连线编辑条件</span><span id="entry"></span></div>
+ </section>
+ <section class="watch">
+  <div class="toolbar"><h2>骨骼预览</h2><span id="boneCount"></span><button id="reset">重置</button><button id="pause">暂停</button></div>
+  <div class="stage">
+   <div class="current"><small id="now"></small><strong id="playing"></strong></div>
+   <svg id="pose" viewBox="0 0 340 230" aria-label="采样骨骼示意"></svg>
+   <output id="seconds"></output>
+   <input aria-label="观察角度" type="range" min="-180" max="180" value="24" id="angle">
+  </div>
+  <div class="scrub"><input aria-label="动作进度" type="range" min="0" max="1000" value="0" id="playhead"></div>
+  <div id="signals"></div>
+ </section>
+ <section class="rules">
+  <div class="toolbar"><h2>过渡优先级</h2><span>自上向下，每步触发一条</span></div>
+  <div class="table"><div class="row headings"><span>#</span><span>起点</span><span>终点</span><span>条件</span><span>退出</span><span>渐变</span></div>
+  <div id="list"></div></div>
+ </section>
+ <section class="edit">
+  <div class="toolbar"><h2 id="heading">状态属性</h2><span id="chosen"></span><button id="remove">移除</button></div>
+  <form id="fields"></form><div id="actions"></div>
+ </section>
+</main>
+<footer><span id="message" role="status">就绪</span><span id="info">本地编辑 · 骨骼示意按模型片段采样</span></footer>
+<script id="source" type="application/json">/*DATA*/</script>
+<script>
+'use strict';
+/*SCRIPT*/
+</script>
+</html>

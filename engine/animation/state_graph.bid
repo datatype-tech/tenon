@@ -1,0 +1,119 @@
+// Resolve all clip and signal names when loading. Edge declaration order
+// breaks ties, including transitions originating at any state ("*").
+private var c=import("std.collections");
+private var std=import("std");
+private var math=import("std.math");
+private var fields=import("engine.tml.fields");
+private var number(i) => import("std.json").from_integer(i).encode();
+private var label(text) => text.bytes()>0 && text.bytes()<=128 && text!="*";
+private var keys(doc,allowed) => {
+    if (doc.kind()!="object") return false;
+    var seen=c.set();
+    for (i in 0..doc.length()) {
+        const key=doc.key(i);
+        if (seen.has(key) || key.contains("|") || !allowed.contains("|"+key+"|")) return false;
+        seen.add(key);
+    }
+    return true;
+}
+
+var Graph() => {
+    var names=c.strings();
+    var clips=c.numbers();
+    var durations=c.doubles();
+    var speeds=c.doubles();
+    var loops=c.bools();
+    var origins=c.numbers();
+    var targets=c.numbers();
+    var tests=c.strings();
+    var inputs=c.numbers();
+    var values=c.doubles();
+    var exits=c.doubles();
+    var fades=c.doubles();
+    var signals=c.strings();
+    var events=c.bools();
+    var entry= -1;
+    var error="";
+    var state(name) => {
+        for (i in 0..names.length()) if (names.get(i)==name) return i;
+        return -1;
+    }
+    var signal(name) => {
+        for (i in 0..signals.length()) if (signals.get(i)==name) return i;
+        return -1;
+    }
+    private var node(rig,item) => {
+        if (!keys(item,"|name|clip|speed|loop|x|y|")) return "invalid or duplicate state field";
+        var f=fields.Fields(item);
+        const name=f.text("name","");
+        const clip=f.text("clip","");
+        const id=rig.clips.find(clip);
+        const speed=f.number("speed",1.0);
+        const loop=f.flag("loop",true);
+        const x=f.number("x",0.0);
+        const y=f.number("y",0.0);
+        if (f.error!="") return f.error;
+        if (!label(name) || this.state(name)>=0) return "invalid or duplicate state "+name;
+        if (id<0 || clip=="") return "unknown animation clip "+clip;
+        if (!(speed>0.0 && speed<=100.0) || !math.finite(x) || !math.finite(y)) return "invalid speed or layout";
+        names.push(name); clips.push(id); speeds.push(speed); loops.push(loop);
+        durations.push(rig.clips.duration.get(id));
+        return "";
+    }
+    private var edge(item) => {
+        if (!keys(item,"|from|to|test|input|value|exit|fade|")) return "invalid or duplicate transition field";
+        var f=fields.Fields(item);
+        const from=f.text("from","");
+        const source=this.state(from);
+        const dest=this.state(f.text("to",""));
+        const op=f.text("test","always");
+        const key=f.text("input","");
+        const threshold=f.number("value",0.0);
+        const exit=f.number("exit",0.0);
+        const fade=f.number("fade",0.12);
+        if (f.error!="") return f.error;
+        if ((source<0 && from!="*") || dest<0 || dest==source) return "invalid transition endpoint";
+        if (!(exit>=0.0 && exit<=1.0 && fade>=0.0 && fade<=60.0 && math.finite(threshold)))
+            return "invalid exit, threshold or fade";
+        if (op!="always" && op!="event" && op!=">" && op!=">=" && op!="<" && op!="<=" &&
+            op!="==" && op!="!=") return "unknown condition "+op;
+        if ((op=="always" && f.has("input")) ||
+            ((op=="always" || op=="event") && f.has("value"))) return "unused condition field";
+        var input= -1;
+        if (op!="always") {
+            if (!label(key)) return "missing input";
+            input=this.signal(key);
+            if (input<0) {
+                if (signals.length()>=256) return "too many signals";
+                input=signals.length();
+                signals.push(key);
+                events.push(op=="event");
+            } else if (events.get(input)!=(op=="event")) return "mixed signal types "+key;
+        }
+        origins.push(source); targets.push(dest); tests.push(op);
+        inputs.push(input); values.push(threshold); exits.push(exit); fades.push(fade);
+        return "";
+    }
+    private var fail(reason) => { error=reason; return false; }
+    var parse(rig,doc) => {
+        if (names.length()!=0 || !keys(doc,"|version|entry|states|transitions|")) return this.fail("invalid graph fields");
+        var f=fields.Fields(doc);
+        const start=f.text("entry","");
+        const nodes=std.result(doc.get("states"));
+        const edges=std.result(doc.get("transitions"));
+        if (f.number("version",0.0)!=1.0 || !nodes.ok || !edges.ok ||
+            nodes.value.kind()!="array" || nodes.value.length()<1 || nodes.value.length()>256 ||
+            edges.value.kind()!="array" || edges.value.length()>2048) return this.fail("invalid graph version or size");
+        for (i in 0..nodes.value.length()) {
+            const reason=this.node(rig,nodes.value.at(i));
+            if (reason!="") return this.fail("state "+number(i)+": "+reason);
+        }
+        entry=this.state(start);
+        if (entry<0) return this.fail("unknown entry "+start);
+        for (i in 0..edges.value.length()) {
+            const reason=this.edge(edges.value.at(i));
+            if (reason!="") return this.fail("transition "+number(i)+": "+reason);
+        }
+        return true;
+    }
+}

@@ -1,0 +1,45 @@
+# 动画状态机与离线编辑器
+
+用角色模型建立一张状态图。图中保存动作名、播放方式、过渡条件和节点位置。动画关键帧仍放在 glTF 或 GLB 中。
+
+```sh
+tenon motion samples/library/characters/Courier_L2.glb \
+  --graph samples/timelines/Courier.tnam -o Courier.html
+tenon motion samples/library/characters/Courier_L2.glb --check samples/timelines/Courier.tnam
+```
+
+## 调整动作
+
+1. 打开生成的 HTML。去掉 `--graph` 可以从第一个动作建立新图。右侧骨架取自动作的关节位置采样。拖动观察角度和时间条，或暂停后选择任意状态开始播放。
+2. 双击数值输入框编辑 `speed`。在示例中，速度超过 0.1 进入行走，达到 0.75 切换为奔跑，降到 0.6 以下再回到行走。按“触发 jump”可打断当前动作，跳跃播放完回到待机。
+3. 拖动节点调整布局，点击节点或用上方菜单选择状态，重命名会更新引用。用“＋ 状态”添加动作，选择入口，再用“＋ 过渡”连接其他动作。选中连线或表格行可调整退出时间、渐变和优先级。移除状态会同时移除相连的过渡，支持撤销和重做。
+4. 导出 `.tnam` 到游戏的 `assets/`。将上面的 `--check` 参数改为导出的路径，用游戏实际使用的模型复核。文件名和动作名区分大小写。也可在重新打开编辑页后导入已有图，修改仅在导出后保留。
+
+编辑器完全离线。在最多 128 个片段、512 个节点的模型上，每个片段约按每秒 24 次、最多 121 帧采样，超出总预算时降低采样率。预览用关节位置插值示意动作，实际游戏按骨骼局部变换、四元数和变形目标进行采样。模型最终外观、蒙皮、根运动与碰撞请在游戏内核对。
+
+## 在游戏中驱动
+
+```bid
+private var motion=import("tenon.engine.animation.machine").Machine();
+
+var init_actor(scene) => {
+    const path=import("tenon.engine.assets.library").project()+"/Hero.tnam";
+    return motion.open(scene.rig,path);
+}
+
+var animate(scene,velocity,jump,dt) => {
+    if (!motion.set("speed",velocity)) return false;
+    if (jump && !motion.fire("jump")) return false;
+    if (!motion.advance(scene.rig,dt)) return false;
+    return scene.rig.commit(scene);
+}
+```
+
+每个角色有自己的 `Machine` 和 `Rig`。切换模型后重新加载。失败原因在 `motion.error`，图解析失败会保留原先的图。若还需要 IK、分层动作或表情，请放在 `advance` 和 `commit` 之间。内置 `Controller` 也能独立使用。详见[骨骼、面部和镜头](audio-animation.md#骨骼面部和镜头)。
+
+- 格式见 [Courier.tnam](../samples/timelines/Courier.tnam)。版本 1 最多 256 个状态、2048 条过渡与 256 个信号。状态名和信号名最长 128 个 UTF-8 字节。用 `from: "*"` 表示任意起点，不重复进入当前状态。
+- 每个固定步长先推进动作，再按声明顺序选取第一条满足条件的过渡。比较符支持 `>`、`>=`、`<`、`<=`、`==` 和 `!=`，数值信号初始为 0。事件只在本步有效，未被选中也会清空。无条件过渡请配置退出时间，避免连续循环切换。
+- `exit` 是最早退出时刻占一次动作的比例，范围 0 到 1。循环片段完成首轮后一直满足时间条件。`fade` 单位为秒，范围 0 到 60。打断渐变时从当前混合姿态开始新渐变。播放倍率大于 0、上限 100。
+- `state`、`elapsed`、`progress()`、`transition`、`weight()` 可用于调试。直接播放使用 `play(rig,name,seconds)`。工程内的图会随资源一起出包。也可在 `tenon.assets` 中列入 `timelines/Courier.tnam` 和 `library/characters/Courier_L2.glb` 使用 SDK 示例。
+
+[运行时断言](../tests/bid/machine.bid)核对中断与混合。[浏览器测试](../tests/cli/machine.mjs)编辑后将图交给引擎检查。[发布测试](../tests/portable/gameplay.bid)在三个轻量平台加载并运行同一份图。

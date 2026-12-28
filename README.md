@@ -110,6 +110,7 @@ Linux 完整版可将最终画面和游戏混音直接送入 FFmpeg。用 `--rep
 - [重建与 DLSS](guides/upscaling.md)介绍 1K 到 8K 预设、内部比例、空间重建、时域抗锯齿与运动向量。源码提供可选的 NVIDIA NGX 适配器，默认包不含 SDK，选择 DLSS 时返回 77。
 - [创建场景](guides/scenes.md)涵盖 TML、glTF 2.0、材质贴图、模型库、细节等级与多角色动画。
 - [山道与细节加载](guides/detail.md)演示 `--scene ridge`、`--detail-px`、地形分页、天气和静态 glTF 快照。
+- [动画状态机](guides/motion.md)可从 glTF 动作片段创建状态图，在离线编辑器中调整条件和过渡。
 - [声音、动画和物理](guides/audio-animation.md)介绍 3D 音源、Steam Audio、骨骼与表情、时间线、Jolt、布料、毛发和粒子。
 - [界面与图片](guides/ui.md)包含布局、焦点、字体、中英文输入与撤销、图集、九宫格和逐帧动画。
 - [镜头和过场动画](guides/cinematics.md)介绍关键帧、镜头跟随、调色、剪辑、动作混合、录音驱动的口型、表情、分页字幕、事件与分支对白。

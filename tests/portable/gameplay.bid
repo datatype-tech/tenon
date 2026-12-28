@@ -1,5 +1,5 @@
 private var json=import("std.json");
-private var zero=[0.0,0.0,0.0];
+private var library=import("tenon.engine.assets.library");
 
 var Upgrade() => {
     var valid(version,data) => {
@@ -15,12 +15,14 @@ var Upgrade() => {
 var Game() => {
     private var scene=import("tenon.engine.render.scene").Scene();
     private var slots=import("tenon.engine.gameplay.saves").Slots("saves");
+    private var motion=import("tenon.engine.animation.machine").Machine();
     private var result="";
     var begin(options) => {
-        const gray=scene.material([0.15,0.18,0.21],0.05,0.48);
-        scene.add("Marker",0,"box",gray,zero,zero,[1.0,1.0,1.0]);
-        scene.camera.eye=[0.0,1.0,4.0];
-        scene.camera.target=zero;
+        const actor=import("tenon.engine.assets.gltf").Import(library.lookup("builtin:Courier",2));
+        if (actor.error!="") { print("{str}\n",actor.error); return false; }
+        scene=actor.scene;
+        if (!motion.open(scene.rig,library.root()+"/timelines/Courier.tnam") ||
+            !motion.set("speed",0.84) || !motion.advance(scene.rig,0.1) || motion.state!="Walk") return false;
         if (!slots.exists("adventure") &&
             !slots.put("adventure",1,json.object().put("hp",json.from_integer(68)))) return false;
         const v=slots.version("adventure");
@@ -35,9 +37,9 @@ var Game() => {
         }
         return true;
     }
-    var step(cmd) => true;
+    var step(cmd) => motion.advance(scene.rig,1.0/60.0) && motion.state=="Run";
     var pilot() => import("tenon.engine.gameplay.command").Command();
-    var draw(id,capture) => capture.render(id,scene);
+    var draw(id,capture) => scene.rig.commit(scene) && capture.render(id,scene);
     var audio(samples) => true;
     var live(seconds) => true;
     var stats() => print("Adventure | {str}\n",result);

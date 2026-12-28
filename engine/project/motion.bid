@@ -1,0 +1,80 @@
+private var proc=import("std.process");
+private var json=import("std.json");
+private var math=import("std.math");
+private var cli=import("engine.project.sdk");
+private var emit(str) => print("{str}",str);
+
+private var check(scene,graph) => {
+    var machine=import("engine.animation.machine").Machine();
+    if (!machine.open(scene.rig,graph)) return cli.error(machine.error);
+    for (label in machine.data.names) {
+        if (!machine.play(scene.rig,label,0.0) || !machine.advance(scene.rig,0.0) || !scene.rig.commit(scene))
+            return cli.error("cannot apply "+label);
+    }
+    print("Tenon motion | {num} states | {num} transitions | {num} signals\n",
+        machine.data.names.length(),machine.data.targets.length(),machine.data.signals.length());
+    return 0;
+}
+
+// Sample world-space joint positions for the offline editor. The game uses
+// the original curves and local quaternion blends, independent of this display.
+private var frame(scene,clip,t) => {
+    const rig=scene.rig;
+    const sk=rig.skeleton;
+    if (!rig.sample(clip,t,false) || !sk.apply(scene.world,rig.pose)) return false;
+    emit("[");
+    for (i in 0..sk.count()) {
+        const tr=scene.world.transform(sk.entities.get(i));
+        if (i>0) emit(",");
+        for (j in [3,7,11]) {
+            if (!(tr[j]>=-200000.0 && tr[j]<=200000.0)) return false;
+            if (j>3) emit(",");
+            print("{num}",num(math.floor(tr[j]*10000.0+0.5)));
+        }
+    }
+    emit("]");
+    return true;
+}
+
+private var describe(scene) => {
+    const rig=scene.rig;
+    const sk=rig.skeleton;
+    const clips=rig.clips;
+    if (clips.count()<1 || sk.count()<1 || sk.count()>512 || clips.count()>128 ||
+        clips.count()*sk.count()>65536) return cli.error("editor needs 1..128 clips and 1..512 nodes");
+    const budget=500000/(clips.count()*sk.count())-1;
+    emit("{\"parents\":[");
+    for (i in 0..sk.count()) {
+        if (i>0) emit(",");
+        print("{num}",sk.parents.get(i));
+    }
+    emit("],\"clips\":[");
+    for (id in 0..clips.count()) {
+        const length=clips.duration.get(id);
+        if (length>86400.0 || clips.find(clips.names.get(id))!=id) return cli.error("invalid clip length or repeated name");
+        if (id>0) emit(",");
+        emit("{\"name\":"+json.from_string(clips.names.get(id)).encode());
+        emit(",\"duration\":"+json.from_number(length).encode()+",\"frames\":[");
+        const frames=num(math.max(1.0,math.min(double(budget),math.min(120.0,math.ceil(length*24.0)))));
+        for (f in 0..(frames+1)) {
+            if (f>0) emit(",");
+            if (!frame(scene,id,length*double(f)/double(frames))) return cli.error("invalid motion sample");
+        }
+        emit("]}");
+    }
+    emit("]}\n");
+    return 0;
+}
+
+var execute() => {
+    if (proc.argc()>=4 && (proc.arg(3)=="--check" || proc.arg(3)=="--describe")) {
+        const audit=proc.arg(3)=="--check";
+        if (proc.argc()!=(audit ? 5 : 4)) return cli.error("usage: tenon motion MODEL --check GRAPH.tnam");
+        var model=import("engine.assets.gltf").Import(proc.arg(2));
+        if (model.error!="") return cli.error(model.error);
+        const status=audit ? check(model.scene,proc.arg(4)) : describe(model.scene);
+        model.scene.release();
+        return status;
+    }
+    return import("engine.project.edit").motion();
+}

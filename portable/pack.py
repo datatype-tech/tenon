@@ -33,7 +33,7 @@ def selections(sdk, project, symbols):
     if "tenon_gltf_open" in symbols:
         includes.append("library/**/*.glb")
     if "bid_fs_read" in symbols:
-        includes.extend(["levels/*.tnm", "timelines/*.json"])
+        includes.extend(["levels/*.tnm", "timelines/*.json", "timelines/*.tnam"])
     for pattern in includes:
         for item in sorted(samples.glob(pattern)):
             yield item.relative_to(sdk), item
