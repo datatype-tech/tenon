@@ -36,6 +36,7 @@ class Project:
     def about(self):
         assets = files(self.root / "assets")
         return {"title": self.title, "version": self.version, "assets": len(assets),
+                "imports": (self.root / "tenon.imports").is_file(),
                 "bytes": sum(f.stat().st_size for f in assets),
                 "free": shutil.disk_usage(self.root).free,
                 "levels": [p.relative_to(self.root).as_posix() for p in self.levels],

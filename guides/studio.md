@@ -1,6 +1,6 @@
 # Tenon 发布工作台
 
-工作台的「资源引用」可直接检查[静态依赖及缺失资源](prefabs.md)，无需先成功渲染关卡。
+工作台的「资源引用」可直接检查[静态依赖及缺失资源](prefabs.md)，无需先成功渲染关卡。有[增量导入规则](imports.md)的项目可用「更新资源」独立刷新已修改的资产。
 
 在 Linux 开发机上打开一个本地 Bid 工程。工作台会调用同一套 `tenon check`、`doctor` 和 `package` 命令。准备好 Python 3.9 以上版本、Bid 和对应目标的[构建工具](portable.md)。发布视频另外需要 [FFmpeg](video.md)。
 

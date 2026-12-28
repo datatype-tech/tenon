@@ -175,9 +175,10 @@ class Jobs:
                     self.run(self.engine, "doctor", "--target", platform, "--json", probe=True)
                 if not all(t["ok"] for t in self.tools):
                     raise ValueError("有构建工具不可用，请查看环境检查结果")
-            elif task == "check":
-                self.stage("check")
-                self.run(self.engine, "check", self.root, *args)
+            elif task in ("check", "imports"):
+                self.stage(task)
+                command = ["assets", self.root, "--rebuild"] if task == "imports" else ["check", self.root, *args]
+                self.run(self.engine, *command)
             else:
                 directory(self.build)
                 directory(self.folder)

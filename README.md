@@ -107,6 +107,7 @@ Linux 完整版可将最终画面和游戏混音直接送入 FFmpeg。用 `--rep
 - [浏览器多线程](guides/web-workers.md)支持分行光追和分块摄影，普通网页和单文件 HTML 保留单线程入口。
 - [网页模板和字体](guides/web-template.md)说明如何自定义播放器外框和导入 HUD 字体。
 - [实时光追](guides/live-rays.md)包括采样宽度、静止细化、画面滤镜与帧检查。开发者可在 [Graphics](guides/upscaling.md) 设置抗锯齿和 DLSS 权限。
+- [组合预制体与引用图](guides/prefabs.md)保留关卡覆盖，支持逐层更新和拆分。配置[增量导入](guides/imports.md)后，构建会检查源模型、缓冲和贴图，只刷新受影响的产物。
 - [贴图流送](guides/mip-streaming.md)用 `tenon mipmap` 生成贴图层级，按投影大小和预算分块读取，支持断网时保留低清层。
 - [静态模型分页](guides/virtual-mesh.md)用 `tenon cluster` 构建层次网格并限制解码内存。
 - [关卡编辑器](guides/editor.md)支持在浏览器中拾取物体、拖动三轴控制柄、修改材质与灯光、光追预览、撤销和保存。

@@ -33,7 +33,7 @@ async function update(path = "/state", data) {
     clearTimeout(timer);
     if (data) {
         report();
-        for (const id of ["#build-now", "#check", "#doctor", "#cancel"]) $(id).disabled = true;
+        for (const id of ["#build-now", "#check", "#doctor", "#reimport", "#cancel"]) $(id).disabled = true;
     }
     try {
         const state = await request(path, data);
@@ -118,6 +118,7 @@ async function edit() {
 async function metadata(initial) {
     try {
         const project = await request("/project");
+        $("#reimport").hidden = !project.imports;
         $("#assets").textContent = `${project.assets} 个资源  ·  ${bytes(project.bytes)}`;
         $("#disk").textContent = `可用空间 ${bytes(project.free)}`;
         if (!initial) return;
@@ -140,6 +141,7 @@ build.onsubmit = event => {
     event.preventDefault();
     update("/run", settings());
 };
+$("#reimport").onclick = () => update("/run", {target: "imports"});
 $("#check").onclick = () => {
     const {target} = settings();
     update("/run", {target: "check", platform: Object.hasOwn(frames, target) ? "linux" : target});

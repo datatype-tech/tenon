@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 
 
-TARGETS = ("web", "windows", "linux", "linux-live", "linux-arm64", "all", "video", "debug", "doctor", "check")
+TARGETS = ("web", "windows", "linux", "linux-live", "linux-arm64", "all", "video", "debug", "doctor", "check", "imports")
 VIDEO = {"format": ("mp4", "webm"), "width": (320, 640, 960, 1280, 1920),
          "quality": ("live", "photo"), "backend": ("cpu", "auto"),
          "fps": (24, 25, 30, 50, 60), "hud": (False, True)}

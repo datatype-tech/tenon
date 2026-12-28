@@ -21,6 +21,9 @@ await browser(false, async ({call, script, errors}) => {
     await until('document.getElementById("cover")?.naturalWidth > 0');
     assert.equal(await script('document.querySelector("#title").textContent'), "午后 Game");
     assert.equal(await script('document.querySelector("#empty").hidden'), false);
+    assert.equal(await script('document.querySelector("#reimport").hidden'), false);
+    await click("#reimport");
+    await until('document.querySelector("#log").textContent.includes("0 updated") && !document.querySelector("#reimport").disabled');
     await click("input[value=video]");
     assert.equal(await script('document.querySelector("#movie").disabled'), false);
     assert.equal(await script('document.querySelector("[name=tape]").options[1].text'), "记录.tnr");

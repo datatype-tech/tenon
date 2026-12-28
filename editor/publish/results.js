@@ -1,10 +1,10 @@
 export const $ = selector => document.querySelector(selector);
 export const targets = {
     all: "全平台", web: "Web", windows: "Windows", linux: "Linux", "linux-live": "Linux 轻量版", "linux-arm64": "Linux ARM64",
-    debug: "帧调试", video: "视频", check: "项目检查", doctor: "环境检查"
+    debug: "帧调试", video: "视频", check: "项目检查", doctor: "环境检查", imports: "资产导入"
 };
 const stages = {
-    prepare: "准备", all: "检查编译器", video: "检查编码器", check: "检查源码",
+    prepare: "准备", imports: "更新依赖", all: "检查编译器", video: "检查编码器", check: "检查源码",
     diagnose: "编译与帧捕获", compile: "编译", render: "编译与渲染", pack: "封装", hash: "计算校验值", cancel: "正在取消"
 };
 const outcomes = {done: "已完成", error: "失败", cancelled: "已取消"};
@@ -101,7 +101,7 @@ function diagnostic(tool) {
 export function display({job, tools, releases}) {
     library(releases);
     const active = job.state === "working";
-    for (const button of ["#build-now", "#check", "#doctor"]) $(button).disabled = active;
+    for (const button of ["#build-now", "#check", "#doctor", "#reimport"]) $(button).disabled = active;
     $("#process").hidden = job.state === "idle";
     if (job.state === "idle") return;
     $("#process").dataset.state = job.state;

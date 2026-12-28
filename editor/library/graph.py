@@ -7,7 +7,7 @@ import subprocess
 from .dependencies import SDK, TOKEN, builtin, gltf, literals, read
 from .document import Document, FILES, local
 from .store import checked_item, digest, entity
-from . import prefab_refs, worlds
+from . import prefab_refs, reimport, worlds
 
 SKIP = {".git", ".tenon", "build", "out", "dist", "release", "node_modules", "__pycache__", ".history"}
 ERRORS = (ValueError, OSError, RecursionError, subprocess.SubprocessError)
@@ -163,7 +163,8 @@ class Graph:
                     except ERRORS as error:
                         self.problem(self.root / key, error)
         prefab_refs.audit(self)
-        referenced = {e["to"] for e in self.edges if e["to"] != e["from"]}
+        reimport.audit(self)
+        referenced = {e["to"] for e in self.edges if e["to"] != e["from"] and e["field"] != "recipe"}
         for file in paths:
             key = self.key(file)
             if file.suffix not in (".tnm", ".txt", ".md") and key not in referenced:

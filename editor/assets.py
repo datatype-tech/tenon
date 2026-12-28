@@ -29,12 +29,16 @@ def main():
     parser.add_argument("-o", "--output", type=Path, help="save a .json or self-contained .html report")
     parser.add_argument("--json", action="store_true", help="write graph JSON to stdout")
     parser.add_argument("--strict", action="store_true", help="fail on missing or invalid references")
+    parser.add_argument("--rebuild", action="store_true", help="refresh changed tenon.imports outputs first")
     parser.add_argument("--world", type=Path, help="fill region file lists and save a .tnw index")
     parser.add_argument("--why", help="list all direct and indirect referrers to a project-relative path")
     args = parser.parse_args()
     root = args.project.resolve(strict=True)
     if not all((root / name).is_file() for name in ("main.bid", "bid.mod")):
         parser.error("expected a Bid project with main.bid and bid.mod")
+    if args.rebuild:
+        from library.reimport import prepare
+        prepare(root, args.app, log=lambda line:print(line, file=sys.stderr if args.json else sys.stdout))
     if args.world:
         from library.worlds import write
         if not args.output or args.why or args.json or args.strict:

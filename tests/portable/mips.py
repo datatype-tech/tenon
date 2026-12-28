@@ -46,11 +46,18 @@ with tempfile.TemporaryDirectory(prefix="tenon-mips-") as work:
     run(cli, "init", project)
     shutil.copyfile(Path(__file__).with_suffix(".bid"), project / "game.bid")
     (project / "assets").mkdir(exist_ok=True)
-    run(cli, "mipmap", source, "-o", project / "assets/Leaf.tvt")
-    run(cli, "mipmap", source, "--space", "linear", "-o", project / "assets/Shade.tvt")
+    (project / "sources").mkdir()
+    shutil.copyfile(source, project / "sources/fern-original.png")
+    (project / "tenon.imports").write_text(json.dumps({"schema":1, "rules":[
+        dict(tool="mipmap", space=space, source="sources/fern-original.png", output="assets/"+name+".tvt")
+        for space, name in (("srgb", "Leaf"), ("linear", "Shade"))]}))
     (project / "tenon.stream").write_text("assets/Leaf.tvt\nassets/Shade.tvt\n")
     for target in ("linux-live", "windows", "web"):
-        run(cli, "build", project, "--release", "--target", target)
+        log = run(cli, "build", project, "--release", "--target", target)
+        assert ("2 updated" if target == "linux-live" else "0 updated") in log, log
+        for output in (project / "build" / target).glob("game*"):
+            if output.is_file():
+                assert b"fern-original.png" not in output.read_bytes()
     run(cli, "package", project, "--target", "web", "-o", root / "Leaves.html")
     moved = (project / "build").rename(root / "Moved 叶片")
     shutil.rmtree(project)

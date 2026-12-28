@@ -9,7 +9,7 @@ var help() => {
     print("       tenon room [--port N] [--origin WEB_ORIGIN]        Run the local co-op server\n");
     print("       tenon mipmap IMAGE.png -o MAP.tvt [--space srgb|linear]   Bake streamable texture levels\n");
     print("       tenon meshpack MODEL.glb -o SMALL.glb [--extension khr|ext]   Compress glTF buffers\n");
-    print("       tenon assets PROJECT [--strict] [-o GRAPH.html|.json]   Audit project references\n");
+    print("       tenon assets PROJECT [--rebuild] [--strict] [-o GRAPH.html|.json]   Check or rebuild assets\n");
     print("       tenon qualify run|report|kit [OPTIONS]                  Check target hardware and collect reports\n");
     print("       tenon frames [TRACE.json [OTHER.json]] -o REPORT.html   Export the offline frame viewer\n");
     print("       tenon studio PROJECT [--port N]                        Open the local release panel\n");

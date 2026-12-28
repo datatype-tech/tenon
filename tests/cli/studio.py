@@ -90,6 +90,10 @@ def studio(root):
     scene = project / "assets/Light.tnm"
     scene.parent.mkdir()
     scene.write_text("level Light { entity Lens { type=camera; pos=1,1,3; target=0,0,0; } entity Sun { type=sphere; pos=0,0,0; } }\n")
+    (project / "sources").mkdir()
+    shutil.copy(ROOT / "samples/meridian/assets/fern_02/opacity.png", project / "sources/Leaf.png")
+    (project / "tenon.imports").write_text(json.dumps({"schema":1, "rules":[
+        {"tool":"mipmap","source":"sources/Leaf.png","output":"assets/gen/Leaf.tvt"}]}))
     (project / "takes").mkdir()
     replay = project / "takes/记录.tnr"
     replay.touch()
@@ -99,6 +103,10 @@ def studio(root):
         assert b'assets/Light.tnm' in request("/assets", raw=True)
         for name in ("index.html", "frames.css", "trace.js", "timeline.js", "details.js", "viewer.js"):
             assert request("/frames/" + name, raw=True) == (ROOT / "editor/frames" / name).read_bytes()
+        assert request("/project")["imports"] is True
+        request("/run", {"target":"imports"})
+        assert "1 updated" in finish(request)["job"]["log"]
+        assert (project / "assets/gen/Leaf.tvt").is_file()
         assert request("/project")["levels"] == ["assets/Light.tnm"]
         assert request("/project")["takes"] == ["takes/记录.tnr"]
         request("/edit", {"level": 1}, expect=400)

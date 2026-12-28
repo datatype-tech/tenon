@@ -37,7 +37,7 @@ def write(root, data, source, output):
     nodes = {row["id"]: row for row in data["nodes"]}
     refs = defaultdict(set)
     for edge in data["edges"]:
-        if edge["from"] != edge["to"] and edge["field"] != "prefab" and not edge["to"].startswith("sdk/"):
+        if edge["from"] != edge["to"] and edge["field"] not in ("prefab", "recipe", "import") and not edge["to"].startswith("sdk/"):
             refs[edge["from"]].add(edge["to"])
     world = parse(template)
     for field, default, low, high in (("budget_kib", 32768, 64, 524288), ("blocks", 4, 1, 256),

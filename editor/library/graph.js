@@ -19,12 +19,12 @@ const create=(tag,str,cls='')=>{
     return node;
 };
 let filter='all', current, cursor=-1, limit=100;
-const stack=[];
+const stack=[], tabs=['all','unused','problems','imports'];
 function list(){
     $('list').replaceChildren();
-    for(const k of ['all','unused','problems']) $(k).setAttribute('aria-pressed',k===filter);
+    for(const k of tabs) $(k).setAttribute('aria-pressed',k===filter);
     const needle=$('q').value.toLowerCase().trim();
-    const match=entries.filter(n=>(filter==='all'||(filter==='unused'?n.unreferenced:hasIssue(n)))&&
+    const match=entries.filter(n=>(filter==='all'||(filter==='imports'?n.import:filter==='unused'?n.unreferenced:hasIssue(n)))&&
         (!needle||n.id.toLowerCase().includes(needle)||[...n.in,...n.out,...n.local].some(e=>
             (e.entity+' '+e.field+' '+(e.target||'')).toLowerCase().includes(needle))));
     if(!match.length) $('list').append(create('p','没有匹配的文件'));
@@ -79,6 +79,7 @@ function openNode(n,record=true){
     $('file').textContent=base(n.id);$('kind').textContent=n.kind.toUpperCase();
     $('meta').textContent=(n.missing?'文件缺失':size(n.size))+'   ·   '+count(n.in)+' 个文件引用   ·   '+
         n.in.length+' 个引用位置'+(data.draft===n.id?'   ·   当前草稿':'');
+    if(n.import) $('meta').textContent+='   ·   '+n.import.tool+' '+n.import.options.join(' ')+'   /   '+n.import.label;
     $('issues').replaceChildren();
     for(const i of n.issues) $('issues').append(create('div',(i.line?'L'+i.line+'  ':'')+i.detail,i.level));
     if(n.missing) $('issues').append(create('div','资源不存在，请根据左侧来源检查路径。','error'));
@@ -90,7 +91,8 @@ function openNode(n,record=true){
     document.querySelector('section').scrollTop=0;
 }
 $('q').oninput=()=>{limit=100;list();};
-for(const name of ['all','unused','problems']) $(name).onclick=()=>{filter=name;limit=100;list();};
+$('imports').hidden=!entries.some(n=>n.import);
+for(const name of tabs) $(name).onclick=()=>{filter=name;limit=100;list();};
 $('back').onclick=()=>openNode(stack[--cursor],false);
 $('next').onclick=()=>openNode(stack[++cursor],false);
 $('project').textContent=data.project;

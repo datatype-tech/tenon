@@ -119,6 +119,13 @@ var execute(cmd) => {
         if (dest=="") dest=dir+"/build/package";
         if (fs.exists(dest)) return cli.error("choose a new package path: "+dest);
     }
+    if (fs.exists(dir+"/tenon.imports")) {
+        var prepare=import("std.collections").strings();
+        const engine=path.join(import("engine.assets.library").base(),"tenon");
+        const mode=cmd=="check" || sdk.portable_target!="" ? "check" : "build";
+        for (arg in ["-B",sdk.root+"/editor/imports.py",engine,dir,mode]) prepare.push(arg);
+        if (cli.call("python3",prepare)!=0) return 2;
+    }
     if (target=="video") {
         const status=build(sdk,dir,"build",true);
         if (status!=0) return status;
