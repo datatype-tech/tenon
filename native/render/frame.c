@@ -107,6 +107,7 @@ int32_t tenon_rt_clear(int64_t id) {
     f->scene.dome = (Dome){0};
     f->scene.baked = (BakedLight){0};
     f->masked = f->blended = false;
+    f->atlas_id = 0;
     f->texel_count = f->scene.transmissive = f->scene.volume_count = 0;
     f->dirty = true;
     f->node_count = 0;

@@ -1,5 +1,6 @@
 """Bake a static glTF and inspect its camera-dependent ray geometry and I/O."""
 import ctypes as ct
+import json
 import os
 import re
 import struct
@@ -92,7 +93,14 @@ def test(tmp, backend):
         assert 0 < used <= budget and pages == reads and evicted == 0, log
         return drawn, source, pages, pending, limited
 
-    assert counts(scene(120), 2) == (2196, 17456, 1, 0, 1)
+    trace = tmp / "pages.json"
+    assert counts(scene(120), 2, "--trace", trace) == (2196, 17456, 1, 0, 1)
+    events = json.loads(trace.read_bytes())["traceEvents"]
+    stats = [e["args"] for e in events if e["name"] == "trace"]
+    assert len(stats) == 2 and all(r["pages"] == 525 and r["resident"] == 1 for r in stats)
+    assert all(r["pageReads"] == 1 and r["pageBytes"] <= r["pageBudget"] == 120*1024 for r in stats)
+    if backend != "cpu":
+        assert stats[0]["pool"]["binding"] > 0 and stats[0]["pool"]["written"] > 0
     assert counts(scene()) == (17456, 17456, 525, 0, 0)
     # The 2196-triangle root occupies 69 blocks of 32 triangles. Prepay
     # both roots even if the first instance wants the complete tree.

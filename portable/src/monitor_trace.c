@@ -5,8 +5,7 @@
 #include "inspect.h"
 #include "trace.h"
 #include "sampling.h"
-#include "../../native/pages.h"
-#include "../../native/regions.h"
+#include "../../native/assets/stream_report.h"
 #include <math.h>
 #include <stdio.h>
 #include <fcntl.h>
@@ -80,33 +79,14 @@ static void metadata(void) {
             "\"nodes\":%d,\"materials\":%d,\"lights\":%d,\"view\":\"%s\","
             "\"rays\":%d,\"rows\":%d,\"filmWidth\":%d,\"filmHeight\":%d,"
             "\"pass\":%d,\"passes\":%d,\"cached\":%s,\"tracking\":%s,"
-            "\"aa\":\"%s\",\"fx\":%d,\"anisotropy\":%d,\"filter\":\"%s\","
-            "\"pages\":%lld,\"resident\":%lld,\"pending\":%lld,\"pageBytes\":%lld",
+            "\"aa\":\"%s\",\"fx\":%d,\"anisotropy\":%d,\"filter\":\"%s\"",
             screen.hardware ? "compute" : "cpu", screen.width, screen.height, world.count,
             world.nodes_used, view.materials, view.lights, port_channels[port_channel],
             grid.columns, grid.rows, grid.width, grid.height, metrics.pass, metrics.passes,
             metrics.cached ? "true" : "false", metrics.tracking ? "true" : "false",
             port_aa[config[ANTIALIAS]], config[EFFECTS], config[ANISOTROPY],
-            port_looks[config[FILTER]], (long long)tenon_pages_total(0),
-            (long long)tenon_pages_total(4), (long long)tenon_pages_total(8),
-            (long long)tenon_pages_total(2));
-    if (tenon_regions_total(1)) {
-        const char* keys[] = {"bytes", "budget", "readBytes", "evicted", "pending", "deferred", "spent", "files",
-                              "entities", "done", "total", "prepared", "hits", "cancelled", "failed", "prepareUs"};
-        fputs(",\"regions\":{", out);
-        for (int i = 0; i < 16; ++i)
-            fprintf(out, "%s\"%s\":%" PRId64, i ? "," : "", keys[i], tenon_regions_total(i));
-        fputc('}', out);
-    }
-    if (view.atlas && tenon_texture_metric(view.atlas, 7) > 0) {
-        const char* keys[] = {"bytes", "budget", "readBytes", "promotions", "drops", "pending",
-                              "spent", "count", "failed", "limited", "roots", "staged"};
-        fputs(",\"mips\":{", out);
-        for (int i = 0; i < 12; ++i)
-            fprintf(out, "%s\"%s\":%" PRId64, i ? "," : "", keys[i],
-                    tenon_texture_metric(view.atlas, i));
-        fputc('}', out);
-    }
+            port_looks[config[FILTER]]);
+    stream_report(out, view.atlas);
     const BufferMetrics b = metrics.buffers;
     if (screen.hardware && b.total)
         fprintf(out,

@@ -106,6 +106,7 @@ typedef struct {
     Vec4 dome_value;
     Detail detail;
     Climate climate;
+    int64_t atlas_id;
     uint32_t* texels;
     uint32_t texel_count, anisotropy, texel_revision, texel_bytes;
     TexDelta updates;

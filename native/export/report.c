@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "../report.h"
+#include "../assets/stream_report.h"
 #include "inspector.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -48,6 +49,27 @@ int32_t tenon_report_open(int64_t id, int32_t kind, const char* path) {
     return 1;
 }
 
+static void frame_data(FILE* out, const Frame* f) {
+    fprintf(out, ",\"filmWidth\":%u,\"filmHeight\":%u,\"rays\":%u",
+            f->scene.width, f->scene.height, f->scene.width);
+    stream_report(out, f->atlas_id);
+    if (!f->gpu)
+        return;
+    const TvPressure* p = &f->pressure;
+    fprintf(out,
+            ",\"buffers\":{\"total\":%" PRIu64 ",\"texture\":%" PRId64
+            ",\"textureWritten\":%" PRId64 ",\"textureCopied\":%" PRId64 "}",
+            p->fixed + p->reclaimable, gpu_property(f->gpu, 9), gpu_property(f->gpu, 7),
+            gpu_property(f->gpu, 8));
+    fprintf(out,
+            ",\"pool\":{\"written\":%" PRId64 ",\"binding\":%" PRIu64
+            ",\"fixed\":%" PRIu64 ",\"heapBudget\":%" PRIu64 ",\"heapUsage\":%" PRIu64,
+            gpu_property(f->gpu, 5), p->binding, p->fixed, p->budget, p->usage);
+    if (p->cap && tenon_pages_total(0))
+        fprintf(out, ",\"budget\":%u", p->cap);
+    fputc('}', out);
+}
+
 // Chrome Trace Event format. Write incrementally to avoid keeping strings and
 // JSON arrays from every previous frame in the main Bid thread's arena.
 int32_t tenon_report_event(int64_t id, int32_t stage, int32_t index, double start, double ms) {
@@ -74,12 +96,14 @@ int32_t tenon_report_event(int64_t id, int32_t stage, int32_t index, double star
     int count = fprintf(r->out,
                         "%s{\"ph\":\"X\",\"cat\":\"tenon\",\"name\":\"%s\",\"pid\":1,\"tid\":1,"
                         "\"ts\":%lld,\"dur\":%lld,\"args\":{\"frame\":%d,\"backend\":\"%s\","
-                        "\"triangles\":%u,\"materials\":%u,\"lights\":%u}}",
+                        "\"triangles\":%u,\"materials\":%u,\"lights\":%u",
                         r->written ? ",\n" : "", names[stage], llround((start - r->origin) * 1e6),
                         llround(ms * 1000), index, backend, f->triangles, f->material_count,
                         f->scene.light_count);
+    if (stage == 3)
+        frame_data(r->out, f);
     r->written = true;
-    if (count < 0)
+    if (count < 0 || fputs("}}", r->out) < 0 || ferror(r->out))
         r->error = true;
     return !r->error;
 }

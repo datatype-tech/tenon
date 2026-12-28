@@ -159,7 +159,6 @@ static void changed(void* ctx, uint32_t src, uint32_t dst, uint32_t bytes) {
     AtlasCopy* copy = ctx;
     memcpy(copy->dst + dst, copy->source + dst, bytes);
 }
-
 int32_t tenon_texture_attach(int64_t id, int64_t frame) {
     const Atlas* a = get_atlas(id);
     Frame* f = rt_frame(frame);
@@ -184,6 +183,7 @@ int32_t tenon_texture_attach(int64_t id, int64_t frame) {
         f->texel_revision = a->revision;
         f->texel_bytes = size;
     }
+    f->atlas_id = id;
     f->texel_count = count;
     f->scene.dome = a->dome;
     f->scene.baked = a->baked;

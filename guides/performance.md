@@ -25,6 +25,14 @@
 
 用 `--scene wind --clip Salute --lod 2 --backend cpu --quality live --width 384 --height 216 --fps 30 --frames 24 --profile` 做了三轮交替测试。两次构建共用同一发布版渲染库，仅切换月亮、星空、雾和辉光的执行路径。Bid 参考版与并行版的 `atmosphere` 耗时中位数分别为 26.60 和 1.55 毫秒，全帧分别为 49.09 和 24.18 毫秒。末帧 PNG 的 SHA-256 相同。此项不包含窗口交换、编码或播放音频。
 
+## 读取流送开销
+
+完整 Linux 和轻量桌面播放器都能用 `--trace 采样.json` 记录帧事件。用 `tenon frames 采样.json -o 帧分析.html` 打开离线报告，对照镜头过界时的光追耗时、区域读取、几何页驻留、淘汰次数与纹理层级。重放时换用新文件名。原始文件中的时间单位为微秒，字节数按 1024² 换算成 MiB。
+
+- `trace.args` 里的 `pageReads`、`pageEvictions` 和 `regions.readBytes` 是累计值。两帧相减可得期间开销。纹理统计只取当前场景绑定的图集。
+- `buffers.textureWritten` 和 `textureCopied` 区分本帧主机上传与设备内复用。完整 Vulkan 还给出 `pool.written`（顶点写入）、`binding`（单缓冲限制）和 `fixed`（不可回收缓冲）。这些只涵盖引擎记录的缓冲区。
+- 驱动支持堆预算查询时才显示 `heapBudget` 和 `heapUsage`。它们是驱动估算，包含引擎计数之外的占用。工具会忽略旧报告缺少的指标。
+
 ## 同一项目比较 CPU、Vulkan 和 WebGPU
 
 先固定工程、回放、窗口尺寸、采样宽度、特效和抗锯齿。下面的命令把 120 个逻辑步分成 12 帧，每帧都绘制，包含初始化和末帧写盘。Vulkan 计算设备也可能是软件实现。测量时先记录设备名、驱动和是否有其它程序占用 GPU。

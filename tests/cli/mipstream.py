@@ -1,5 +1,6 @@
 """Odd image sizes, mip budgets, failed reads and native ray sampling."""
 import ctypes as ct
+import json
 import os
 import struct
 import subprocess
@@ -44,11 +45,20 @@ def rendering(root, backend="cpu"):
                 albedo_map="{base.name}"; emissive_map="{base.name}"; metal_rough_map="{rough.name}";
                 occlusion_map="{image.name}"; {stream} }}
         }}""")
-        return run("--scene", scene, "--width", 160, "--height", 90, "--spp", 1, "--bounces", 0,
+        trace = ["--trace", root / "fine.json"] if name == "fine.png" else []
+        return run(*trace, "--scene", scene, "--width", 160, "--height", 90, "--spp", 1, "--bounces", 0,
                    "--frames", 4, "-o", root / name, backend=backend, allow_skip=True, expect=expect)
 
     draw(image, image, "base.png")
     log = draw(color, data, "fine.png")
+    records = json.loads((root / "fine.json").read_bytes())["traceEvents"]
+    stats = [i["args"] for i in records if i["name"] == "trace"]
+    assert len(stats) == 4 and stats[-1]["mips"]["promotions"] == 6
+    assert all(r["mips"]["count"] == 2 and r["mips"]["bytes"] <= r["mips"]["budget"] for r in stats)
+    if backend != "cpu":
+        assert stats[0]["buffers"]["textureWritten"] > 0
+        assert all(r["buffers"]["texture"] <= r["buffers"]["total"] for r in stats)
+        assert any(r["buffers"]["textureCopied"] for r in stats)
     assert "streamed textures 2" in log and "refined 6" in log and "failed 0" in log, log
     assert (root / "base.png").read_bytes() == (root / "fine.png").read_bytes()
     if backend != "cpu":

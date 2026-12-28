@@ -63,6 +63,8 @@ const TenonTrace = (() => {
             pass:a.pass, passes:a.passes, cached:a.cached, tracking:a.tracking,
             resident:a.pages ? a.resident : undefined, total:a.pages || undefined,
             pending:a.pages ? a.pending : undefined, decoded:a.pages ? mib(a.pageBytes) : undefined,
+            reads:a.pages ? a.pageReads : undefined, evicted:a.pages ? a.pageEvictions : undefined,
+            budget:a.pages ? mib(a.pageBudget) : undefined,
             ...memory(a.buffers), ...slots(a.pool), ...regions(a.regions), ...mips(a.mips), ...device(a.gpuUs, 1000)
         }));
     }
