@@ -1,0 +1,39 @@
+#pack[open], #pack section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px }
+#pack[open] { width: min(560px, 94vw); gap: 17px }
+#pack svg { color: var(--accent); width: 21px; height: 21px }
+.pack-tabs { background: #0d0e1199; padding: 4px; gap: 3px; border-radius: 10px }
+.pack-tabs button { border-color: transparent; background: none; color: var(--muted); flex: 1 }
+.pack-tabs [aria-pressed=true] { background: #313238; color: #fff; box-shadow: 0 2px 5px #07070720 }
+#pack input { width: 100%; margin: 0 }
+#pack-items, #pack-changes { background: #121316; border: 1px solid var(--stroke); border-radius: 9px }
+#pack-items { padding: 5px; height: clamp(128px, 34svh, 295px); overflow: auto; overscroll-behavior: contain }
+#pack-items label {
+  display: flex; align-items: center; gap: 9px; padding: 8px;
+  font: 13px/1.55 ui-monospace, monospace; overflow-wrap: anywhere;
+  color: #dadade; border-radius: 6px; cursor: pointer;
+}
+#pack-items label:hover { background: #ffffff0d }
+#pack-items label:has(:checked) { background: #ff896d15; color: #ffb499 }
+#pack-items input { appearance: auto; accent-color: var(--accent); flex: 0 0 16px; height: 16px }
+#pack-items.inactive { pointer-events: none; opacity: .64 }
+#pack-items p { padding: 20px; text-align: center }
+#pack-count, #pack-name { color: var(--muted); font-size: 12px }
+#pack-clear { font-size: 12px; padding: 4px 8px }
+#pack-upload { border: 1px dashed #ffffff45; border-radius: 9px; position: relative; padding: 9px 10px }
+#pack-upload:focus-within, #pack-upload:hover { border-color: var(--accent) }
+#pack-upload strong { background: #37383b; color: white; padding: 8px 13px; border-radius: 6px; flex: none }
+#pack-name { overflow-wrap: anywhere }
+#pack-file { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer }
+#pack-changes { max-height: min(33svh, 256px) }
+#pack-changes li { display: flex; align-items: baseline; padding: 2px 0; gap: 10px }
+#pack-changes em { font: 12px system-ui; color: #abe1ce; flex: none }
+#pack-changes .reuse { color: var(--muted) }
+#pack-changes .update { color: #ffb499 }
+.pack-actions { border-top: 1px solid var(--stroke); padding-top: 16px; gap: 8px }
+@media (width < 440px) {
+  .asset-bar { gap: 6px }
+  .asset-bar button { padding-inline: 9px }
+  #assets { flex-basis: 100% }
+  #banner { height: auto; min-height: 244px }
+  .pack-actions button { padding-inline: 12px }
+}

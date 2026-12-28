@@ -25,6 +25,29 @@ await browser(false, async ({call, script, errors}) => {
     await click("#reimport");
     await until('document.querySelector("#log").textContent.includes("0 updated") && !document.querySelector("#reimport").disabled');
     await size(350, 820);
+    await click("#pack-open");
+    await until('document.querySelector("#pack-items input")');
+    await script("const search = document.querySelector('#pack-filter'); search.value='LIGHT';" +
+        "search.dispatchEvent(new Event('input'))");
+    assert.equal(await script('document.querySelectorAll("#pack-items input").length'), 1);
+    await click("#pack-items input");
+    assert.equal(await script('document.querySelector("#pack-apply").disabled'), false);
+    await click("#pack-apply");
+    await until('document.querySelector("#pack-note").textContent.includes("已生成")');
+    await click("#pack-in");
+    assert.equal(await script('document.querySelector("#pack-apply").disabled'), true);
+    const {root} = await call("DOM.getDocument");
+    const {nodeId} = await call("DOM.querySelector", {nodeId:root.nodeId, selector:"#pack-file"});
+    await call("DOM.setFileInputFiles", {nodeId, files:[process.argv[3]]});
+    await until('!document.querySelector("#pack-apply").disabled');
+    assert.match(await script('document.querySelector("#pack-changes").textContent'), /新增assets\/画廊\/Light.tnm/);
+    assert.ok(await script('document.querySelector("#pack").scrollWidth <= document.querySelector("#pack").clientWidth'));
+    await click("#pack-apply");
+    await until('document.querySelector("#level").options.length === 2 && !document.querySelector("#pack-close").disabled');
+    await click("#pack-check");
+    await until('document.querySelector("#pack-note").textContent.includes("已全部存在")');
+    assert.equal(await script('document.querySelector("#pack-apply").disabled'), true);
+    await click("#pack-close");
     await click("#move-open");
     await until('!document.querySelector("#move-source").disabled && document.querySelector("#move-source").options.length >= 3');
     await script("const from = document.querySelector('#move-source'), dest = document.querySelector('#move-dest');" +

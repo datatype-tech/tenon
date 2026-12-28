@@ -6,6 +6,8 @@
 
 ### 开发和调试
 
+- 工作台和 `tenon assets --pack` / `--unpack` 支持[跨工程资源包](guides/prefabs.md#跨工程资源包)。迁移嵌套预制体、合并基准和分区依赖时，可先核对文件冲突与清单变化。修复了已登记的内置模型被误报为缺失的问题。
+
 - 编辑器能保存、组合、逐层拆分和同步[预制体](guides/prefabs.md)，显示覆盖项和冲突。`tenon assets` 能追踪引用、定位缺失文件、[移动文件、重命名或迁移整个目录](guides/prefabs.md#移动资源)，移动前支持预览。
 - [动画状态机](guides/motion.md)可视化预览骨骼、过渡条件和混合。[多边形导航](guides/navigation.md)支持分步搜索、门和小队避让。
 - [脚本检查点](guides/script-debug.md)可观察公开状态、设置条件断点、单步继续和离线复查轨迹。

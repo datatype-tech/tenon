@@ -16,9 +16,11 @@ from project import Project
 WEB = Path(__file__).resolve().parent
 sys.path.insert(0, str(WEB.parent))
 from assets import Graph, report  # noqa: E402
+import packs  # noqa: E402
 
 FILES = {"/": WEB / "index.html", "/studio.css": WEB / "studio.css", "/tasks.css": WEB / "tasks.css",
          "/mark.svg": WEB.parents[1] / "portable/web/mark.svg",
+         "/packs.js": WEB / "packs.js", "/packs.css": WEB / "packs.css",
          "/move.js": WEB / "move.js", "/studio.js": WEB / "studio.js", "/results.js": WEB / "results.js"}
 for name in ("index.html", "frames.css", "trace.js", "timeline.js", "details.js", "viewer.js"):
     FILES["/frames/" + name] = WEB.parent / "frames" / name
@@ -96,6 +98,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/assets":
                 graph = Graph(project.app, project.root, project.root / "assets")
                 return self.reply(report(graph.scan()), "text/html; charset=utf-8")
+            if path == "/packs/items":
+                return self.reply(packs.items(project))
             if path == "/resources":
                 return self.reply(project.resources())
             if path == "/project":
@@ -115,14 +119,18 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"error": str(error)}, status=400)
 
     def do_POST(self):
+        uploading = self.path in ("/packs/preview", "/packs/import")
+        mime = "application/zip" if uploading else "application/json"
         if (self.headers.get("Host") != self.server.host or
                 self.headers.get("Origin") != "http://" + self.server.host or
-                self.headers.get_content_type() != "application/json"):
+                self.headers.get_content_type() != mime):
             return self.reply({}, status=403)
         project = self.server.project
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 8192:
+            if uploading:
+                return packs.upload(self, project, length)
+            if not 0 < length <= (1048576 if self.path == "/packs/export" else 8192):
                 return self.reply({}, status=413)
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
@@ -132,11 +140,15 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/cancel" and isinstance(data.get("id"), str):
                 project.jobs.stop(data["id"])
                 return self.reply(project.jobs.state())
+            if self.path == "/packs/export":
+                return packs.download(self, project, data)
             if self.path == "/move":
                 return self.reply(project.move(data))
             if self.path == "/edit":
                 return self.reply({"url": project.edit(data.get("level"))})
             self.reply({}, status=404)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
         except Busy as error:
             self.reply({"error": str(error)}, status=409)
         except (OSError, ValueError, RecursionError, subprocess.SubprocessError) as error:

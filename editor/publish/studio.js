@@ -1,3 +1,4 @@
+import {connectPackDialog} from "./packs.js";
 import {connectMoveDialog} from "./move.js";
 import {$, bytes, display} from "./results.js";
 
@@ -145,6 +146,7 @@ async function metadata(initial) {
 }
 
 connectMoveDialog(request, () => metadata(false));
+connectPackDialog(request, () => metadata(false));
 build.oninput = configure;
 build.onsubmit = event => {
     event.preventDefault();

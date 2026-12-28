@@ -9,6 +9,7 @@
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/studio.css">
   <link rel="stylesheet" href="/tasks.css">
+  <link rel="stylesheet" href="/packs.css">
   <script type="module" src="/studio.js"></script>
 </head>
 <body>
@@ -36,6 +37,7 @@
       <h1 id="title">正在载入</h1>
       <div class="row asset-bar">
         <span id="assets"></span>
+        <button id="pack-open" aria-haspopup="dialog">资源包</button>
         <button id="move-open" aria-haspopup="dialog">移动资源</button>
         <button id="reimport" hidden title="只重建源文件或导入选项有变化的资源">更新资源</button>
       </div>
@@ -129,6 +131,34 @@
     </section>
   </div>
 </main>
+<dialog id="pack" aria-labelledby="pack-title">
+  <div class="row"><svg><use href="#box"/></svg><h2 id="pack-title">资源包</h2><span class="spacer"></span>
+    <button id="pack-close" aria-label="关闭资源包">×</button></div>
+  <div class="row pack-tabs" role="group" aria-label="资源包操作">
+    <button id="pack-out" aria-pressed="true" aria-controls="pack-create">导出</button>
+    <button id="pack-in" aria-pressed="false" aria-controls="pack-restore">导入</button>
+  </div>
+  <section id="pack-create">
+    <p>选择关卡、预制体或其他文件。引用的资源会自动加入，请单独勾选署名和许可文件。</p>
+    <input id="pack-filter" type="search" autocomplete="off" aria-label="筛选资源" placeholder="输入名称或文件路径筛选">
+    <div id="pack-items" aria-label="资源文件" role="group"></div>
+    <div class="row"><small id="pack-count"></small><span class="spacer"></span>
+      <button id="pack-clear">清空选择</button></div>
+  </section>
+  <section id="pack-restore" hidden>
+    <p>选择 Tenon 资源包，先核对依赖和文件差异。路径与内容都相同的文件将复用，同名冲突会停止导入。</p>
+    <label id="pack-upload" class="row">
+      <strong>选择 ZIP</strong><span id="pack-name">也可将文件拖到这里</span>
+      <input id="pack-file" type="file" accept=".zip,application/zip" aria-label="选择资源包">
+    </label>
+    <ul id="pack-changes" hidden></ul>
+  </section>
+  <output id="pack-note" role="status"></output>
+  <div class="row pack-actions"><span class="spacer"></span>
+    <button id="pack-check" hidden>预览改动</button>
+    <button id="pack-apply" disabled>导出 ZIP</button>
+  </div>
+</dialog>
 <dialog id="move" aria-labelledby="move-title">
   <form id="move-form">
     <div class="row"><h2 id="move-title">移动或重命名资源</h2><span class="spacer"></span>

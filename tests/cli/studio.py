@@ -40,7 +40,7 @@ def live(project):
                 if data is None:
                     conn.request("GET", path, headers=options)
                 else:
-                    conn.request("POST", path, json.dumps(data), options)
+                    conn.request("POST", path, data if isinstance(data, bytes) else json.dumps(data), options)
                 response = conn.getresponse()
                 body = response.read()
                 assert response.status == expect, (response.status, path, body[:512])
@@ -107,6 +107,18 @@ def studio(root):
         request("/run", {"target":"imports"})
         assert "1 updated" in finish(request)["job"]["log"]
         assert (project / "assets/gen/Leaf.tvt").is_file()
+        assert "assets/gen/Leaf.tvt" in request("/packs/items")
+        assert "sources/Leaf.png" not in request("/packs/items")
+        archive = request("/packs/export", {"roots":["assets/Light.tnm"]}, raw=True)
+        assert archive.startswith(b"PK")
+        formats = {"Content-Type":"application/zip"}
+        request("/packs/export", {"roots":["main.bid"]}, expect=400)
+        request("/packs/preview", archive, headers={**formats,"Origin":"null"}, expect=403)
+        request("/packs/preview", archive, expect=403)
+        request("/packs/preview", b"invalid", headers=formats, expect=400)
+        assert request("/packs/preview", archive, headers=formats)["reuse"] == ["assets/Light.tnm"]
+        request("/packs/import", archive, headers=formats, expect=400)
+        request("/packs/import", archive, headers={**formats,"X-Tenon-Revision":"0"*64}, expect=400)
         proposal = dict(source="assets/Light.tnm", destination="assets/Art.tnm", preview=True)
         assert proposal["source"] in request("/resources")
         planned = request("/move", proposal)
@@ -128,6 +140,7 @@ def studio(root):
             request("/run", data, expect=400)
         job = request("/run", {"target": "linux"})["job"]
         assert job["state"] == "working"
+        request("/packs/export", {"roots":["assets/Light.tnm"]}, expect=409)
         request("/run", MOVIE, expect=409)
         assert request("/cancel", {"id": "old"})["job"]["stage"] != "cancel"
         request("/cancel", {"id": job["id"]})
@@ -137,7 +150,13 @@ def studio(root):
         finish(request)
         if shutil.which(os.environ.get("CHROME", "google-chrome")) and shutil.which("node") and subprocess.run(
                 ["node", "-e", "process.exit(typeof WebSocket==='function'?0:1)"]).returncode == 0:
-            subprocess.run(["node", Path(__file__).with_suffix(".mjs"), url], check=True, timeout=75)
+            other, pack = root / "Halls", root / "画廊.zip"
+            subprocess.run([EXE, "init", other], check=True)
+            (other / "assets/画廊").mkdir(parents=True)
+            shutil.copy(scene, other / "assets/画廊/Light.tnm")
+            subprocess.run([EXE, "assets", other, "--pack", "assets/画廊/Light.tnm", "-o", pack], check=True)
+            subprocess.run(["node", Path(__file__).with_suffix(".mjs"), url, pack], check=True, timeout=90)
+            assert (project / "assets/画廊/Light.tnm").read_bytes() == scene.read_bytes()
             assert (project / "assets/花园/绿叶/Green.tvt").is_file()
             assert not (project / "assets/植物").exists()
             assert not (project / "assets/gen/Leaf.tvt").exists()
