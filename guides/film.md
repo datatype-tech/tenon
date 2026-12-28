@@ -24,6 +24,22 @@ tenon film shots/gallery.exr --aov-dir shots/passes --aov-format pfm -o shots/ag
 - `--neutral` 重置快门、场景调色和显示效果，保留所选降噪器。配合 `--denoiser off` 和 PFM 可得到原始线性颜色。`--grade-ev` 调整线性曝光，作用于 PFM 和 PNG，范围为 −12 到 12。`--exposure` 调整显示曝光，只影响 PNG，范围为 −30 到 30。
 - 可以覆盖 `--contrast`、`--saturation`、`--temperature`、`--vignette`、`--bloom`、`--tone`、`--aa off|fxaa`、`--filter` 和 `--filter-strength`。输入参数的完整列表见 `tenon film --help`。
 
+## 离线检查页
+
+```sh
+tenon film shots/gallery.exr --review --label 画廊 --pixels -o gallery.html
+tenon film A.exr --review --label 晨光 --reference A-512.exr --previous A-old.png \
+  --add B.exr --label 黄昏 --reference B-512.exr -o lighting.html
+```
+
+在完整 SDK 下运行，打包需要 Python 3。用浏览器打开 HTML 即可拖动分隔线，也能从 A、B 菜单切换降噪前后、参考图、旧版、深度、法线、反照率、运动、粗糙度、编号和反射距离。双画面同步放大和拖动。点击图像选点，键盘方向键可移动像素。分隔线获得焦点时用左右键调整比例，X 交换两侧，F 全屏，0 复位。
+
+- 用 `--add` 开始下一张原片。`--label`、`--reference` 和 `--previous` 分别属于它们前面的原片。可选旧版图应为同尺寸的非隔行 RGB8 PNG。建议从旧版 `tenon film` 导出，避免 UI 和额外屏幕效果影响对照。
+- 参考文件应为同机位、同帧、同分辨率、高采样的原片。统一采用当前原片的场景调色和显示曝光，关闭快门和屏幕滤镜。显示的百分比等于降噪后误差除以原始误差再减 1。两次误差都用调色前的线性 RGB 与未降噪参考片求平均绝对差。切换 A、B 菜单只改变目视对照。外部 PNG 不参与误差统计。
+- 检测到深度或对象编号不一致时提示错位像素数，隐藏百分比。相对误差图只在多采样时出现，计算式为亮度均值方差的平方根除以亮度加 0.012 的和。图表柱高按像素数的平方根缩放。
+- 默认嵌入预览、辅助图和统计。`--pixels` 会把每张被检查原片的全部 17 个浮点通道写入报告，分享前请确认这些数据可以公开。支持 DecompressionStream 的浏览器按 16 行分块解压选点数据。报告不联网，单个文件上限 256 MiB，超过时可拆分镜头或省略 `--pixels`。
+- 报告创建时保留原文件，输出路径需空闲。若源文件在读写，等引擎完成原片导出后再打包。
+
 ## 数据布局
 
 导出采用 [OpenEXR 文件规范](https://openexr.com/en/latest/OpenEXRFileLayout.html)中的单部件、未压缩扫描线，每个通道为 32 位浮点数。第 0 行在上侧，扫描线按 Y 递增。每像素 68 字节，1920 × 1080 约 134.5 MiB。Tenon 重放仅接收引擎生成且布局未变的原片。若合成软件改变了通道、压缩方式、标签或布局，请保留原文件用于重放。

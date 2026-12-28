@@ -8,6 +8,7 @@ private var cli=import("engine.project.sdk");
 
 private var help() => {
     print("tenon film FILE.exr --info | -o OUT.png|OUT.pfm [options]\n");
+    print("tenon film INPUT.exr --review [--reference HIGH.exr] [--previous OLD.png] [--pixels] -o REPORT.html\n");
     print("  --neutral     Reset grade, shutter and display transform. Keep the selected denoiser.\n");
     print("  --denoiser atrous|spatial|off  --shutter DEGREES  --grade-ev EV\n");
     print("  --contrast N  --saturation N  --temperature N  --vignette N  --bloom N\n");
@@ -101,6 +102,7 @@ private var run(id) => {
 var execute() => {
     if (proc.argc()==3 && proc.arg(2)=="--help") { help(); return 0; }
     if (proc.argc()<4) { help(); return 2; }
+    if (proc.arg(3)=="--review") return import("engine.project.edit").review();
     const id=film.open(proc.arg(2));
     if (id<=0) return cli.error("cannot read Tenon raw film "+proc.arg(2));
     const status=run(id);

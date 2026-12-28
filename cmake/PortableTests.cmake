@@ -26,6 +26,8 @@ if(TENON_PORTABLE_TESTS)
         tenon_test(editor.frames "${TENON_TEST_NODE}" "${frames_test}")
         find_program(TENON_TEST_CHROME google-chrome)
         if(TENON_TEST_CHROME)
+            tenon_test(editor.film_browser "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/film.mjs"
+                "${app}" "${TENON_TEST_CHROME}")
             tenon_test(editor.frames_browser "${TENON_TEST_NODE}" "${frames_test}" "${TENON_TEST_CHROME}")
         endif()
         tenon_test(portable.gamepad "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/gamepad.mjs")

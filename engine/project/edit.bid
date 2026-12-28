@@ -66,6 +66,7 @@ var mipmap() => run_tool("mipchain.py",true);
 var meshpack() => run_tool("meshpack.py",true);
 var assets() => run_tool("assets.py",true);
 var qualify() => run_tool("qualification/qualify.py",true);
+var review() => run_tool("film/pack.py",true);
 var frames() => run_tool("frames/pack.py",false);
 
 private var serve(script) => run_tool(script,true);

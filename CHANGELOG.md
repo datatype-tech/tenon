@@ -16,6 +16,7 @@
 
 ### 画面与资源
 
+- `tenon film INPUT.exr --review` 可打包[离线画质检查页](guides/film.md#离线检查页)，支持触控分屏、像素读数、噪声分布及参考图误差统计。
 - 多采样路径使用[方差引导降噪](guides/rendering.md#写实摄影)，按每个像素的路径波动调整亮点抑制和相邻像素权重，减少细小反射被压暗的情况。
 - Linux 完整版可用 `--save-film` 导出[多通道 OpenEXR](guides/film.md)，保留线性光照、采样方差、运动和材质信息。`tenon film` 可以离线重做降噪、快门和调色。
 
