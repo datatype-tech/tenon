@@ -123,6 +123,7 @@ typedef struct {
     TvPressure pressure;
     uint32_t paged_faces;
     Bvh* bvh;
+    struct FilmJobs* jobs;
     struct Radiance* radiance;
     struct IndexedMesh* mesh;
     struct Terrain* terrain;
@@ -149,6 +150,8 @@ typedef struct {
 } Frame;
 
 Frame* rt_frame(int64_t id);
+Frame* cpu_tile_frame(void);
+Bvh* cpu_tile_bvh(const Bvh* shared);
 Gpu* gpu_create(int index, bool require_gpu, bool compute, bool dlss, int* status);
 void gpu_pressure(Gpu* gpu, Frame* frame);
 int64_t gpu_property(const Gpu* gpu, int field);

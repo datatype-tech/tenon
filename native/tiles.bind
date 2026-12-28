@@ -1,0 +1,8 @@
+# In-process CPU film. The host stages a double-precision shading snapshot,
+# then joins every worker before the first denoise or presentation operation.
+begin      tenon_tiles_begin       i32(i64,i32,i32)
+push       tenon_tiles_push        i32(i64,f64)
+run        tenon_tiles_run         i32(i64)
+info       tenon_tiles_info        i64(i64,i32)
+read       tenon_tiles_read        f64(i64,i32)
+next       tenon_tiles_next        i32(i64)

@@ -21,6 +21,13 @@ struct Bvh {
     float fields[20];
 };
 
+// The committed RTC handles are borrowed. Only the most recent hit is mutable.
+Bvh* cpu_tile_bvh(const Bvh* shared) {
+    Bvh* tile = malloc(sizeof(*tile));
+    if (tile) *tile = *shared;
+    return tile;
+}
+
 RTCScene cpu_scene(Bvh* tree) {
     return tree ? tree->scene : NULL;
 }

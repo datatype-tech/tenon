@@ -1,0 +1,87 @@
+private var api=import("native.rays");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var s=import("engine.render.cpu.sampling");
+private var surfaces=import("engine.render.cpu.surface");
+private var integrator=import("engine.render.cpu.integrator");
+
+private var camera(ctx,x,y,seed,lens,rotation,i) => {
+    const c=ctx.camera;
+    const delta=m.sub(m.mul(c.right,x/ctx.width*2.0-1.0),m.mul(c.up,y/ctx.height*2.0-1.0));
+    var origin=c.eye;
+    var d=c.forward;
+    if (c.ortho) origin=m.add(origin,delta);
+    else d=m.unit(m.add(d,delta));
+    if (lens && c.aperture>0.0) {
+        const xy=ctx.photo ? s.aperture(rotation+2*s.stride,i,ctx.samples) : s.disk(seed);
+        const focus=m.add(origin,m.mul(d,c.focus/m.dot(d,c.forward)));
+        const shift=m.add(m.mul(m.unit(c.right),xy[0]*c.aperture),m.mul(m.unit(c.up),xy[1]*c.aperture));
+        origin=m.add(origin,shift);
+        d=m.unit(m.sub(focus,origin));
+    }
+    return [origin[0],origin[1],origin[2],d[0],d[1],d[2]];
+}
+
+var ray(ctx,x,y,seed,lens) => camera(ctx,x,y,seed,lens,0,0);
+
+private var record(ctx,x,y,color) => {
+    const r=ray(ctx,x+0.5,y+0.5,0,false);
+    const p=[r[0],r[1],r[2]];
+    const d=[r[3],r[4],r[5]];
+    const t=s.cast(ctx.frame,p,d,ctx.camera.near,ctx.camera.far,1);
+    const i=x+y*ctx.width;
+    if (t<0.0)
+        return api.pixel(ctx.frame,i,color[0],color[1],color[2],0.0,0.0,0.0,0.0,0.0,
+                         0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0)==1;
+    const h=surfaces.Contact(ctx,p,d,t);
+    const z=m.dot(m.sub(h.p,ctx.camera.eye),ctx.camera.forward);
+    const n=h.n;
+    const a=h.color;
+    const object=api.hit(ctx.frame,7);
+    const mv=import("engine.render.cpu.motion").project(ctx,h.p,x+0.5,y+0.5);
+    const ng=m.dot(d,h.geometric)<0.0 ? h.geometric : m.mul(h.geometric,-1.0);
+    var reflection=s.reflect(d,n);
+    if (m.dot(reflection,ng)<=0.0) reflection=s.reflect(d,ng);
+    const origin=m.add(h.p,m.mul(ng,s.offset(h.p)));
+    const dist=math.max(0.0,s.cast(ctx.frame,origin,reflection,0.0001,s.far,0));
+    return api.pixel(ctx.frame,i,color[0],color[1],color[2],z,n[0],n[1],n[2],h.rough,
+                     a[0],a[1],a[2],dist,mv[0],mv[1],object,mv[2])==1;
+}
+
+// Absolute film indices preserve the low-discrepancy sequence and sample
+// order, independent of which worker happens to claim each region.
+var region(ctx,measure,first,end) => {
+    const frame=ctx.frame;
+    const aa=ctx.aa;
+    for (pixel in first..end) {
+        const x=pixel%ctx.width;
+        const y=pixel/ctx.width;
+        var sum=[0.0,0.0,0.0];
+        var mean=0.0;
+        var moment=0.0;
+        const rotation=ctx.photo ? s.hash(x+y*ctx.width+s.hash(ctx.seed+5131*s.stride)) : 0;
+        for (i in 0..ctx.samples) {
+            const seq=s.hash(x+y*ctx.width+s.hash(ctx.seed+i*s.stride));
+            const cell=rotation+(i%(aa*aa))*4*s.stride;
+            const group=i/(aa*aa);
+            const jx=ctx.photo ? s.rotated(cell,group,12664746) : s.uniform(seq);
+            const jy=ctx.photo ? s.rotated(cell+s.stride,group,9560334) : s.uniform(seq+s.stride);
+            const u=ctx.samples==1 ? 0.5 : (i%aa+jx)/aa;
+            const v=ctx.samples==1 ? 0.5 : (i/aa%aa+jy)/aa;
+            const r=camera(ctx,x+u+ctx.jitter[0],y+v+ctx.jitter[1],seq+2*s.stride,true,rotation,i);
+            const color=integrator.path(ctx,[r[0],r[1],r[2]],[r[3],r[4],r[5]],seq);
+            sum=m.add(sum,color);
+            if (measure) {
+                // Welford update in linear radiance. Keep the RGB sum independent.
+                const light=color[0]*0.2126+color[1]*0.7152+color[2]*0.0722;
+                const delta=light-mean;
+                mean+=delta/double(i+1);
+                moment+=delta*(light-mean);
+            }
+        }
+        if (measure && import("native.film").variance(frame,y*ctx.width+x,
+            math.max(0.0,moment)/double(ctx.samples*(ctx.samples-1)))!=1) return false;
+        if (!record(ctx,x,y,m.mul(sum,1.0/ctx.samples))) return false;
+    }
+    return true;
+}

@@ -116,7 +116,6 @@ var Options() => {
         if (key=="--ortho") { ortho=x; return x>0.0 && x<=100000.0; }
         if (key=="--aperture") { aperture=x; return x>=0.0 && x<=10000.0; }
         if (key=="--focus") { focus=x; return x>0.0 && x<=1000000.0; }
-
         const integer=std.result(parsed.value.integer());
         if (!integer.ok) return false;
         const n=integer.value;
@@ -128,6 +127,7 @@ var Options() => {
         if (key=="--lod") { lod=n; return n>=0 && n<=2; }
         if (key=="--width") { capture.width=n; return n>0 && n<=8192; }
         if (key=="--height") { capture.height=n; return n>0 && n<=8192; }
+        if (key=="--threads") { capture.threads=n; return n>=0 && n<=64; }
         if (key=="--spp") { flags.samples=true; capture.spp=n; return n>0 && n<=4096; }
         if (key=="--supersample") { capture.supersample=n; return n>=1 && n<=4; }
         if (key=="--ssaa") { capture.aa=n; return n>=1 && n<=4; }

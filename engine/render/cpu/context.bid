@@ -59,14 +59,7 @@ var Context() => {
     var camera=Lens(0,0);
     var previous=Lens(0,0);
     var configure(id,scene,options) => {
-        maps.clear();
-        has_smoke=false;
-        transmissive=false;
-        blended=false;
-        frame=id;
-        dome=api.dome(id,0)>0.0;
         probes=options.probes;
-        baked=!probes && api.dome(id,4)>0.0;
         photo=options.photo;
         width=options.width;
         height=options.height;
@@ -76,15 +69,29 @@ var Context() => {
         samples=options.spp*aa*aa;
         bounces=options.bounces;
         seed=options.seed;
-        history=api.mode(frame);
         materials=scene.materials;
         media=scene.media;
         lights=scene.lights.resolved;
         beams=scene.lights.beams;
         volumes=scene.effects.volumes;
         bounds=scene.effects.bounds;
+        zenith=scene.zenith;
+        horizon=scene.horizon;
+        ground=scene.ground;
+        this.attach(id,options.live_glass);
+    }
+    // The main thread and the isolated Bid workers share this binding step.
+    var attach(id,glass) => {
+        frame=id;
+        maps.clear();
+        has_smoke=false;
+        transmissive=false;
+        blended=false;
+        history=api.mode(frame);
+        dome=api.dome(id,0)>0.0;
+        baked=!probes && api.dome(id,4)>0.0;
         for (var i=11;i<volumes.length();i+=12) if (volumes.get(i)>0.0) has_smoke=true;
-        for (i in 0..scene.material_count()) {
+        for (i in 0..materials.length()/16) {
             if (materials.get(i*16+5)>0.0 && materials.get(i*16+3)<1.0) transmissive=true;
             if (api.map_info(id,i,0,3)/134217728%2!=0) blended=true;
             var flags=0;
@@ -94,10 +101,7 @@ var Context() => {
             }
             maps.push(flags);
         }
-        live_glass=options.live_glass && !probes && bounces==0 && transmissive;
-        zenith=scene.zenith;
-        horizon=scene.horizon;
-        ground=scene.ground;
+        live_glass=glass && !probes && bounces==0 && transmissive;
         camera=Lens(id,0);
         previous=Lens(id,1);
     }

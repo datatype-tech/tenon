@@ -5,16 +5,16 @@ private var bsdf=import("engine.render.cpu.bsdf");
 private var medium=import("engine.render.cpu.medium");
 private var surfaces=import("engine.render.cpu.surface");
 private var api=import("native.rays");
-private const black=[0.0,0.0,0.0];
-private const white=[1.0,1.0,1.0];
+private var black() => [0.0,0.0,0.0];
+private var white() => [1.0,1.0,1.0];
 
 private var visibility(ctx,p,d,limit) => {
     if (!ctx.transmissive && !ctx.blended) {
         const blocked=api.blocked(ctx.frame,p[0],p[1],p[2],d[0],d[1],d[2],0.0001,limit);
-        return blocked==0 ? white : black;
+        return blocked==0 ? white() : black();
     }
     var start=0.0001;
-    var power=white;
+    var power=white();
     var entry=0.0;
     for (i in 0..24) {
         const t=s.cast(ctx.frame,p,d,start,limit,1);
@@ -23,22 +23,22 @@ private var visibility(ctx,p,d,limit) => {
         const h=surfaces.Contact(ctx,p,d,t);
         const r=(h.ior-1.0)/(h.ior+1.0);
         const cosine=m.dot(d,h.geometric);
-        const loss=bsdf.fresnel(m.mul(white,r*r),math.abs(cosine));
-        var tint=cosine<0.0 ? h.color : white;
+        const loss=bsdf.fresnel(m.mul(white(),r*r),math.abs(cosine));
+        var tint=cosine<0.0 ? h.color : white();
         if (s.peak(h.sigma)>0.0) {
             if (cosine<0.0) entry=t;
             else tint=import("engine.render.absorption").through(h.sigma,t-entry);
         }
         const glass=m.mul(tint,(h.ior==1.0 ? 1.0 : 1.0-loss[0])*h.transmission*(1.0-h.metal));
-        power=s.times(power,s.mix(white,glass,a));
-        if (s.peak(power)<0.0001) return black;
+        power=s.times(power,s.mix(white(),glass,a));
+        if (s.peak(power)<0.0001) return black();
         start=t+s.offset(h.p);
     }
-    return black;
+    return black();
 }
 
 var direct(ctx,p,n,view,h,f0,seed,rough) => {
-    var result=black;
+    var result=black();
     const a=ctx.lights;
     for (var i=0;i<a.length();i+=14) {
         const kind=num(a.get(i));

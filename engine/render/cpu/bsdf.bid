@@ -1,11 +1,11 @@
 private var m=import("engine.core.math3");
 private var s=import("engine.render.cpu.sampling");
 private var math=import("std.math");
-private const one=[1.0,1.0,1.0];
+private var one() => [1.0,1.0,1.0];
 
 var fresnel(base,cosine) => {
     const x=1.0-s.clamp(cosine,0.0,1.0);
-    return m.add(base,m.mul(m.sub(one,base),x*x*x*x*x));
+    return m.add(base,m.mul(m.sub(one(),base),x*x*x*x*x));
 }
 var refract(d,n,eta) => {
     const c=m.dot(n,d);
@@ -39,7 +39,7 @@ var evaluate(n,view,light,h,f0,spread,rough) => {
     const g=0.5/math.max(1e-5,nl*math.sqrt(nv*nv*(1.0-a2)+a2)+nv*math.sqrt(nl*nl*(1.0-a2)+a2));
     const f=fresnel(f0,m.dot(view,half));
     const diffuse=(1.0-h.metal)*(1.0-h.transmission)/math.pi;
-    const kd=m.mul(s.times(m.sub(one,f),h.color),diffuse);
+    const kd=m.mul(s.times(m.sub(one(),f),h.color),diffuse);
     return m.mul(m.add(kd,m.mul(f,d*g)),nl);
 }
 

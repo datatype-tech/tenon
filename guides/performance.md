@@ -21,6 +21,18 @@
   --width 384 --height 216 --fps 24 --frames 12 -o build/ocean-check.png
 ```
 
+### CPU 离线光追
+
+在同一台 4 核 Linux 虚拟机，交替使用 `--threads 1`、`--threads 4`，每轮交换顺序，共 5 轮。下表取 `--profile` 的 `trace` 中位数，含原片保存，不含场景提交、后期和 PNG 编码。测试使用 `--quality photo --backend cpu --width 256 --height 144 --spp 8 --bounces 6 --exposure 0.31 --save-film`。每轮使用独立的原片文件。每个场景的 EXR 和 PNG 分别逐字节一致。
+
+| 镜头 | 串行，毫秒 | 4 线程，毫秒 | 耗时比 |
+| --- | ---: | ---: | ---: |
+| 余晖，玻璃吸收 | 2982.31 | 856.37 | 3.48 |
+| 子午庭，游戏首帧 | 3638.61 | 998.54 | 3.64 |
+| 林廊，打包后 Linux 游戏首帧 | 2474.70 | 725.64 | 3.41 |
+
+`--threads` 的计算范围和限制见[原片文档](film.md#cpu-并行追踪)。[线程回归](../tests/cli/threads.py)还检查非整除尺寸、景深、运动快门、体积、透明材质和高动态范围环境光。
+
 ### 夜景、雾与辉光
 
 用 `--scene wind --clip Salute --lod 2 --backend cpu --quality live --width 384 --height 216 --fps 30 --frames 24 --profile` 做了三轮交替测试。两次构建共用同一发布版渲染库，仅切换月亮、星空、雾和辉光的执行路径。Bid 参考版与并行版的 `atmosphere` 耗时中位数分别为 26.60 和 1.55 毫秒，全帧分别为 49.09 和 24.18 毫秒。末帧 PNG 的 SHA-256 相同。此项不包含窗口交换、编码或播放音频。

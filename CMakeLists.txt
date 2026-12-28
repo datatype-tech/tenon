@@ -125,7 +125,7 @@ include(cmake/Inspector.cmake)
 add_custom_target(tenon_update_bindings)
 include(cmake/Codec.cmake)
 include(cmake/DLSS.cmake)
-foreach(module film report movie api arena dlss mesh pages regions network environment portable terrain render gltf platform texture effects audio rays motion physics screen traversal)
+foreach(module tiles film report movie api arena dlss mesh pages regions network environment portable terrain render gltf platform texture effects audio rays motion physics screen traversal)
     add_custom_command(TARGET tenon_update_bindings POST_BUILD
         COMMAND "${BID_BIND}" "native/${module}.bind" -o "native/${module}.bid"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -178,6 +178,7 @@ set_target_properties(tenon_native PROPERTIES BUILD_RPATH_USE_ORIGIN ON)
 file(GLOB_RECURSE bid_sources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/engine/*.bid" "${CMAKE_CURRENT_SOURCE_DIR}/native/*.bid"
     "${CMAKE_CURRENT_SOURCE_DIR}/samples/*.bid")
+include(cmake/FilmWorkers.cmake)
 set(app "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/tenon")
 add_custom_command(
     OUTPUT "${app}"

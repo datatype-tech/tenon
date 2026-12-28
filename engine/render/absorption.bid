@@ -1,7 +1,7 @@
 // Beer–Lambert coefficients in inverse world units. Empty scenes retain
 // the original 16-value Bid material layout and allocate no colour rows.
 private var math=import("std.math");
-private const zero=[0.0,0.0,0.0];
+private var zero() => [0.0,0.0,0.0];
 private var coefficient(x,d) => x==0.0 ? 1e20 : -math.log(x)/d;
 var through(sigma,d) => [
     math.exp(-sigma[0]*d),math.exp(-sigma[1]*d),math.exp(-sigma[2]*d)
@@ -18,9 +18,15 @@ var Media() => {
         rows.set(index*4+3,distance);
         return true;
     }
+    // Reconstitute a read-only CPU shadow medium without round-tripping
+    // coefficients through exp/log or the device's single-precision layout.
+    var append_sigma(rgb) => {
+        for (i in 0..3) rows.push(rgb[i]);
+        rows.push(0.0);
+    }
     var at(index) => {
         const k=index*4;
-        if (index<0 || k>=rows.length()) return zero;
+        if (index<0 || k>=rows.length()) return zero();
         return [rows.get(k),rows.get(k+1),rows.get(k+2)];
     }
     var distance(i) => i>=0 && i<this.count() ? rows.get(4*i+3) : 0.0;

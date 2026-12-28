@@ -15,7 +15,7 @@ static int64_t next_id = FRAME_SLOTS;
 
 Frame* rt_frame(int64_t id) {
     if (id <= 0)
-        return NULL;
+        return id == -1 ? cpu_tile_frame() : NULL;
     unsigned slot = (unsigned)(id % FRAME_SLOTS);
     return slots[slot].id == id ? slots[slot].frame : NULL;
 }
@@ -92,6 +92,7 @@ void tenon_rt_destroy(int64_t id) {
     free(f->history_pixels);
     free(f->cpu_filter);
     free(f->variance);
+    free(f->jobs);
     free(f);
 }
 

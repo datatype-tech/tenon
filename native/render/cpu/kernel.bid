@@ -1,0 +1,17 @@
+// Private library entry, called once per participating thread. The Bid
+// runtime creates and releases a fresh allocation scope on each invocation.
+private var queue=import("native.tiles");
+
+export var tenon_integrate_cpu(id) => {
+    const chunk=queue.info(id,14);
+    if (chunk<1) return 0;
+    const ctx=import("engine.render.cpu.snapshot").receive(id);
+    if (ctx.width==0) return 0;
+    const measure=queue.info(id,10)==1;
+    const n=ctx.width*ctx.height;
+    for (var first=queue.next(id);first>=0 && first<n;first=queue.next(id)) {
+        const end=import("std.math").min(n,first+chunk);
+        if (!import("engine.render.cpu.sensor").region(ctx,measure,first,end)) return 0;
+    }
+    return 1;
+}

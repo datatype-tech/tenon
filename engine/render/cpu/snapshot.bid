@@ -1,0 +1,61 @@
+private var queue=import("native.tiles");
+
+// Preserve the Bid path tracer's full precision. Geometry, textures,
+// cameras and acceleration structures are already native immutable views.
+private var copy(id,values) => {
+    for (i in 0..values.length()) if (queue.push(id,values.get(i))!=1) return false;
+    return true;
+}
+
+var dispatch(ctx) => {
+    const id=ctx.frame;
+    for (x in [ctx.jitter[0],ctx.jitter[1],ctx.zenith[0],ctx.zenith[1],ctx.zenith[2],
+               ctx.horizon[0],ctx.horizon[1],ctx.horizon[2],ctx.ground[0],ctx.ground[1],ctx.ground[2]])
+        if (queue.push(id,x)!=1) return 0;
+    if (!copy(id,ctx.materials) || !copy(id,ctx.lights) ||
+        !copy(id,ctx.volumes) || !copy(id,ctx.bounds)) return 0;
+    for (i in 0..ctx.materials.length()/16) {
+        const sigma=ctx.media.at(i);
+        for (k in 0..3) if (queue.push(id,sigma[k])!=1) return 0;
+    }
+    return queue.run(id);
+}
+
+private var rgb(id,i) => [queue.read(id,i),queue.read(id,i+1),queue.read(id,i+2)];
+private var restore(id,dest,offset,count) => {
+    for (i in 0..count) dest.push(queue.read(id,offset+i));
+    return offset+count;
+}
+
+var receive(id) => {
+    var ctx=import("engine.render.cpu.context").Context();
+    ctx.width=queue.info(id,0);
+    ctx.height=queue.info(id,1);
+    ctx.samples=queue.info(id,2);
+    ctx.aa=queue.info(id,3);
+    ctx.anisotropy=queue.info(id,4);
+    ctx.bounces=queue.info(id,5);
+    ctx.seed=queue.info(id,6);
+    ctx.probes=queue.info(id,7)==1;
+    ctx.photo=queue.info(id,8)==1;
+    const materials=queue.info(id,11);
+    const lights=queue.info(id,12);
+    const volumes=queue.info(id,13);
+    const bounds=((volumes+15)/16)*4;
+    if (ctx.width<1 || ctx.height<1 || materials<1 ||
+        queue.info(id,15)!=11+materials*19+lights*14+volumes*12+bounds) {
+        ctx.width=0;
+        return ctx;
+    }
+    ctx.jitter=[queue.read(id,0),queue.read(id,1)];
+    ctx.zenith=rgb(id,2);
+    ctx.horizon=rgb(id,5);
+    ctx.ground=rgb(id,8);
+    var k=restore(id,ctx.materials,11,materials*16);
+    k=restore(id,ctx.lights,k,lights*14);
+    k=restore(id,ctx.volumes,k,volumes*12);
+    k=restore(id,ctx.bounds,k,bounds);
+    for (i in 0..materials) ctx.media.append_sigma(rgb(id,k+i*3));
+    ctx.attach(id,queue.info(id,9)==1);
+    return ctx;
+}

@@ -4,7 +4,7 @@ private var s=import("engine.render.cpu.sampling");
 private var api=import("native.rays");
 private var bsdf=import("engine.render.cpu.bsdf");
 private var dome=import("engine.render.cpu.dome");
-private const black=[0.0,0.0,0.0,0.0,0.0,0.0];
+private var black() => [0.0,0.0,0.0,0.0,0.0,0.0];
 
 // A direction drawn from either lobe can carry both contributions. Use
 // the mixture density, including the environment proposal. This avoids
@@ -19,7 +19,7 @@ var scatter(ctx,d,n,ng,h,f0,rough,seed,pick,chance) => {
         if (ctx.dome) diffuse_pdf=0.5*(diffuse_pdf+api.dome_pdf(ctx.frame,l[0],l[1],l[2],-1.0,-1.0));
     } else if (ctx.dome) {
         const r=dome.diffuse(ctx.frame,n,seed+2*s.stride);
-        if (r[3]<=0.0) return black;
+        if (r[3]<=0.0) return black();
         l=[r[0],r[1],r[2]];
         diffuse_pdf=m.dot(l,n)/(math.pi*r[3]);
     } else {
@@ -27,7 +27,7 @@ var scatter(ctx,d,n,ng,h,f0,rough,seed,pick,chance) => {
         diffuse_pdf=m.dot(l,n)/math.pi;
     }
     const nl=m.dot(l,n);
-    if (nl<=0.0 || m.dot(l,ng)<=0.0) return black;
+    if (nl<=0.0 || m.dot(l,ng)<=0.0) return black();
     const v=m.mul(d,-1.0);
     const half=m.unit(m.add(l,v));
     const nh=s.clamp(m.dot(n,half),0.0,1.0);

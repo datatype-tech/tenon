@@ -24,6 +24,7 @@ var Capture() => {
         import("std.io").write_error("Tenon: cannot save raw film to "+film+"\n");
         return false;
     }
+    var threads=0;
     var spp=4;
     var aa=1;
     var fxaa=false;
@@ -116,7 +117,9 @@ var Capture() => {
         }
         profile.mark(2);
         if (mode==1) {
-            ok=import("engine.render.cpu.film").trace(frame,processor,config,measure);
+            const lanes=import("engine.render.cpu.film").execute(frame,processor,config,measure);
+            profile.workers(lanes);
+            ok=lanes!=0;
         } else {
             ok=mode==2 || import("engine.render.compute.tree").build(frame,boxes,order);
             if (ok) ok=rt.dispatch(frame,spatial ? (recording ? 2 : 1) : 0)==1;

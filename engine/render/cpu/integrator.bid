@@ -6,7 +6,7 @@ private var bsdf=import("engine.render.cpu.bsdf");
 private var lighting=import("engine.render.cpu.lighting");
 private var surfaces=import("engine.render.cpu.surface");
 private var medium=import("engine.render.cpu.medium");
-private const white=[1.0,1.0,1.0];
+private var white() => [1.0,1.0,1.0];
 
 private var api=import("native.rays");
 private var next(t) => t+math.max(1e-5,t*1e-6);
@@ -27,7 +27,7 @@ private var shade(ctx,origin,direction,sequence,first) => {
     var p=origin;
     var d=direction;
     var radiance=[0.0,0.0,0.0];
-    var throughput=white;
+    var throughput=white();
     var sigma=[0.0,0.0,0.0];
     var min_roughness=0.0;
     const limit=ctx.live_glass ? 8 : ctx.bounces;
@@ -54,7 +54,7 @@ private var shade(ctx,origin,direction,sequence,first) => {
         if (m.dot(n,d)>=-0.00001) n=ng;
         const rough=math.max(h.rough,min_roughness);
         const ref=(h.ior-1.0)/(h.ior+1.0);
-        const f0=s.mix(m.mul(white,ref*ref),h.color,h.metal);
+        const f0=s.mix(m.mul(white(),ref*ref),h.color,h.metal);
         const delta=m.mul(ng,s.offset(h.p));
         p=m.add(h.p,delta);
         const seed=sequence+(4+depth*72)*s.stride;
@@ -68,7 +68,7 @@ private var shade(ctx,origin,direction,sequence,first) => {
         if (depth==limit) break;
         if (ctx.live_glass) {
             if (h.transmission<=0.0 || h.metal>=1.0) break;
-            const loss=h.ior==1.0 ? 0.0 : bsdf.fresnel(m.mul(white,ref*ref),-m.dot(n,d))[0];
+            const loss=h.ior==1.0 ? 0.0 : bsdf.fresnel(m.mul(white(),ref*ref),-m.dot(n,d))[0];
             throughput=m.mul(throughput,(1.0-h.metal)*h.transmission*(1.0-loss));
             d=bsdf.bend(d,n,ng,entering ? 1.0/h.ior : h.ior);
             if (m.dot(d,ng)<0.0) {
@@ -95,7 +95,7 @@ private var shade(ctx,origin,direction,sequence,first) => {
             if (m.dot(d,ng)<=0.0) break;
             throughput=s.times(throughput,m.mul([q[3],q[4],q[5]],1.0/chance));
         } else {
-            throughput=s.times(throughput,m.mul(m.sub(white,f),(1.0-h.metal)/(1.0-chance)));
+            throughput=s.times(throughput,m.mul(m.sub(white(),f),(1.0-h.metal)/(1.0-chance)));
             if (s.uniform(seed+s.stride)<h.transmission) {
                 d=bsdf.bend(d,n,ng,entering ? 1.0/h.ior : h.ior);
                 if (m.dot(d,ng)<0.0) {

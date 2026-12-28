@@ -29,8 +29,7 @@ double tenon_rays_irradiance(int64_t id, double x, double y, double z, double nx
     return f->dome_value.w;
 }
 
-// CPU film calls are serial, just like the frame-local Embree hit record.
-// One lookup returns red and stores the other components on the same frame.
+// Each worker has a private frame view for this result and its Embree hit.
 double tenon_rays_dome_color(int64_t id, double x, double y, double z, double roughness) {
     Frame* f = rt_frame(id);
     if (!f || !f->scene.dome.image.width || !(roughness >= -1 && roughness <= 1) || !isfinite(x) ||
