@@ -55,7 +55,8 @@ def upload(handler, project, length):
                 length -= len(block)
                 output.write(block)
         with idle(project):
-            result = asset_packs.install(project.app, project.root, archive, preview, revision)
+            prefix = handler.headers.get("X-Tenon-Namespace", "")
+            result = asset_packs.install(project.app, project.root, archive, preview, revision, prefix)
             if not preview:
                 project.levels = files(project.root / "assets", ".tnm")
         handler.reply(result)

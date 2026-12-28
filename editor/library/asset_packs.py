@@ -81,7 +81,7 @@ def streams(root, names):
     return sorted(result)
 
 
-def validate(app, unpacked, data):
+def validate(app, unpacked, data, verify=True):
     roots, files, sdk = collect(app, unpacked, data["roots"])
     if roots != data["roots"] or sdk != data["sdk"]:
         raise ValueError("资源包中的入口或 SDK 依赖不一致。")
@@ -90,7 +90,7 @@ def validate(app, unpacked, data):
     if not set(data["stream"]) <= allowed:
         raise ValueError("资源包中的流送设置无效。")
     if "rules" in data:
-        asset_recipes.reproduce(app, unpacked, data, files)
+        asset_recipes.reproduce(app, unpacked, data, files, verify)
     if files != set(data["files"]):
         raise ValueError("资源包内的文件与入口引用不一致。")
 
@@ -119,10 +119,14 @@ def export(app, root, entries, output, sources=False):
                     revision=digest(archive.encode(data)))
 
 
-def install(app, root, file, preview, revision=None):
+def install(app, root, file, preview, revision=None, namespace=""):
     from .asset_install import prepare
     with working(root) as stage:
         source = stage / "bundle"
         data = archive.read(file, source)
+        if namespace != "":
+            from .asset_namespace import rebase
+            validate(app, source, data, verify=False)
+            source, data = rebase(app, source, data, namespace)
         validate(app, source, data)
         return prepare(app, root, stage, source, data, preview, revision)

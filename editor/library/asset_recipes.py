@@ -48,13 +48,16 @@ def save(path, field, values):
     path.write_text(content, encoding="utf-8")
 
 
-def reproduce(app, source, data, files):
+def reproduce(app, source, data, files, verify):
     """Do not import a foreign lock file or trust an output just because it was hashed."""
     save(source / MANIFEST, "rules", data["rules"])
     plan = Plan(source)
     needed, used = closure(plan, files)
     if not used or set(plan.rows) != used or needed != set(data["files"]):
         raise ValueError("源文件或导入规则与入口依赖不一致。")
+    files.update(needed)
+    if not verify:
+        return
     outputs = {}
     with TemporaryDirectory(dir=source.parent) as tmp:
         for name, row in plan.rows.items():
@@ -66,7 +69,6 @@ def reproduce(app, source, data, files):
             outputs[name] = dict(sha256=actual, fingerprint=signature(row, plan.hashes))
             dst.unlink()
     save(source / RECEIPT, "outputs", outputs)
-    files.update(needed)
 
 
 def merge(root, draft, source, data, update):

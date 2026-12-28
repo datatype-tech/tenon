@@ -147,7 +147,10 @@
       <button id="pack-clear">清空选择</button></div>
   </section>
   <section id="pack-restore" hidden>
-    <p>选择 Tenon 资源包，先核对依赖和文件差异。路径与内容都相同的文件将复用，同名冲突会停止导入。</p>
+    <p>同名且内容不同的文件会中止导入。填写前缀可在独立目录导入并重命名预制体。</p>
+    <label class="row" id="pack-scope">导入前缀
+      <input id="pack-prefix" type="text" maxlength="96" autocomplete="off" spellcheck="false" placeholder="可选，如 Gallery">
+    </label>
     <label id="pack-upload" class="row">
       <strong>选择 ZIP</strong><span id="pack-name">也可将文件拖到这里</span>
       <input id="pack-file" type="file" accept=".zip,application/zip" aria-label="选择资源包">

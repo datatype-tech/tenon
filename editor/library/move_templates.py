@@ -31,6 +31,9 @@ class Templates:
                     edits.append((*node["spans"][key], json.dumps(path, ensure_ascii=False)))
         for tag in doc.links.values():
             child = self.pin(tag[1], tag[2], stack)
+            name = self.view.after(Path("prefabs") / (tag[1] + ".tnpf")).stem
+            if name != tag[1]:
+                edits.append((*tag.span(1), name))
             if child != tag[2]:
                 edits.append((*tag.span(2), child))
         return splice(doc.text, edits)
@@ -69,8 +72,11 @@ class Templates:
                 raise ValueError(f"重写后的预制体超过 2 MiB {key}")
             entity(self.store.app, body)
             if current:
-                self.archive(raw)
-                self.view.write(head.relative_to(self.view.root), encoded)
+                source = head.relative_to(self.view.root)
+                target = self.view.after(source)
+                if source == target:
+                    self.archive(raw)
+                self.view.write(target, encoded)
             else:
                 # Pinned snapshots are immutable. Save a rebased sibling so
                 # override comparisons still use the same historical content.

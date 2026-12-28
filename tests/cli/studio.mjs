@@ -45,6 +45,17 @@ await browser(false, async ({call, script, errors}) => {
     await call("DOM.setFileInputFiles", {nodeId, files:[process.argv[3]]});
     await until('!document.querySelector("#pack-apply").disabled');
     assert.match(await script('document.querySelector("#pack-changes").textContent'), /新增assets\/画廊\/Light.tnm/);
+    const prefix = value => script("document.querySelector('#pack-prefix').value = " + JSON.stringify(value) +
+        "; document.querySelector('#pack-prefix').dispatchEvent(new Event('input'))");
+    await prefix("East");
+    assert.equal(await script('document.querySelector("#pack-apply").disabled'), true);
+    await click("#pack-check");
+    await until('!document.querySelector("#pack-apply").disabled');
+    assert.match(await script('document.querySelector("#pack-changes").textContent'), /新增assets\/East\/画廊\/Light.tnm/);
+    await prefix("");
+    assert.equal(await script('document.querySelector("#pack-apply").disabled'), true);
+    await click("#pack-check");
+    await until('!document.querySelector("#pack-apply").disabled');
     assert.ok(await script('document.querySelector("#pack").scrollWidth <= document.querySelector("#pack").clientWidth'));
     await click("#pack-apply");
     await until('document.querySelector("#level").options.length === 2 && !document.querySelector("#pack-close").disabled');

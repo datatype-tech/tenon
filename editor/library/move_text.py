@@ -138,7 +138,7 @@ def script(view, name, text, allow):
         old = Path("assets") / literal
         if old in view.lookup and str(old.relative_to("assets")) == literal:
             target = str(view.after(old).relative_to("assets"))
-        elif literal in view.basenames:
+        elif literal in view.basenames and old not in view.start:
             if view.directory or view.new.parent != view.old.parent:
                 raise ValueError(f"脚本只写了文件名，无法确定目录 {name} · {value}")
             target = view.new.name

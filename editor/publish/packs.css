@@ -5,6 +5,8 @@
 .pack-tabs button { border-color: transparent; background: none; color: var(--muted); flex: 1 }
 .pack-tabs [aria-pressed=true] { background: #313238; color: #fff; box-shadow: 0 2px 5px #07070720 }
 #pack input { width: 100%; margin: 0 }
+#pack-scope { gap: 14px; font-size: 13px; color: var(--muted) }
+#pack-scope input { min-width: 0; flex: 1; font-family: ui-monospace, monospace }
 #pack-items, #pack-changes { background: #121316; border: 1px solid var(--stroke); border-radius: 9px }
 #pack-items { padding: 5px; height: clamp(128px, 34svh, 295px); overflow: auto; overscroll-behavior: contain }
 #pack-items label {
@@ -37,4 +39,7 @@
   #assets { flex-basis: 100% }
   #banner { height: auto; min-height: 244px }
   .pack-actions button { padding-inline: 12px }
+  #pack[open] { gap: 12px }
+  #pack-changes { max-height: clamp(115px, 92svh - 453px, 238px) }
+  .pack-actions { padding-top: 11px }
 }

@@ -36,12 +36,15 @@ def main():
     parser.add_argument("--pack", metavar="ENTRY", action="append", help="package an asset and dependencies, repeatable")
     parser.add_argument("--with-sources", action="store_true", help="include upstream import rules and source assets")
     parser.add_argument("--unpack", metavar="PACK.zip", type=Path, help="import an asset pack with its dependencies")
+    parser.add_argument("--namespace", metavar="NAME", help="import assets under NAME/ and prefix prefab keys with NAME_")
     parser.add_argument("--dry-run", action="store_true", help="preview a move or asset import")
     parser.add_argument("--rewrite-literals", action="store_true", help="include unambiguous Bid path literals")
     args = parser.parse_args()
     root = args.project.resolve(strict=True)
     if not all((root / name).is_file() for name in ("main.bid", "bid.mod")):
         parser.error("expected a Bid project with main.bid and bid.mod")
+    if args.namespace is not None and not (args.unpack and args.namespace):
+        parser.error("--namespace requires --unpack and a non-empty name")
     if args.with_sources and not args.pack:
         parser.error("--with-sources requires --pack")
     if args.pack or args.unpack:
@@ -57,7 +60,7 @@ def main():
         else:
             if args.output:
                 parser.error("--unpack writes to the project")
-            result = asset_packs.install(args.app, root, args.unpack, args.dry_run)
+            result = asset_packs.install(args.app, root, args.unpack, args.dry_run, namespace=args.namespace or "")
             text = ("Tenon | " + ("preview" if args.dry_run else "imported") +
                     f" | {len(result['add'])} new | {len(result['reuse'])} reused | {len(result['update'])} lists")
         if args.json:

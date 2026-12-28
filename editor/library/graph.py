@@ -114,7 +114,12 @@ class Graph:
         elif suffix == ".bid":
             for literal, line in literals(file):
                 candidates = self.paths[literal]
-                if len(candidates) == 1:
+                # A project-root path is exact. A basename is a fallback for
+                # scripts that combine a directory and filename at runtime.
+                exact = self.assets / literal
+                if exact in candidates:
+                    self.link(file, exact, "literal", line)
+                elif len(candidates) == 1:
                     self.link(file, candidates[0], "literal", line)
                 elif not candidates and literal.endswith(".tnm"):
                     self.problem(file, f"未解析到关卡字面量 {literal}", line, "warning")

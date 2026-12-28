@@ -3,14 +3,14 @@ import {$, bytes} from "./results.js";
 export function connectPackDialog(request, refresh) {
     const dialog = $("#pack"), close = $("#pack-close"), note = $("#pack-note"), action = $("#pack-apply");
     const outgoing = $("#pack-out"), incoming = $("#pack-in"), list = $("#pack-items"), clear = $("#pack-clear");
-    const sources = $("#pack-sources");
+    const sources = $("#pack-sources"), prefix = $("#pack-prefix");
     const file = $("#pack-file"), check = $("#pack-check"), filter = $("#pack-filter"), changes = $("#pack-changes");
     const selected = new Set();
     let names = [], restoring = false, busy = false, revision = "";
 
     function controls(lock = false) {
         busy = lock;
-        for (const button of [incoming, outgoing, close, filter, file, sources]) button.disabled = lock;
+        for (const button of [incoming, outgoing, close, filter, file, sources, prefix]) button.disabled = lock;
         list.inert = lock;
         list.classList.toggle("inactive", lock);
         clear.disabled = lock || !selected.size;
@@ -62,7 +62,7 @@ export function connectPackDialog(request, refresh) {
     async function mode(restore) {
         restoring = restore;
         revision = "";
-        file.value = filter.value = "";
+        file.value = filter.value = prefix.value = "";
         sources.checked = false;
         $("#pack-name").textContent = "也可将文件拖到这里";
         selected.clear();
@@ -107,6 +107,11 @@ export function connectPackDialog(request, refresh) {
 
     async function upload(preview) {
         const headers = {"Content-Type": "application/zip"};
+        if (prefix.value) {
+            if (!/^[A-Za-z_][A-Za-z0-9_]{0,95}$/.test(prefix.value))
+                throw Error("前缀请使用英文字母、数字或下划线，首位不能是数字。");
+            headers["X-Tenon-Namespace"] = prefix.value;
+        }
         if (!preview) headers["X-Tenon-Revision"] = revision;
         revision = "";
         changes.hidden = true;
@@ -172,6 +177,12 @@ export function connectPackDialog(request, refresh) {
         feedback();
         controls();
         if (file.files.length) run(true);
+    };
+    prefix.oninput = () => {
+        revision = "";
+        changes.hidden = true;
+        feedback(file.files.length ? "前缀已变更，请重新预览。" : "");
+        controls();
     };
     check.onclick = () => run(true);
     action.onclick = () => run(false);
