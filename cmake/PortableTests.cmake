@@ -31,7 +31,10 @@ if(TENON_PORTABLE_TESTS)
                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/ide_browser.py" "${app}" "${TENON_TEST_NODE}" "${TENON_TEST_CHROME}" "${mode}")
                 set_tests_properties(editor.ide_${mode} PROPERTIES TIMEOUT 320)
             endforeach()
-            set_tests_properties(editor.ide_player PROPERTIES LABELS "portable" RESOURCE_LOCK tenon_wine)
+            tenon_test(editor.ide_sample "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/ide_sample.py" "${app}" "${TENON_TEST_NODE}" "${TENON_TEST_CHROME}")
+            set_tests_properties(editor.ide_sample PROPERTIES TIMEOUT 660)
+            set_tests_properties(editor.ide_player editor.ide_sample PROPERTIES LABELS "portable" RESOURCE_LOCK tenon_wine)
             tenon_test(editor.film_browser "${TENON_TEST_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/portable/film.mjs"
                 "${app}" "${TENON_TEST_CHROME}")
             tenon_test(editor.frames_browser "${TENON_TEST_NODE}" "${frames_test}" "${TENON_TEST_CHROME}")

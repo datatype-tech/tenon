@@ -24,7 +24,7 @@ mkdir -p ~/Games
 
 1. 打开 `assets/Atrium.tnm`，在画面中选中雕像。拾取图来自 Tenon 的实际光追命中记录。导入 glTF 产生的子网格映射回创作的实体。
 2. 在检查器里调整 Y 轴旋转，按回车或「应用修改」。也可以按 W 拖动平移轴，按住 Shift 以 0.1 为单位吸附。Q 切换到拾取。每个场景会单独保留未应用的检查器值，切换实体、标签或刷新后仍可继续编辑。「全部保存」会合并这些属性。若源码也有变化，会在手动合并时提示。源码和已应用的属性共用撤销记录。切换「源码」或点击分栏图标对照文本。
-3. 按住 Alt 拖动环绕，鼠标中键拖动平移，滚轮推拉。触屏可切到 O 环绕工具后单指拖动。松开后用 CPU 光追重绘。临时视角可还原，选择「将当前视角写入相机」才会更新关卡内容。光圈菜单可调预览分辨率、计算四采样静帧或下载 PNG。
+3. 按住 Alt 拖动环绕，鼠标中键拖动平移，滚轮推拉。触屏可切到 O 环绕工具后单指拖动。松开后重绘光追画面。本机使用 SDK 的 CPU 光追，静态网页使用 WebGPU 或 Wasm。临时视角可还原，选择「将当前视角写入相机」才会更新关卡内容。光圈菜单可调预览分辨率、计算四采样静帧或下载 PNG。
 4. 通过层级工具栏添加对象。选中实例后可以复制、删除、发布预制体或跳转到 TML。预制体的发布会写入工程库，实例编辑仍是草稿。查看[版本、合并、解包和同步规则](prefabs.md)。
 5. 按 F5 保存并编译当前工程的 Web 目标，在游戏标签中运行。游戏的入口始终是 `main.bid`。新建场景后需要让游戏逻辑加载它。
 6. 在左侧「运行和调试」选择命中时暂停，输入 `step:tick==60` 后运行。F6 暂停或继续，F7 前进一步，Shift F5 停止。右侧显示脚本快照。游戏里 F3 可查看帧统计、拾取像素和导出轨迹。检查点在逻辑步末尾生效，参见[脚本调试](script-debug.md)。
@@ -52,6 +52,8 @@ mkdir -p ~/Games
 
 ## 独立部署演示
 
-在源码根目录执行 `python3 tools/editor/sample.py build/bin/tenon /tmp/TenonTour --photo`，可从干净的子午庭模板生成静态目录。用支持 ES 模块、正确 Wasm 类型和安全上下文的静态服务器提供访问。演示中的保存、恢复、资源导入和 ZIP 打包都在浏览器里进行。场景、依赖图和试玩使用预先生成的数据。下载 ZIP 后解压，运行 `tenon editor 解压目录` 即可用本机编译器和光追引擎处理改动。
+在源码根目录执行 `python3 tools/editor/sample.py build/bin/tenon /tmp/TenonTour --photo`，可从干净的子午庭模板生成静态目录。用支持 ES 模块、正确 Wasm 类型和安全上下文的静态服务器提供访问。演示中的保存、恢复、资源导入和 ZIP 打包都在浏览器里进行。首次进入未修改的子午庭会显示一张 1920 × 1080 的光追快照。修改属性、应用镜头或打开其他关卡会在独立 Worker 中运行 Tenon 的 TML 解析和 BVH 构建，按偏好使用 WebGPU 或 Wasm 光追。视口只读取工程资源，不执行工程脚本。部署时请允许 `game/` 下的 Worker 编译 Wasm，并为 `.wasm` 提供 `application/wasm`。
+
+网页版 F5 将当前已保存的 `assets/` 交给另一个 Wasm 实例，运行预编译的子午庭 Bid 脚本。可以编辑 `assets/Atrium.tnm` 并在试玩时看到改动。新增关卡需在脚本中显式加载。编辑过的 Bid、字体配置、网页模板等构建输入需要在本机编译。下载 ZIP 后解压，运行 `tenon editor 解压目录` 即可继续开发。
 
 编辑器运行时已包含 CodeMirror、Lucide 和 ZIP 工具，无需网络下载库。许可文本在工程菜单的「开源许可」中。使用 `-DTENON_PORTABLE_TESTS=ON` 配置并安装 Node、Chrome 后，`ctest --test-dir build -R editor.ide_ --output-on-failure` 会在临时工程里测试 IDE 和 WebGPU 试玩。维护者可用 `python3 tools/editor/build.py --check` 按锁文件复核依赖包。运行 `python3 tools/editor/stdlib.py /path/to/bid --check` 对照本地 Bid 仓库校验速查表。

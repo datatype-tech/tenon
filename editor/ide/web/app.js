@@ -24,7 +24,7 @@ function metrics() {
     if(t?.kind==='scene'&&model&&t.mode!=='source'&&S.scene.path===t.path){
         const info=span('','row')
         info.append(icon('Box',13),span(model.triangles.toLocaleString()+' 三角形'))
-        bar.append(info,span(model.width+' × '+model.height),span(demo?'光追快照':model.backend.toUpperCase()+' 光追'))
+        bar.append(info,span(model.width+' × '+model.height),span(S.scene.snapshot?'光追快照':model.backend.toUpperCase()+' 光追'))
     }else if(t?.kind==='player'&&S.stats){
         const s=S.stats
         bar.append(span(s.renderer||''),span(s.width+' × '+s.height),span(s.paused?'已暂停':'帧 '+(s.frames||0)))
@@ -38,7 +38,7 @@ async function main(){
         const sample=await import('./sample.js')
         await sample.install()
         document.body.classList.add('demo')
-        $('run').title='运行预构建样例 · F5'
+        $('run').title='当前资源与预编译脚本 · F5'
         $('export').title='下载示例工程与草稿'
     }
     const project=await api('tree')
@@ -48,7 +48,7 @@ async function main(){
     for(const part of [layout,operations,tabs,savingSetup,diagnostics,explorer,inspector,scene,dockSetup,play,commands,mobile])part()
     on('active',metrics);on('change',metrics)
     await resumeProject()
-    if(demo)$('message').textContent='预构建试玩 · 本机 SDK 可编译修改'
+    if(demo)$('message').textContent='试玩使用当前资源与预编译脚本'
     document.body.dataset.ready='true'
 }
 main().catch(e=>{

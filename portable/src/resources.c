@@ -76,11 +76,20 @@ const char* bid_path_dirname(const char* path) {
     return p;
 }
 
-const PortAsset* port_lookup(const char* path) {
+static const PortAsset* locate(const char* path, const unsigned char** base) {
+    *base = port_data;
     if (!path || !*path || bid_path_is_absolute(path))
         return NULL;
     if (strstr(path, "./") || strchr(path, '\\') || strstr(path, "//"))
         path = join("", path);
+#ifdef TENON_EDITOR_WASM
+    for (const PortAsset* it = editor_index; it && it->name; ++it) {
+        if (!strcmp(it->name, path)) {
+            *base = editor_data;
+            return it;
+        }
+    }
+#endif
     for (const PortAsset* it = port_index; it->name; ++it) {
         if (!strcmp(it->name, path))
             return it;
@@ -88,12 +97,34 @@ const PortAsset* port_lookup(const char* path) {
     return NULL;
 }
 
+// The reader may release heap-backed region copies. Neither the compiled
+// pack nor an editor's injected pack transfers ownership of its contents.
+static int packed(const PortAsset* index, const unsigned char* base, const void* data) {
+    for (const PortAsset* it = index; it && it->name; ++it)
+        if (it->length >= 0 && data == base + it->offset)
+            return 1;
+    return 0;
+}
+int port_embedded(const void* data) {
+#ifdef TENON_EDITOR_WASM
+    if (packed(editor_index, editor_data, data))
+        return 1;
+#endif
+    return packed(port_index, port_data, data);
+}
+
+const PortAsset* port_lookup(const char* path) {
+    const unsigned char* base;
+    return locate(path, &base);
+}
+
 const unsigned char* port_asset(const char* path, int* size) {
-    const PortAsset* entry = port_lookup(path);
+    const unsigned char* base;
+    const PortAsset* entry = locate(path, &base);
     // Negative sizes identify streamed descriptors. Only a ready, selected
     // region exposes those bytes to the synchronous model and image readers.
     *size = entry && entry->length >= 0 ? entry->length : 0;
-    return entry && entry->length >= 0 ? port_data + entry->offset : NULL;
+    return entry && entry->length >= 0 ? base + entry->offset : NULL;
 }
 const char* bid_fs_read(const char* path) {
     int size;

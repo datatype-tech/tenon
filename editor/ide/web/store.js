@@ -10,6 +10,7 @@ const kinds={script:'bid',scene:'tnm',prefab:'tnpf',json:'json gltf',text:'txt m
 const editable=new Set(['script','scene','prefab','json','motion','text','code','nav','config'])
 let db,local={changes:new Map(),trash:new Map(),history:new Map()},original,build
 export const items=()=>[...new Map([...original,...local.changes]).values()].filter(Boolean)
+export const cleanAssets=()=>![...local.changes.keys()].some(path=>path.startsWith('assets/')&&!path.endsWith('.tnm'))
 export const get=path=>local.changes.has(path)?local.changes.get(path):original.get(path)
 export const metadata=entry=>{const {data,...rest}=entry;return rest}
 export const text=entry=>dec.decode(entry.data).replace(/\r\n/g,'\n')

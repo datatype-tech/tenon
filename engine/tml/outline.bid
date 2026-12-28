@@ -6,7 +6,7 @@ private var cli=import("engine.project.sdk");
 private var span(level,key) => j.array().append(j.from_integer(level.offset(key,0)))
     .append(j.from_integer(level.offset(key,1)));
 
-private var describe(doc,id) => {
+var describe(doc,id) => {
     const world=doc.world;
     const name=world.name(id);
     var values=world.properties(id);

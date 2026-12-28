@@ -37,7 +37,6 @@ export async function instantiate(item,owner=parent()) {
     if(name)await act.patch([{op:'instantiate',entity:owner,prefab:item.name,version:item.version,name}],name)
 }
 export function entityMenu(anchor,owner=parent()) {
-    if(demo)return act.localNotice()
     if(!S.scene||S.tab?.path!==S.scene.path)return act.sceneMenu(anchor)
     const prefabs=S.scene.prefabs.items
     menu(anchor,['添加到 '+owner,...Object.entries(types).map(([kind,title])=>[entities[kind]||'Box',title,()=>add(kind,owner)]),
@@ -61,11 +60,11 @@ function sourceLine(name) {
     return act.goto(view.path,prefix.split('\n').length,1)
 }
 export function nodeMenu(anchor,name) {
-    const locked=name==='Game'||demo
-    menu(anchor,[['Scan','定位视角',demo?null:()=>$('focus').click()],['CodeXml','跳到源码',()=>sourceLine(name)],
-        ['Plus','添加子实体',demo?null:()=>entityMenu(anchor,name)],!locked&&null,
+    const locked=name==='Game'
+    menu(anchor,[['Scan','定位视角',()=>$('focus').click()],['CodeXml','跳到源码',()=>sourceLine(name)],
+        ['Plus','添加子实体',()=>entityMenu(anchor,name)],!locked&&null,
         !locked&&['CopyPlus','复制实体',()=>copyEntity(name),'Ctrl D'],
-        !locked&&['Boxes','发布为预制体',()=>publish(name)],
+        !demo&&!locked&&['Boxes','发布为预制体',()=>publish(name)],
         !locked&&['Trash2','删除实体',()=>removeEntity(name),'Del','danger']])
 }
 export function sceneMenu(anchor){

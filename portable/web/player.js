@@ -115,6 +115,7 @@ const host = {
         studio.ready(true);
         canvas.dataset.frames = ++frames;
         canvas.dataset.ticks = ticks;
+        canvas.dataset.triangles = engine.tenon_triangles();
         // The runtime releases scene data when the final present returns.
         monitor.sample(frames, ticks, frameStart, deferred);
         deferred = 0;
@@ -122,8 +123,7 @@ const host = {
     ...gpu.api,
     fetchSave: files.fetchSave,
     storeSave: files.storeSave,
-    pcm: mixer.pcm,
-    queued: mixer.queued,
+    pcm: mixer.pcm, queued: mixer.queued,
     drain: mixer.drain,
     wave: mixer.wave,
 };

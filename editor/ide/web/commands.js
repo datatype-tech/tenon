@@ -99,7 +99,7 @@ function keydown(e){
     if(!inControl&&['Ctrl Z','Ctrl Shift Z','Ctrl Y'].includes(shortcut))fn=()=>undo(shortcut!=='Ctrl Z')
     if(!inControl&&!phone()&&shortcut==='Shift Space')fn=()=>$('maximize').click()
     if(key==='Escape'&&!inControl)fn=()=>{act.hideDrawers();document.body.classList.remove('zen');act.updateLayout()}
-    if(scene&&!demo) {
+    if(scene) {
         const command={Q:'pointer',W:'move',O:'orbit',F:'focus'}[shortcut]
         if(command)fn=()=>$(command).click()
         if(S.selected&&S.selected!=='Game'){

@@ -28,7 +28,7 @@ private var pixel(frame,world,x,y) => {
         .put("motion",vector([rt.sample(frame,x,y,2,0),rt.sample(frame,x,y,2,1)]));
 }
 
-private var node(world,id) => {
+var node(world,id) => {
     const key=id==0 || world.kind(id)=="group" ? 0 : mesh.object_id(id);
     return j.object().put("handle",j.from_integer(id)).put("name",j.from_string(world.name(id)))
         .put("parent",j.from_integer(world.parent(id))).put("kind",j.from_string(world.kind(id)))

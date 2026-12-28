@@ -39,6 +39,14 @@ def player(root, dest):
         shutil.copyfile(root / name, here / name)
     shutil.copytree(root / "licenses", here / "licenses")
     shutil.copyfile(SDK / "editor/ide/bridge.js", here / "bridge.js")
+    for file in (Path(__file__).parent / "web").glob("*.js"):
+        shutil.copyfile(file, here / file.name)
+    run = here / "player.js"
+    script = run.read_text()
+    start = "engine = await workers.load(imports);"
+    if script.count(start) != 1:
+        raise ValueError("Web player initialization changed")
+    run.write_text(script.replace(start, start + "\n    await (await import('./play-assets.js')).install(engine);"))
     html = here / "index.html"
     html.write_text(html.read_text().replace("</head>", '<script src="bridge.js" data-ide="self"></script>\n</head>'))
 
@@ -86,8 +94,12 @@ def main():
             stage.mkdir()
             shell(stage)
             content(app, stage, args.photo)
-            subprocess.run([sdk, "build", game, "--target", "web", "--release"], check=True)
-            player(game / "build/web", stage)
+            from viewport import build
+            view = Path(temp) / "Viewport"
+            app_files = Path(temp) / "Web"
+            build(sdk.parent.parent, view, app_files, game)
+            player(app_files, stage)
+            build(sdk.parent.parent, view, stage / "game/viewport.wasm")
             stage.rename(dest)
     print("Tenon Editor sample", dest)
 

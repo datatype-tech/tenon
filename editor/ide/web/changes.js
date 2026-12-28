@@ -42,7 +42,6 @@ async function apply(t,changes,selected,auto) {
     return !!ok
 }
 async function patch(changes=[],selected,t=S.tab,auto=false) {
-    if(demo)return act.localNotice()
     if(!t||t.kind!=='scene'||!t.editable||!S.tabs.includes(t))return false
     if(active){toast('正在应用前一次修改');return false}
     if(!changes.length&&!t.fields?.size)return true

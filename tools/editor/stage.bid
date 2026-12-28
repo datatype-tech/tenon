@@ -1,0 +1,76 @@
+// Editor-only scene loader. No project scripts are loaded or evaluated.
+private var std=import("std");
+private var j=import("std.json");
+private var fs=import("std.fs");
+private var api=import("tenon.native.portable");
+private var tml=import("tenon.engine.tml.level");
+private var outline=import("tenon.engine.tml.outline");
+private var inspect=import("tenon.engine.debug.inspect");
+private var edit=import("tenon.engine.tml.change");
+
+private var fail(message) => {
+    import("std.io").write_error(message+"\n");
+    return 1;
+}
+
+private var vec(v) => {
+    var values=j.array();
+    for (x in v) values=values.append(j.from_number(x));
+    return values;
+}
+
+private var draw(text,path) => {
+    if (api.filmic()!=1 || api.texture_filter(4)!=1 || api.open("Tenon")!=1) return fail("无法创建视口");
+    const level=import("tenon.engine.assets.level").LevelScene(text,path);
+    if (level.error!="") return fail(level.error);
+    const scene=level.scene;
+    var capture=import("tenon.engine.portable.frame").Capture();
+    capture.width=api.option(0);
+    capture.height=api.option(1);
+    capture.filmic=true;
+    if (!capture.render(1,scene) || api.show()!=1) return fail("光追场景构建失败");
+    const view=scene.camera;
+    const lens=j.object().put("eye",vec(view.eye)).put("target",vec(view.target))
+        .put("up",vec(view.up)).put("fov",j.from_number(view.fov))
+        .put("orthoHeight",j.from_number(view.ortho_height))
+        .put("focus",j.from_number(view.focus)).put("aperture",j.from_number(view.aperture));
+    const meta=j.object().put("declarations",j.from_integer(scene.declarations))
+        .put("materials",j.from_integer(scene.material_count()))
+        .put("lights",j.from_integer(scene.lights.resolved.length()/14)).put("camera",lens);
+    print("M{str}\n",meta.encode());
+    for (i in 0..scene.world.capacity()) {
+        const id=scene.world.handle(i);
+        if (id>=0) print("E{str}\n",inspect.node(scene.world,id).encode());
+    }
+    return 0;
+}
+
+var main() => {
+    const job=j.parse(fs.read("editor.json"));
+    const path=job.get("path").string();
+    var source=fs.read("draft.tnm");
+    const edits=job.get("changes");
+    for (i in 0..edits.length()) {
+        const change=edits.at(i);
+        source=edit.apply(source,path,change);
+        if (source=="") return fail("该实体不支持此修改，请检查字段、名称和类型");
+    }
+    const doc=tml.Level(source,path);
+    if (doc.error!="") return fail(doc.error);
+    if (edits.length()>0) print("T{str}\n",j.from_string(source).encode());
+    for (i in 0..doc.world.capacity()) print("N{str}\n",outline.describe(doc,i).encode());
+    if (job.get("mode").string()=="outline") return 0;
+    const camera=job.get("camera");
+    if (camera.kind()=="object") {
+        var target="";
+        for (i in 0..doc.world.capacity()) {
+            if (doc.world.properties(i).get("type").string()=="camera") target=doc.world.name(i);
+        }
+        if (target=="") return fail("当前场景没有相机");
+        const override=j.object().put("entity",j.from_string(target))
+            .put("op",j.from_string("set")).put("fields",camera);
+        source=edit.apply(source,path,override);
+        if (source=="") return fail("临时相机参数无效");
+    }
+    return draw(source,path);
+}

@@ -20,6 +20,10 @@ async function prepare(view) {
         if(root)owners.set(n.objectId,root)
     }
     view.handles=handles;view.owners=owners
+    if(view.blob){
+        if(view.pixels?.length!==cols*rows)throw Error('拾取图大小不匹配')
+        return
+    }
     const raw=Uint8Array.from(atob(view.ids),c=>c.charCodeAt(0))
     const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate'))
     view.pixels=new Uint32Array(await new Response(stream).arrayBuffer())
@@ -60,7 +64,7 @@ export function bind(e,panel) {
     tool.reset()
     const parent=S.scene.handles.get(e.parent)
     if(parent)tool.bind(panel,parent.world)
-    tool.visible(S.layout.tool==='move'&&!demo)
+    tool.visible(S.layout.tool==='move')
 }
 function size() {
     const target=$('viewport'),frame=$('frame'),model=S.scene?.model
@@ -70,6 +74,8 @@ function size() {
     frame.style.width=width+'px';frame.style.height=width/ratio+'px'
 }
 function show(view,t,selected) {
+    if(S.scene!==view&&S.scene?.photo?.startsWith('blob:'))URL.revokeObjectURL(S.scene.photo)
+    if(!view.photo&&view.blob){view.photo=URL.createObjectURL(view.blob);delete view.blob}
     S.scene=view
     S.scene.path=t.path
     const {model,nodes}=view
@@ -83,7 +89,7 @@ function show(view,t,selected) {
         .find(k=>view.byName.has(k))
     select(name)
     emit('scene',view)
-    $('coords').textContent=demo?'引擎渲染快照':'单击选取  ·  Alt 拖动环绕'
+    $('coords').textContent=view.snapshot?'原始光追快照  ·  修改后重新渲染':'单击选取  ·  Alt 拖动环绕'
     act.metrics()
 }
 function progress(text,error=false) {
@@ -99,18 +105,16 @@ export async function ensureScene(tab,request={},selected) {
     if(!background)refresh.cancel()
     const text=textOf(tab),id=background?0:++revision
     const match=S.scene?.path===tab.path
-    if(match&&S.scene.input===text&&!Object.keys(request).length){
+    if(match&&!S.scene.stale&&S.scene.input===text&&!Object.keys(request).length){
         progress('');show(S.scene,tab,selected);return true
     }
     if(!background&&!match){$('frame').hidden=true;tool?.reset()}
-    if(demo&&tab.path!=='assets/Atrium.tnm'){
-        tab.mode='source';act.activate(tab);toast('新场景可在本机 SDK 中打开视口');return false
-    }
     const camera=Object.hasOwn(request,'camera')?request.camera:match?S.scene.camera:null
     const data={path:tab.path,text,width:S.settings.preview,...request}
+    if(demo&&Object.keys(request).length)data.force=true
     if(camera)data.camera=camera;else delete data.camera
     if(background)data.outline=true
-    else progress(demo?'载入场景快照…':request.photo?'正在光追采样…':'正在更新光追预览…')
+    else progress(request.photo?'正在光追采样…':'正在更新光追预览…')
     try {
         const view=await api('scene',data)
         if(textOf(tab)!==text||!S.tabs.includes(tab))return false
@@ -145,7 +149,10 @@ export function scene() {
     resizeObserver=new ResizeObserver(size)
     resizeObserver.observe($('viewport'))
     $('render-progress').onclick=()=>act.dock('problems')
-    on('change',t=>{if(!applying&&!demo&&t.kind==='scene')refresh(t)})
+    on('saved',tabs=>{
+        if(S.scene&&tabs.some(t=>t.path.startsWith('assets/')&&t.kind!=='scene'))S.scene.stale=true
+    })
+    on('change',t=>{if(!applying&&t.kind==='scene')refresh(t)})
     $('frame').onclick=e=>{
         if(!S.scene||e.target.closest('#axes')||act.suppressPick())return
         const rect=$('frame').getBoundingClientRect(),{pixels,owners,cols,rows}=S.scene

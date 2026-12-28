@@ -21,6 +21,8 @@ Tenon 是用 [Bid](https://github.com/datatype-tech/bid) 开发的树形游戏�
 ./bin/tenon editor Garden
 ```
 
+[在线打开子午庭示例](https://code.simalth.me:8080/editor/) 可以编辑场景、资源和 Bid，按 F5 用当前资源和示例的预编译脚本试玩。下载工程 ZIP 后用本机 SDK 编译你修改过的脚本。
+
 用浏览器打开终端显示的本机地址，在[项目编辑器](guides/ide.md)内编辑场景和 Bid、管理资源，按 F5 运行或选择「导出」。用 `./bin/tenon editor --projects ~/Games` 浏览已有工作区或创建新游戏。也可以直接运行 `./bin/tenon edit Garden/assets/Atrium.tnm` 打开关卡，或用 `./bin/tenon package Garden --target web -o Garden.html` 生成可双击运行的网页。
 
 ## 先运行

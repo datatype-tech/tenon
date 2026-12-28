@@ -42,9 +42,8 @@ static cgltf_result embedded_read(const cgltf_memory_options* memory, const cglt
 static void embedded_release(const cgltf_memory_options* memory, const cgltf_file_options* io,
                              void* data, cgltf_size size) {
 #ifdef TENON_PORTABLE
-    for (const PortAsset* it = port_index; it->name; ++it)
-        if (it->length >= 0 && data == port_data + it->offset)
-            return;
+    if (port_embedded(data))
+        return;
 #endif
     cgltf_default_file_release(memory, io, data, size);
 }

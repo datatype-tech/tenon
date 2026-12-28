@@ -36,7 +36,7 @@
         const status=find('status')
         setInterval(()=>{
             const {renderer,frames,completed,workers,submitted}=canvas.dataset
-            send('stats',{renderer,frames,completed,submitted,workers,width:canvas.width,height:canvas.height,
+            send('stats',{renderer,frames,completed,submitted,workers,triangles:canvas.dataset.triangles,width:canvas.width,height:canvas.height,
                 paused:find('freeze')?.getAttribute('aria-pressed')==='true',
                 status:status && !status.hidden ? status.querySelector('span')?.textContent : ''})
         },350)

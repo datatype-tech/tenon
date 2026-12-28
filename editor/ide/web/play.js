@@ -52,7 +52,7 @@ function connect(url,id) {
     $('game').replaceChildren(frame)
     S.playing=true;S.stats=null;S.samples=[]
     control();act.drawInspector()
-    log(demo?'已加载预构建样例 · 本地草稿不会改变试玩内容':'正在启动游戏 · '+S.settings.output,'info','Player')
+    log(demo?'正在载入工程资源 · 子午庭':'正在启动游戏 · '+S.settings.output,'info','Player')
 }
 export function send(action){
     if(!frame)return
@@ -118,11 +118,14 @@ export async function run(target='preview',extra={}) {
     if(S.job?.state==='working')return toast('已有任务正在进行')
     if(demo&&target!=='preview')return act.localNotice()
     if(S.playing||tab)await stop()
-    if(!demo&&!await act.save(true))return
+    if(!await act.save(true))return
     const id=++session
-    if(target==='preview')player(demo?'加载预构建样例':'正在编译 WebGPU 游戏')
+    if(target==='preview')player(demo?'载入工程资源':'正在编译 WebGPU 游戏')
     else act.dock('console')
-    if(demo)return connect(S.project.runtime,id)
+    if(demo){
+        log('使用当前 assets/ 与示例的预编译脚本。编译修改后的 Bid 请用本机 SDK。')
+        return connect(S.project.runtime,id)
+    }
     try {
         const info=await request('/run',{target,...extra})
         return await track(info.job,id)
@@ -133,11 +136,11 @@ export async function run(target='preview',extra={}) {
 }
 function playOptions(){
     menu($('run-options'),[
-        ['Play',demo?'预构建试玩':'保存并运行',()=>run(),'F5'],
+        ['Play',demo?'使用当前资源试玩':'保存并运行',()=>run(),'F5'],
         ['Bug','调试选项',()=>act.side('debug')],['Activity','调试面板',frame?()=>send('stats'):null,'F3'],
         ['Download','导出运行轨迹',frame?()=>send('trace'):null],
         null,['CircleCheck','检查 Bid',()=>act.diagnose(true)],['Hammer','检查 Web 目标',()=>run('check',{platform:'web'})],
-        ['ExternalLink','独立窗口试玩',frame?()=>window.open(frame.src,'_blank','noopener'):null]])
+        ['ExternalLink','独立窗口试玩',frame&&!demo?()=>window.open(frame.src,'_blank','noopener'):null]])
 }
 export function play(){
     Object.assign(act,{run,stop,send})
@@ -148,6 +151,10 @@ export function play(){
     addEventListener('message',e=>{
         if(!frame||e.source!==frame.contentWindow||e.origin!==origin||e.data?.tenon!=='player')return
         const {type,value}=e.data
+        if(demo&&type==='assets'){
+            e.source.postMessage({tenon:'editor',action:'assets',entries:act.playAssets()},origin)
+            return
+        }
         if(type==='stats'&&value&&typeof value==='object'){
             S.stats=value
             $('pause').setAttribute('aria-pressed',!!value.paused)

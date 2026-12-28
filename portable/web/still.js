@@ -60,7 +60,7 @@ export function camera(device,module,layout,group,buffers) {
             device.queue.submit([draft.finish()]);
             await read.mapAsync(GPUMapMode.READ);
             if (signal.aborted) return;
-            const thumb=document.createElement('canvas');
+            const thumb=typeof document==='undefined'?new OffscreenCanvas(columns,rows):document.createElement('canvas');
             thumb.width=columns;
             thumb.height=rows;
             const data=new Uint8ClampedArray(read.getMappedRange(),0,pitch*rows*4);

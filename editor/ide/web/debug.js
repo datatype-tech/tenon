@@ -36,6 +36,7 @@ function stats(){
     if(!s){root.append(span('等待首帧…','muted'));return}
     pair(root,'渲染器',s.renderer||'准备中')
     pair(root,'分辨率',s.width+' × '+s.height)
+    if(s.triangles)pair(root,'三角形',Number(s.triangles).toLocaleString())
     pair(root,'游戏帧',s.frames||0)
     pair(root,'运行',s.paused?'暂停':'进行中')
     if(s.workers)pair(root,'工作线程',s.workers)

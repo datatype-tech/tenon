@@ -19,7 +19,6 @@ function move(cam,dx,dy,scale=1,pan=false) {
     return {pos:round(xyz(cam.target,v,radius)),target:cam.target,focus:+radius.toFixed(4)}
 }
 function render(camera,extra={}) {
-    if(demo)return act.localNotice()
     return act.ensureScene(S.tab,{camera,...extra})
 }
 function focus() {
@@ -45,9 +44,9 @@ function renderMenu() {
     const view=S.scene
     const downloadFrame=()=>download(view.photo,stem(view.path)+'-view.png')
     menu($('render'),['光追视口',...[640,960,1280,1600,1920].map(w=>[
-        S.settings.preview===w?'Check':'Monitor',w+' × '+w*9/16,demo?null:()=>{
+        S.settings.preview===w?'Check':'Monitor',w+' × '+w*9/16,()=>{
             S.settings.preview=w;setting('settings',S.settings);return render(view?.camera)
-        }]),null,['Aperture','静帧光追 · 4 采样',demo?null:()=>render(view?.camera,{photo:true})],
+        }]),null,['Aperture','静帧光追 · 4 采样',()=>render(view?.camera,{photo:true})],
         ['Download','下载当前渲染图',view?downloadFrame:null]])
 }
 export function setupCamera(tool) {
@@ -55,10 +54,10 @@ export function setupCamera(tool) {
     const mode=name=>{
         S.layout.tool=name
         for(const id of ['move','orbit','pointer'])$(id).setAttribute('aria-pressed',id===name)
-        tool()?.visible(name==='move'&&!demo)
+        tool()?.visible(name==='move')
         frame.dataset.tool=name
     }
-    for(const name of ['move','orbit','pointer'])$(name).onclick=()=>demo&&name!=='pointer'?act.localNotice():mode(name)
+    for(const name of ['move','orbit','pointer'])$(name).onclick=()=>mode(name)
     mode(S.layout.tool)
     act.suppressPick=()=>skip
     $('cam').onclick=cameraMenu
@@ -70,7 +69,7 @@ export function setupCamera(tool) {
     frame.onpointerdown=e=>{
         if(!S.scene||e.target.closest('#axes'))return
         skip=false
-        if(demo||!(S.layout.tool==='orbit'||e.button===2||e.button===1||e.altKey))return
+        if(!(S.layout.tool==='orbit'||e.button===2||e.button===1||e.altKey))return
         dragging={x:e.clientX,y:e.clientY,id:e.pointerId,camera:S.scene.model.camera,pan:e.button===1||e.shiftKey}
         frame.setPointerCapture(e.pointerId)
     }
@@ -91,7 +90,7 @@ export function setupCamera(tool) {
     let wheel
     const zoom=debounce(()=>{render(wheel);wheel=null},180)
     frame.onwheel=e=>{
-        if(!S.scene||demo)return
+        if(!S.scene)return
         e.preventDefault()
         wheel=move(wheel||S.scene.model.camera,0,0,Math.exp(clamp(e.deltaY,-180,180)*.0013))
         zoom()

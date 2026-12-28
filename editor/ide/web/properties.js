@@ -120,7 +120,7 @@ export function properties(root) {
         const info=group(root,'Activity','场景统计')
         pair(info,'声明',model.declarations);pair(info,'三角形',model.triangles.toLocaleString())
         pair(info,'灯光',model.lights);pair(info,'材质',model.materials)
-        if(!demo)info.append(btn('Plus','添加实体',()=>entityMenu(info.lastChild,'Game'),'添加实体','solid'))
+        info.append(btn('Plus','添加实体',()=>entityMenu(info.lastChild,'Game'),'添加实体','solid'))
         actions(root)
         if(n)bind(n,root)
         return
@@ -128,10 +128,6 @@ export function properties(root) {
     const type=n.properties.type||n.kind
     heading(root,entities[type]||'Box',n.name,type+'  ·  #'+n.handle,a=>nodeMenu(a,n.name))
     objectFields(root,n)
-    if(demo){
-        for(const item of root.querySelectorAll('input, select'))item.disabled=true
-        root.append(btn('Info','查看演示范围',()=>act.localNotice(),'快照属性 · 在本机 SDK 中修改','read-only-note'))
-    }
     actions(root);bind(n,root)
 }
 export function propertyActions() {

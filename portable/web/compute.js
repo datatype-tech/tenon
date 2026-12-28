@@ -128,7 +128,7 @@ export async function pipeline(device,world,code,software,canvas,monitor,storage
         const read = timing.measure(serial, cached, denoise, monitor).then(()=>timers.push(timing));
         return Promise.all([done,read]);
     }
-    // Keep the canvas intact after callbacks finish so final pixels stay visible.
+    launch.invalidate = () => {previous=prevAtlas=prevSize=-1;};
     launch.release = () => {
         for (const resource of [...buffers,...staging,...timers]) resource.destroy();
     };

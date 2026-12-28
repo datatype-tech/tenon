@@ -1,8 +1,9 @@
 import {zipSync,unzipSync} from './vendor.js'
 import {state as S,act,blob,base,toast,demo,log,modified,el,span,btn,ext,guard} from './core.js'
 import {menu,panel} from './dialogs.js'
+import {stage} from './stage.js'
 import {updateLinks} from './sample-graph.js'
-import {setup,get,items,metadata,text,history,trash,write} from './store.js'
+import {setup,get,items,cleanAssets,metadata,text,history,trash,write} from './store.js'
 
 const cache=new Map()
 let tree,docs,snapshot,graph
@@ -49,7 +50,8 @@ function sampleExport(){
 }
 export async function install(){
     if(!demo)throw Error('需要静态示例')
-    Object.assign(act,{sampleURL,sampleExport})
+    const playAssets=()=>items().filter(f=>f.kind!=='dir'&&f.path.startsWith('assets/')).map(f=>[f.path,f.data])
+    Object.assign(act,{sampleURL,sampleExport,playAssets})
     const requests=[load('tree.json'),load('Meridian.zip',true)]
     const [index,files]=await Promise.all(requests)
     tree=index
@@ -68,10 +70,11 @@ export async function serve(route,data) {
             if(path.startsWith('$sdk/'))docs??=await load('sdk.json')
             return doc(path)
         case 'scene':{
-            if(data.path!=='assets/Atrium.tnm')throw Error('新场景的光追视口需要本机 SDK，请切换到源码编辑')
-            snapshot??=await load('view.json')
-            if(data.text!==snapshot.text)toast('正在显示原始渲染快照。打开本机 SDK 可预览最新改动。')
-            return structuredClone(snapshot)
+            if(data.path==='assets/Atrium.tnm'&&!data.changes&&!data.photo&&!data.camera&&!data.outline&&!data.force){
+                snapshot??=await load('view.json')
+                if(data.text===snapshot.text&&cleanAssets())return {...structuredClone(snapshot),snapshot:true}
+            }
+            return stage(data)
         }
         case 'history':{
             if(!params.has('id'))return history(path).map(metadata)

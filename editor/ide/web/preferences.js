@@ -32,10 +32,9 @@ export async function preferences() {
     add('自动换行','wrap')
     add('Bid 函数参数提示','signatures')
     add('停止输入后自动保存','autosave')
-    if(!demo){
-        add('实时 Bid 检查','check')
-        add('光追视口宽度','preview',[640,960,1280,1600,1920])
-    }
+    if(!demo)add('实时 Bid 检查','check')
+    else add('视口渲染器','viewport',[['优先 WebGPU','auto'],['仅 WebGPU','webgpu'],['Wasm 光追','wasm']])
+    add('光追视口宽度','preview',[640,960,1280,1600,1920])
     add('试玩渲染器','output',[['WebGPU 光追','webgpu'],['自动选择光追后端','auto']])
     const answer=await panel('偏好设置',body,[['','取消'],['save','保存设置','primary']])
     if(!answer)return
@@ -43,7 +42,7 @@ export async function preferences() {
         S.settings[key]=f.type==='checkbox'?f.checked:typeof S.settings[key]==='number'?+f.value:f.value
     setting('settings',S.settings);refreshSettings()
     if(!demo&&S.settings.check)act.diagnoseSoon()
-    if(S.tab?.kind==='scene'&&S.tab.mode!=='source'&&!demo)await act.ensureScene(S.tab,{width:S.settings.preview})
+    if(S.tab?.kind==='scene'&&S.tab.mode!=='source')await act.ensureScene(S.tab,{width:S.settings.preview})
     toast('设置已保存，下次启动游戏将使用所选渲染器')
 }
 export function exportMenu() {
@@ -82,8 +81,8 @@ export async function standalone(path) {
 }
 export function localNotice() {
     const box=el('div','stack scroller')
-    box.append(el('p','dialog-text','此演示使用 Tenon 引擎生成的光追快照和预构建游戏。可以浏览场景、选取实体、编辑代码、搜索、保存浏览器草稿和下载工程。'),
-        el('p','dialog-text','修改关卡后重新光追、编译 Bid、调试最新改动和多端构建需要本机运行 Tenon SDK。'),
+    box.append(el('p','dialog-text','这里使用 Tenon 的 WebAssembly 和 WebGPU 光追编辑场景。修改保存在当前浏览器，可以下载完整工程。'),
+        el('p','dialog-text','试玩会用当前 assets/ 目录重新加载子午庭，运行示例的预编译 Bid 脚本。编译 Bid 脚本、预制体发布和多端构建可用本机 Tenon SDK 完成。'),
         el('code','','tenon editor MyGame'),el('code','','tenon editor --projects ~/Games'))
     const link=el('a','action solid','查看 SDK 与安装指南')
     link.href='https://github.com/datatype-tech/tenon/blob/main/guides/ide.md'
