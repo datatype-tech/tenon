@@ -10,7 +10,7 @@
 | 资产 | [glTF、GLB、材质和动画](scenes.md)，[细节层级和按页加载地形](detail.md)，[静态模型分层、分块传输与页缓存](virtual-mesh.md)，[GPU 顶点池和预算](virtual-mesh.md)、[跨区域预读模型与贴图](regions.md) | 仍需分区拼接、逐级纹理 mip 驻留和自动重导入依赖的测试 |
 | 画面 | Linux 完整版支持 Embree CPU、Vulkan 光追管线与计算路径。可检查 [HDR 环境](../tests/cli/dome.py)、[降噪](../tests/cli/photo.py)、[运动模糊](../tests/cli/shutter.py)、[烘焙光照](../tests/cli/bake.py)和[加载后的照明](../tests/portable/panorama.py) | 需要在目标独显、集显实测性能、显存、驱动和长时间稳定性。[轻量版常规帧](live-rays.md)使用 WebGPU、Vulkan 计算光追或 CPU 光追，[光追拍照](photography.md)和离线渲染不能代表实时帧率 |
 | 动画、声音、过场 | [骨骼混合、IK、重定向、口型、分页音频和多声道空间混音](audio-animation.md)，[时间轴、事件与字幕](cinematics.md)，[动画状态机、过渡编辑和骨架预览](motion.md) | 还需分层状态机、可视化时间轴、曲线编辑与录音资产管理 |
-| 模拟 | 完整版提供 Jolt、布料和水面模拟。[共享刚体求解器](audio-animation.md#物理与特效)可跨端复用，支持盒、球、胶囊体的直线连续碰撞。[网格与多边形导航](navigation.md)支持 glTF 导出、分帧寻路和平面小队避让 | 需验证极端尺度、高速旋转与跨端长时间回放。还缺多层导航面、自动烘焙障碍物、大规模人群、服务器权威模拟与网络同步 |
+| 模拟 | 完整版提供 Jolt、布料和水面模拟。[多高度场分页](detail.md#创建高度场)支持独立更新与总预算。[共享刚体求解器](audio-animation.md#物理与特效)可跨端复用，支持盒、球、胶囊体的直线连续碰撞。[网格与多边形导航](navigation.md)支持 glTF 导出、分帧寻路和平面小队避让 | 需验证极端尺度、高速旋转与跨端长时间回放。还缺多层导航面、自动烘焙障碍物、大规模人群、服务器权威模拟与网络同步 |
 | 调试 | [在工作台捕获游戏帧](studio.md)、[脚本条件断点和观察](script-debug.md)、[帧冻结、单步、场景树、像素检查、性能轨迹和离线报告](debugging.md)，网页可导出 GPU 时间、几何缓存指标和光追拾取结果。桌面轻量版可导出逐帧主机时间，桌面轻量版与网页版可切换材质与几何调试视图，固定时钟回放可重现输入 | 脚本调试使用游戏显式公开的检查点。逐语句单步、任意变量热改、GPU 硬件计数器、自动收集符号化崩溃报告仍有缺口 |
 | 交付 | [本地发布工作台](studio.md)支持环境检查、取消、版本记录与校验。[Web、Windows、Linux](portable.md)、[MP4、WebM](video.md)和[存档升级与回退](saves.md)。可核对[独立包搬迁和跨端回放](../tests/portable/meridian.py) | 尚需按发行渠道完成原生 Windows 签名、安装器、更新、差分补丁和各游戏历史存档的兼容测试。移动浏览器触控不代表已有 Android、iOS 或主机原生发行包 |
 

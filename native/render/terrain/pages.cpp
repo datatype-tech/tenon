@@ -42,8 +42,7 @@ int32_t tenon_terrain_matrix(int64_t frame, int32_t slot, double xx, double xy, 
                              double zz, double oz) {
     Frame* f = rt_frame(frame);
     if (!f || unsigned(slot) >= 3) return 0;
-    if (!f->terrain) f->terrain = new (std::nothrow) Terrain();
-    if (!f->terrain) return 0;
+    if (!f->terrain && !tenon_terrain_select(frame, 0)) return 0;
     auto& t = *f->terrain;
     for (double v : {xx, xy, xz, ox, yx, yy, yz, oy, zx, zy, zz, oz})
         if (!(std::abs(v) <= 1e9)) return 0;
@@ -65,8 +64,8 @@ int64_t tenon_terrain_plan(int64_t frame, int64_t token, int32_t resolution, int
     t.transforms = 0;
     if (!token || token != t.token || t.resolution != resolution || t.extent != extent ||
         t.low != low || t.high != high) {
-        if (t.token == INT64_MAX) return 0;
-        ++t.token;
+        if (f->terrain_serial == INT64_MAX) return 0;
+        t.token = ++f->terrain_serial;
         t.pages.clear();
         t.resolution = resolution;
         t.extent = extent;
@@ -139,12 +138,4 @@ int32_t tenon_terrain_draw(int64_t frame, int32_t material, int32_t object) {
     } catch (...) {
         return 0;
     }
-}
-
-int64_t tenon_terrain_metric(int64_t frame, int32_t key) {
-    Terrain* t = field(frame);
-    if (!t || unsigned(key) >= 8) return -1;
-    int64_t stats[] = {2LL * t->resolution * t->resolution, int64_t(t->cut.size()),
-        int64_t(t->pages.size()), t->hits, int64_t(t->missing.size()), t->evicted, t->count, t->seams};
-    return stats[key];
 }

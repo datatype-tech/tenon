@@ -7,6 +7,11 @@ extern "C" {
 /* Set the world, normal and previous transforms (slots 0, 1 and 2), then plan
  * one balanced quadtree. Supply only missing 9 x 9 sample pages in scan order.
  * A zero token starts a different source and discards old sample pages. */
+/* Start a group of up to sixteen independent fields. The mask contains the
+ * visible slots. Returns the shared page budget or -1 on an invalid request. */
+int32_t tenon_terrain_batch(int64_t frame, int32_t mask);
+int32_t tenon_terrain_select(int64_t frame, int32_t slot);
+int64_t tenon_terrain_info(int64_t frame, int32_t slot, int32_t key);
 int32_t tenon_terrain_matrix(int64_t frame, int32_t slot, double xx, double xy, double xz, double ox,
                              double yx, double yy, double yz, double oy, double zx, double zy,
                              double zz, double oz);

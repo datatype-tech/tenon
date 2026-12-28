@@ -117,6 +117,8 @@ typedef struct {
     struct Radiance* radiance;
     struct IndexedMesh* mesh;
     struct Terrain* terrain;
+    struct Terrain* fields[16];
+    int64_t terrain_serial;
     struct Movie* movie;
     struct Report* reports[2];
     Pixel *pixels, *history_pixels;

@@ -1,8 +1,6 @@
 #include "pages.h"
 
-TerrainPages land;
-
-void port_free_pages(void) {
+void port_reset_field(void) {
     free(land.pages);
     memset(&land, 0, sizeof(land));
 }

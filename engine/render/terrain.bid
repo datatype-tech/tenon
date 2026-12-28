@@ -1,8 +1,6 @@
 private var api=import("native.terrain");
-private var mesh=import("engine.render.mesh");
-private var m=import("engine.core.math3");
 private var c=import("std.collections");
-private var stitch=import("engine.render.land.stitch");
+private var uploader=import("engine.render.land.upload");
 
 // Input coordinates and returned height/normal are in the entity's local space.
 // Samples at shared tile boundaries must be deterministic for a given revision.
@@ -15,32 +13,114 @@ var Plane() => {
     var sample(x,z) => [0.0,0.0,1.0,0.0];
 }
 
-private var matrix(id,slot,t) => api.matrix(id,slot,t[0],t[1],t[2],t[3],t[4],t[5],t[6],t[7],
-    t[8],t[9],t[10],t[11])==1;
+// Bid scalar arrays cannot contain interface values. Keep the sixteen
+// sampler handles separate from the packed numeric data used for culling.
+private var Group() => {
+    private var a=Field(Plane());
+    private var b=Field(Plane());
+    private var c=Field(Plane());
+    private var d=Field(Plane());
+
+    var put(i,value) => {
+        if (i==0) a=value;
+        else if (i==1) b=value;
+        else if (i==2) c=value;
+        else d=value;
+    }
+    var get(i) => {
+        if (i==0) return a;
+        if (i==1) return b;
+        if (i==2) return c;
+        return d;
+    }
+}
+
+@interface
+var Samplers() => {
+    var put(i,value);
+    var get(i);
+}
+
+private var Sources() => {
+    private var a=Group();
+    private var b=Group();
+    private var c=Group();
+    private var d=Group();
+
+    var put(i,value) => {
+        if (i<4) a.put(i,value);
+        else if (i<8) b.put(i-4,value);
+        else if (i<12) c.put(i-8,value);
+        else d.put(i-12,value);
+    }
+    var get(i) => {
+        if (i<4) return a.get(i);
+        if (i<8) return b.get(i-4);
+        if (i<12) return c.get(i-8);
+        return d.get(i-12);
+    }
+}
 
 var Terrain() => {
-    private var source=Field(Plane());
-    private var cache=c.numbers();
+    private var fields=Samplers(Sources());
+    // id, resolution, requested pages, last frame and source token per slot.
+    private var slots=c.numbers();
+    private var config=c.doubles();
     private var updates=c.numbers();
     private var cut=import("engine.render.land.cut").Cut();
-    private var entity= -1;
-    private var cells=8;
-    private var size=1.0;
-    private var low=0.0;
-    private var high=0.0;
-    private var pages=1;
-    private var pixels=1.0;
+    private var cap() => updates.length()==0 ? 2048 : updates.get(1);
 
     var version() => updates.length()==0 ? 0 : updates.get(0);
-    var enabled() => entity>0;
-    var invalidate() => {
-        cache.clear();
-        if (updates.length()==0) updates.push(1);
+    private var changed() => {
+        if (updates.length()==0) { updates.push(1); updates.push(2048); }
         else updates.set(0,updates.get(0)+1);
     }
-
-    var attach(id,field,extent,resolution,min_height,max_height,budget,error) => {
-        if (id<=0 || resolution<8 || resolution>1048576 || budget<1 || budget>2048 ||
+    var count() => {
+        var n=0;
+        for (i in 0..(slots.length()/5)) if (slots.get(i*5)>0) n++;
+        return n;
+    }
+    var enabled() => this.count()>0;
+    private var index(id) => {
+        for (i in 0..(slots.length()/5)) if (slots.get(i*5)==id) return i;
+        return -1;
+    }
+    var metric(frame,id,key) => {
+        const i=this.index(id);
+        if (id<=0 || i<0 || slots.get(5*i+3)!=frame || slots.get(5*i+4)==0) return -1;
+        if (key<0 || key>=8 || api.info(frame,i,8)!=slots.get(5*i+4)) return -1;
+        return api.info(frame,i,key);
+    }
+    var budget(n) => {
+        if (n<1 || n>2048) return false;
+        if (n!=this.cap()) {
+            this.changed();
+            updates.set(1,n);
+        }
+        return true;
+    }
+    var invalidate() => {
+        for (i in 0..(slots.length()/5)) slots.set(5*i+4,0);
+        this.changed();
+    }
+    var invalidate_one(id) => {
+        const i=this.index(id);
+        if (id<=0 || i<0) return false;
+        slots.set(5*i+4,0);
+        this.changed();
+        return true;
+    }
+    var detach(id) => {
+        const i=this.index(id);
+        if (id<=0 || i<0) return false;
+        slots.set(5*i,0);
+        slots.set(5*i+4,0);
+        fields.put(i,Field(Plane()));
+        this.changed();
+        return true;
+    }
+    var attach(id,field,extent,resolution,min_height,max_height,pages,error) => {
+        if (id<=0 || resolution<8 || resolution>1048576 || pages<1 || pages>2048 ||
             !(extent>=0.001 && extent<=1e6 && min_height>=-1e6 && max_height<=1e6 &&
               min_height<=max_height && error>0.0 && error<=64.0)) return false;
         var n=resolution;
@@ -49,52 +129,58 @@ var Terrain() => {
             n/=2;
         }
         if (n!=8) return false;
-        source=Field(field);
-        entity=id; size=extent; cells=resolution;
-        low=min_height; high=max_height;
-        pages=budget; pixels=error;
-        this.invalidate();
+        var i=this.index(id);
+        if (i<0) i=this.index(0);
+        if (i<0) {
+            i=slots.length()/5;
+            if (i>=16) return false;
+            for (k in 0..5) slots.push(0);
+            for (k in 0..4) config.push(0.0);
+        }
+        fields.put(i,Field(field));
+        slots.set(5*i,id); slots.set(5*i+1,resolution);
+        slots.set(5*i+2,pages); slots.set(5*i+4,0);
+        config.set(4*i,extent); config.set(4*i+1,min_height);
+        config.set(4*i+2,max_height); config.set(4*i+3,error);
+        this.changed();
         return true;
     }
 
     var upload(frame,world) => {
-        if (!this.enabled() || !world.valid(entity) || !world.visible(entity)) return true;
-        if (world.kind(entity)!="terrain") return false;
-        const t=world.transform(entity);
-        if (!matrix(frame,0,t) || !matrix(frame,1,m.normal_matrix(t)) ||
-            !matrix(frame,2,world.last_transform(entity))) return false;
-        const old=cache.length()==2 && cache.get(0)==frame ? cache.get(1) : 0;
-        const requested=import("native.mesh").budget(frame,0);
-        const threshold=requested>0.0 ? requested : pixels;
-        const token=api.plan(frame,old,cells,pages,size,low,high,threshold);
-        if (token<=0) return false;
-        const renderer=import("native.mesh").accelerated();
-        if (renderer!=1) {
-            const view=import("engine.render.land.priority").View(frame,t,size,cells,low,high,threshold);
-            if (!cut.build(view,cells,api.limit(frame)) || !stitch.request(frame,cut)) return false;
+        const n=slots.length()/5;
+        var visible=0;
+        var weight=0;
+        var mask=0;
+        var bit=1;
+        for (i in 0..n) {
+            const id=slots.get(i*5);
+            if (id>0 && world.valid(id) && world.visible(id)) {
+                if (world.kind(id)!="terrain") return false;
+                mask+=bit;
+                visible++;
+                weight+=slots.get(i*5+2)-1;
+            } else slots.set(i*5+4,0);
+            bit*=2;
         }
-        cache.clear();
-        cache.push(frame);
-        cache.push(token);
-        const delta=size/cells;
-        const missing=api.metric(frame,4);
-        for (i in 0..missing) {
-            const x0=api.tile(frame,i,0);
-            const z0=api.tile(frame,i,1);
-            const step=api.tile(frame,i,2);
-            if (step<1) return false;
-            for (j in 0..9) for (k in 0..9) {
-                const x=(x0+k*step)*delta-size*0.5;
-                const z=(z0+j*step)*delta-size*0.5;
-                const vertex=source.sample(x,z);
-                if (api.vertex(frame,vertex[0],vertex[1],vertex[2],vertex[3])==0) return false;
+        // Reserve one root per visible field before sharing the extra pages
+        // in proportion to demand. Cumulative rounding preserves the cap.
+        const available=import("std.math").min(this.cap(),api.batch(frame,mask));
+        if (available<visible) return false;
+        const extra=import("std.math").min(available-visible,weight);
+        var requested=0;
+        var given=0;
+        for (i in 0..n) {
+            if (mask%2==1) {
+                requested+=slots.get(i*5+2)-1;
+                const share=weight==0 ? 0 : requested*extra/weight;
+                if (!uploader.draw(frame,world,i,1+share-given,slots,config,fields.get(i),cut)) return false;
+                given=share;
             }
+            mask/=2;
         }
-        const material=world.material(entity);
-        if (renderer==0 && !stitch.draw(mesh.Mesh(frame,entity,material,t,world.last_transform(entity)),cut,size))
-            return false;
-        return api.draw(frame,material,mesh.object_id(entity))==1;
+        return true;
     }
+
 }
 
 var report(frame) => {

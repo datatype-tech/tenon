@@ -56,6 +56,7 @@ var main() => {
     test.assert(tile.tile(f,0,0)==-1 && tile.vertex(f,0.0,0.0,1.0,0.0)==0 &&
         tile.draw(f,mat,h)==0,"cannot append to a completed cut");
     s.release();
+    import("tests.bid.islands").inspect(f);
     rt.destroy(f);
     return test.report();
 }

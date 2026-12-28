@@ -1,0 +1,50 @@
+private var api=import("native.terrain");
+private var mesh=import("engine.render.mesh");
+private var m=import("engine.core.math3");
+private var stitch=import("engine.render.land.stitch");
+
+private var matrix(id,slot,t) => api.matrix(id,slot,t[0],t[1],t[2],t[3],t[4],t[5],t[6],t[7],
+    t[8],t[9],t[10],t[11])==1;
+
+var draw(frame,world,slot,pages,slots,config,source,cut) => {
+    if (api.select(frame,slot)!=1) return false;
+    const entity=slots.get(slot*5);
+    const cells=slots.get(slot*5+1);
+    const size=config.get(slot*4);
+    const low=config.get(slot*4+1);
+    const high=config.get(slot*4+2);
+    const pixels=config.get(slot*4+3);
+    const t=world.transform(entity);
+    if (!matrix(frame,0,t) || !matrix(frame,1,m.normal_matrix(t)) ||
+        !matrix(frame,2,world.last_transform(entity))) return false;
+    const old=slots.get(5*slot+3)==frame ? slots.get(5*slot+4) : 0;
+    const requested=import("native.mesh").budget(frame,0);
+    const threshold=requested>0.0 ? requested : pixels;
+    const token=api.plan(frame,old,cells,pages,size,low,high,threshold);
+    if (token<=0) return false;
+    const renderer=import("native.mesh").accelerated();
+    if (renderer!=1) {
+        const view=import("engine.render.land.priority").View(frame,t,size,cells,low,high,threshold);
+        if (!cut.build(view,cells,api.limit(frame)) || !stitch.request(frame,cut)) return false;
+    }
+    slots.set(5*slot+3,frame);
+    slots.set(5*slot+4,token);
+    const delta=size/cells;
+    const missing=api.info(frame,slot,4);
+    for (i in 0..missing) {
+        const x0=api.tile(frame,i,0);
+        const z0=api.tile(frame,i,1);
+        const step=api.tile(frame,i,2);
+        if (step<1) return false;
+        for (j in 0..9) for (k in 0..9) {
+            const x=(x0+k*step)*delta-size*0.5;
+            const z=(z0+j*step)*delta-size*0.5;
+            const vertex=source.sample(x,z);
+            if (api.vertex(frame,vertex[0],vertex[1],vertex[2],vertex[3])==0) return false;
+        }
+    }
+    const material=world.material(entity);
+    if (renderer==0 && !stitch.draw(mesh.Mesh(frame,entity,material,t,world.last_transform(entity)),cut,size))
+        return false;
+    return api.draw(frame,material,mesh.object_id(entity))==1;
+}

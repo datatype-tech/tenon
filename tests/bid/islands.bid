@@ -1,0 +1,64 @@
+private var math=import("std.math");
+private var test=import("std.test");
+private var rt=import("native.render");
+private var api=import("native.terrain");
+private var mesh=import("engine.render.mesh");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+
+private var Shelf() => {
+    private var height=0.0;
+    var init(y) => { height=y; }
+    var sample(x,z) => [height,0.0,1.0,0.0];
+}
+
+
+private var bind(land,id,y) => land.attach(id,Shelf(y),8.0,64,0.0,3.0,16,0.3);
+
+var inspect(f) => {
+    var s=import("engine.render.scene").Scene();
+    s.camera.eye=[0.0,10.0,0.0];
+    s.camera.target=zero;
+    s.camera.up=[0.0,0.0,-1.0];
+    s.camera.ortho_height=8.0;
+    const red=s.material([0.9,0.0,0.0],0.1,0.8);
+    const blue=s.material([0.0,0.0,0.9],0.1,0.8);
+    const a=s.add("Low",0,"terrain",red,[-4.0,0.0,0.0],zero,one);
+    const b=s.add("High",0,"terrain",blue,[4.0,0.0,0.0],zero,one);
+    var c=import("engine.render.capture").Capture();
+    c.width=128; c.height=64; c.spp=1; c.bounces=0; c.denoise=false;
+    test.assert(s.terrain.attach(a,Shelf(0.5),8.0,64,0.0,3.0,16,0.3) &&
+                bind(s.terrain,b,2.0) &&
+                s.terrain.count()==2 && !s.terrain.budget(0) && s.terrain.budget(20),"two fields");
+    test.assert(c.render(f,s) && api.metric(f,0)==16384 && api.metric(f,2)<=20 &&
+                s.terrain.metric(f,a,1)<=10 && s.terrain.metric(f,b,1)<=10,"shared page budget");
+    test.assert(rt.sample(f,32,32,7,0)==double(mesh.object_id(a)) &&
+                rt.sample(f,96,32,7,0)==double(mesh.object_id(b)) &&
+                rt.sample(f,32,32,4,0)>0.85 && rt.sample(f,96,32,4,2)>0.85,"independent entity and material");
+    test.assert(math.abs(rt.sample(f,32,32,1,0)-9.5)<0.001 &&
+                math.abs(rt.sample(f,96,32,1,0)-8.0)<0.001,"independent heights");
+    test.assert(s.terrain.invalidate_one(b) && c.render(f,s) &&
+                s.terrain.metric(f,a,3)>0 && s.terrain.metric(f,b,3)==0,"local invalidation");
+    test.assert(s.terrain.attach(a,Shelf(3.0),8.0,64,0.0,3.0,16,0.3) && c.render(f,s) &&
+                s.terrain.count()==2 && math.abs(rt.sample(f,32,32,1,0)-7.0)<0.001 &&
+                s.terrain.metric(f,a,3)==0 && s.terrain.metric(f,b,3)>0,"replace only low field");
+    test.assert(s.world.show(a,false) && c.render(f,s) && api.metric(f,0)==8192 &&
+                s.terrain.metric(f,a,2)<0 && rt.sample(f,32,32,7,0)==0.0,"release hidden cache");
+    test.assert(s.world.show(a,true) && c.render(f,s) &&
+                s.terrain.metric(f,a,3)==0,"reload visible field");
+    test.assert(s.terrain.detach(b) && !s.terrain.detach(b) && c.render(f,s) &&
+                api.metric(f,0)==8192 && rt.sample(f,96,32,7,0)==0.0,"detach");
+    test.assert(s.terrain.attach(b,Shelf(1.5),8.0,64,0.0,3.0,16,0.3) &&
+                s.terrain.budget(2) && c.render(f,s) && api.metric(f,1)==2 &&
+                math.abs(rt.sample(f,96,32,1,0)-8.5)<0.001,"one root per field");
+    var ok=s.terrain.budget(16);
+    for (i in 2..16) {
+        const id=s.add("Rock"+import("std.json").from_integer(i).encode(),0,"terrain",blue,
+                       [20.0+10.0*i,0.0,0.0],zero,one);
+        ok=ok && s.terrain.attach(id,Shelf(1.0),8.0,64,0.0,3.0,16,0.3);
+    }
+    test.assert(ok && !s.terrain.attach(1024,Shelf(1.0),8.0,64,0.0,3.0,16,0.3) &&
+                s.terrain.count()==16 && c.render(f,s) && api.metric(f,1)==16,"sixteen fields");
+    test.assert(api.select(f,-1)==0 && api.select(f,16)==0 && api.info(f,16,1)<0,"invalid slots");
+    s.release();
+}

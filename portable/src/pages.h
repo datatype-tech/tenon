@@ -17,6 +17,7 @@ typedef struct {
     int cells, limit, resident, requested, hits, evictions, misses, seams, triangles;
     int cursor, matrices;
     bool selecting, pending;
+    int64_t token;
     uint64_t tick;
     double extent, low, high;
     Page* pages;
@@ -25,7 +26,9 @@ typedef struct {
     Page *active[PAGE_LIMIT], *missing[PAGE_LIMIT], *unused[PAGE_LIMIT];
 } TerrainPages;
 
-extern TerrainPages land;
+extern TerrainPages* port_field;
+#define land (*port_field)
+void port_reset_field(void);
 Page* port_tile(int x, int z, int size);
 bool port_load_pages(void);
 #endif

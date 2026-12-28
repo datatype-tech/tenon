@@ -27,11 +27,11 @@ int64_t tenon_terrain_plan(int64_t frame, int64_t token, int32_t cells, int32_t 
     int limit = low(pages, (MAX_TRIANGLES - port_count()) / 224);
     if (limit < 1)
         return 0;
-    if (!token || token != serial || !land.pages || cells != land.cells || extent != land.extent ||
+    if (!token || token != land.token || !land.pages || cells != land.cells || extent != land.extent ||
         bottom != land.low || top != land.high || limit != land.limit) {
         if (serial == INT64_MAX)
             return 0;
-        port_free_pages();
+        port_reset_field();
         land.pages = calloc(limit, sizeof(Page));
         if (!land.pages)
             return 0;
@@ -40,11 +40,11 @@ int64_t tenon_terrain_plan(int64_t frame, int64_t token, int32_t cells, int32_t 
         land.low = bottom;
         land.high = top;
         land.limit = limit;
-        ++serial;
+        land.token = ++serial;
     }
     land.requested = land.triangles = 0;
     land.selecting = true;
-    return serial;
+    return land.token;
 }
 int32_t tenon_terrain_limit(int64_t frame) {
     return frame == 1 && land.selecting ? land.limit : 0;
@@ -96,17 +96,4 @@ double tenon_terrain_read(int64_t frame, int32_t index, int32_t field) {
     Corner c = land.active[index / SAMPLES]->grid[index % SAMPLES];
     V3 v = field < 3 ? c.position : c.normal;
     return field % 3 == 0 ? v.x : field % 3 == 1 ? v.y : v.z;
-}
-int64_t tenon_terrain_metric(int64_t frame, int32_t field) {
-    if (frame != 1 || !land.pages || (unsigned)field >= 8)
-        return -1;
-    int64_t stats[] = {2LL * land.cells * land.cells,
-                       land.requested,
-                       land.resident,
-                       land.hits,
-                       land.misses,
-                       land.evictions,
-                       land.triangles,
-                       land.seams};
-    return stats[field];
 }

@@ -73,7 +73,7 @@ add_library(tenon_native SHARED ${tenon_shared_physics}
     native/audio/spatial.c native/audio/wave.c
     native/export/report.c native/export/movie.c native/export/encoder.c native/export/snapshot.c native/export/stage.c native/export/materials.c
     native/render/environment.c native/render/volumes.c
-    native/render/terrain/pages.cpp native/render/terrain/buffer.cpp
+    native/render/terrain/fields.cpp native/render/terrain/pages.cpp native/render/terrain/buffer.cpp
     native/render/clusters/state.c
     native/render/frame.c native/render/dome.c native/render/dlss.c native/render/mesh.cpp native/render/submit.c native/render/material.c native/render/image.c
     native/render/embree.c native/render/cutout.cpp native/render/attachments.c native/render/traversal.c)

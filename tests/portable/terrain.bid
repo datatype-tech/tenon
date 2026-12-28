@@ -32,9 +32,12 @@ private var panel(scene,mat) => {
 var Game() => {
     private var scene=import("tenon.engine.render.scene").Scene();
     private var frame_no=0;
+    private var top=0;
+    private var base=0;
     var begin(cfg) => {
         const mat=scene.material([0.01,0.64,0.14],0.0,0.76);
-        const h=scene.add("Hill",0,"terrain",mat,zero,zero,one);
+        top=scene.add("Hill",0,"terrain",mat,zero,zero,one);
+        base=scene.add("Base",0,"terrain",mat,[0.0,-8.0,0.0],zero,one);
         scene.camera.eye=[6.0,12.0,10.0];
         scene.camera.target=[6.0,0.0,9.0];
         scene.camera.fov=61.0;
@@ -42,7 +45,8 @@ var Game() => {
         scene.ground=scene.zenith;
         scene.horizon=scene.zenith;
         scene.sun([0.76,-1.0,-0.18],[2.3,2.3,2.3],0.02);
-        return panel(scene,mat) && scene.terrain.attach(h,Hill(),256.0,8192,-1.0,1.0,100,1.0);
+        return panel(scene,mat) && scene.terrain.attach(top,Hill(),256.0,8192,-1.0,1.0,100,1.0) &&
+            scene.terrain.attach(base,import("tenon.engine.render.terrain").Plane(),256.0,8192,-1.0,1.0,1,1.0);
     }
     var step(command) => true;
     var pilot() => import("tenon.engine.gameplay.command").Command();
@@ -53,15 +57,22 @@ var Game() => {
             scene.camera.eye=[-71.0,6.0,-80.0];
             scene.camera.target=[-71.0,0.0,-81.0];
         }
-        if (frame_no==5) scene.terrain.invalidate();
-        if (frame_no==6) capture.detail=64.0;
+        if (frame_no==5 && !scene.terrain.invalidate_one(top)) return false;
+        if (frame_no==6) {
+            if (!scene.terrain.detach(base)) return false;
+            capture.detail=64.0;
+        }
         if (!capture.render(f,scene)) return false;
         import("tenon.engine.render.terrain").report(f);
         import("tenon.engine.render.detail").report(f);
-        const pages=tile.metric(f,1);
-        const hits=tile.metric(f,3);
-        if (tile.metric(f,0)!=134217728 || pages>100 || hits+tile.metric(f,4)!=pages ||
-            tile.metric(f,2)>100 || mesh.metric(f,0)!=2048) return false;
+        const pages=scene.terrain.metric(f,top,1);
+        const hits=scene.terrain.metric(f,top,3);
+        const extra=frame_no<6 ? 1 : 0;
+        if (tile.metric(f,0)!=134217728*(1+extra) || pages>100 || tile.metric(f,1)!=pages+extra ||
+            hits+scene.terrain.metric(f,top,4)!=pages || tile.metric(f,2)>100+extra ||
+            mesh.metric(f,0)!=2048) return false;
+        if (frame_no>1 && frame_no<6 && scene.terrain.metric(f,base,3)!=1) return false;
+        if (frame_no==6 && scene.terrain.metric(f,base,1)>=0) return false;
         if ((capture.detail>0.0)!=(mesh.metric(f,6)>0)) return false;
         if (frame_no==1 && (hits!=0 || tile.metric(f,7)<=0 || tile.metric(f,6)<=pages*128)) return false;
         if (frame_no==2 && hits!=pages) return false;

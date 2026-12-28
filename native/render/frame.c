@@ -78,7 +78,8 @@ void tenon_rt_destroy(int64_t id) {
     cpu_destroy(f->bvh);
     radiance_destroy(f->radiance);
     mesh_destroy(f->mesh);
-    terrain_destroy(f->terrain);
+    for (unsigned i = 0; i < 16; ++i)
+        terrain_destroy(f->fields[i]);
     free(f->vertices);
     free(f->nodes);
     free(f->resolved);
