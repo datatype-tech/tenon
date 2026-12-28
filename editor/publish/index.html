@@ -36,6 +36,7 @@
       <h1 id="title">正在载入</h1>
       <div class="row asset-bar">
         <span id="assets"></span>
+        <button id="move-open" aria-haspopup="dialog">移动资源</button>
         <button id="reimport" hidden title="只重建源文件或导入选项有变化的资源">更新资源</button>
       </div>
     </div>
@@ -128,5 +129,22 @@
     </section>
   </div>
 </main>
+<dialog id="move" aria-labelledby="move-title">
+  <form id="move-form">
+    <div class="row"><h2 id="move-title">移动或重命名资源</h2><span class="spacer"></span>
+      <button type="button" id="move-close" aria-label="关闭">×</button></div>
+    <p>先保存关卡。预览会列出需要更新的文件，移动后请重新打开相关关卡。</p>
+    <label for="move-source">当前文件</label>
+    <select id="move-source" required autofocus></select>
+    <label for="move-dest">新路径</label>
+    <input id="move-dest" required spellcheck="false" autocomplete="off" placeholder="assets/models/Lantern.glb">
+    <label class="row" for="move-code"><input id="move-code" type="checkbox">同时更新 Bid 中可定位的路径字符串</label>
+    <output id="move-note" role="status"></output>
+    <ul id="move-files" hidden></ul>
+    <div class="row"><span class="spacer"></span>
+      <button type="submit" id="move-check">预览改动</button>
+      <button type="button" id="move-confirm" disabled>确认移动</button></div>
+  </form>
+</dialog>
 </body>
 </html>

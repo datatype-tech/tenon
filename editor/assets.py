@@ -32,10 +32,29 @@ def main():
     parser.add_argument("--rebuild", action="store_true", help="refresh changed tenon.imports outputs first")
     parser.add_argument("--world", type=Path, help="fill region file lists and save a .tnw index")
     parser.add_argument("--why", help="list all direct and indirect referrers to a project-relative path")
+    parser.add_argument("--move", nargs=2, metavar=("SOURCE", "DEST"), help="relocate a project asset and its references")
+    parser.add_argument("--dry-run", action="store_true", help="preview a move without applying changes")
+    parser.add_argument("--rewrite-literals", action="store_true", help="include unambiguous Bid path literals")
     args = parser.parse_args()
     root = args.project.resolve(strict=True)
     if not all((root / name).is_file() for name in ("main.bid", "bid.mod")):
         parser.error("expected a Bid project with main.bid and bid.mod")
+    if args.move:
+        from library.moves import move
+        if args.output or args.why or args.world or args.rebuild:
+            parser.error("--move is a separate operation")
+        result = move(args.app, root, *args.move, preview=args.dry_run, literals=args.rewrite_literals)
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            action = "preview" if args.dry_run else "moved"
+            print(f"Tenon | {action} {result['source']} → {result['destination']}")
+            print(f"{result['references']} referrers, {result['literals']} Bid path literals")
+            for name in result["files"]:
+                print(f"  {name}")
+        return 0
+    if args.dry_run or args.rewrite_literals:
+        parser.error("--dry-run and --rewrite-literals require --move")
     if args.rebuild:
         from library.reimport import prepare
         prepare(root, args.app, log=lambda line:print(line, file=sys.stderr if args.json else sys.stdout))

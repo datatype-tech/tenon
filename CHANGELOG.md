@@ -6,7 +6,7 @@
 
 ### 开发和调试
 
-- 编辑器能保存、组合、逐层拆分和同步[预制体](guides/prefabs.md)，显示覆盖项和冲突。`tenon assets` 能追踪引用并定位缺失文件。
+- 编辑器能保存、组合、逐层拆分和同步[预制体](guides/prefabs.md)，显示覆盖项和冲突。`tenon assets` 能追踪引用、定位缺失文件、[移动资源和改名](guides/prefabs.md#移动资源)，移动前支持预览。
 - [动画状态机](guides/motion.md)可视化预览骨骼、过渡条件和混合。[多边形导航](guides/navigation.md)支持分步搜索、门和小队避让。
 - [脚本检查点](guides/script-debug.md)可观察公开状态、设置条件断点、单步继续和离线复查轨迹。
 - 增加可恢复的[存档迁移](guides/saves.md)、跨端共享刚体求解器和长音频的[分页解码](guides/audio-animation.md)。

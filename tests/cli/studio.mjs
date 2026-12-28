@@ -24,6 +24,25 @@ await browser(false, async ({call, script, errors}) => {
     assert.equal(await script('document.querySelector("#reimport").hidden'), false);
     await click("#reimport");
     await until('document.querySelector("#log").textContent.includes("0 updated") && !document.querySelector("#reimport").disabled');
+    await size(350, 820);
+    await click("#move-open");
+    await until('!document.querySelector("#move-source").disabled && document.querySelector("#move-source").options.length >= 3');
+    await script("const from = document.querySelector('#move-source'), dest = document.querySelector('#move-dest');" +
+        "from.value='assets/gen/Leaf.tvt'; from.dispatchEvent(new Event('change'));" +
+        "dest.value='assets/植物/Leaf.tvt'; dest.dispatchEvent(new Event('input'));");
+    assert.equal(await script('document.querySelector("#move-confirm").disabled'), true);
+    await click("#move-check");
+    await until('!document.querySelector("#move-confirm").disabled');
+    assert.ok(await script('document.querySelector("#move-files").textContent.includes("tenon.imports")'));
+    assert.ok(await script('document.querySelector("#move").scrollWidth <= document.querySelector("#move").clientWidth'));
+    await script("dest.value='assets/植物/Green.tvt'; dest.dispatchEvent(new Event('input'));");
+    assert.equal(await script('document.querySelector("#move-confirm").disabled'), true);
+    await click("#move-check");
+    await until('!document.querySelector("#move-confirm").disabled');
+    await click("#move-confirm");
+    await until('document.querySelector("#move-note").textContent.includes("已移动到 assets/植物/Green.tvt")');
+    await click("#move-close");
+    await size(1280, 870);
     await click("input[value=video]");
     assert.equal(await script('document.querySelector("#movie").disabled'), false);
     assert.equal(await script('document.querySelector("[name=tape]").options[1].text'), "记录.tnr");

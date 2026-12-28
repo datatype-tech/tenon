@@ -19,7 +19,7 @@ from assets import Graph, report  # noqa: E402
 
 FILES = {"/": WEB / "index.html", "/studio.css": WEB / "studio.css", "/tasks.css": WEB / "tasks.css",
          "/mark.svg": WEB.parents[1] / "portable/web/mark.svg",
-         "/studio.js": WEB / "studio.js", "/results.js": WEB / "results.js"}
+         "/move.js": WEB / "move.js", "/studio.js": WEB / "studio.js", "/results.js": WEB / "results.js"}
 for name in ("index.html", "frames.css", "trace.js", "timeline.js", "details.js", "viewer.js"):
     FILES["/frames/" + name] = WEB.parent / "frames" / name
 
@@ -96,6 +96,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/assets":
                 graph = Graph(project.app, project.root, project.root / "assets")
                 return self.reply(report(graph.scan()), "text/html; charset=utf-8")
+            if path == "/resources":
+                return self.reply(project.resources())
             if path == "/project":
                 return self.reply(project.about())
             if path == "/state":
@@ -130,6 +132,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/cancel" and isinstance(data.get("id"), str):
                 project.jobs.stop(data["id"])
                 return self.reply(project.jobs.state())
+            if self.path == "/move":
+                return self.reply(project.move(data))
             if self.path == "/edit":
                 return self.reply({"url": project.edit(data.get("level"))})
             self.reply({}, status=404)

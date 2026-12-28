@@ -1,3 +1,4 @@
+import {connectMoveDialog} from "./move.js";
 import {$, bytes, display} from "./results.js";
 
 const descriptions = {
@@ -121,7 +122,14 @@ async function metadata(initial) {
         $("#reimport").hidden = !project.imports;
         $("#assets").textContent = `${project.assets} 个资源  ·  ${bytes(project.bytes)}`;
         $("#disk").textContent = `可用空间 ${bytes(project.free)}`;
-        if (!initial) return;
+        if (!initial) {
+            const selected = $("#level").selectedOptions[0]?.text;
+            $("#level").replaceChildren();
+            project.levels.forEach((key, i) => $("#level").add(new Option(key.slice(7), i, false, key.slice(7)===selected)));
+            $("#scenes").hidden = !project.levels.length;
+            if (project.levels.length) refresh();
+            return;
+        }
         document.title = project.title + " · Tenon 发布工作台";
         $("#version").textContent = project.version;
         $("#title").textContent = project.title;
@@ -136,6 +144,7 @@ async function metadata(initial) {
     }
 }
 
+connectMoveDialog(request, () => metadata(false));
 build.oninput = configure;
 build.onsubmit = event => {
     event.preventDefault();

@@ -107,6 +107,13 @@ def studio(root):
         request("/run", {"target":"imports"})
         assert "1 updated" in finish(request)["job"]["log"]
         assert (project / "assets/gen/Leaf.tvt").is_file()
+        proposal = dict(source="assets/Light.tnm", destination="assets/Art.tnm", preview=True)
+        assert proposal["source"] in request("/resources")
+        planned = request("/move", proposal)
+        assert planned["preview"] and proposal["destination"] in planned["files"]
+        request("/move", proposal, expect=403, headers={"Origin": "null"})
+        request("/move", dict(proposal, preview=False), expect=400)
+        request("/move", dict(proposal, preview=False, revision="stale"), expect=400)
         assert request("/project")["levels"] == ["assets/Light.tnm"]
         assert request("/project")["takes"] == ["takes/记录.tnr"]
         request("/edit", {"level": 1}, expect=400)
@@ -131,6 +138,8 @@ def studio(root):
         if shutil.which(os.environ.get("CHROME", "google-chrome")) and shutil.which("node") and subprocess.run(
                 ["node", "-e", "process.exit(typeof WebSocket==='function'?0:1)"]).returncode == 0:
             subprocess.run(["node", Path(__file__).with_suffix(".mjs"), url], check=True, timeout=75)
+            assert (project / "assets/植物/Green.tvt").is_file()
+            assert not (project / "assets/gen/Leaf.tvt").exists()
         diagnose(request, replay)
         if not (os.environ.get("TENON_FFMPEG") or shutil.which("ffmpeg")):
             return

@@ -59,14 +59,37 @@ class Project:
                            capture_output=True, cwd=self.root, check=True, timeout=120)
             return path.read_bytes()
 
+    def resources(self):
+        from library.graph import files
+        return sorted(str(p.relative_to(self.root)) for group in ("assets", "sources")
+                      for p in files(self.root / group) if p.suffix)
+
+    def move(self, data):
+        from library.moves import move
+        preview = data.get("preview")
+        revision = data.get("revision")
+        if type(preview) is not bool or not preview and not isinstance(revision, str):
+            raise ValueError("请先预览改动。")
+        with self.lock, self.jobs.lock:
+            if self.jobs.running:
+                raise Busy("任务运行期间无法移动资源。")
+            result = move(self.app, self.root, data.get("source"), data.get("destination"),
+                          preview=preview, literals=data.get("literals", False), revision=revision)
+            if not preview:
+                self.levels = files(self.root / "assets", ".tnm")
+            return result
+
     def edit(self, index):
-        source = self.level(index)
         with self.lock:
-            if index in self.editors:
-                proc, url = self.editors[index]
+            source = self.level(index)
+            # A relocation can reorder levels and replace an editor's base.
+            meta = source.stat()
+            key = source, meta.st_ino, meta.st_mtime_ns
+            if key in self.editors:
+                proc, url = self.editors[key]
                 if proc.poll() is None:
                     return url
-                del self.editors[index]
+                del self.editors[key]
             self.editors = {i: a for i, a in self.editors.items() if a[0].poll() is None}
             if len(self.editors) >= 8:
                 raise Busy("当前工作区已打开八个关卡")
@@ -83,7 +106,7 @@ class Project:
                 match = re.fullmatch(r"Tenon editor\s+(http://127\.0\.0\.1:\d+/)", line)
                 if not match:
                     raise ValueError(line or "无法加载关卡")
-                self.editors[index] = proc, match[1]
+                self.editors[key] = proc, match[1]
                 return match[1]
             except BaseException:
                 proc.kill()
