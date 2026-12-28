@@ -8,9 +8,6 @@ function field(root,v,label,key,entries,range){
     title.htmlFor=id
     const reset=btn('Undo2','跟随脚本 · '+label,()=>v.apply({[key]:undefined}),'','tiny',13)
     reset.disabled=current===undefined||!v.tab.editable
-    const options=entries?el('select','fill'):el('input','fill')
-    options.id=id
-    options.disabled=!v.tab.editable
     function numeric(){
         const [min,max,step,placeholder]=range,custom=el('input','fill')
         custom.type='number';custom.min=min;custom.max=max;custom.step=step;custom.placeholder=placeholder||'跟随脚本'
@@ -34,6 +31,9 @@ function field(root,v,label,key,entries,range){
     root.append(line)
     if(!entries)line.append(numeric())
     else{
+        const options=el('select','fill')
+        options.id=id
+        options.disabled=!v.tab.editable
         const known=entries.some(([value])=>value===current)
         options.append(new Option('跟随脚本',''))
         for(const [value,name] of entries)options.append(new Option(name,String(value)))
@@ -43,7 +43,7 @@ function field(root,v,label,key,entries,range){
         function extra(){
             if(!other)return
             if(options.value==='custom'){
-                if(other.parentNode)return
+                if(other.isConnected)return
                 const wrap=el('div','row gfx-custom')
                 wrap.append(span('宽度','muted'),other,span('px','muted'))
                 other.value=current>=range[0]?current:''

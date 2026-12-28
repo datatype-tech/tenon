@@ -37,7 +37,7 @@ await browser(mode==='player',async({call,script,errors})=>{
     await ready()
     await until('app.selected==="Statue" && app.scene?.model.triangles>50000')
     if(mode==='player') {
-        await graphics({click,evaluate,until,script},true)
+        await graphics({click,evaluate,until,script,call},true)
         await click('[data-side="debug"]')
         await evaluate("await api.goto('game/meridian.bid',29,10)")
         await until('!!document.querySelector(".probe-marker[data-point=alignment]")')

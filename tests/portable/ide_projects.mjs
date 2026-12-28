@@ -101,7 +101,7 @@ await browser(false,async({call,script,errors})=>{
     await videos({click,evaluate,until,script,directory})
     await controls({click,evaluate,until,script,call})
     await hud({click,evaluate,until,script,call})
-    await graphics({click,evaluate,until,script})
+    await graphics({click,evaluate,until,script,call})
     await evaluate('app.settings.output="auto";app.settings.preview=320;await api.open("assets/Courier.tnam","visual")')
     await until('app.tab.machine?.mesh?.clips.length===13')
     await relocate({script,evaluate,click,until})

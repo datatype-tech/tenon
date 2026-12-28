@@ -16,7 +16,7 @@
   border-radius:6px;font-size:11.5px;letter-spacing:.03em}
 .gfx-label,.gfx-original{top:10px}
 .gfx-label{right:10px}.gfx-original{left:10px}
-.gfx-scene{bottom:10px;left:10px;max-width:calc(100% - 20px);background:#101114ba}
+.gfx-scene{bottom:10px;left:10px;max-width:calc(100% - 60px);background:#101114ba}
 .gfx-scene .mono{color:#d8d8dd;flex:none;line-height:1;font-size:11px;letter-spacing:0;padding-left:3px}
 .gfx-screen .gfx-divide{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:none}
 .gfx-rule{position:absolute;inset:0 auto 0 var(--divide);margin-left:-1px;width:2px;pointer-events:none;

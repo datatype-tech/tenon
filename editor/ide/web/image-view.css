@@ -1,0 +1,38 @@
+dialog.pixel-panel[open]{width:min(96vw,2048px);max-width:100vw;height:min(94dvh,1500px);max-height:100dvh;
+  gap:0;padding:0;background:#1e2024;overflow:hidden}
+.pixel-panel .modal-header{padding:5px 10px 5px 16px}
+.pixel-panel .modal-header h2{font-size:13px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+dialog.pixel-panel .pixel-view{gap:0}
+.pixel-area{overflow:hidden;position:relative;isolation:isolate;background:#121316;user-select:none;
+  background-image:conic-gradient(#ffffff07 25%,transparent 25% 50%,#ffffff07 50% 75%,transparent 75%);
+  background-size:18px 18px;touch-action:none}
+.pixel-area canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+.pixel-area canvas:active{cursor:grabbing}
+.pixel-area>.pixel-divider,.pixel-area>.pixel-divider:hover{height:100%;width:34px;border:0;position:absolute;top:0;
+  margin-left:-17px;isolation:isolate;touch-action:none;cursor:ew-resize;background:none;padding:0}
+.pixel-area .pixel-divider>.row{background:white;color:#18191e;gap:0;padding:0 3px;height:32px;box-shadow:0 2px 12px #08090b55;
+  border-radius:50%}
+.pixel-divider::after{content:"";position:absolute;inset:0 auto 0 16px;width:2px;background:#fff;z-index:-1}
+.pixel-left,.pixel-right{position:absolute;top:12px;padding:4px 8px;background:#101114ab;backdrop-filter:blur(6px);
+  border-radius:4px;font-size:12px;color:#fff;pointer-events:none}
+.pixel-left{left:12px}.pixel-right{right:12px}
+.pixel-stats,.pixel-tools{flex:none;padding:5px 12px;color:var(--sub)}
+.pixel-stats{background:#181a1e;line-height:1.2}
+.pixel-tools .mono{text-align:center;min-width:54px;color:var(--white)}
+.pixel-rgba i{width:13px;height:13px;border-radius:3px;box-shadow:0 0 0 1px #eee3}
+.pixel-rgba i:nth-child(3){margin-left:8px}
+button.pixel-open{position:absolute;bottom:10px;right:10px;background:#15161abf;color:#fff;border:1px solid #ededee40;
+  box-shadow:0 2px 9px #06070944;backdrop-filter:blur(8px)}
+@media(max-width:620px),(max-height:450px){
+  dialog.pixel-panel[open]{width:100vw;height:100dvh;border:none;border-radius:0}
+  .pixel-panel .modal-header{padding:2px 6px 2px 12px}
+  .pixel-stats,.pixel-tools{padding:3px 8px}
+  .pixel-stats .mono{font-size:11px}
+  .pixel-stats>.icon,.pixel-tools>.muted{display:none}
+}
+@media(max-width:435px){
+  .pixel-stats>.mono:first-of-type,.pixel-stats .sep{display:none}
+  .pixel-rgba{gap:4px}
+  .pixel-tools{gap:3px}
+  dialog.pixel-panel .square{width:32px;height:32px}
+}

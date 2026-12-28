@@ -10,7 +10,7 @@ import {showControls,openControls} from './input-editor.js'
 import {showTimeline} from './timeline.js'
 import {showMotion} from './motion.js'
 import {showModel} from './model.js'
-
+import {attachImage} from './image-view.js'
 let dispose,filter='',category='',flat=setting('flat')??true,sequence=0
 Object.assign(act,{openGraphics,openHUD,openControls})
 const groups={graphics:'画质设置',hud:'游戏界面',controls:'操作设置',scene:'场景',model:'模型',motion:'动画图',timeline:'时间轴',prefab:'预制体',image:'图片',texture:'纹理',script:'Bid',audio:'音频',video:'视频',font:'字体'}
@@ -48,7 +48,7 @@ export async function viewAsset(t) {
         img.onload=()=>{
             if(id!==sequence)return
             t.dimensions=img.naturalWidth+' × '+img.naturalHeight
-            target.replaceChildren(img);act.drawInspector()
+            target.replaceChildren(img);attachImage(target,img,kind==='image'?t.path:t.path+'.png');act.drawInspector()
         }
         img.onerror=()=>{if(id===sequence)target.replaceChildren(blank('Image','无法预览此资源',t.path))}
         img.src=kind==='image'?href:url('thumbnail',t.path,{large:1})

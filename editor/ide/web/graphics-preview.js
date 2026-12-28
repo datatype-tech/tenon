@@ -1,4 +1,5 @@
 import {el,span,icon,blank,demo,base,clamp} from './core.js'
+import {attachImage} from './image-view.js'
 import {filters} from './graphics-data.js'
 
 function copy(image,w,h,canvas=el('canvas')){
@@ -103,6 +104,7 @@ export function preview(host,view,scene,thumbs){
             if(!box.isConnected){
                 note.append(icon('Camera',13),span(base(scene.path),'truncate'),span(w+' × '+h,'mono'))
                 area.replaceChildren(box,note)
+                attachImage(area,output,base(scene.path).replace(/\.tnm$/i,'')+'-look.png',input)
                 resize.observe(area)
             }
         }

@@ -3,6 +3,7 @@ import {$,state as S,act,guard,clamp,debounce,toast,demo,base,download,stem,sett
 import {menu} from './dialogs.js'
 import {selected} from './selection.js'
 import {average,origin} from './affine.js'
+import {inspectImage} from './image-view.js'
 import {object} from './scene.js'
 const xyz=(a,b,n=1)=>a.map((x,i)=>x+b[i]*n)
 const sub=(a,b)=>xyz(a,b,-1)
@@ -54,6 +55,7 @@ function renderMenu() {
         S.settings.preview===w?'Check':'Monitor',w+' × '+w*9/16,()=>{
             S.settings.preview=w;setting('settings',S.settings);return render(view?.camera)
         }]),null,['Aperture','静帧光追 · 4 采样',()=>render(view?.camera,{photo:true})],
+        ['ZoomIn','查看原始像素',view?()=>inspectImage($('photo'),stem(view.path)+'-view.png'):null],
         ['Download','下载当前渲染图',view?downloadFrame:null]])
 }
 export function setupCamera(tool) {
