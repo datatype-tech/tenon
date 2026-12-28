@@ -1,5 +1,6 @@
 import {$,state as S,act,api,query,request,toast,log,el,span,icon,demo,guard,base,ext,dir,stem,file,within,
     dirty,modified,tabFor,join,blob,download,url} from './core.js'
+import {dropped,folders} from './folders.js'
 import {menu,panel,ask,confirm} from './dialogs.js'
 const scene=`level Stage {
     entity Camera { type=camera; pos=3,2.2,5; target=0,0.8,0; fov=36; }
@@ -36,7 +37,8 @@ async function newFile(kind='script',folder='') {
 function newMenu(anchor,folder='') {
     menu(anchor,[['Braces','Bid 脚本',()=>newFile('script',folder)],['Box','游戏场景',()=>newFile('scene',folder)],
         ['FileJson','JSON 数据',()=>newFile('json',folder)],['FilePlus','其他文本',()=>newFile('text',folder)],
-        ['FolderPlus','文件夹',()=>newFile('dir',folder)],null,['Import','导入文件…',()=>choose(folder)]])
+        ['FolderPlus','文件夹',()=>newFile('dir',folder)],null,['Import','导入文件…',()=>choose(folder)],
+        ['FolderPlus','导入文件夹…',()=>act.chooseFolder(folder)]])
 }
 async function rename(f,destination,copy=false) {
     const source=f.path,folder=f.kind==='dir'
@@ -91,7 +93,8 @@ function actions(f,anchor){
         f.editable&&['CodeXml','以源码打开',()=>act.open(f.path,'source')],
         folder&&local&&['FilePlus','新建脚本',()=>newFile('script',target)],
         folder&&local&&['FolderPlus','新建文件夹',()=>newFile('dir',target)],
-        folder&&local&&['Import','导入…',()=>choose(target)],null,
+        folder&&local&&['Import','导入文件…',()=>choose(target)],
+        folder&&local&&['FolderPlus','导入文件夹…',()=>act.chooseFolder(target)],null,
         ['Clipboard','复制路径',()=>copyText(f.path)],
         !folder&&['GitFork','查看引用',()=>act.references(f.path)],
         !folder&&['Download','下载文件',()=>download(url('download',f.path),base(f.path))],
@@ -126,10 +129,11 @@ export function drop(el,folder) {
         const target=typeof folder==='function'?folder():folder
         const source=e.dataTransfer.getData('application/x-tenon-path')
         if(source&&file(source))guard(rename)(file(source),join(target,base(source)))
-        else guard(upload)([...e.dataTransfer.files],target)
+        else dropped(e.dataTransfer,target).catch(e=>{log(e.message,'error');toast(e.message,'error')})
     }
 }
 export function operations(){
+    folders()
     Object.assign(act,{newFile,newMenu,rename,remove,fileMenu:actions,copyText,choose,upload})
     $('import-files').onchange=guard(async e=>{
         const files=[...e.target.files]

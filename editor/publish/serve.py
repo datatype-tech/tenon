@@ -124,7 +124,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         uploading = self.path in ("/packs/preview", "/packs/import")
         mime = "application/zip" if uploading else "application/json"
-        if urlsplit(self.path).path == "/editor/api/upload":
+        if urlsplit(self.path).path in ("/editor/api/upload", "/editor/api/folder"):
             mime = "application/octet-stream"
         if (self.headers.get("Host") != self.server.host or
                 self.headers.get("Origin") != "http://" + self.server.host or

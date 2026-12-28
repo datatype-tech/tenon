@@ -1,0 +1,69 @@
+"""Batch import a game model, its geometry and textures through the local editor."""
+from io import BytesIO
+import json
+import struct
+import subprocess
+import sys
+
+from common import EXE, ROOT, check
+from ide_host import live
+
+
+def pack(files):
+    entries = [{"path": name, "size": len(data)} for name, data in files]
+    manifest = json.dumps(entries).encode()
+    return struct.pack("<I", len(manifest)) + manifest + b"".join(data for _, data in files)
+
+
+def folders(api, root):
+    dest = root / "assets/Collection"
+    mime = {"Content-Type": "application/octet-stream"}
+
+    def send(data, status):
+        return api("folder?path=assets/Collection", data, status, headers=mime)
+
+    model = root / "assets/marble_bust_01"
+    entries = [(p.relative_to(model).as_posix(), p.read_bytes()) for p in sorted(model.rglob("*")) if p.is_file()]
+    body = pack(entries)
+    for bad in ("../loose.md", "A.md", "a.md", "t/file.txt", "NUL.txt", "sub/.tenon/a.txt", "a.js/data.bin", "other.exe"):
+        send(pack([("A.md", b""), ("T/tex.png", b"012"), ("a.js", b""), (bad, b"bug")]), 400)
+        assert not dest.exists()
+    send(body[:-1], 400)
+    send(pack([("a.bin", b"ok"), ("broken.bid", b"\xff")]), 400)
+    assert not dest.exists() and not (root / "assets/loose.md").exists()
+    assert not list(dest.parent.glob(".tenon-import-*"))
+    assert send(body, 200) == {"path": "assets/Collection", "count": len(entries)}
+    send(pack([("extra.txt", b"overwrite")]), 400)
+    assert not (dest / "extra.txt").exists()
+    for path, data in entries:
+        assert (dest / path).read_bytes() == data
+    name = "assets/Collection/marble_bust_01.gltf"
+    graph = api("graph")
+    links = {e["to"] for e in graph["edges"] if e["from"] == name}
+    assert "assets/Collection/marble_bust_01.bin" in links
+    assert any("textures/" in link for link in links)
+    assert api("thumbnail?path=" + name, raw=True).startswith(b"\x89PNG")
+
+    # A mid-body disconnection must never make a partly extracted directory visible.
+    sys.path[:0] = [str(ROOT / "editor/publish"), str(ROOT / "editor"), str(ROOT)]
+    from ide.folders import upload
+    try:
+        upload(root, "assets/Incomplete", BytesIO(body[:-16]), len(body))
+    except ValueError as error:
+        assert "中断" in str(error)
+    else:
+        raise AssertionError("accepted truncated import")
+    assert not (root / "assets/Incomplete").exists() and not list(dest.parent.glob(".tenon-import-*"))
+
+
+def ide_assets(folder):
+    root = folder / "Garden"
+    subprocess.run([EXE, "init", root, "--template", "meridian"], check=True)
+    with live("editor", root) as request:
+        def api(name, *args, **kwargs):
+            return request("/editor/api/" + name, *args, **kwargs)
+        folders(api, root)
+
+
+if __name__ == "__main__":
+    check({"ide_assets": ide_assets})

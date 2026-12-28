@@ -1,6 +1,7 @@
 import {zipSync,unzipSync} from './vendor.js'
 import {state as S,act,blob,base,toast,demo,log,modified,el,span,btn,ext,guard} from './core.js'
 import {menu,panel} from './dialogs.js'
+import {updateLinks} from './sample-graph.js'
 import {setup,get,items,metadata,text,history,trash,write} from './store.js'
 
 const cache=new Map()
@@ -61,7 +62,7 @@ export async function serve(route,data) {
     switch(cmd){
         case 'tree':return {...tree,items:items().map(metadata)}
         case 'sdk':return docs??=await load('sdk.json')
-        case 'graph':return graph??=await load('graph.json')
+        case 'graph':return updateLinks(graph??=await load('graph.json'))
         case 'sources':return {files:Object.fromEntries(items().filter(f=>f.editable).map(f=>[f.path,text(f)]))}
         case 'document':
             if(path.startsWith('$sdk/'))docs??=await load('sdk.json')

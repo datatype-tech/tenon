@@ -56,6 +56,7 @@ tenon_test(cli.layers "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/te
     "${app}" "${BID}" "$<TARGET_FILE:tenon_native>")
 tenon_cli_test(studio studio)
 tenon_cli_test(ide ide)
+tenon_cli_test(ide_assets ide_assets)
 set_tests_properties(cli.ide PROPERTIES ENVIRONMENT "BID=${BID}")
 tenon_cli_test(frames frames)
 tenon_cli_test(qualify qualify)

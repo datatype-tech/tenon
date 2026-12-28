@@ -4,9 +4,9 @@ import {state as S,ext,base,dir,log,toast} from './core.js'
 const enc=new TextEncoder()
 const dec=new TextDecoder('utf-8',{fatal:true})
 const token=()=>crypto.randomUUID()
-const kinds={script:'bid',scene:'tnm',prefab:'tnpf',json:'json gltf',text:'txt md tml toml',motion:'tnam',nav:'tnav',
-    code:'js mjs html css wgsl glsl',config:'mod',image:'jpg jpeg png webp gif avif bmp',texture:'hdr exr tga dds ktx2 tvt',
-    model:'glb obj',video:'webm mp4',audio:'mp3 wav ogg flac m4a',font:'ttf otf woff woff2',data:'tgi tnr bin'}
+const kinds={script:'bid',scene:'tnm',prefab:'tnpf',json:'json gltf',text:'txt md tml toml csv',motion:'tnam',nav:'tnav',
+    code:'js mjs html css wgsl glsl vert frag comp',config:'mod',image:'jpg jpeg png webp gif avif bmp',texture:'hdr exr tga dds ktx2 tvt',
+    model:'glb obj',video:'webm mp4',audio:'mp3 wav ogg flac m4a',font:'ttf otf woff woff2',data:'tgi tnr bin tns'}
 const editable=new Set(['script','scene','prefab','json','motion','text','code','nav','config'])
 let db,local={changes:new Map(),trash:new Map(),history:new Map()},original,build
 export const items=()=>[...new Map([...original,...local.changes]).values()].filter(Boolean)
@@ -111,5 +111,30 @@ function mutate(route,arg) {
         copy.data=enc.encode(text(current).replace(/\blevel\s+\w+/,'level '+name))
     }
     return update(copy)
+}
+export async function storeFolder(path,files) {
+    const buffer=[]
+    for(const {path:relative,file} of files)
+        buffer.push({path:path+'/'+relative,mime:file.type,data:new Uint8Array(await file.arrayBuffer())})
+    return commit(()=>{
+        const known=new Map(items().map(f=>[f.path.normalize().toLowerCase(),f.path]))
+        const made=new Set()
+        function add(item,folder=false) {
+            const key=item.path.normalize().toLowerCase()
+            if(known.has(key))throw Error('名称冲突 · '+item.path)
+            mutate('create',{...item,folder})
+            known.set(key,item.path)
+            if(folder)made.add(item.path)
+        }
+        add({path},true)
+        for(const file of buffer){
+            let part=path
+            for(const name of file.path.slice(path.length+1).split('/').slice(0,-1)){
+                part+='/'+name
+                if(!made.has(part))add({path:part},true)
+            }
+            add(file)
+        }
+    })
 }
 export function write(route,data){return commit(()=>mutate(route,data))}

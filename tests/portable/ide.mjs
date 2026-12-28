@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
 import {browser} from './chrome.mjs'
 
-const [url,mode]=process.argv.slice(2)
+const [url,mode,assetFolder]=process.argv.slice(2)
 await browser(mode==='player',async({call,script,errors})=>{
     for(const name of ['Page','Runtime','Log'])await call(name+'.enable')
     const size=(width,height,mobile=false)=>call('Emulation.setDeviceMetricsOverride',{width,height,mobile,deviceScaleFactor:1})
@@ -44,6 +44,13 @@ await browser(mode==='player',async({call,script,errors})=>{
         await until('!document.querySelector("#game iframe")&&app.tab.kind==="scene"')
         return
     }
+    const point=await script('(()=>{const b=document.querySelector("#asset-list").getBoundingClientRect();return {x:b.x+30,y:b.y+30}})()')
+    const data={items:[],files:[assetFolder],dragOperationsMask:1}
+    for(const type of ['dragEnter','dragOver','drop'])await call('Input.dispatchDragEvent',{type,...point,data})
+    await until('document.getElementById("modal").open')
+    await click('[data-answer="yes"]')
+    await until("app.files.has('assets/Sculpture/marble_bust_01.gltf')")
+    await until("app.graph?.edges.filter(e=>e.from==='assets/Sculpture/marble_bust_01.gltf').length===4")
     const panel='[name="rot.1"]'
     const field=value=>evaluate("const e=document.querySelector("+JSON.stringify(panel)+");e.value="+value+
         ";e.dispatchEvent(new Event('input'))")

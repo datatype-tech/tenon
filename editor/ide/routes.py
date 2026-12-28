@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 from jobs import Busy
 from project import files as list_files
 from library.graph import Graph
-from . import files, history, language, preview, scene, writes
+from . import files, folders, history, language, preview, scene, writes
 
 WEB = Path(__file__).with_name("web")
 STATIC = {f.name: f for f in WEB.iterdir() if not f.is_symlink() and f.suffix in {".js", ".css", ".html", ".txt"}}
@@ -102,6 +102,11 @@ def modify(project):
 def post(handler, project, length):
     url = urlsplit(handler.path)
     endpoint = url.path[len("/editor/api/"):]
+    if endpoint == "folder":
+        name = parse_qs(url.query, max_num_fields=4).get("path", [None])[0]
+        with modify(project):
+            result = folders.upload(project.root, name, handler.rfile, length)
+        return handler.reply(result)
     if endpoint == "upload":
         if not 0 <= length <= files.UPLOAD_LIMIT:
             return handler.reply({"error": "每个文件最多 128 MiB"}, status=413)
