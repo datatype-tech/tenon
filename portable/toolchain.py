@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
+import codec
 from cache import bid_key, cached, checked_directory, content, signature
 
 
@@ -41,6 +42,7 @@ def locate(sdk, bid, build):
     for i, (name, header) in enumerate([("stb", "stb_image.h"), ("cgltf", "cgltf.h")]):
         roots = [installed] + [Path(p) for p in configured[i:i+1]] + [fallback / (name + "-src")]
         includes.append(find("TENON_" + name.upper() + "_DIR", header, roots))
+    includes.append(codec.directory(installed, configured, fallback))
     runtime = find("TENON_BID_RUNTIME", "runtime.h",
                    [portable / "bidrt", bid.resolve().parent.parent / "runtime"] +
                    [Path(p) for p in configured[2:3]])
@@ -118,8 +120,10 @@ class Compiler:
             sources.append(self.sdk / "native/audio/wave.c")
             sources += sorted((self.sdk / "portable/vk").glob("*.c"))
         sources += sorted((self.sdk / "native/assets").glob("*.c"))
+        sources += [self.includes[2] / name for name in codec.SOURCES]
         sources += [self.runtime / (name + ".c") for name in ("collections", "math", "text")]
         headers = [self.runtime / "runtime.h", self.runtime / "core.c", self.includes[1] / "cgltf.h"]
+        headers.append(self.includes[2] / "meshoptimizer.h")
         headers += [self.includes[0] / name for name in ("stb_image.h", "stb_truetype.h", "stb_image_write.h", "stb_vorbis.c")]
         headers += sorted(self.src.glob("*.h")) + sorted((self.sdk / "native").rglob("*.h"))
         if self.target != "web":
@@ -136,6 +140,8 @@ class Compiler:
             else:
                 print("Tenon  Vulkan headers unavailable, exporting CPU ray tracing only")
         signature = hashlib.sha256(repr((self.cc, self.common, output([self.cc[0], "--version"]))).encode())
+        cpp = codec.compiler(self.target, self.cc, self.common, tool)
+        signature.update(repr((cpp, output([cpp[0], "--version"]))).encode())
         for header in headers:
             signature.update(header.read_bytes())
         checked_directory(self.cache.parent.parent, self.target)
@@ -147,7 +153,8 @@ class Compiler:
             if obj.is_file() and not obj.is_symlink() and os.environ.get("TENON_NO_CACHE") != "1":
                 return obj
             temp = work / obj.name
-            check(self.cc + self.common + ["-c", source, "-o", temp], work)
+            flags = cpp if source.suffix == ".cpp" else self.cc + self.common
+            check(flags + ["-c", source, "-o", temp], work)
             if os.environ.get("TENON_NO_CACHE") == "1":
                 return temp
             temp.replace(obj)

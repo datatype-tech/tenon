@@ -11,6 +11,7 @@ var start() => {
         if (cmd=="cluster" || cmd=="navmesh") return import("engine.project.cluster").execute();
         if (cmd=="bake") return import("engine.project.bake").execute();
         if (cmd=="motion") return import("engine.project.motion").execute();
+        if (cmd=="meshpack") return import("engine.project.edit").meshpack();
         if (cmd=="assets") return import("engine.project.edit").assets();
         if (cmd=="qualify") return import("engine.project.edit").qualify();
         if (cmd=="frames") return import("engine.project.edit").frames();

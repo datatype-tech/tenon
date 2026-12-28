@@ -41,11 +41,15 @@ with tempfile.TemporaryDirectory(prefix="tenon-progress-") as work:
     shutil.copyfile(source.with_suffix(".bid"), game / "game.bid")
     flight = (source.parent.parent / "bid/flight.bid").read_text()
     (game / "probe.bid").write_text(flight.replace('import("engine.', 'import("tenon.engine.'))
-    (game / "tenon.assets").write_text("library/characters/Courier_L2.glb\ntimelines/Courier.tnam\n"
+    actor = source.parents[2] / "samples/library/characters/Courier_L2.glb"
+    run(cli, "meshpack", actor, "-o", game / "assets/Courier.glb")
+    (game / "tenon.assets").write_text("timelines/Courier.tnam\n"
                                        "levels/Courtyard.tnav\ngame/audio/lantern.ogg\ngame/audio/steam.wav\n")
     for target in ("linux-live", "web", "windows"):
         run(cli, "build", game, "--target", target, "--release")
     release = (game / "build").rename(root / "Adventure moved")
+    for target in ("linux-live", "windows", "web"):
+        assert (release / target / "licenses/meshoptimizer.txt").is_file()
     shutil.rmtree(game)
     play("linux", release / "linux-live/game")
     wine = shutil.which("wine") or "/usr/lib/wine/wine64"

@@ -29,7 +29,8 @@ static bool accessor_ok(const cgltf_accessor* a) {
 static bool supported(const char* extension) {
     static const char* names[] = {"KHR_lights_punctual", "KHR_materials_ior",
                                   "KHR_materials_emissive_strength", "KHR_materials_transmission",
-                                  "KHR_mesh_quantization"};
+                                  "KHR_mesh_quantization", "EXT_meshopt_compression",
+                                  "KHR_meshopt_compression"};
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i)
         if (!strcmp(names[i], extension))
             return true;
@@ -47,18 +48,18 @@ bool gltf_layout_ok(const cgltf_data* d) {
         const cgltf_buffer* b = d->buffers + i;
         if (!b->size || b->size > INT32_MAX)
             return false;
-        if (!b->uri && (i != 0 || !d->bin || d->bin_size < b->size))
+        if (!b->uri && i == 0 && d->bin && d->bin_size < b->size)
             return false;
         if (b->uri && !strncmp(b->uri, "data:", 5)) {
             const char* start = strchr(b->uri, ',');
-            if (!start || strlen(start + 1) < (b->size * 8 + 5) / 6)
+            if (!start || strlen(start + 1) < ((uint64_t)b->size * 8 + 5) / 6)
                 return false;
         }
     }
     for (size_t i = 0; i < d->buffer_views_count; ++i) {
         const cgltf_buffer_view* v = d->buffer_views + i;
         if (!v->buffer || v->offset > v->buffer->size || v->size > v->buffer->size - v->offset ||
-            v->has_meshopt_compression)
+            (!v->has_meshopt_compression && !gltf_payload(d, v->buffer)))
             return false;
     }
     for (size_t i = 0; i < d->accessors_count; ++i)

@@ -88,7 +88,8 @@ ctest --test-dir build-cpu --output-on-failure --parallel 2
 | Steam Audio | 4.8.1 | 耳机 HRTF 与扬声器布局的空间声处理 |
 | Jolt Physics | 5.7.0 | 刚体、碰撞与射线查询，C++17 适配器 |
 | stb | 2186693 | 纹理解码、PNG 输出、Vorbis 解码 |
-| cgltf | 1.15 | glTF 和 GLB 数据、访问器、动画通道 |
+| cgltf | `85cd6238` | glTF 和 GLB 数据、访问器、动画通道、EXT/KHR meshopt 元数据 |
+| meshoptimizer | 1.3 | 压缩几何、索引和动画缓存，跨端解码 |
 | Vulkan-Headers | vulkan-sdk-1.4.370.0 | Vulkan KHR 和 Compute，CPU 包跳过 |
 
 首次准备编译器也可以执行 `python3 tools/setup_dependencies.py --jobs 2`。需要 Git、curl、CMake、Ninja、LLVM 18 开发包与编译器。使用 Ubuntu 24.04 时加 `--system --portable --video` 可以一并安装所需系统包。脚本使用 [依赖清单](../tools/dependencies.json)，检出指定提交的 Bid 并构建 `bid` 和 `bid-bind`，结束时会打印 PATH 命令。使用独立的 `build-deps/` 缓存，支持 `--archives-only` 和 `--offline`，已验证的压缩包可直接用于 CMake。GitHub 托管的 Ubuntu 运行器默认安装所需系统包，通过 GITHUB_PATH 提供编译器。自托管机器默认不修改系统。

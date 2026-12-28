@@ -16,6 +16,7 @@ typedef struct {
 typedef struct {
     int64_t id;
     cgltf_data* data;
+    cgltf_buffer* expanded;
     NodeRef* nodes;
     int count;
     const cgltf_primitive* primitive;
@@ -38,6 +39,8 @@ static inline const cgltf_texture_view* gltf_view(const cgltf_material* m, int s
 
 Document* gltf_document(int64_t id);
 bool gltf_layout_ok(const cgltf_data* data);
+bool gltf_payload(const cgltf_data* data, const cgltf_buffer* buffer);
+bool gltf_expand(Document* doc);
 void gltf_clear_part(Document* doc);
 
 static inline const NodeRef* gltf_node(int64_t id, int node) {

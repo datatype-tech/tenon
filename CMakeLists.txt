@@ -67,11 +67,12 @@ add_library(tenon_native SHARED ${tenon_shared_physics}
     native/page_writer.c native/assets/pages.c native/assets/page_cache.c native/assets/page_draw.c
     native/assets/blit.c native/assets/sprite.c
     native/assets/atlas.c native/assets/irradiance.c native/assets/dome.c native/assets/mips.c native/assets/image.c native/assets/maps.c
+    native/assets/compressed.c
     native/assets/document.c native/assets/motion.c native/assets/layout.c native/assets/primitive.c native/assets/properties.c
     native/audio/device.c native/audio/clip.c native/audio/clip_stream.c
     native/audio/source.c native/audio/pcm.c
     native/audio/spatial.c native/audio/wave.c
-    native/export/report.c native/export/movie.c native/export/encoder.c native/export/snapshot.c native/export/stage.c native/export/materials.c
+    native/export/meshpack.c native/export/report.c native/export/movie.c native/export/encoder.c native/export/snapshot.c native/export/stage.c native/export/materials.c
     native/render/environment.c native/render/volumes.c
     native/render/terrain/fields.cpp native/render/terrain/pages.cpp native/render/terrain/buffer.cpp
     native/render/clusters/state.c
@@ -98,6 +99,7 @@ endif()
 add_dependencies(tenon_native tenon_source_limits)
 include(cmake/Inspector.cmake)
 add_custom_target(tenon_update_bindings)
+include(cmake/Codec.cmake)
 include(cmake/DLSS.cmake)
 foreach(module report movie api arena dlss mesh pages regions environment portable terrain render gltf platform texture effects audio rays motion physics screen traversal)
     add_custom_command(TARGET tenon_update_bindings POST_BUILD

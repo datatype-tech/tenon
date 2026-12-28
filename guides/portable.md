@@ -35,7 +35,7 @@ cmake --build build --parallel 3
 
 打包完整 Linux 游戏时，若 Bid 编译器旁或标准安装的 `lib/` 下存在配套的 `libbidrt.a`，引擎只生成一次目标文件。开发副本 `build/game` 使用当前 SDK，发行版 `bin/game` 直接链接为 `$ORIGIN/../lib`。固定工具链、源码和依赖后，SDK 所在目录的长短不会再改变发行版的链接结果。只有单文件编译器时仍能使用其内置运行库，此时发行版的构建编号和 ELF 布局可能因编译目录而异。
 
-工具搜索路径可以用 `BID`、`CC`、`TENON_WIN_CC`、`TENON_WASM_CC`、`TENON_WASM_LD`、`TENON_WASM_OPT`、`TENON_NM` 和 `TENON_WASI_SYSROOT` 覆盖。交叉编译和打包用 Python 3.9+ 与 CMake 3.28+。Windows 启动时使用 Win32、XInput、原始 HID 输入与 waveOut，GPU 模式会加载系统 Vulkan 驱动。Linux 主机上的 `run --target windows` 使用 Wine，可配置 `TENON_WINE`。
+工具搜索路径可以用 `BID`、`CC`、`TENON_WIN_CC`、`TENON_WASM_CC`、`TENON_WASM_LD`、`TENON_WASM_OPT`、`TENON_NM` 和 `TENON_WASI_SYSROOT` 覆盖。meshopt 编解码在 Linux 上用 C++17 编译器，Windows 上优先使用 `x86_64-w64-mingw32-g++`（可设 `TENON_WIN_CXX`），缺少时尝试 Clang 18 的 MinGW 目标，Web 使用 WASI Clang。交叉编译和打包用 Python 3.9+ 与 CMake 3.28+。Windows 启动时使用 Win32、XInput、原始 HID 输入与 waveOut，GPU 模式会加载系统 Vulkan 驱动。Linux 主机上的 `run --target windows` 使用 Wine，可配置 `TENON_WINE`。
 
 ## 从模板到发布包
 

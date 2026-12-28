@@ -39,7 +39,7 @@ var Game() => {
         var walk=import("tenon.engine.navigation.mesh").Route();
         if (!mesh.open(library.root()+"/levels/Courtyard.tnav") ||
             !walk.find(mesh,[1.0,3.0],[5.0,3.0],1.0) || walk.length()!=4 || walk.cell(2)!=1) return false;
-        const actor=import("tenon.engine.assets.gltf").Import(library.lookup("builtin:Courier",2));
+        const actor=import("tenon.engine.assets.gltf").Import(library.project()+"/Courier.glb");
         if (actor.error!="") { print("{str}\n",actor.error); return false; }
         scene=actor.scene;
         if (!motion.open(scene.rig,library.root()+"/timelines/Courier.tnam") ||

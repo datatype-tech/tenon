@@ -10,7 +10,7 @@ tool = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tool)
 pins = tool.PINS
 assert len(bytes.fromhex(pins["bid"])) == 20
-assert {"steam", "sdl", "jolt", "stb", "cgltf", "vulkan_headers"} <= pins["archives"].keys()
+assert {"steam", "sdl", "jolt", "stb", "cgltf", "vulkan_headers", "meshoptimizer"} <= pins["archives"].keys()
 for name, item in pins["archives"].items():
     assert name.isidentifier()
     assert item["url"].startswith("https://") and len(bytes.fromhex(item["sha256"])) == 32

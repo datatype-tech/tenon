@@ -38,13 +38,13 @@ static cgltf_result embedded_read(const cgltf_memory_options* memory, const cglt
 #endif
 }
 static void embedded_release(const cgltf_memory_options* memory, const cgltf_file_options* io,
-                             void* data) {
+                             void* data, cgltf_size size) {
 #ifdef TENON_PORTABLE
     for (const PortAsset* it = port_index; it->name; ++it)
         if (it->length >= 0 && data == port_data + it->offset)
             return;
 #endif
-    cgltf_default_file_release(memory, io, data);
+    cgltf_default_file_release(memory, io, data, size);
 }
 
 static Document current;
@@ -102,6 +102,7 @@ void tenon_gltf_close(int64_t id) {
         free(current.sparse);
     }
     cgltf_free(current.data);
+    free(current.expanded);
     free(current.nodes);
     current = (Document){0};
 }
@@ -117,7 +118,7 @@ int64_t tenon_gltf_open(const char* path) {
         return -1;
     current = (Document){.id = next_id++, .data = data};
     if (!gltf_layout_ok(data) || cgltf_load_buffers(&options, data, path) != cgltf_result_success ||
-        cgltf_validate(data) != cgltf_result_success || !flatten()) {
+        !gltf_expand(&current) || cgltf_validate(data) != cgltf_result_success || !flatten()) {
         tenon_gltf_close(current.id);
         return -1;
     }

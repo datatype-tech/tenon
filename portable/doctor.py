@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+import codec
 from toolchain import Compiler, tool
 
 
@@ -55,6 +56,8 @@ def link(root, args, target):
         raise ValueError("Bid did not export tenon_probe")
     require(*(cc.runtime / f for f in ("runtime.h", "core.c", "text.c", "collections.c", "math.c")),
             *(cc.includes[0] / f for f in ("stb_image_write.h", "stb_truetype.h", "stb_vorbis.c")))
+    command = codec.compiler(kind, cc.cc, cc.common, tool)
+    call(*command, "-c", cc.includes[2] / "indexcodec.cpp", "-o", root / "meshopt.o")
     host = root / "probe.c"
     host.write_text("#include <stdlib.h>\n#include <stdint.h>\n"
                     "extern int64_t tenon_probe(void);\n"

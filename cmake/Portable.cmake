@@ -15,7 +15,8 @@ if(TENON_VULKAN)
     install(DIRECTORY "${player_vk}/vk_video" DESTINATION share/tenon/portable/include)
 endif()
 file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/tenon.portable"
-    CONTENT "${stb_src}\n${cgltf_src}\n${TENON_BID_RUNTIME}\n${sdl_src}\n${player_vk}\n")
+    CONTENT "${stb_src}\n${cgltf_src}\n${TENON_BID_RUNTIME}\n${sdl_src}\n${player_vk}\n${meshoptimizer_src}/src\n")
+install(FILES ${mesh_codec} "${meshoptimizer_src}/src/meshoptimizer.h" DESTINATION share/tenon/portable/include/meshoptimizer)
 install(FILES cmake/ExportTargets.cmake DESTINATION share/tenon/cmake)
 install(DIRECTORY portable DESTINATION share/tenon PATTERN "__pycache__" EXCLUDE)
 install(FILES native/audio/wave.c native/audio/clip.c native/audio/clip_stream.c

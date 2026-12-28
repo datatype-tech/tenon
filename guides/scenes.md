@@ -147,7 +147,21 @@ entity Guard {
 - 轻量播放器按三角形中心深度从远到近绘制透明面，在显示颜色空间预乘混合。透明面测试已有深度，不写入深度。阴影贴图按透明度抖动。互相穿插的大三角形、穿过水面的透明物体、透明面与粒子相交时可能出现排序差异，可将面片细分。
 - [snapshot](detail.md) 导出这些贴图、UV、遮罩、混合透明度和变换。可参考[双层遮罩回归测试](../tests/cli/cutout.py)检查再导入后的颜色、可见面和深度。
 - 支持蒙皮、每顶点最多八个关节权重、形变目标和动画通道，包含 STEP、LINEAR 和 CUBICSPLINE。直接打开带动画的模型时默认播放第一段动作。
-- 暂不支持第三套及以上的 UV 和压缩网格。请使用可信的本地资源。
+- 暂不支持第三套及以上的 UV 和 Draco 编码的几何。请使用可信的本地资源。
+
+### 压缩 glTF 数据
+
+完整客户端、Linux 轻量版、Windows 和 Web 可以直接读取 [EXT_meshopt_compression](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Vendor/EXT_meshopt_compression) 和 [KHR_meshopt_compression](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_meshopt_compression)。支持 ATTRIBUTES、TRIANGLES、INDICES 三种流和 OCTAHEDRAL、QUATERNION、EXPONENTIAL 后处理。KHR 还支持 COLOR 解码。解码器处理缓冲视图，材质和动画仍按现有导入器的能力读取。使用 [meshoptimizer 1.3](https://github.com/zeux/meshoptimizer/releases/tag/v1.3)。
+
+```sh
+tenon meshpack samples/library/characters/Courier_L2.glb -o build/Courier.glb
+tenon motion build/Courier.glb --check samples/timelines/Courier.tnam
+tenon meshpack samples/library/characters/Courier_L2.glb --extension ext -o build/Courier-v0.glb
+```
+
+打包器接受一个不超过 256 MiB 的自包含 GLB，默认输出 KHR，也能显式选 EXT。它保留原有顶点与索引顺序，逐段解码比对后再用引擎重开输出。已存在的文件不会被覆盖。图像、稀疏覆盖数据和无法确定步长的数据保留原样。输出没有未压缩的备用几何，其他查看器也需支持选定扩展。小模型的元数据开销可能比压缩收益更大。
+
+载入时先验证段落范围、模式、步长和解码大小，整个文件内需要展开的视图总计最多 256 MiB。展开后按真实索引检查顶点范围。压缩可以减少存储和传输，解码后的工作集仍占内存。要限制可见几何和显存使用量，静态模型另可用[虚拟网格](virtual-mesh.md)。
 
 ## 在 Bid 中捕获一帧
 

@@ -106,7 +106,8 @@ def notices(sdk, runtime, includes, out, fonts, target, sdl, vk):
     files = {"Tenon.txt": [sdk / "LICENSE", sdk / "licenses/Tenon/LICENSE"],
              "BID.txt": [runtime / "LICENSE", runtime.parent / "LICENSE", sdk / "licenses/bid/LICENSE"],
              "stb.txt": [sdk / "licenses/stb/LICENSE", includes[0] / "LICENSE"],
-             "cgltf.txt": [sdk / "licenses/cgltf/LICENSE", includes[1] / "LICENSE"]}
+             "cgltf.txt": [sdk / "licenses/cgltf/LICENSE", includes[1] / "LICENSE"],
+             "meshoptimizer.txt": [sdk / "licenses/meshoptimizer/LICENSE.md", includes[2].parent / "LICENSE.md"]}
     if target != "web":
         files["Panel.txt"] = [sdk / "portable/panel/Panel.txt"]
     if fonts or target != "web":

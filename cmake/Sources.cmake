@@ -30,7 +30,7 @@ function(tenon_source name)
     set(${name}_src "${${name}_SOURCE_DIR}" PARENT_SCOPE)
 endfunction()
 
-foreach(name steam sdl jolt stb cgltf)
+foreach(name steam sdl jolt stb cgltf meshoptimizer)
     tenon_source(${name})
 endforeach()
 if(TENON_VULKAN)

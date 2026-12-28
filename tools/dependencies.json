@@ -22,8 +22,12 @@
       "sha256": "e5c30210ffe513138552c12f5e3cc98224c9982df6ed93a4b7c76e7a8524ac1e"
     },
     "cgltf": {
-      "url": "https://codeload.github.com/jkuhlmann/cgltf/tar.gz/refs/tags/v1.15",
-      "sha256": "84e352092e5cd6aab7f66de62ddb66beb5e6f18d412ca9d12950d7a55bfef25a"
+      "url": "https://codeload.github.com/jkuhlmann/cgltf/tar.gz/85cd62382dfea638278962690cf515023f33ed00",
+      "sha256": "793aba47e4bbe7a1a4c5822313e0b187c07cdb0a610d1ff65dcbd0619e90a65b"
+    },
+    "meshoptimizer": {
+      "url": "https://codeload.github.com/zeux/meshoptimizer/tar.gz/refs/tags/v1.3",
+      "sha256": "ca4f47d451201593904b9e3067fa54b65db94bc34ab5173864950862b748a145"
     }
   }
 }
