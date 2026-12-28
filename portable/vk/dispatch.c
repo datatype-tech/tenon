@@ -2,23 +2,36 @@
 #include "context.h"
 #include "reconstruct.h"
 
-static void sync(VkPipelineStageFlags src, VkAccessFlags before, VkPipelineStageFlags dst,
-                 VkAccessFlags after) {
+void compute_sync(VkPipelineStageFlags src, VkAccessFlags before, VkPipelineStageFlags dst,
+                  VkAccessFlags after) {
     VkMemoryBarrier barrier = {
         .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER, .srcAccessMask = before, .dstAccessMask = after};
     vk.CmdPipelineBarrier(vk.cmd, src, dst, 0, 1, &barrier, 0, NULL, 0, NULL);
 }
-static bool submit(const PortPacket* p) {
+bool compute_record(void) {
     VkCommandBufferBeginInfo begin = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
                                       .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
-    if (vk.ResetCommandPool(vk.device, vk.commands, 0) != VK_SUCCESS ||
-        vk.ResetFences(vk.device, 1, &vk.done) != VK_SUCCESS ||
-        vk.BeginCommandBuffer(vk.cmd, &begin) != VK_SUCCESS || !compute_buffers(p))
+    return vk.ResetCommandPool(vk.device, vk.commands, 0) == VK_SUCCESS &&
+           vk.ResetFences(vk.device, 1, &vk.done) == VK_SUCCESS &&
+           vk.BeginCommandBuffer(vk.cmd, &begin) == VK_SUCCESS;
+}
+bool compute_submit(void) {
+    compute_sync(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT,
+                 VK_PIPELINE_STAGE_HOST_BIT, VK_ACCESS_HOST_READ_BIT);
+    VkSubmitInfo work = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+                         .commandBufferCount = 1,
+                         .pCommandBuffers = &vk.cmd};
+    return vk.EndCommandBuffer(vk.cmd) == VK_SUCCESS &&
+           vk.QueueSubmit(vk.queue, 1, &work, vk.done) == VK_SUCCESS &&
+           vk.WaitForFences(vk.device, 1, &vk.done, VK_TRUE, UINT64_MAX) == VK_SUCCESS;
+}
+static bool submit(const PortPacket* p) {
+    if (!compute_record() || !compute_buffers(p))
         return false;
     const VkPipelineStageFlags cs = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
     const VkAccessFlags write = VK_ACCESS_SHADER_WRITE_BIT, read = VK_ACCESS_SHADER_READ_BIT;
-    sync(VK_PIPELINE_STAGE_TRANSFER_BIT | cs, VK_ACCESS_TRANSFER_WRITE_BIT | write, cs,
-         read | write);
+    compute_sync(VK_PIPELINE_STAGE_TRANSFER_BIT | cs, VK_ACCESS_TRANSFER_WRITE_BIT | write, cs,
+                 read | write);
     compute_clock_begin();
     bool estimate = !p->data[9][1] && p->data[9][2] + 1 < p->data[13][3];
     bool denoise = p->data[184][3] != 0;
@@ -33,7 +46,7 @@ static bool submit(const PortPacket* p) {
             bound = group;
         }
         if (i)
-            sync(cs, write, cs, read | write);
+            compute_sync(cs, write, cs, read | write);
         vk.CmdBindPipeline(vk.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, vk.pipeline[i]);
         unsigned w = i ? p->width : (unsigned)p->data[10][2];
         unsigned h = i ? p->height : (unsigned)p->data[10][3];
@@ -44,13 +57,7 @@ static bool submit(const PortPacket* p) {
         if (i != 2)
             compute_clock_stamp(i == 3 ? 2 : i, true);
     }
-    sync(cs, write, VK_PIPELINE_STAGE_HOST_BIT, VK_ACCESS_HOST_READ_BIT);
-    VkSubmitInfo work = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
-                         .commandBufferCount = 1,
-                         .pCommandBuffers = &vk.cmd};
-    return vk.EndCommandBuffer(vk.cmd) == VK_SUCCESS &&
-           vk.QueueSubmit(vk.queue, 1, &work, vk.done) == VK_SUCCESS &&
-           vk.WaitForFences(vk.device, 1, &vk.done, VK_TRUE, UINT64_MAX) == VK_SUCCESS;
+    return compute_submit();
 }
 static bool present(const PortPacket* p) {
     size_t n = (size_t)p->width * p->height;
@@ -72,6 +79,8 @@ static bool present(const PortPacket* p) {
 }
 int port_gpu_frame(const PortPacket* p) {
     if (submit(p) && present(p)) {
+        vk.image_width = (int)p->data[2][3];
+        vk.image_height = (int)p->data[3][3];
         storage_release(&vk.retired);
         compute_clock_read();
         return 1;

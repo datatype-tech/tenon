@@ -111,7 +111,7 @@ fn coverage(a:Vertex,b:Vertex,c:Vertex,bary:vec2f) -> f32 {
     return select(0.0,1.0,alpha>=info.x);
 }
 fn det(a:vec2f,b:vec2f) -> f32 { return a.x*b.y-a.y*b.x; }
-fn unpackSurface(r:Ray,h:Hit) -> Surface {
+fn unpackCone(r:Ray,h:Hit,cone:f32) -> Surface {
     let a=verts[faces[3u*h.id]];
     let b=verts[faces[3u*h.id+1u]];
     let c=verts[faces[3u*h.id+2u]];
@@ -130,7 +130,6 @@ fn unpackSurface(r:Ray,h:Hit) -> Surface {
     if (maps!=0u) {
         let du=uv(b)-uv(a);
         let dv=uv(c)-uv(a);
-        let cone=select(h.t,1.0,f[0].w>0.5)*f[2].w/(f[1].w*f[10].x);
         let area=max(1e-16,length(plane)*max(0.04,abs(dot(g,r.dir))));
         let span=sqrt(abs(vec2f(det(du.xy,dv.xy),det(du.zw,dv.zw)))/area)*cone;
         var metric=vec3f(0);
@@ -167,4 +166,9 @@ fn unpackSurface(r:Ray,h:Hit) -> Surface {
     return Surface(a.posNx.xyz+ab*h.uv.x+ac*h.uv.y,n,g,base.xyz,emission.xyz,
                    clamp(emission.w,0.055,1.0),base.w,ao,a.tag>>24u,
                    optics.x,optics.y,optics.z,row(id,19u).xyz,entering);
+}
+
+fn unpackSurface(r:Ray,h:Hit) -> Surface {
+    let cone=select(h.t,1.0,f[0].w>0.5)*f[2].w/(f[1].w*f[10].x);
+    return unpackCone(r,h,cone);
 }

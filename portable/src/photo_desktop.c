@@ -14,7 +14,6 @@
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
 
-int photo_samples;
 int port_frame_png(const char* path) {
     int n = screen.width * screen.height;
     for (int i = 0; i < n; ++i) {
@@ -30,7 +29,7 @@ static void store(void* stream, void* data, int size) {
 
 // Never truncate a previous photograph. The generated name is also
 // printed for launches from a terminal or the project runner.
-static int save_photo(const char* file, uint32_t* pixels) {
+static int save_photo(const char* file, uint32_t* pixels, int width, int height) {
 #ifdef _WIN32
     int fd = _open(file, _O_CREAT | _O_EXCL | _O_WRONLY | _O_BINARY, 0600);
 #else
@@ -41,8 +40,7 @@ static int save_photo(const char* file, uint32_t* pixels) {
     FILE* fp = fdopen(fd, "wb");
     int ok = 0;
     if (fp) {
-        ok = stbi_write_png_to_func(store, fp, screen.width, screen.height, 4, pixels,
-                                    screen.width * 4);
+        ok = stbi_write_png_to_func(store, fp, width, height, 4, pixels, width * 4);
         ok = ok && !ferror(fp);
         ok = !fclose(fp) && ok;
     } else
@@ -60,17 +58,48 @@ int port_shoot(int samples, const char* path) {
     }
     if (!headless)
         port_caption("Tenon  |  Preparing ray-traced photograph...");
-    uint32_t* pixels = port_photo_begin(samples, 0, 0, -1);
+    PhotoSettings lens = photo_settings;
+    if (!lens.width)
+        lens.width = screen.width;
+    lens.height = (lens.width * screen.height + screen.width / 2) / screen.width;
+    if (lens.height < 90 || lens.height > 2160) {
+        fputs("Tenon: photo height must be between 90 and 2160 at this aspect ratio\n", stderr);
+        if (!headless)
+            port_caption("Tenon  |  Invalid photograph dimensions");
+        return 0;
+    }
+    if (!lens.bounces)
+        lens.bounces = 3;
+    uint32_t* pixels = screen.hardware ? vk_photo_begin(samples, lens) : NULL;
+    const bool gpu = pixels != NULL;
+    if (!gpu) {
+        if (renderer == 2) {
+            fputs("Tenon: requested Vulkan photography unavailable\n", stderr);
+            if (!headless)
+                port_caption("Tenon  |  Vulkan photography unavailable");
+            return 0;
+        }
+        if (screen.hardware)
+            fputs("Tenon: Vulkan photography unavailable, using CPU rays\n", stderr);
+        pixels = port_photo_begin(samples, lens.ev, lens.focus, lens.aperture);
+    }
+    void (*release)(void) = gpu ? vk_photo_end : port_photo_end;
     if (!pixels) {
         if (!headless)
             port_caption("Tenon  |  Cannot allocate photograph");
         return 0;
     }
-    port_workers();
+    if (!gpu)
+        port_workers();
     int progress = 0;
     double last = -1;
     while (progress < 1000) {
-        progress = port_photo_work(headless ? 1024 : 32);
+        progress = gpu ? vk_photo_work() : port_photo_work(headless ? 1024 : 32);
+        if (progress < 0) {
+            fputs("Tenon: photo dispatch failed\n", stderr);
+            release();
+            return 0;
+        }
         if (!headless) {
             if (port_seconds() - last > .08) {
                 snprintf(caption, sizeof caption, "Tenon  |  Ray tracing  %.1f%%  |  F8 to cancel",
@@ -82,21 +111,22 @@ int port_shoot(int samples, const char* path) {
             int keys = input.edge;
             input.edge = 0;
             if (!input.running || (keys & (PHOTO_KEY | EXIT_KEY))) {
-                port_photo_end();
+                release();
                 if (input.running)
                     port_caption("Tenon  |  Photo cancelled");
                 return 0;
             }
         }
     }
-    int ok = save_photo(path, pixels);
-    port_photo_end();
+    int ok = save_photo(path, pixels, lens.width, lens.height);
+    release();
     if (!headless) {
         snprintf(caption, sizeof caption, "Tenon  |  %s  %s", ok ? "Saved" : "Cannot save", path);
         port_caption(caption);
     }
     if (ok)
-        printf("Tenon photo | %d spp | %dx%d | %s\n", samples, screen.width, screen.height, path);
+        printf("Tenon photo | %d spp | %dx%d | %s | %s\n", samples, lens.width, lens.height,
+               gpu ? "Vulkan path tracing" : "CPU ray tracing", path);
     else
         fprintf(stderr, "Tenon: cannot create a new photo at %s\n", path);
     return ok;

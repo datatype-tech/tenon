@@ -1,28 +1,41 @@
 #ifdef TENON_COMPUTE
 #include "context.h"
 
-static bool pipelines(void) {
+static bool pipelines(int first, int end) {
     VkShaderModuleCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
                                    .pCode = port_kernel,
                                    .codeSize = port_kernel_bytes};
     VkShaderModule shader;
     if (vk.CreateShaderModule(vk.device, &ci, NULL, &shader) != VK_SUCCESS)
         return false;
-    const char* const entry[] = {"raygen", "estimate", "denoise", "resolve"};
-    VkComputePipelineCreateInfo programs[4] = {0};
-    for (int i = 0; i < 4; i++) {
+    const char* const entry[] = {"raygen", "estimate",  "denoise", "resolve",
+                                 "expose", "condition", "refine",  "develop"};
+    VkComputePipelineCreateInfo programs[PROGRAMS] = {0};
+    for (int i = first; i < end; i++) {
         programs[i].sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
         programs[i].stage = (VkPipelineShaderStageCreateInfo){
             .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
             .stage = VK_SHADER_STAGE_COMPUTE_BIT,
             .module = shader,
             .pName = entry[i]};
-        programs[i].layout = vk.layout[i >= 2];
+        programs[i].layout = vk.layout[i >= 2 && i < EXPOSE];
     }
-    VkResult result =
-        vk.CreateComputePipelines(vk.device, VK_NULL_HANDLE, 4, programs, NULL, vk.pipeline);
+    VkResult result = vk.CreateComputePipelines(vk.device, VK_NULL_HANDLE, end - first,
+                                                programs + first, NULL, vk.pipeline + first);
     vk.DestroyShaderModule(vk.device, shader, NULL);
-    return result == VK_SUCCESS;
+    if (result == VK_SUCCESS)
+        return true;
+    for (int i = first; i < end; ++i)
+        if (vk.pipeline[i]) {
+            vk.DestroyPipeline(vk.device, vk.pipeline[i], NULL);
+            vk.pipeline[i] = VK_NULL_HANDLE;
+        }
+    return false;
+}
+
+// Do not stall the first playable frame on the offline camera pipelines.
+bool compute_lenses(void) {
+    return vk.pipeline[EXPOSE] || pipelines(EXPOSE, PROGRAMS);
 }
 
 // Trace binds the six inputs, film and output. Post only reads the frame
@@ -77,6 +90,6 @@ bool compute_programs(void) {
     if (vk.AllocateCommandBuffers(d, &alloc, &vk.cmd) != VK_SUCCESS)
         return false;
     VkFenceCreateInfo fence = {.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
-    return vk.CreateFence(d, &fence, NULL, &vk.done) == VK_SUCCESS && pipelines();
+    return vk.CreateFence(d, &fence, NULL, &vk.done) == VK_SUCCESS && pipelines(0, EXPOSE);
 }
 #endif

@@ -75,14 +75,14 @@ fn sky(d:vec3f) -> vec3f {
     return c+source*saturate((0.00049-glare)*15000.)*(1.-cloud);
 }
 
-fn probes(p:vec3f,n:vec3f,fallback:vec3f) -> vec3f {
+fn probeField(p:vec3f,n:vec3f) -> vec4f {
     let origin=f[173];
     let scale=f[174];
     let dims=vec3u(f[175].yzw);
-    if (dims.x==0u || origin.w<=0.0) { return fallback; }
+    if (dims.x==0u || origin.w<=0.0) { return vec4f(0); }
     let q=(p-origin.xyz)*scale.xyz;
     let margin=bottom(min(q,vec3f(dims)-1.0-q));
-    if (margin<=0.0) { return fallback; }
+    if (margin<=0.0) { return vec4f(0); }
     let cell=vec3u(floor(q));
     let part=fract(q);
     let lobes=vec3u(0,2,4)+vec3u(n<vec3f(0));
@@ -106,5 +106,10 @@ fn probes(p:vec3f,n:vec3f,fallback:vec3f) -> vec3f {
         }
     }
     let confidence=smoothstep(0.,1.,margin)*saturate(20.*sum)*origin.w;
-    return mix(fallback,lighting/max(sum,1e-5),confidence);
+    return vec4f(lighting/max(sum,1e-5),confidence);
+}
+
+fn probes(p:vec3f,n:vec3f,fallback:vec3f) -> vec3f {
+    let field=probeField(p,n);
+    return mix(fallback,field.xyz,field.w);
 }

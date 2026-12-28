@@ -157,7 +157,7 @@ export function graphics(memory, canvas, choice, monitor, fail) {
         trace?.release?.();
         trace = null;
     }
-    return {api, prepare, rays, report, cpu, finish, busy:drain=>!!trace && pending.size>=(drain?1:2)};
+    return {api, prepare, rays, report, cpu, finish, lens:()=>trace?.expose, busy:drain=>!!trace && pending.size>=(drain?1:2)};
 }
 
 // Adjust only the automatic, interactive setting. Reject isolated spikes

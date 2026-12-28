@@ -69,8 +69,18 @@ fn filmic(c:vec3f) -> vec3f {
     let mapped=max(vec3f(0),mix(vec3f(value),c*gain,chroma));
     return select(12.92*mapped,1.055*pow(mapped,vec3f(1.0/2.4))-0.055,mapped>=vec3f(0.0031308));
 }
-fn grade(p:vec2f,ndc:vec2f,color:vec3f) -> vec3f {
+fn curveAt(base:vec3f,ndc:vec2f) -> vec3f {
     let curve=f[160];
+    let tint=f[161];
+    var c=base;
+    c*=vec3f(tint.x,1.,tint.y);
+    let y=luma(c);
+    let vignette=1.0-curve.w*smoothstep(0.085,1.68,dot(ndc,ndc));
+    let gain=curve.x*vignette*pow(clamp(y/0.18,0.001,1000.0),curve.y);
+    c=max(vec3f(0),mix(vec3f(y),c,curve.z))*gain;
+    return c;
+}
+fn grade(p:vec2f,ndc:vec2f,color:vec3f) -> vec3f {
     let tint=f[161];
     var v=color;
     if (tint.z>0.) {
@@ -86,11 +96,7 @@ fn grade(p:vec2f,ndc:vec2f,color:vec3f) -> vec3f {
     }
     let s=saturate(v*v);
     var c=select(s/(1.1-s),0.81*s/max(1.0-s,vec3f(1.0/255.0)),tint.w>1.5);
-    c*=vec3f(tint.x,1.,tint.y);
-    let y=luma(c);
-    let vignette=1.0-curve.w*smoothstep(0.085,1.68,dot(ndc,ndc));
-    let gain=curve.x*vignette*pow(clamp(y/0.18,0.001,1000.0),curve.y);
-    c=max(vec3f(0),mix(vec3f(y),c,curve.z))*gain;
+    c=curveAt(c,ndc);
     if (tint.w>1.5) { return filmic(c); }
     return sqrt(1.1*c/(1.+c));
 }

@@ -39,6 +39,8 @@ typedef struct {
     void* mapped;
 } Storage;
 
+enum { EXPOSE = 4, CONDITION, REFINE, DEVELOP, PROGRAMS };
+
 typedef struct {
     INSTANCE_OPS(DECLARE_OP)
     DEVICE_OPS(DECLARE_OP)
@@ -61,7 +63,8 @@ typedef struct {
     VkDescriptorSetLayout bindings[2];
     VkDescriptorSet set[2];
     VkPipelineLayout layout[2];
-    VkPipeline pipeline[4];
+    VkPipeline pipeline[PROGRAMS];
+    int image_width, image_height;
     Storage io[GPU_BUFFERS + 1], upload[6], retired;
     uint32_t geometry, atlas, texels;
     uint32_t* packed;
@@ -70,6 +73,13 @@ typedef struct {
 } Compute;
 extern Compute vk;
 bool compute_programs(void);
+bool compute_lenses(void);
+bool compute_record(void);
+bool compute_submit(void);
+void compute_sync(VkPipelineStageFlags src, VkAccessFlags before, VkPipelineStageFlags dst,
+                  VkAccessFlags after);
+bool storage_create(Storage* s, uint32_t size, VkBufferUsageFlags usage, bool local);
+void storage_bind(unsigned i, const Storage* s);
 bool compute_buffers(const PortPacket* data);
 void compute_free_buffers(void);
 void storage_release(Storage* s);

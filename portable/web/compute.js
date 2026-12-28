@@ -1,5 +1,5 @@
 import {atlasChanges} from './transfers.js';
-
+import {camera} from './still.js';
 // Trim a large allocation only when at least half is idle. Keep input
 // buffers through short LOD changes. Never replace active temporal history.
 const excess = (size,n) => size>=2*n && size-n>=4*1024*1024;
@@ -121,6 +121,8 @@ export async function pipeline(device,world,code,software,canvas,monitor,storage
         const serial = (+canvas.dataset.submitted || 0) + 1;
         timing?.copy(encoder);
         const done = present(encoder,buffers[7],pitch,w,h);
+        launch.expose ??= camera(device,module,layouts[0],group,buffers);
+        launch.expose.frame(new Float32Array(memory,from[0],16),w,h,pitch);
         old?.destroy();
         if (!timing) return done;
         const read = timing.measure(serial, cached, denoise, monitor).then(()=>timers.push(timing));

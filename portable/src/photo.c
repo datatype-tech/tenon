@@ -1,5 +1,5 @@
 #include "photo.h"
-#include "photo_scene.h"
+#include "trace.h"
 #include "workers.h"
 
 #ifdef __wasm__
@@ -11,6 +11,7 @@
 // Each job owns one contiguous run of pixels. The two phases meet at a
 // barrier before filtering touches neighboring pixels.
 enum { BATCH = 64 };
+static int batch;
 static Photo still;
 static int written, batches;
 #ifdef __wasm__
@@ -27,7 +28,8 @@ EXPORT(tenon_photo_end) void port_photo_end(void) {
 
 EXPORT(tenon_photo_begin)
 uint32_t* port_photo_begin(int samples, float exposure, float focus, float aperture) {
-    if (still.pixels || !screen.pixels || !(view.focal > 0) || samples < 1 || samples > 64 ||
+    if (still.pixels || !screen.pixels || !(view.focal > 0) || samples < 1 ||
+        samples > PHOTO_SAMPLE_LIMIT ||
         !(exposure >= -6 && exposure <= 6 && focus >= 0 && focus <= 1e8f && aperture >= -1 &&
           aperture <= 1e6f))
         return NULL;
@@ -49,7 +51,8 @@ uint32_t* port_photo_begin(int samples, float exposure, float focus, float apert
         port_photo_end();
         return NULL;
     }
-    batches = (n + BATCH - 1) / BATCH;
+    batch = samples <= 64 ? BATCH : samples <= 128 ? BATCH / 2 : BATCH / 4;
+    batches = (n + batch - 1) / batch;
 #ifdef __wasm__
     preview = 0;
 #endif
@@ -60,8 +63,8 @@ static void render(void* unused, int i) {
     (void)unused;
     int job = written + i;
     bool filter = job >= batches;
-    int start = (job % batches) * BATCH;
-    int stop = low(start + BATCH, screen.width * screen.height);
+    int start = (job % batches) * batch;
+    int stop = low(start + batch, screen.width * screen.height);
     for (int k = start; k < stop; k++) {
         int x = k % screen.width, y = k / screen.width;
         if (!filter)
@@ -141,12 +144,15 @@ EXPORT(tenon_photo_work) int port_photo_work(int jobs) {
 // camera-space Z, so a click away from the optical axis stays in focus.
 #ifdef __wasm__
 EXPORT(tenon_photo_focus) float port_photo_focus(int x, int y) {
-    if (!still.pixels || view.ortho || x < 0 || x >= screen.width || y < 0 || y >= screen.height)
+    if (!screen.pixels || view.ortho || x < 0 || x >= screen.width || y < 0 || y >= screen.height)
         return 0;
     V3 delta = add(scale(view.right, (x + .5f - screen.width * .5f) / view.focal),
                    scale(view.up, (screen.height * .5f - y - .5f) / view.focal));
     PhotoRay ray = {view.eye, add(view.forward, delta), port_near, 1e8f, .5f};
     PhotoHit hit;
-    return photo_cast(&still.mesh, ray, &hit) ? hit.t : 0;
+    // The GPU path already built the current scene BVH. Reuse it for
+    // picking without allocating another CPU film or acceleration structure.
+    const PhotoMesh* mesh = still.pixels ? &still.mesh : &world;
+    return photo_cast(mesh, ray, &hit) ? hit.t : 0;
 }
 #endif

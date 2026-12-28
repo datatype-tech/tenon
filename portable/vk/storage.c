@@ -22,7 +22,7 @@ void compute_free_buffers(void) {
     free(vk.packed);
 }
 
-static bool create(Storage* s, uint32_t size, VkBufferUsageFlags usage, bool local) {
+bool storage_create(Storage* s, uint32_t size, VkBufferUsageFlags usage, bool local) {
     storage_release(s);
     VkBufferCreateInfo info = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
                                .size = size,
@@ -91,14 +91,19 @@ bool storage_allocate(int i, uint32_t n) {
         flags |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
     if (i < 6)
         flags |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-    if (!create(s, bytes, flags, i != 7))
+    if (!storage_create(s, bytes, flags, i != 7))
         return false;
     if (i < 6 && s->mapped && vk.upload[i].object)
         storage_release(&vk.upload[i]);
     if (i < 6 && !s->mapped &&
-        !create(&vk.upload[i], bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, false))
+        !storage_create(&vk.upload[i], bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, false))
         return false;
-    VkDescriptorBufferInfo buffer = {s->object, 0, bytes};
+    storage_bind(i, s);
+    return true;
+}
+
+void storage_bind(unsigned i, const Storage* s) {
+    VkDescriptorBufferInfo buffer = {s->object, 0, s->size};
     VkWriteDescriptorSet write = {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
                                   .dstSet = vk.set[0],
                                   .dstBinding = i,
@@ -111,7 +116,6 @@ bool storage_allocate(int i, uint32_t n) {
         write.dstSet = vk.set[1];
         vk.UpdateDescriptorSets(vk.device, 1, &write, 0, NULL);
     }
-    return true;
 }
 
 void storage_upload(int i, const void* src, uint32_t offset, uint32_t length) {

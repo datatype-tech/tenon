@@ -4,7 +4,7 @@
 
 静态几何可以通过 [`tenon.stream` 清单](virtual-mesh.md#随游戏分块交付)按块读取。发布目录时需保留生成的 `pages/`。单文件网页可离线读取全部块。
 
-游戏运行时按 F8 可拍摄[光追照片](photography.md)。在网页画面选项里也可打开摄影面板，支持点击对焦、调整光圈和曝光、下载 PNG。
+游戏运行时按 F8 可拍摄[光追照片](photography.md)。在网页画面选项里也可打开摄影面板，支持点击对焦、调整光圈和曝光、下载 PNG。WebGPU 和轻量版 Vulkan 可单独设置照片宽度，最高 3840 × 2160，并选择最多 8 次间接反弹。
 
 可以从同一个发布目录[构建 Windows MSI 和 Linux DEB 安装包](installers.md)。发布时可同时验证 Authenticode 签名及 OpenPGP 清单。
 

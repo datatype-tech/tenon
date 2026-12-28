@@ -117,8 +117,8 @@ static bool option(const char* key, const char* arg) {
                 return true;
             }
     }
-    if (!strcmp(key, "--photo") && !photo_samples)
-        return number(arg, &photo_samples, 1, 64);
+    if (!strncmp(key, "--photo", 7))
+        return port_photo_option(key, arg);
     if (!strcmp(key, "--ticks"))
         return number(arg, &limit, 1, 1296000);
     if (!strcmp(key, "--stride"))
@@ -178,10 +178,8 @@ bool port_options(void) {
             return false;
         }
     }
-    if (photo_samples && (!capture || !limit)) {
-        fputs("Tenon: --photo requires --ticks and --capture\n", stderr);
+    if (!port_photo_options())
         return false;
-    }
     port_default_size();
     if (!port_probe_valid(config[WIDTH], config[HEIGHT]) || (photo_samples && port_channel)) {
         fputs("Tenon: probe outside output or attribute view with --photo\n", stderr);

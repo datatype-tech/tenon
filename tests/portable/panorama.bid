@@ -11,6 +11,12 @@ var Game() => {
             const chrome=scene.material([0.9,0.9,0.9],1.0,0.06);
             const lit=scene.surface(zero,0.0,0.8,0.0,1.5,[1.5,0.0,0.0],0,1.0,zero,0.0);
             if (scene.add("Mirror",0,"box",chrome,zero,zero,[6.0,6.0,0.04])<=0) return false;
+            if (cfg.game.intro) {
+                // The ray strikes two mirrors, first Z and then a tilted
+                // panel behind the camera. Only then can it reach red.
+                return scene.add("Fold",0,"box",chrome,[0.0,0.0,2.0],[0.0,45.0,0.0],[1.0,1.0,0.04])>0 &&
+                    scene.add("Side",0,"box",lit,[-1.3,0.0,2.0],zero,[0.08,1.0,1.0])>0;
+            }
             // Entirely behind the camera, so the red panel can only be
             // seen in a secondary ray. The demo adds a black occluder.
             if (scene.add("Red",0,"box",lit,[0.0,0.0,2.0],zero,[1.0,1.0,0.08])<=0) return false;
@@ -24,6 +30,9 @@ var Game() => {
             scene.camera.target=[0.0,0.0,0.0];
             const material=scene.material([1.0,1.0,1.0],0.0,0.5);
             const zero=[0.0,0.0,0.0];
+            scene.zenith=zero;
+            scene.horizon=zero;
+            scene.ground=zero;
             return scene.irradiance(folder+"/light.tgi",1.0) &&
                 scene.add("Wall",0,"box",material,zero,zero,[6.0,6.0,0.04])>0;
         }

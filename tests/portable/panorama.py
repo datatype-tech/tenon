@@ -85,9 +85,41 @@ with tempfile.TemporaryDirectory(prefix="tenon-panorama-") as directory:
         blocked = center(backend+"-blocked", "--renderer", backend,"--demo")
         assert red > 165 and red > max(green,blue)+90, (red,green,blue)
         assert max(blocked)<4, blocked
+    if len(players)>1:
+        gpu = ["--renderer", "gpu", "--photo", "4"]
+        assert max(center("opaque", *gpu, "--demo")) < 3
+        assert max(center("single", *gpu, "--photo-bounces", "1", "--intro")) < 3
+        twice = center("double", *gpu, "--photo-bounces", "2", "--intro")
+        assert twice[0] > 170 and twice[0] > max(twice[1:]) + 65, twice
+        dim = center("dark", *gpu, "--photo-bounces", "2", "--intro", "--photo-ev", "-3")
+        assert dim[0] < twice[0]-40, (dim, twice)
+        # A low-resolution interactive lattice must not limit the photo.
+        lens = [*gpu, "--photo-bounces", "3", "--photo-focus", "1", "--photo-aperture", "0.03"]
+        center("small", *lens, "--rays", "96")
+        center("native", *lens, "--rays", "native")
+        assert (root / "native.png").read_bytes() == (root / "small.png").read_bytes()
+        expanded = root / "expanded.png"
+        direct = root / "direct.png"
+        run(*mirror, *lens, "--photo-width", "640", "--capture", expanded)
+        run(*mirror, *lens, "--width", "640", "--height", "360", "--capture", direct)
+        with Image.open(expanded) as shot:
+            assert shot.size == (640, 360)
+        assert direct.read_bytes() == expanded.read_bytes()
+        # Keep the red probe below the highlight desaturation shoulder.
+        field = ["--lod", "0", "--fx", "2", "--photo-ev", "-2"]
+        baked = center("field", *gpu, *field)
+        cpu = center("field-cpu", "--photo", "4", *field)
+        print("Irradiance", cpu, baked)
+        assert baked[0] > 150 and max(baked[1:]) < 8, baked
+        assert max(abs(a-b) for a,b in zip(cpu,baked))<=4, (cpu,baked)
     previous = root / "reflection.png"
     data = previous.read_bytes()
     for flags in (["--photo", "3", "--capture", previous], ["--photo", "1"],
-                  ["--photo", "65", "--capture", root / "bad.png"]):
+                  ["--photo", "257", "--capture", root / "bad.png"],
+                  ["--photo-bounces", "0"], ["--photo-bounces", "9"],
+                  ["--photo-bounces", "1", "--renderer", "software"], ["--photo-ev", "nan"],
+                  ["--photo-width", "159"], ["--photo-width", "3841"],
+                  ["--photo-width", "640", "--renderer", "software"],
+                  ["--photo-focus", "-1"], ["--photo-aperture", "inf"]):
         assert subprocess.run([*mirror, *flags], env=env, timeout=20).returncode != 0
     assert previous.read_bytes() == data and not (root / "bad.png").exists()

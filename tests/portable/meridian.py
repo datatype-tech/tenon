@@ -43,6 +43,27 @@ def marble(path):
         assert sum(sample) > 50 * len(sample) and max(sample) - min(sample) > 12, path
 
 
+def camera(tag, *cmd, tick="2"):
+    # Use the web player's small adaptive lattice. The still itself must use
+    # the full sensor size. The log distinguishes a GPU pass from CPU rays.
+    shot = root / f"camera-{tag}.png"
+    log = run(*cmd, "--headless", "--width", "192", "--height", "108", "--rays", "96",
+              "--ticks", tick, "--stride", "1", "--fx", "2", "--no-audio", "--renderer", "gpu",
+              "--photo", "1", "--photo-bounces", "3", "--capture", shot)
+    assert "Vulkan path tracing" in log
+    marble(shot)
+    return shot
+
+
+def compare(a, b):
+    with Image.open(a) as first, Image.open(b) as second:
+        assert first.size == second.size == (192, 108)
+        diff = ImageChops.difference(first.convert("RGB"), second.convert("RGB"))
+        mean = ImageStat.Stat(diff).mean
+        print("Camera", a.name, b.name, mean)
+        assert max(mean) < 1., mean
+
+
 def wall(renderer):
     # Same out-of-focus receiver and four sparse passes as meridian.mjs.
     path = root / f"wall-{renderer}.png"
@@ -103,9 +124,11 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
         run(live, *base, "--ticks", "2", "--fx", quality, "--capture", f"fx{quality}.png")
     assert (root / "start.png").read_bytes() == (root / "fx2.png").read_bytes()
     assert (root / "start.png").read_bytes() != (root / "fx1.png").read_bytes()
-    if env.get("TENON_TEST_RENDERER") == "gpu" and shutil.which("xvfb-run"):
+    gpu = env.get("TENON_TEST_RENDERER") == "gpu" and shutil.which("xvfb-run")
+    if gpu:
         env.pop("VK_DRIVER_FILES")
         wall("gpu")
+        vulkan = camera("linux", live)
         video = ["--ticks", "2", "--renderer", "gpu", "--no-audio", "--capture", "gl.png"]
         run("xvfb-run", "-a", "env", "SDL_VIDEODRIVER=x11", "LIBGL_ALWAYS_SOFTWARE=1",
             live, *base[1:], *video)
@@ -119,6 +142,8 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
         env.setdefault("WINEPREFIX", str(root / "wine"))
         exe = game / "windows/game.exe"
         paced("windows", "xvfb-run", "-a", wine, exe)
+        if gpu:
+            compare(vulkan, camera("wine", "xvfb-run", "-a", wine, exe))
         # At 37 degrees the two runtimes' float tangents differ by one ULP.
         # This size and four moving TAA frames expose that rounding drift.
         lens = ["--headless", "--renderer", "software", "--width", "384", "--height", "216",
@@ -146,3 +171,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
         run("node", Path(__file__).with_name("browser.mjs"), game / "web", "meridian", root)
         marble(root / "atrium.png")
         marble(root / "photo-web.png")
+        if gpu:
+            tick = (root / "photo-tick.txt").read_text()
+            reference = vulkan if tick == "2" else camera("same-tick", live, tick=tick)
+            compare(reference, root / "photo-web.png")

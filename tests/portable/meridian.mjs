@@ -1,3 +1,4 @@
+import {photograph} from './photography.mjs';
 import {setTimeout as wait} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -42,7 +43,7 @@ export async function meridian({script,call,load,result,capture,expected,ticks,g
     assert.equal(await script('document.documentElement.scrollWidth'),390);
     await capture('phone');
     await landscape({call,script});
-    await photograph({script,call,load,output});
+    await photograph({script,call,load,output,gpu,watchResources});
 }
 
 // This patch is in the out-of-focus shadow of a stone wall. Gathering
@@ -135,44 +136,4 @@ async function landscape({call,script}) {
             await click();
         }
     }
-}
-
-async function photograph({script,call,load,output}) {
-    const el = id => 'document.getElementById("' + id + '")';
-    const tick = () => script('+document.querySelector("canvas").dataset.ticks');
-    const key = async code => {
-        for (const type of ['keyDown','keyUp']) await call('Input.dispatchKeyEvent',{type,code,key:code});
-    };
-    const done = async () => {
-        for (let i=0;i<300 && await script(el('download')+'.disabled');++i) await wait(100);
-        assert.ok(await script(el('meter')+'.value===1000'));
-        assert.ok(!await script(el('download')+'.disabled'));
-    };
-    await load(900,640,'?width=192&rays=96&debug=1&no-audio=1&lang=en&save=0&ticks=180');
-    await key('F6');
-    const before = await tick();
-    await script(el('samples')+'.value="1"');
-    await key('F8');
-    assert.ok(await script(el('studio')+'.open'));
-    await done();
-    const src = await script(el('exposure')+'.toDataURL()');
-    assert.ok(src.startsWith('data:image/png;base64,') && src.length>8000);
-    if (output) fs.writeFileSync(path.join(output,'photo-web.png'),Buffer.from(src.split(',')[1],'base64'));
-    const point = await script('(()=>{const r='+el('exposure')+'.getBoundingClientRect();'+
-        'return {x:r.x+r.width*.48,y:r.y+r.height*.38};})()');
-    for (const type of ['mousePressed','mouseReleased'])
-        await call('Input.dispatchMouseEvent',{type,button:'left',clickCount:1,...point});
-    assert.ok(!await script(el('target')+'.hidden'));
-    await script(el('ev')+'.value="+1";'+el('expose')+'.click()');
-    await done();
-    assert.notEqual(await script(el('exposure')+'.toDataURL()'),src);
-    await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
-    assert.ok(await script(el('studio')+'.scrollWidth==='+el('studio')+'.clientWidth'));
-    await script(el('expose')+'.click()');
-    await key('F8'); // cancel before the third image has finished
-    assert.ok(!await script(el('studio')+'.open'));
-    assert.equal(await tick(),before);
-    await key('F7');
-    for (let i=0; i<800 && await tick()===before; ++i) await wait(50);
-    assert.equal(await tick(),before+1);
 }

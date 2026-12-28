@@ -5,7 +5,7 @@ import {storageBudget,qualityBudget,textureDeltas} from './buffers.mjs';
 import {readFileSync} from 'node:fs';
 const uri=name=>{
     let js=readFileSync(new URL('../../portable/web/'+name,import.meta.url),'utf8');
-    if(name==='compute.js') js=js.replace('./transfers.js',uri('transfers.js'));
+    if(name==='compute.js') js=js.replace('./transfers.js',uri('transfers.js')).replace('./still.js',uri('still.js'));
     return 'data:text/javascript;base64,'+Buffer.from(js).toString('base64');
 };
 textureDeltas((await import(uri('transfers.js'))).atlasChanges);

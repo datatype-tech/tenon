@@ -164,7 +164,7 @@
   <dialog id="studio" aria-labelledby="studio-title">
     <div class="bar">
       <strong id="studio-title" data-en="Ray-traced photo">光追摄影</strong>
-      <span id="photoinfo"></span>
+      <select id="photo-width" aria-label="照片宽度"></select><span id="photoinfo"></span>
       <button id="return" data-en="Back to game">返回游戏</button>
     </div>
     <div class="negative"><div class="print"><canvas id="exposure" aria-label="光追照片"></canvas>
@@ -172,9 +172,12 @@
     </div>
     <progress id="meter" value="0" max="1000" aria-label="渲染进度"></progress>
     <div id="lenses">
+      <label><span data-en="Bounces">反弹</span><select id="photo-path">
+        <option value="0">CPU</option><option value="1">GPU · 1</option><option value="3" selected>GPU · 3</option>
+        <option value="6">GPU · 6</option><option value="8">GPU · 8</option></select></label>
       <label><span data-en="Samples">采样</span><select id="samples">
         <option>1</option><option selected>4</option><option>8</option><option>16</option>
-        <option>32</option><option>64</option>
+        <option>32</option><option>64</option><option>128</option><option>256</option>
       </select></label>
       <label>EV <select id="ev">
         <option>-2</option><option>-1</option><option>-0.5</option><option selected>0</option>
