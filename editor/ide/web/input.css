@@ -1,0 +1,77 @@
+.kind-controls{color:#75d9bd}
+.imap{width:100%;height:100%;background:#1a1c20;gap:0;container:imap / size}
+.imap-nav{flex:none;padding:5px 10px;background:#23252a;border-bottom:1px solid var(--line)}
+.imap-nav button{height:27px;font-size:12px;gap:6px}
+.imap-nav .imap-count{font-size:11px}
+.imap-main{min-height:0}
+.imap-stage{width:100%;display:grid;place-items:center;min-height:168px;padding:16px;overflow:hidden;
+ background-color:#16171b;background-image:radial-gradient(#ffffff0c 1px,transparent 1px);background-size:18px 18px}
+.imap-status{background:#212429;padding:6px 14px;font-size:12px;border-block:1px solid var(--line);min-height:36px}
+.imap-status>svg{color:#8b97ae}
+.imap-status button{height:24px;font-size:12px}
+.imap-list{display:grid;gap:6px;padding:14px;grid-template-columns:repeat(auto-fill,minmax(min(174px,100%),1fr))}
+.imap-list button{background:#222429;gap:10px;padding:5px 8px;border-radius:5px;height:36px;min-width:0;font-size:12px}
+.imap-list svg{color:var(--accent)}
+.imap-list .fill{text-align:left}
+.imap kbd{color:#dcdde3;background:#121418;padding:3px 6px;border:1px solid #373a40;
+ border-radius:4px;min-width:23px;max-width:48%;font-size:12px}
+.imap-hints{justify-content:center;flex-wrap:wrap;max-width:100%;gap:2px}
+.imap-hints button{padding:4px 6px;font-size:12px;max-width:100%;min-width:0;overflow:hidden}
+.imap-hints kbd{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
+.imap-list button:hover,.imap-hints button:hover{background:#31343b}
+.imap-list button[aria-pressed=true],.imap-hints button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #ff866958;background:#432f2a;color:#ffb09b}
+.imap-keyboard{width:min(96%,526px);gap:clamp(3px,1cqw,8px);padding:clamp(6px,2.3cqw,16px);background:#24262b;
+ border:1px solid #3a3d44;border-radius:13px;box-shadow:0 5px 0 #141519,0 8px 15px #0004,inset 0 1px #ffffff11}
+.imap-keyboard .row{justify-content:center;gap:clamp(3px,.78cqw,6px)}
+.imap-key{font-weight:600;flex:none;color:#aeb0bb;border:1px solid #43454d;background:linear-gradient(#383a42,#33353b);
+ box-shadow:0 2px #101215,inset 0 -1px #ffffff0b}
+.imap-keyboard .imap-key{width:9%;height:clamp(24px,6.1cqw,37px);border-radius:5px;font-size:clamp(11px,2.5cqw,14px)}
+.imap-keyboard .row:last-child button{width:20%;font-size:clamp(10px,2.3cqw,12px)}
+.imap-keyboard [data-control=Space]{min-width:46%}
+.imap-key.bound{color:#b2d5fc;border-color:#46566e;background:linear-gradient(#354155,#2a364a)}
+.imap-key.edited{color:#95e3c3;border-color:#477767;background:#273e3a}
+.imap .imap-key[aria-pressed=true]{background:#ff8668;color:#241715;border-color:#ffac8e;box-shadow:0 0 22px #ff785124,0 2px #893e2c}
+.imap-key:hover,.imap-touch:hover{filter:brightness(1.17)}
+.imap-pad{width:min(100%,590px);aspect-ratio:600/280;position:relative;container-type:inline-size}
+.imap-pad svg{width:100%;filter:drop-shadow(0 7px 8px #09090b7a)}
+.imap-pad .imap-key{position:absolute;translate:-50% -50%;border-radius:50%;width:6.2%;height:auto;aspect-ratio:1;
+ font:500 clamp(12px,4.3cqw,25px) sans-serif;padding:0;line-height:1}
+.imap-pad button.shoulder{border-radius:34% 34% 15% 15%;width:11%;aspect-ratio:2.3;font:600 clamp(9px,2.45cqw,14px) var(--ui,sans-serif)}
+.imap-phone{position:relative;isolation:isolate;width:min(100%,520px);aspect-ratio:1.96;border-radius:14px;
+ box-shadow:0 3px 16px #0005,0 0 0 4px #373940;overflow:hidden;background:linear-gradient(160deg,#4e5c6b,#1a1b22);
+ display:flex;align-items:flex-end;justify-content:space-between;padding:2.4%;container-type:inline-size}
+.imap-phone img{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;z-index:-1}
+.imap-phone .row{gap:1.5cqw}
+.imap-touch{border-radius:27%;font-size:clamp(12px,4cqw,21px);height:11cqw;width:11cqw;min-width:0;
+ color:#fff;background:#25262bba;border:1px solid #ffffff25;box-shadow:0 3px 12px #0001}
+.imap-touch.main{background:#c2573d}
+.imap-touch[aria-pressed=true]{outline:2px solid #fff;outline-offset:1px}
+.imap-field{font-size:12px;min-height:28px}
+.imap-field>span{width:50px;flex:none;color:var(--sub)}
+.imap-field input,.imap-field select{min-width:0;flex:1;width:0;height:28px;font-size:12px}
+.imap-note{color:var(--muted);font-size:12px;line-height:1.65}
+.imap-info{padding:14px}
+.imap-help{font-size:12px}
+@container imap (max-width:520px){
+ .imap-nav{gap:2px;padding:6px}
+ .imap-count{display:none}
+ .imap-nav button{padding:0 6px;gap:3px}
+ .imap-stage{padding:14px 6px}
+ .imap-list{padding:9px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .imap-keyboard{width:100%}
+ .imap-list button{padding:5px;gap:5px}
+ .imap-status{padding:6px 10px}
+ .imap-status span{white-space:normal}
+ .imap-phone{width:94%}
+ .imap-key{padding:0 2px}
+}
+@container imap (max-width:365px){
+ .imap-nav button>svg{display:none}
+ .imap-nav button.square>svg{display:block}
+ .imap-hints{width:100%}
+ .imap-list button{font-size:11px}
+}
+@container imap (max-width:270px){
+ .imap-list{grid-template-columns:1fr}
+ .imap-nav button{font-size:11px;padding-inline:4px}
+}

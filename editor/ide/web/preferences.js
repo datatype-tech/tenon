@@ -10,6 +10,7 @@ export function projectMenu(){
         ['Search','快速打开',()=>act.palette(),'Ctrl P'],['Command','命令面板',()=>act.palette('commands'),'Ctrl Shift P'],
         ['SaveAll','全部保存',()=>act.save(true),'Ctrl Shift S'],['RefreshCw','刷新工程',()=>act.refresh(true)],null,
         ['Layers','场景与关卡',()=>act.side('hierarchy')],['FolderOpen','资源管理器',()=>act.dock('assets')],
+        ['Gamepad2','操作设置',act.openControls],
         ['History','历史与回收站',()=>act.dock('history')],['Settings','偏好设置',preferences,'Ctrl ,'],
         ['BookOpen','使用指南',()=>act.open('$sdk/guides/ide.md')],['Keyboard','快捷键',()=>$('shortcuts').click(),'F1'],
         demo&&['Info','关于浏览器演示',localNotice],null,['Info','开源许可',()=>launch('notices.txt')]].filter(i=>i!==''))

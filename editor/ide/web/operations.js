@@ -38,6 +38,7 @@ async function newFile(kind='script',folder='') {
 }
 function newMenu(anchor,folder='') {
     menu(anchor,[['Braces','Bid 脚本',()=>newFile('script',folder)],['Box','游戏场景',()=>newFile('scene',folder)],
+        ['Gamepad2','操作设置',act.openControls],
         ['Film','过场时间轴',()=>createFilm(folder)],
         ['Activity','动画图',()=>createMotion(null,folder)],
         ['FileJson','JSON 数据',()=>newFile('json',folder)],['FilePlus','其他文本',()=>newFile('text',folder)],

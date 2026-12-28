@@ -79,6 +79,8 @@ def check():
                 rehearsed = Path(tmp) / "Rehearsal"
                 with zipfile.ZipFile(Path(tmp) / "Rehearsal.zip") as archive:
                     assert archive.testzip() is None
+                    bindings = json.loads(archive.read("assets/tenon.controls.json"))
+                    assert bindings["bindings"] == [["U", "jump"], ["PadSquare", "jump"]]
                     assert json.loads(archive.read("assets/Courier.tnam"))["entry"] == "Jump"
                     assert archive.read("assets/Courier.glb") == (ROOT / "samples/library/characters/Courier_L2.glb").read_bytes()
                     archive.extractall(rehearsed)

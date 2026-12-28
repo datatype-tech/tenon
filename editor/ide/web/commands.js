@@ -46,6 +46,7 @@ function entries(){
         ['Ctrl F5','Aperture','单独试玩当前关卡',()=>act.playLevel()],
         ['Ctrl P','FileSearch','快速打开文件',()=>palette()],['Ctrl Shift P','Command','命令面板',()=>palette('commands')],
         ['Ctrl N','FilePlus','新建 Bid 脚本',()=>act.newFile('script','')],['','Box','新建场景',()=>act.newFile('scene',file('assets')?'assets':'')],
+        ['','Gamepad2','操作设置 · 键鼠、手柄、触屏与提示',act.openControls],
         ['','Film','新建过场时间轴',()=>createFilm()],
         ['','Activity','新建动画图',()=>createMotion(act.model(S.tab)?S.tab:null,file('assets')?'assets':'')],
         ['Ctrl S','Save','保存当前文档',()=>act.save()],['Ctrl Shift S','SaveAll','全部保存',()=>act.save(true)],

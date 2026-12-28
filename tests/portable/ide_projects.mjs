@@ -6,6 +6,7 @@ import {multiple} from './ide_batch.mjs'
 import {folders} from './ide_folder.mjs'
 import {videos} from './ide_video.mjs'
 import {timeline} from './ide_timeline.mjs'
+import {controls} from './ide_controls.mjs'
 import {browser} from './chrome.mjs'
 
 const [url,directory]=process.argv.slice(2)
@@ -93,6 +94,7 @@ await browser(false,async({call,script,errors})=>{
     assert(await script('app.project.motion&&app.scene.path==="assets/Rehearsal.tnm"'))
     await timeline({click,evaluate,until,script,call})
     await videos({click,evaluate,until,script,directory})
+    await controls({click,evaluate,until,script,call})
     await evaluate('app.settings.output="auto";app.settings.preview=320;await api.open("assets/Courier.tnam","visual")')
     await until('app.tab.machine?.mesh?.clips.length===13')
     await evaluate('await api.rename(app.files.get("assets/Courier.tnam"),"assets/Stage.tnam")')
@@ -108,6 +110,9 @@ await browser(false,async({call,script,errors})=>{
         'const input=document.querySelector("#debug-pane input[type=text]");input.value="animation:tick>=3";input.oninput()')
     await click('#run')
     await until('app.stats?.paused&&+app.stats.frames>0')
+    const player='document.querySelector("#game iframe").contentDocument'
+    assert.equal(await script(player+'.querySelector(".touch .primary")?.title'),'跳高')
+    assert(await script(player+'.querySelector(".hints").textContent.includes("U跳跃")'))
     const hit=await script('app.samples.at(-1)')
     assert.deepEqual([hit.file,hit.line,hit.point,hit.tick,hit.values.state,hit.values.weight],
         ['game.bid',55,'animation',3,'Jump',1])

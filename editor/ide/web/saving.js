@@ -55,7 +55,8 @@ export async function checkDisk(t,manual=false) {
         return
     }
     Object.assign(t,fresh,{cm:null,saved:fresh.text,conflict:false})
-    if(isTimeline(t.path,t.text))t.kind="timeline"
+    if(t.path==='assets/tenon.controls.json')t.kind='controls'
+    else if(isTimeline(t.path,t.text))t.kind="timeline"
     prepare(t)
     markers(t,S.issues)
     S.sources[t.path]=fresh.text
