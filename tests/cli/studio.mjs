@@ -41,6 +41,15 @@ await browser(false, async ({call, script, errors}) => {
     await until('!document.querySelector("#move-confirm").disabled');
     await click("#move-confirm");
     await until('document.querySelector("#move-note").textContent.includes("已移动到 assets/植物/Green.tvt")');
+    await script("from.value='assets/植物'; from.dispatchEvent(new Event('change'));" +
+        "dest.value='assets/花园/绿叶'; dest.dispatchEvent(new Event('input'));");
+    await click("#move-check");
+    await until('!document.querySelector("#move-confirm").disabled');
+    assert.match(await script('document.querySelector("#move-note").textContent'), /目录内 1 个文件/);
+    await click("#move-confirm");
+    await until('document.querySelector("#move-note").textContent.includes("已移动到 assets/花园/绿叶")');
+    assert.equal(await script('from.value'), "assets/花园/绿叶");
+    assert.ok(await script('[...from.options].some(item => item.value === "assets/花园/绿叶/Green.tvt")'));
     await click("#move-close");
     await size(1280, 870);
     await click("input[value=video]");

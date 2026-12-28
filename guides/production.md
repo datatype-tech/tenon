@@ -6,7 +6,7 @@
 
 | 环节 | 已有能力和验证入口 | 尚需补齐的生产能力 |
 | --- | --- | --- |
-| 工程、关卡 | [TML 编辑器](editor.md)支持拾取、移动、材质、相机、撤销、保存冲突检测、光追预览和[组合预制体、逐层合并、跨关卡同步与资源引用](prefabs.md)、[跨关卡移动和重命名文件](prefabs.md#移动资源) | 仍需批量重构文件夹和多人协作。静态扫描无法穷举运行时组合的路径 |
+| 工程、关卡 | [TML 编辑器](editor.md)支持拾取、移动、材质、相机、撤销、保存冲突检测、光追预览和[组合预制体、逐层合并、跨关卡同步与资源引用](prefabs.md)、[跨关卡移动和重命名文件与目录](prefabs.md#移动资源) | 仍需跨工程导入和多人协作。静态扫描无法穷举运行时组合的路径 |
 | 资产 | [源资产与增量导入](imports.md)、[glTF、GLB、材质和动画](scenes.md)、[meshopt 压缩与跨端解码](scenes.md#压缩-gltf-数据)，[细节层级和按页加载地形](detail.md)，[静态模型分层、分块传输与页缓存](virtual-mesh.md)，[GPU 顶点池、驱动堆预算与自动调度](virtual-mesh.md#根据设备余量改变细节)、[跨区域预读模型、贴图和分帧准备关卡](regions.md)、[按投影大小加载和回收贴图层级](mip-streaming.md) | 仍需分区拼接、贴图分瓦片更新和跨主机共享的构建缓存 |
 | 画面 | Linux 完整版支持 Embree CPU、Vulkan 光追管线与计算路径。可检查 [HDR 环境](../tests/cli/dome.py)、[降噪](../tests/cli/photo.py)、[运动模糊](../tests/cli/shutter.py)、[烘焙光照](../tests/cli/bake.py)和[加载后的照明](../tests/portable/panorama.py) | 需要在目标独显、集显实测性能、显存、驱动和长时间稳定性。[轻量版常规帧](live-rays.md)使用 WebGPU、Vulkan 计算光追或 CPU 光追，[浏览器 CPU 光追](web-workers.md)可并行，仍需针对各设备测量实时帧率和线程开销 |
 | 动画、声音、过场 | [骨骼混合、IK、重定向、口型、分页音频和多声道空间混音](audio-animation.md)，[时间轴、事件与字幕](cinematics.md)，[动画状态机、过渡编辑和骨架预览](motion.md) | 还需分层状态机、可视化时间轴、曲线编辑与录音资产管理 |

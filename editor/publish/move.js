@@ -32,6 +32,27 @@ export function connectMoveDialog(request, refresh) {
         reset(source.value ? "" : "项目还没有可移动的资源。");
     }
 
+    function fill(names, selected = "") {
+        const folders = new Set();
+        for (const path of names) {
+            const parts = path.split("/");
+            while (parts.length > 2) {
+                parts.pop();
+                folders.add(parts.join("/"));
+            }
+        }
+        source.replaceChildren();
+        for (const [label, paths, suffix] of [["文件", names, ""], ["文件夹", [...folders].sort(), "/"]]) {
+            if (!paths.length) continue;
+            const group = document.createElement("optgroup");
+            group.label = label;
+            for (const path of paths) group.appendChild(new Option(path + suffix, path));
+            source.appendChild(group);
+        }
+        if (selected) source.value = selected;
+        select();
+    }
+
     async function run(check) {
         if (busy || (!check && !revision)) return;
         const data = {source: source.value, destination: target.value, preview: check,
@@ -48,14 +69,21 @@ export function connectMoveDialog(request, refresh) {
                     list.appendChild(row);
                 }
                 list.hidden = false;
-                note.textContent = result.references + " 个引用文件 · " + result.literals +
+                const moved = result.directory ? "目录内 " + result.moved + " 个文件 · " : "";
+                note.textContent = moved + result.references + " 个引用文件 · " + result.literals +
                     " 处脚本路径 · 即将写入 " + result.files.length + " 个文件";
                 revision = result.revision;
                 lock(false);
             } else {
-                source.selectedOptions[0].text = source.selectedOptions[0].value = result.destination;
-                reset("已移动到 " + result.destination);
-                await refresh();
+                const done = "已移动到 " + result.destination;
+                try {
+                    const [names] = await Promise.all([request("/resources"), refresh()]);
+                    fill(names, result.destination);
+                    reset(done);
+                } catch (error) {
+                    source.replaceChildren();
+                    fail(new Error(done + " · 请刷新项目，" + error.message));
+                }
             }
         } catch (error) { fail(error); }
     }
@@ -68,9 +96,7 @@ export function connectMoveDialog(request, refresh) {
         lock(true);
         dialog.showModal();
         try {
-            const names = await request("/resources");
-            for (const path of names) source.add(new Option(path, path));
-            select();
+            fill(await request("/resources"));
             source.focus();
         } catch (error) { fail(error); }
     };

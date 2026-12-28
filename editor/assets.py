@@ -32,7 +32,7 @@ def main():
     parser.add_argument("--rebuild", action="store_true", help="refresh changed tenon.imports outputs first")
     parser.add_argument("--world", type=Path, help="fill region file lists and save a .tnw index")
     parser.add_argument("--why", help="list all direct and indirect referrers to a project-relative path")
-    parser.add_argument("--move", nargs=2, metavar=("SOURCE", "DEST"), help="relocate a project asset and its references")
+    parser.add_argument("--move", nargs=2, metavar=("SOURCE", "DEST"), help="move a project file or directory and update references")
     parser.add_argument("--dry-run", action="store_true", help="preview a move without applying changes")
     parser.add_argument("--rewrite-literals", action="store_true", help="include unambiguous Bid path literals")
     args = parser.parse_args()
@@ -49,7 +49,7 @@ def main():
         else:
             action = "preview" if args.dry_run else "moved"
             print(f"Tenon | {action} {result['source']} → {result['destination']}")
-            print(f"{result['references']} referrers, {result['literals']} Bid path literals")
+            print(f"{result['moved']} files, {result['references']} referrers, {result['literals']} Bid path literals")
             for name in result["files"]:
                 print(f"  {name}")
         return 0

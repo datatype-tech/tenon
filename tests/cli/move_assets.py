@@ -119,6 +119,16 @@ def main(root):
     assert '"../纹理/雨 后.png"' in (assets / "halls/North.tnm").read_text()
     assert store.load("Lamp")[0]["origin"] == "halls/North.tnm"
     assert json.loads((assets / "Zones.json").read_text())["regions"][0]["level"] == "halls/North.tnm"
+    first_pin = store.load("Lamp")[1]
+    cli("--move", "assets/halls", "assets/exhibits/West")
+    current = assets / "exhibits/West/North.tnm"
+    assert '"../../纹理/雨 后.png"' in current.read_text()
+    assert store.load("Lamp")[0]["origin"] == "exhibits/West/North.tnm"
+    assert store.load("Lamp")[1] != first_pin and store.path("Lamp", first_pin).exists()
+    doc = Document(EXE, current, current.read_text())
+    key = doc.links["North"][2]
+    assert key == store.load("Lamp")[1]
+    assert len(overrides(snapshot(Store(EXE, current), "Lamp", key, "North", {}), doc, "North")) == 1
     cli("--move", "assets/Garden.tnw", "assets/Path.tnw")
     assert (root / "tenon.stream").read_bytes() == b"# world assets/Garden.tnw\r\nworld assets/Path.tnw\r\n"
     cli("--move", "assets/leaf.tvt", "assets/data/new.tvt")

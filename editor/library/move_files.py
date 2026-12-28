@@ -8,8 +8,9 @@ import stat
 import tempfile
 
 from .document import local
-from .graph import files, SKIP
-from .recipes import checksum, file, MANIFEST, RECEIPT
+from .graph import files
+from .move_tree import inventory, paths
+from .recipes import checksum, MANIFEST, RECEIPT
 from .store import exclusive
 
 
@@ -37,28 +38,6 @@ def identity(path):
     return meta.st_dev, meta.st_ino, meta.st_mode, meta.st_size, meta.st_mtime_ns
 
 
-def paths(root, source, dest):
-    old, new = file(root, source), file(root, dest)
-    if not old.is_file() or not old.suffix or old.suffix != new.suffix:
-        raise ValueError("请选择一个现有的资源文件并保留扩展名。")
-    a, b = old.relative_to(root), new.relative_to(root)
-    if a.parts[0] != b.parts[0]:
-        raise ValueError("源文件和发布资源应保留在各自的根目录。")
-    if any(part in SKIP or part.startswith("build-") for part in b.parts[1:]):
-        raise ValueError("目标目录不参与引擎索引。")
-    if any(c in dest for c in '<>"|?*') or dest.strip() != dest:
-        raise ValueError("请使用跨平台有效的文件名。")
-    cursor = root
-    for part in b.parts:
-        if cursor.is_dir() and any(p.name.casefold() == part.casefold() and p.name != part
-                                   for p in cursor.iterdir()):
-            raise ValueError(f"目标路径存在大小写冲突 {dest}")
-        cursor /= part
-    if new.exists():
-        raise ValueError(f"目标已存在 {dest}")
-    return a, b
-
-
 @contextmanager
 def working(root):
     with exclusive(root), tempfile.TemporaryDirectory(prefix=".tenon-move-", dir=root) as tmp:
@@ -75,23 +54,34 @@ class View:
         self.root, self.work = root, folder / "draft"
         self.old, self.new = paths(root, source, dest)
         self.start = snapshot(root)
-        if self.old not in self.start:
+        self.tree = inventory(root / self.old)
+        self.directory = stat.S_ISDIR(self.tree[Path()][2])
+        self.sources = sorted(self.old / rel for rel, data in self.tree.items() if stat.S_ISREG(data[2]))
+        self.directories = sorted(rel for rel, data in self.tree.items() if stat.S_ISDIR(data[2]))
+        self.lookup = set(self.sources)
+        self.basenames = {p.name for p in self.sources}
+        if any(self.start.get(name) != self.tree[name.relative_to(self.old)] for name in self.sources):
             raise ValueError("资源不在可索引的项目目录内。")
+        for rel in self.directories:
+            (self.work / self.new / rel).mkdir(parents=True, exist_ok=True)
         for name in self.start:
             target = self.work / self.after(name)
             target.parent.mkdir(parents=True, exist_ok=True)
             os.link(root / name, target)
 
     def after(self, name):
-        return self.new if name == self.old else name
+        if self.old == name or self.old in name.parents:
+            return self.new / name.relative_to(self.old)
+        return name
 
     def relative(self, owner, value):
         base = self.root / owner.parts[0]
         target = local(base, self.root / owner.parent, value).relative_to(self.root)
         parent = self.after(owner).parent
-        if target != self.old and parent == owner.parent:
+        after = self.after(target)
+        if Path(os.path.normpath(parent / value)) == after:
             return value
-        return os.path.relpath(self.after(target), parent).replace(os.sep, "/")
+        return os.path.relpath(after, parent).replace(os.sep, "/")
 
     def write(self, name, content):
         target = self.work / name
@@ -115,29 +105,44 @@ class View:
     def summary(self, literals):
         end = snapshot(self.work)
         self.changed = sorted(name for name in end if end[name] != self.start.get(name))
+        if any(self.after(p) not in end for p in self.sources):
+            raise ValueError("草稿缺少部分源文件，已取消移动。")
         checks = [(str(name), checksum(self.root / name), checksum(self.work / name))
-                  for name in [self.old, *self.changed]]
-        payload = json.dumps([checks, literals], ensure_ascii=False).encode()
+                  for name in [*self.sources, *self.changed]]
+        dirs = [(str(name), self.tree[name][2]) for name in self.directories]
+        payload = json.dumps([str(self.old), str(self.new), dirs, checks, literals], ensure_ascii=False).encode()
         return dict(source=str(self.old), destination=str(self.new), literals=literals,
+                    directory=self.directory, moved=len(self.sources),
                     files=[str(name) for name in self.changed],
                     revision=hashlib.sha256(payload).hexdigest())
 
     def apply(self):
-        if snapshot(self.root) != self.start:
+        source = local(self.root, self.root, str(self.old))
+        if snapshot(self.root) != self.start or inventory(source) != self.tree:
             raise ValueError("检查期间文件已变更，请重新预览。")
+        paths(self.root, str(self.old), str(self.new))
         # Link the new asset first. Repoint the references, then drop the old
         # name. Preserve original inodes through any ordinary write failure.
         done, created = [], []
         saved = self.work.parent / "source.old"
         try:
-            for n, name in enumerate([self.new, *(p for p in self.changed if p != self.new)]):
+            # Install a complete directory in one rename. Reserve the destination
+            # exclusively so an existing directory cannot be silently replaced.
+            rest = [p for p in self.changed if p != self.new and self.new not in p.parents]
+            for n, name in enumerate([self.new, *rest]):
                 path = local(self.root, self.root, str(name))
                 for parent in reversed(path.parents):
                     if self.root in parent.parents and not parent.exists():
                         parent.mkdir()
                         created.append(parent)
                 backup = None
-                if name in self.start:
+                if name == self.new and self.directory:
+                    path.mkdir()
+                    created.append(path)
+                    for rel in reversed(self.directories):
+                        (self.work / self.new / rel).chmod(stat.S_IMODE(self.tree[rel][2]))
+                    os.replace(self.work / self.new, path)
+                elif name in self.start:
                     if identity(path) != self.start[name]:
                         raise ValueError(f"文件已变更 {name}")
                     backup = self.work.parent / f"{n}.old"
@@ -146,15 +151,18 @@ class View:
                 else:
                     os.link(self.work / name, path)
                 done.append((path, backup))
-            original = local(self.root, self.root, str(self.old))
-            if identity(original) != self.start[self.old]:
+            if inventory(source) != self.tree:
                 raise ValueError("原资源已变更。")
-            os.replace(original, saved)
+            os.replace(source, saved)
+            if inventory(saved) != self.tree:
+                raise ValueError("移动时目录内容已变更。")
         except BaseException:
             if saved.exists():
                 os.replace(saved, self.root / self.old)
             for path, backup in reversed(done):
-                if backup:
+                if self.directory and path == self.root / self.new:
+                    os.replace(path, self.work / self.new)
+                elif backup:
                     os.replace(backup, path)
                 else:
                     path.unlink()

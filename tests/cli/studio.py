@@ -138,7 +138,8 @@ def studio(root):
         if shutil.which(os.environ.get("CHROME", "google-chrome")) and shutil.which("node") and subprocess.run(
                 ["node", "-e", "process.exit(typeof WebSocket==='function'?0:1)"]).returncode == 0:
             subprocess.run(["node", Path(__file__).with_suffix(".mjs"), url], check=True, timeout=75)
-            assert (project / "assets/植物/Green.tvt").is_file()
+            assert (project / "assets/花园/绿叶/Green.tvt").is_file()
+            assert not (project / "assets/植物").exists()
             assert not (project / "assets/gen/Leaf.tvt").exists()
         diagnose(request, replay)
         if not (os.environ.get("TENON_FFMPEG") or shutil.which("ffmpeg")):

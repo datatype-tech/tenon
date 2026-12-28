@@ -49,16 +49,20 @@ $T assets Garden --json -o garden.json
 
 ## 移动资源
 
-在[工作台](studio.md)选择「移动资源」，选中一个文件，输入新路径，点击「预览改动」。检查列表后再确认。重新打开受影响的关卡。也可从命令行操作，两个路径均相对于工程根目录。
+在[工作台](studio.md)选择「移动资源」，选中文件或文件夹，输入新路径，点击「预览改动」。检查列表后再确认。重新打开受影响的关卡。也可从命令行操作，两个路径均相对于工程根目录。
 
 ```sh
 tenon assets Garden --move assets/models/leaf.png assets/foliage/leaf.png --dry-run
 tenon assets Garden --move assets/models/leaf.png assets/foliage/leaf.png
 tenon assets Garden --strict --why assets/foliage/leaf.png
+tenon assets Garden --move assets/foliage 'assets/花园/植物 01' --dry-run
+tenon assets Garden --move assets/foliage 'assets/花园/植物 01'
+tenon assets Garden --strict --why 'assets/花园/植物 01/leaf.png'
 ```
 
 - 保留文件扩展名和资源根目录（`assets/` 或 `sources/`）。允许创建子目录，拒绝覆盖已有文件。请先保存编辑、解决资源报告里的错误，必要时执行 `tenon assets Garden --rebuild`。
+- 移动目录时，目标必须是新路径。子文件夹、空文件夹和无扩展名文件会一起移动。目录内相对路径仍然有效时保留原文，跨目录的引用会按新位置重算。隐藏内容、忽略目录、符号链接、特殊文件、大小写冲突及 Windows 保留文件名会阻止移动。独立的空目录可用命令行移动。
 - 工具按 TML 解析器提供的位置改写路径，并在改名时同步关卡声明。可递归更新版本固定的组合预制体。被引用的旧合并基准会生成一份路径调整后的副本，原文件仍在历史库里。实例的本地属性不随改名重置。
 - 识别 glTF 和 GLB 的外置图片、缓冲 URI、网页模板的资源占位符、区域表及对应的 JSON 配置、`tenon.stream` 和导入规则。GLB 的二进制数据段保持原样。必要时在预览目录重新导入，并比较前后两份静态引用图。区域依赖仍需留在清单所在目录及子目录。
 - 遇到 Bid 的路径字符串会提示位置。检查后再勾选「同时更新 Bid 中可定位的路径字符串」或在两条移动命令上都加 `--rewrite-literals`。运行时拼接的目录、外部插件和自定义数据格式可能漏检，仍应运行游戏检查。工具不会修改 Bid 编译器。
-- 预览和提交在工程内创建临时目录，以硬链接共享未变动的文件，需要文件系统支持。工作台提交时重新计算改动摘要。普通写入异常会回滚，断电、进程被强制结束和其他程序同时修改文件不在保证范围内。建议用版本控制保留可恢复的工程状态。参见[移动与回滚测试](../tests/cli/move_assets.py)。
+- 预览和提交在工程内创建临时目录，以硬链接共享未变动的文件，需要文件系统支持。工作台提交时重新计算改动摘要。普通写入异常会回滚，断电、进程被强制结束和其他程序同时修改文件不在保证范围内。建议用版本控制保留可恢复的工程状态。参见[文件移动测试](../tests/cli/move_assets.py)和[目录移动与回滚测试](../tests/cli/move_folders.py)。

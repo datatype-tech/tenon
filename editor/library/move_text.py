@@ -97,17 +97,18 @@ def recipes(view):
     changed = False
     for row in rules:
         for field in ("source", "output"):
-            if row[field] == str(view.old):
-                row[field] = str(view.new)
+            after = str(view.after(Path(row[field])))
+            if row[field] != after:
+                row[field] = after
                 changed = True
     if changed:
         view.write(Path(MANIFEST), encoded(dict(schema=1, rules=rules)))
     old = records(view.root)
-    if str(view.old) in old:
-        if str(view.new) in old:
-            raise ValueError(f"{RECEIPT} 已存在目标记录")
-        old[str(view.new)] = old.pop(str(view.old))
-        view.write(Path(RECEIPT), encoded(dict(schema=1, outputs=old)))
+    updated = {str(view.after(Path(name))): row for name, row in old.items()}
+    if len(updated) != len(old):
+        raise ValueError(f"{RECEIPT} 已存在目标记录")
+    if updated != old:
+        view.write(Path(RECEIPT), encoded(dict(schema=1, outputs=updated)))
 
 
 def script(view, name, text, allow):
@@ -122,12 +123,13 @@ def script(view, name, text, allow):
         if not PATH.fullmatch(value):
             continue
         literal = value.removeprefix("/").removeprefix("assets/")
-        if literal == view.old.name and len(view.old.parts) > 2:
-            if view.new.parent != view.old.parent:
+        old = Path("assets") / literal
+        if old in view.lookup and str(old.relative_to("assets")) == literal:
+            target = str(view.after(old).relative_to("assets"))
+        elif literal in view.basenames:
+            if view.directory or view.new.parent != view.old.parent:
                 raise ValueError(f"脚本只写了文件名，无法确定目录 {name} · {value}")
             target = view.new.name
-        elif literal == str(view.old.relative_to("assets")):
-            target = str(view.new.relative_to("assets"))
         else:
             continue
         if not allow:
@@ -151,15 +153,21 @@ def rewrite(view, references, allow):
             text = read(view.root / name)
             segments = []
             for line in text.splitlines(keepends=True):
-                if line.strip().removeprefix("world ").strip() == str(view.old):
-                    line = line.replace(str(view.old), str(view.new))
+                entry = line.strip().removeprefix("world ").strip()
+                path = Path(entry)
+                if entry.startswith("assets/") and view.after(path) != path:
+                    line = line.replace(entry, str(view.after(path)))
                 segments.append(line)
             changed = "".join(segments)
         elif name.name.startswith("tenon.web."):
             text = read(view.root / name)
-            old = str(view.old.relative_to("assets"))
-            new = str(view.new.relative_to("assets"))
-            changed = TOKEN.sub(lambda m: "{{TENON_ASSET:" + new + "}}" if m[1] == old else m[0], text)
+            def token(m):
+                path = Path("assets") / m[1]
+                after = view.after(path)
+                if path == after:
+                    return m[0]
+                return "{{TENON_ASSET:" + after.relative_to("assets").as_posix() + "}}"
+            changed = TOKEN.sub(token, text)
         elif name.suffix == ".bid" and name in references:
             text = read(view.root / name)
             changed, edits = script(view, name, text, allow)
@@ -167,5 +175,5 @@ def rewrite(view, references, allow):
         else:
             continue
         if changed != text:
-            view.write(name, changed.encode())
+            view.write(view.after(name), changed.encode())
     return count

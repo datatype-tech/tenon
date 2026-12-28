@@ -31,7 +31,7 @@ def move(app, root, source, destination, *, preview=False, literals=False, revis
     with working(root) as folder:
         view = View(root, folder, source, destination)
         before = graph(app, root)
-        refs = {Path(e["from"]) for e in before if e["to"] == source}
+        refs = {Path(e["from"]) for e in before if Path(e["to"]) in view.lookup}
         if view.old.parts[0] == "assets":
             Templates(view, app).run()
         count = move_text.rewrite(view, refs, literals)
