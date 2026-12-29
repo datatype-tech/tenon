@@ -47,5 +47,10 @@ export async function suspend({call,click,evaluate,script,until,project}){
     const imports=b=>WebAssembly.Module.imports(new WebAssembly.Module(b)).map(v=>v.name)
     assert(imports(wasm).includes('suspendLine'))
     assert(!imports(shipped).includes('suspendLine'))
+    const cache=join(project,'build','.tenon-objects','web')
+    for(const [tag,data] of [['preview',shipped],['debug',wasm]]){
+        const file=await readFile(join(cache,'asyncify-'+tag+'.bin'))
+        assert.deepEqual(file.subarray(64),data)
+    }
     await evaluate("app.debug.mode='break';await api.open('assets/Atrium.tnm','visual');api.side('debug')")
 }

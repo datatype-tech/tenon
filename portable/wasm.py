@@ -26,7 +26,7 @@ def link(compiler, work, out, inputs, check, output):
            "--gc-sections", *inputs, wasi / "libm.a", wasi / "libc.a", rt]
     imports = "tenon.next,tenon.rows" + (",tenon.suspendLine" if compiler.debug else "")
     opt = ["--enable-bulk-memory", "--enable-sign-ext", "--enable-mutable-globals",
-           "--asyncify", "--pass-arg=asyncify-imports@" + imports, "-O2"]
+           "--asyncify", "--pass-arg=asyncify-imports@" + imports, "-O1" if compiler.preview else "-O2"]
 
     def variant(label, flags, opts, name):
         sync = work / (label + ".wasm")
@@ -36,7 +36,7 @@ def link(compiler, work, out, inputs, check, output):
             result = signature(compiler.opt, opts)
             result.update(content(sync))
             return result.digest()
-        cached(compiler.cache, label, work, out / name, key,
+        cached(compiler.cache, label + compiler.preview, work, out / name, key,
                lambda: check([compiler.opt, sync, *opts, "-o", out / name], work))
         return sync.stat().st_size
 

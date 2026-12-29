@@ -104,7 +104,7 @@ class Jobs:
             self.check()
             cmd = [str(arg) for arg in args]
             self.write("$ " + " ".join([Path(cmd[0]).name, *cmd[1:]]) + "\n")
-            env = dict(os.environ, TENON_VIDEO_PROGRESS="1")
+            env = dict(os.environ, TENON_VIDEO_PROGRESS="1", TENON_EDITOR_PREVIEW="1" if self.job["target"] == "preview" else "0")
             proc = subprocess.Popen(cmd, cwd=self.root, start_new_session=True, stdin=subprocess.DEVNULL,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
             self.process = proc

@@ -70,7 +70,10 @@ class Compiler:
         self.debug = None
         self.bid = tool("BID", bid)
         self.sdk, self.target = sdk, target
-        self.cache = project / "build" / ".tenon-objects" / ("web-scene" if scene else target)
+        # The host object keys already include the target, command and
+        # header digests. A scene-only preview can reuse the game's host.
+        self.cache = project / "build" / ".tenon-objects" / target
+        self.preview = "-scene" if scene else ""
         self.runtime, self.includes, self.sdl, self.vk = locate(sdk, self.bid, build)
         self.lib = sdk / "portable/lib"
         if not self.lib.is_dir():
@@ -112,7 +115,7 @@ class Compiler:
     def game(self, work, project, release):
         checked_directory(self.cache.parent.parent, self.cache.name)
         flags = ["--target", self.abi, "--num64", "-O2" if release else "-O1"]
-        cached(self.cache, "bid-release" if release else "bid-dev", work, work / "game.o",
+        cached(self.cache, "bid-release" if release else "bid-dev" + self.preview, work, work / "game.o",
                lambda: bid_key(self.bid, flags, project),
                lambda: check([self.bid, "obj", project, *flags, "-o", "game.o"], work))
         symbols = output([self.nm, "-u", work / "game.o"])

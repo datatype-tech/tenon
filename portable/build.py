@@ -91,6 +91,10 @@ def build_one(args):
         if debug:
             import debug_source
             compiler.debug = debug_source.instrument(root, json.loads(debug.read_text()))
+            compiler.preview = "-debug"
+        elif (not level and args.target == "web" and not args.release and not args.check
+              and os.environ.get("TENON_EDITOR_PREVIEW") == "1"):
+            compiler.preview = "-preview"
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
             host = pool.submit(compiler.host, work)
             symbols = compiler.game(work, root, args.release)
