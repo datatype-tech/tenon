@@ -3,6 +3,7 @@ import {scanLevels} from './levels.js'
 import {createFilm} from './timeline-files.js'
 import {$,state as S,act,api,query,request,toast,log,bytes,el,span,icon,demo,guard,base,ext,dir,stem,file,within,
     dirty,modified,join,blob,download,url} from './core.js'
+import {recordAudio} from './audio-record.js'
 import {createMotion} from './motion-data.js'
 import {dropped,folders} from './folders.js'
 import {menu,panel,ask,confirm} from './dialogs.js'
@@ -44,6 +45,7 @@ function newMenu(anchor,folder='') {
         ['Aperture','画质设置',act.openGraphics],
         ['LayoutTemplate','游戏界面',act.openHUD],['Gamepad2','操作设置',act.openControls],
         ['Film','过场时间轴',()=>createFilm(folder)],
+        ['Mic','录制音频',()=>recordAudio(folder)],
         ['Activity','动画图',()=>createMotion(null,folder)],
         ['FileJson','JSON 数据',()=>newFile('json',folder)],['FilePlus','其他文本',()=>newFile('text',folder)],
         ['FolderPlus','文件夹',()=>newFile('dir',folder)],null,['Import','导入文件…',()=>choose(folder)],

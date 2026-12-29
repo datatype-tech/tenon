@@ -1,6 +1,7 @@
 import {api,state as S,act,btn,el,span,icon,guard,clamp,source,file,query,timeout} from './core.js'
 import {move} from './camera.js'
 import {cameraKey} from './timeline-keys.js'
+import {soundtrack} from './timeline-sound.js'
 import {stamp} from './timeline-format.js'
 
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
@@ -23,6 +24,7 @@ export function projector(view,host,play){
     const reset=btn('RotateCcw','还原临时机位',()=>view.seek(view.time),'还原机位','solid',13)
     image.alt='时间轴光追预览';image.draggable=false
     screen.append(image,shade,caption);host.append(screen,message,note,reset)
+    const audio=soundtrack(view)
     let token=0,disposed=false,playing=false,revision=0,drag
     let cache=new Map(),memo='',total=0,task=Promise.resolve()
     function show(frame,time){
@@ -104,7 +106,7 @@ export function projector(view,host,play){
         }
     }
     function pause(){
-        revision++;playing=false
+        revision++;playing=false;audio.stop()
         play.replaceChildren(icon('Play',15));play.setAttribute('aria-pressed',false)
     }
     async function toggle(){
@@ -115,14 +117,29 @@ export function projector(view,host,play){
         if(view.time>=view.data.duration)view.time=0
         const current=++revision
         view.indicate(view.time)
-        await render(view.time,true)
+        let clock
+        try{
+            const [start]=await Promise.all([audio.prepare(),render(view.time,true)])
+            if(!playing||current!==revision||disposed)return
+            clock=start?.()
+        }catch(e){
+            if(current===revision)pause()
+            throw e
+        }
         while(current===revision&&playing&&!disposed){
-            const next=Math.min(view.data.duration,(Math.floor(view.time*view.fps+.00001)+1)/view.fps)
+            const frame=Math.floor(view.time*view.fps+.00001)+1
+            if(clock){
+                const wait=Math.min(view.data.duration,frame/view.fps)-clock()
+                if(wait>0)await timeout(Math.ceil(wait*1000))
+                if(!playing||current!==revision||disposed)return
+            }
+            const target=clock?Math.max(frame,Math.floor(clock()*view.fps)):frame
+            const next=Math.min(view.data.duration,target/view.fps)
             if(next<=view.time){pause();return render(view.time)}
             const start=performance.now()
             view.time=next;view.indicate(next)
             await render(next,true)
-            await timeout(Math.max(0,1000/view.fps+start-performance.now()))
+            if(!clock)await timeout(Math.max(0,1000/view.fps+start-performance.now()))
         }
     }
     function adjust(camera){
@@ -150,5 +167,5 @@ export function projector(view,host,play){
         adjust(move(view.override||view.meta.camera,0,0,Math.exp(clamp(e.deltaY*.001,-.5,.5))))
     }
     reset.hidden=true;screen.hidden=true
-    return {render,pause,toggle,clear,dispose:()=>{disposed=true;pause();clear()}}
+    return {render,pause,toggle,clear,audio,dispose:()=>{disposed=true;pause();clear()}}
 }

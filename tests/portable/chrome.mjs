@@ -49,13 +49,14 @@ function channel(child) {
     return {send, errors, stop};
 }
 
-export async function browser(gpu, test) {
+export async function browser(gpu, test, simulatedInput=false) {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tenon-browser-'));
     // GPU tests run inside Chrome's own ANGLE/Vulkan loader. The Linux CPU
     // negative test deliberately sets invalid system ICD paths in the parent.
     const env = {...process.env};
     for (const key of ['VK_INSTANCE_LAYERS','VK_DRIVER_FILES','VK_ICD_FILENAMES']) delete env[key];
     const child = spawn(process.env.CHROME || 'google-chrome', [
+        ...(simulatedInput ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] : []),
         '--headless', ...(gpu ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
             '--enable-unsafe-webgpu','--enable-features=Vulkan','--disable-vulkan-surface'] :
             ['--disable-gpu']), '--disable-background-networking', '--no-proxy-server',

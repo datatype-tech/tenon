@@ -6,6 +6,7 @@ import {decode,lanes,round,stamp,startOf} from './timeline-format.js'
 import {operation,picked,key,remove} from './timeline-keys.js'
 import {bindScene,saveBinding,scenes,trackMenu,addKey} from './timeline-files.js'
 import {graph} from './timeline-graph.js'
+import {cue} from './timeline-sound.js'
 import {ruler} from './timeline-ruler.js'
 import {projector,putCamera} from './timeline-preview.js'
 import {number,choice} from './timeline-inspector.js'
@@ -53,6 +54,7 @@ export function showTimeline(tab,host){
             hint.append(btn('CodeXml','修复源码',()=>act.open(tab.path,'source'),'查看源码','solid',14))
             failure.replaceChildren(hint)
         }
+        stage.audio.refresh()
         failure.hidden=!!view.data
         bar.hidden=screen.hidden=tools.hidden=roll.hidden=!view.data
         if(view.data){
@@ -105,7 +107,9 @@ export function showTimeline(tab,host){
     }
     source.onchange=guard(()=>bind(source.value))
     source.setAttribute('aria-label','预览关卡')
+    dropTarget(roll,f=>cue(view,f.path))
     dropTarget(bar,f=>{
+        if(f.kind==='audio')return cue(view,f.path)
         if(!scenes().some(s=>s.path===f.path))throw Error('请拖入 assets 目录下的关卡')
         bind(f.path)
     })
@@ -136,7 +140,7 @@ export function showTimeline(tab,host){
     fps.onchange=()=>{tab.cutFps=+fps.value;timeline.draw();seek(view.time);if(!S.asset)act.drawInspector()}
     bar.append(source,el('i','fill'),chart.toggle,pin,tool('SlidersHorizontal','影片设置',()=>pick(null,0,true)),movie)
     tools.append(tool('ChevronLeft','上一帧 · 左方向键',()=>step(-1)),play,
-        tool('ChevronRight','下一帧 · 右方向键',()=>step(1)),time,tag,el('i','fill'),fps,span('fps','muted small'),
+        tool('ChevronRight','下一帧 · 右方向键',()=>step(1)),time,tag,el('i','fill'),stage.audio.toggle,fps,span('fps','muted small'),
         tool('ZoomOut','缩小时间轴',()=>scale(.67)),tool('ZoomIn','放大时间轴',()=>scale(1.5)),
         tool('Scan','适应窗口',()=>scale(0)))
     Object.assign(view,{inspect,seek,apply,pick,indicate,changed,synced,remove:erase,render:()=>stage.render(view.time),

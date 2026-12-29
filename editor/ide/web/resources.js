@@ -11,6 +11,7 @@ import {openGraphics,showGraphics} from './graphics-editor.js'
 import {openHUD,showHUD} from './hud-editor.js'
 import {showControls,openControls} from './input-editor.js'
 import {showTimeline} from './timeline.js'
+import {showAudio} from './audio-editor.js'
 import {showMotion} from './motion.js'
 import {showModel} from './model.js'
 import {attachImage} from './image-view.js'
@@ -44,12 +45,13 @@ export async function viewAsset(t) {
         img.src=kind==='image'?href:url('thumbnail',t.path,{large:1})
         return
     }
-    if(kind==='audio'||kind==='video'){
+    if(kind==='audio'){dispose=showAudio(t,target,href);return}
+    if(kind==='video'){
         const media=el(kind)
         media.src=href;media.controls=true;media.preload='metadata'
         media.onloadedmetadata=()=>{
             t.duration=media.duration.toFixed(2)+' s'
-            if(kind==='video')t.dimensions=media.videoWidth+' × '+media.videoHeight
+            t.dimensions=media.videoWidth+' × '+media.videoHeight
             act.drawInspector()
         }
         target.append(media)

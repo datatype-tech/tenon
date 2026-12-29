@@ -1,0 +1,58 @@
+.audio-edit{width:100%;height:100%;overflow:hidden;background:var(--pane);container-type:inline-size}
+.audio-edit>.blank{margin:auto}
+.audio-edit .a-body{padding:20px;gap:14px;overflow:auto;flex:1}
+.audio-edit .a-head{padding:7px 14px;gap:8px;background:#202226;border-bottom:1px solid var(--line)}
+.a-head>.icon:first-child{color:#ef99b0}
+.a-head button,.a-tools button,.a-bar button{flex:none}
+.a-head .primary,.a-tools .solid{height:30px;font-size:12px}
+.a-bar{gap:6px}
+.a-bar button[aria-pressed=true],.a-tools button[aria-pressed=true]{color:var(--green);background:#1f3932}
+.a-bar #audio-play{background:#29483d;color:#9ce6c8;border-color:#386452;min-width:73px}
+.a-bar #audio-play[aria-pressed=true]{color:#191f1e;background:var(--green)}
+.a-time,.a-status{font:12px var(--code);font-variant-numeric:tabular-nums;white-space:nowrap}
+.a-time{color:var(--white);font-size:17px;padding-inline:6px}
+.a-roll{position:relative;flex:1;min-height:150px;border-radius:7px;overflow:hidden;border:1px solid #393c44;
+    background:#22242b;box-shadow:0 5px 15px #0002}
+.a-roll canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none;position:absolute;inset:0}
+.a-roll .a-cursor{position:absolute;top:22px;bottom:0;pointer-events:none;width:1px;background:#fff;box-shadow:0 0 4px #0007}
+.a-roll .a-cursor::before{content:'';display:block;position:absolute;left:-4px;top:0;
+    border-top:7px solid #fff;border-inline:4.5px solid transparent}
+.a-status{gap:16px;flex-wrap:wrap;line-height:1.3}
+.a-peak{color:var(--green)}
+.a-peak.over{color:var(--red)}
+.a-fields{display:grid;gap:10px;grid-template-columns:repeat(5,minmax(0,1fr))}
+.a-fields label{gap:6px;color:var(--sub);white-space:nowrap;font-size:12px}
+.a-fields input{font:13px var(--code);height:31px;color:var(--white)}
+.a-tools{gap:8px;flex-wrap:wrap}
+.a-tools>button:last-child{width:auto;padding-inline:5px;gap:4px}
+.audio-edit .blank audio{display:block;width:min(100%,450px);margin:14px auto}
+.a-record{width:min(440px,calc(100vw - 26px))}
+.a-record .a-take,.a-example{gap:14px;padding:0 18px 18px}
+.a-record .a-take p{line-height:1.75}
+.a-record .a-take meter{width:100%;height:19px}
+.a-record .a-take audio{display:block;width:100%;height:36px}
+.a-record .a-take .row{gap:8px}
+.a-record .a-take .a-time{padding-left:0}
+.a-record #take-start,.a-record #take-stop{color:var(--red)}
+.a-record .a-example textarea{min-height:10em;font:12px/1.65 var(--code);resize:vertical}
+@container (max-width:600px){
+  .audio-edit .a-body{padding:12px;gap:12px}
+  .audio-edit .a-head{padding:6px 10px;gap:4px}
+  .a-bar{gap:3px}
+  .a-status{gap:6px 10px;font-size:11px}
+  .a-status>.sub{width:100%}
+  .a-time{font-size:14px}
+  .a-fields{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+  .a-fields label{grid-column:span 2}
+  .a-fields label:nth-child(-n+2){grid-column:span 3}
+  .a-tools{gap:4px}
+  .a-tools>button.square,.a-tools>button:last-child{width:24px;padding:0}
+  .a-tools>button:last-child span{display:none}
+  .a-tools .solid{padding:5px 8px}
+}
+@container (max-width:374px){
+  .audio-edit .a-head>svg,.a-tools .solid svg,.a-bar #audio-play span{display:none}
+  .a-bar #audio-play{min-width:28px}
+  .a-tools .solid{font-size:11px}
+  .a-fields input{font-size:12px}
+}

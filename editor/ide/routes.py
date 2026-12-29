@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 import json
 import mimetypes
+import re
 from pathlib import Path
 import threading
 from urllib.parse import parse_qs, quote, urlsplit
@@ -28,22 +29,50 @@ def listing(project):
             "version": project.version, "items": entries}
 
 
+def interval(header, size):
+    # Browsers seek in large Ogg/WAV and video assets. Unsupported units and
+    # multipart requests fall back to the normal full response.
+    match = re.fullmatch(r"bytes=([0-9]{0,20})-([0-9]{0,20})", header.strip(), re.I)
+    if not match or not any(match.groups()):
+        return None
+    start, last = match.groups()
+    if not start:
+        return max(0, size - int(last)), size
+    return int(start), min(size, int(last) + 1) if last else size
+
+
 def media(handler, path, download):
-    size = path.stat().st_size
     if download:
         return handler.transfer(path, False)
     if files.kind(path) not in files.INLINE:
         raise ValueError("此资源仅支持下载")
-    # The media response has no document privileges even on direct navigation.
-    handler.send_response(200)
-    handler.send_header("Content-Security-Policy", "sandbox; default-src 'none'")
-    handler.send_header("Content-Type", mimetypes.guess_type(path.name)[0] or "application/octet-stream")
-    handler.send_header("Content-Length", str(size))
-    handler.send_header("Content-Disposition", "inline; filename*=UTF-8''" + quote(path.name))
-    handler.end_headers()
     with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(262144), b""):
+        size = stream.seek(0, 2)
+        chunk = None if handler.headers.get("If-Range") else interval(handler.headers.get("Range", ""), size)
+        start, end = chunk or (0, size)
+        if chunk and start >= end:
+            handler.send_response(416)
+            handler.send_header("Content-Range", f"bytes */{size}")
+            handler.send_header("Content-Length", "0")
+            handler.end_headers()
+            return
+        handler.send_response(206 if chunk else 200)
+        if chunk:
+            handler.send_header("Content-Range", f"bytes {start}-{end - 1}/{size}")
+        # Keep media responses inert on direct navigation.
+        handler.send_header("Accept-Ranges", "bytes")
+        handler.send_header("Content-Security-Policy", "sandbox; default-src 'none'")
+        handler.send_header("Content-Type", mimetypes.guess_type(path.name)[0] or "application/octet-stream")
+        handler.send_header("Content-Length", str(end - start))
+        handler.send_header("Content-Disposition", "inline; filename*=UTF-8''" + quote(path.name))
+        handler.end_headers()
+        stream.seek(start)
+        while start < end:
+            block = stream.read(min(262144, end - start))
+            if not block:
+                return
             handler.wfile.write(block)
+            start += len(block)
 
 
 def get(handler, project, url):
