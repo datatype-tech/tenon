@@ -1,4 +1,5 @@
 import {$,act,state as S,el,btn,span,input,setting,base,on,toast,debounce} from './core.js'
+import {sourcePane,startStatements} from './source-panel.js'
 import {group,heading,pair} from './properties.js'
 import {projectPoints,selectedMode,toggleAtCursor} from './checkpoints.js'
 import {watchSession,sampleInfo} from './snapshots.js'
@@ -88,6 +89,7 @@ function togglePoint(point,watch=false){
 function debugPane(body) {
     const pane=el('div','stack scroller')
     pane.id='debug-pane'
+    sourcePane(pane)
     const save=persist
     const select=el('select')
     const rule=input('step:tick==60',options.rule)
@@ -118,6 +120,7 @@ function debugPane(body) {
 export function debugSetup() {
     options={mode:'off',rule:'step:tick==60',demo:false,stats:false,...setting('debug')}
     S.debug=options
+    startStatements()
     Object.assign(act,{debugPane,playerInspector,togglePoint,pointAtCursor:toggleAtCursor,validRule})
     watchSession()
     const refresh=debounce(()=>{if($('probe-list'))redraw()},220)

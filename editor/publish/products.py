@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import tempfile
 
 
 TARGETS = ("preview", "web", "windows", "linux", "linux-live", "linux-arm64", "all", "video", "debug", "doctor", "check", "imports")
@@ -12,12 +13,17 @@ VIDEO = {"format": ("mp4", "webm"), "width": (320, 640, 960, 1280, 1920),
          "fps": (24, 25, 30, 50, 60), "hud": (False, True)}
 
 
-def preview_command(engine, root, args):
+def preview_command(engine, root, args, run):
+    command = [sys.executable, "-B", Path(__file__).resolve().parents[2] / "portable/build.py",
+               root, "web", "--engine-build", engine.parent.parent]
+    if isinstance(args, dict):
+        with tempfile.TemporaryDirectory(prefix="tenon-debug-") as directory:
+            plan = Path(directory) / "plan.json"
+            plan.write_text(json.dumps(args))
+            return run(*command, "--preview-lines", plan)
     if not args:
-        return [engine, "build", root, "--target", "web"]
-    builder = Path(__file__).resolve().parents[2] / "portable/build.py"
-    return [sys.executable, "-B", builder, root, "web", "--engine-build", engine.parent.parent,
-            "--preview-scene", args[0]]
+        return run(engine, "build", root, "--target", "web")
+    return run(*command, "--preview-scene", args[0])
 
 
 def video_command(engine, root, movie, data, args):
@@ -33,6 +39,8 @@ def options(data, tapes, root=None):
     if data["target"] == "video" and "timeline" in fields:
         from time_video import sequence
         return sequence(root, data, VIDEO)
+    if data["target"] == "preview" and fields == {"lines"} and isinstance(data["lines"], dict):
+        return data["lines"]
     if data["target"] == "preview" and fields == {"level"}:
         level = data["level"]
         if (not isinstance(level, str) or not level.startswith("assets/") or not level.lower().endswith(".tnm")

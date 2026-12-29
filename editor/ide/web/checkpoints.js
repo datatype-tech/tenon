@@ -1,8 +1,10 @@
-// Map Bid's explicit script probes to source positions. Engine rules are
-// evaluated at the end of a tick, so another line cannot be a breakpoint.
+// Project probes run before a Bid statement. Named script checkpoints
+// run at tick boundaries and are also available in exported games.
+import {statements,atCursor,keyOf} from './bid-statements.js'
+import {toggle,resolved,visibleStop} from './source-session.js'
 import {StateField,StateEffect,RangeSetBuilder,GutterMarker,gutter,Decoration,EditorView} from './vendor.js'
 import {index,scripts,mask} from './symbols.js'
-import {act,state as S,base,source,el,toast} from './core.js'
+import {act,state as S,base,source,el,toast,demo,guard} from './core.js'
 
 export const refreshProbes=StateEffect.define()
 export const selectedMode=name=>S.debug?.rule?.split(':')[0]===name?S.debug.mode:'off'
@@ -48,12 +50,18 @@ export function locationOf(record) {
     if(paths.length===1)return {path:paths[0],line:record.line||1,column:1}
 }
 
-export function toggleAtCursor(watch=false) {
+export function toggleAtCursor(watch=false,edit=false) {
     const tab=S.tab
     if(tab?.kind==='script'&&tab.editable&&tab.cm) {
         const line=tab.cm.doc.lineAt(tab.cm.selection.main.head).number
         const entry=points(tab.path).find(p=>p.line===line)
-        if(entry)return act.togglePoint(entry.point,watch)
+        if(entry&&(!edit||demo))return act.togglePoint(entry.point,watch)
+        if(!demo){
+            const site=atCursor(tab.path,line,tab.cm.selection.main.head)
+            if(site)return toggle(site,watch,edit)
+            act.side('debug')
+            return toast('请在带花括号的函数体内，选择语句起始行。')
+        }
         toast('请在有圆点的行设置断点。输入 watch 并按 Ctrl Space 可插入检查点。')
     }
     act.side('debug')
@@ -76,18 +84,46 @@ class Marker extends GutterMarker {
     }
 }
 
+class Site extends Marker {
+    constructor(site,mode,hit){super(keyOf(site),mode,hit);this.site=site}
+    eq(other){return this.site===other.site&&super.eq(other)}
+    toDOM(){
+        const node=super.toDOM()
+        delete node.dataset.point
+        node.dataset.site=this.site.line
+        node.classList.add('source-stop')
+        node.title=this.site.owner+'() · F9 断点 · Shift 点击观察 · 右键设置变量'
+        node.setAttribute('aria-label','语句断点 · 第 '+this.site.line+' 行')
+        node.onclick=guard(e=>toggle(this.site,e.shiftKey,e.altKey))
+        node.oncontextmenu=e=>{e.preventDefault();guard(toggle)(this.site,false,true)}
+        return node
+    }
+}
 export function gutterFor(tab) {
     function build({doc}){
         const markers=new RangeSetBuilder(),lines=new RangeSetBuilder()
-        const hit=S.probeHit
-        let last=-1
-        for(const {point,line} of points(tab.path,doc.toString())){
-            if(last===line)continue
-            const pos=doc.line(line).from
+        const text=doc.toString(),hit=S.probeHit
+        const rows=new Map()
+        for(const {point,line} of points(tab.path,text)){
+            if(rows.has(line))continue
             const current=hit?.path===tab.path&&hit.point===point&&hit.line===line
-            markers.add(pos,pos,new Marker(point,selectedMode(point),current))
+            rows.set(line,new Marker(point,selectedMode(point),current))
+        }
+        if(!demo){
+            const items=statements(tab.path,text),enabled=resolved(tab.path,items),paused=visibleStop(tab.path,text)
+            for(const site of items){
+                const rule=enabled.get(site.from)
+                const current=paused?.from===site.from
+                const previous=rows.get(site.line)
+                if(previous&&(previous.hit||!rule&&!current))continue
+                rows.set(site.line,new Site(site,rule?rule.watch?'watch':'break':'off',current))
+            }
+        }
+        for(const [line,marker] of [...rows].sort(([a],[b])=>a-b)){
+            const pos=doc.line(line).from
+            const current=marker.hit
+            markers.add(pos,pos,marker)
             if(current)lines.add(pos,pos,Decoration.line({class:'probe-line'}))
-            last=line
         }
         return {markers:markers.finish(),lines:lines.finish()}
     }

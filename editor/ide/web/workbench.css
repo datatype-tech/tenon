@@ -115,3 +115,37 @@
 #stage.paired .cm-lineNumbers .cm-gutterElement{min-width:27px}
 #stage.paired .cm-line{padding-inline:5px}
 #stage.paired .cm-editor .cm-gutters{padding-right:0}
+
+.cm-editor button.source-stop.off:not(.hit){opacity:.08}
+.cm-editor .cm-probes:hover button.source-stop.off:not(.hit){opacity:.43}
+.cm-editor .cm-probes button.source-stop.off:not(.hit):hover{opacity:1;background:transparent}
+.cm-editor button.source-stop.hit{color:var(--warm)}
+.source-dialog{width:min(485px,calc(100vw - 28px))}
+.source-dialog .source-locus{padding:10px 12px;background:var(--bg);border-radius:5px;overflow-wrap:anywhere}
+.source-locus code{display:block;margin-top:5px;white-space:pre-wrap;line-height:1.6;color:var(--warm)}
+.source-dialog .scroller{padding-right:3px}
+.source-dialog .scroller>*{flex:none}
+.source-dialog input[type=number]{width:76px}
+.source-dialog select{min-width:85px}
+.source-dialog .variable-rows input{min-width:0;flex:1;font:13px var(--code)}
+.variable-rows:empty{display:none}
+.variable-chips button{font:11.5px var(--code);max-width:100%;height:24px;color:var(--blue)}
+.source-dialog .row.variable-chips{gap:5px}
+.source-dialog [role=status]{font-size:12px}
+.source-dialog .danger{margin-right:auto;color:var(--red)}
+.source-entry .square{width:23px}
+.source-entry .watch{color:var(--green)}
+.source-entry .break{color:var(--accent)}
+#source-points .source-entry{gap:2px}
+#source-points .probe-open{flex-direction:column;height:auto;align-items:flex-start;min-width:0;gap:2px;padding:4px 6px}
+.source-entry .probe-open span{max-width:100%;font-size:12px}
+.source-entry .probe-open span+span{font-size:10.5px}
+.source-card{background:#262523;border:1px solid #504339;padding:9px 10px;border-radius:6px;color:var(--warm)}
+.source-card .source-jump{padding:0;height:21px;justify-content:flex-start;font:12px var(--code)}
+.source-card .source-code{color:var(--fg);font-size:11.5px;display:block}
+.source-card .row{min-width:0}
+.source-card .solid{flex:1}
+.source-card .sample-value{font-size:11.5px;gap:4px}
+.source-card .sample-value code{max-width:56%;white-space:pre-wrap}
+.source-card .precise{cursor:pointer}
+.source-card .precise:hover{text-decoration:underline dotted}

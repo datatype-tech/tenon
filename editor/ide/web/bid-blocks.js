@@ -137,5 +137,5 @@ export function partition(text){
         if(k>=end)r.kind='object'
     }
     regions.sort((a,b)=>a.start-b.start||b.end-a.end)
-    return {words,offsets,matches,regions,names,macros,error}
+    return {words,offsets,matches,regions,names,macros,bodyEnd,error}
 }

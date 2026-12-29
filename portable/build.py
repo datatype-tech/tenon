@@ -1,6 +1,7 @@
 """Build a game from its original Bid sources using a target-specific SDK view."""
 import argparse
 import concurrent.futures
+import json
 import os
 from pathlib import Path
 import shutil
@@ -77,6 +78,9 @@ def build_one(args):
         raise ValueError("Expected a Bid game with a local build directory")
     output.mkdir(exist_ok=True)
     level = getattr(args, "preview_scene", None)
+    debug = getattr(args, "preview_lines", None)
+    if debug and (level is not None or args.target != "web" or args.release or args.check):
+        raise ValueError("Source debugging is only available for local Web previews")
     if level is not None and (not level or args.target != "web"):
         raise ValueError("Scene previews require a level and the Web target")
     with tempfile.TemporaryDirectory(prefix=".tenon-", dir=output) as directory:
@@ -84,6 +88,9 @@ def build_one(args):
         source = scene_viewer(work, sdk, project, level) if level else project
         compiler = Compiler(sdk, project, args.engine_build.resolve(), args.target, args.bid, scene=bool(level))
         root = stage(work, sdk, source)
+        if debug:
+            import debug_source
+            compiler.debug = debug_source.instrument(root, json.loads(debug.read_text()))
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
             host = pool.submit(compiler.host, work)
             symbols = compiler.game(work, root, args.release)
@@ -97,8 +104,11 @@ def build_one(args):
         if args.target == "web":
             webpage.stage(sdk, source, out)
             wasm.stamp(compiler, out)
+            if debug:
+                debug_source.attach(sdk, out, compiler.debug)
         if not args.check:
-            destination = output / ("web-scene" if level else "linux-live" if args.target == "linux" else args.target)
+            item = "web-debug" if debug else "web-scene" if level else args.target
+            destination = output / ("linux-live" if item == "linux" else item)
             if destination.is_symlink():
                 raise ValueError(f"Build output is a symbolic link: {destination}")
             destination.mkdir(exist_ok=True)
@@ -123,6 +133,7 @@ def main():
     parser.add_argument("--engine-build", type=Path, default=Path("build"))
     parser.add_argument("--bid", default="bid")
     parser.add_argument("--preview-scene")
+    parser.add_argument("--preview-lines", type=Path)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--release", action="store_true")
     try:

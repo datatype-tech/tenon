@@ -67,6 +67,7 @@ def check_layout(sdk, directory):
 
 class Compiler:
     def __init__(self, sdk, project, build, target, bid, *, scene=False):
+        self.debug = None
         self.bid = tool("BID", bid)
         self.sdk, self.target = sdk, target
         self.cache = project / "build" / ".tenon-objects" / ("web-scene" if scene else target)
@@ -120,6 +121,8 @@ class Compiler:
     def host(self, work):
         # All resources are repacked on every build.
         sources = sorted(self.src.glob("*.c"))
+        if self.debug:
+            sources.append(self.sdk / "editor/ide/probes.c")
         platform = {"web.c": "web", "windows.c": "windows",
                     "disk.c": "linux windows", "options.c": "linux windows", "desktop.c": "linux windows"}
         sources = [s for s in sources if self.target in platform.get(s.name, "windows" if s.name.endswith("_win.c") else self.target).split()]

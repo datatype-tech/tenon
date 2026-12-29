@@ -17,7 +17,7 @@ function floor(offsets,pos){
 export function scopeIndex(info){
     if(lexical.has(info))return lexical.get(info)
     const {text,path}=info
-    const {words:w,offsets,matches,regions,names,macros,error}=partition(text)
+    const {words:w,offsets,matches,regions,names,macros,bodyEnd,error}=partition(text)
     const root={kind:'file',bindings:new Map(),start:0,end:w.length}
     const byOffset=new Map(info.symbols.map(s=>[s.from,s]))
     const lines=[0],contexts=[]
@@ -136,7 +136,7 @@ export function scopeIndex(info){
         }
         return {item,sites,reason,conflict}
     }
-    const data={indexAt:pos=>floor(offsets,pos),problem,visible,focus,point,token,binding,names,contexts,offsets,words:w,root,matches,macros}
+    const data={regions,bodyEnd,indexAt:pos=>floor(offsets,pos),problem,visible,focus,point,token,binding,names,contexts,offsets,words:w,root,matches,macros}
     lexical.set(info,data)
     return data
 }

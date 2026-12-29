@@ -74,6 +74,7 @@ await browser(mode==='player',async({call,script,errors})=>{
         await until('!app.stats.paused')
         await click('#stop')
         await until('!document.querySelector("#game iframe")&&app.tab.kind==="scene"')
+        await (await import('./ide_suspend.mjs')).suspend({call,click,evaluate,script,until,project})
         await rule("step:tick==3")
         // This temporary project has already built its game. The scene viewer
         // must continue to work with a broken script, without touching that build.

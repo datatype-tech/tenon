@@ -1,5 +1,7 @@
 import {$,state as S,act,el,span,btn,icon,api,request,toast,log,emit,on,base,dir,file,guard,blank,setting,timeout,demo,modified} from './core.js'
-import {menu,chooser} from './dialogs.js'
+import {prepareSource} from './source-session.js'
+import {playOptions,drawPause} from './play-menu.js'
+import {chooser} from './dialogs.js'
 import {debugOptions,debugSetup} from './debug.js'
 
 const targets={video:'影片导出',preview:'试玩',check:'检查工程',web:'Web',linux:'Linux',windows:'Windows',all:'全平台',doctor:'环境检查',
@@ -59,7 +61,10 @@ function connect(url,id) {
     control();act.drawInspector()
     log(demo?'正在载入工程资源 · '+(level||(S.project.motion?'排练场':'子午庭')):'正在启动游戏 · '+S.settings.output,'info','Player')
 }
+function postSource(info){frame?.contentWindow.postMessage({tenon:'editor',...info},origin)}
 export function send(action){
+    if(S.hold&&action==='freeze')return act.resume()
+    if(S.hold&&action==='frame')return toast('源码已暂停 · F10 执行下一条语句，F6 继续')
     if(!frame)return
     if($('game').hidden&&tab)act.activate(tab)
     const keepFocus=S.tab!==tab
@@ -135,6 +140,10 @@ export async function run(target='preview',extra={}) {
         if(!level&&!S.project.meridian&&!S.project.motion)return toast('请在 assets 目录中创建关卡。本机 SDK 可以编译该项目。','error')
     }
     if(level&&(!level.startsWith('assets/')||file(level)?.kind!=='scene'))throw Error('请先打开 assets 下的关卡')
+    if(target==='preview'&&!demo&&!level){
+        const lines=await prepareSource()
+        if(lines)extra={...extra,lines}
+    }
     const id=++session
     if(target==='preview')player(demo?'载入工程资源':level?'正在构建关卡预览 · '+base(level):'正在编译 WebGPU 游戏')
     else act.dock('console')
@@ -158,32 +167,24 @@ function playLevel(){
     chooser('单独试玩关卡',q=>[...S.files.values()].filter(f=>f.kind==='scene'&&f.path.startsWith('assets/')&&f.path.includes(q))
         .map(f=>({label:base(f.path),detail:dir(f.path),icon:'Box',run:()=>run('preview',{level:f.path})})),'查找场景')
 }
-function playOptions(){
-    menu($('run-options'),[
-        ['Play',demo?'使用当前资源试玩':'保存并运行',()=>run(),'F5'],
-        ['Aperture','单独试玩当前关卡',playLevel,'Ctrl F5'],
-        ['Bug','调试选项',()=>act.side('debug')],['Activity','调试面板',frame?()=>send('stats'):null,'F3'],
-        ['Download','导出运行轨迹',frame?()=>send('trace'):null],
-        null,['CircleCheck','检查 Bid',()=>act.diagnose(true)],['Hammer','检查 Web 目标',()=>run('check',{platform:'web'})],
-        ['ExternalLink','独立窗口试玩',frame&&!demo?()=>window.open(frame.src,'_blank','noopener'):null]])
-}
 export function play(){
-    Object.assign(act,{run,stop,send,playLevel})
+    Object.assign(act,{run,stop,send,postSource,playLevel})
     debugSetup()
+    on('suspended',drawPause)
     $('run').onclick=guard(()=>tab&&level?playLevel():run());$('run-options').onclick=playOptions
-    $('pause').onclick=()=>send('freeze');$('step').onclick=()=>send('frame')
+    $('pause').onclick=()=>send('freeze');$('step').onclick=()=>S.hold?act.resume(true):send('frame')
     $('stop').onclick=guard(stop)
     addEventListener('message',e=>{
         if(!frame||e.source!==frame.contentWindow||e.origin!==origin||e.data?.tenon!=='player')return
         const {type,value}=e.data
+        if(type==='statement'||type==='continued')return act.sourceMessage(type,value)
         if(demo&&type==='assets'){
             e.source.postMessage({tenon:'editor',action:'assets',level,motion:S.project.motion,entries:act.playAssets()},origin)
             return
         }
         if(type==='stats'&&value&&typeof value==='object'){
             S.stats=value
-            $('pause').setAttribute('aria-pressed',!!value.paused)
-            $('pause').replaceChildren(icon(value.paused?'Play':'Pause',14))
+            drawPause()
             act.metrics();emit('stats',value)
         }else if(type==='sample'&&value&&typeof value==='object') {
             S.samples.push(value)

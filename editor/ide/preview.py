@@ -74,7 +74,8 @@ def runtime(server, key):
             game.ide = "http://" + server.host
             game.key = None
         if game.key != key:
-            root = project.root / "build" / ("web-scene" if job.get("level") else "web")
+            target = "web-debug" if job.get("source_debug") else "web-scene" if job.get("level") else "web"
+            root = project.root / "build" / target
             game.route = ("/" + secrets.token_urlsafe(18) + "/", root)
             game.key = key
         if not getattr(server, "game", None):

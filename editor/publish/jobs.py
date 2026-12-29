@@ -58,8 +58,8 @@ class Jobs:
             target = data["target"]
             stamp = time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(4)
             self.job = {"id": stamp, "target": target, "state": "working", "stage": "prepare", "log": ""}
-            if "level" in data:
-                self.job["level"] = data["level"]
+            if target == "preview":
+                self.job.update(level=data.get("level"), source_debug="lines" in data)
             if target == "video":
                 self.job.update(current=0, total=data["frames"])
             self.running = threading.Thread(target=self.worker, args=(data, args))
@@ -175,7 +175,7 @@ class Jobs:
                     raise ValueError("有构建工具不可用，请查看环境检查结果")
             elif task == "preview":
                 self.stage("compile")
-                self.run(*preview_command(self.engine, self.root, args))
+                preview_command(self.engine, self.root, args, self.run)
             elif task in ("check", "imports"):
                 self.stage(task)
                 command = ["assets", self.root, "--rebuild"] if task == "imports" else ["check", self.root, *args]

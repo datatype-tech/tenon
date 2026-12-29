@@ -137,7 +137,7 @@ class Handler(BaseHTTPRequestHandler):
                 return routes.post(self, project, length)
             if uploading:
                 return packs.upload(self, project, length)
-            if not 0 < length <= (1048576 if self.path == "/packs/export" else 8192):
+            if not 0 < length <= (1048576 if self.path in ("/packs/export", "/run") else 8192):
                 return self.reply({}, status=413)
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):

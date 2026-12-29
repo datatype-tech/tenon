@@ -24,8 +24,9 @@ def link(compiler, work, out, inputs, check, output):
     rt = Path(output([compiler.cc[0], "--print-resource-dir"])) / "lib/wasi/libclang_rt.builtins-wasm32.a"
     cmd = [compiler.ld, "--fatal-warnings", "--no-entry", "--export=__main_void", "-z", "stack-size=4194304",
            "--gc-sections", *inputs, wasi / "libm.a", wasi / "libc.a", rt]
+    imports = "tenon.next,tenon.rows" + (",tenon.suspendLine" if compiler.debug else "")
     opt = ["--enable-bulk-memory", "--enable-sign-ext", "--enable-mutable-globals",
-           "--asyncify", "--pass-arg=asyncify-imports@tenon.next,tenon.rows", "-O2"]
+           "--asyncify", "--pass-arg=asyncify-imports@" + imports, "-O2"]
 
     def variant(label, flags, opts, name):
         sync = work / (label + ".wasm")

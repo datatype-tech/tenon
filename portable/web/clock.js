@@ -4,7 +4,7 @@
 export function clock(gpu, monitor, studio, keep, limit, stride) {
     let previous, lag = 0;
     document.addEventListener('visibilitychange', () => { previous = undefined; });
-    return (now,ticks,restoring,resize) => {
+    const advance = (now,ticks,restoring,resize) => {
         if (document.hidden || studio.active() || monitor.skip()) {
             previous = undefined;
             return null;
@@ -28,6 +28,8 @@ export function clock(gpu, monitor, studio, keep, limit, stride) {
         lag -= steps;
         return {steps, skip:busy};
     };
+    advance.reset = () => { previous = undefined; lag = 0; };
+    return advance;
 }
 
 // Count completed work, not CPU submission bursts. A moving window starts
