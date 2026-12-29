@@ -1,0 +1,106 @@
+// Stateless occlusion and a fixed-step alert meter. Units are metres,
+// degrees (full aperture) and seconds. One Sight belongs to one observer.
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+private var clamp(v) => math.min(1.0,math.max(0.0,v));
+private var valid(p) => p.length()==3 && math.finite(p[0]) && math.finite(p[1]) && math.finite(p[2]);
+
+// Both ends are world points. Do not count the target's contact surface as
+// an occluder. Rays beginning inside solid cover still see that cover.
+var visible(world,eye,target,layer) => {
+    if (world.handle()<=0 || layer< -1 || layer>1 || !valid(eye) || !valid(target)) return false;
+    const ray=m.sub(target,eye);
+    const length2=m.dot(ray,ray);
+    if (length2<1e-12) return true;
+    const t=world.cast(eye,ray,layer);
+    return t== -1.0 || (t>=0.0 && t<=1.0 && (1.0-t)*(1.0-t)*length2<1e-8);
+}
+
+private var sample(world,eye,axis,target,k,limit,layer) => {
+    const ray=m.sub(target,eye);
+    const d=m.dot(ray,ray);
+    if (d>limit || (d>1e-12 && m.dot(ray,axis)<k*math.sqrt(d))) return 0.0;
+    return visible(world,eye,target,layer) ? 1.0 : 0.0;
+}
+
+var Sight() => {
+    var reach=12.0;
+    var aperture=60.0;
+    var layer=0;
+    var acquire=0.8;
+    var forget=1.25;
+    var memory=3.0;
+    var alert=0.0;
+    var coverage=0.0;
+    var remaining=0.0;
+    var last=zero;
+    var spotted=false;
+    var lost=false;
+    var tracking=false;
+    private var angle= -1.0;
+    private var edge=0.0;
+
+    var clear() => {
+        alert=0.0; coverage=0.0; remaining=0.0; last=zero;
+        spotted=false; lost=false; tracking=false;
+    }
+
+    private var update(dt,focus,power) => {
+        const before=tracking;
+        if (power>0.0) {
+            last=focus;
+            remaining=memory;
+            alert=clamp(alert+dt*power/acquire);
+            if (alert>=1.0-1e-9) { alert=1.0; tracking=true; }
+        } else {
+            remaining=math.max(0.0,remaining-dt);
+            alert=clamp(alert-dt/forget);
+            if (remaining<1e-9) { remaining=0.0; tracking=false; last=zero; }
+        }
+        spotted=tracking && !before;
+        lost=before && !tracking;
+    }
+
+    // Three points from ankles to eyes. A low barrier can slow detection
+    // without hiding a standing player. Gain 0 suspends vision but still
+    // advances timers. Reacquisition while tracking never fires twice.
+    var watch(world,eye,facing,feet,height,gain,dt) => {
+        if (world.handle()<=0 || !valid(eye) || !valid(facing) || !valid(feet) ||
+            !(dt>0.0 && dt<=1.0 && height>0.0 && height<=1e5 && reach>0.0 && reach<=1e6 &&
+              gain>=0.0 && gain<=100.0 && aperture>0.0 && aperture<=360.0 &&
+              acquire>0.0 && forget>0.0 && memory>=0.0 && layer>= -1 && layer<=1 &&
+              m.dot(facing,facing)>1e-12)) return false;
+        const focus=m.add(feet,[0.0,0.60*height,0.0]);
+        coverage=0.0;
+        if (gain>0.0) {
+            if (angle!=aperture) {
+                angle=aperture;
+                edge=math.cos(m.radians(angle*0.5));
+            }
+            const axis=m.unit(facing);
+            const r=reach*reach;
+            coverage=0.45*sample(world,eye,axis,focus,edge,r,layer);
+            for (f in [0.16,0.92]) {
+                const target=m.add(feet,[0.0,height*f,0.0]);
+                const amount=sample(world,eye,axis,target,edge,r,layer);
+                coverage+=amount*(f>0.5 ? 0.4 : 0.15);
+            }
+        }
+        this.update(dt,focus,gain*coverage);
+        return true;
+    }
+
+    // A sound can redirect the search but cannot report a visual lock.
+    // Static cover reduces its effective radius to one third.
+    var hear(world,ear,source,radius) => {
+        if (tracking || world.handle()<=0 || !valid(ear) || !valid(source) ||
+            !(radius>0.0 && radius<=1e6 && memory>0.0)) return false;
+        const d=m.sub(source,ear);
+        const q=m.dot(d,d);
+        if (q>radius*radius || (q*9.0>radius*radius && !visible(world,ear,source,0))) return false;
+        last=source;
+        remaining=memory;
+        return true;
+    }
+}

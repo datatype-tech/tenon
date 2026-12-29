@@ -117,3 +117,26 @@ var update() => group.step3(mesh,1.0/60.0,0.8);
 [性能与复现](performance.md#bid-人群避让)给出了三种密度下的单线程时延。速度或半径极大的角色会扩大搜索范围。人群集中在同一点时检查成本仍可能接近平方增长。单行通道、交汇口和电梯前宜安排排队、让行或重新寻路。
 
 另见[分层避让与落点占用](../tests/bid/crowd_floors.bid)、[迎面避让与容量边界](../tests/bid/crowd.bid)、[多层与连接](../tests/bid/nav_layers.bid)、[空间索引](../tests/bid/nav_index.bid)、[离线检查页](../tests/portable/nav_inspector.py)、[路径与封路](../tests/bid/navmesh.bid)、[导出验证](../tests/cli/navmesh.py)和[跨端运行](../tests/portable/gameplay.bid)。
+
+## 视线、警戒和听觉
+
+`engine.navigation.perception` 在固定步中使用[物理空间](first-person.md)判断遮挡，不读取渲染像素，可以和多人服务器或确定性输入回放一起运行。每个观察者与目标组合保存独立的 `Sight`，目标切换时调用 `clear()`。
+
+```bid
+private var sight=import("tenon.engine.navigation.perception").Sight();
+
+private var scan(space,eye,direction,actor,dt) => {
+    const gain=actor.crouching ? 0.42 : 1.0;
+    const body=actor.body;
+    if (!sight.watch(space,eye,direction,body.foot,body.height,gain,dt)) return false;
+    if (sight.spotted) print("Contact\n");
+    if (sight.lost) print("Resume patrol\n");
+    return true;
+}
+```
+
+- `aperture` 是整个视锥角，单位度。默认 60°、`reach` 12 米。观察者指向不必归一化。默认只查询静态物件，`layer=-1` 也检查运动层，注意让观察起点避开观察者自身的碰撞体。
+- 先检查距离和角度，再对身体高度 16%、60%、92% 的三个点检查遮挡。脚、躯干、头部的视野贡献为 15%、45%、40%。`coverage` 表示可见比例，`gain` 允许按姿态或光照衰减。暂停侦察可传 0，计时仍推进。
+- `alert` 从 0 累积到 1。默认完全可见时 `acquire` 需要 0.8 秒，失去视线后 `forget` 用 1.25 秒衰减到零。锁定状态 `tracking` 在记忆期内仍然保持，`spotted` 和 `lost` 各只在转换的那个固定步为真。
+- `last` 保存最后看到或听到的世界位置，`remaining` 默认从 `memory` 的 3 秒递减。搜索时走向这个位置，可以用 `hear(space,ear,source,radius)` 注入声音事件。实墙后的有效听距缩短至三分之一，声音不会触发视觉锁定或覆盖已锁定目标。
+- 只需判定一段视线时，使用模块函数 `visible(space,from,to,layer)`。碰撞位置距目标不足 0.1 毫米时视为到达目标。更多边界条件见[两套物理后端的回归](../tests/bid/perception.bid)。

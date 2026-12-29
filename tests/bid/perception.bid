@@ -1,0 +1,60 @@
+private var test=import("std.test");
+private var p=import("engine.physics.world");
+private var ai=import("engine.navigation.perception");
+private const zero=[0.0,0.0,0.0];
+private const eye=[0.0,1.65,0.0];
+private const feet=[0.0,0.0,-4.0];
+private const aim=[0.0,0.0,-2.0];
+private const left=[-1.0,0.0,0.0];
+
+private var run(mode) => {
+    var world=p.Space();
+    var view=ai.Sight();
+    test.assert(!view.watch(world,eye,aim,feet,1.8,1.0,0.25) &&
+        !view.hear(world,eye,feet,20.0),"closed space");
+    test.assert(world.open_with(zero,mode),"open space");
+    view.acquire=0.5; view.forget=1.0; view.memory=1.25;
+    test.assert(view.watch(world,eye,left,feet,1.8,1.0,0.25) &&
+        view.coverage==0.0 && !view.tracking && !view.spotted,"reject outside cone");
+    view.reach=3.99;
+    test.assert(view.watch(world,eye,aim,feet,1.8,1.0,0.25) &&
+        view.coverage==0.0 && view.remaining==0.0,"reject outside radius");
+    view.reach=8.0;
+    test.assert(view.watch(world,eye,aim,feet,1.8,1.0,0.25) && view.alert>0.499 &&
+        view.alert<0.501 && !view.tracking && view.last[2]== -4.0,"accumulate");
+    test.assert(view.watch(world,eye,aim,feet,1.8,1.0,0.25) && view.alert==1.0 &&
+        view.tracking && view.spotted && !view.lost,"acquisition edge");
+    test.assert(view.watch(world,eye,aim,feet,1.8,0.0,0.5) && !view.spotted && view.tracking &&
+        view.alert==0.5 && !view.lost && !view.hear(world,eye,zero,10.0),"brief blindness");
+    test.assert(view.watch(world,eye,aim,feet,1.8,1.0,0.5) &&
+        view.tracking && !view.spotted && view.remaining==1.25,"recover lock");
+    const wall=world.box(p.fixed,[0.0,1.5,-2.0],[4.0,3.0,0.2],1.0);
+    test.assert(wall>0 && !ai.visible(world,eye,feet,0) &&
+        ai.visible(world,eye,[0.0,1.65,-1.90],0) && ai.visible(world,eye,eye,0),"closed line");
+    test.assert(view.watch(world,eye,aim,feet,1.8,1.0,1.0) && view.tracking &&
+        view.alert==0.0 && view.coverage==0.0 && view.remaining==0.25,"search last known point");
+    test.assert(view.watch(world,eye,aim,feet,1.8,1.0,0.25) && !view.tracking &&
+        view.lost && view.last[2]==0.0 && view.remaining==0.0,"memory expiry");
+    test.assert(!view.hear(world,eye,feet,6.0) && view.hear(world,eye,feet,16.0) &&
+        !view.tracking && view.last[2]==feet[2],"occluded sound");
+    test.assert(world.remove(wall) && view.hear(world,eye,feet,6.0),"clear sound");
+    view.clear();
+    const ledge=world.box(p.kinematic,[0.0,0.73,-2.0],[4.0,1.46,0.2],1.0);
+    test.assert(ledge>0 && view.watch(world,eye,aim,feet,1.8,1.0,0.25) &&
+        view.coverage>0.99,"fixed only");
+    view.layer= -1;
+    test.assert(view.watch(world,eye,aim,feet,1.8,1.0,0.25) &&
+        view.coverage==0.4 && !view.spotted,"visible head");
+    test.assert(view.watch(world,eye,aim,feet,1.12,1.0,0.25) && view.coverage==0.0,
+        "crouch out of sight");
+    test.assert(!view.watch(world,eye,zero,feet,1.8,1.0,0.25) &&
+        !view.watch(world,eye,aim,feet,1.8,-1.0,0.25) &&
+        !view.watch(world,eye,aim,feet,1.8,1.0,0.0),"invalid observation");
+    world.close();
+}
+
+var main() => {
+    run(p.shared);
+    if (import("std.process").arg(1)=="full") run(p.jolt);
+    return test.report();
+}
