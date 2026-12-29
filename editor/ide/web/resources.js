@@ -10,6 +10,7 @@ import {createMaterial,useMaterial} from './surface-files.js'
 import {openGraphics,showGraphics} from './graphics-editor.js'
 import {openHUD,showHUD} from './hud-editor.js'
 import {showControls,openControls} from './input-editor.js'
+import {showNavigation} from './route-view.js'
 import {showTimeline} from './timeline.js'
 import {showAudio} from './audio-editor.js'
 import {showMotion} from './motion.js'
@@ -17,8 +18,8 @@ import {showModel} from './model.js'
 import {attachImage} from './image-view.js'
 let dispose,filter='',category='',flat=setting('flat')??true,sequence=0
 Object.assign(act,{createMaterial,useMaterial,openGraphics,openHUD,openControls})
-const groups={graphics:'画质设置',hud:'游戏界面',controls:'操作设置',scene:'场景',material:'材质',model:'模型',motion:'动画图',timeline:'时间轴',prefab:'预制体',image:'图片',texture:'纹理',script:'Bid',audio:'音频',video:'视频',font:'字体'}
-const order=['dir',...Object.keys(groups),'nav','code','json','data','text']
+const groups={graphics:'画质设置',hud:'游戏界面',controls:'操作设置',scene:'场景',material:'材质',model:'模型',motion:'动画图',nav:'导航',timeline:'时间轴',prefab:'预制体',image:'图片',texture:'纹理',script:'Bid',audio:'音频',video:'视频',font:'字体'}
+const order=['dir',...Object.keys(groups),'code','json','data','text']
 export async function viewAsset(t) {
     const target=$('viewer')
     const href=url('media',t.path),kind=typeOf(t),id=++sequence
@@ -29,6 +30,7 @@ export async function viewAsset(t) {
     if(kind==='hud'){dispose=showHUD(t,target);return}
     if(kind==='controls'){dispose=showControls(t,target);return}
     if(kind==='timeline'){dispose=showTimeline(t,target);return}
+    if(kind==='nav'&&t.text!==undefined){dispose=showNavigation(t,target);return}
     if(kind==='motion'){dispose=showMotion(t,target);return}
     if(act.model(t)){dispose=showModel(t,target);return}
     if(kind==='image'||picture(t)) {

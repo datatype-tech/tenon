@@ -17,6 +17,7 @@ import {savingSetup} from './saving.js'
 import {codeView} from './editor.js'
 import {startCompletion} from './vendor.js'
 import {standalone} from './preferences.js'
+import {routes} from './route-bake.js'
 import {mobile} from './mobile.js'
 
 function metrics() {
@@ -47,7 +48,7 @@ async function main(){
     await startProject(project)
     Object.assign(act,{metrics,search,searchPane,sceneMenu,entityMenu,hierarchy,standalone,
         complete:()=>codeView()&&startCompletion(codeView())})
-    for(const part of [layout,operations,tabs,savingSetup,diagnostics,explorer,inspector,scene,author,dockSetup,play,commands,mobile])part()
+    for(const part of [layout,operations,tabs,savingSetup,diagnostics,explorer,inspector,scene,author,dockSetup,play,commands,mobile,routes])part()
     on('active',metrics);on('change',metrics)
     await resumeProject()
     if(demo)$('message').textContent='试玩使用当前资源与预编译脚本'

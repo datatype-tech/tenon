@@ -71,6 +71,7 @@ export function nodeMenu(anchor,name) {
     const locked=name==='Game',structural=!locked&&!linked(S.scene,name)
     menu(anchor,[['Scan','定位视角',()=>$('focus').click()],['CodeXml','跳到源码',()=>sourceLine(name)],
         ['Plus','添加子实体',()=>entityMenu(anchor,name)],!locked&&null,
+        ['plane','cube','box'].includes(entity(name)?.values?.type)&&['Route','以此为地面生成导航…',()=>act.bakeNavigation(name)],
         structural&&['Pencil','重命名实体',()=>act.renameEntity(name),'F2'],
         structural&&['ListTree','更改父实体…',()=>act.chooseParent(name)],
         structural&&['Move3d','换父级并保留世界姿态…',()=>chooseOwner([name])],

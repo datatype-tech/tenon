@@ -1,4 +1,5 @@
 import {state as S,act,$,api,emit,on,debounce,guard,textOf,modified,log,ext,demo,toast} from './core.js'
+import {readNavigation} from './route-client.js'
 import {parseGraphics} from './graphics-data.js'
 import {parseHud} from './hud-data.js'
 import {readAsset} from './surface-asset.js'
@@ -28,6 +29,7 @@ function syntax(t) {
         if(motion)items.push(...bindingProblems(t,readMotion(text),text))
         else if(t.kind==='timeline')decode(text)
         else if(t.kind==='material')readAsset(text,t.path)
+        else if(t.kind==='nav')readNavigation(text)
         else if(t.kind==='graphics')parseGraphics(text)
         else if(t.kind==='hud')parseHud(text)
         else if(t.kind==='controls')parseControls(text)
@@ -36,7 +38,7 @@ function syntax(t) {
     catch(e){
         const before=textOf(t).slice(0,e.offset??+(e.message.match(/position (\d+)/)?.[1]||0))
         items.push({message:e.message,path:t.path,line:before.split('\n').length,
-            column:before.length-before.lastIndexOf('\n'),severity:'error',source:motion?'动画图':t.kind==='timeline'?'时间轴':t.kind==='controls'?'操作设置':t.kind==='hud'?'游戏界面':t.kind==='graphics'?'画质设置':t.kind==='material'?'材质':'JSON'})
+            column:before.length-before.lastIndexOf('\n'),severity:'error',source:t.kind==='nav'?'导航':motion?'动画图':t.kind==='timeline'?'时间轴':t.kind==='controls'?'操作设置':t.kind==='hud'?'游戏界面':t.kind==='graphics'?'画质设置':t.kind==='material'?'材质':'JSON'})
     }
     issues(t.path,items)
 }

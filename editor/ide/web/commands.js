@@ -56,6 +56,7 @@ function entries(){
         ['','LayoutTemplate','游戏界面 · 控件、文字与按钮',act.openHUD],
         ['','Gamepad2','操作设置 · 键鼠、手柄、触屏与提示',act.openControls],
         ['','Film','新建过场时间轴',()=>createFilm()],
+        ['','Route','从场景生成导航网格',()=>act.bakeNavigation()],
         ['','Activity','新建动画图',()=>createMotion(act.model(S.tab)?S.tab:null,file('assets')?'assets':'')],
         ['Ctrl S','Save','保存当前文档',()=>act.save()],['Ctrl Shift S','SaveAll','全部保存',()=>act.save(true)],
         ['Ctrl Shift E','Files','工程文件',()=>act.side('files')],['Ctrl Shift F','Search','全局搜索',()=>globalFind()],

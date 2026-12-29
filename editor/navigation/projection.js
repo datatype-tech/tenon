@@ -53,7 +53,8 @@ function resize() {
     context.setTransform(scale,0,0,scale,0,0);
     fit();
 }
-new ResizeObserver(resize).observe(canvas);
+const observer=new ResizeObserver(resize);
+observer.observe(canvas);
 
 function scaleAt(factor,x,y) {
     const k=Math.max(.4,Math.min(256,zoom*factor))/zoom;
@@ -98,28 +99,43 @@ function selectCell({id,point}) {
     solve();
 }
 
+const contacts=new Map();
 let drag=null;
+function gesture() {
+    const [a,b]=contacts.values();
+    if (!a) return null;
+    if (!b) return {...a,size:0};
+    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,size:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+}
 canvas.onpointerdown=e=>{
-    if (drag || e.button!==0) return;
+    if (contacts.size>=2 || e.button!==0) return;
     canvas.setPointerCapture(e.pointerId);
-    drag={id:e.pointerId,x:e.offsetX,y:e.offsetY,dx,dy,moved:false};
+    contacts.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
+    drag={...gesture(),dx,dy,moved:contacts.size===2};
 };
 canvas.onpointermove=e=>{
     if (!drag) {
         const id=pick(e.offsetX,e.offsetY).id;
         if (id!==hover) { hover=id; paint(); }
-    } else if (e.pointerId===drag.id) {
-        const x=e.offsetX-drag.x, y=e.offsetY-drag.y;
-        if (Math.hypot(x,y)>5) drag.moved=true;
-        if (drag.moved) { dx=drag.dx+x; dy=drag.dy+y; refreshProjection(); }
+    } else if (contacts.has(e.pointerId)) {
+        contacts.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
+        const point=gesture(), x=point.x-drag.x, y=point.y-drag.y;
+        if (point.size) {
+            dx+=x; dy+=y;
+            scaleAt(point.size/drag.size,point.x,point.y);
+            drag={...point,dx,dy,moved:true};
+        } else {
+            if (Math.hypot(x,y)>5) drag.moved=true;
+            if (drag.moved) { dx=drag.dx+x; dy=drag.dy+y; refreshProjection(); }
+        }
     }
 };
-canvas.onpointerup=e=>{
-    if (e.pointerId!==drag?.id) return;
-    if (!drag.moved) selectCell(pick(e.offsetX,e.offsetY));
-    drag=null;
-};
-canvas.onlostpointercapture=canvas.onpointercancel=e=>{ if (drag?.id===e.pointerId) drag=null; };
+function release(e) {
+    if (!contacts.delete(e.pointerId)) return;
+    if (e.type==="pointerup" && !drag.moved) selectCell(pick(e.offsetX,e.offsetY));
+    drag=contacts.size?{...gesture(),dx,dy,moved:true}:null;
+}
+canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=release;
 canvas.onpointerleave=()=>{hover=-1; paint();};
 canvas.onwheel=e=>{
     e.preventDefault();

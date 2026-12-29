@@ -1,6 +1,10 @@
 "use strict";
-const $ = id => document.getElementById(id);
-const {mesh, title, query: preset, worker: script, wasm} = JSON.parse($("data").textContent);
+// Offline pages own a Wasm worker. The editor mounts the same diagram
+// in a shadow root and supplies its player backend and document history.
+const studio = typeof workspacePanel === "undefined" ? null : workspacePanel;
+const owner = studio?.root || document;
+const $ = id => owner.getElementById(id);
+const {mesh, title, query: preset, worker: script, wasm} = studio?.data ?? JSON.parse($("data").textContent);
 const faces = mesh.faces;
 const vertices = mesh.points.map(p => p.length === 3 ? p : [p[0],0,p[1]]);
 const nodes = faces.map(ids => {
@@ -26,9 +30,13 @@ let result = null, mode = "start", revision = 0, active = false, sent = false;
 const undo = [];
 const tag = n => Number(n.toFixed(3)).toString();
 const asText = p => p.map(tag).join("  ·  ");
-const workerURL = URL.createObjectURL(new Blob([script],{type:"text/javascript"}));
-const runner = new Worker(workerURL);
-URL.revokeObjectURL(workerURL);
+function offline() {
+    const url = URL.createObjectURL(new Blob([script],{type:"text/javascript"}));
+    const worker = new Worker(url);
+    URL.revokeObjectURL(url);
+    return worker;
+}
+const runner = studio?.runner ?? offline();
 
 function remember() {
     undo.push(JSON.stringify({costs:mesh.costs, links:mesh.links, query}));
@@ -53,6 +61,7 @@ function dispatch() {
 }
 
 function solve() {
+    studio?.update(mesh, query);
     revision++;
     result = null;
     updatePanel();

@@ -33,14 +33,19 @@
 #axes .axis:hover,#axes .axis.active{color:#ffde72;cursor:grabbing}
 #axes text{font:700 12px var(--code);paint-order:stroke;stroke:#17191c90;stroke-width:2px}
 #visual-pane{container-type:inline-size}
-@container (max-width:510px){
+@container (max-width:540px){
   #cam span,#coords,#grid,#focus{display:none}
   #viewport-tools{left:7px;top:7px}#viewport-view{right:7px;top:7px}
   #triad{transform:scale(.8);right:36px;bottom:31px}
   .floating .square{width:26px;height:26px}
 }
 @container (max-width:346px){#cam,#reset-view{display:none}}
-@container (max-width:222px){#viewport-view{top:auto;bottom:6px}}
+@container (max-width:245px){#viewport-view{top:auto;bottom:6px}}
 .marquee{position:absolute;z-index:3;pointer-events:none;background:#f47d571f;border:1px solid #ff946f;color:#fff;
   line-height:22px;text-indent:6px;font-size:11px;text-shadow:0 1px 4px #161619;overflow:hidden;white-space:nowrap}
 .marquee.crossing{background:#599eff24;border:1px dashed #8fc5ff}
+.nav-options label{min-width:0;gap:6px}
+.nav-options select,.nav-options input{width:100%;min-width:0}
+.nav-options .nav-numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.nav-options .warning{color:var(--red)}
+.nav-options>.small{line-height:1.65}

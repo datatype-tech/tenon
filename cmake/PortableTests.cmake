@@ -59,6 +59,9 @@ if(TENON_PORTABLE_TESTS)
         tenon_test(editor.frames "${TENON_TEST_NODE}" "${frames_test}")
         find_program(TENON_TEST_CHROME google-chrome)
         if(TENON_TEST_CHROME)
+            tenon_test(editor.ide_navmesh "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/ide_navmesh.py" "${app}" "${TENON_TEST_NODE}" "${TENON_TEST_CHROME}")
+            set_tests_properties(editor.ide_navmesh PROPERTIES TIMEOUT 210 RESOURCE_LOCK tenon_wine)
             tenon_test(editor.ide_sound "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/ide_sound.py" "${app}" "${TENON_TEST_NODE}" "${TENON_TEST_CHROME}")
             set_tests_properties(editor.ide_sound PROPERTIES TIMEOUT 220 RESOURCE_LOCK tenon_wine)

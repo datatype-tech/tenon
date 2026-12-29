@@ -20,7 +20,8 @@ function run(data) {
     };
     const wasm = new WebAssembly.Instance(solver, {tenon: {emit}, wasi_snapshot_preview1: wasi}).exports;
     for (const [slot, value] of [data.mesh, data.query].entries()) {
-        const bytes = encoder.encode(JSON.stringify(value));
+        const raw = slot === 0 && data.query.bake;
+        const bytes = encoder.encode(raw ? value : JSON.stringify(value));
         const offset = wasm.input(slot, bytes.length);
         if (!offset) throw Error("输入过大或内存不足");
         new Uint8Array(wasm.memory.buffer, offset, bytes.length).set(bytes);

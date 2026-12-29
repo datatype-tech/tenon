@@ -23,6 +23,14 @@ const char* bid_fs_read(const char* path) {
     return data ? data : "";
 }
 
+// Level names are compared to the last component of the virtual filename.
+// The host has no directory lookup or file access.
+const char* bid_path_basename(const char* path) {
+    bid_clear_error();
+    const char* slash = strrchr(path, '/');
+    return slash ? slash + 1 : path;
+}
+
 int32_t bid_io_write(const char* text) {
     bid_clear_error();
     emit(1, text, strlen(text));

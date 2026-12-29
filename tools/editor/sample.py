@@ -21,7 +21,12 @@ def write(file, data):
     file.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
 
 
-def shell(dest):
+def shell(dest, engine=None):
+    from navigation import pack
+    (dest / "nav-panel.js").write_text(pack.panel(), "utf8")
+    (dest / "game").mkdir(exist_ok=True)
+    (dest / "game/nav-worker.js").write_text(pack.read("worker.js"), "utf8")
+    write(dest / "nav-kernel.json", {"wasm": pack.solver(engine or SDK / "bin/tenon")})
     for name, source in routes.STATIC.items():
         if name in {"hub.html", "hub.css", "hub.js"}:
             continue
@@ -53,7 +58,7 @@ def shell(dest):
 
 def player(root, dest):
     here = dest / "game"
-    here.mkdir()
+    here.mkdir(exist_ok=True)
     for name in [*(SDK / "portable/web-files.txt").read_text().splitlines(), "game.wasm"]:
         shutil.copyfile(root / name, here / name)
     shutil.copytree(root / "licenses", here / "licenses")
@@ -111,7 +116,7 @@ def main():
         with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".tour-") as tmp:
             stage = Path(tmp) / "site"
             stage.mkdir()
-            shell(stage)
+            shell(stage, sdk)
             content(app, stage, args.photo)
             from viewport import build
             view = Path(temp) / "Viewport"

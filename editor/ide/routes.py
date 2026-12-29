@@ -77,6 +77,9 @@ def media(handler, path, download):
 
 def get(handler, project, url):
     page = url.path[len("/editor/"):] or "index.html"
+    if page == "nav-panel.js":
+        from navigation import pack
+        return handler.reply(pack.panel().encode("utf8"), "text/javascript")
     if page in STATIC:
         file = STATIC[page]
         if page == "looks-worker.js":
@@ -163,6 +166,10 @@ def post(handler, project, length):
     if endpoint == "check":
         with COMPILER:
             result = language.check(project, data)
+    elif endpoint == "navigation":
+        from . import nav_tools
+        with RENDER:
+            result = nav_tools.solve(project, data)
     elif endpoint == "model":
         with RENDER:
             result = scene.model(project, data)

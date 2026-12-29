@@ -40,6 +40,18 @@ function grid() {
         context.fillRect(x,y,1.4,1.4);
     }
 }
+// A diagonal sliver can span the viewport without room for even one
+// digit. Require the whole label rectangle to be inside this convex face.
+function fits(p,polygon,text) {
+    const w=4*text.length+4, h=9;
+    let a=screen[polygon.at(-1)];
+    for (const key of polygon) {
+        const b=screen[key], x=b[0]-a[0], y=b[1]-a[1];
+        if (Math.abs(x*(p[1]-a[1])-y*(p[0]-a[0]))<=w*Math.abs(y)+h*Math.abs(x)) return false;
+        a=b;
+    }
+    return true;
+}
 function cell(id,onPath) {
     const polygon=faces[id];
     const cost=weight(id), closed=cost===0, focus=id===hover;
@@ -60,8 +72,8 @@ function cell(id,onPath) {
     context.lineWidth=focus ? 2 : 1;
     context.stroke();
     if ((maxX-minX)>47 && (maxY-minY)>25) {
-        const p=toScreen(nodes[id]);
-        label(p,closed ? "×" : String(id),"600 12px ui-monospace,monospace",closed?coral:"#c0d2e6b8");
+        const p=toScreen(nodes[id]), name=closed ? "×" : String(id);
+        if (fits(p,polygon,name)) label(p,name,"600 12px ui-monospace,monospace",closed?coral:"#c0d2e6b8");
     }
 }
 function drawLink(link,id,used) {

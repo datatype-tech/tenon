@@ -68,6 +68,7 @@ def check():
                 subprocess.run([node, driver, url], check=True, timeout=360, env=env)
                 subprocess.run([node, driver.with_name("ide_projects.mjs"), url, tmp], check=True, timeout=180, env=env)
                 subprocess.run([node, driver.with_name("ide_sound.mjs"), url, "tour"], check=True, timeout=160, env=env)
+                subprocess.run([node, driver.with_name("ide_navmesh.mjs"), url, "tour"], check=True, timeout=150, env=env)
                 check_movie(tmp)
                 reopened = Path(tmp) / "reopened"
                 with zipfile.ZipFile(Path(tmp) / "Gallery.zip") as archive:

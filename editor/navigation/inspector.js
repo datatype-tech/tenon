@@ -98,7 +98,7 @@ function updatePanel(error) {
     $("expanded").textContent=result?.expanded ?? "—";
     for (const key of positions) for (let axis=0;axis<3;axis++) {
         const field=$(key+axis);
-        if (document.activeElement!==field) field.value=tag(query[key][axis]);
+        if (owner.activeElement!==field) field.value=tag(query[key][axis]);
     }
     for (const key of ["width","snap"]) $(key).value=query[key];
     $("connections").hidden=mesh.version===1;

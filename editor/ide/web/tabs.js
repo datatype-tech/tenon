@@ -8,7 +8,7 @@ import {discard,protectTabs,recover,remember} from './drafts.js'
 import {codeView,prepare,setView,position,undo,cursor,markers} from './editor.js'
 import {undoDepth,redoDepth} from './vendor.js'
 
-export const visual=t=>t?.kind==='scene'||t?.kind==='motion'||t?.kind==='timeline'||['controls','hud','graphics','material'].includes(t?.kind)||typeOf(t)==='model'&&t?.text!==undefined
+export const visual=t=>t?.kind==='nav'&&t.text!==undefined||t?.kind==='scene'||t?.kind==='motion'||t?.kind==='timeline'||['controls','hud','graphics','material'].includes(t?.kind)||typeOf(t)==='model'&&t?.text!==undefined
 async function load(path,mode) {
     const f=file(path)
     if(!f)throw Error('工程中找不到 '+path)
@@ -67,7 +67,7 @@ function activate(t) {
     $('modes').hidden=!visual(t);$('split').disabled=!visual(t)&&!debugging&&(!code||S.playing)
     $('split').title=debugging?'并排显示代码与游戏':pair?'合并编辑栏':visual(t)?'拆分代码与视口':'并排编辑文件'
     $('split').setAttribute('aria-label',$('split').title)
-    if(visual(t))$('visual').childNodes[1].textContent=scene?'场景':t.kind==='motion'?'动画图':t.kind==='timeline'?'时间轴':t.kind==='controls'?'操作':t.kind==='hud'?'界面':t.kind==='graphics'?'画质':t.kind==='material'?'材质':'模型'
+    if(visual(t))$('visual').childNodes[1].textContent=scene?'场景':t.kind==='nav'?'导航':t.kind==='motion'?'动画图':t.kind==='timeline'?'时间轴':t.kind==='controls'?'操作':t.kind==='hud'?'界面':t.kind==='graphics'?'画质':t.kind==='material'?'材质':'模型'
     for(const name of ['source','visual','split'])$(name).setAttribute('aria-pressed',t?.mode===name)
     if(debugging||pair)$('split').setAttribute('aria-pressed',!!split)
     $('crumb-bar').hidden=empty

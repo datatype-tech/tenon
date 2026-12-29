@@ -60,6 +60,24 @@ def read(name):
     return (HERE / name).read_text("utf8")
 
 
+def code():
+    return "\n".join(read(name + ".js") for name in ("model", "projection", "map", "inspector", "editor"))
+
+
+def panel():
+    """Package the inspector as a CSP-safe ES module. Only SDK markup goes into HTML."""
+    html = read("index.html").split("<body>", 1)[1].split("<script", 1)[0]
+    html = html.replace("增删连接会写入导出的网格", "增删连接会更新当前文档")
+    style = (read("layout.css").replace(":root", ":host").replace("body {", ".body {")
+             .replace("@media (max-width:", "@container (max-width:")
+             .replace("dvh", "cqh").replace("svh", "cqh").replace("vw", "cqw"))
+    style += read("embedded.css")
+    content = json.dumps('<style>' + style + '</style><div class="body">' + html + '</div>')
+    return ("export function mount(workspacePanel) {\n"
+            "workspacePanel.root.innerHTML=" + content + ";\n" + code() +
+            "\nreturn () => { observer.disconnect(); cancelAnimationFrame(frame); };\n}\n")
+
+
 def main():
     parser = argparse.ArgumentParser(prog="tenon navmesh", description=__doc__)
     parser.add_argument("engine", type=Path, help=argparse.SUPPRESS)
@@ -77,10 +95,10 @@ def main():
                    query=json.loads(route.read_bytes()) if route else None, wasm=solver(engine),
                    worker=read("worker.js"))
     data = json.dumps(payload, separators=(",", ":"), ensure_ascii=True, allow_nan=False).replace("<", "\\u003c")
-    code = "\n".join(read(name + ".js") for name in ("model", "projection", "map", "inspector", "editor"))
-    digest = b64encode(sha256(code.encode()).digest()).decode("ascii")
+    script = code()
+    digest = b64encode(sha256(script.encode()).digest()).decode("ascii")
     page = read("index.html").replace("{{HASH}}", digest).replace("{{CSS}}", read("layout.css"))
-    page = page.replace("{{CODE}}", code).replace("{{PAYLOAD}}", data)
+    page = page.replace("{{CODE}}", script).replace("{{PAYLOAD}}", data)
     output.write_bytes(page.encode("utf-8"))
     print("Tenon | offline navigation inspector |", output)
 

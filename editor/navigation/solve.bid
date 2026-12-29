@@ -1,1 +1,28 @@
-var main() => import("engine.navigation.request").run("mesh.tnav","query.json");
+// The inspector and the project editor run the same Bid paths as the CLI.
+// A bake receives level source text in place of a serialized TNAV.
+private var std=import("std");
+
+private var fail(message) => {
+    std.io.write_error(message);
+    return 2;
+}
+
+var main() => {
+    const input=std.result(std.fs.read("query.json"));
+    const data=std.result(std.json.parse(input.value));
+    if (!input.ok || !data.ok || data.value.kind()!="object") return fail("invalid request");
+    var f=import("engine.tml.fields").Fields(data.value);
+    if (!f.has("bake")) return import("engine.navigation.request").run("mesh.tnav","query.json");
+    const file=f.text("bake","");
+    const floor=f.text("floor","");
+    const cell=f.number("cell",0.25);
+    const height=f.number("height",1.8);
+    const radius=f.number("radius",0.3);
+    const space=f.text("space","xyz");
+    if (f.error!="" || floor=="" || file=="" || (space!="xyz" && space!="xz")) return fail("invalid bake options");
+    const source=std.result(std.fs.read("mesh.tnav"));
+    if (!source.ok) return fail("invalid level");
+    var build=import("engine.navigation.bake").Builder();
+    if (!build.build(source.value,file,floor,cell,radius,height,space=="xyz")) return fail(build.error);
+    return std.io.write(build.text) ? 0 : 2;
+}

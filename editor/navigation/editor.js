@@ -1,5 +1,5 @@
-document.title=title+" · Tenon 导航检查器";
-document.querySelector("h1").textContent=title;
+if (!studio) document.title=title+" · Tenon 导航检查器";
+owner.querySelector("h1").textContent=title;
 $("info").textContent=faces.length.toLocaleString()+" 个面  ·  "+(mesh.version===2 ? "三维" : "平面")+"导航";
 $("undo").onclick=restore;
 $("save-mesh").onclick=()=>download("-edited.tnav",mesh);
