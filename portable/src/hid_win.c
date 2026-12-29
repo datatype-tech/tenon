@@ -50,6 +50,16 @@ void port_hid_event(HRAWINPUT ref) {
     } packet;
     UINT size = sizeof(packet);
     UINT read = GetRawInputData(ref, RID_INPUT, &packet, &size, sizeof(RAWINPUTHEADER));
+    if (read <= sizeof(packet) && read >= offsetof(RAWINPUT, data.mouse) + sizeof(RAWMOUSE) &&
+        packet.input.header.dwType == RIM_TYPEMOUSE && input.pointer.locked) {
+        const RAWMOUSE* m = &packet.input.data.mouse;
+        if (!(m->usFlags & MOUSE_MOVE_ABSOLUTE)) {
+            Box2 bounds = port_client_area();
+            relative_move(&input.pointer, m->lLastX, m->lLastY, bounds.w, bounds.h);
+            input.device = 2;
+        }
+        return;
+    }
     size_t offset = offsetof(RAWINPUT, data.hid.bRawData);
     if (read > sizeof(packet) || read <= offset || packet.input.header.dwType != RIM_TYPEHID)
         return;
@@ -74,12 +84,17 @@ int port_hid_pad(void) {
     int keys = 0;
     for (unsigned i = 0; i < 8; ++i) {
         SonyPad state = slots[i].state;
-        if (!state.keys && abs(state.move) <= 5242 && abs(state.aim) <= 5570)
+        if (!state.keys && abs(state.move) <= 5242 && abs(state.aim) <= 5570 &&
+            (!input.dual || (abs(state.turn) <= 5570 && abs(state.forward) <= 5570)))
             continue;
         keys |= state.keys;
         input.device = 3;
         if (abs(state.move) > abs(input.move))
             input.move = state.move;
+        if (input.dual && abs(state.forward) > abs(input.forward))
+            input.forward = state.forward;
+        if (input.dual && abs(state.turn) > abs(input.turn))
+            input.turn = state.turn;
         if (abs(state.aim) > abs(input.aim))
             input.aim = state.aim;
     }

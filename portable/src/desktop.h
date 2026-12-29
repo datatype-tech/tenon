@@ -1,16 +1,30 @@
 #ifndef TENON_DESKTOP_H
 #define TENON_DESKTOP_H
 #include "bindings.h"
+#include "relative.h"
 typedef struct {
     KeyBindings bindings;
     int held, edge, x, y, controller, mouse, move, aim;
     int device, wheel, origin_x, origin_y;
-    bool running, fullscreen, orbit, menu;
+    int forward, turn;
+    Relative pointer;
+    bool running, fullscreen, orbit, menu, dual, modal;
 } Input;
 typedef struct {
     int x, y, w, h;
 } Box2;
 extern Input input;
+// Use Q/E only when the game asks for a separate look stick and neither
+// source has an explicit project binding. Opposite keys cancel each other.
+static inline void port_turn_keys(bool left, bool right) {
+    if (!input.dual)
+        return;
+    int axis = (right && !input.bindings.keys['E']) - (left && !input.bindings.keys['Q']);
+    if (axis) {
+        input.turn = axis * 32767;
+        input.device = 0;
+    }
+}
 enum { DEBUG_INFO = 1 << 24, DEBUG_HOLD = 1 << 25, DEBUG_STEP = 1 << 26 };
 enum { AA_KEY = 1 << 28, FILTER_KEY = 1 << 29, VIEW_KEY = 1 << 30 };
 extern const char* const port_aa[5];

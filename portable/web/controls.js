@@ -1,4 +1,5 @@
 import {feedback, gamepads, inputMap} from './gamepad.js';
+import {dualControls} from './dual.js';
 const keys = {
     ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4 | 2097152, KeyW: 16,
     ArrowDown: 8, KeyI: 524288, KeyS: 1048576, Space: 16, KeyJ: 32, KeyK: 64, ShiftLeft: 64, KeyL: 128,
@@ -12,7 +13,8 @@ export function controls(canvas, enableAudio, enabled = true) {
     const {route,rumble} = feedback(enabled);
     const devices = new Map(), pads = gamepads(profile.pad, route);
     let primary = false;
-    const orbit = () => canvas.dataset.orbit === '1';
+    const dual = dualControls(canvas,profile);
+    const orbit = () => dual.enabled() ? 2 : canvas.dataset.orbit==='1';
     const sources = ['keyboard','touch','mouse','playstation','gamepad'];
     let source = window.matchMedia('(pointer:coarse)').matches ? 1 : 0;
     const queue = [];
@@ -36,6 +38,8 @@ export function controls(canvas, enableAudio, enabled = true) {
         if (event.target.closest?.('input,select,textarea,[contenteditable]')) return;
         if (event.code === 'F11' || event.target.closest?.('#library,#display,#inspector,#studio')) return;
         if (event.target.closest?.('button,a') && ['Space', 'Enter', 'Tab'].includes(event.code)) return;
+        if (dual.lock() && event.code==='Escape') return;
+        if (dual.key(event,true)) { event.preventDefault(); source=0; return; }
         const mask = profile.keys.get(event.code) ?? ((orbit() && camera[event.code]) || keys[event.code]);
         if (mask && (event.code !== 'Tab' || document.activeElement === canvas)) {
             event.preventDefault();
@@ -47,8 +51,9 @@ export function controls(canvas, enableAudio, enabled = true) {
     canvas.addEventListener('focus', () => {
         document.querySelector('#tenon-input:not([hidden])')?.focus({preventScroll:true});
     });
-    window.addEventListener('keyup', event => put(event.code, 0));
+    window.addEventListener('keyup', e => { dual.key(e,false); put(e.code,0); });
     function clear() {
+        dual.clear();
         devices.clear();
         queue.length = 0;
         held = 0;
@@ -59,6 +64,7 @@ export function controls(canvas, enableAudio, enabled = true) {
         pads(null);
         for (const btn of document.querySelectorAll('#tenon-player .pressed')) btn.classList.remove('pressed');
     }
+    canvas.addEventListener('tenonmenu',clear);
     window.addEventListener('blur', clear);
     window.addEventListener('pagehide',clear);
     document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
@@ -76,16 +82,18 @@ export function controls(canvas, enableAudio, enabled = true) {
         y = Math.floor((event.clientY - rect.top) * canvas.height / rect.height);
     };
     canvas.addEventListener('pointermove', e => {
+        if (dual.motion(e)) return;
         if (edge & 65536) store();
         if (e.pointerId === pointer || pointer === null) locate(e);
     });
     canvas.addEventListener('contextmenu', event => event.preventDefault());
     canvas.addEventListener('pointerdown', event => {
+        if (dual.down(event)) { point(event); return; }
         if (pointer !== null || ![0,2].includes(event.button)) return;
         beforePress();
         point(event);
         pointer = event.pointerId;
-        canvas.setPointerCapture(pointer);
+        if (!dual.lock()) canvas.setPointerCapture(pointer);
         const writing = document.querySelector('#tenon-input:not([hidden])');
         if (writing) event.preventDefault();
         (writing || canvas).focus({preventScroll: true});
@@ -96,11 +104,12 @@ export function controls(canvas, enableAudio, enabled = true) {
             originY = y;
         }
         primary = !event.button;
-        put('mouse', primary ? 32 : (profile.keys.get('MouseRight') ?? 128));
+        const drag=dual.enabled() && event.pointerType==='touch';
+        put('mouse', primary ? (drag ? 0 : 32) : (profile.keys.get('MouseRight') ?? 128));
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
         canvas.addEventListener(type, event => {
-            if (event.pointerId !== pointer) return;
+            if (dual.up(event) || event.pointerId !== pointer) return;
             if (type === 'pointerup') locate(event);
             else x = y = -1;
             pointer = null;
@@ -149,6 +158,7 @@ export function controls(canvas, enableAudio, enabled = true) {
     };
     function read() {
         const state = [held,edge,x,y,analog.move,analog.aim,source,wheel,originX,originY];
+        if (dual.enabled()) dual.sample(state,analog);
         if (leave) x = y = -1;
         wheel = edge = 0;
         return state;
@@ -168,7 +178,7 @@ export function controls(canvas, enableAudio, enabled = true) {
         poll();
         const state = queue.shift() || read();
         canvas.dataset.input = sources[state[6]];
-        const target = new Int32Array(memory.buffer,ptr,11);
+        const target = new Int32Array(memory.buffer,ptr,dual.enabled()?17:11);
         target.set(state);
         target[10] = +skip;
     }

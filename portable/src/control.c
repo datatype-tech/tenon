@@ -4,10 +4,19 @@
 #include "photo.h"
 #include <math.h>
 
+Input input = {.x = -1, .y = -1, .running = true};
+int config[OPTIONS] = {
+    0, 0, 0, -1, 0, 0, -1, -1, 2, [EFFECTS] = 1, [ANTIALIAS] = -1, [FILTER_GAIN] = 75};
+int limit, stride;
+
 // Desktop windows have no host page or on-screen touch controls.
 int32_t tenon_port_pad(int32_t kind, int32_t mask, const char* mark, const char* label) {
-    if (kind == -2)
+    if (kind == -2) {
         input.orbit = mask != 0;
+        input.dual = mask == 2;
+    }
+    if (kind == -4)
+        input.modal = mask != 0;
     if (kind == -3)
         return port_bind(&input.bindings, mark, mask);
     (void)label;
@@ -36,7 +45,13 @@ int32_t tenon_port_input(int32_t index) {
                    input.wheel,
                    input.origin_x,
                    input.origin_y,
-                   port_skip_draw};
+                   port_skip_draw,
+                   input.forward,
+                   input.turn,
+                   (int)lround(input.pointer.dx * 65536),
+                   (int)lround(input.pointer.dy * 65536),
+                   input.pointer.cancel,
+                   input.pointer.locked};
     return (unsigned)index < sizeof(state) / sizeof(*state) ? state[index] : 0;
 }
 

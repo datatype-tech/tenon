@@ -1,9 +1,11 @@
-function duration(text) {
+export function duration(text) {
     const lines = text.replace(/\r?\n$/, '').split(/\r?\n/);
     const header = lines.shift();
-    if (!/^TENON (?:1 60|2 60 INTRO|[34] 60(?: INTRO)?)$/.test(header)) throw new Error();
-    const extended = /^TENON [34] /.test(header);
-    if (header.startsWith('TENON 4 ')) {
+    if (!/^TENON (?:1 60|2 60 INTRO|[345] 60(?: INTRO)?)$/.test(header)) throw new Error();
+    const extended = /^TENON [345] /.test(header);
+    const dual = header.startsWith('TENON 5 ');
+    if (dual && lines[0]==='-') lines.shift();
+    else if (dual || header.startsWith('TENON 4 ')) {
         const data = lines.shift();
         if (!data || data.length > 512) throw new Error();
         const state = JSON.parse(data);
@@ -17,8 +19,13 @@ function duration(text) {
     }
     let ticks = 0n;
     for (const line of lines) {
-        if (!/^\d{1,17}$/.test(line) || (!extended && line.length>15)) throw new Error();
-        const count = BigInt(line) / (extended ? 256n : 1n) / 16646400n;
+        let run = line;
+        if (dual) {
+            const pair = /^(\d{1,17}) (\d{1,5})$/.exec(line);
+            if (!pair || Number(pair[2])>=65025) throw new Error();
+            run=pair[1];
+        } else if (!/^\d{1,17}$/.test(line) || (!extended && line.length>15)) throw new Error();
+        const count = BigInt(run) / (extended ? 256n : 1n) / 16646400n;
         ticks += count;
         if (!count || ticks>21600000n) throw new Error();
     }

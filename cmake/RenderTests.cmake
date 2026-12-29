@@ -81,6 +81,7 @@ tenon_bid_test(weather.compute weather compute)
 set_tests_properties(weather.cpu weather.vulkan weather.compute PROPERTIES
     ENVIRONMENT "TENON_ASSETS=${CMAKE_CURRENT_SOURCE_DIR}/samples")
 set_tests_properties(weather.vulkan weather.compute PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
+tenon_bid_test(platform.dual_stick look "${CMAKE_BINARY_DIR}/look.tnr")
 tenon_bid_test(ui.form form "${CMAKE_BINARY_DIR}/form.tnr")
 tenon_cli_test(outdoors water water_vk water_compute atmosphere)
 set_tests_properties(cli.water_vk cli.water_compute PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)

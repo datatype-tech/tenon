@@ -157,3 +157,18 @@ kbd {
   footer, .touch { pointer-events: none }
   .touch button { pointer-events: auto }
 }
+
+/* Independent touch movement for games using Pad.dual_stick(). */
+#tenon-game[data-orbit="2"] { cursor: grab }
+#tenon-game[data-orbit="2"]:active { cursor: grabbing }
+.tenon-stick {
+  position: absolute; z-index: 3; pointer-events: none; transform: translate(-50%,-50%);
+  border: 1px solid #ffffffe0; border-radius: 50%; background: #09111c3d;
+  box-shadow: inset 0 0 0 6px #10192120, 0 3px 14px #0003;
+}
+.tenon-stick::before {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 41%; height: 41%; background: #fffaffcb;
+  border-radius: 50%; box-shadow: 0 3px 11px #0004;
+  transform: translate(calc(-50% + var(--dx)),calc(-50% + var(--dy)));
+}

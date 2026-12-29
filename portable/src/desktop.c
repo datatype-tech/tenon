@@ -10,12 +10,8 @@
 #include <math.h>
 static bool photo_saved;
 
-Input input = {.x = -1, .y = -1, .running = true};
 bool headless = false;
 int renderer;
-int config[OPTIONS] = {
-    0, 0, 0, -1, 0, 0, -1, -1, 2, [EFFECTS] = 1, [ANTIALIAS] = -1, [FILTER_GAIN] = 75};
-int limit, stride;
 bool port_debug;
 static bool hold;
 static int ticks, frames, step_budget, batch;
@@ -122,9 +118,11 @@ static bool poll_debug(void) {
 }
 
 int32_t tenon_port_pump(void) {
-    if (limit && ticks >= limit) return 0;
+    if (limit && ticks >= limit)
+        return 0;
     int steps = port_realtime ? port_pace_tick(ticks, stride, limit) : stride;
     input.wheel = 0;
+    relative_frame(&input.pointer);
     if (!headless && stride && limit) {
         // Explicit stride makes an offline capture reproducible, even
         // when shader compilation takes longer than a simulation tick.
@@ -149,10 +147,12 @@ int32_t tenon_port_pump(void) {
     }
     if (limit)
         steps = low(steps, limit - ticks);
-    if (!batch) port_video_begin(!frames);
+    if (!batch)
+        port_video_begin(!frames);
     ticks += steps;
     step_budget = steps;
-    if (!batch) port_metrics_begin();
+    if (!batch)
+        port_metrics_begin();
     batch += steps;
     return steps;
 }

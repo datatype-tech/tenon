@@ -1,0 +1,78 @@
+private var test=import("std.test");
+private var input=import("engine.gameplay.command");
+private var replay=import("engine.gameplay.replay");
+private var fs=import("std.fs");
+private var math=import("std.math");
+
+private var near(a,b) => math.abs(a-b)<0.00001;
+
+private var camera() => {
+    var pad=import("engine.ui.pad").Pad();
+    const copy=pad;
+    pad.orbit();
+    test.assert(!copy.dual() && copy.camera(),"legacy orbit");
+    pad.dual_stick();
+    test.assert(copy.dual() && copy.camera(),"pad copied before begin");
+    test.assert(pad.publish((kind,mask,label,hint)=>kind== -2 && mask==2 ? 1 : 0),"host mode");
+    var look=import("engine.gameplay.look").Look();
+    var c=input.Command();
+    c.aim=0.7;
+    c.move= -0.8;
+    look.drag(144,80,100,90,600,300,true,false);
+    look.drag(145,85,100,90,600,300,false,true);
+    var side=0.0;
+    var up=0.0;
+    for (i in 0..6) {
+        const step=look.apply(c);
+        test.assert(step.move== -0.8 && step.aim==0.7,"movement during drag");
+        side+=step.turn;
+        up+=step.pitch;
+    }
+    test.assert(near(side,4.5) && near(up,0.5),"consume displacement once across catch-up ticks");
+    look.drag(99,129,99,129,640,360,true,false);
+    look.drag(298,388,298,388,1920,1080,false,false);
+    test.assert(near(look.apply(c).turn,0.0),"resized under a stationary pointer");
+    look.impulse(0.1,0.1);
+    look.drag(-1,-1,0,0,640,360,false,true);
+    test.assert(look.apply(c).look_code()==0,"cancel clears residual turn");
+    c.turn=0.75; c.pitch= -0.2;
+    look.impulse(0.02,-0.05);
+    const mixed=look.apply(c);
+    test.assert(mixed.turn==1.0 && mixed.pitch== -1.0,"stick and mouse clamp");
+}
+
+var main() => {
+    camera();
+    var c=input.Command();
+    const base=c.encode();
+    test.assert(c.look_code()==0 && !c.decode_look(-1) && !c.decode_look(65025),"axis bounds");
+    var ok=true;
+    for (i in 0..65025)
+        if (!c.decode_look(i) || c.look_code()!=i || c.encode()!=base) ok=false;
+    test.assert(ok && c.decode(base) && c.look_code()==0,"all 65,025 look words and old command");
+    const file=import("std.process").arg(1);
+    const words=[0,65024,65024,13,13,0,64000,0];
+    const actions=[1,1,1,1,255,255,255,0];
+    var tape=replay.Tape();
+    tape.intro=true;
+    test.assert(!tape.capture(base,0,65025) && !tape.capture(base,256,5),"invalid extra fields");
+    for (i in 0..words.length()) test.assert(tape.capture(base,actions[i],words[i]),"capture");
+    for (i in 0..2) {
+        if (i==1) tape.profile=import("engine.gameplay.preferences").Preferences().header();
+        test.assert(tape.save(file),"v5 save");
+        var read=replay.Tape();
+        test.assert(read.load(file) && read.ticks==words.length() && read.intro &&
+            read.profile==tape.profile,"intro and settings");
+        for (k in 0..words.length())
+            test.assert(read.next()==base && read.look()==words[k] && read.action()==actions[k],"RLE playback");
+        test.assert(read.next()== -1,"end");
+    }
+    var read=replay.Tape();
+    for (line in ["4269793280","4269793280 65025","4269793280 1 0","0 3","4269793280 -1",
+                  "123456789012345678 4","4269793280 000001"," 12345","4269793280 "]) {
+        test.assert(fs.write(file,"TENON 5 60\n-\n"+line+"\n") && !read.load(file),"malformed v5");
+    }
+    test.assert(fs.write(file,"TENON 1 60\n16646400\n") && read.load(file) &&
+        read.next()==0 && read.action()==0 && read.look()==0,"reload a v1 tape");
+    return test.report();
+}

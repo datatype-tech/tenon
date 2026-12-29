@@ -29,11 +29,17 @@ var Controls() => {
     private var tapped_guard=false;
 
     private var camera=false;
+    private var dual=false;
+    private var turn=0;
+    private var pitch=0;
+    private var look=import("engine.gameplay.look").Look();
     private var hud_input=import("engine.ui.hud_input").Gesture();
     private var orbit=import("engine.gameplay.orbit").Orbit();
     var bind() => this.configure(false);
     var configure(enabled) => this.apply(enabled,import("engine.gameplay.bindings").Profile());
-    var apply(enabled,profile) => {
+    var apply(enabled,profile) => this.install(enabled,false,profile);
+    var install(enabled,twin,profile) => {
+        dual=twin;
         camera=enabled;
         move=actions.action("move");
         aim=actions.action("aim");
@@ -74,7 +80,15 @@ var Controls() => {
         actions.button(move,2,13,-1.0);
         actions.button(move,2,14,1.0);
         actions.stick(move,0,1.0,0.16);
-        actions.stick(aim,3,-1.0,0.17);
+        actions.stick(aim,dual ? 1 : 3,-1.0,0.17);
+        if (dual) {
+            turn=actions.action("turn");
+            pitch=actions.action("pitch");
+            actions.stick(turn,2,1.0,0.17);
+            actions.stick(pitch,3,-1.0,0.17);
+            if (profile.action("Q","")=="") actions.key(turn,"Q",-1.0);
+            if (profile.action("E","")=="") actions.key(turn,"E",1.0);
+        }
         return import("engine.platform.bindings").configure(actions,profile,camera);
     }
 
@@ -87,26 +101,39 @@ var Controls() => {
         current.guard=!modal && actions.held(guard);
     }
 
-    var consume() => {
+    var consume() => this.take().encode();
+    var take() => {
         var cmd=current;
-        if (camera) cmd=orbit.apply(cmd);
+        if (dual) cmd=look.apply(cmd);
+        else if (camera) cmd=orbit.apply(cmd);
         cmd.fire=cmd.fire || tapped_fire;
         cmd.guard=cmd.guard || tapped_guard;
         tapped_fire=false;
         tapped_guard=false;
         current.clear_edges();
-        return hud_input.apply(cmd).encode();
+        return hud_input.apply(cmd);
     }
 
     var poll(menu,width,height) => this.poll_ui(menu,width,height,EmptyHUD());
     var poll_ui(menu,width,height,hud) => {
+        if (dual) platform.look(menu.count()==0 ? 1 : 0);
         const state=platform.poll();
         if (state<=0) return state;
         actions.update();
         const left=platform.button(1,1);
         const touch=hud_input.sample(hud,menu.count()>0,width,height,left/2%2!=0,left/4%2!=0,
             platform.pointer(2),platform.pointer(3),platform.pointer(0),platform.pointer(1));
-        if (camera && menu.count()==0 && !touch) {
+        if (dual) {
+            const usable=menu.count()==0 && !touch;
+            current.turn=usable ? actions.value(turn) : 0.0;
+            current.pitch=usable ? actions.value(pitch) : 0.0;
+            const view=platform.look(-1);
+            if (view>=2) look.clear();
+            if (usable && view%2==1) look.impulse(platform.axis(1,8),platform.axis(1,9));
+            else if (usable) look.drag(platform.pointer(0),platform.pointer(1),platform.pointer(2),platform.pointer(3),
+                width,height,left/2%2!=0,left/4%2!=0);
+            else look.clear();
+        } else if (camera && menu.count()==0 && !touch) {
             orbit.sample(platform.pointer(0),platform.pointer(1),platform.pointer(2),platform.pointer(3),
                 width,height,left/2%2!=0,left/4%2!=0,platform.axis(1,5));
         } else orbit.clear();

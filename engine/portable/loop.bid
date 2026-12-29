@@ -59,7 +59,12 @@ private var controls(config,first) => {
     cmd.move=(down(held,2) ? 1.0 : 0.0)-(down(held,1) ? 1.0 : 0.0);
     cmd.aim=(down(held,524288) ? 1.0 : 0.0)-(down(held,1048576) ? 1.0 : 0.0);
     if (!modal && cmd.move==0.0) cmd.move=stick(api.input(4),0.16);
-    if (cmd.aim==0.0) cmd.aim=stick(api.input(5),0.17);
+    const dual=config.game.pad.dual();
+    if (cmd.aim==0.0) cmd.aim=stick(api.input(dual ? 11 : 5),0.17);
+    if (!modal && dual) {
+        cmd.turn=stick(api.input(12),0.17);
+        cmd.pitch=stick(api.input(5),0.17);
+    }
     cmd.reset=down(edge,1024) && !sub;
     cmd.mute=down(edge,2048);
     if (!modal) {
@@ -97,13 +102,20 @@ private var run(game,cfg) => {
     var ticks=0;
     var touch=import("engine.ui.hud_input").Gesture();
     var orbit=import("engine.gameplay.orbit").Orbit();
+    var look=import("engine.gameplay.look").Look();
     const camera=cfg.game.pad.camera();
+    const dual=cfg.game.pad.dual();
     const replay=cfg.game.replay!="";
     const automatic=cfg.game.record!="";
     const track=automatic || api.option(11)==2;
     var recorded=import("engine.gameplay.replay").Tape();
     if (!recorded.start(game,cfg.game,track,api.progress)) return false;
+    var modal=false;
     while (!replay || ticks<cfg.game.tape.ticks) {
+        if (dual && modal!=(cfg.game.menu.count()>0)) {
+            modal=!modal;
+            if (api.pad(-4,modal ? 1 : 0,"","")!=1) return false;
+        }
         const budget=api.pump();
         if (budget<0) return false;
         const edge=api.input(1);
@@ -116,7 +128,14 @@ private var run(game,cfg) => {
             cfg.game.pad.update(api.input(6));
             const captured=touch.sample(cfg.game.overlay,cfg.game.menu.count()>0,capture.width,capture.height,
                 down(edge,32768),down(edge,65536),api.input(8),api.input(9),api.input(2),api.input(3));
-            if (camera && cfg.game.menu.count()==0 && !captured)
+            if (dual) {
+                if (api.input(15)!=0) look.clear();
+                if (cfg.game.menu.count()>0 || captured) look.clear();
+                else if (api.input(16)!=0)
+                    look.impulse(api.input(13)/65536.0,api.input(14)/65536.0);
+                else look.drag(api.input(2),api.input(3),api.input(8),api.input(9),capture.width,capture.height,
+                    down(edge,32768),down(edge,65536));
+            } else if (camera && cfg.game.menu.count()==0 && !captured)
                 orbit.sample(api.input(2),api.input(3),api.input(8),api.input(9),capture.width,capture.height,
                     down(edge,32768),down(edge,65536),api.input(7)*1.0);
             else orbit.clear();
@@ -125,16 +144,17 @@ private var run(game,cfg) => {
         for (i in 0..steps) {
             var cmd=input.Command();
             if (replay) {
-                if (!cmd.decode(cfg.game.tape.next())) return false;
+                if (!cmd.decode(cfg.game.tape.next()) || !cmd.decode_look(cfg.game.tape.look())) return false;
                 cmd.ui=cfg.game.tape.action();
             } else {
                 var raw=cfg.game.demo ? game.pilot() : controls(cfg,i==0);
-                if (camera && !cfg.game.demo) raw=orbit.apply(raw);
+                if (dual && !cfg.game.demo) raw=look.apply(raw);
+                else if (camera && !cfg.game.demo) raw=orbit.apply(raw);
                 if (!cfg.game.demo) raw=touch.apply(raw);
-                if (!cmd.decode(raw.encode())) return false;
+                if (!cmd.decode(raw.encode()) || !cmd.decode_look(raw.look_code())) return false;
                 cmd.ui=cfg.game.demo ? 0 : cfg.game.menu.events.consume();
             }
-            if (track && !recorded.record(cmd.encode(),cmd.ui)) return false;
+            if (track && !recorded.capture(cmd.encode(),cmd.ui,cmd.look_code())) return false;
             if (scripts.enabled()) {
                 if (!scripts.begin(ticks+cfg.game.resume_tick+1)) return false;
                 scripts.input(cmd);

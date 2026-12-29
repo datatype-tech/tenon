@@ -23,6 +23,7 @@ void port_hid_event(HRAWINPUT ref);
 void port_reset_keys(void);
 void port_press(int key, bool down);
 #include "display_win.h"
+#include "relative_win.h"
 static int paint(HDC dc) {
     info.bmiHeader.biWidth = screen.width;
     info.bmiHeader.biHeight = -screen.height;
@@ -30,6 +31,8 @@ static int paint(HDC dc) {
                          screen.height, screen.pixels, &info, DIB_RGB_COLORS, SRCCOPY);
 }
 static LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM k, LPARAM l) {
+    if (view_message(w, &msg, k))
+        return TRUE;
     if (port_text(w, msg, k, l))
         return 0;
     switch (msg) {
@@ -113,6 +116,8 @@ static LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM k, LPARAM l) {
     return DefWindowProcW(w, msg, k, l);
 }
 void port_poll(void) {
+    if (input.pointer.locked && !view_allowed())
+        port_mouse_leave();
     MSG msg;
     while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
         if (msg.message == WM_QUIT)
@@ -134,7 +139,7 @@ bool port_open_window(const char* title) {
     desktop_dpi();
     QueryPerformanceFrequency(&frequency);
     HINSTANCE instance = GetModuleHandleW(NULL);
-    WNDCLASSW cls = {.style = CS_OWNDC,
+    WNDCLASSW cls = {.style = CS_OWNDC | CS_DBLCLKS,
                      .lpfnWndProc = procedure,
                      .hInstance = instance,
                      .hCursor = LoadCursorW(NULL, IDC_ARROW),

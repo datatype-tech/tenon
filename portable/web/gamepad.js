@@ -38,14 +38,17 @@ export function controller(pad, orbit, profile=normal) {
     }
     const move = axis(pad.axes[0]);
     const aim = axis(-pad.axes[raw ? 5 : 3]);
+    const forward = orbit===2 ? axis(-pad.axes[1]) : 0;
+    const turn = orbit===2 ? axis(pad.axes[2]) : 0;
     if (orbit && (mask & 4)) mask |= 524288;
     if (orbit && (mask & 8)) mask |= 1048576;
     if (move < -15000) mask |= 4194304;
     if (move > 15000) mask |= 8388608;
     if (pad.axes[1] < -.3) mask |= 4;
     if (pad.axes[1] > .3) mask |= 8;
-    const active = !!mask || Math.abs(move)>5242 || Math.abs(aim)>5570;
-    return {mask,move,aim,active,device:ps ? 3 : 4};
+    const active = !!mask || Math.abs(move)>5242 || Math.abs(aim)>5570 ||
+        Math.abs(forward)>5570 || Math.abs(turn)>5570;
+    return {mask,move,aim,forward,turn,active,device:ps ? 3 : 4};
 }
 
 export function gamepads(profile, route) {

@@ -21,6 +21,10 @@ int32_t tenon_platform_button(int32_t device, int32_t code);
 double tenon_platform_axis(int32_t device, int32_t code);
 /* Last input family: keyboard, touch, mouse, PlayStation or other pad. */
 int32_t tenon_platform_device(void);
+/* Relative look gesture: enable (1), release and disable (0), or query (-1).
+ * State bits 1 captured, 2 cancel old drag. Mouse axes 8/9 are frame motion
+ * in short-side units, positive right/up. Double click to lock, Esc to leave. */
+int32_t tenon_platform_look(int32_t mode);
 /* Two unsigned 16-bit motor strengths, 1..1000 milliseconds. Zero stops. */
 int32_t tenon_platform_rumble(int32_t low, int32_t high, int32_t milliseconds);
 /* Unscaled image coordinates, negative outside. Axes 2 and 3 are the press origin. */

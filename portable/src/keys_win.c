@@ -73,12 +73,15 @@ static int code(WPARAM k) {
 void port_rumble_route(HWND window, DWORD index);
 static DWORD active = XUSER_MAX_COUNT;
 static int held[256];
+void port_mouse_leave(void);
 void port_reset_keys(void) {
     active = XUSER_MAX_COUNT;
     port_rumble_route(NULL, active);
     memset(held, 0, sizeof(held));
     input.edge = (input.mouse & FIRE) ? RELEASE : 0;
     input.x = input.y = -1;
+    input.forward = input.turn = 0;
+    port_mouse_leave();
     input.held = input.controller = input.mouse = input.move = input.aim = 0;
 }
 void port_press(int key, bool down) {
@@ -99,6 +102,10 @@ static int xbox(XINPUT_GAMEPAD p) {
     int bits = 0;
     if (abs(p.sThumbLX) > abs(input.move))
         input.move = p.sThumbLX;
+    if (input.dual && abs(p.sThumbLY) > abs(input.forward))
+        input.forward = p.sThumbLY;
+    if (input.dual && abs(p.sThumbRX) > abs(input.turn))
+        input.turn = p.sThumbRX;
     if (abs(p.sThumbRY) > abs(input.aim))
         input.aim = p.sThumbRY;
     if (k & XINPUT_GAMEPAD_DPAD_LEFT)
@@ -139,7 +146,7 @@ static int xbox(XINPUT_GAMEPAD p) {
 
 int port_hid_pad(void);
 int port_pad(HWND window) {
-    input.move = input.aim = 0;
+    input.move = input.aim = input.forward = input.turn = 0;
     if (GetForegroundWindow() != window) {
         active = XUSER_MAX_COUNT;
         port_rumble_route(NULL, active);
@@ -161,15 +168,20 @@ int port_pad(HWND window) {
         }
         connected = true;
         int mask = xbox(state.Gamepad);
-        if (mask || abs(state.Gamepad.sThumbLX) > 5242 || abs(state.Gamepad.sThumbRY) > 5570)
+        if (mask || abs(state.Gamepad.sThumbLX) > 5242 || abs(state.Gamepad.sThumbRY) > 5570 ||
+            (input.dual &&
+             (abs(state.Gamepad.sThumbRX) > 5570 || abs(state.Gamepad.sThumbLY) > 5570)))
             active = i;
         bits |= mask;
     }
-    if (bits || abs(input.move) > 5242 || abs(input.aim) > 5570)
+    if (bits || abs(input.move) > 5242 || abs(input.aim) > 5570 || abs(input.turn) > 5570 ||
+        abs(input.forward) > 5570)
         input.device = 4;
     else if (!connected && input.device == 4)
         input.device = 0;
     bits |= port_hid_pad();
+    if (input.dual)
+        port_turn_keys(GetKeyState('Q') < 0, GetKeyState('E') < 0);
     port_rumble_route(window, input.device == 4 ? active : XUSER_MAX_COUNT);
     return bits;
 }

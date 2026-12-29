@@ -1,0 +1,33 @@
+// Exercise four independent axes through the exported SDK and replay cursor.
+private var command=import("tenon.engine.gameplay.command");
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    var ticks=0;
+    var hash=0;
+    var begin(options) => {
+        const pad=options.game.pad;
+        pad.dual_stick();
+        const stone=scene.material([0.12,0.28,0.39],0.23,0.52);
+        scene.add("Floor",0,"box",stone,[0.0,-0.12,0.0],[0.0,0.0,0.0],[8.0,0.24,3.2]);
+        return pad.button("primary","fire","F","Interact");
+    }
+    var step(cmd) => {
+        hash=(hash*8191+cmd.encode()+cmd.look_code()*65537+cmd.ui)%1000000007;
+        ticks++;
+        return true;
+    }
+    var pilot() => {
+        var c=command.Command();
+        c.move=ticks%2==0 ? 0.6 : -0.7;
+        c.aim=ticks<20 ? 0.4 : -0.9;
+        c.turn=ticks<15 ? 0.8 : -0.25;
+        c.pitch=ticks<30 ? -0.3 : 0.45;
+        c.fire=ticks%7==0;
+        return c;
+    }
+    var draw(id,capture) => capture.render(id,scene);
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Dual | {num} ticks | {num}\n",ticks,hash);
+    var end(ok) => { scene.release(); return true; }
+}

@@ -38,12 +38,15 @@ int main(void) {
         p[face] = 8;
         CHECK(sony_decode(&out, family, data, size, true) && out.keys == 0);
         p[0] = 0;
+        p[1] = 105;
+        p[2] = 255;
         p[3] = 255;
         p[face] = 0x21;     // Cross and north-east on the D-pad
         p[face + 1] = 0x22; // Options, R1
         p[full ? 4 : 7] = 90;
         CHECK(sony_decode(&out, family, data, size, true));
         CHECK(out.move == -32768 && out.aim == -32768);
+        CHECK(out.forward == 32767 - 105 * 257 && out.turn == 32767);
         CHECK(out.keys ==
               (JUMP | AIM_UP | RIGHT_KEY | UP_KEY | SLIDE_LEFT | ACCEPT | DASH | GUARD));
         CHECK(sony_buttons(&out, family, data, size, true, &map));

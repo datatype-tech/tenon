@@ -1,0 +1,48 @@
+// Turn and pitch are rates per simulation tick. A drag is a finite angle,
+// not a held stick. Consume it once, even when several ticks share a frame.
+private var math=import("std.math");
+private var limit(v,m) => math.max(-m,math.min(m,v));
+
+var Look() => {
+    private var active=false;
+    private var last_x=0.0;
+    private var last_y=0.0;
+    private var pending_x=0.0;
+    private var pending_y=0.0;
+    var clear() => {
+        active=false;
+        pending_x=0.0;
+        pending_y=0.0;
+    }
+    // Distances are fractions of the short side. Bound queued rotation to
+    // half a turn after an interruption or a large pointer jump.
+    var impulse(x,y) => {
+        pending_x=limit(pending_x+30.0*x,30.0);
+        pending_y=limit(pending_y+30.0*y,30.0);
+    }
+    var drag(x,y,origin_x,origin_y,w,h,press,release) => {
+        if (w<=0 || h<=0 || (release && x<0 && y<0)) { this.clear(); return; }
+        if (press) {
+            active=true;
+            last_x=(origin_x+0.5)/w;
+            last_y=(origin_y+0.5)/h;
+        }
+        if (!active) return;
+        const u=(x+0.5)/w;
+        const v=(y+0.5)/h;
+        const side=math.min(w,h);
+        this.impulse((u-last_x)*w/side,(last_y-v)*h/side);
+        last_x=u; last_y=v;
+        if (release) active=false;
+    }
+    var apply(command) => {
+        var c=command;
+        const x=limit(pending_x,1.0);
+        const y=limit(pending_y,1.0);
+        pending_x-=x;
+        pending_y-=y;
+        c.turn=limit(c.turn+x,1.0);
+        c.pitch=limit(c.pitch+y,1.0);
+        return c;
+    }
+}

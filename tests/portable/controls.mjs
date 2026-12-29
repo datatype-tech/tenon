@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read = name => readFileSync(new URL('../../portable/web/'+name+'.js',import.meta.url));
 const pad = 'data:text/javascript;base64,' + read('gamepad').toString('base64');
-const source = read('controls').toString().replace('./gamepad.js', pad);
+const dual = 'data:text/javascript;base64,' + read('dual').toString('base64');
+const source = read('controls').toString().replace('./gamepad.js', pad).replace('./dual.js',dual);
 const {controls} = await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const canvas = Object.assign(new EventTarget(), {
     width:480, height:270, dataset:{orbit:'1'}, focus(){}, setPointerCapture(){},
@@ -19,7 +20,7 @@ globalThis.document = Object.assign(new EventTarget(),{
 let connected;
 Object.defineProperty(globalThis,'navigator',{value:{getGamepads:()=>connected}});
 const {sample, keep, remap, bind, rumble} = controls(canvas, ()=>{});
-const values = new Int32Array(11);
+const values = new Int32Array(17);
 function next(skip=false) {
     sample(values,0,skip);
     assert.equal(values[10],+skip);
@@ -148,3 +149,48 @@ assert.equal(rumble(1,2,3),0);
 physical.vibrationActuator = null;
 next();
 assert.equal(rumble(1,2,3),0);
+
+// The thumb contact must survive right-hand looking, an action and a release.
+canvas.dataset.orbit='2';
+connected=[];
+const send=(type,id,x,y)=>emit(canvas,type,{pointerType:'touch',pointerId:id,button:0,clientX:x,clientY:y});
+send('pointerdown',7,672,171);
+send('pointerdown',2,165,230);
+send('pointermove',2,245,170);
+send('pointermove',7,705,160);
+key('KeyJ');
+const both=next();
+assert.deepEqual(both.slice(0,6),[0,32768|32,342,60,26214,0]);
+assert.equal(values[11],19660);
+send('pointerup',7,710,150);
+assert.equal(next()[1],65536);
+assert.equal(values[11],19660);
+emit(window,'keydown',{code:'KeyE'});
+next();
+assert.equal(values[12],32767);
+emit(window,'keyup',{code:'KeyE'});
+send('pointercancel',2,245,170);
+next();
+assert.deepEqual(Array.from(values.slice(11,13)),[0,0]);
+document.pointerLockElement=canvas;
+emit(document,'pointerlockchange');
+emit(canvas,'pointermove',{pointerId:9,pointerType:'mouse',movementX:27,movementY:-54});
+next();
+assert.deepEqual(Array.from(values.slice(13)),[3277,6554,1,1]);
+next();
+assert.deepEqual(Array.from(values.slice(13)),[0,0,0,1]);
+document.pointerLockElement=null;
+send('pointerdown',3,75,150);
+send('pointermove',3,75,75);
+emit(canvas,'tenonmenu');
+next();
+assert.deepEqual(Array.from(values.slice(11)),[0,0,0,0,1,0]);
+canvas.dataset.menu='1';
+tap(50,40,'touch');
+assert.equal(next()[1],32768|65536);
+
+const {duration}=await import('data:text/javascript;base64,'+read('replays').toString('base64'));
+assert.equal(duration('TENON 5 60 INTRO\n-\n4269793280 65024\r\n'),1);
+for(const tail of ['','5 3',' 0','65025','01 ','-1']) assert.throws(
+    ()=>duration('TENON 5 60\n-\n4269793280 '+tail+'\n'));
+assert.throws(()=>duration('TENON 3 60\n4269793280 42\n'));

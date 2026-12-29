@@ -11,6 +11,7 @@ var Tape() => {
     private var cursor=import("std.collections").numbers();
     private var events=import("std.collections").numbers();
     private var extended=false;
+    private var dual=false;
     var ticks=0;
     var intro=false;
     var profile="";
@@ -24,25 +25,30 @@ var Tape() => {
             if (i%120==0 && progress(i,cfg.resume_tick)!=1) return false;
             const raw=cfg.tape.next();
             var cmd=code.Command();
-            if (!cmd.decode(raw)) return false;
+            if (!cmd.decode(raw) || !cmd.decode_look(cfg.tape.look())) return false;
             cmd.ui=cfg.tape.action();
             cfg.menu.events.consume();
-            if (track && !this.record(raw,cmd.ui)) return false;
+            if (track && !this.capture(raw,cmd.ui,cfg.tape.look())) return false;
             if (!import("engine.gameplay.seek").step(game,cmd)) return false;
         }
         return progress(cfg.resume_tick,cfg.resume_tick)==1;
     }
     var append(value) => this.record(value,0);
-    var record(value,action) => {
+    var record(value,action) => this.capture(value,action,0);
+    var capture(value,action,look) => {
+        if (look<0 || look>=65025) return false;
         if (action<0 || action>255 || value<0 || value>=code.limit || ticks>=21600000) return false;
-        extended=extended || action!=0;
+        dual=dual || look!=0;
+        extended=extended || dual || action!=0;
+        const event=look*256+action;
         const last=runs.length()-1;
-        if (last>=0 && runs.get(last)%code.limit==value && action==events.get(last)) runs.set(last,runs.get(last)+code.limit);
-        else { runs.push(code.limit+value); events.push(action); }
+        if (last>=0 && runs.get(last)%code.limit==value && event==events.get(last)) runs.set(last,runs.get(last)+code.limit);
+        else { runs.push(code.limit+value); events.push(event); }
         ticks++;
         return true;
     }
-    var action() => cursor.length()==3 ? cursor.get(2) : 0;
+    var action() => cursor.length()==3 ? cursor.get(2)%256 : 0;
+    var look() => cursor.length()==3 ? cursor.get(2)/256 : 0;
     var next() => {
         if (cursor.length()==0) return -1;
         const index=cursor.get(0);
@@ -54,32 +60,53 @@ var Tape() => {
         else cursor.set(1,offset);
         return v%code.limit;
     }
+    // v5 rows hold "legacy-run-with-ui look". Keeping the fields separate
+    // avoids overflowing a signed integer for long identical input runs.
+    private var decimal(text,start,end,limit) => {
+        if (end<=start || end-start>limit) return -1;
+        var value=0;
+        for (i in start..end) {
+            const digit=text.byte_at(i)-'0';
+            if (digit<0 || digit>9) return -1;
+            value=value*10+digit;
+        }
+        return value;
+    }
     private var parse(stream) => {
         const format=io.read_line(stream);
-        const has_settings=format=="TENON 4 60" || format=="TENON 4 60 INTRO";
+        dual=format=="TENON 5 60" || format=="TENON 5 60 INTRO";
+        const has_settings=dual || format=="TENON 4 60" || format=="TENON 4 60 INTRO";
         profile="";
         if (has_settings) {
             const value=std.result(io.read_line(stream));
             var prefs=import("engine.gameplay.preferences").Preferences();
-            if (!value.ok || !prefs.restore(value.value)) return false;
-            profile=value.value;
+            if (!value.ok) return false;
+            if (!dual || value.value!="-") {
+                if (!prefs.restore(value.value)) return false;
+                profile=value.value;
+            }
         }
         extended=has_settings || format=="TENON 3 60" || format=="TENON 3 60 INTRO";
-        intro=format=="TENON 4 60 INTRO" || format=="TENON 2 60 INTRO" || format=="TENON 3 60 INTRO";
+        intro=format=="TENON 5 60 INTRO" || format=="TENON 4 60 INTRO" || format=="TENON 2 60 INTRO" || format=="TENON 3 60 INTRO";
         if (!intro && !extended && format!=header) return false;
         while (true) {
             const line=std.result(io.read_line(stream));
             if (!line.ok) return false;
             const text=line.value;
             if (io.eof(stream) && text=="") break;
-            if (text.bytes()<1 || text.bytes()>(extended ? 17 : 15)) return false;
-            var value=0;
-            for (i in 0..text.bytes()) {
-                const digit=text.byte_at(i)-'0';
-                if (digit<0 || digit>9) return false;
-                value=value*10+digit;
+            var end=text.bytes();
+            var look=0;
+            if (dual) {
+                if (end>23) return false;
+                for (i in 0..end) {
+                    if (text.byte_at(i)==' ') { end=i; break; }
+                }
+                look=this.decimal(text,end+1,text.bytes(),5);
+                if (look<0 || look>=65025) return false;
             }
-            events.push(extended ? value%256 : 0);
+            var value=this.decimal(text,0,end,extended ? 17 : 15);
+            if (value<0) return false;
+            events.push(extended ? value%256+look*256 : 0);
             if (extended) value/=256;
             if (value<code.limit) return false;
             ticks+=value/code.limit;
@@ -109,10 +136,13 @@ var Tape() => {
         var format=intro ? "TENON 2 60 INTRO" : header;
         if (extended) format=intro ? "TENON 3 60 INTRO" : "TENON 3 60";
         if (profile!="") format=(intro ? "TENON 4 60 INTRO\n" : "TENON 4 60\n")+profile;
+        if (dual) format=(intro ? "TENON 5 60 INTRO\n" : "TENON 5 60\n")+(profile=="" ? "-" : profile);
         var ok=io.put(file.value,format+"\n");
         for (i in 0..runs.length()) {
-            const v=extended ? runs.get(i)*256+events.get(i) : runs.get(i);
-            ok=ok && io.put(file.value,n(v)+"\n");
+            const event=events.get(i);
+            const v=extended ? runs.get(i)*256+event%256 : runs.get(i);
+            const suffix=dual ? " "+n(event/256) : "";
+            ok=ok && io.put(file.value,n(v)+suffix+"\n");
         }
         return persistence.replace(path,io.close(file.value) && ok);
     }

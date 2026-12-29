@@ -58,6 +58,7 @@ var mark(name,source,line,values) => {
 var input(command) => {
     if (!tracking("step") || !memory.begin()) return;
     const values=json.object().put("move",json.from_number(command.move)).put("aim",json.from_number(command.aim))
+        .put("turn",json.from_number(command.turn)).put("pitch",json.from_number(command.pitch))
         .put("jump",json.from_bool(command.jump)).put("fire",json.from_bool(command.fire))
         .put("ui",json.from_integer(command.ui)).put("bits",json.from_integer(command.encode()));
     if (!sample("step","Game.step",0,values)) {

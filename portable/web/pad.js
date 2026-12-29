@@ -10,7 +10,12 @@ export function pad(memory, attach, bind) {
     }
     return (kind,mask,icon,label) => {
         if (kind===-3) return bind(read(icon),mask);
-        if (kind===-2) {
+        if (kind===-4) {
+            const game=document.querySelector('#tenon-game');
+            game.dataset.menu=String(mask);
+            game.dispatchEvent(new Event('tenonmenu'));
+            if (mask && document.pointerLockElement===game) document.exitPointerLock();
+        } else if (kind===-2) {
             document.querySelector('#tenon-game').dataset.orbit = String(mask);
         } else if (kind===-1) {
             if (mask&1) hints.replaceChildren();

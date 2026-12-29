@@ -28,17 +28,18 @@ var Loop() => {
 
     private var tick(game,options) => {
         const cfg=options.game;
-        var code=controls.consume();
+        var cmd=input.Command();
         var ui=cfg.menu.events.consume();
         if (cfg.replay!="") {
-            code=cfg.tape.next();
+            if (!cmd.decode(cfg.tape.next()) || !cmd.decode_look(cfg.tape.look())) return false;
             ui=cfg.tape.action();
-        } else if (cfg.demo) code=game.pilot().encode();
-        if (cfg.demo) ui=0;
-        if (cfg.record!="" && !tape.record(code,ui)) return false;
-        var cmd=input.Command();
-        if (!cmd.decode(code)) return false;
+        } else {
+            const raw=cfg.demo ? game.pilot() : controls.take();
+            if (!cmd.decode(raw.encode()) || !cmd.decode_look(raw.look_code())) return false;
+            if (cfg.demo) ui=0;
+        }
         cmd.ui=ui;
+        if (cfg.record!="" && !tape.capture(cmd.encode(),ui,cmd.look_code())) return false;
         steps++;
         if (!scripts.enabled()) return game.step(cmd);
         if (!scripts.begin(steps+cfg.resume_tick)) return false;
@@ -72,7 +73,7 @@ var Loop() => {
         const window=options.window;
         if (!tape.start(game,cfg,cfg.record!="",(i,total)=>window ? platform.poll() : 1)) return false;
         var profile=import("engine.gameplay.bindings").Profile();
-        if (!profile.read() || (options.window && !controls.apply(cfg.pad.camera(),profile))) return false;
+        if (!profile.read() || (options.window && !controls.install(cfg.pad.camera(),cfg.pad.dual(),profile))) return false;
         const start=time.monotonic();
         var last=start;
         var schedule=start;

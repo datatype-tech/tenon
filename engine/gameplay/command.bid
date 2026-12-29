@@ -10,6 +10,9 @@ var Command() => {
     var ui=0;
     var move=0.0;
     var aim=0.0;
+    // Optional independent camera axes. Positive turns right and looks up.
+    var turn=0.0;
+    var pitch=0.0;
     var jump=false;
     var fire=false;
     var dash=false;
@@ -19,6 +22,16 @@ var Command() => {
     var reset=false;
     var mute=false;
 
+    // Offset the 255 x 255 grid so a centered camera has code zero.
+    // Keep the original button and movement command exactly 24 bits.
+    var look_code() => (axis(pitch)*255+axis(turn)+32513)%65025;
+    var decode_look(word) => {
+        if (word<0 || word>=65025) return false;
+        const axes=(word+32512)%65025;
+        turn=double(axes%255-127)/127.0;
+        pitch=double(axes/255-127)/127.0;
+        return true;
+    }
     var encode() => {
         var bits=0;
         if (jump) bits+=1;
@@ -33,7 +46,7 @@ var Command() => {
     }
     var decode(value) => {
         if (value<0 || value>=limit) return false;
-        ui=0;
+        ui=0; turn=0.0; pitch=0.0;
         move=double(value%255-127)/127.0;
         aim=double((value/255)%255-127)/127.0;
         const b=value/65025;

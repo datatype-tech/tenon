@@ -30,7 +30,8 @@ __attribute__((export_name("tenon_page_metric"))) double port_page_metric(int32_
     if (key == 44 || key == 45)
         return (double)tenon_regions_total(key - 28);
     if (key >= 32)
-        return view.atlas ? (double)tenon_texture_metric(view.atlas, key - (key >= 46 ? 34 : 32)) : 0;
+        return view.atlas ? (double)tenon_texture_metric(view.atlas, key - (key >= 46 ? 34 : 32))
+                          : 0;
     return (double)(key < 16 ? tenon_pages_total(key) : tenon_regions_total(key - 16));
 }
 __attribute__((export_name("tenon_tile_coverage"))) const char* port_tile_coverage(void) {
@@ -57,7 +58,7 @@ HOST(queued) extern int browser_queued(void);
 HOST(drain) extern void browser_drain(void);
 
 static int32_t options[OPTIONS] = {800, 450, 0, 0, 0, 0, -1, -1, 2, 0, 0};
-static int32_t state[11] = {0, 0, -1, -1};
+static int32_t state[17] = {0, 0, -1, -1};
 static uint32_t suspended[2 + 65536];
 
 // Reserve space once. Resetting the Asyncify stack between suspending and
@@ -116,7 +117,7 @@ int32_t tenon_port_option(int32_t k) {
     return (unsigned)k < OPTIONS ? options[k] : 0;
 }
 int32_t tenon_port_input(int32_t k) {
-    return (unsigned)k < 11 ? state[k] : 0;
+    return (unsigned)k < sizeof(state) / sizeof(*state) ? state[k] : 0;
 }
 int32_t tenon_port_pump(void) {
     return browser_next(state);

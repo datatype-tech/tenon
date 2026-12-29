@@ -25,6 +25,11 @@ var Pad() => {
     private var source=c.numbers();
     // Host and game share the collections even when Settings is copied.
     var orbit() => { if (mode.length()==0) mode.push(1); }
+    var dual_stick() => {
+        if (mode.length()==0) mode.push(2);
+        else mode.set(0,2);
+    }
+    var dual() => mode.length()>0 && mode.get(0)==2;
     var camera() => mode.length()>0;
     var update(device) => {
         if (source.length()==0) source.push(device);
@@ -78,7 +83,7 @@ var Pad() => {
         return code!=0 && this.add(kind,code,mark,label);
     }
     var publish(send) => {
-        if (this.camera() && send(-2,1,"","")!=1) return false;
+        if (this.camera() && send(-2,mode.get(0),"","")!=1) return false;
         if (this.count()==0) return true;
         const replace=(this.size(0)>0 ? 1 : 0)+(this.count()>this.size(0) ? 2 : 0);
         if (send(-1,replace,"","")!=1) return false;

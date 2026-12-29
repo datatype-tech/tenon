@@ -2,6 +2,7 @@
 #include "feedback_sdl.h"
 #include "../platform.h"
 #include "input.h"
+#include "capture.h"
 #include <string.h>
 
 enum { HELD = 1, PRESSED = 2, RELEASED = 4, MOUSE_CODES = 9 };
@@ -37,6 +38,7 @@ void input_connect(void) {
 }
 
 void input_reset(void) {
+    clear_view();
     feedback_send(pad, 0, 0, 0);
     if (pad)
         SDL_CloseGamepad(pad);
@@ -74,10 +76,11 @@ int32_t tenon_platform_poll(void) {
         axes[i] = 0;
     if (text_active())
         release(keys, sizeof(keys));
+    view_frame();
     SDL_Event event;
     bool active = true;
     while (SDL_PollEvent(&event)) {
-        if (text_event(&event))
+        if (text_event(&event) || view_event(&event))
             continue;
         switch (event.type) {
         case SDL_EVENT_WINDOW_EXPOSED:
@@ -181,6 +184,8 @@ int32_t tenon_platform_button(int32_t device, int32_t code) {
 }
 
 double tenon_platform_axis(int32_t device, int32_t code) {
+    if (device == 1 && (code == 8 || code == 9))
+        return code == 8 ? view.dx : view.dy;
     if (device == 1 && (unsigned)code < 8)
         return axes[code];
     if (device == 2 && pad && (unsigned)code < SDL_GAMEPAD_AXIS_COUNT) {

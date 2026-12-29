@@ -5,7 +5,7 @@
 // Input reports use the standard PlayStation hat order (clockwise from up).
 // Only consume buttons and axes. No feature reports or output/rumble writes.
 typedef struct {
-    int keys, move, aim;
+    int keys, move, aim, forward, turn;
 } SonyPad;
 
 static inline int sony_family(unsigned vendor, unsigned product) {
@@ -84,7 +84,7 @@ static inline bool sony_buttons(SonyPad* out, int family, const uint8_t* bytes, 
         k |= UP_KEY;
     if (p[1] > 164)
         k |= DOWN_KEY;
-    *out = (SonyPad){k, move, aim};
+    *out = (SonyPad){k, move, aim, 32767 - p[1] * 257, p[2] * 257 - 32768};
     return true;
 }
 

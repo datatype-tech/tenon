@@ -12,6 +12,7 @@ var axis(a0, a1) => _native.call("tenon_platform_axis", "f64(i32,i32)", a0, a1);
 var base_byte(a0) => _native.call("tenon_platform_base_byte", "i32(i32)", a0);
 var resize(a0, a1) => _native.call("tenon_platform_resize", "i32(i32,i32)", a0, a1);
 var device() => _native.call("tenon_platform_device", "i32()");
+var look(a0) => _native.call("tenon_platform_look", "i32(i32)", a0);
 var rumble(a0, a1, a2) => _native.call("tenon_platform_rumble", "i32(i32,i32,i32)", a0, a1, a2);
 var pointer(a0) => _native.call("tenon_platform_pointer", "f64(i32)", a0);
 var writing(a0, a1, a2, a3) => _native.call("tenon_platform_writing", "i32(i32,f64,f64,f64)", a0, a1, a2, a3);

@@ -1,6 +1,7 @@
 #include "text_sdl.h"
 #include "feedback_sdl.h"
 #include "desktop.h"
+#include "relative_sdl.h"
 #include "photo.h"
 #include <SDL3/SDL.h>
 #include "keys.h"
@@ -20,13 +21,17 @@ void port_close_pad(void) {
     pad = NULL;
 }
 static int controller(void) {
-    input.move = input.aim = 0;
+    input.move = input.aim = input.forward = input.turn = 0;
     if (!pad || !SDL_GetKeyboardFocus())
         return 0;
     int x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX);
     int y = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
     int mask = 0;
     input.move = x;
+    if (input.dual) {
+        input.forward = -y;
+        input.turn = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTX);
+    }
     input.aim = -SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY);
     if (x < -15000)
         mask |= SLIDE_LEFT;
@@ -59,7 +64,8 @@ static int controller(void) {
         mask |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) ? PICTURE_KEY : ACCEPT;
     if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK))
         mask |= SETTINGS;
-    if (mask || abs(input.move) > 5242 || abs(input.aim) > 5570) {
+    if (mask || abs(input.move) > 5242 || abs(input.aim) > 5570 || abs(input.turn) > 5570 ||
+        abs(input.forward) > 5570) {
         SDL_GamepadType type = SDL_GetGamepadType(pad);
         input.device = (type == SDL_GAMEPAD_TYPE_PS3 || type == SDL_GAMEPAD_TYPE_PS4 ||
                         type == SDL_GAMEPAD_TYPE_PS5)
@@ -74,8 +80,12 @@ void port_poll(void) {
     int width = 0, height = 0;
     SDL_GetWindowSize(w, &width, &height);
     Box2 bounds = port_letterbox(width, height);
+    bool dual = input.dual && !input.menu && !input.modal && !text_active();
+    if (!dual && input.pointer.locked)
+        relative_leave(&input.pointer, w);
     while (SDL_PollEvent(&e)) {
-        if (text_event(&e))
+        if (text_event(&e) ||
+            (input.dual && relative_event(&input.pointer, &e, dual, w, bounds.w, bounds.h)))
             continue;
         switch (e.type) {
         case SDL_EVENT_QUIT:
@@ -113,6 +123,7 @@ void port_poll(void) {
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             feedback_focus(pad, false);
             input.edge = 0;
+            input.pointer.cancel = true;
             input.x = input.y = -1;
             if (input.mouse & FIRE)
                 input.edge |= RELEASE;
@@ -148,6 +159,8 @@ void port_poll(void) {
         if (pressed[i])
             input.held |= key(i);
     int k = controller();
+    if (n > SDL_SCANCODE_Q)
+        port_turn_keys(pressed[SDL_SCANCODE_Q], pressed[SDL_SCANCODE_E]);
     input.edge |= k & ~input.controller;
     input.controller = k;
 }

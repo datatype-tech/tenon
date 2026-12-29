@@ -142,6 +142,12 @@ $G --resume harbor.tnr --resume-tick 300 --record earlier.tnr
 
 恢复耗时随重建步数增长。要求使用相同游戏和兼容的规则、资源、初始条件。当前文件保存输入和设置，不包含渲染历史、运行时外部数据或第三方物理引擎的内存快照。完整 Linux 版和轻量版默认选择不同的刚体求解器，使用动态刚体决定胜负的项目可以用 [`open_shared(g)`](audio-animation.md#物理与特效) 固定同一套求解器，并在目标平台回放验证。录制可与 `--resume` 一起用，`--replay` 是只读播放，不能同时指定 `--resume`。
 
+### 四轴回放兼容性
+
+未使用额外镜头轴时继续写原格式。若任一步的量化转向或俯仰非零，录制器自动写 `TENON 5 60`，开场模式追加 `INTRO`。第二行保留版本 4 的偏好设置，没有设置则写 `-`。每段输入写成两个十进制整数，以一个空格分隔。第一个整数保留版本 3/4 的游程、移动轴、按键和 UI 事件。第二个整数是 `cmd.look_code()`，范围 0 到 65024，0 表示镜头居中。镜头轴不同的连续步各自分段。
+
+`Command.encode()` 仍然只编码移动轴和按键。自写录制器请调用 `tape.capture(cmd.encode(), cmd.ui, cmd.look_code())`，读取时依次调用 `cmd.decode(tape.next())` 和 `cmd.decode_look(tape.look())`，再从 `tape.action()` 取得 UI 事件。旧记录读出的镜头轴始终为零。已发布的旧播放器需要更新才能读取版本 5。
+
 ## 渲染、声音和物理的差异
 
 - 完整 Linux 版有 Embree、Vulkan、Jolt、Steam Audio、HarfBuzz 和离线渲染能力。可选 NGX 接口见 [DLSS](upscaling.md)。普通分发包不含 NVIDIA SDK。
