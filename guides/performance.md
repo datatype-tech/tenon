@@ -21,6 +21,19 @@
   --width 384 --height 216 --fps 24 --frames 12 -o build/ocean-check.png
 ```
 
+### 正交相机的低延迟光追
+
+俯视、等距相机和透视相机共用单采样预览。每个正交像素从平移后的镜头平面发射平行射线，半透明层和局部烟雾也使用相同原点。此路径采用直接照明、主光阴影与环境近似，适合编辑和交互。需要多次弹射、光圈采样或累积时仍使用完整积分器。用 `--quality photo` 检查最终成片。
+
+在同一台 Linux 虚拟机上用 `taskset -c 0-2`，从 `tenon init Signal --template coop` 的项目目录运行下面的命令。开启原生预览，每版预热一次，交替运行 7 轮，取 `--profile` 中位数。修正前正交镜头误入单样本路径追踪，整帧 658.20 ms，光追 613.36 ms。修正后整帧 147.32 ms，光追 102.65 ms。两种照明近似不同，这组数字只反映该镜头的预览成本。
+
+```sh
+tenon render --scene assets/Yard.tnm --backend cpu --quality live --tone filmic \
+  --width 700 --height 392 --threads 3 --profile -o yard.png
+```
+
+在墙面 x=230..469、y=110..154 的裁片内，以 RGB 平均值比上下左右四邻平均高 32/255 以上为亮点。除外圈共 10,234 个像素，亮点由 672 个降至 0 个。修正后的 Bid 单线程版与原生版整图每通道最大相差 1/255。`cli.ortho` 验证远近物体覆盖范围、半透明层和采样模式。`effects.cpu` 验证非中心烟雾受到墙面遮挡。
+
 ### CPU 离线光追
 
 在同一台 4 核 Linux 虚拟机，交替使用 `--threads 1`、`--threads 4`，每轮交换顺序，共 5 轮。下表取 `--profile` 的 `trace` 中位数，含原片保存与降噪，不含场景提交、后续调色和 PNG 编码。测试使用 `--quality photo --backend cpu --width 256 --height 144 --spp 8 --bounces 6 --exposure 0.31 --save-film`。每轮使用独立的原片文件。每个场景的 EXR 和 PNG 分别逐字节一致。

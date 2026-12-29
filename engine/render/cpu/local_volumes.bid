@@ -18,10 +18,11 @@ var apply(ctx) => {
         const z=m.dot(lens.forward,pos);
         const radius=a.get(j+3)/a.get(j+7);
         if (z+radius<lens.near || z-radius>lens.far) continue;
-        const size=focal/math.max(1e-3,z);
+        const size=lens.ortho ? focal : focal/math.max(1e-3,z);
         const u=ctx.width*0.5+size*m.dot(pos,right);
         const v=ctx.height*0.5-size*m.dot(pos,up);
-        const extent=z<=radius ? 1e12 : 1.9*radius*focal/(z-radius)+1.0;
+        const extent=lens.ortho ? radius*focal+1.0 :
+            (z<=radius ? 1e12 : 1.9*radius*focal/(z-radius)+1.0);
         const xa=num(math.max(0.0,u-extent));
         const xb=num(math.min(double(ctx.width),u+extent));
         const ya=num(math.max(0.0,v-extent));
@@ -32,10 +33,11 @@ var apply(ctx) => {
             for (var x=xa;x<xb;x++) {
                 const index=y*ctx.width+x;
                 const dx=m.mul(right,(x+0.5-ctx.width*0.5)/focal);
-                const dir=m.unit(m.add(m.add(lens.forward,dy),dx));
+                const dir=lens.ortho ? lens.forward : m.unit(m.add(m.add(lens.forward,dy),dx));
+                const origin=lens.ortho ? m.add(m.add(lens.eye,dy),dx) : lens.eye;
                 const depth=api.read(id,index,3,0);
                 const far=depth<=0.0 ? lens.far : depth/m.dot(dir,lens.forward);
-                const tau=math.abs(a.get(j+11))*vapor.optical(a,j,lens.eye,dir,lens.near,far);
+                const tau=math.abs(a.get(j+11))*vapor.optical(a,j,origin,dir,lens.near,far);
                 if (tau<=0.0) continue;
                 const current=[api.read(id,index,0,0),api.read(id,index,1,0),api.read(id,index,2,0)];
                 const rgb=s.mix(source,current,math.exp(-tau));

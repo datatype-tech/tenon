@@ -15,7 +15,7 @@ private var ambient(ctx,p,d,n,h) => {
 var reference(ctx) => {
     const lens=ctx.camera;
     const id=ctx.frame;
-    const p=lens.eye;
+    const base_ray=lens.ortho ? lens.eye : lens.forward;
     var key=light.Source(ctx.lights,0);
     key.blended=ctx.blended;
     const rim=light.Source(ctx.lights,14);
@@ -25,10 +25,13 @@ var reference(ctx) => {
     const du=m.mul(lens.right,2.0/ctx.width);
     for (y in 0..ctx.height) {
         const dy=m.mul(lens.up,1.0-(2.0*y+1.0)/ctx.height);
-        const row=m.add(lens.forward,m.sub(dy,lens.right));
+        const row=m.add(base_ray,m.sub(dy,lens.right));
         for (x in 0..ctx.width) {
             const i=y*ctx.width+x;
-            const d=m.unit(m.add(row,m.mul(du,x+0.5)));
+            // Orthographic pixels shift the origin, never the direction.
+            const ray=m.add(row,m.mul(du,x+0.5));
+            const p=lens.ortho ? ray : lens.eye;
+            const d=lens.ortho ? lens.forward : m.unit(ray);
             const t=s.cast(id,p,d,lens.near,lens.far,1);
             if (t<0.0) {
                 const sky=ctx.dome ? import("engine.render.cpu.dome").lookup(id,d,0.0) : ctx.horizon;

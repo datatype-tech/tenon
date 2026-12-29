@@ -7,7 +7,7 @@ var ray(ctx,x,y,seed,lens) => sensor.ray(ctx,x,y,seed,lens);
 var execute(frame,ctx,options,measure) => {
     if (api.prepare(frame)!=1) return 0;
     if (options.live && ctx.samples==1 && ctx.bounces==0 &&
-        !ctx.camera.ortho && ctx.camera.aperture==0.0 && options.history==0.0) {
+        ctx.camera.aperture==0.0 && options.history==0.0) {
         if (!ctx.transmissive) return import("engine.render.cpu.realtime").render(ctx) ? -1 : 0;
         if (ctx.live_glass && api.preview(frame)==1) return -1;
     }

@@ -40,6 +40,18 @@ var main() => {
     test.assert(math.abs(rt.sample(frame,32,32,0,0)-0.36787944)<0.0001,"Beer-Lambert");
     test.assert(pool.clear(25) && e.burst(pool,zero,1)==1 && c.render(frame,s),"half clip");
     test.assert(math.abs(rt.sample(frame,32,32,0,0)-0.60653066)<0.0001,"partial integral");
+    if (mode=="cpu") {
+        c.live=true;
+        // In a parallel projection the two centres are 40 pixels apart.
+        // Only the right puff lies in front of the wall.
+        test.assert(pool.clear(97) && e.burst(pool,[-40.0/65.0,0.0,-1.0],1)==1 &&
+            e.burst(pool,[40.0/65.0,0.0,1.0],1)==1 && c.render(frame,s),"off-axis puffs");
+        const white_level=rt.sample(frame,32,32,0,0);
+        test.assert(white_level>1.0 && rt.sample(frame,12,32,0,0)==white_level &&
+            math.abs(rt.sample(frame,52,32,0,0)/white_level-0.36787944)<0.0001,
+            "parallel live ray moves the density integral and clips it at the wall");
+        c.live=false;
+    }
     pool.clear(26);
     test.assert(battle.explosion(pool,[0.0,0.0,0.5],1.0)==48 && pool.active()==48,"burst");
     test.assert(pool.tick(0.05) && c.render(frame,s) && rt.sample(frame,32,32,0,0)>1.0,"flash");

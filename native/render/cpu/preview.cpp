@@ -66,18 +66,22 @@ extern "C" int32_t tenon_rays_preview(int64_t id) {
     if (dielectric && !glass::supported(*f))
         return 0;
     if (scene.bounces || scene.samples != 1 || scene.aa != 1 || c.lens.x ||
-        c.origin.w || scene.jitter.x || scene.jitter.y)
+        scene.jitter.x || scene.jitter.y)
         return 0;
     const Lighting lighting(*f);
     const V eye = xyz(c.origin), forward = xyz(c.forward), right = xyz(c.right);
+    const bool ortho = c.origin.w != 0;
     const V step = right * (2.0 / scene.width);
     return rows(scene.height, [&](uint32_t y) {
-        V scan = forward + (xyz(c.up) * (1.0 - (2.0 * y + 1.0) / scene.height) - right);
+        V scan = (ortho ? eye : forward) +
+                 (xyz(c.up) * (1.0 - (2.0 * y + 1.0) / scene.height) - right);
         Pixel* pixels = f->pixels + y * scene.width;
         for (uint32_t x = 0; x < scene.width; ++x) {
-            V d = unit(scan + step * (x + 0.5));
+            const V ray = scan + step * (x + 0.5);
+            const V origin = ortho ? ray : eye;
+            const V d = ortho ? forward : unit(ray);
             Hit h;
-            if (!lighting.hit(eye, d, c.lens.z, c.lens.w, h)) {
+            if (!lighting.hit(origin, d, c.lens.z, c.lens.w, h)) {
                 const V bg = dielectric ? limit(glass::sky(lighting, d), 64) : preview_sky(lighting, d);
                 pixels[x] = {bg.vec(), {}, {}, {}};
                 continue;
@@ -94,7 +98,7 @@ extern "C" int32_t tenon_rays_preview(int64_t id) {
                 for (int layer = 1; layer <= 16 && transmission >= .0001; ++layer) {
                     Hit behind;
                     t += std::max(.00001f, t * 1e-6f);
-                    if (t >= c.lens.w || !lighting.hit(eye, d, t, c.lens.w, behind)) {
+                    if (t >= c.lens.w || !lighting.hit(origin, d, t, c.lens.w, behind)) {
                         light = light + preview_sky(lighting, d) * transmission;
                         break;
                     }
