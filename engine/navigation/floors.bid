@@ -1,0 +1,58 @@
+// Feet follow the same directed portal walk as the horizontal solver.
+// Body envelopes cover every intervening slope, including very short ramps.
+private var c=import("std.collections");
+private var math=import("std.math");
+private var geo=import("engine.navigation.surface");
+
+var Floors() => {
+    var feet=c.doubles();
+    var rise=c.doubles();
+    private var size=c.doubles();
+    private var low=c.doubles();
+    private var high=c.doubles();
+    private var next=c.numbers();
+    var active() => feet.length()>0;
+
+    var append(y,h) => {
+        feet.push(y); size.push(h); rise.push(0.0);
+        low.push(y); high.push(y+h); next.push(-1);
+    }
+    var apart(i,j) => feet.get(i)>=feet.get(j)+size.get(j) || feet.get(j)>=feet.get(i)+size.get(i);
+    var clear(i,j) => low.get(i)>=high.get(j) || low.get(j)>=high.get(i);
+    var open(y,h,i) => y>=feet.get(i)+size.get(i) || y+h<=feet.get(i);
+    var height(i) => size.get(i);
+    var place(i,y) => { feet.set(i,y); rise.set(i,0.0); }
+    var stop(i,cell) => {
+        next.set(i,cell);
+        low.set(i,feet.get(i)); high.set(i,feet.get(i)+size.get(i));
+    }
+    var prepare(surface,i,cell,p,q) => {
+        const walk=surface.sweep(cell,p,q,true);
+        if (walk[0]<0.0) return false;
+        next.set(i,num(walk[0]));
+        low.set(i,math.min(feet.get(i),walk[1]));
+        high.set(i,math.max(feet.get(i),walk[2])+size.get(i));
+        return true;
+    }
+    var finish(surface,i,p,dt) => {
+        const cell=next.get(i);
+        const y=surface.height(cell,p);
+        rise.set(i,(y-feet.get(i))/dt);
+        feet.set(i,y);
+        return cell;
+    }
+
+    // An explicit action may land only on the named, enabled destination.
+    // Searching the outgoing arcs also enforces direction and body width.
+    var landing(map,cell,link,point,width) => {
+        if (!map.surface.layered || !map.link_enabled(link) || map.cost(cell)==0 ||
+            !map.surface.inside(cell,geo.xz(point))) return -1;
+        const arcs=map.links;
+        for (var arc=arcs.first(cell);arc>=0;arc=arcs.next(arc)) {
+            if (arcs.action(arc)!=link || !arcs.usable(arc,width) || map.cost(arcs.target(arc))==0) continue;
+            const origin=map.surface.lift(cell,arcs.start(arc));
+            if (geo.distance3(point,origin)<=1e-5) return arc;
+        }
+        return -1;
+    }
+}

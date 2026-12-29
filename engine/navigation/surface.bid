@@ -67,8 +67,13 @@ var Surface() => {
 
     // Walk a line segment across shared portals. Reject a corner crossing
     // when there is no unambiguous walkable neighbor along the segment.
-    var traverse(cell,origin,end) => {
-        if (this.cost(cell)==0 || !this.inside(cell,origin) || !point_ok(end)) return -1;
+    var traverse(cell,origin,end) => num(this.sweep(cell,origin,end,false)[0]);
+    // The extrema of a piecewise planar walk are at the endpoints and
+    // portal crossings. A high intermediate crest matters even on a descent.
+    var sweep(cell,origin,end,vertical) => {
+        if (this.cost(cell)==0 || !this.inside(cell,origin) || !point_ok(end)) return [-1.0,0.0,0.0];
+        var low_y=vertical ? this.height(cell,origin) : 0.0;
+        var high_y=low_y;
         var at=cell;
         var t=0.0;
         for (step in 0..this.count()) {
@@ -79,19 +84,25 @@ var Surface() => {
                 const high=area(a,b,end);
                 if (high>=-1e-9) continue;
                 const low=area(a,b,origin);
-                if (low<=high) return -1;
+                if (low<=high) return [-1.0,0.0,0.0];
                 const crossing=low/(low-high);
-                if (crossing<t-1e-8) return -1;
+                if (crossing<t-1e-8) return [-1.0,0.0,0.0];
                 if (crossing<first) {
                     first=crossing;
                     next=this.neighbor(e);
                 }
             }
-            if (first>1.0) return at;
-            if (this.cost(next)==0) return -1;
+            if (vertical) {
+                const f=first>1.0 ? 1.0 : first;
+                const p=[origin[0]+(end[0]-origin[0])*f,origin[1]+(end[1]-origin[1])*f];
+                const y=this.height(at,p);
+                low_y=math.min(low_y,y); high_y=math.max(high_y,y);
+            }
+            if (first>1.0) return [double(at),low_y,high_y];
+            if (this.cost(next)==0) return [-1.0,0.0,0.0];
             at=next; t=first;
         }
-        return -1;
+        return [-1.0,0.0,0.0];
     }
 
     private var fail(reason) => { error=reason; return false; }

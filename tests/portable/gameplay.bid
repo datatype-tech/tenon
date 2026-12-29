@@ -44,6 +44,19 @@ var Game() => {
             !walk.find3(mesh,low,high,1.0,0.1) || walk.link(1)!=0 || walk.distance()!=3.0 ||
             !mesh.enable_link(0,false) || walk.status()!="stale" || !walk.find3(mesh,low,high,1.0,0.1) ||
             walk.cells()!=7 || walk.distance()<11.49 || walk.distance()>11.51) return false;
+        var team=import("tenon.engine.navigation.crowd").Crowd();
+        if (team.add3(mesh,low,0.23,1.65,2.0,0.0)!=0 || team.add3(mesh,high,0.23,1.65,2.0,0.0)!=1 ||
+            !team.goal3(mesh,0,[4.0,1.5,1.0],0.0) || team.cross(mesh,0,0)) return false;
+        for (i in 0..6) if (!team.step3(mesh,0.25,0.8)) return false;
+        if (team.position3(0)[1]!=1.5 || team.position3(1)[1]!=3.0) return false;
+        var formation=import("tenon.engine.navigation.crowd").Crowd();
+        if (!mesh.open(library.root()+"/levels/Courtyard.tnav")) return false;
+        for (i in 0..160) {
+            const x=0.1+0.28*(i%20); const z=0.1+0.22*(i/20);
+            if (formation.add([x,z],0.08,0.2)!=i || !formation.goal(i,[x+0.2,z])) return false;
+        }
+        for (i in 0..4) if (!formation.step(mesh,0.25,0.5)) return false;
+        if (formation.proximity_tests()>=160*159 || formation.position(0)[0]<0.299) return false;
         const actor=import("tenon.engine.assets.gltf").Import(library.project()+"/Courier.glb");
         if (actor.error!="") { print("{str}\n",actor.error); return false; }
         scene=actor.scene;

@@ -1,0 +1,66 @@
+private var math=import("std.math");
+private var test=import("std.test");
+private var geo=import("engine.navigation.surface");
+private var nav=import("engine.navigation.mesh");
+private var crowd=import("engine.navigation.crowd");
+private var nearby(p,q) => geo.distance3(p,q)<1e-7;
+private var low=[1.0,0.0,1.0];
+private var high=[1.0,3.0,1.0];
+
+private var crest() => {
+    var m=nav.Mesh();
+    const doc=import("std.json").parse("{\"version\":2,\"points\":[[0,0,0],[2,3,0],[4,0,0]," +
+        "[0,0,2],[2,3,2],[4,0,2],[0,4,0],[4,4,0],[4,4,2],[0,4,2]]," +
+        "\"faces\":[[0,1,4,3],[1,2,5,4],[6,7,8,9]]}");
+    test.assert(m.load(doc),"ramp over a crest, with an upper deck");
+    const span=m.surface.sweep(0,[0.5,1.0],[3.5,1.0],true);
+    test.assert(span[0]==1.0 && span[1]==0.75 && span[2]==3.0,"retain intermediate maximum height");
+    const a=[0.5,0.75,1.0]; const b=[0.5,4.0,1.0];
+    var group=crowd.Crowd();
+    test.assert(group.add3(m,a,0.23,1.6,12.0,0.0)==0 && group.add3(m,b,0.24,1.6,12.0,0.0)==1 &&
+        group.goal3(m,0,[3.5,0.75,1.0],0.0) && group.goal3(m,1,[3.5,4.0,1.0],0.0),"parallel feet");
+    test.assert(group.step3(m,0.25,0.25) && nearby(group.position3(0),a) && nearby(group.position3(1),b),
+        "equal horizontal velocities cannot pass through each other vertically");
+}
+
+var main() => {
+    var map=nav.Mesh();
+    test.assert(map.open(import("std.process").arg(1)),"mezzanine");
+    var lift=crowd.Crowd();
+    test.assert(lift.add3(map,[1.0,0.08,1.0],0.2,1.8,2.0,0.1)==0 &&
+        nearby(lift.position3(0),low) && !lift.goal3(map,0,high,0.01) &&
+        !lift.step(map,0.05,0.5) && lift.add([4.0,0.0],0.2,1.0)<0,"no implicit floor selection");
+    test.assert(lift.add3(map,[0.8,0.8,1.2],0.1,1.6,2.0,0.2)<0 &&
+        lift.add3(map,high,0.1,0.0,1.0,0.0)<0 && lift.add3(map,low,0.2,1.8,2.0,0.0)<0,
+        "validate input height, body height and overlap");
+    test.assert(map.enable_link(0,false) && !lift.cross(map,0,0) && map.enable_link(0,true) &&
+        !lift.cross(map,0,1) && !lift.cross(map,-1,0) && lift.cross(map,0,0) && nearby(lift.position3(0),high),
+        "directed outgoing connection only");
+    test.assert(lift.cross(map,0,0) && nearby(lift.position3(0),low) &&
+        lift.add3(map,high,0.2,1.8,2.0,0.0)==1 && !lift.cross(map,0,0) &&
+        nearby(lift.position3(0),low),"occupied landing rejects the action without a partial move");
+    var drop=crowd.Crowd();
+    const roof=[0.5,6.0,0.5];
+    test.assert(drop.add3(map,roof,0.25,1.5,1.0,0.1)==0 && drop.cross(map,0,1) &&
+        !drop.cross(map,0,1) && nearby(drop.position3(0),[0.5,3.0,0.5]) &&
+        drop.add3(map,roof,0.4,1.5,1.0,0.1)==1 && !drop.cross(map,1,1),
+        "one way drop and occupied floor");
+    var big=crowd.Crowd();
+    test.assert(big.add3(map,roof,0.38,1.5,1.0,0.0)==0 && !big.cross(map,0,1),"body wider than link");
+
+    test.assert(lift.goal3(map,0,[7.0,3.0,1.0],0.0) && lift.goal3(map,1,[1.9,3.0,1.0],0.0) &&
+        lift.step3(map,0.25,0.8) && nearby(lift.position3(0),[1.5,0.0,1.0]) &&
+        nearby(lift.position3(1),[1.5,3.0,1.0]),"stacked agents move independently");
+    var ok=true;
+    for (i in 0..11) {
+        if (!lift.step3(map,0.25,0.8)) ok=false;
+        const p=lift.position3(0);
+        if (map.locate3(p,1e-6)<0 || (p[0]>2.0 && p[0]<=6.0 && lift.velocity3(0)[1]!=1.5)) ok=false;
+    }
+    test.assert(ok && nearby(lift.position3(0),[7.0,3.0,1.0]),"agent follows the ramp and changes floor");
+    test.assert(lift.goal(0,[6.1,1.0]) && map.set(6,0) && !lift.step3(map,0.1,0.5) &&
+        nearby(lift.position3(0),[7.0,3.0,1.0]) && nearby(lift.position3(1),[1.9,3.0,1.0]),
+        "closing one occupied floor prevents a partial update");
+    crest();
+    return test.report();
+}

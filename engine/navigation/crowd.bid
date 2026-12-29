@@ -1,15 +1,10 @@
-// Local steering for small squads. Targets are usually the next corner of
-// a Route. All preferred velocities are computed before any agent moves.
+// Predict desired velocities from a common snapshot. Positions are committed
+// only after all swept cylinders are known to be safe for this fixed step.
 private var c=import("std.collections");
 private var math=import("std.math");
 private var geo=import("engine.navigation.surface");
+private var motion=import("engine.navigation.steering");
 private var sq(x) => x*x;
-
-private var separation(x,z,vx,vz,seconds) => {
-    const speed2=vx*vx+vz*vz;
-    const t=speed2<1e-16 ? 0.0 : math.min(seconds,math.max(0.0,-(x*vx+z*vz)/speed2));
-    return sq(x+t*vx)+sq(z+t*vz);
-}
 
 var Crowd() => {
     private var x=c.doubles();
@@ -23,17 +18,63 @@ var Crowd() => {
     private var vx=c.doubles();
     private var vz=c.doubles();
     private var cells=c.numbers();
+    private var nearby=import("engine.navigation.neighbors").Neighbors();
+    private var steering=motion.Steering();
+    private var floors=import("engine.navigation.floors").Floors();
+    var proximity_tests() => nearby.tests;
     var count() => x.length();
     var position(id) => [x.get(id),z.get(id)];
     var velocity(id) => [vx.get(id),vz.get(id)];
-    var goal(id,p) => id>=0 && id<this.count() && geo.point_ok(p) && gx.set(id,p[0]) && gz.set(id,p[1]);
-    var add(p,r,max_speed) => {
-        if (this.count()>=128 || !geo.point_ok(p) || !(r>0.0 && r<=1000.0 && max_speed>=0.0 && max_speed<=1000.0))
-            return -1;
-        for (i in 0..this.count()) if (geo.distance(p,this.position(i))<r+radius.get(i)) return -1;
+    var position3(id) => [x.get(id),floors.active() ? floors.feet.get(id) : 0.0,z.get(id)];
+    var velocity3(id) => [vx.get(id),floors.active() ? floors.rise.get(id) : 0.0,vz.get(id)];
+    private var valid(id) => id>=0 && id<this.count();
+    var goal(id,p) => this.valid(id) && geo.point_ok(p) && gx.set(id,p[0]) && gz.set(id,p[1]);
+
+    // A 3D waypoint must lie at the end of a walkable segment on this floor.
+    // Use a separate cross() after the game's jump/lift animation finishes.
+    var goal3(mesh,id,p,snap) => {
+        if (!this.valid(id) || !floors.active() || !mesh.surface.layered || !(snap>=0.0 && snap<=2000000.0) ||
+            !(math.abs(p[1])<=1000000.0)) return false;
+        const q=geo.xz(p);
+        const cell=mesh.surface.traverse(cells.get(id),this.position(id),q);
+        return cell>=0 && math.abs(p[1]-mesh.surface.height(cell,q))<=snap && this.goal(id,q);
+    }
+    private var free(id,p,r,y,h) => {
+        for (i in 0..this.count()) {
+            if (i==id || sq(x.get(i)-p[0])+sq(z.get(i)-p[1])>=sq(radius.get(i)+r)) continue;
+            if (h==0.0 || !floors.open(y,h,i)) return false;
+        }
+        return true;
+    }
+    private var append(p,r,max_speed,cell,y,h) => {
+        if (this.count()>=2048 || !geo.point_ok(p) || !(r>0.0 && r<=1000.0 && max_speed>=0.0 && max_speed<=1000.0)
+            || !this.free(-1,p,r,y,h)) return -1;
         x.push(p[0]); z.push(p[1]); radius.push(r); speed.push(max_speed); gx.push(p[0]); gz.push(p[1]);
-        dx.push(0.0); dz.push(0.0); vx.push(0.0); vz.push(0.0); cells.push(-1);
+        dx.push(0.0); dz.push(0.0); vx.push(0.0); vz.push(0.0); cells.push(cell);
+        if (h>0.0) floors.append(y,h);
         return this.count()-1;
+    }
+    var add(p,r,max_speed) => floors.active() ? -1 : this.append(p,r,max_speed,-1,0.0,0.0);
+    var add3(mesh,p,r,height,max_speed,snap) => {
+        if (!mesh.surface.layered || (this.count()>0 && !floors.active()) || !(height>0.0 && height<=1000.0)) return -1;
+        const cell=mesh.locate3(p,snap);
+        if (cell<0) return -1;
+        const q=geo.xz(p);
+        return this.append(q,r,max_speed,cell,mesh.surface.height(cell,q),height);
+    }
+    var cross(mesh,id,link) => {
+        if (!this.valid(id) || !floors.active()) return false;
+        const r=radius.get(id);
+        const arc=floors.landing(mesh,cells.get(id),link,this.position3(id),r*2.0);
+        if (arc<0) return false;
+        const p=mesh.links.end(arc);
+        const cell=mesh.links.target(arc);
+        const y=mesh.surface.height(cell,p);
+        if (!this.free(id,p,r,y,floors.height(id))) return false;
+        cells.set(id,cell); floors.place(id,y);
+        x.set(id,p[0]); z.set(id,p[1]);
+        this.stop(id);
+        return this.goal(id,p);
     }
     private var desired(id,dt) => {
         const u=gx.get(id)-x.get(id);
@@ -41,75 +82,73 @@ var Crowd() => {
         const scale=math.min(1.0/dt,speed.get(id)/math.max(1e-12,math.sqrt(u*u+v*v)));
         dx.set(id,u*scale); dz.set(id,v*scale);
     }
-    private var penalty(id,u,v,horizon) => {
-        var worst=0.0;
-        for (j in 0..this.count()) {
-            if (id==j) continue;
-            const rx=x.get(id)-x.get(j);
-            const rz=z.get(id)-z.get(j);
-            const safe=(radius.get(id)+radius.get(j))*1.1;
-            const bound=safe+(speed.get(id)+speed.get(j))*horizon;
-            if (rx*rx+rz*rz>=bound*bound) continue;
-            const d=separation(rx,rz,u-dx.get(j),v-dz.get(j),horizon);
-            if (d<safe*safe) worst=math.max(worst,1.0-d/(safe*safe));
-        }
-        return worst;
-    }
     private var steer(surface,id,dt,horizon) => {
-        const target_x=dx.get(id); const target_z=dz.get(id);
-        const norm=sq(target_x)+sq(target_z);
-        const old_x=vx.get(id); const old_z=vz.get(id);
-        vx.set(id,0.0); vz.set(id,0.0);
-        if (norm<1e-14) return;
+        const u=dx.get(id); const v=dz.get(id);
+        const norm=sq(u)+sq(v);
+        nearby.predict(id,x,z,radius,speed,dx,dz,horizon,dt,floors,norm>=1e-14);
+        if (norm<1e-14) { this.stop(id); return; }
         const p=this.position(id);
-        var best=1e20;
-        for (scale in [1.0,0.5,0.0]) {
-            for (angle in [0.0,-15.0,15.0,-30.0,30.0,-45.0,45.0,-65.0,65.0,-90.0,90.0]) {
-                const theta=angle*math.pi/180.0;
-                const u=scale*(target_x*math.cos(theta)-target_z*math.sin(theta));
-                const v=scale*(target_x*math.sin(theta)+target_z*math.cos(theta));
-                const cost=sq(u-target_x)+sq(v-target_z)+0.08*(sq(u-old_x)+sq(v-old_z));
-                if (cost>=best) continue;
-                const penalty=cost+5.0*norm*this.penalty(id,u,v,horizon);
-                if (penalty>=best || surface.traverse(cells.get(id),p,[p[0]+dt*u,p[1]+dt*v])<0) continue;
-                best=penalty;
-                vx.set(id,u); vz.set(id,v);
-                if (best<1e-12 || scale==0.0) return;
-            }
-        }
+        const cell=cells.get(id);
+        const chosen=steering.select(surface,cell,p,u,v,vx.get(id),vz.get(id),norm,dt,horizon,nearby);
+        vx.set(id,chosen[0]); vz.set(id,chosen[1]);
+        if (floors.active() && !floors.prepare(surface,id,cell,p,[p[0]+chosen[0]*dt,p[1]+chosen[1]*dt]))
+            this.stop(id);
     }
-    private var stop(id) => { vx.set(id,0.0); vz.set(id,0.0); }
+    private var stop(id) => {
+        vx.set(id,0.0); vz.set(id,0.0);
+        if (floors.active()) floors.stop(id,cells.get(id));
+    }
     private var constrain(dt) => {
-        // If tentative velocities still intersect within the step, stop both
-        // and recheck their neighbors. Every pass removes a moving agent.
+        // Each changed pass stops at least one moving agent. Recheck neighbors
+        // whose path was clear before the other agent stopped.
+        const layered=floors.active();
         for (step in 0..this.count()) {
             var changed=false;
-            for (i in 0..this.count()) for (j in 0..i) {
-                const u=vx.get(i)-vx.get(j); const v=vz.get(i)-vz.get(j);
-                if (u==0.0 && v==0.0) continue;
-                const gap=separation(x.get(i)-x.get(j),z.get(i)-z.get(j),u,v,dt);
-                if (gap+1e-12>=sq(radius.get(i)+radius.get(j))) continue;
-                this.stop(i); this.stop(j); changed=true;
+            for (i in 0..this.count()) {
+                const close=nearby.counts.get(i);
+                if (close==0) continue;
+                const start=nearby.starts.get(i);
+                const small=close>=0;
+                const count=small ? close : i;
+                for (k in 0..count) {
+                    const j=small ? nearby.pairs.get(start+k) : k;
+                    const u=vx.get(i)-vx.get(j); const v=vz.get(i)-vz.get(j);
+                    if (u==0.0 && v==0.0 && (!layered || (vx.get(i)==0.0 && vz.get(i)==0.0))) continue;
+                    const gap=motion.separation(x.get(i)-x.get(j),z.get(i)-z.get(j),u,v,dt);
+                    const reach=radius.get(i)+radius.get(j);
+                    if (gap>=sq(reach)*(1.0-1e-12) || (layered && floors.clear(i,j))) continue;
+                    this.stop(i); this.stop(j); changed=true;
+                }
             }
             if (!changed) break;
         }
     }
-    var step(mesh,dt,horizon) => {
+    var step(mesh,dt,horizon) => !mesh.surface.layered && this.advance(mesh,dt,horizon);
+    var step3(mesh,dt,horizon) => mesh.surface.layered && this.advance(mesh,dt,horizon);
+    private var advance(mesh,dt,horizon) => {
         if (!(dt>0.0 && dt<=0.25 && horizon>=dt && horizon<=10.0)) return false;
         const surface=mesh.surface;
-        if (surface.layered) return false;
+        if (this.count()>0 && surface.layered!=floors.active()) return false;
         for (i in 0..this.count()) {
             const cell=cells.get(i);
-            if (surface.cost(cell)==0 || !surface.inside(cell,this.position(i)))
-                cells.set(i,surface.locate(this.position(i)));
-            if (cells.get(i)<0) return false;
+            const p=this.position(i);
+            if (surface.layered) {
+                if (surface.cost(cell)==0 || !surface.inside(cell,p) ||
+                    math.abs(surface.height(cell,p)-floors.feet.get(i))>1e-7) return false;
+            } else if (surface.cost(cell)==0 || !surface.inside(cell,p)) {
+                const next=surface.locate(p);
+                if (next<0) return false;
+                cells.set(i,next);
+            }
             this.desired(i,dt);
         }
+        nearby.build(x,z,radius,speed,horizon);
         for (i in 0..this.count()) this.steer(surface,i,dt,horizon);
         this.constrain(dt);
         for (i in 0..this.count()) {
             x.set(i,x.get(i)+vx.get(i)*dt);
             z.set(i,z.get(i)+vz.get(i)*dt);
+            if (surface.layered) cells.set(i,floors.finish(surface,i,this.position(i),dt));
         }
         return true;
     }

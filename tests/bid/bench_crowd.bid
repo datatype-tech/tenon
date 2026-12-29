@@ -1,0 +1,52 @@
+private var std=import("std");
+private var math=import("std.math");
+private var io=import("native.regions");
+
+// Counts, traffic pattern (0 sparse, 1 mixed, 2 converging), ticks,
+// optional output interval. Printing trajectory samples is not timed.
+private var read(i) => {
+    const n=std.result(std.json.parse(std.process.arg(i)).integer());
+    return n.ok ? num(n.value) : -1;
+}
+var main() => {
+    var mesh=import("engine.navigation.mesh").Mesh();
+    if (!mesh.load(std.json.parse("{\"version\":1,\"points\":[[-200,-200],[200,-200],[200,200],[-200,200]],\"faces\":[[0,1,2,3]]}"))) return 1;
+    const args=std.process.argc();
+    if (args!=4 && args!=5) return 1;
+    const size=read(1); const split=read(2); const steps=read(3);
+    const stride=args==5 ? read(4) : 9;
+    if (size<1 || size>2048 || split<0 || split>2 || steps<1 || steps>1000000 || stride<1) return 1;
+    var pack=import("engine.navigation.crowd").Crowd();
+    const width=math.max(8,num(math.sqrt(double(size))));
+    const offset=(double(width)-1.0)*0.5;
+    const scale=split==0 ? 4.0 : (split==1 ? 1.25 : 0.7);
+    for (i in 0..size) {
+        const x=(i%width-offset)*scale;
+        const z=(i/width-offset)*scale;
+        const step=1.4+0.3*double((i*13)%8)/8.0;
+        const r=i%4==3 ? 0.25 : 0.19;
+        if (pack.add([x,z],r,step)!=i) return 2;
+        const tx=split==2 ? -x : x+(i%2==0 ? 24 : -24);
+        const tz=split==2 ? -z : z+(i%4==1 ? 2.2 : -1.5);
+        if (!pack.goal(i,[tx,tz])) return 3;
+    }
+    const start=io.clock();
+    var batch=0.0; var checks=0.0;
+    var ms=0.0;
+    for (i in 0..steps) {
+        const tick=io.clock();
+        if (!pack.step(mesh,1.0/60.0,0.8)) return 4;
+        const time=(io.clock()-tick)*1000.0;
+        ms+=time; batch+=time; checks+=pack.proximity_tests();
+        if (stride==1 && (i+1)%60==0) {
+            print("window {num} {double} {double}\n",i+1,batch/60.0,checks/60.0);
+            batch=0.0; checks=0.0;
+        }
+        if ((i+1)%stride==0 || i==steps-1) for (j in 0..pack.count()) {
+            const p=pack.position(j); const v=pack.velocity(j);
+            print("{double} {double} {double} {double}\n",p[0],p[1],v[0],v[1]);
+        }
+    }
+    print("ms {double} total {double}\n",ms/double(steps),io.clock()-start);
+    return 0;
+}

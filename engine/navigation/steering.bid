@@ -1,0 +1,77 @@
+private var math=import("std.math");
+private var sq(x) => x*x;
+var separation(x,z,vx,vz,seconds) => {
+    const speed2=vx*vx+vz*vz;
+    const dot=x*vx+z*vz;
+    if (speed2<1e-16 || dot>=0.0) return x*x+z*z;
+    const to_hit= -dot/speed2;
+    const t=to_hit<seconds ? to_hit : seconds;
+    return sq(x+t*vx)+sq(z+t*vz);
+}
+
+private var angles=[0.0,-15.0,15.0,-30.0,30.0,-45.0,45.0,-65.0,65.0,-90.0,90.0];
+
+var Steering() => {
+    private var cosine=angles;
+    private var sine=angles;
+    var init() => {
+        for (i in 0..angles.length()) {
+            const theta=angles[i]*math.pi/180.0;
+            cosine[i]=math.cos(theta); sine[i]=math.sin(theta);
+        }
+    }
+    var select(surface,cell,p,target_x,target_z,old_x,old_z,norm,dt,horizon,nearby) => {
+        var result=[0.0,0.0];
+        const factor=5.0*norm;
+        var best=1e20;
+        var ux=angles; var uz=angles;
+        var worst=angles; var scores=angles;
+        // Rate one group of directions per neighbor. Keep the per-direction
+        // inner loop in local value arrays, without collection handle calls.
+        for (mode in 0..4) {
+            const scale=mode<=1 ? 1.0 : (mode==2 ? 0.5 : 0.0);
+            const first=mode==1 ? 1 : 0;
+            const end=mode==0 || mode==3 ? 1 : angles.length();
+            var active=0;
+            for (var k=first;k<end;k++) {
+                const u=scale*(target_x*cosine[k]-target_z*sine[k]);
+                const v=scale*(target_x*sine[k]+target_z*cosine[k]);
+                const cost=sq(u-target_x)+sq(v-target_z)+0.08*(sq(u-old_x)+sq(v-old_z));
+                ux[k]=u; uz[k]=v;
+                // Every trial includes t=0. No direction can improve the
+                // initial proximity penalty, even before it starts moving.
+                worst[k]=nearby.risk;
+                scores[k]=cost;
+                if (cost+factor*nearby.risk<best) active++;
+                else scores[k]=best;
+            }
+            if (active==0) continue;
+            for (j in 0..nearby.margin.length()) {
+                const rx=nearby.rx.get(j); const rz=nearby.rz.get(j);
+                const du=nearby.ux.get(j); const dv=nearby.uz.get(j);
+                const limit=nearby.margin.get(j);
+                for (var k=first;k<end;k++) {
+                    if (scores[k]>=best) continue;
+                    const d=separation(rx,rz,ux[k]-du,uz[k]-dv,horizon);
+                    if (d>=limit) continue;
+                    const penalty=1.0-d/limit;
+                    if (penalty<=worst[k]) continue;
+                    worst[k]=penalty;
+                    if (scores[k]+factor*penalty>=best) { scores[k]=best; active--; }
+                }
+                if (active==0) break;
+            }
+            if (active==0) continue;
+            for (var k=first;k<end;k++) {
+                const penalty=scores[k]+factor*worst[k];
+                if (penalty>=best) continue;
+                const u=ux[k]; const v=uz[k];
+                if (surface.traverse(cell,p,[p[0]+dt*u,p[1]+dt*v])<0) continue;
+                best=penalty;
+                result=[u,v];
+                if (best<1e-12) return result;
+            }
+        }
+        return result;
+    }
+}

@@ -37,5 +37,62 @@ var main() => {
     fast.goal(0,b); fast.goal(1,a);
     test.assert(fast.step(map,0.25,0.25) && geo.distance(fast.position(0),fast.position(1))>=0.4 &&
         geo.distance(fast.position(0),b)>0.01,"no high-speed swap through each other");
+    population();
     return test.report();
+}
+
+private var population() => {
+    const level=import("std.json").parse("{\"version\":1,\"points\":[[-999999,-999999],[999999,-999999],"+
+        "[999999,999999],[-999999,999999]],\"faces\":[[0,1,2,3]]}");
+    var map=nav.Mesh();
+    test.assert(map.load(level),"broad planar surface");
+    var pack=crowd.Crowd();
+    var valid=true;
+    for (i in 0..2048) {
+        const x=8.0*double(i%64)-256.0;
+        const z=9.0*double(i/64)-144.0;
+        if (pack.add([x,z],0.25,1.0)!=i || !pack.goal(i,[x+1.0,z])) valid=false;
+    }
+    test.assert(valid && pack.count()==2048 && pack.add([900.0,900.0],0.2,1.0)<0,"maximum population");
+    test.assert(pack.step(map,0.1,0.8) && pack.proximity_tests()>0 && pack.proximity_tests()<2048*32 &&
+        math.abs(pack.position(2047)[0]-248.1)<1e-8,"sparse population skips most pairs");
+
+    // At most a single small bin lies between these agents near the edge of
+    // the world. The neighbors still straddle a negative coordinate border.
+    var tiny=crowd.Crowd();
+    for (i in 0..12) {
+        const x= -900000.0+(double(i)-0.5)*0.0008;
+        if (tiny.add([x,700000.0],0.0003,0.00075)!=i) valid=false;
+    }
+    test.assert(valid && tiny.goal(0,[-899999.99,700000.0]) && tiny.step(map,0.25,0.25) &&
+        tiny.step(map,0.25,0.25) && geo.distance(tiny.position(0),tiny.position(1))>=0.0006,
+        "small radii and negative hash coordinates near the world boundary");
+
+    var narrow=crowd.Crowd();
+    narrow.add([-0.00001,0.0],0.0000001,1.0);
+    narrow.add([0.00001,0.0],0.0000001,1.0);
+    narrow.goal(0,[0.00001,0.0]); narrow.goal(1,[-0.00001,0.0]);
+    test.assert(narrow.step(map,0.25,0.25) && narrow.position(0)[0]<0.00001,
+        "relative tolerances for sub-micrometer overlap");
+    var jam=crowd.Crowd();
+    for (i in 0..121) {
+        const x=double(i%11)*0.6-3.0;
+        const z=double(i/11)*0.6-3.0;
+        if (jam.add([x,z],0.2,80.0)!=i || !jam.goal(i,[-x,-z])) valid=false;
+    }
+    for (i in 0..3) if (!jam.step(map,0.15,0.2)) valid=false;
+    for (i in 0..121) for (j in 0..i)
+        if (geo.distance(jam.position(i),jam.position(j))<0.399999) valid=false;
+    test.assert(valid,"dense fallback with more than 96 potential contacts");
+
+    // All neighbor lists are warm. No arena allocations on steady updates.
+    const pool=import("native.arena");
+    if (pool.supported()>0) {
+        const scope=pool.create();
+        if (pool.enter(scope)!=1) valid=false;
+        for (i in 0..24) if (!pack.step(map,1.0/60.0,0.8)) valid=false;
+        const used=pool.blocks(scope);
+        test.assert(pool.leave(scope)==1 && valid && used==0,"49152 agent updates without new arena blocks");
+        pool.drop(scope);
+    }
 }

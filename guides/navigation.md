@@ -69,8 +69,33 @@ var update() => {
 
 ## 局部避让
 
-`tenon.engine.navigation.crowd.Crowd()` 为同一张第 1 版平面图上的小队采样速度。用 `add([x,z],radius,max_speed)` 加入互不重叠的角色，返回编号，失败为 -1。用 `goal(id,point)` 指向下一个转角，`step(mesh,1.0/60.0,0.8)` 前进一帧并预测未来 0.8 秒的冲突。`position(id)` 和 `velocity(id)` 可驱动移动、朝向和动画。
+用 `tenon.engine.navigation.crowd.Crowd()` 管理同一张图上最多 2048 名角色。平面图和分层图分别建立队列。添加失败返回 -1。半径和分层角色的高度均在 (0, 1000] 内，水平速度上限在 [0, 1000] 内。下表中的 `id` 是添加成功后返回的编号。
 
-所有角色先计算意向速度，再提交位置。将穿过封闭面的速度会被排除，同一步仍有碰撞风险的角色会停止。支持最多 128 名角色，邻居检查成本随人数平方增长。拥挤的单行通道可能需要让行、排队或重新寻路。移动目标、跨层连接、动态障碍物更新及最终物理碰撞由游戏管理。
+| 动作 | 平面图 | 分层图 |
+| --- | --- | --- |
+| 加入角色 | `add([x,z],radius,speed)` | `add3(mesh,[x,y,z],radius,height,speed,snap)` |
+| 目标转角 | `goal(id,[x,z])` | `goal3(mesh,id,[x,y,z],snap)` |
+| 固定步进 | `step(mesh,dt,horizon)` | `step3(mesh,dt,horizon)` |
+| 读取状态 | `position(id)`、`velocity(id)` | `position3(id)`、`velocity3(id)` |
 
-参见[多层与连接测试](../tests/bid/nav_layers.bid)、[边界和索引测试](../tests/bid/nav_index.bid)、[离线检查页测试](../tests/portable/nav_inspector.py)、[路径与封路测试](../tests/bid/navmesh.bid)、[迎面避让](../tests/bid/crowd.bid)、[导出验证](../tests/cli/navmesh.py)和[跨端运行](../tests/portable/gameplay.bid)。
+分层坐标的 Y 是脚底。加入时在 `snap` 范围内吸附到最近的可走面。普通路段用 `goal3` 指向下一路点，脚底沿相连的坡面移动。若目标高度与这段直行路径末端的差超过 `snap`，设置失败。只关心水平目标时也可以用 `goal`。在同一水平位置的楼上和楼下角色，只要垂直范围分离就可独立穿行。
+
+```bid
+private var nav=import("tenon.engine.navigation.mesh");
+private var mesh=nav.Mesh();
+private var group=import("tenon.engine.navigation.crowd").Crowd();
+var start(file) => {
+    if (!mesh.open(file)) return false;
+    const id=group.add3(mesh,[1.0,0.0,1.0],0.24,1.7,2.0,0.1);
+    return id>=0 && group.goal3(mesh,id,[7.0,3.0,1.0],0.01);
+}
+var update() => group.step3(mesh,1.0/60.0,0.8);
+```
+
+用 [Mezzanine](../samples/levels/Mezzanine.tnav) 运行该示例，角色经坡道到达上层。升降机、跳落等特殊动作交给游戏播放。走到入口，等动作完成后调用 `group.cross(mesh,id,path.link(i))`。引擎校验当前位置、方向、开关、直径和落点是否被占用。成功后落地并清零速度和目标，失败时保持原位。中途的跳跃轨迹和动态障碍由游戏管理。
+
+`dt` 是大于 0 且最多 0.25 秒的逻辑步长，`horizon` 是从 `dt` 到 10 秒的预测窗口。先从同一帧的位置计算意向速度，再对邻居采样方向和速度。每一步检查移动全程，包含经过多段坡面时的高度范围。有碰撞风险的角色停止并重新检查邻居。封闭角色脚下的楼层会使整步失败，不会切换到另一楼层。用 `proximity_tests()` 取最近一步的粗筛候选数，监控拥堵程度。
+
+[性能与复现](performance.md#bid-人群避让)给出了三种密度下的单线程时延。速度或半径极大的角色会扩大搜索范围。人群集中在同一点时检查成本仍可能接近平方增长。单行通道、交汇口和电梯前宜安排排队、让行或重新寻路。
+
+另见[分层避让与落点占用](../tests/bid/crowd_floors.bid)、[迎面避让与容量边界](../tests/bid/crowd.bid)、[多层与连接](../tests/bid/nav_layers.bid)、[空间索引](../tests/bid/nav_index.bid)、[离线检查页](../tests/portable/nav_inspector.py)、[路径与封路](../tests/bid/navmesh.bid)、[导出验证](../tests/cli/navmesh.py)和[跨端运行](../tests/portable/gameplay.bid)。

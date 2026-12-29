@@ -1,0 +1,142 @@
+// The diameter of the longest possible swept disc bounds all contacts by
+// the selected square of bins. Aliases fail the exact distance test.
+private var c=import("std.collections");
+private var math=import("std.math");
+private var sq(v) => v*v;
+
+var Neighbors() => {
+    private var xs=c.numbers();
+    private var zs=c.numbers();
+    private var heads=c.numbers();
+    private var next=c.numbers();
+    // Candidate data are reused for all trial velocities of the current agent.
+    var rx=c.doubles();
+    var rz=c.doubles();
+    var ux=c.doubles();
+    var uz=c.doubles();
+    var margin=c.doubles();
+    private var stride=0;
+    private var range=1;
+    private var width=0.0;
+    var tests=0;
+    var risk=0.0;
+    private var span=0.0;
+
+    private var bucket(x,z) => {
+        // The stride exceeds the largest column offset and the largest
+        // difference between two hashes in the search window is less than n.
+        // A remote bin can alias a searched bin, never two of them.
+        const n=heads.length();
+        const hash=(x+stride*(z%n))%n;
+        return hash<0 ? hash+n : hash;
+    }
+
+    var build(x,z,radius,speed,horizon) => {
+        const count=x.length();
+        // A wider search over smaller bins pays for itself in crowded rows.
+        // Keep a separate exit threshold to avoid resizing around the cutoff.
+        range=count>=48 && tests>count*(range==2 ? 65 : 100) ? 2 : 1;
+        tests=0;
+        starts.clear(); counts.clear(); pairs.clear();
+        span=0.001;
+        for (i in 0..count)
+            span=math.max(span,radius.get(i)*1.1+speed.get(i)*horizon);
+        if (count<12) return;
+        while (xs.length()<count) {
+            xs.push(0); zs.push(0); next.push(-1);
+        }
+        while (heads.length()<count*4) heads.push(-1);
+        stride=heads.length()*(range==2 ? 191 : 382)/1000;
+        for (i in 0..heads.length()) heads.set(i,-1);
+        width=2.0*(span+1e-9)/range;
+        const inv=1.0/width;
+        for (var i=count-1;i>=0;i--) {
+            const u=num(math.floor(x.get(i)*inv));
+            const v=num(math.floor(z.get(i)*inv));
+            xs.set(i,u); zs.set(i,v);
+            const b=this.bucket(u,v);
+            next.set(i,heads.get(b));
+            heads.set(b,i);
+        }
+    }
+
+    // Stopping order affects later contacts. Sort the short list that can
+    // actually touch this step, not every agent within the forecast horizon.
+    // Beyond 96 possible contacts, fall back to a bounded triangular scan.
+    var starts=c.numbers();
+    var counts=c.numbers();
+    var pairs=c.numbers();
+    private var insert(start,j) => {
+        var p=pairs.length();
+        pairs.push(j);
+        while (p>start && pairs.get(p-1)>j) {
+            pairs.set(p,pairs.get(p-1));
+            p--;
+        }
+        pairs.set(p,j);
+    }
+    // Can even an unconstrained direction reach this neighbor's projected
+    // disc? Minimize |p - tv|² - (r + t*speed)² on [0, horizon].
+    private var possible(u,v,du,dv,gap,r,s,h) => {
+        const a=du*du+dv*dv-s*s;
+        const b=u*du+v*dv+r*s;
+        const c=gap-r*r;
+        if (c<=1e-9 || c+h*(a*h-2.0*b)<=1e-9) return true;
+        return a>0.0 && b>0.0 && b<a*h && c-b*b/a<=1e-9;
+    }
+    var predict(i,x,z,radius,speed,dx,dz,horizon,dt,floors,moving) => {
+        risk=0.0;
+        rx.clear(); rz.clear(); ux.clear(); uz.clear(); margin.clear();
+        const a=x.get(i); const b=z.get(i);
+        const r=radius.get(i); const step=speed.get(i);
+        const broad=sq(1.1*r+step*horizon+span+1e-9);
+        const start=pairs.length();
+        starts.push(start);
+        var count=0;
+        const layered=floors.active();
+        const direct=xs.length()==0;
+        const col=direct ? 0 : xs.get(i);
+        const row=direct ? 0 : zs.get(i);
+        const limit=moving ? x.length() : i;
+        const n=range*2+1;
+        const bins=direct ? 1 : n*n;
+        for (k in 0..bins) {
+            const bx=col+k%n-range; const bz=row+k/n-range;
+            if (range==2) {
+                const left=bx*width; const bottom=bz*width;
+                const du=a<left ? left-a : (a>left+width ? a-left-width : 0.0);
+                const dv=b<bottom ? bottom-b : (b>bottom+width ? b-bottom-width : 0.0);
+                if (du*du+dv*dv>broad) continue;
+            }
+            var cursor=direct ? 0 : heads.get(this.bucket(bx,bz));
+            while (cursor>=0 && cursor<limit) {
+                const j=cursor;
+                cursor=direct ? cursor+1 : next.get(j);
+                if (j==i) continue;
+                tests++;
+                const u=a-x.get(j); const v=b-z.get(j);
+                const gap=u*u+v*v;
+                if (gap>broad) continue;
+                const radii=r+radius.get(j);
+                const travel=step+speed.get(j);
+                if (j<i && count>=0 && gap<=sq(radii+travel*dt+1e-9)) {
+                    if (count==96) count= -1;
+                    else { this.insert(start,j); count++; }
+                }
+                if (!moving) continue;
+                const safe=radii*1.1;
+                if (gap>=sq(safe+travel*horizon) || (layered && floors.apart(i,j))) continue;
+                const du=dx.get(j); const dv=dz.get(j);
+                if (!this.possible(u,v,du,dv,gap,safe,step,horizon)) continue;
+                if (gap<safe*safe) {
+                    const cost=1.0-gap/(safe*safe);
+                    if (cost>risk) risk=cost;
+                }
+                rx.push(u); rz.push(v);
+                ux.push(du); uz.push(dv);
+                margin.push(safe*safe);
+            }
+        }
+        counts.push(count);
+    }
+}
