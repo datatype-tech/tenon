@@ -13,7 +13,9 @@
     {"tool":"mipmap", "source":"sources/Leaf.png", "output":"assets/gen/Leaf.tvt", "space":"srgb"},
     {"tool":"meshpack", "source":"sources/Rock.glb", "output":"assets/gen/Rock.glb"},
     {"tool":"cluster", "source":"assets/gen/Rock.glb", "output":"assets/gen/Rock.tvg", "part":0},
-    {"tool":"navmesh", "source":"sources/Floor.gltf", "output":"assets/gen/Floor.tnav"}
+    {"tool":"navmesh", "source":"sources/Floor.gltf", "output":"assets/gen/Floor.tnav"},
+    {"tool":"navmesh", "source":"assets/Stage.tnm", "output":"assets/gen/Stage.tnav",
+     "floor":"Floor", "cell":0.25, "radius":0.3, "height":1.8}
   ]
 }
 ```
@@ -37,6 +39,9 @@ tenon package Garden --target all -o Release
 | [meshpack](scenes.md) | 单文件 GLB → 压缩 GLB | `extension` 默认 `khr`，也可选择 `ext` |
 | [cluster](virtual-mesh.md) | 静态 glTF、GLB → TVG | `part` 选取从 0 开始的网格编号 |
 | [navmesh](navigation.md) | 静态 glTF、GLB → TNAV | `part` 指向专用行走面，`space` 可选 `xz` 或保留楼层高度的 `xyz` |
+| [navmesh](navigation.md#从场景生成导航) | TML 场景 .tnm → TNAV | `floor` 为地面名，`cell`、`radius`、`height` 单位为米。`space` 默认 `xyz`，可改为 `xz` |
+
+场景中的静态代理由实体和父级变换决定。示例最后一条规则适用于序厅模板。修改关卡源码、地面、网格尺寸或角色尺寸后，依赖图会提示重新生成。烘焙不依赖渲染资源，单独更新纹理无需重新生成导航。若需手绘代价或添加特殊连接，请复制一份网格再编辑。增量导入检测到受管产物被手动修改时会中止，保留原文件。
 
 - 最多 1024 条规则。使用相对于工程根目录的路径、正斜杠和小写扩展名。每个产物位于 `assets/` 下，且只能有一个生成规则。禁止符号链接、越界路径、循环依赖和自定义 shell 命令。多部件模型先用 `tenon cluster MODEL.glb --list` 查看编号。
 - 规则可以任意排列。产物作为其他规则的来源时自动先生成。外置缓冲和贴图需和 glTF 放在同一资源根目录下，保留相对路径。glTF 内部 URI 只指向原始素材。中间生成的压缩 GLB 也在 `assets/` 中，会随客户端一起分发。

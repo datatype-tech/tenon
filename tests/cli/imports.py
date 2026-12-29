@@ -142,6 +142,40 @@ def imports(tmp):
     moved = root.rename(tmp / "移动到新路径")
     assert "0 updated" in run("assets", moved, "--rebuild", "--strict")
     run("check", moved)
+    collision(tmp)
 
 
-check({"imports":imports})
+def collision(tmp):
+    root = tmp / "Studio"
+    run("init", root, "--template", "scene")
+    items, lock = root / "tenon.imports", root / "tenon.imports.lock"
+    source, target = "assets/Stage.tnm", "assets/gen/Stage.tnav"
+    stage, nav = root / source, root / target
+    recipe = dict(tool="navmesh", source=source, output=target, floor="Floor", height=1.8, cell=.25, radius=.3)
+
+    def rebuild(code=0, **changes):
+        items.write_text(json.dumps({"schema": 1, "rules": [{**recipe, **changes}]}))
+        return run("assets", root, "--rebuild", "--strict", code=code)
+
+    assert "1 updated" in rebuild()
+    doc = json.loads(nav.read_bytes())
+    assert doc["version"] == 2 and len(doc["faces"]) == 290
+    first = state(nav)
+    assert "0 updated" in rebuild() and state(nav) == first
+    why = json.loads(run("assets", root, "--why", source, "--json", "--strict"))
+    assert any(e["from"] == target for e in why["why"])
+    assert "1 updated" in rebuild(space="xz", radius=.4) and json.loads(nav.read_bytes())["version"] == 1
+    stage.write_text(stage.read_text().replace("entity Amber {", "entity Amber { collider=box; collider_offset=3,0,0;"))
+    assert "1 updated" in rebuild(space="xz", radius=.4)
+    prior = state(nav), state(lock)
+    for bad in (dict(part=0), dict(floor="Missing"), dict(floor=""), dict(radius=-1), dict(height=0),
+                dict(cell=.001), dict(cell=False), dict(source="sources/Floor.gltf"), dict(space="X")):
+        rebuild(1, **bad)
+        assert prior == (state(nav), state(lock))
+    nav.write_bytes(nav.read_bytes() + b"\n")
+    changed = state(nav)
+    rebuild(1)
+    assert (changed, prior[1]) == (state(nav), state(lock))
+
+
+check({"imports":imports, "collision":collision})

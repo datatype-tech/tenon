@@ -12,7 +12,7 @@ TOOLS = {
     "mipmap": ((".png", ".jpg", ".jpeg"), ".tvt", "space", ("srgb", "linear")),
     "meshpack": ((".glb",), ".glb", "extension", ("khr", "ext")),
     "cluster": ((".glb", ".gltf"), ".tvg", "part", ()),
-    "navmesh": ((".glb", ".gltf"), ".tnav", "part", ()),
+    "navmesh": ((".glb", ".gltf", ".tnm"), ".tnav", "part", ()),
 }
 LABELS = {"ready":"已是最新", "changed":"源文件或导入选项已变", "waiting":"上游产物需更新",
           "missing":"尚未生成", "unknown":"缺少生成记录", "edited":"产物已被外部修改",
@@ -67,6 +67,9 @@ def parse(root, spec):
     tool, src, out = spec["tool"], spec.get("source"), spec.get("output")
     types, suffix, field, choices = TOOLS[tool]
     allowed = {"tool", "source", "output", field}
+    bake = tool == "navmesh" and isinstance(src, str) and src.endswith(".tnm")
+    if bake:
+        allowed = {"tool", "source", "output", "floor", "height", "radius", "cell"}
     if tool == "navmesh":
         allowed.add("space")
     if tool == "mipmap":
@@ -86,6 +89,18 @@ def parse(root, spec):
             raise ValueError("mipmap 的 tiles 应为布尔值")
         if spec["tiles"]:
             args.append("--tiles")
+    if bake:
+        floor = spec.get("floor")
+        if not isinstance(floor, str) or not re.fullmatch(r"[a-zA-Z_]\w*", floor, flags=re.ASCII):
+            raise ValueError("场景导航需要 floor 地面实体")
+        args.extend(("--floor", floor))
+        for key, minimum in (("cell", 0.01), ("radius", 0), ("height", 0)):
+            if key not in spec:
+                continue
+            value = spec[key]
+            if type(value) not in (int, float) or not minimum <= value <= 1000 or (key == "height" and value == 0):
+                raise ValueError("无效的导航尺寸 " + key)
+            args.extend(("--" + key, str(value)))
     if tool == "navmesh" and "space" in spec:
         if spec["space"] not in ("xz", "xyz"):
             raise ValueError("navmesh 的 space 应为 xz 或 xyz")
