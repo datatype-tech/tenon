@@ -1,0 +1,39 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var motion=import("engine.networking.prediction");
+private var near(x,y) => math.abs(x-y)<0.00000001;
+
+var main() => {
+    var p=motion.Prediction();
+    test.assert(!p.step(0.1,1.0,0.0) && !p.sent(1) && !p.accept(1,[0.0,0.0]),"no speculative spawn");
+    test.assert(p.accept(0,[1.0,1.0]) && near(p.position()[0],1.0) && near(p.error(),0.0),"initial placement");
+    test.assert(!p.sent(0) && p.sent(1) && !p.sent(1),"sequences");
+    test.assert(p.step(1.0/60.0,1.0,0.0) && near(p.position()[0],1.07),"feedback on first render tick");
+    p.step(1.0/30.0,0.0,-1.0);
+    test.assert(!p.accept(0,[0.0,0.0]) && !p.accept(1,[12.01,0.0]) && near(p.position()[1],0.86),
+        "refuse stale or invalid authority");
+    const ok=p.accept(1,[0.9,1.1]);
+    test.assert(ok && near(p.goal()[0],0.97) && near(p.goal()[1],0.96) && near(p.position()[0],1.07),
+        "replay unconfirmed turns without a pop");
+    test.assert(!p.accept(1,[0.5,0.5]) && !p.step(1.1,0.0,0.0) && !p.step(0.1,1.1,0.0),"reject repeats");
+    for (i in 0..30) p.step(1.0/60.0,0.0,0.0);
+    test.assert(p.error()<0.000020,"ordinary drift converges");
+    test.assert(p.sent(2) && p.sent(3) && !p.accept(2,[6.0,6.0]) && p.accept(3,[11.9,-11.9]) &&
+                near(p.error(),0.0),"timeout superseded and large correction snapped");
+    test.assert(p.sent(4) && p.step(0.1,1.0,-1.0) && near(p.position()[0],12.0) &&
+                near(p.position()[1],-12.0),"diagonal collision");
+    p.step(0.05,-1.0,0.0);
+    test.assert(p.accept(4,[11.85,-11.80]) && near(p.goal()[0],11.79) && near(p.goal()[1],-12.0),
+        "clamped replay remembers the wall despite reversal");
+    p.sent(5);
+    p.accept(5,[0.0,0.0]);
+    p.sent(6);
+    p.step(0.1,1.0,1.0);
+    test.assert(near(p.position()[0],0.297) && near(p.position()[1],0.297),"server-normalized diagonals");
+    p.step(0.4,1.0,0.0);
+    p.step(0.1,0.0,1.0);
+    test.assert(near(p.position()[0],1.137) && near(p.position()[1],0.297),"hold expires at 300 ms");
+    test.assert(p.accept(6,[0.0,0.0]) && p.step(0.01,0.0,-1.0) && near(p.position()[1],0.255),
+        "resume only on a fresh confirmation");
+    return test.report();
+}

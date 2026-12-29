@@ -1,0 +1,73 @@
+// The movement service integrates 140 mm per tick at 30 Hz. Keep
+// prediction in metres and never extrapolate past the nine-tick hold.
+private var math=import("std.math");
+private var clamp(v,lo,hi) => math.min(hi,math.max(lo,v));
+private var bound(v) => clamp(v,-12.0,12.0);
+
+// Sequential movement with wall clamps composes to another clamped
+// translation. Compress every control since the in-flight sample into
+// three numbers, even when the player hits a wall and reverses direction.
+private var Axis() => {
+    var goal=0.0;
+    var residual=0.0;
+    private var delta=0.0;
+    private var lo= -12.0;
+    private var hi=12.0;
+    var position() => bound(goal+residual);
+    var sent() => { delta=0.0; lo= -12.0; hi=12.0; }
+    var step(d,decay) => {
+        delta+=d;
+        lo=bound(lo+d);
+        hi=bound(hi+d);
+        goal=bound(goal+d);
+        residual=bound(goal+residual*decay)-goal;
+    }
+    var accept(v) => {
+        const old=this.position();
+        goal=clamp(v+delta,lo,hi);
+        residual=old-goal;
+    }
+}
+
+var Prediction() => {
+    private var x=Axis();
+    private var z=Axis();
+    private var age=0.0;
+    private var expected=0;
+    private var confirmed= -1;
+    var position() => [x.position(),z.position()];
+    var goal() => [x.goal,z.goal];
+    var error() => math.sqrt(x.residual*x.residual+z.residual*z.residual);
+
+    // A newer request may supersede a timed-out sample.
+    var sent(sequence) => {
+        if (confirmed<0 || sequence<=expected) return false;
+        expected=sequence;
+        x.sent(); z.sent();
+        return true;
+    }
+    var accept(sequence,server) => {
+        if (sequence!=expected || confirmed>=sequence ||
+            !(server[0]>= -12.0 && server[0]<=12.0 && server[1]>= -12.0 && server[1]<=12.0)) return false;
+        x.accept(server[0]); z.accept(server[1]);
+        // Start from a known position and snap on teleports. Smooth
+        // ordinary corrections without feeding them back into gameplay.
+        if (confirmed<0 || this.error()>1.5) { x.residual=0.0; z.residual=0.0; }
+        confirmed=sequence;
+        age=0.0;
+        return true;
+    }
+    var step(dt,horizontal,vertical) => {
+        if (confirmed<0 || !(dt>=0.0 && dt<=1.0) ||
+            !(horizontal>= -1.0 && horizontal<=1.0 && vertical>= -1.0 && vertical<=1.0)) return false;
+        const travel=math.min(dt,math.max(0.0,0.30-age));
+        age+=travel;
+        const u=math.round(1000.0*horizontal);
+        const v=math.round(1000.0*vertical);
+        const scale=140.0/math.max(1000.0,math.sqrt(u*u+v*v));
+        const decay=math.exp(-dt*18.0);
+        x.step(math.round(u*scale)*0.03*travel,decay);
+        z.step(math.round(v*scale)*0.03*travel,decay);
+        return true;
+    }
+}

@@ -1,5 +1,6 @@
 private var wire=import("engine.networking.channel");
 private var states=import("engine.networking.snapshot");
+private var motion=import("engine.networking.prediction");
 private var std=import("std");
 private var math=import("std.math");
 private var json=import("std.json");
@@ -24,6 +25,7 @@ var Room() => {
     private var interval=0.0;
     private var failures=0;
     private var current=states.Snapshot();
+    private var forecast=motion.Prediction();
 
     var state="closed";
     var error=0;
@@ -36,6 +38,10 @@ var Room() => {
     var has(key) => current.has(key);
     var position(key) => current.position(key);
     var target(key) => current.target(key);
+    // Local presentation can lead the last acknowledged server state.
+    // Keep position() and target() independent for rules and spectators.
+    var rendered(key) => key>0 && key==current.local ? forecast.position() : current.position(key);
+    var correction() => forecast.error();
     var buttons(key) => current.buttons(key);
     var acknowledged() => current.ack(current.local);
     var close() => {
@@ -45,6 +51,7 @@ var Room() => {
         room="";
         state="closed";
         current=states.Snapshot();
+        forecast=motion.Prediction();
     }
     private var fail(code) => {
         this.close();
@@ -97,6 +104,7 @@ var Room() => {
             lease=key.value;
             state="playing";
         }
+        if (!forecast.accept(seq,snapshot.target(snapshot.local))) return this.fail(wire.bad_text);
         current=snapshot;
         failures=0;
         op="";
@@ -109,6 +117,7 @@ var Room() => {
         if (state=="closed" || state=="error" || !(dt>=0.0 && dt<=1.0) ||
             !(x>= -1.0 && x<=1.0 && z>= -1.0 && z<=1.0) || buttons<0 || buttons>65535) return false;
         current.advance(dt);
+        if (state=="playing") forecast.step(dt,x,z);
         since+=dt;
         interval+=dt;
         if (op=="" && state=="playing" && interval+1e-9<0.05) return true;
@@ -129,6 +138,7 @@ var Room() => {
         if (state=="leaving") return this.send("leave",body);
         if (seq>=2147483647) return this.fail(wire.failed);
         seq++;
+        if (!forecast.sent(seq)) return this.fail(wire.failed);
         return this.send("input",body.put("seq",json.from_integer(seq))
             .put("x",axis(x)).put("z",axis(z)).put("buttons",json.from_integer(buttons)));
     }

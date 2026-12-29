@@ -185,6 +185,7 @@ tenon_bid_test(animation.blend blend "${CMAKE_CURRENT_SOURCE_DIR}/samples/librar
 tenon_bid_test(animation.retarget retarget "${CMAKE_CURRENT_SOURCE_DIR}/samples/library/characters")
 tenon_test(package.installers "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/ship.py" "${app}")
 set_tests_properties(package.installers PROPERTIES TIMEOUT 240)
+tenon_bid_test(network.prediction prediction)
 tenon_test(network.coop "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/network.py"
     "${app}" "${BID}" "$<TARGET_FILE:tenon_native>")
 tenon_bid_test(game.preferences preferences "${CMAKE_BINARY_DIR}")

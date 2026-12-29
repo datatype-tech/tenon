@@ -130,7 +130,7 @@ var Game() => {
         if (debug.tracking("yard")) debug.mark("yard","game.bid",130,json.object()
             .put("players",json.from_integer(room.count())).put("ack",json.from_integer(room.acknowledged()))
             .put("tickServer",json.from_integer(room.tick())).put("linked",json.from_integer(solved ? 1 : 0))
-            .put("error",json.from_integer(room.error)));
+            .put("correction",json.from_number(room.correction())).put("error",json.from_integer(room.error)));
         return true;
     }
     var pilot() => {
@@ -163,7 +163,7 @@ var Game() => {
             if (!scene.world.show(node,i<room.count())) return false;
             if (i>=room.count()) continue;
             const key=room.id(i);
-            const p=room.position(key);
+            const p=room.rendered(key);
             const height=room.buttons(key)%2==1 ? 1.62 : 0.95;
             const color=key==room.local() ? warm : cool;
             if (tones.get(i)!=color) {
