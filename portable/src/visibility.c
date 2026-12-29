@@ -5,6 +5,7 @@
 #include "workers.h"
 #include "reconstruct.h"
 #include "gpu.h"
+#include "scene_delta.h"
 #include "particles.h"
 
 PhotoMesh world;
@@ -12,9 +13,6 @@ int trace_quality;
 bool trace_stationary;
 int trace_idle;
 uint32_t geometry_revision;
-static Point* vertices;
-static Face* indices;
-static int previous, last_count, refits;
 static PortView prior;
 static Mapping applied[MAX_MATERIALS][MAP_COUNT];
 static Texture textures[MAX_MATERIALS][MAP_COUNT];
@@ -68,66 +66,45 @@ static bool compatible(bool geometry) {
 void port_forget_world(void) {
     port_workers_close();
     trace_release();
-    free(vertices);
-    free(indices);
+    motion_forget();
     free(world.ids);
     free(world.nodes);
-    vertices = NULL;
-    indices = NULL;
     world = (PhotoMesh){0};
-    previous = last_count = refits = 0;
     invalidated = true;
 }
 
-// Never use a hash as proof of equality. This also catches changed UVs,
-// skinning, page swaps and face order when the vertex count stays constant.
-static bool unchanged(const Point* p, int used, const Face* f, int count) {
-    if (!count)
-        return !last_count;
-    size_t v = used * sizeof(Point), t = count * sizeof(Face);
-    if (previous == used && last_count == count && vertices && indices && !memcmp(p, vertices, v) &&
-        !memcmp(f, indices, t))
-        return true;
-    if (previous != used || last_count != count || !vertices || !indices) {
-        free(vertices);
-        free(indices);
-        vertices = malloc(v);
-        indices = malloc(t);
-    }
-    previous = used;
-    last_count = count;
-    if (vertices && indices) {
-        memcpy(vertices, p, v);
-        memcpy(indices, f, t);
-    }
-    return false;
-}
-
 static bool update(const Point* p, int used, const Face* f, int count, bool retained) {
-    bool same = (retained || unchanged(p, used, f, count)) && world.count == count;
-    if (!count)
-        last_count = 0;
+    bool same = (retained || motion_same(p, used, f, count)) && world.count == count;
     trace_stationary = compatible(same);
     world.points = p;
     world.faces = f;
     if (same)
         return true;
-    ++geometry_revision;
-    if (count == world.count && refits++ < 48)
-        return photo_refit(&world);
+    uint32_t previous = geometry_revision++;
+    if (count == world.count && count) {
+        bool rebuild;
+        if (!motion_refit(&world, previous, &rebuild))
+            return false;
+        if (!rebuild)
+            return true;
+    }
     free(world.ids);
     free(world.nodes);
     world = port_photo_mesh();
-    refits = 0;
-    return photo_build(&world);
+    if (!photo_build(&world))
+        return false;
+    motion_tree(&world);
+    return true;
 }
 
 int port_resolve(const Point* points, int used, const Face* triangles, int count, bool retained) {
 #ifndef __wasm__
     port_mark(SCENE_END);
 #endif
-    if (!update(points, used, triangles, count, retained))
+    if (!update(points, used, triangles, count, retained)) {
+        port_forget_world();
         return 0;
+    }
 #ifndef __wasm__
     port_mark(BVH_END);
 #endif

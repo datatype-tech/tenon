@@ -25,7 +25,7 @@ const cases = {
     contact: [8, 'Contact | ready'], refine: [6, 'Settle | 6 ticks'],
     paged: [8, 'Marble | 8 frames'],
     meridian: [840, 'Meridian | 840 ticks | 3/3 seals | solved'],
-    beams: [2, 'Shaft | drawn'],
+    beams: [2, 'Shaft | drawn'], retained: [8, 'Retained | 8 ticks'],
     penumbra: [8, 'Emitter | ready'],
     defocus: [2, 'DOF | drawn'], glass: [2, 'Glass | drawn'],
     showcase: [1620, 'Showcase | gallery | 1620 ticks | 9 / 9'],
@@ -112,7 +112,7 @@ await browser(gpu, async ({call,script,errors}) => {
     } else if (game==='paged') {
         const {paged} = await import('./paged.mjs');
         await paged({load,result,script,expected,gpu,ticks});
-    } else if (['terrain','joins','particles','surface','layers','transforms','patterns','contact'].includes(game)) {
+    } else if (['terrain','joins','particles','surface','layers','transforms','patterns','contact','retained'].includes(game)) {
         await preview({game, gpu, call, script, load, result, expected, ticks, output});
     } else {
         await load(1180,760,'?width=480&rays=240&demo=1&intro=1&record=1&save=1&ticks='+ticks+'&stride='+stride);

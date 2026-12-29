@@ -12,6 +12,16 @@ typedef struct {
     const PageSpan* writes;
     uint32_t count, active, resident, capacity, budget, hits, evictions;
 } PagePlan;
+// A refit preserves primitive order. With the exact previous revision
+// resident, upload only the listed vertex, face and node byte ranges.
+typedef struct {
+    const PageSpan* writes;
+    uint32_t count;
+} MeshWrites;
+typedef struct {
+    MeshWrites buffer[3];
+    uint32_t previous;
+} MeshDelta;
 // First six views are read-only. The device owns the final two buffers
 // (linear history and a row-aligned, display-referred RGBA/BGRA image).
 typedef struct {
@@ -20,6 +30,7 @@ typedef struct {
     uint32_t width, height, pitch, geometry, atlas;
     PagePlan pool;
     TexDelta updates;
+    MeshDelta motion;
     float data[PARAMS][4];
     float table[512][TABLE_WIDTH][4];
 } PortPacket;

@@ -8,6 +8,10 @@
 void port_begin_ranges(void);
 void port_drop_ranges(void);
 int port_reused_faces(void);
+typedef struct {
+    int vertex, face, vertices, faces;
+} Kept;
+bool port_next_kept(int* cursor, Kept* out);
 int port_vertex_count(void);
 bool port_advance(int points, int faces);
 bool port_model_range(int material, uint32_t tag, int start, int end,

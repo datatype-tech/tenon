@@ -1,7 +1,7 @@
 // Exercise the actual WebGPU host with a recording device. The browser
 // integration tests separately compile WGSL and inspect rendered pixels.
 import assert from 'node:assert/strict';
-import {storageBudget,qualityBudget,textureDeltas} from './buffers.mjs';
+import {motionBudget,storageBudget,qualityBudget,textureDeltas} from './buffers.mjs';
 import {readFileSync} from 'node:fs';
 const uri=name=>{
     let js=readFileSync(new URL('../../portable/web/'+name,import.meta.url),'utf8');
@@ -55,7 +55,7 @@ const device = {
     queue:{
         writeBuffer(buffer,o,mem,addr,n){
             assert.equal(mem,memory.buffer);
-            assert.equal(o,0);
+            assert.equal(o,addr===4144 ? 48 : addr===12304 ? 16 : 0);
             assert.ok(n<=buffer.size && addr+n<=mem.byteLength);
             writes.push([addr,n]);
         },
@@ -86,12 +86,12 @@ assert.deepEqual(attempts,[{powerPreference:"high-performance"},undefined]);
 assert.equal(player.api.graphics(),1);
 const ptr=64;
 const packet = new Uint32Array(memory.buffer,ptr,19);
-packet.set([ptr+124,4096,8192,12288,16384,20000,3072,144,12,32,4,4092,161*90*16,192*90*4,161,90,192,2,4]);
-new Float32Array(memory.buffer,ptr+124+42*4,2).set([96,54]);
-const progress = new Float32Array(memory.buffer,ptr+124+54*4,2);
+packet.set([ptr+152,4096,8192,12288,16384,20000,3072,144,12,32,4,4092,161*90*16,192*90*4,161,90,192,2,4]);
+new Float32Array(memory.buffer,ptr+152+42*4,2).set([96,54]);
+const progress = new Float32Array(memory.buffer,ptr+152+54*4,2);
 async function frame(expected,cached=false,phase=0,channel=0,moving=0) {
-    new Float32Array(memory.buffer,ptr+124+37*4,2).set([channel,phase]);
-    new Float32Array(memory.buffer,ptr+124+(176*4+3)*4,1)[0]=moving;
+    new Float32Array(memory.buffer,ptr+152+37*4,2).set([channel,phase]);
+    new Float32Array(memory.buffer,ptr+152+(176*4+3)*4,1)[0]=moving;
     progress.set([+cached,4]);
     assert.equal(player.api.geometry(ptr),1);
     assert.equal(player.busy(true),true);
@@ -106,16 +106,15 @@ async function frame(expected,cached=false,phase=0,channel=0,moving=0) {
     assert.equal(player.busy(true),false);
     assert.equal(host.dataset.completed,host.dataset.submitted);
 }
-const lens=new Float32Array(memory.buffer,ptr+124+(184*4+3)*4,1);
-const params=[[ptr+124,3072]], geometry=[[4096,144],[8192,12],[12288,32],[16384,4]];
+const lens=new Float32Array(memory.buffer,ptr+152+(184*4+3)*4,1);
+const params=[[ptr+152,3072]], geometry=[[4096,144],[8192,12],[12288,32],[16384,4]];
 await frame([...params,...geometry,[20000,4092]]);
 await frame(params);
 await frame(params,true);
 await frame(params,false,3);
 await frame(params,false,0,1);
 await frame(params,false,0,0,1);
-packet[17]++;
-await frame([...params,...geometry]);
+await motionBudget(memory.buffer,ptr,packet,frame,params,geometry,()=>stats);
 packet[18]++;
 await frame([...params,[20000,4092]]);
 packet[11]=4100;

@@ -3,6 +3,7 @@
 #include "inspect.h"
 #include "draw.h"
 #include "gpu.h"
+#include "scene_delta.h"
 #include "particles.h"
 #include "trace.h"
 #include "sampling.h"
@@ -38,6 +39,7 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     packet.height = h;
     packet.pitch = pitch;
     packet.geometry = geometry_revision;
+    packet.motion = motion_packet();
     packet.atlas = view.texel_revision;
     packet.updates = atlas_delta(get_atlas(view.atlas));
     packet.input[0] = packet.data;

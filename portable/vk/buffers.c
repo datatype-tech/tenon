@@ -70,7 +70,22 @@ bool compute_buffers(const PortPacket* p) {
             continue;
         if (!fresh && i > 0 && i < 5 && vk.geometry == p->geometry)
             continue;
-        if (i == 1 && p->pool.active && !fresh) {
+        if (!fresh && i > 0 && p->motion.previous && p->motion.previous == vk.geometry &&
+            !p->pool.active) {
+            // Refit preserves the entire face permutation.
+            if (i == 4)
+                continue;
+            MeshWrites edits = p->motion.buffer[i - 1];
+            for (uint32_t j = 0; j < edits.count; ++j) {
+                PageSpan part = edits.writes[j];
+                if (!part.bytes || part.bytes > n || part.start > n - part.bytes)
+                    return false;
+                storage_upload(i, p->input[i], part.start, part.bytes);
+                bytes.written += part.bytes;
+                if (i == 1)
+                    bytes.vertex_bytes += part.bytes;
+            }
+        } else if (i == 1 && p->pool.active && !fresh) {
             for (uint32_t j = 0; j < p->pool.count; ++j) {
                 PageSpan part = p->pool.writes[j];
                 if (!part.bytes || part.bytes > n || part.start > n - part.bytes)

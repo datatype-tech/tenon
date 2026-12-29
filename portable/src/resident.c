@@ -127,6 +127,11 @@ bool port_schedule_pages(PortPacket* p, uint64_t binding) {
     }
     bool changed = !valid || p->geometry != last_revision || limit != arena.plan.budget ||
                    used != arena.plan.active || paged != last_paged;
+    // The CPU tree and packed vertex pool have independent revision
+    // counters. Never patch over a remapped buffer or a missed upload.
+    bool patch = valid && !used && !last_paged && p->motion.previous &&
+                 p->motion.previous == last_revision && p->geometry == last_revision + 1;
+    p->motion.previous = patch ? serial : 0;
     last_paged = paged;
     last_revision = p->geometry;
     if (changed)

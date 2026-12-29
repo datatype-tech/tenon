@@ -92,6 +92,23 @@ python3 tools/compare_players.py before/game after/game -o measurements --ticks 
 tenon frames measurements/before-0.json measurements/after-0.json -o compare.html
 ```
 
+### 动态几何的局部更新
+
+若面数与顶点数都相同，重提交流程会跳过已保留的区段，逐字节核对其余区段。不到四分之一的面发生变化时，按需建立从面到叶节点、从子节点到父节点的映射，只更新受影响的分支。无法建立辅助表时仍可完整更新。每 16 次更新重新估算包围盒面积和叶节点遍历工作量，超过建树时的 1.35 倍才触发重建。
+
+对非分页网格，WebGPU 和 Vulkan 分别按字节区段更新顶点、面和树节点。两帧复用同一棵树时面序表无需重传。只接受设备上已驻留的上一版，新缓冲、漏交、拓扑重建及分页槽位切换会回退到完整写入或原有分页计划。测试覆盖[模拟显存写入与全树逐节点比对](../tests/native/motion.c)、[浏览器的版本错位](../tests/portable/buffers.mjs)和[几何编辑与实时画面对照](../tests/portable/retained.py)。
+
+可在《子午庭》副本的 `game/mechanism.bid` 中给 `update(scene,state)` 加入下列四行，测试一个带有多个子网格的摆动物体。
+
+```bid
+const at=alignment.bead(0);
+const id=scene.world.find("EastPendant");
+const point=m.add(at,[math.sin(state.ticks*0.12)*0.18,0.0,0.0]);
+if (!scene.world.set_local(id,m.transform(point,zero,unit))) return false;
+```
+
+固定 `--headless --no-audio --width 256 --height 144 --rays 96 --stride 1 --aa off --fx 1`，不加 `--demo`。本机 Linux 轻量客户端保留了 121376 个三角形中的 115860 个。一次 100 帧 CPU 回放中，排除首帧的加速树中位耗时从 4.05 降到 0.25 毫秒，最高值从 51.15 降到 0.60 毫秒。软件 Vulkan 连续 24 帧中的后 23 帧，`buffers.written` 合计从 291019552 降到 20813056 字节。分别用第 2 至 25 帧、47 至 51 帧及 64、99、100 帧的 CPU 结果对照完整更新和直接跳到目标帧重新建树，两组检查的最大通道差均为 0。
+
 ## 同一项目比较 CPU、Vulkan 和 WebGPU
 
 先固定工程、回放、窗口尺寸、采样宽度、特效和抗锯齿。下面的命令把 120 个逻辑步分成 12 帧，每帧都绘制，包含初始化和末帧写盘。Vulkan 计算设备也可能是软件实现。测量时先记录设备名、驱动和是否有其它程序占用 GPU。

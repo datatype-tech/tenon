@@ -55,6 +55,7 @@ static inline uint32_t photo_hash(uint32_t x) {
 }
 PhotoMesh port_photo_mesh(void);
 bool photo_build(PhotoMesh* mesh);
+bool photo_refit_node(PhotoMesh* mesh, int index);
 bool photo_refit(PhotoMesh* mesh);
 bool photo_cast(const PhotoMesh* mesh, PhotoRay ray, PhotoHit* hit);
 PhotoSurface photo_surface(const PhotoMesh* mesh, PhotoRay ray, PhotoHit hit, float footprint);

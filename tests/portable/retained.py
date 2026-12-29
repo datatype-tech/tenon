@@ -1,5 +1,6 @@
 """A fresh final submission serves as the reference for every geometry edit."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -7,8 +8,8 @@ import sys
 import tempfile
 
 
-def run(*args):
-    subprocess.run(args, check=True, timeout=150)
+def run(*args, env=None):
+    subprocess.run(args, check=True, timeout=180, env=env)
 
 
 def verify(app, folder):
@@ -40,6 +41,18 @@ def verify(app, folder):
         assert fresh == image, i
         seen.add(fresh)
     assert len(seen) >= 10
+    if shutil.which("node") and shutil.which(os.getenv("CHROME", "google-chrome")):
+        from PIL import Image, ImageChops, ImageStat
+        run(app, "build", project, "--target", "web", "--release")
+        reference = Image.open(folder / "8-8.png").convert("RGB")
+        for mode in (["software", "gpu"] if os.getenv("TENON_TEST_RENDERER") == "gpu" else ["software"]):
+            env = dict(os.environ, TENON_TEST_RENDERER=mode)
+            run("node", Path(__file__).with_name("browser.mjs"), project / "build/web", "retained",
+                folder, env=env)
+            name = "webgpu" if mode == "gpu" else "wasm-rt"
+            image = Image.open(folder / (name + ".png")).convert("RGB")
+            assert image.size == reference.size
+            assert max(ImageStat.Stat(ImageChops.difference(image, reference)).mean) < .5
 
 
 if __name__ == "__main__":

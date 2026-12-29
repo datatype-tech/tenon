@@ -32,3 +32,16 @@ export function atlasChanges(memory, address, last, lastSize, size) {
         }
     };
 }
+
+// Both the page cache and a BVH refit publish disjoint byte ranges.
+export function writeSpans(device,buffer,memory,source,size,ptr,count) {
+    const spans = new Uint32Array(memory,ptr,count*2);
+    let written = 0;
+    for (let i=0;i<spans.length;i+=2) {
+        const at=spans[i], len=spans[i+1];
+        if (!len || ((at|len)&3) || at+len>size) throw new Error('Invalid geometry span');
+        device.queue.writeBuffer(buffer,at,memory,source+at,len);
+        written+=len;
+    }
+    return written;
+}

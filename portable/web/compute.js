@@ -1,4 +1,4 @@
-import {atlasChanges} from './transfers.js';
+import {atlasChanges,writeSpans} from './transfers.js';
 import {camera} from './still.js';
 // Trim a large allocation only when at least half is idle. Keep input
 // buffers through short LOD changes. Never replace active temporal history.
@@ -42,6 +42,8 @@ export async function pipeline(device,world,code,software,canvas,monitor,storage
         const reset = !cached && !phase && !tracking;
         let scene = 0, film = 0, written = 0, used = denoise ? scratch : 0;
         const encoder = device.createCommandEncoder();
+        const edits = new Uint32Array(memory,ptr+124,7);
+        const patch = !pool && edits[6] && edits[6]===previous;
         const changes = atlasChanges(memory,ptr+108,prevAtlas,prevSize,bytes[5]);
         let old, traffic = {textureWritten:0,textureCopied:0};
         for (let i=0;i<9;i++) {
@@ -72,20 +74,18 @@ export async function pipeline(device,world,code,software,canvas,monitor,storage
                 written+=traffic.textureWritten;
                 continue;
             }
+            if (!fresh && patch && i>0) {
+                if (i<4) written+=writeSpans(device,buffers[i],memory,from[i],n,edits[2*i-2],edits[2*i-1]);
+                // A refit preserves the face permutation in binding 4.
+                continue;
+            }
             if (i===1 && pool) {
                 if (!fresh) {
-                    const updates = new Uint32Array(memory,spans,count*2);
-                    for (let k=0;k<count;k++) {
-                        const at=updates[2*k], len=updates[2*k+1];
-                        if (!len || at+len>n) throw new Error('Invalid vertex slot');
-                        device.queue.writeBuffer(buffers[1],at,memory,from[1]+at,len);
-                        pool.written+=len;
-                    }
+                    pool.written=writeSpans(device,buffers[1],memory,from[1],n,spans,count);
                     written+=pool.written;
                     continue;
                 }
-                // Resizing invalidates inactive slots too. Restore the full
-                // CPU shadow so a future return to an old LOD remains valid.
+                // Resizing invalidates inactive slots too.
                 pool.written=n;
             }
             written+=n;

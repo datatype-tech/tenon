@@ -85,3 +85,16 @@ export function textureDeltas(changes) {
     ranges[5]=68;
     assert.throws(()=>apply(),/texture span/);
 }
+
+export async function motionBudget(memory,ptr,packet,frame,params,geometry,stats) {
+    const edits = new Uint32Array(memory,ptr+124,7);
+    new Uint32Array(memory,3600,4).set([48,48,16,16]);
+    edits.set([3600,1,0,0,3608,1,packet[17]]);
+    packet[17]++;
+    await frame([...params,[4144,48],[12304,16]]);
+    assert.equal(stats().written,params[0][1]+64);
+    // A different base revision requires the complete scene.
+    packet[17]++;
+    await frame([...params,...geometry]);
+    edits.fill(0);
+}

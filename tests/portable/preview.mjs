@@ -6,6 +6,7 @@ import path from 'node:path';
 export async function preview({game, gpu, call, script, load, result, expected, ticks, output}) {
     const options = game === 'patterns' ? 'width=480&height=192&view=albedo&rays=480&aa=off&no-hud=1' :
         game === 'contact' ? 'width=320&height=180&rays=320&aa=taa&no-hud=1' :
+        game === 'retained' ? 'width=256&height=144&view=albedo&rays=256&aa=off&no-hud=1&debug=1' :
         game === 'transforms' ? 'width=256&height=256&view=albedo' :
         game === 'surface' ? 'demo=1&width=384&height=216' : 'width=192&height=120';
     await load(804, 580, '?'+options+'&detail-px=2.25&ticks='+ticks+'&stride=1');
@@ -13,7 +14,24 @@ export async function preview({game, gpu, call, script, load, result, expected, 
     assert.equal(end.renderer, gpu ? 'webgpu' : 'wasm-rt');
     assert.ok(end.result.endsWith(expected), end);
     assert.equal(+end.frames, ticks);
-    if (game === 'patterns' || game === 'contact') {
+    if (game === 'retained') {
+        const frames = await script(`(async () => {
+            const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
+            let blob;
+            URL.createObjectURL = file => { blob=file; return make(file); };
+            HTMLAnchorElement.prototype.click = () => {};
+            document.getElementById('trace').click();
+            URL.createObjectURL = make;
+            HTMLAnchorElement.prototype.click = click;
+            return JSON.parse(await blob.text()).samples;
+        })()`);
+        assert.deepEqual(frames.map(f=>f.scene.retainedTriangles),[0,25,13,25,25,13,25,24]);
+        if (gpu) {
+            const bytes=frames.map(f=>f.buffers.written);
+            assert.ok(bytes[0]>bytes[2] && bytes[2]>bytes[1] && bytes[0]>bytes[7] && bytes[7]>bytes[1],bytes);
+        }
+    }
+    if (['patterns','contact','retained'].includes(game)) {
         const data = await script("document.querySelector('"+(gpu?'#world':'#tenon-game')+"').toDataURL()");
         assert.match(data, /^data:image\/png;base64,/);
         fs.writeFileSync(path.join(output, end.renderer+'.png'), Buffer.from(data.split(',')[1],'base64'));

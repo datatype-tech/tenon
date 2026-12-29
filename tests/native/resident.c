@@ -103,6 +103,19 @@ int main(void) {
     CHECK(frame(9, 2, 4096, 0) == 0 && result.capacity == 2);
     PortPacket packet = {.bytes = {0, 18 * sizeof(Point)}};
     CHECK(!port_schedule_pages(&packet, binding - 1));
+    // Packed page slots have a different vertex order. Do not patch them
+    // on the first unpaged image or if the producer skipped an upload.
+    port_reset_resident();
+    packet.geometry = serial + 1;
+    packet.motion.previous = serial;
+    CHECK(port_schedule_pages(&packet, 0) && !packet.motion.previous);
+    uint32_t before = packet.geometry;
+    packet.geometry = serial + 2;
+    packet.motion.previous = serial + 1;
+    CHECK(port_schedule_pages(&packet, 0) && before && packet.motion.previous == before);
+    packet.geometry = serial + 4;
+    packet.motion.previous = serial + 3;
+    CHECK(port_schedule_pages(&packet, 0) && !packet.motion.previous);
     port_free_resident();
     return 0;
 }

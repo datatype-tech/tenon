@@ -126,7 +126,8 @@ int32_t tenon_port_progress(int32_t done, int32_t total) {
 int port_gpu_frame(const PortPacket* packet) {
     _Static_assert(offsetof(PortPacket, bytes) == 24 && offsetof(PortPacket, width) == 56 &&
                        offsetof(PortPacket, pool) == 76 && offsetof(PortPacket, updates) == 108 &&
-                       offsetof(PortPacket, data) == 124 && sizeof(TexKeep) == 12,
+                       offsetof(PortPacket, motion) == 124 && offsetof(PortPacket, data) == 152 &&
+                       sizeof(TexKeep) == 12 && sizeof(PageSpan) == 8,
                    "WebGPU packet");
     int status = browser_geometry(packet);
     if (status > 0)

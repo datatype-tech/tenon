@@ -16,6 +16,7 @@ typedef struct {
 typedef struct {
     Key key;
     uint64_t generation;
+    bool kept;
     int vertex, face, vertices, faces;
 } Range;
 static Range* ranges;
@@ -43,6 +44,17 @@ int port_reused_faces(void) {
     return retained;
 }
 
+bool port_next_kept(int* cursor, Kept* out) {
+    while (*cursor < next) {
+        const Range* r = ranges + (*cursor)++;
+        if (r->kept && r->generation == generation) {
+            *out = (Kept){r->vertex, r->face, r->vertices, r->faces};
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool recall(const Key* key) {
     // Bound the metadata even for many tiny props. Larger scenes can still
     // submit the rest normally. An interrupted recording can never be a hit.
@@ -63,9 +75,11 @@ static bool recall(const Key* key) {
     if (r->generation && r->generation == generation - 1 && r->vertex == v && r->face == f &&
         !memcmp(&r->key, key, sizeof(Key)) && port_advance(r->vertices, r->faces)) {
         r->generation = generation;
+        r->kept = true;
         retained += r->faces;
         return true;
     }
+    r->kept = false;
     r->generation = 0;
     r->key = *key;
     r->vertex = v;
