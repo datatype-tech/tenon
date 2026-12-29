@@ -29,6 +29,24 @@ export async function refactor({call,click,evaluate,script,until}){
     await evaluate('edit.undo()')
     assert.equal(await script('app.tab.cm.doc.toString()'),original)
 
+    // The caller can be closed. Opening it and staging a rename must
+    // preserve selection and let either tab undo or redo the whole set.
+    await set(original.indexOf('Meridian()')+2)
+    await hot('F2')
+    await until('document.querySelectorAll("dialog[open] .rename-file").length===2')
+    await call('Input.insertText',{text:'Clockwork'})
+    await click('[title="用 Bid 检查修改后的草稿"]')
+    await until('document.querySelector(".rename-box [role=status]")?.textContent==="Bid 草稿检查通过"')
+    await hot('Enter')
+    const edits='app.tabs.filter(t=>t.cm?.doc.toString().includes("Clockwork")).length'
+    await until(edits+'===2')
+    assert.equal(await script('app.tab.path'),'game/meridian.bid')
+    await evaluate('edit.undo()')
+    assert.equal(await script(edits),0)
+    await evaluate('edit.undo(true)')
+    assert.equal(await script(edits),2)
+    await evaluate('edit.undo()')
+    assert.equal(await script('app.tab.cm.doc.toString()'),original)
     await set(original.indexOf('command.mute')+1)
     await hot('F2')
     await until('!!document.querySelector("dialog[open] #rename-name")')

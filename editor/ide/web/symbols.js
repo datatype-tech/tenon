@@ -1,6 +1,7 @@
 // Lexical index for navigation and completions. Type diagnostics come from bid check.
 import {state as S,source,ext} from './core.js'
 import {scopeIndex} from './bid-scope.js'
+import {modules,references} from './bid-modules.js'
 import {standard,standardMembers,apiFile} from './standard.js'
 const cache=new Map()
 const identifier=/[A-Za-z_]\w*/g
@@ -87,6 +88,8 @@ export function members(path,before,pos,info=index(path)) {
     const fields=scopeIndex(info).visible(pos)
     const library=standardMembers(before,fields)
     if(library)return library
+    const module=modules(script).receiver(info,pos)
+    if(module)return [...scopeIndex(module).root.bindings.values()].filter(d=>d.public).map(d=>d.symbol)
     const direct=before.match(/import\s*\(\s*"([\w.]+)"\s*\)\s*\.$/)
     const owner=before.match(/(\w+)\s*(?:\.|::)$/)?.[1]
     if(!direct&&!owner)return null
@@ -98,6 +101,14 @@ export function members(path,before,pos,info=index(path)) {
     if(!file)return []
     const result=(file===path?info:index(file)).symbols.filter(s=>!s.private&&(cls?s.owner===cls&&s.depth===1:s.depth===0))
     return result
+}
+function script(path) {
+    if(path?.endsWith('.bid')&&source(path)!==undefined)return index(path)
+}
+export function renameSites(path,pos) {
+    const paths=scripts()
+    const allowed=new Set(paths)
+    return references(index(path),pos,paths,p=>allowed.has(p)?script(p):undefined)
 }
 export function target(path,pos,text) {
     const info=index(path,text)
@@ -111,6 +122,8 @@ export function target(path,pos,text) {
     const name=info.text.slice(start).match(/^\w+/)?.[0]
     const resolved=env.binding(token)
     if(resolved)return resolved.symbol
+    const selected=modules(script).member(info,token)
+    if(selected)return selected.item?.symbol
     const before=info.text.slice(Math.max(0,start-200),start)
     const candidates=members(path,before,start,info)
     const exact=candidates?.find(s=>s.name===name)

@@ -6,6 +6,7 @@ import {$,act,log,emit,ext,textOf,state as S,modified,clamp,phone,guard,debounce
 import {signatureHints} from './signature.js'
 import {gutterFor,refreshProbes} from './checkpoints.js'
 import {phrases} from './phrases.js'
+import {applyHistory,scriptHistory} from './batch-history.js'
 
 // Scene transactions share the code editor's history. Selection effects are
 // reversible even if undo happens in source mode or another tool changed focus.
@@ -48,6 +49,7 @@ function create(tab) {
     return cm.EditorState.create({doc:tab.text??'',extensions:[
         cm.EditorState.phrases.of(phrases),tab.editable&&tab.kind==='script'?gutterFor(tab):[],
         cm.lineNumbers(),cm.highlightActiveLineGutter(),cm.highlightSpecialChars(),
+        tab.kind==='script'&&tab.editable?scriptHistory(tab,change):[],
         cm.history(),tab.kind==='scene'?historyPicks:[],cm.foldGutter(),cm.drawSelection(),cm.dropCursor(),cm.indentOnInput(),cm.bracketMatching(),
         cm.closeBrackets(),cm.rectangularSelection(),cm.crosshairCursor(),cm.highlightActiveLine(),cm.highlightSelectionMatches(),
         cm.EditorState.allowMultipleSelections.of(true),cm.search({top:true}),cm.lintGutter(),
@@ -109,7 +111,7 @@ export function change(tab,spec) {
     const pane=mounted.get(tab)
     if(pane&&pane.state===tab.cm)pane.dispatch(spec)
     else {
-        const transaction=tab.cm.update(spec)
+        const transaction=spec.startState===tab.cm?spec:tab.cm.update(spec)
         tab.cm=transaction.state
         remember(tab,transaction)
         if(transaction.docChanged)changed(tab,transaction.changes)
@@ -134,6 +136,7 @@ export function replaceScene(tab,text,ids){
 export function undo(again=false) {
     const t=S.tab
     if(!t?.editable||!t.cm)return
+    if(t.kind==='script')return applyHistory(t,again,change)
     const undoer=again?cm.redo:cm.undo
     if(view)undoer(view)
     else undoer({state:t.cm,dispatch(tr){t.cm=tr.state;remember(t,tr);changed(t,tr.changes)}})

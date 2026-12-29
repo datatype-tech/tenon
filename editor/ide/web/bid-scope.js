@@ -44,7 +44,11 @@ export function scopeIndex(info){
         if(scope.bindings.has(name))problem='同一作用域内有重名声明 · '+name
         const prior=byOffset.get(pos.from)
         const kind={iteration:'循环变量',parameter:'参数',constant:'常量',function:'函数'}[d.role]||'变量'
-        const modulePrivate=scope===root&&prior?.private&&name!=='main'
+        const decl=['static','const'].includes(w[i-1])&&w[i-2]==='var'?i-2:i-1
+        const modulePrivate=scope===root&&w[decl-1]==='private'&&name!=='main'
+        d.end=d.visible
+        d.public=scope===root&&!modulePrivate&&name!=='main'
+        d.exported=scope===root&&w[decl-1]==='export'
         const local=scope!==root&&scope.kind!=='object'
         d.scope=scope
         d.name=name;d.kind=modulePrivate?'私有'+kind:kind
@@ -81,14 +85,14 @@ export function scopeIndex(info){
         }
         return result
     }
-    function focus(pos){
+    function focus(pos,allowRoot=false){
         const i=token(pos)
         if(i<0||member(i))return
         const item=binding(i)
         if(!item)return
         const name=item.name,sites=[],captures=[]
         let reason=problem
-        if(!item.eligible)reason='公开接口和对象成员需要检查调用方'
+        if(!item.eligible&&!(allowRoot&&item.public))reason='公开接口和对象成员需要检查调用方'
         else if(reserved.has(name)||macros.has(name))reason='保留名称或宏不支持局部改名'
         for(let j=0;j<w.length;j++){
             if(w[j]!==name||binding(j)!==item)continue
@@ -132,7 +136,7 @@ export function scopeIndex(info){
         }
         return {item,sites,reason,conflict}
     }
-    const data={problem,visible,focus,point,token,binding,names,contexts,offsets}
+    const data={indexAt:pos=>floor(offsets,pos),problem,visible,focus,point,token,binding,names,contexts,offsets,words:w,root,matches,macros}
     lexical.set(info,data)
     return data
 }

@@ -109,3 +109,6 @@ dialog.move-review{width:min(1030px,95vw);height:min(660px,88dvh)}
   .move-review .cm-mergeView{font-size:11px}
   .move-review .cm-gutters{display:none}
 }
+
+.rename-file{position:sticky;top:0;z-index:1;background:var(--lift);font:600 12px var(--code);
+    padding:8px 10px;color:var(--accent);overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
