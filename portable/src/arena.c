@@ -28,6 +28,13 @@ int32_t tenon_arena_blocks(int32_t id) {
 // See BID runtime/core.c at e3975ce, bid_library_enter / bid_library_leave.
 #include <core.c>
 
+// Keep the checked operations and the error slot in one translation unit so
+// the compiler can inline the per-access clear, including for WebAssembly.
+#ifdef TENON_BID_BATCH
+#include <collections.c>
+#include <math.c>
+#endif
+
 enum { DOMAINS = 32 };
 typedef struct {
     int32_t token;
@@ -51,7 +58,7 @@ static void load(LibraryScope value) {
     last_error = value.error;
 }
 
-static Domain* lookup(int32_t id) {
+static Domain* domain_for(int32_t id) {
     if (id <= 0)
         return NULL;
     Domain* d = &pool.slots[id % DOMAINS];
@@ -91,7 +98,7 @@ int32_t tenon_arena_create(void) {
 }
 
 int32_t tenon_arena_enter(int32_t id) {
-    Domain* d = lookup(id);
+    Domain* d = domain_for(id);
     if (!d || pool.active)
         return 0;
     pool.root = save();
@@ -101,7 +108,7 @@ int32_t tenon_arena_enter(int32_t id) {
 }
 
 int32_t tenon_arena_leave(int32_t id) {
-    Domain* d = lookup(id);
+    Domain* d = domain_for(id);
     if (!d || pool.active != id)
         return 0;
     d->scope = save();
@@ -111,7 +118,7 @@ int32_t tenon_arena_leave(int32_t id) {
 }
 
 int32_t tenon_arena_drop(int32_t id) {
-    Domain* d = lookup(id);
+    Domain* d = domain_for(id);
     if (!d || !tenon_arena_enter(id))
         return 0;
     bid_release_arena();
@@ -121,7 +128,7 @@ int32_t tenon_arena_drop(int32_t id) {
 }
 
 int32_t tenon_arena_blocks(int32_t id) {
-    Domain* d = lookup(id);
+    Domain* d = domain_for(id);
     if (!d)
         return -1;
     int n = 0;

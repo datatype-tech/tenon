@@ -1,3 +1,4 @@
+private var std=import("std");
 private var pool=import("native.arena");
 private var test=import("std.test");
 private var c=import("std.collections");
@@ -11,6 +12,22 @@ var main() => {
     test.assert(a>0 && b>0 && a!=b && pool.blocks(a)==0 && pool.blocks(b)==0,"empty child");
     test.assert(pool.enter(a)==1 && pool.enter(b)==0 && pool.drop(a)==0 && pool.create()==0 &&
         pool.leave(b)==0,"reject nesting, wrong owner and active destruction");
+    var values=c.doubles();
+    values.push(9.0);
+    const invalid=std.result(values.get(-1));
+    const valid=std.result(values.get(0));
+    test.assert(!invalid.ok && invalid.error!="" && valid.ok && valid.value==9.0,
+        "bounds errors are recoverable in the child");
+    const negative=std.result(std.math.sqrt(-1.0));
+    const positive=std.result(std.math.sqrt(valid.value));
+    test.assert(!negative.ok && negative.error!="" && positive.ok && positive.value==3.0,
+        "math domain errors are recoverable in the child");
+    values.get(1);
+    const detail=std.error();
+    const detached=pool.leave(a)==1 && std.ok();
+    const restored=pool.enter(a)==1 && !std.ok() && std.error()==detail;
+    std.clear_error();
+    test.assert(detached && restored && detail!="","runtime error moves with the arena");
     const text="水".repeat(9800);
     test.assert(pool.blocks(a)>0 && pool.blocks(b)==0 && pool.leave(a)==1,"child owns allocations");
     test.assert(pool.enter(b)==1 && text.length()==9800 && parent.get(0).bytes()==3072,"read owner");

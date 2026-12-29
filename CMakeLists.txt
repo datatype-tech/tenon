@@ -107,11 +107,7 @@ else()
     target_sources(tenon_native PRIVATE native/render/no_gpu.c)
 endif()
 
-if(TENON_BID_RUNTIME AND EXISTS "${TENON_BID_RUNTIME}/core.c")
-    set_source_files_properties(portable/src/arena.c PROPERTIES INCLUDE_DIRECTORIES "${TENON_BID_RUNTIME}")
-else()
-    set_source_files_properties(portable/src/arena.c PROPERTIES COMPILE_DEFINITIONS TENON_NO_BID_SOURCE=1)
-endif()
+include(cmake/BidRuntime.cmake)
 
 # Check in the generated Bid modules so 'bid check .' works before CMake runs.
 add_dependencies(tenon_native tenon_source_limits)

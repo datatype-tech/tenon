@@ -79,7 +79,7 @@ class Compiler:
         if not self.lib.is_dir():
             self.lib = build / "lib"
         self.src = sdk / "portable/src"
-        self.common = ["-O3", "-std=gnu17", "-DTENON_PORTABLE=1", "-ffunction-sections",
+        self.common = ["-O3", "-std=gnu17", "-DTENON_PORTABLE=1", "-DTENON_BID_BATCH=1", "-ffunction-sections",
                        "-fdata-sections", "-fno-math-errno", "-fno-trapping-math", "-ffp-contract=off"]
         self.common += ["-I" + str(p) for p in (self.src, sdk / "native", self.runtime)]
         for inc in self.includes:
@@ -137,8 +137,9 @@ class Compiler:
             sources += sorted((self.sdk / "portable/vk").glob("*.c"))
         sources += sorted((self.sdk / "native/assets").glob("*.c"))
         sources += [self.includes[2] / name for name in codec.SOURCES]
-        sources += [self.runtime / (name + ".c") for name in ("collections", "math", "text")]
-        headers = [self.runtime / "runtime.h", self.runtime / "core.c", self.includes[1] / "cgltf.h"]
+        sources.append(self.runtime / "text.c")
+        headers = [self.runtime / name for name in ("runtime.h", "core.c", "collections.c", "math.c")]
+        headers.append(self.includes[1] / "cgltf.h")
         headers.append(self.includes[2] / "meshoptimizer.h")
         headers += [self.includes[0] / name for name in ("stb_image.h", "stb_truetype.h", "stb_image_write.h", "stb_vorbis.c")]
         headers += sorted(self.src.glob("*.h")) + sorted((self.sdk / "native").rglob("*.h"))
