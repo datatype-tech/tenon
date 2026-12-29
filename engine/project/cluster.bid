@@ -4,6 +4,7 @@ private var std=import("std");
 
 var help() => {
     print("       tenon navmesh FILE.glb|FILE.gltf [--part N] [--space xz|xyz] -o FILE.tnav\n");
+    print("       tenon navmesh LEVEL.tnm --floor ENTITY [--cell M] [--height M] [--radius M] [--space xyz|xz] -o FILE.tnav\n");
     print("       tenon navmesh FILE.tnav --check | --query ROUTE.json | -o REPORT.html\n");
     print("       tenon cluster FILE.glb|FILE.gltf --list\n");
     print("       tenon cluster FILE.glb|FILE.gltf [--part N] -o FILE.tvg\n");
@@ -41,6 +42,7 @@ var execute() => {
     if (proc.argc()==3 && proc.arg(2)=="--help") { help(); return 0; }
     if (proc.argc()<4) { help(); return 2; }
     const src=proc.arg(2);
+    if (proc.arg(1)=="navmesh" && src.ends_with(".tnm")) return import("engine.project.obstacles").run(src);
     if (proc.arg(1)=="navmesh" && src.ends_with(".tnav")) {
         const args=proc.argc(); const mode=proc.arg(3);
         if (args==4 && mode=="--check") return import("engine.navigation.request").run(src,"");

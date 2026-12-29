@@ -1,0 +1,46 @@
+private var std=import("std");
+private var cli=import("engine.project.sdk");
+private var fs=import("std.fs");
+private var proc=import("std.process");
+
+private var number(s) => {
+    const value=std.result(std.json.parse(s).number());
+    return value.ok ? value.value : -1.0;
+}
+
+var run(src) => {
+    var floor="";
+    var dest="";
+    var space="xyz";
+    var cell=0.25;
+    var radius=0.3;
+    var height=1.8;
+    var seen=std.collections.set();
+    for (var i=3;i<proc.argc();i+=2) {
+        const key=proc.arg(i);
+        if (seen.has(key) || i+1>=proc.argc()) return cli.error("duplicate or incomplete option "+key);
+        seen.add(key);
+        const v=proc.arg(i+1);
+        if (key=="--floor") floor=v;
+        else if (key=="--cell") cell=number(v);
+        else if (key=="--height") height=number(v);
+        else if (key=="--radius") radius=number(v);
+        else if (key=="--space" && (v=="xz" || v=="xyz")) space=v;
+        else if (key=="-o") dest=v;
+        else return cli.error("unexpected option or value "+key);
+    }
+    if (floor=="") return cli.error("specify --floor NAME");
+    if (!dest.ends_with(".tnav") || fs.exists(dest) || fs.exists(dest+".new"))
+        return cli.error("expected a new .tnav file");
+    const input=std.result(fs.read(src));
+    if (!input.ok) return cli.error("cannot read "+src);
+    var bake=import("engine.navigation.bake").Builder();
+    if (!bake.build(input.value,src,floor,cell,radius,height,space=="xyz")) return cli.error(bake.error);
+    const temp=dest+".new";
+    if (!fs.write(temp,bake.text) || !fs.rename(temp,dest)) {
+        fs.remove(temp);
+        return cli.error("cannot write "+dest);
+    }
+    print("Tenon navmesh | {num} walkable cells | {num} blocking colliders | {str}\n",bake.count,bake.obstacles,dest);
+    return 0;
+}

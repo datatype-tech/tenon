@@ -1,0 +1,71 @@
+// Conservative intersection of a transformed collider with each horizontal
+// cell occupied by an upright agent. Every exclusion plane is a real support
+// plane. Using a finite set of directions can only close extra cells.
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var c=import("std.collections");
+private var abs(x) => x<0.0 ? -x : x;
+
+private var support(t,shape,n) => {
+    const x=t[0]*n[0]+t[4]*n[1]+t[8]*n[2];
+    const y=t[1]*n[0]+t[5]*n[1]+t[9]*n[2];
+    const z=t[2]*n[0]+t[6]*n[1]+t[10]*n[2];
+    if (shape=="box") return 0.5*(abs(x)+abs(y)+abs(z));
+    if (shape=="cylinder") return 0.5*(math.sqrt(x*x+z*z)+abs(y));
+    if (shape=="sphere") return 0.5*math.sqrt(x*x+y*y+z*z);
+    // Unit capsule is [-.25,+.25] on Y with radius .25, scaled to
+    // unit full width and depth. Nonuniform scale transforms its caps.
+    return 0.25*abs(y)+0.5*math.sqrt(x*x+0.25*y*y+z*z);
+}
+
+var Volume() => {
+    private var axes=c.doubles();
+    private var make(t,shape,g,x,z) => {
+        const length=math.sqrt(x*x+z*z);
+        if (length<1e-12) return;
+        const a=x/length; const b=z/length;
+        const n=m.add(m.mul(g.u,a),m.mul(g.v,b));
+        const r=support(t,shape,n)+g.radius+0.5*(g.dx*abs(a)+g.dz*abs(b));
+        axes.push(a); axes.push(b); axes.push(r);
+    }
+    private var inside(x,z) => {
+        for (var i=0;i<axes.length();i+=3)
+            if (abs(x*axes.get(i)+z*axes.get(i+1))>axes.get(i+2)) return false;
+        return true;
+    }
+    private var index(value,step,limit) => num(math.floor(math.max(0.0,math.min(double(limit),value/step))));
+    var mark(g,t,shape) => {
+        const half=support(t,shape,[0.0,1.0,0.0]);
+        const foot=g.origin[1];
+        if (t[7]+half<=foot || t[7]-half>=foot+g.height) return false;
+        const offset=m.sub([t[3],t[7],t[11]],g.origin);
+        const x=m.dot(offset,g.u)+g.width*0.5;
+        const z=m.dot(offset,g.v)+g.depth*0.5;
+        const w=support(t,shape,g.u)+g.radius;
+        const h=support(t,shape,g.v)+g.radius;
+        if (x+w<=0.0 || z+h<=0.0 || x-w>=g.width || z-h>=g.depth) return false;
+        const first=this.index(x-w,g.dx,g.cols);
+        const last=math.min(g.cols,this.index(x+w,g.dx,g.cols)+1);
+        const top=this.index(z-h,g.dz,g.rows);
+        const bottom=math.min(g.rows,this.index(z+h,g.dz,g.rows)+1);
+        axes.clear();
+        for (i in 0..3) {
+            const edge=[t[i],t[i+4],t[i+8]];
+            this.make(t,shape,g,m.dot(edge,g.v),-m.dot(edge,g.u));
+        }
+        // Twelve strips give rounded agent corners even at rotated walls.
+        for (i in 0..12) {
+            const angle=double(i)*math.pi/12.0;
+            this.make(t,shape,g,math.cos(angle),math.sin(angle));
+        }
+        var changed=false;
+        for (var j=top;j<bottom;j++) for (var i=first;i<last;i++) {
+            const k=j*g.cols+i;
+            if (g.walkable.get(k) && this.inside((i+0.5)*g.dx-x,(j+0.5)*g.dz-z)) {
+                g.walkable.set(k,false);
+                changed=true;
+            }
+        }
+        return changed;
+    }
+}

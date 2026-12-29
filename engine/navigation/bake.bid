@@ -1,0 +1,80 @@
+// Static collision proxies are attached to the authored entity, so a
+// designer can bake without loading its render materials, textures or GLB.
+private var std=import("std");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var props=import("engine.tml.fields");
+private var zero=[0.0,0.0,0.0];
+private var one=[1.0,1.0,1.0];
+
+private var automatic(kind) => {
+    if (kind=="box" || kind=="cube" || kind=="bevel") return "box";
+    if (kind=="sphere" || kind=="cylinder") return kind;
+    return "none";
+}
+private var bounded(t) => {
+    for (a in t) if (!(math.abs(a)<=1e9)) return false;
+    return true;
+}
+
+var Builder() => {
+    var error="";
+    var obstacles=0;
+    var text="";
+    var count=0;
+    private var fail(why) => { error=why; return false; }
+    private var place(world,id) => {
+        var f=props.Fields(world.properties(id));
+        const p=m.point(world.local(id),zero);
+        const rot=f.vec("rot",zero);
+        const size=f.vec("size",one);
+        if (f.error!="") return this.fail(world.name(id)+" "+f.error);
+        for (s in size) if (s==0.0) return this.fail("zero scale on "+world.name(id));
+        if (!world.set_local(id,m.transform(p,rot,size)) || !bounded(world.transform(id)))
+            return this.fail("invalid transform on "+world.name(id));
+        return true;
+    }
+    var build(source,name,floor,cell,radius,height,layered) => {
+        error=""; text=""; count=0; obstacles=0;
+        if (source.bytes()>4194304) return this.fail("level exceeds 4 MiB");
+        const level=import("engine.tml.level").Level(source,name);
+        if (level.error!="") return this.fail(level.error);
+        const world=level.world;
+        const base=world.find(floor);
+        if (base<=0) return this.fail("missing floor entity "+floor);
+        for (i in 1..world.capacity()) if (!this.place(world,world.handle(i))) return false;
+        var f=props.Fields(world.properties(base));
+        const kind=f.text("mesh",f.text("type","group"));
+        if (f.error!="" || (kind!="plane" && kind!="box" && kind!="cube"))
+            return this.fail("choose a plane or box as floor");
+        var g=import("engine.navigation.sheet").Sheet();
+        const why=g.setup(world.transform(base),kind!="plane",radius,height,cell);
+        if (why!="") return this.fail(why);
+        var volume=import("engine.navigation.obstacles").Volume();
+        for (i in 1..world.capacity()) {
+            const id=world.handle(i);
+            if (id==base) continue;
+            var row=props.Fields(world.properties(id));
+            const model=row.text("mesh",row.text("type","group"));
+            const shape=row.text("collider",automatic(model));
+            const offset=row.vec("collider_offset",zero);
+            const size=row.vec("collider_size",one);
+            if (row.error!="") return this.fail(world.name(id)+" "+row.error);
+            if (shape=="none") continue;
+            if (shape!="box" && shape!="sphere" && shape!="cylinder" && shape!="capsule")
+                return this.fail("invalid collider on "+world.name(id));
+            for (side in size) if (!(side>0.0)) return this.fail("invalid collider_size on "+world.name(id));
+            const t=m.compose(world.transform(id),m.transform(offset,zero,size));
+            if (!bounded(t)) return this.fail("invalid collider transform on "+world.name(id));
+            if (volume.mark(g,t,shape)) obstacles++;
+        }
+        const encoded=g.encode(layered);
+        if (encoded=="") return this.fail("no walkable cells");
+        var map=import("engine.navigation.mesh").Mesh();
+        const doc=std.result(std.json.parse(encoded));
+        if (!doc.ok || encoded.bytes()>16777216 || !map.load(doc.value))
+            return this.fail("invalid generated mesh "+map.error);
+        count=map.count(); text=encoded;
+        return true;
+    }
+}

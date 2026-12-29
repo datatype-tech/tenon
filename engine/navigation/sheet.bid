@@ -1,0 +1,103 @@
+// A horizontal plane or the upper face of an oriented box. Coordinates in
+// the bake grid are in meters along unit X/Z tangents, independent of scale.
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var json=import("std.json");
+private var number(x) => json.from_number(x).encode();
+private var id(i) => json.from_integer(i).encode();
+
+// Build a balanced concatenation tree. Appending to one immutable string
+// would retain a copy of each prefix in the compiler's temporary arena.
+private var combine(lines) => {
+    var n=lines.length();
+    while (n>1) {
+        for (var j=0;j<n;j+=2) {
+            const text=lines.get(j);
+            lines.set(j/2,j+1<n ? text+lines.get(j+1) : text);
+        }
+        n=(n+1)/2;
+    }
+    return lines.get(0);
+}
+
+var Sheet() => {
+    var origin=[0.0,0.0,0.0];
+    var u=[1.0,0.0,0.0];
+    var v=[0.0,0.0,1.0];
+    var width=0.0;
+    var depth=0.0;
+    var dx=0.0;
+    var dz=0.0;
+    var cols=0;
+    var rows=0;
+    var radius=0.0;
+    var height=0.0;
+    var walkable=c.bools();
+    var point(x,z) => m.add(origin,m.add(m.mul(u,double(x)*dx-width*0.5),m.mul(v,double(z)*dz-depth*0.5)));
+
+    var setup(t,box,r,h,cell) => {
+        if (!(cell>=0.01 && cell<=1000.0 && h>0.0 && h<=1000.0 && r>=0.0 && r<=1000.0))
+            return "invalid cell, radius or height";
+        const x=[t[0],t[4],t[8]]; const z=[t[2],t[6],t[10]];
+        const side=m.unit(z);
+        u=m.unit(x);
+        if (!(math.abs(u[1])<1e-9 && math.abs(side[1])<1e-9 && math.abs(m.dot(u,side))<1e-9))
+            return "floor must be horizontal and rectangular";
+        u=m.unit([t[0],0.0,t[8]]);
+        v=[ -u[2],0.0,u[0]];
+        origin=m.point(t,[0.0,box ? (t[5]>=0.0 ? 0.5 : -0.5) : 0.0,0.0]);
+        radius=r; height=h;
+        width=math.sqrt(m.dot(x,x))-2.0*r;
+        depth=math.sqrt(m.dot(z,z))-2.0*r;
+        if (!(width>=0.001 && depth>=0.001)) return "radius leaves no walkable floor";
+        if (!(width<=cell*4096.0 && depth<=cell*4096.0)) return "increase cell size (4096 per axis)";
+        cols=num(math.ceil(width/cell)); rows=num(math.ceil(depth/cell));
+        if (cols*rows>65536) return "increase cell size (65536 cells)";
+        dx=width/cols; dz=depth/rows;
+        for (x in [0,cols]) for (z in [0,rows]) for (q in this.point(x,z))
+            if (!(math.abs(q)<=1000000.0)) return "floor outside navigation limits";
+        for (k in 0..(cols*rows)) walkable.push(true);
+        return "";
+    }
+    private var open(x,z) => walkable.get(z*cols+x);
+    // Only remove a grid line when masks match along its entire length.
+    // This preserves shared vertex ids and avoids partial edge junctions.
+    private var cuts(along_x) => {
+        const n=along_x ? cols : rows;
+        const m=along_x ? rows : cols;
+        var edges=c.numbers();
+        edges.push(0);
+        for (var i=1;i<n;i++) {
+            for (j in 0..m) {
+                const same=along_x ? this.open(i-1,j)==this.open(i,j) : this.open(j,i-1)==this.open(j,i);
+                if (!same) { edges.push(i); break; }
+            }
+        }
+        edges.push(n);
+        return edges;
+    }
+    var encode(layered) => {
+        const xs=this.cuts(true); const zs=this.cuts(false);
+        const stride=xs.length();
+        var lines=c.strings();
+        lines.push(layered ? "{\"version\":2,\"points\":[" : "{\"version\":1,\"points\":[");
+        const y=layered ? number(origin[1])+"," : "";
+        for (z in zs) for (x in xs) {
+            const p=this.point(x,z);
+            const start=x==0 && z==0 ? "[" : ",[";
+            lines.push(start+number(p[0])+","+y+number(p[2])+"]");
+        }
+        lines.push("],\"faces\":[");
+        var first=true;
+        for (z in 0..(zs.length()-1)) for (x in 0..(stride-1)) {
+            if (!this.open(xs.get(x),zs.get(z))) continue;
+            const k=z*stride+x;
+            lines.push((first ? "[" : ",[")+id(k)+","+id(k+1)+","+id(k+stride+1)+","+id(k+stride)+"]");
+            first=false;
+        }
+        if (first) return "";
+        lines.push("]}\n");
+        return combine(lines);
+    }
+}
