@@ -3,9 +3,25 @@
 private var io=import("native.regions");
 private var assets=import("engine.assets.level");
 private var std=import("std");
+private var memory=import("engine.core.domain");
 
 var Stage() => {
-    var work=assets.Preparation();
+    private var idle=assets.Preparation();
+    var work=idle;
+    private var owner=memory.Domain();
+    private var candidate=memory.Domain();
+    private var scoped=false;
+    var supported() => owner.available();
+    var manage() => {
+        scoped=this.supported();
+        return scoped;
+    }
+    var blocks() => scoped ? (owner.ready() ? owner.blocks() : 0)+
+        (candidate.ready() ? candidate.blocks() : 0) : -1;
+    var finish() => {
+        if (owner.ready()) owner.close();
+        scoped=false;
+    }
     var limit=0;
     var milliseconds=0.0;
     var region= -1;
@@ -19,9 +35,17 @@ var Stage() => {
 
     // Only commit swaps the writable slot. A retry can discard a half-built
     // candidate without modifying the active scene or its shared arrays.
-    var writable=import("engine.render.geometry").Storage();
+    private var writable=import("engine.render.geometry").Storage();
     private var live=import("engine.render.geometry").Storage();
-    var commit() => {
+    private var commit() => {
+        if (scoped) {
+            // World has already retired the old native resources and
+            // detached the donor before it transfers the new scene.
+            if (owner.ready()) owner.close();
+            owner=candidate;
+            candidate=memory.Domain();
+            return;
+        }
         const old=live;
         live=writable;
         writable=old;
@@ -29,9 +53,10 @@ var Stage() => {
 
     // A take transfers the scene and its native handles to World.
     var clear(take) => {
+        if (started && !take && !failed) work.scene.release();
+        work=idle;
         if (take) this.commit();
-        if (started && !take) work.scene.release();
-        if (started) work=assets.Preparation();
+        else if (candidate.ready()) candidate.close();
         region= -1; buffered=false; ready=false;
         started=false; failed=false; error="";
     }
@@ -52,11 +77,35 @@ var Stage() => {
         if (result<0) { error="region block unavailable"; return -1; }
         if (result==0) return 0;
         buffered=true;
+        return this.load(handle,file,until,catalog,active);
+    }
+
+    var immediate(handle,index,file,catalog,active) => {
+        region=index;
+        return this.load(handle,file,0.0,catalog,active);
+    }
+    private var load(handle,file,until,catalog,active) => {
+        if (!scoped) return this.decode(handle,file,until,catalog,active);
+        if (!(candidate.ready() ? candidate.enter() : candidate.begin())) {
+            error="cannot enter region memory domain";
+            return -1;
+        }
+        const status=this.decode(handle,file,until,catalog,active);
+        if (!candidate.leave()) return -1;
+        // Error reports belong to the caller even after cancellation.
+        if (status<0) error=error.repeat(1);
+        return status;
+    }
+    private var decode(handle,file,until,catalog,active) => {
         if (!started) {
             const source=std.result(import("std.fs").read(file));
             if (!source.ok) return this.fail("cannot read "+file);
+            work=assets.Preparation();
             work.begin(source.value,file,true);
-            work.scene.geometry.stage(writable,active);
+            // In scoped mode even the numeric storage belongs to this
+            // candidate. A root collection must never grow in a child.
+            if (scoped) work.scene.geometry.borrow(active);
+            else work.scene.geometry.stage(writable,active);
             work.layers.plan(catalog,region);
             started=true;
             if (work.error!="") return this.fail(work.error);

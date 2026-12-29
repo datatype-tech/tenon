@@ -1,11 +1,19 @@
 private var args=import("std.process");
+private var pool=import("native.arena");
 
 var main() => {
+    const scoped=args.arg(3)=="scoped";
+    if (scoped && pool.supported()==0) return 77;
     var world=import("engine.assets.regions").World();
     for (n in 0..4) {
         const staged=n%2==1;
-        if (!world.open(args.arg(staged ? 2 : 1))) return 1;
-        for (i in 0..24) {
+        const file=args.arg(staged ? 2 : 1);
+        if (!(scoped ? world.open_scoped(file) : world.open(file))) return 1;
+        if (world.owned_blocks()!=(scoped ? 0 : -1)) return 7;
+        var diagnostic="";
+        const visits=scoped ? 256 : 24;
+        var first=0;
+        for (i in 0..visits) {
             const side=i%2;
             var state=world.advance(side,-1);
             if (staged) {
@@ -17,13 +25,19 @@ var main() => {
                 g.vertices()!=24576 || g.triangles()!=8192 || g.element(1,0)!=12288 ||
                 g.position(0)[0]!=double(side) || g.position(12288)[0]!=double(1-side) ||
                 g.reused_vertices()!=0) return 3;
+            const used=world.owned_blocks();
+            if (i==0) first=used;
+            if (scoped && (used<=0 || used>first+2)) return 8;
+            if (diagnostic!="" && !diagnostic.contains("Missing")) return 9;
             g.deform(0,[99.0,0.0,0.0],[0.0,1.0,0.0]);
             if (i%6==2) {
                 // The first declared mesh is valid. The second entity fails.
                 if (staged && world.advance(side,2)!=1) return 4;
                 if (world.advance(2,-1)!= -1 || world.current!=side ||
                     world.scene.geometry.position(0)[0]!=99.0) return 5;
+                diagnostic=world.error;
                 world.retry();
+                if (!diagnostic.contains("Missing") || world.owned_blocks()!=used) return 10;
             }
             if (staged && i%6==3) {
                 if (world.advance(side,1-side)!=1 || world.advance(side,-1)!=1 ||
@@ -31,6 +45,17 @@ var main() => {
             }
         }
         world.close();
+        if (world.owned_blocks()!= -1 || !diagnostic.contains("Missing")) return 11;
     }
+    if (!scoped) return 0;
+    // An unavailable second domain must leave the resident scene usable.
+    if (!world.open_scoped(args.arg(1)) || world.advance(0,-1)!=1) return 12;
+    var ids=import("std.collections").numbers();
+    for (i in 0..31) ids.push(pool.create());
+    if (ids.get(30)<=0 || pool.create()!=0 || world.advance(1,-1)!= -1 || world.current!=0 ||
+        world.scene.world.name(1)!="A" || world.scene.geometry.parts()!=2) return 13;
+    for (id in ids) if (pool.drop(id)!=1) return 14;
+    if (world.advance(1,-1)!=1) return 15;
+    world.close();
     return 0;
 }

@@ -13,7 +13,7 @@ var Game() => {
         loading.add("Marker",0,"box",gray,zero,zero,one);
         loading.camera.eye=[0.0,1.0,4.0];
         loading.camera.target=zero;
-        return world.open(assets.project()+"/River.tnw");
+        return world.open_scoped(assets.project()+"/River.tnw");
     }
     var step(cmd) => true;
     var pilot() => import("tenon.engine.gameplay.command").Command();
@@ -22,6 +22,7 @@ var Game() => {
         const x=frame<=32 ? 0.0 : (frame<=53 ? 10.0 : (frame<=55 ? 20.0 : 30.0));
         const result=world.tick(x,0.0,x<20.0 ? 5.0 : 0.0,0.0);
         if (world.changed) {
+            if (world.owned_blocks()<=0) return false;
             swaps++;
             const wall=world.scene.world.find("Lane__Wall");
             if (world.current<2 && (wall<=0 || world.scene.world.transform(wall)[3]!= -1.5)) return false;

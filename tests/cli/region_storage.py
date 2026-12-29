@@ -35,10 +35,10 @@ def create(folder):
         (folder / f"{prepare}.tnw").write_text(json.dumps(spec))
 
 
-def limit():
+def limit(mib):
     # Limit just the Bid process, leaving room for dynamic library mappings.
     soft, hard = resource.getrlimit(resource.RLIMIT_DATA)
-    cap = 512 * 1024 * 1024
+    cap = mib * 1024 * 1024
     if soft == resource.RLIM_INFINITY or cap < soft:
         resource.setrlimit(resource.RLIMIT_DATA, (cap, hard))
 
@@ -52,5 +52,10 @@ if __name__ == "__main__":
         subprocess.run([sys.argv[1], "build", "-O2", "--root", ROOT, "--link", lib,
                         ROOT / "tests/bid/region_storage.bid", "-o", program], check=True, timeout=120)
         env = dict(os.environ, LD_LIBRARY_PATH=str(lib.parent)+":"+os.environ.get("LD_LIBRARY_PATH", ""))
-        subprocess.run([program, path / "0.tnw", path / "1.tnw"], check=True,
-                       env=env, timeout=40, preexec_fn=limit)
+        for mode, budget in (("retained", 512), ("scoped", 128)):
+            call = [program, path / "0.tnw", path / "1.tnw", mode]
+            result = subprocess.run(call, env=env, timeout=80, preexec_fn=lambda: limit(budget))
+            if mode == "scoped" and result.returncode == 77:
+                print("Compiler-only BID runtime, skipping scoped region test")
+                continue
+            result.check_returncode()

@@ -45,6 +45,7 @@ var World() => {
         if (handle>0) io.close(handle);
         if (current>=0) scene.release();
         scene=render.Scene();
+        stage.finish();
         handle=0;
         current= -1;
         requested= -1;
@@ -117,6 +118,16 @@ var World() => {
         return true;
     }
 
+    // Borrow scene data only until changed or close. Use open for a
+    // game that retains scene collections across activation boundaries.
+    var open_scoped(filename) => {
+        if (!this.open(filename)) return false;
+        if (!stage.manage()) return this.fail("scoped Bid runtime unavailable");
+        return true;
+    }
+    var supports_scopes() => stage.supported();
+    var owned_blocks() => stage.blocks();
+
     // Stable declaration order for ties. Prefer the current region in a
     // narrow overlap so sub-pixel input cannot oscillate between two cells.
     var locate(x,z,prior) => {
@@ -142,6 +153,9 @@ var World() => {
         if (!activate) return target<0 ? 0 : 1;
         if (status<0) error=stage.error;
         if (status<=0) return status;
+        return this.activate(target);
+    }
+    private var activate(target) => {
         if (current>=0) scene.retire(stage.work.scene.image_id());
         scene=stage.work.scene;
         stage.clear(true);
@@ -167,27 +181,11 @@ var World() => {
         warmed=state==3 || (target<0 && state==1);
         if (target<0 || state==0) return 0;
         if (target==current) return 1;
-        const file=levels.get(target);
-        const source=std.result(import("std.fs").read(file));
-        if (!source.ok || io.select(handle)!=1) { error="cannot read "+file; return -1; }
-        var loaded=import("engine.assets.level").Preparation();
-        loaded.begin(source.value,file,true);
-        loaded.layers.plan(groups,target);
-        loaded.scene.geometry.stage(stage.writable,scene.geometry);
-        loaded.step(0,0.0);
-        loaded.scene.geometry.detached();
-        io.select(0);
-        if (loaded.error!="") {
-            error=loaded.error;
-            loaded.scene.release();
-            return -1;
-        }
-        if (current>=0) scene.retire(loaded.scene.image_id());
-        scene=loaded.scene;
-        stage.commit();
-        current=target;
-        changed=true;
-        return 1;
+        const result=stage.immediate(handle,target,levels.get(target),groups,scene.geometry);
+        if (result==1) return this.activate(target);
+        error=stage.error;
+        stage.clear(false);
+        return -1;
     }
 
     var tick(x,z,vx,vz) => {

@@ -42,7 +42,8 @@ var Game() => {
         loading.camera.target=zero;
         loading.horizon=[0.044,0.05,0.081];
         loading.zenith=[0.006,0.012,0.03];
-        if (!world.open(assets.project()+"/Walk.tnw")) {
+        const file=assets.project()+"/Walk.tnw";
+        if (!(world.supports_scopes() ? world.open_scoped(file) : world.open(file))) {
             import("std.io").write_error(world.error+"\n");
             return false;
         }
@@ -65,7 +66,7 @@ var Game() => {
         if (waiting && (!world.ready() || (world.requested-world.current)*speed<=0.0)) held++;
         else position=clamp(position+speed/60.0,-32.0,1.0);
         if (position<= -32.0) automatic=false;
-        if (debug.tracking("walk")) debug.mark("walk","game.bid",68,json.object()
+        if (debug.tracking("walk")) debug.mark("walk","game.bid",69,json.object()
             .put("z",json.from_number(position)).put("angle",json.from_number(turn))
             .put("zone",json.from_string(world.name(world.current))).put("ready",json.from_bool(world.prepared()))
             .put("held",json.from_integer(held)).put("layers",json.from_integer(world.layer_count(world.current))));
