@@ -99,7 +99,10 @@ export function inspect(canvas, engine, english, visible, streaming) {
             (english?' · Reused ':' · 复用 ')+point.scene.retainedTriangles+' · BVH '+point.scene.nodes;
         const film = point.film;
         el('sampling-progress').textContent = film ? (english ? 'World ' : '场景 ') +
-            film.width+'×'+film.height+' · '+(film.tracking ? (english ? 'reprojecting' : '重投影') :
+            film.width+'×'+film.height+' · '+(film.tracking ?
+            film.motion==='surface' ? (english ? 'objects' : '物件重投影') :
+            film.motion==='mixed' ? (english ? 'scene + camera' : '物件与相机重投影') :
+            (english ? 'camera' : '相机重投影') :
             film.cached ? (english ? 'cached' : '已缓存') :
             film.coverage+'/'+film.passes) : '';
         const b = point.buffers;
@@ -173,7 +176,7 @@ export function inspect(canvas, engine, english, visible, streaming) {
             if (mips?.tableBytes && !panel.hidden) mips.coverage=tileCoverage(engine());
             const d = canvas.dataset;
             const film = d.film ? {anisotropy:+d.anisotropy,width:+d.film,height:+d.rows,coverage:+d.coverage,
-                passes:+d.passes,cached:!!+d.cached,tracking:!!+d.tracking} : undefined;
+                motion:d.motion,passes:+d.passes,cached:!!+d.cached,tracking:!!+d.tracking} : undefined;
             history.push({frame, scene:lens.scene(), film, pages, regions, mips, deferred,
                 workers:+d.workers||1, workerPasses:+d.workerPasses||0, photoPasses:+d.photoPasses||0,
                 buffers:d.renderer==='webgpu' ? buffers : undefined, submitted:+d.submitted||0, tick, time:now, ms, cpu, renderer:canvas.dataset.renderer,

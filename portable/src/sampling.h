@@ -1,6 +1,7 @@
 #ifndef TENON_TRACE_SAMPLING_H
 #define TENON_TRACE_SAMPLING_H
 #include "player.h"
+#include "temporal.h"
 
 // One camera sample per tile per pass. Both ends use integer partitioning,
 // including the partial tiles at non-integral render scales. The initial pass
@@ -54,7 +55,7 @@ typedef struct {
 static inline TraceOffset trace_shift(int age) {
     static const TraceOffset shifts[8] = {{3, 3}, {7, 7}, {1, 5}, {5, 1},
                                           {2, 0}, {6, 4}, {0, 6}, {4, 2}};
-    return shifts[age & 7];
+    return shifts[previous_view.fixed ? 0 : age & 7];
 }
 static inline int moving_slot(int w, int h, int age) {
     TraceOffset s = trace_shift(age);

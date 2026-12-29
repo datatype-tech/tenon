@@ -1,5 +1,6 @@
 #include "scene_delta.h"
 #include "retained.h"
+#include "velocity.h"
 
 static Point* vertices;
 static Face* faces;
@@ -10,6 +11,7 @@ static bool matching;
 
 void motion_forget(void) {
     motion_reset_tree();
+    velocity_drop();
     free(vertices);
     free(faces);
     vertices = NULL;
@@ -17,6 +19,10 @@ void motion_forget(void) {
     length = count = 0;
     plan = (MeshDelta){0};
     matching = false;
+}
+
+const Writes* motion_faces(void) {
+    return &affected;
 }
 
 MeshDelta motion_packet(void) {
@@ -48,6 +54,8 @@ static bool compare(Writes* list, const void* now, void* old, uint32_t first, ui
         uint8_t* dst = (uint8_t*)old + i;
         if (memcmp(src, dst, n)) {
             changed = true;
+            if (list == &points)
+                velocity_capture(old, now, i / sizeof(Point), (i + n) / sizeof(Point));
             memcpy(dst, src, n);
             motion_record(list, i, i + n, 256);
         }
@@ -93,6 +101,8 @@ bool motion_same(const Point* p, int used, const Face* f, int total) {
         vertex = next + span.vertices;
         face = stop + span.faces;
     }
+    if (indices.count)
+        velocity_begin(0, false);
     return !points.count && !indices.count;
 }
 

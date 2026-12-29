@@ -1,9 +1,10 @@
 #include "temporal.h"
+#include "velocity.h"
 
 CameraHistory previous_view;
 
-// Only the camera may move. Moving objects, light edits, page swaps, water,
-// particles and explicit resets invalidate the source before we get here.
+// Geometry may move if it has a velocity field. Shade, topology, water,
+// particle and page changes still invalidate samples before reprojection.
 static bool follows(PortView* old) {
     if (view.ortho || old->ortho || tenon_port_option(ANTIALIAS) != 2)
         return false;
@@ -17,7 +18,8 @@ static bool follows(PortView* old) {
                              old->right,
                              old->up,
                              old->focal / screen.width,
-                             previous_view.age % 65536 + 1};
+                             previous_view.age % 65536 + 1,
+                             velocity_ready() && !memcmp(old, &view, sizeof(view))};
     old->eye = view.eye;
     old->target = view.target;
     old->forward = view.forward;
@@ -38,19 +40,38 @@ bool trace_camera_change(PortView* old, bool valid, bool stable) {
     // to the same samples as a camera that started at this pose.
     bool refine = stable && !previous_view.age;
     previous_view.age = 0;
+    previous_view.fixed = false;
     return refine;
 }
 
 // Last frame's unfiltered color and inverse eye depth have been copied to
 // screen before the tile workers begin. No worker reads another's outputs.
-uint32_t trace_history(int x, int y, float depth, V3 current, float weight) {
+uint32_t trace_history(int x, int y, float depth, V3 current, float weight, V3 offset) {
     const CameraHistory* p = &previous_view;
     const int w = screen.width, h = screen.height;
+    // For a fixed camera, leave the background on a stable lattice. A
+    // stationary surface can still receive a moving shadow or reflection.
+    if (p->fixed) {
+        if (dot(offset, offset) == 0) {
+            int k = y * w + x;
+            V3 old = rgb(screen.pixels[k]), d = sub(old, current);
+            // Either branch below rounds to this exact triplet. Leave a
+            // margin for binary32 rounding when a channel is near a tie.
+            if (fabsf(d.x) < .4999f && fabsf(d.y) < .4999f && fabsf(d.z) < .4999f)
+                return screen.pixels[k];
+            if (fabsf(screen.depth[k] - depth) > .018f * fmaxf(.001f, depth))
+                return color(add(current, vec(.5f, .5f, .5f)));
+            float error = fmaxf(fabsf(d.x), fmaxf(fabsf(d.y), fabsf(d.z))) / 255.f;
+            float confidence = (weight < .7f ? .52f : .25f) * sat((.18f - error) / .14f);
+            return color(add(mix(current, old, confidence), vec(.5f, .5f, .5f)));
+        }
+        weight = .45f;
+    }
     float a = x + .5f - w * .5f, b = h * .5f - y - .5f;
     V3 dir =
         add(view.forward, add(scale(view.right, a / view.focal), scale(view.up, b / view.focal)));
     // Work in inverse depth. The translation term disappears for sky pixels.
-    V3 delta = add(dir, scale(sub(view.eye, p->eye), depth));
+    V3 delta = add(dir, scale(add(sub(view.eye, p->eye), offset), depth));
     float z = dot(delta, p->forward);
     uint32_t fresh = color(add(current, vec(.5f, .5f, .5f)));
     if (!(z > .001f))

@@ -6,6 +6,7 @@
 #include "inspect.h"
 #include "trace.h"
 #include "sampling.h"
+#include "velocity.h"
 #include "../../native/assets/stream_report.h"
 #include <math.h>
 #include <stdio.h>
@@ -75,19 +76,24 @@ bool port_times_open(void) {
 
 static void metadata(void) {
     TraceGrid grid = trace_grid();
-    fprintf(out,
-            ",\"backend\":\"%s\",\"width\":%d,\"height\":%d,\"triangles\":%d,\"retainedTriangles\":%d,"
-            "\"nodes\":%d,\"depth\":%d,\"leaf\":%d,\"materials\":%d,\"lights\":%d,\"view\":\"%s\","
-            "\"rays\":%d,\"rows\":%d,\"filmWidth\":%d,\"filmHeight\":%d,"
-            "\"pass\":%d,\"passes\":%d,\"cached\":%s,\"tracking\":%s,"
-            "\"aa\":\"%s\",\"fx\":%d,\"anisotropy\":%d,\"filter\":\"%s\"",
-            screen.hardware ? "compute" : "cpu", screen.width, screen.height, world.count,
-            port_reused_faces(),
-            world.nodes_used, world.depth, world.leaf, view.materials, view.lights,
-            port_channels[port_channel], grid.columns, grid.rows, grid.width, grid.height,
-            metrics.pass, metrics.passes, metrics.cached ? "true" : "false",
-            metrics.tracking ? "true" : "false", port_aa[config[ANTIALIAS]], config[EFFECTS],
-            config[ANISOTROPY], port_looks[config[FILTER]]);
+    fprintf(
+        out,
+        ",\"backend\":\"%s\",\"width\":%d,\"height\":%d,\"triangles\":%d,\"retainedTriangles\":%d,"
+        "\"nodes\":%d,\"depth\":%d,\"leaf\":%d,\"materials\":%d,\"lights\":%d,\"view\":\"%s\","
+        "\"rays\":%d,\"rows\":%d,\"filmWidth\":%d,\"filmHeight\":%d,"
+        "\"pass\":%d,\"passes\":%d,\"cached\":%s,\"tracking\":%s,"
+        "\"aa\":\"%s\",\"fx\":%d,\"anisotropy\":%d,\"filter\":\"%s\"",
+        screen.hardware ? "compute" : "cpu", screen.width, screen.height, world.count,
+        port_reused_faces(), world.nodes_used, world.depth, world.leaf, view.materials, view.lights,
+        port_channels[port_channel], grid.columns, grid.rows, grid.width, grid.height, metrics.pass,
+        metrics.passes, metrics.cached ? "true" : "false", metrics.tracking ? "true" : "false",
+        port_aa[config[ANTIALIAS]], config[EFFECTS], config[ANISOTROPY],
+        port_looks[config[FILTER]]);
+    const char* motion = !metrics.tracking     ? "none"
+                         : !velocity_ready()   ? "camera"
+                         : previous_view.fixed ? "surface"
+                                               : "mixed";
+    fprintf(out, ",\"motion\":\"%s\"", motion);
     stream_report(out, view.atlas);
     const BufferMetrics b = metrics.buffers;
     if (screen.hardware && b.total)

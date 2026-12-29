@@ -2,6 +2,7 @@
 #include "inspect.h"
 #include "trace.h"
 #include "temporal.h"
+#include "velocity.h"
 #include "workers.h"
 #include "reconstruct.h"
 #include "gpu.h"
@@ -10,7 +11,7 @@
 
 PhotoMesh world;
 int trace_quality;
-bool trace_stationary;
+bool trace_stationary, trace_unchanged;
 int trace_idle;
 uint32_t geometry_revision;
 static PortView prior;
@@ -30,9 +31,11 @@ int32_t tenon_rt_reset_history(int64_t id) {
 // to its base colour, a light jump or an abrupt flash invalidates all tiles.
 // Even a gentle pulse must keep tracing new rays until the scene is still.
 static bool compatible(bool geometry) {
-    static int channel;
-    bool valid = channel == port_channel && geometry && !invalidated &&
+    static int channel, anisotropy;
+    bool valid = channel == port_channel && (geometry || velocity_ready()) && !invalidated &&
                  hardware == screen.hardware && trace_quality == tenon_port_option(EFFECTS);
+    valid = valid && anisotropy == tenon_port_option(ANISOTROPY);
+    anisotropy = tenon_port_option(ANISOTROPY);
     channel = port_channel;
     hardware = screen.hardware;
     invalidated = particle_count > 0;
@@ -41,6 +44,7 @@ static bool compatible(bool geometry) {
     if (!moving)
         prior.time = view.time;
     bool identical = !memcmp(&prior, &view, sizeof(view));
+    trace_unchanged = identical;
     for (int i = 0; i < view.materials; i++) {
         const Paint* m = view.paint + i;
         V3 a = prior.paint[i].emission, b = m->emission;
@@ -56,7 +60,7 @@ static bool compatible(bool geometry) {
             valid = false;
         }
     }
-    bool stable = valid && !memcmp(&prior, &view, sizeof(view));
+    bool stable = valid && geometry && !memcmp(&prior, &view, sizeof(view));
     valid = trace_camera_change(&prior, valid && !port_channel, stable);
     memcpy(&prior, &view, sizeof(view));
     trace_idle = valid && identical ? low(1024, trace_idle + 1) : 0;
@@ -74,6 +78,8 @@ void port_forget_world(void) {
 }
 
 static bool update(const Point* p, int used, const Face* f, int count, bool retained) {
+    velocity_begin(used, !retained && !port_channel && !invalidated && !view.ortho &&
+                             tenon_port_option(ANTIALIAS) == 2);
     bool same = (retained || motion_same(p, used, f, count)) && world.count == count;
     trace_stationary = compatible(same);
     world.points = p;
@@ -126,6 +132,7 @@ int port_resolve(const Point* points, int used, const Face* triangles, int count
         // camera. The next software frame must start without any history.
         screen.hardware = trace_stationary = false;
         trace_idle = previous_view.age = 0;
+        previous_view.fixed = false;
     }
     return port_trace_cpu();
 }

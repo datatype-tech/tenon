@@ -87,7 +87,7 @@ fn estimate(@builtin(global_invocation_id) id:vec3u) {
     }
     if (c.w==0.) { return; }
     var result=vec4f(c.xyz/c.w,seed.w);
-    if (f[176].w!=0.) { result=reproject(p,result,.82); }
+    if (f[176].w!=0.) { result=reproject(p,result,.82,select(vec3f(0),seed.xyz,f[185].x>0.)); }
     if (shadowGuide()) { saveGuide(index,guide/c.w); }
     film[index]=result;
 }

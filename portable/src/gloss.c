@@ -33,8 +33,7 @@ V3 trace_specular(PhotoSurface h, V3 eye, float nv, V3 f, bool bounce, EmitterSa
         Vec4 v = dome_radiance(&view.dome, view.texels, (Vec4){dir.x, dir.y, dir.z, 0}, m.rough);
         sky = vec(v.x, v.y, v.z);
     }
-    if (bounce || !(m.transmit > 0 || m.metal > .2f || m.rough < .12f ||
-                    (trace_quality == 2 && m.rough < .48f && (nv < .6f || m.rough < .24f))))
+    if (bounce || !trace_reflective(m, nv))
         return sky;
     bool glossy = s && m.transmit == 0 && m.rough >= .08f && m.rough < .75f;
     if (glossy) {

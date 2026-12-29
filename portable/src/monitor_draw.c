@@ -6,6 +6,7 @@
 #include "trace.h"
 #include "screen.h"
 #include "sampling.h"
+#include "velocity.h"
 #include "../../native/pages.h"
 #include <math.h>
 #include <stdio.h>
@@ -74,7 +75,10 @@ static void draw(const GraphicsPanel* p, bool hold, int extra) {
     snprintf(line, sizeof line, "%d tri   %d nodes", world.count, world.nodes_used);
     panel_text(p, 18, 206, 12, MUTED, line, 0);
     if (metrics.cached || metrics.tracking)
-        strcpy(line, metrics.cached ? "Cached" : "Reproject");
+        strcpy(line, metrics.cached        ? "Cached"
+                     : !velocity_ready()   ? "Camera"
+                     : previous_view.fixed ? "Objects"
+                                           : "Scene+Cam");
     else
         snprintf(line, sizeof line, "Pass %d/%d", metrics.pass, metrics.passes);
     panel_text(p, 288, 206, 12, MINT, line, 2);

@@ -27,14 +27,17 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
     let mode=u32(f[11].x);
     // Keep fractional edge tiles on the same AA phase as full tiles.
     if (mode==2u && passIndex%sweep>=tile.x*tile.y) { return; }
-    let count=select(select(1u,2u,mode==3u),4u,mode==4u);
+    let same=held(xy);
+    var directOnly=false;
+    let count=select(select(select(1u,2u,mode==3u),4u,mode==4u),0u,same);
     var c=vec4f(0);
     var guide=vec4f(0);
+    var motion=vec3f(0);
     for (var i=0u;i<count;i++) {
         let tap=select(i,(frame+tracking)%8u,mode==2u);
-        let delta=select(vec2f(0.5),taps[tap],mode>=2u);
+        let delta=select(vec2f(0.5),taps[tap],mode>=2u && f[185].y==0.);
         var hidden=vec4f(0);
-        let s=evaluate(pos+delta,select(8u,tap,shadowGuide()),&hidden);
+        let s=evaluate(pos+delta,select(8u,tap,shadowGuide()),&hidden,&motion,&directOnly);
         let reference=s.xyz+hidden.xyz;
         guide+=vec4f(reference*reference,hidden.w)/f32(count);
         c+=vec4f(s.xyz*s.xyz,s.w)/f32(count);
@@ -56,12 +59,22 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
         saveGuide(n,guide);
     }
     c=vec4f(sqrt(c.xyz),c.w);
-    if (tracking!=0u && f[13].w==1.) {
-        film[n]=reproject(xy,c,.65);
-    } else if (passIndex==0u && any(tile>vec2u(1))) {
+    if (same) {
+        c=film[n];
+    } else if (tracking!=0u && (f[13].w==1. || f[185].y!=0.)) {
+        c=reproject(xy,c,.65,motion);
+    }
+    if (f[185].y!=0. && fx()<2u) {
+        let retain=same || (directOnly && all(motion==vec3f(0)) && converged(xy,c));
+        outputPixels[xy.y*u32(f[9].w)+xy.x]=select(0u,1u,retain);
+    }
+    if (passIndex==0u && any(tile>vec2u(1))) {
         for (var y=first.y;y<end.y;y++) {
             for (var x=first.x;x<end.x;x++) {
-                film[x+dims.x*y]=c;
+                // Only the traced seed is read as color. Each hole carries
+                // that surface's velocity until the estimate pass.
+                let k=x+dims.x*y;
+                film[k]=select(c,vec4f(motion,c.w),f[185].x>0. && k!=n);
                 if (shadowGuide()) { saveGuide(x+dims.x*y,guide); }
             }
         }

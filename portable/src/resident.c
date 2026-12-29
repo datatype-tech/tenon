@@ -111,6 +111,10 @@ static bool pack(const Point* input, uint32_t vertices, const Face* faces, uint3
     return true;
 }
 
+const uint32_t* port_remap(void) {
+    return used ? arena.remap : NULL;
+}
+
 bool port_schedule_pages(PortPacket* p, uint64_t binding) {
     p->pool = (PagePlan){0};
     // A mixed packet also contains ordinary vertices. Clamp unused cache

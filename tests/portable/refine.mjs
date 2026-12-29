@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
-export async function refinement({load, result, script, gpu, call}) {
-    const report = () => script(`(async () => {
+export function readings(script) {
+    return script(`(async () => {
         let file;
         const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
         URL.createObjectURL = blob => { file = blob; return make(blob); };
@@ -11,6 +11,10 @@ export async function refinement({load, result, script, gpu, call}) {
         HTMLAnchorElement.prototype.click = click;
         return JSON.parse(await file.text()).samples;
     })()`);
+}
+
+export async function refinement({load, result, script, gpu, call}) {
+    const report = () => readings(script);
     await resize({load,script,gpu,call,report});
     await silhouette({load,result,script,gpu});
     async function render(rays, ticks, demo=false) {
@@ -59,6 +63,7 @@ export async function refinement({load, result, script, gpu, call}) {
     const motion = await result();
     assert.equal(motion.renderer,gpu?'webgpu':'wasm-rt');
     const frames=await report();
+    assert.ok(frames.every(s=>s.film.motion===(s.film.tracking?"camera":"none")));
     const tracked=frames.filter(s=>s.film.tracking).map(s=>s.tick);
     assert.deepEqual(tracked,[8,9,10,11,12]);
     assert.deepEqual(frames.slice(-5).map(s=>s.film.coverage),[1,2,3,4,1]);

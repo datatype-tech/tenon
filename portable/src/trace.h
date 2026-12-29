@@ -6,7 +6,7 @@
 // publishes the BVH before starting any workers and only mutates it at join.
 extern PhotoMesh world;
 extern int trace_quality, trace_idle;
-extern bool trace_stationary;
+extern bool trace_stationary, trace_unchanged;
 extern uint32_t geometry_revision;
 typedef struct {
     float dx, dy, u, v;
@@ -25,8 +25,14 @@ typedef struct {
     unsigned gloss;
     bool valid;
 } LightingDelta;
-V3 trace_pixel(float x, float y, int tap, float* depth, LightingDelta* change);
-V3 trace_integrate(int x, int y, int frame, int tracking, int mode, float* depth, uint32_t* guide);
+static inline bool trace_reflective(Paint m, float nv) {
+    return m.transmit > 0 || m.metal > .2f || m.rough < .12f ||
+           (trace_quality == 2 && m.rough < .48f && (nv < .6f || m.rough < .24f));
+}
+V3 trace_pixel(float x, float y, int tap, float* depth, LightingDelta* change, V3* offset);
+V3 trace_integrate(int x, int y, int frame, int tracking, int mode, float* depth, uint32_t* guide,
+                   V3* offset);
+V3 trace_accumulate(uint32_t pixel, float z, int frame, V3 sample, float* depth);
 bool trace_spread(int mode);
 // Nearby reflections can add light too. Store the unoccluded reference
 // so the residual can have either sign. The high byte partitions distinct

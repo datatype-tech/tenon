@@ -1,11 +1,12 @@
 #include "monitor.h"
 #include "inspect.h"
 #include "trace.h"
+#include "velocity.h"
 #include "workers.h"
 #include "particles.h"
 #include "reconstruct.h"
 #include "sampling.h"
-#include "temporal.h"
+#include "hold.h"
 
 // The HUD keeps the requested output dimensions. The world can sample a
 // smaller grid while moving. At rest each pass replaces another subpixel
@@ -35,6 +36,7 @@ void trace_release(void) {
     distance = NULL;
     capacity = 0;
     pass = 0;
+    hold_release();
     filter_release();
 }
 
@@ -75,6 +77,8 @@ static void scan(void* unused, int line) {
     (void)unused;
     int w = screen.width, h = screen.height;
     int row = line * h / grid.rows, bottom = (line + 1) * h / grid.rows;
+    bool flow = tracking && velocity_ready();
+    int frame = pass / grid.passes;
     for (int i = 0; i < grid.columns; i++) {
         int col = i * w / grid.columns, right = (i + 1) * w / grid.columns;
         int dx = right - col, dy = bottom - row;
@@ -85,29 +89,23 @@ static void scan(void* unused, int line) {
         int x = col + phase % dx, y = row + phase / dx;
         float depth;
         int index = y * w + x;
-        int frame = pass / grid.passes;
-        V3 sample =
-            trace_integrate(x, y, frame, tracking, mode, &depth, shadow ? shadow + index : NULL);
-        // Static subpixel hits may straddle a silhouette. Mix their light
-        // exactly as in SSAA. Only moving reprojection rejects depth jumps.
-        if (mode == 2 && frame) {
-            float a = fmaxf(.125f, 1.f / (frame + 1));
-            V3 old = rgb(cache[index]);
-            V3 mean = mix(multiply(old, old), multiply(sample, sample), a);
-            sample = vec(sqrtf(mean.x), sqrtf(mean.y), sqrtf(mean.z));
-            depth = distance[index] * (1 - a) + depth * a;
-        }
-        uint32_t pixel = color(add(sample, vec(.5f, .5f, .5f)));
+        V3 offset = {0};
+        V3 sample = trace_integrate(x, y, frame, tracking, mode, &depth,
+                                    shadow ? shadow + index : NULL, flow ? &offset : NULL);
+        if (mode == 2 && frame)
+            sample = trace_accumulate(cache[index], distance[index], frame, sample, &depth);
+        uint32_t pixel = tracking && (grid.passes == 1 || previous_view.fixed)
+                             ? trace_history(x, y, depth, sample, .65f, offset)
+                             : color(add(sample, vec(.5f, .5f, .5f)));
         if (!cache) {
             screen.pixels[y * w + x] = pixel;
             screen.depth[y * w + x] = depth;
-        } else if (tracking && grid.passes == 1) {
-            cache[y * w + x] = trace_history(x, y, depth, sample, .65f);
-            distance[y * w + x] = depth;
         } else if (!pass && dx * dy > 1) {
+            // During motion, holes only need a displacement and seed depth.
+            uint32_t hint = flow ? velocity_pack(offset) : pixel;
             for (int b = row; b < bottom; b++)
                 for (int a = col; a < right; a++) {
-                    cache[b * w + a] = pixel;
+                    cache[b * w + a] = flow && (b != y || a != x) ? hint : pixel;
                     if (shadow)
                         shadow[b * w + a] = shadow[index];
                     distance[b * w + a] = depth;
@@ -139,12 +137,14 @@ static bool render(void) {
         copy_history();
     if (!trace_stationary)
         pass = 0;
+    hold_prepare(grid, tracking && previous_view.fixed);
     port_workers();
     int limit = grid.passes * (mode == 2 ? 8 : 1);
     bool reuse = cache && pass >= limit && trace_idle >= limit;
 #ifdef __wasm__
-    status =
-        grid.passes | (low(grid.passes, pass + 1) << 8) | (reuse << 16) | ((tracking != 0) << 17);
+    status = grid.passes | (low(grid.passes, pass + 1) << 8) | (reuse << 16) |
+             ((tracking != 0) << 17) | ((tracking && velocity_ready()) << 18) |
+             ((tracking && previous_view.fixed) << 19);
 #else
     port_metrics_grid(pass, grid.passes, reuse, tracking != 0);
 #endif
@@ -168,7 +168,7 @@ static bool render(void) {
     port_draw_beams();
     if (view.aperture > 0 && trace_quality == 2 && !port_defocus())
         return false;
-    return port_grade() && port_filter();
+    return port_grade() && port_filter(tracking && previous_view.fixed && grid.passes == 1);
 }
 
 bool port_trace_cpu(void) {

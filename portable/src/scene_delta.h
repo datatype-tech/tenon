@@ -18,5 +18,6 @@ bool motion_update(PhotoMesh* mesh, const Writes* ranges, Writes* changed, bool*
 void motion_tree(const PhotoMesh* mesh);
 bool motion_same(const Point* points, int vertices, const Face* faces, int count);
 bool motion_refit(PhotoMesh* mesh, uint32_t previous, bool* rebuild);
+const Writes* motion_faces(void);
 MeshDelta motion_packet(void);
 #endif

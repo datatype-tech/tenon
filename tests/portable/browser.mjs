@@ -23,7 +23,7 @@ const gpu = renderer === 'gpu';
 const stride = gpu ? (game === 'starter' ? 60 : 120) : 30;
 const cases = {
     contact: [8, 'Contact | ready'], refine: [6, 'Settle | 6 ticks'],
-    paged: [8, 'Marble | 8 frames'],
+    paged: [8, 'Marble | 8 frames'], velocity: [26, 'Shuttle | 26'],
     meridian: [840, 'Meridian | 840 ticks | 3/3 seals | solved'],
     beams: [2, 'Shaft | drawn'], retained: [8, 'Retained | 8 ticks'],
     penumbra: [8, 'Emitter | ready'], gloss: [8, 'Gloss | ready'],
@@ -104,11 +104,11 @@ await browser(gpu, async ({call,script,errors}) => {
     } else if (game==='stripes') {
         const {stripes} = await import('./stripes.mjs');
         await stripes({load,script,gpu});
-    } else if (game==='refine') {
-        const {refinement} = await import('./refine.mjs');
-        await refinement({load,result,script,gpu,call});
+    } else if (game==='refine' || game==='velocity') {
+        const suite = game==='refine' ? await import('./refine.mjs') : await import('./velocity.mjs');
+        await suite.refinement({load,result,script,gpu,call});
         const {inspection} = await import('./probe.mjs');
-        await inspection({load,call,script,capture});
+        if (game==='refine') await inspection({load,call,script,capture});
     } else if (game==='paged') {
         const {paged} = await import('./paged.mjs');
         await paged({load,result,script,expected,gpu,ticks});

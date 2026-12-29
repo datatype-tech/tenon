@@ -1,6 +1,7 @@
 // Keep all closest-hit paths in one loop. GPU drivers inline functions,
 // so material decoding and BVH traversal must not be cloned per bounce.
-fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>) -> vec4f {
+fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>,motion:ptr<function,vec3f>,
+            directOnly:ptr<function,bool>) -> vec4f {
     let emitter=emitterSample(vec2u(q),tap);
     var r=camera(q);
     var result=vec3f(0);
@@ -132,7 +133,11 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>) -> vec4f {
             break;
         }
         let z=first.t*dot(r.dir,f[1].xyz);
-        if (i==0u) { depth=z; }
+        if (i==0u) {
+            depth=z;
+            *directOnly=count==1u && first.alpha==1. && primary.water==0u;
+            if (f[185].x>0.) { *motion=movedSurface(first); }
+        }
         var c=vec3f(0);
         if (primary.water!=0u) { c=liquid(primary,-r.dir,reflected,bed); }
         else {

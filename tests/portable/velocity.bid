@@ -1,0 +1,55 @@
+// A rotating and translating low-contrast brass grille in front of a
+// high-contrast post. A teleport, a topology change and stops follow.
+private const zero=[0.0,0.0,0.0];
+private const unit=[1.0,1.0,1.0];
+private var m=import("tenon.engine.core.math3");
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    private var tick=0;
+    private var rig=0;
+    private var bead=0;
+    private var demo=false;
+    var begin(options) => {
+        demo=options.game.demo;
+        scene.camera.eye=[0.0,1.26,4.9];
+        scene.camera.target=[0.06,0.94,0.0];
+        scene.zenith=[0.1,0.31,0.61];
+        scene.horizon=[0.27,0.34,0.44];
+        const gold=scene.material([0.64,0.41,0.18],0.45,0.27);
+        const slate=scene.material([0.2,0.22,0.25],0.17,0.5);
+        const stone=scene.material([0.52,0.46,0.39],0.1,0.58);
+        const ink=scene.material([0.02,0.04,0.068],0.14,0.41);
+        scene.add("Floor",0,"box",slate,[0.0,-0.185,0.0],zero,[10.0,0.32,6.0]);
+        scene.add("Wall",0,"box",stone,[0.0,1.86,-2.3],zero,[10.0,4.5,0.11]);
+        scene.add("Post",0,"box",ink,[-0.79,1.38,0.57],zero,[0.17,2.85,0.22]);
+        scene.add("Pillar",0,"box",ink,[0.86,1.38,-1.11],zero,[0.48,2.85,0.22]);
+        rig=scene.add("Carriage",0,"group",0,zero,zero,unit);
+        const shell=scene.add("Shell",rig,"ring",gold,zero,[90.0,0.0,0.0],[1.67,0.13,1.67]);
+        scene.world.tessellate(shell,72);
+        for (i in 0..17) {
+            const a=double(i-8)*0.091;
+            const length=2.0*import("std.math").sqrt(0.65-a*a);
+            const name="Lath"+import("std.json").from_integer(i).encode();
+            scene.add(name,rig,"box",gold,[a,0.0,0.0],zero,[0.025,length,0.038]);
+        }
+        bead=scene.add("Bead",rig,"sphere",ink,[0.0,0.0,0.14],zero,[0.34,0.34,0.34]);
+        scene.world.tessellate(bead,24);
+        scene.sun([0.62,-1.0,-0.4],[2.12,1.85,1.46],1.4);
+        return true;
+    }
+    var step(command) => { tick++; return true; }
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(frame,capture) => {
+        const t=demo ? import("std.math").min(10,tick) : 10;
+        const pan=demo && tick>=20 ? double(import("std.math").min(5,tick-19)) : 0.0;
+        const x=tick>=16 && demo ? 1.4+pan*0.04 : -0.52+double(t)*0.057;
+        scene.camera.eye=[0.022*pan,1.26,4.9];
+        if (!scene.world.set_local(rig,m.transform([x,1.0,0.0],[2.0,12.0,10.0+1.64*t],unit))) return false;
+        if (demo && tick>=18 && !scene.world.show(bead,false)) return false;
+        return capture.render(frame,scene);
+    }
+    var stats() => print("Shuttle | {num}\n",tick);
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var end(success) => { scene.release(); return true; }
+}

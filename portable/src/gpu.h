@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-enum { PARAMS = 185, TABLE_WIDTH = 21, VERTEX_SIZE = 48, GPU_BUFFERS = 8 };
+enum { PARAMS = 188, TABLE_WIDTH = 21, VERTEX_SIZE = 48, GPU_BUFFERS = 8 };
 typedef struct {
     uint32_t start, bytes;
 } PageSpan;

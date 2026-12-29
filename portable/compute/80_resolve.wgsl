@@ -135,7 +135,7 @@ fn resolve(@builtin(global_invocation_id) id:vec3u) {
     }
     var c=q.xyz;
     if (shadowGuide() && !prefiltered()) { c=resolveShadow(vec2i(id.xy),q); }
-    if (f[11].x==1.) { c=smoothEdge(p,c); }
+    if (f[11].x==1. || (f[185].y!=0. && f[13].w==1.)) { c=smoothEdge(p,c); }
     if (fx()==2u && f[9].y==0.) {
         if (f[14].x>0.) { c=defocus(p,c,q.w); }
         if (f[161].w>0.) { c=grade(p,ndc,c); }

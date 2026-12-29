@@ -3,7 +3,6 @@ import {camera} from './still.js';
 // Trim a large allocation only when at least half is idle. Keep input
 // buffers through short LOD changes. Never replace active temporal history.
 const excess = (size,n) => size>=2*n && size-n>=4*1024*1024;
-
 export async function pipeline(device,world,code,software,canvas,monitor,storage) {
     const stage = GPUShaderStage.COMPUTE;
     const entries = Array.from({length:8},(_,binding)=>({binding,visibility:stage,
@@ -104,7 +103,9 @@ export async function pipeline(device,world,code,software,canvas,monitor,storage
         final ??= device.createBindGroup({layout:look,entries:post.map(binding=>
             ({binding,resource:{buffer:buffers[binding]}}))});
         const [columns,rows] = new Float32Array(memory,from[0]+42*4,2);
-        Object.assign(canvas.dataset,{film:w,rows:h,tracking,passes,coverage:Math.min(passes,phase+1),cached});
+        const [velocity,fixed] = new Float32Array(memory,from[0]+185*16,2);
+        const motion = !tracking ? 'none' : !velocity ? 'camera' : fixed ? 'surface' : 'mixed';
+        Object.assign(canvas.dataset,{film:w,rows:h,tracking,motion,passes,coverage:Math.min(passes,phase+1),cached});
         const timing = monitor?.measuring() && device.features?.has('timestamp-query')
             ? (timers.pop() || makeTimer(device)) : null;
         for (const [i,program] of programs.entries()) {
@@ -133,7 +134,6 @@ export async function pipeline(device,world,code,software,canvas,monitor,storage
     };
     return launch;
 }
-
 function presentation(device,world,software,pool) {
     const context = world.getContext(software ? '2d' : 'webgpu');
     if (!context) throw new Error('WebGPU canvas unavailable');

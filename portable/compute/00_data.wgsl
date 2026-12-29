@@ -56,7 +56,7 @@ struct Surface {
 const MISS = 0xffffffffu;
 const PI = 3.14159265359;
 
-const TABLE = 185u;
+const TABLE = 188u;
 const MATERIAL_STRIDE = 21u;
 fn row(mat:u32, slot:u32) -> vec4f { return f[TABLE + mat * MATERIAL_STRIDE + slot]; }
 fn screen() -> vec2u { return vec2u(f[10].xy); }

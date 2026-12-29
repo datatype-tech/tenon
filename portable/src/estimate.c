@@ -1,5 +1,6 @@
 #include "sampling.h"
 #include "trace.h"
+#include "velocity.h"
 #include "temporal.h"
 #include "workers.h"
 
@@ -14,7 +15,7 @@ typedef struct {
 typedef struct {
     Axis x[3840], y[2160];
     int width, height, pass, age, radius;
-    bool diamond;
+    bool diamond, flow;
     unsigned mask[4][4];
     uint32_t *pixels, *guide;
     const float* depth;
@@ -53,11 +54,13 @@ typedef struct {
 } Gather;
 
 static inline void include(const Estimate* f, int at, float weight, float z, Gather* g) {
+    if (weight == 0)
+        return;
     float delta = fabsf(f->depth[at] - z);
     if (delta > .05f * fmaxf(.001f, z))
         weight *= .68f;
     g->sum = add(g->sum, scale(rgb(f->pixels[at]), weight));
-    if (f->guide && weight > 0) {
+    if (f->guide) {
         g->reference = add(g->reference, scale(rgb(f->guide[at]), weight));
         g->group += (f->guide[at] >> 24) * weight;
         g->excluded |= !f->guide[at];
@@ -95,6 +98,18 @@ static void row(void* data, int y) {
             // First hits form a rectilinear lattice, including at fractional
             // scales. Use their actual centers rather than nominal spacing.
             const Axis* u = f->x + x;
+            // Uniform opaque neighborhoods are common in distant scenery.
+            // If all four colors agree the depth weights cannot change the
+            // rounded color. A moving sample may still need reprojection.
+            if (!f->guide && (!f->age || (previous_view.fixed && !f->pixels[at]))) {
+                uint32_t c = f->pixels[v->left * w + u->left];
+                if ((!f->age || c == screen.pixels[at]) && c == f->pixels[v->left * w + u->right] &&
+                    c == f->pixels[v->right * w + u->left] &&
+                    c == f->pixels[v->right * w + u->right]) {
+                    f->pixels[at] = c;
+                    continue;
+                }
+            }
             float a = u->weight, b = v->weight;
             include(f, v->left * w + u->left, (1 - a) * (1 - b), z, &g);
             include(f, v->left * w + u->right, a * (1 - b), z, &g);
@@ -121,8 +136,12 @@ static void row(void* data, int y) {
             f->guide[at] =
                 g.excluded ? 0 : pack_reference(scale(g.reference, 1.f / g.mass), g.group / g.mass);
         V3 c = scale(g.sum, 1.f / g.mass);
-        f->pixels[at] =
-            f->age ? trace_history(x, y, z, c, .82f) : color(add(c, vec(.5f, .5f, .5f)));
+        if (f->age) {
+            V3 v = f->flow && f->pixels[at] ? velocity_unpack(f->pixels[at]) : black();
+            f->pixels[at] = trace_history(x, y, z, c, .82f, v);
+        } else {
+            f->pixels[at] = color(add(c, vec(.5f, .5f, .5f)));
+        }
     }
 }
 
@@ -133,6 +152,7 @@ void trace_estimate(TraceGrid grid, int pass, int age, uint32_t* pixels, const f
     f.height = grid.height;
     f.pass = pass;
     f.age = age;
+    f.flow = age && velocity_ready();
     f.diamond = pass == 1 && grid.width == grid.columns * 4 && grid.height == grid.rows * 4;
     f.radius = ((pass == 1 && grid.passes > 4) || (pass == 2 && grid.passes > 9)) ? 2 : 1;
     TraceOffset s = trace_shift(age);
