@@ -67,6 +67,8 @@ level Desk {
 | rect | `pos`、`direction`、`width`、`height`、`color`、`intensity`、`range`。单面矩形光源 |
 | sky | `zenith`、`horizon`、`ground` 三个线性 RGB 颜色 |
 
+点光与聚光灯支持 `scattering`，取值 0 到 64，默认 0。编辑器的“体积散射”可以调节光束的可见度。灯的 `range` 与锥角决定覆盖范围。使用实时画质时，先在少量局部灯上启用，再评估雾中遮挡的采样成本。
+
 每个关卡至多一个相机和一片天空，需有可见几何体。几何体、相机、灯光继承父实体的位姿。显式指定的相机 `target` 和 `up` 使用世界空间。使用 Bid 手动控制已绑定的相机时，可设置 `scene.camera.entity=-1` 解除绑定。
 
 ### 复用材质和相机调色

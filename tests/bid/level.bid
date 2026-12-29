@@ -56,5 +56,13 @@ var main() => {
         crossed.offset("A.k",0)==head.length()-1 &&
         crossed.edited("A","y",json.from_integer(7))==large.replace("y=4","y=7"),
         "comment spans a page, escaped UTF-8 string spans a second one, source offsets survive");
+    const beams="level Test {entity Floor {type=plane;} entity Beacon {type=spot; scattering=2.6;}}";
+    var lit=level.LevelScene(beams,"Test.tnm");
+    test.assert(lit.error=="" && lit.scene.lights.length()==1,"scattering on a local lamp");
+    lit.scene.release();
+    for (bad in ["type=sun; scattering=2;","type=spot; scattering=-0.1;","type=point; scattering=80;"]) {
+        var miss=level.LevelScene(beams.replace("type=spot; scattering=2.6;",bad),"Test.tnm");
+        test.assert(miss.error.contains("scattering"),"reject invalid scattering");
+    }
     return test.report();
 }

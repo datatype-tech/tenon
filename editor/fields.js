@@ -6,7 +6,7 @@ const labels={
     tint:'染色',metallic:'金属度',roughness:'粗糙度',transmission:'透射率',ior:'折射率',opacity:'不透明度',cutoff:'裁切阈值',
     scale:'纹理缩放',amount:'强度',fov:'视角 °',aperture:'光圈半径',focus:'焦平面',ortho:'正交高度',
     exposure:'曝光 EV',contrast:'对比度',saturation:'饱和度',vignette:'暗角',bloom:'辉光',intensity:'强度',
-    range:'范围',radius:'半径',angle:'角度 °',inner:'内锥角 °',outer:'外锥角 °',width:'宽度',height:'高度',
+    range:'范围',radius:'半径',scattering:'体积散射',angle:'角度 °',inner:'内锥角 °',outer:'外锥角 °',width:'宽度',height:'高度',
     yaw:'旋转 °',near:'近裁剪',far:'远裁剪',temperature:'冷暖',fog:'雾密度',hour:'时间',ground:'地面',zenith:'天顶',horizon:'地平线'
 };
 const palette=['color','emission','tint','attenuation_color','zenith','ground','horizon'];
@@ -33,7 +33,7 @@ export function defaults(e,camera,navigation=false) {
     if(type==='rect') Object.assign(fields,{width:1,height:1});
     if(['spot','sun','rect'].includes(type)) fields.direction=[0,-1,0];
     if(type==='spot') Object.assign(fields,{inner:15,outer:30});
-    if(['spot','point','light'].includes(type)) Object.assign(fields,{radius:0,range:1000});
+    if(['spot','point','light'].includes(type)) Object.assign(fields,{radius:0,range:1000,scattering:0});
     if(lamps.includes(type)) Object.assign(fields,{color:[1,1,1],intensity:1});
     if(type==='sky' && v.irradiance) fields.indirect=1;
     if(type==='sky' && v.environment) Object.assign(fields,{yaw:0,exposure:0});

@@ -26,7 +26,7 @@ private var editable(key,v) => {
     for (field in ["metallic","roughness","transmission","ior","attenuation_distance","opacity","cutoff","amount","scale","segments",
                    "fov","aperture","focus","ortho","exposure","saturation","contrast","vignette",
                    "bloom","near","far","temperature","hour","fog","indirect",
-                   "intensity","range","radius","inner","outer","angle","width","height","yaw"]) {
+                   "intensity","range","radius","scattering","inner","outer","angle","width","height","yaw"]) {
         if (field==key) return number(v);
     }
     return key=="material" && v.kind()=="string" && names.valid_name(v.string());
