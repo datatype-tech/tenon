@@ -57,14 +57,17 @@ fn direct(h:Surface,eye:vec3f,secondary:bool,sample:vec4f,blocked:ptr<function,v
             gain=sqr(1.-d2/axis.w)/(d2+spread*spread+0.015);
             spread/=far;
             let c = -dot(axis.xyz,l);
-            if (lamp.w==3.) { gain*=saturate(c)*cone.x*cone.y; }
+            if (lamp.w==3.) {
+                gain=saturate(c)/max(0.01,d2);
+                spread=max(spread,sqrt(cone.x*cone.y/PI)/far);
+            }
             if (lamp.w==2.) { gain*=smoothstep(cone.y,cone.x,c); }
         }
         let nl=dot(n,l);
         if (nl<=0. || gain<=0. || dot(h.geometric,l)<=0.) { continue; }
         var visibility=vec3f(1);
         let guide=any(sample!=vec4f(0)) && (lamp.w==3. || power.w>0.);
-        if (lamp.w==0. || (fx()>0u && !secondary)) {
+        if (lamp.w==0. || fx()>select(0u,1u,secondary)) {
             let shadow=emitterRay(h,l,far,slot,sample);
             if (dot(h.geometric,shadow.dir)<=0.) { visibility=vec3f(0); }
             else { visibility=transmittance(shadow); }

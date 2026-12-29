@@ -64,7 +64,7 @@ level Desk {
 | sun | `direction`、`color`、`intensity`、`angle` |
 | point / light | `pos`、`color`、`intensity`、`range`、`radius` |
 | spot | 在点光源字段上增加 `direction`、`inner`、`outer`，锥角单位为度 |
-| rect | `pos`、`direction`、`width`、`height`、`color`、`intensity`、`range`。单面矩形光源 |
+| rect | `pos`、`direction`、`width`、`height`、`color`、`intensity`、`range`。单面矩形光源。强度表示整块面板的光强，面积影响高光与半影范围 |
 | sky | `zenith`、`horizon`、`ground` 三个线性 RGB 颜色 |
 
 点光与聚光灯支持 `scattering`，取值 0 到 64，默认 0。编辑器的“体积散射”可以调节光束的可见度。灯的 `range` 与锥角决定覆盖范围。使用实时画质时，先在少量局部灯上启用，再评估雾中遮挡的采样成本。

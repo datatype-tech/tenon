@@ -67,8 +67,12 @@ static V3 direct(PhotoSurface h, V3 eye, bool secondary, EmitterSample* sample) 
             gain = k * k / (d2 + spread * spread + .015f);
             spread /= far_t;
             float c = -dot(a.d, l);
-            if (a.kind == 3)
-                gain *= sat(c) * a.inner * a.outer;
+            if (a.kind == 3) {
+                // Intensity is already integrated over the panel, as in
+                // photo_light.c. Area controls penumbra and highlight width.
+                gain = sat(c) / fmaxf(.01f, d2);
+                spread = fmaxf(spread, sqrtf(a.inner * a.outer * .318309886f) / far_t);
+            }
             if (a.kind == 2) {
                 float t = sat((c - a.outer) / fmaxf(.00001f, a.inner - a.outer));
                 gain *= t * t * (3 - 2 * t);
@@ -78,7 +82,7 @@ static V3 direct(PhotoSurface h, V3 eye, bool secondary, EmitterSample* sample) 
         if (nl <= 0 || gain <= 0 || dot(h.geometric, l) <= 0)
             continue;
         V3 visibility = white();
-        if (!a.kind || (trace_quality > 0 && !secondary))
+        if (!a.kind || trace_quality > (secondary ? 1 : 0))
             visibility = lamp_visibility(h, a, l, far_t, sample);
         bool guide = sample && (a.kind == 3 || a.spread > 0);
         if (peak(visibility) == 0 && !guide)

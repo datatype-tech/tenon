@@ -19,7 +19,8 @@ var Game() => {
             if (cfg.game.intro && cfg.game.demo)
                 scene.light(2,p,d,energy,24.0,0.61,30.0,42.0);
             else if (cfg.game.intro) scene.point(p,energy,24.0,0.61);
-            else scene.rect(p,d,energy,24.0,1.15,0.8);
+            else if (cfg.game.hud) scene.rect(p,d,energy,24.0,1.15,0.8);
+            else scene.rect(p,d,energy,24.0,4.6,3.2);
         } else scene.sun(d,[4.8,4.8,4.8],8.0);
         return true;
     }

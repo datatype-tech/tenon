@@ -22,7 +22,7 @@ def run(*args, mode="software"):
 
 def capture(light, aa, mode, ticks, rays=320, fx=2):
     path = tmp / "wall.png"
-    flags = {"sun": [], "panel": ["--demo"], "point": ["--intro"],
+    flags = {"sun": [], "wide": ["--demo", "--no-hud"], "panel": ["--demo"], "point": ["--intro"],
              "spot": ["--intro", "--demo"]}[light]
     text = run(game, "--headless", "--renderer", mode, "--fx", str(fx), "--aa", aa,
                "--ticks", str(ticks), "--stride", "1", "--no-audio", "--width", "320",
@@ -81,6 +81,16 @@ with tempfile.TemporaryDirectory(prefix="tenon-emitter-") as work:
                 else:
                     delta = ImageChops.difference(samples[light, aa], image)
                     assert max(ImageStat.Stat(delta).mean) < 0.4
+        # The same power spread over 16 times the area must soften
+        # visibility without multiplying the brightness of the lit wall.
+        small = capture("panel", "off", mode, 1)
+        wide = capture("wide", "off", mode, 1)
+        x, y = small.getpixel((260, 90))[0], wide.getpixel((260, 90))[0]
+        assert 100 < x < 230 and abs(x-y) < 4, (mode, x, y)
+        broad = capture("wide", "taa", mode, 8)
+        sharp = capture("panel", "taa", mode, 8)
+        diff = ImageChops.difference(broad, sharp).crop((110, 20, 144, 160))
+        assert max(ImageStat.Stat(diff).mean) > 8, (mode, ImageStat.Stat(diff).mean)
         # The medium quality preset retains center visibility. A sparse TAA
         # sweep must land at the same emitter coordinates as dense rays.
         measure(capture("sun", "ssaa4", mode, 1, fx=1), False)
