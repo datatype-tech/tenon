@@ -18,7 +18,7 @@ tenon film shots/gallery.exr --aov-dir shots/passes --aov-format pfm -o shots/ag
 
 完整 Linux 包的 `render`、`play` 和游戏可用 `--threads 0..64`。默认的 0 按进程可用 CPU 数分配，最多 32 个，少于 8192 条首发路径时直接串行。1 固定为串行，2 至 64 为包含主线程的上限。画面过小、系统限制线程创建或未编译并行内核时，实际数量会更少。加 `--profile` 查看最后一帧 CPU 积分使用的线程数。
 
-每个工作线程运行同一个 Bid 积分器，独立持有栈、分配区、命中数据与环境采样结果，复用只读的 Embree 场景与纹理。每个像素的采样次序不变。所有像素写完后才输出整张原片并进行降噪。可用 `--threads 1` 和相同种子复核并行结果。选项只限定 CPU 路径积分，实时预览、降噪和 Embree 建树有独立的调度。网页的设置见 [Web Workers](web-workers.md)。
+每个工作线程运行同一个 Bid 积分器，独立持有栈、分配区、命中数据与环境采样结果，复用只读的 Embree 场景与纹理。每个像素的采样次序不变。所有像素写完后才输出整张原片并进行降噪。可用 `--threads 1` 和相同种子复核并行结果。选项限定 CPU 路径积分和 Bid 单采样实时预览。前者按像素块分工，后者按扫描线分工，合并后再顺序叠加局部烟雾。启用原生预览时，能使用原生内核的镜头会在分析输出中标记为 `CPU live | native`。原生预览、降噪和 Embree 建树有独立的调度。网页的设置见 [Web Workers](web-workers.md)。
 
 编译时 CMake 优先使用与 Bid 编译器配套的 `libbidrt.a`，自动开启 `TENON_BID_WORKERS`。只有单文件编译器时，默认保留串行实现。
 

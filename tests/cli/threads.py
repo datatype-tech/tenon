@@ -45,6 +45,25 @@ def check_lanes(root):
                 first = pair
             assert pair[0] == first[0], (scene, count, "raw")
             assert pair[1] == first[1], (scene, count, "display")
+    # Isolated Bid live workers must agree through odd scanlines, camera
+    # changes, smoke composition and successive material changes. Optional
+    # native builds own their own scanline scheduler.
+    for scene, extra in [("gallery", []), ("burst", ["--time", .25, "--ortho", 6]),
+                         ("meridian", ["--frames", 2, "--orbit", 5])]:
+        output = root / "preview.pfm"
+        first = None
+        for count in (1, 4, 3, 0):
+            log = run("--scene", scene, "--width", 135, "--height", 79, "--threads", count,
+                      "--quality", "live", "--profile", "--bounces", 0, "--no-denoise",
+                      "-o", output, *extra)
+            if "CPU live | native" not in log:
+                assert "CPU live | Bid" in log, log
+                if count:
+                    assert f"CPU live | Bid | {count} thread(s)" in log, log
+            frame = output.read_bytes()
+            if first is None:
+                first = frame
+            assert frame == first, (scene, count)
     # Capture is copied when the game callback is invoked. The shared
     # profiler must still report the number of joined CPU participants.
     game = subprocess.run([EXE, "play", "--game", "meridian", "--demo", "--no-audio",

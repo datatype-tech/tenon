@@ -20,7 +20,7 @@ def ortho(root):
     reference = None
     for threads in (1, 3, 0):
         log = run(*args, "--threads", threads, "--quality", "live")
-        assert "CPU path tracer" not in log, log
+        assert "CPU live" in log and "CPU path tracer" not in log, log
         linear = pfm(output, 160, 80, 3)
         if reference is None:
             reference = linear

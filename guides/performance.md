@@ -34,6 +34,17 @@ tenon render --scene assets/Yard.tnm --backend cpu --quality live --tone filmic 
 
 在墙面 x=230..469、y=110..154 的裁片内，以 RGB 平均值比上下左右四邻平均高 32/255 以上为亮点。除外圈共 10,234 个像素，亮点由 672 个降至 0 个。修正后的 Bid 单线程版与原生版整图每通道最大相差 1/255。`cli.ortho` 验证远近物体覆盖范围、半透明层和采样模式。`effects.cpu` 验证非中心烟雾受到墙面遮挡。
 
+### Bid 实时光追并行
+
+同机限制在三个 CPU 核心上，`Release`、`-DTENON_BID_WORKERS=ON -DTENON_NATIVE_PREVIEW=OFF`。命令沿用上节，分别传 `--threads 1` 和 `--threads 3`，输出改为 `-o yard.pfm`。子午庭使用 `--scene meridian --width 480 --height 270`。各预热一次、交替 7 轮，表中以毫秒记录单帧中位数。两种调度的原片均逐字节一致。
+
+| 镜头 | 单线程光追 | 三线程光追 | 单线程整帧 | 三线程整帧 |
+| --- | ---: | ---: | ---: | ---: |
+| Signal Yard，700 × 392 | 841.53 | 311.98 | 978.62 | 457.17 |
+| 子午庭，480 × 270 | 445.34 | 174.21 | 855.85 | 585.34 |
+
+整帧还需提交场景、着色后处理等，子午庭首次准备模型的耗时较大。此处测的是完整 Linux 引擎的首帧预览，不推算轻量客户端帧率。`cli.threads` 对比各线程下的透明材质、烟雾、多帧轨道和非整除尺寸。`--profile` 会区分 Bid 实时内核、原生实时内核和完整积分器。
+
 ### CPU 离线光追
 
 在同一台 4 核 Linux 虚拟机，交替使用 `--threads 1`、`--threads 4`，每轮交换顺序，共 5 轮。下表取 `--profile` 的 `trace` 中位数，含原片保存与降噪，不含场景提交、后续调色和 PNG 编码。测试使用 `--quality photo --backend cpu --width 256 --height 144 --spp 8 --bounces 6 --exposure 0.31 --save-film`。每轮使用独立的原片文件。每个场景的 EXR 和 PNG 分别逐字节一致。

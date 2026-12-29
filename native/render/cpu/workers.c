@@ -17,7 +17,7 @@ typedef struct FilmJobs {
     atomic_uint next;
     atomic_bool failed;
     unsigned threads, chunk, count, expected;
-    bool probes, ready;
+    bool probes, live, ready;
     double data[HEADER + MAX_MATERIALS * 19 + MAX_LIGHTS * 14 + MAX_VOLUMES * 12 + GROUPS * 4];
 } Jobs;
 
@@ -41,16 +41,21 @@ static unsigned lanes(int request, unsigned pixels, unsigned samples, unsigned c
     return count < tasks ? count : tasks;
 }
 
-int32_t tenon_tiles_begin(int64_t id, int32_t threads, int32_t probes) {
+int32_t tenon_tiles_begin(int64_t id, int32_t threads, int32_t flags) {
     Frame* f = rt_frame(id);
     if (id <= 0 || !f || f->gpu || f->completed || !f->pixels || !f->bvh ||
-        (unsigned)threads > LIMIT || (unsigned)probes > 1)
+        (unsigned)threads > LIMIT || (unsigned)flags > 3)
         return 0;
     if (f->jobs)
         f->jobs->ready = false;
     Scene* s = &f->scene;
     unsigned samples = s->samples * s->aa * s->aa;
-    unsigned chunk = samples >= 128 ? 8 : samples >= 16 ? 32 : 128;
+    // Keep Bid preview work on whole scanlines. The main thread composes
+    // overlapping local volumes once the underlying film is complete.
+    const bool live = (flags & 2) != 0;
+    if (live && (s->bounces || samples != 1 || !s->width))
+        return 0;
+    unsigned chunk = live ? s->width : samples >= 128 ? 8 : samples >= 16 ? 32 : 128;
     unsigned count = lanes(threads, f->pixel_count, samples, chunk);
     if (count <= 1)
         return 1;
@@ -61,7 +66,8 @@ int32_t tenon_tiles_begin(int64_t id, int32_t threads, int32_t probes) {
     Jobs* jobs = f->jobs;
     jobs->threads = count;
     jobs->chunk = chunk;
-    jobs->probes = probes;
+    jobs->probes = (flags & 1) != 0;
+    jobs->live = live;
     jobs->count = 0;
     unsigned groups = (s->volume_count + VOLUME_GROUP - 1) / VOLUME_GROUP;
     jobs->expected =
@@ -140,7 +146,8 @@ int64_t tenon_tiles_info(int64_t id, int32_t field) {
                              s->light_count,
                              s->volume_count,
                              f->jobs->chunk,
-                             f->jobs->count};
+                             f->jobs->count,
+                             f->jobs->live};
     if ((unsigned)field >= sizeof(meta) / sizeof(*meta))
         return -1;
     return meta[field];
@@ -163,8 +170,8 @@ int32_t tenon_tiles_next(int64_t id) {
 Frame* cpu_tile_frame(void) {
     return NULL;
 }
-int32_t tenon_tiles_begin(int64_t id, int32_t threads, int32_t probes) {
-    return rt_frame(id) && (unsigned)threads <= 64 && (unsigned)probes <= 1;
+int32_t tenon_tiles_begin(int64_t id, int32_t threads, int32_t flags) {
+    return rt_frame(id) && (unsigned)threads <= 64 && (unsigned)flags <= 3;
 }
 int32_t tenon_tiles_push(int64_t id, double value) {
     return 0;

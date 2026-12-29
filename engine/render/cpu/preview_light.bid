@@ -2,22 +2,22 @@ private var api=import("native.rays");
 private var s=import("engine.render.cpu.sampling");
 private var m=import("engine.core.math3");
 private var math=import("std.math");
-private const zero=[0.0,0.0,0.0];
+private var zero() => [0.0,0.0,0.0];
 
 var Surface() => {
     var key= -1;
-    var base=zero;
+    var base=zero();
     var rough=0.0;
-    var emit=zero;
-    var albedo=zero;
-    var specular=zero;
+    var emit=zero();
+    var albedo=zero();
+    var specular=zero();
     var alpha2=0.0;
     var occlusion=1.0;
 
     var kind=0;
     var metal=0.0;
-    private var tint=zero;
-    private var color=zero;
+    private var tint=zero();
+    private var color=zero();
     private var scale=1.0;
     private var amount=0.0;
 
@@ -54,7 +54,7 @@ var Surface() => {
     var resolve(ctx,origin,d,t,point) => {
         const id=ctx.frame;
         const index=num(api.hit(id,3));
-        var normal=zero;
+        var normal=zero();
         if (ctx.maps.get(index)>0) {
             const contact=import("engine.render.cpu.surface").Contact(ctx,origin,d,t);
             key= -1;
@@ -90,9 +90,9 @@ var Source() => {
         return weight;
     }
     var type= -1;
-    var position=zero;
-    var axis=zero;
-    var energy=zero;
+    var position=zero();
+    var axis=zero();
+    var energy=zero();
     var range2=0.0;
     var inner=0.0;
     var outer=0.0;
@@ -108,14 +108,14 @@ var Source() => {
         outer=lights.get(i+13);
     }
     var apply(frame,p,d,n,h,shadow) => {
-        if (type<0) return zero;
+        if (type<0) return zero();
         var dir=axis;
         var power=1.0;
         var distance=1e5;
         if (type>0) {
             dir=m.sub(position,p);
             const r=m.dot(dir,dir);
-            if (r>range2 || r<0.00001) return zero;
+            if (r>range2 || r<0.00001) return zero();
             distance=math.sqrt(r);
             dir=m.mul(dir,1.0/distance);
             power=1.0/math.max(0.05,r);
@@ -123,10 +123,10 @@ var Source() => {
             if (type==3) power*=math.max(0.0,m.dot(dir,axis));
         }
         const nl=m.dot(n,dir);
-        if (nl<=0.0 || power<=0.0) return zero;
+        if (nl<=0.0 || power<=0.0) return zero();
         if (shadow && blended) power*=this.visibility(frame,p,dir,distance);
         else if (shadow && api.blocked(frame,p[0],p[1],p[2],dir[0],dir[1],dir[2],
-                                  0.001,distance)==1) return zero;
+                                  0.001,distance)==1) return zero();
         const nh=math.max(0.0,m.dot(n,m.unit(m.sub(dir,d))));
         const w=1.0+nh*nh*(h.alpha2-1.0);
         const spec=math.min(5.0,0.07958*h.alpha2/(w*w));

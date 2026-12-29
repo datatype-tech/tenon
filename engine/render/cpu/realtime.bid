@@ -11,8 +11,8 @@ private var ambient(ctx,p,d,n,h) => {
 }
 
 // Opaque surfaces use one primary hit and key shadow. Alpha layers shade in depth order.
-// The first three lights are cached once per frame, materials once per visible run.
-var reference(ctx) => {
+// Workers receive disjoint scanlines and keep material state local to their strip.
+var rows(ctx,first,stop) => {
     const lens=ctx.camera;
     const id=ctx.frame;
     const base_ray=lens.ortho ? lens.eye : lens.forward;
@@ -23,7 +23,7 @@ var reference(ctx) => {
     const count=ctx.lights.length();
     var h=light.Surface();
     const du=m.mul(lens.right,2.0/ctx.width);
-    for (y in 0..ctx.height) {
+    for (var y=first;y<stop;y++) {
         const dy=m.mul(lens.up,1.0-(2.0*y+1.0)/ctx.height);
         const row=m.add(base_ray,m.sub(dy,lens.right));
         for (x in 0..ctx.width) {
@@ -87,12 +87,18 @@ var reference(ctx) => {
                 base[1],base[2],0.0,mv[0],mv[1],object,mv[2])==0) return false;
         }
     }
-    return import("engine.render.cpu.local_volumes").apply(ctx);
+    return true;
 }
 
-// Embree can shade independent scanlines in parallel. Keep the scalar Bid path
-// available to compare the packed film and to service unsupported camera modes.
-var render(ctx) => {
-    if (api.preview(ctx.frame)==1) return import("engine.render.cpu.local_volumes").apply(ctx);
-    return reference(ctx);
+// Apply all volumes in emission order after the workers have joined. A sphere
+// can cover multiple strips and its input depth belongs to the primary film.
+var render(ctx,threads) => {
+    const id=ctx.frame;
+    var lanes=import("native.tiles").begin(id,threads,ctx.probes ? 3 : 2);
+    if (lanes<=0) return 0;
+    if (lanes>1) {
+        lanes=import("engine.render.cpu.snapshot").dispatch(ctx);
+        if (lanes==0) return 0;
+    } else if (!rows(ctx,0,ctx.height)) return 0;
+    return import("engine.render.cpu.local_volumes").apply(ctx) ? -lanes : 0;
 }

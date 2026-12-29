@@ -7,6 +7,14 @@ export var tenon_integrate_cpu(id) => {
     if (chunk<1) return 0;
     const ctx=import("engine.render.cpu.snapshot").receive(id);
     if (ctx.width==0) return 0;
+    if (queue.info(id,16)==1) {
+        if (chunk!=ctx.width || ctx.samples!=1 || ctx.bounces!=0 || ctx.transmissive) return 0;
+        for (var at=queue.next(id);at>=0 && at<ctx.width*ctx.height;at=queue.next(id)) {
+            const line=at/ctx.width;
+            if (!import("engine.render.cpu.realtime").rows(ctx,line,line+1)) return 0;
+        }
+        return 1;
+    }
     const measure=queue.info(id,10)==1;
     const n=ctx.width*ctx.height;
     for (var first=queue.next(id);first>=0 && first<n;first=queue.next(id)) {

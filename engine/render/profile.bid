@@ -49,7 +49,10 @@ var Profile() => {
               num(bins.get(10)),this.ms(9),this.ms(1),this.ms(2),this.ms(3));
         print("Tenon | mean ms | GI {double} | water {double} | atmosphere {double} | weather {double} | lens {double} | grade {double} | resolve {double}\n",
               this.ms(4),this.ms(5),this.ms(6),this.ms(7),this.ms(11),this.ms(12),this.ms(8));
-        if (bins.get(26)>0.0)
+        if (bins.get(26)==-65.0) print("Tenon | CPU live | native\n");
+        else if (bins.get(26)<0.0)
+            print("Tenon | CPU live | Bid | {num} thread(s)\n",num(-bins.get(26)));
+        else if (bins.get(26)>0.0)
             print("Tenon | CPU path tracer | {num} thread(s)\n",num(bins.get(26)));
     }
 }
