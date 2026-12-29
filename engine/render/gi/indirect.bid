@@ -20,8 +20,9 @@ var trace(ctx,p,d) => {
     const n=h.resolve(ctx,p,d,t,q);
     var rgb=h.emit;
     for (var j=0;j<ctx.lights.length();j+=14) {
-        const source=c.Source(ctx.lights,j);
-        rgb=m.add(rgb,source.apply(f,q,d,n,h,j==0));
+        var source=c.Source(ctx.lights,j);
+        source.blended=ctx.blended;
+        rgb=m.add(rgb,source.apply(f,q,d,n,h,true));
     }
     return [math.min(rgb[0],32.0),math.min(rgb[1],32.0),math.min(rgb[2],32.0)];
 }

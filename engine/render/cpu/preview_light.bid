@@ -9,9 +9,8 @@ var Surface() => {
     var base=zero();
     var rough=0.0;
     var emit=zero();
-    var albedo=zero();
+    private var ior=1.0;
     var specular=zero();
-    var alpha2=0.0;
     var occlusion=1.0;
 
     var kind=0;
@@ -24,8 +23,7 @@ var Surface() => {
     var sample(p) => {
         const value=import("engine.render.cpu.surface").geology(kind,p,scale);
         base=s.mix(color,tint,s.clamp(value*amount,0.0,1.0));
-        albedo=m.mul(base,0.31831*(1.0-0.81*metal));
-        specular=s.mix([0.042,0.042,0.042],base,metal);
+        this.finish();
     }
     var load(a,k) => {
         kind=num(a.get(k+10));
@@ -40,14 +38,14 @@ var Surface() => {
         base=s.read(a,k);
         metal=a.get(k+3);
         rough=a.get(k+4);
+        ior=a.get(k+6);
         emit=s.read(a,k+7);
         this.finish();
     }
     private var finish() => {
-        albedo=m.mul(base,0.31831*(1.0-0.81*metal));
-        specular=s.mix([0.042,0.042,0.042],base,metal);
-        const alpha=math.max(0.075,rough*rough);
-        alpha2=alpha*alpha;
+        const r=(ior-1.0)/(ior+1.0);
+        const f0=r*r;
+        specular=s.mix([f0,f0,f0],base,metal);
     }
 
     // A cached material is valid until the next hit uses a texture.
@@ -61,6 +59,7 @@ var Surface() => {
             kind=0;
             base=contact.color;
             rough=contact.rough;
+            ior=contact.ior;
             metal=contact.metal;
             emit=contact.emission;
             occlusion=contact.occlusion;
@@ -94,6 +93,7 @@ var Source() => {
     var axis=zero();
     var energy=zero();
     var range2=0.0;
+    var radius=0.0;
     var inner=0.0;
     var outer=0.0;
     var init(lights,i) => {
@@ -106,17 +106,22 @@ var Source() => {
         range2=limit*limit;
         inner=lights.get(i+12);
         outer=lights.get(i+13);
+        radius=lights.get(i+11);
+        if (type==3) radius=math.max(radius,math.sqrt(inner*outer/math.pi));
+        if (s.peak(energy)<=0.0) type= -1;
     }
     var apply(frame,p,d,n,h,shadow) => {
         if (type<0) return zero();
         var dir=axis;
         var power=1.0;
+        var spread=radius;
         var distance=1e5;
         if (type>0) {
             dir=m.sub(position,p);
             const r=m.dot(dir,dir);
             if (r>range2 || r<0.00001) return zero();
             distance=math.sqrt(r);
+            spread/=distance;
             dir=m.mul(dir,1.0/distance);
             power=1.0/math.max(0.05,r);
             if (type==2) power*=s.smooth(outer,inner,m.dot(dir,axis));
@@ -127,10 +132,9 @@ var Source() => {
         if (shadow && blended) power*=this.visibility(frame,p,dir,distance);
         else if (shadow && api.blocked(frame,p[0],p[1],p[2],dir[0],dir[1],dir[2],
                                   0.001,distance)==1) return zero();
-        const nh=math.max(0.0,m.dot(n,m.unit(m.sub(dir,d))));
-        const w=1.0+nh*nh*(h.alpha2-1.0);
-        const spec=math.min(5.0,0.07958*h.alpha2/(w*w));
-        const value=m.mul(m.add(h.albedo,m.mul(h.specular,spec)),nl*power);
-        return s.times(value,energy);
+        if (power<=0.0) return zero();
+        const value=import("engine.render.cpu.bsdf").ggx(n,m.mul(d,-1.0),dir,h.base,h.metal,
+            0.0,h.specular,spread,math.max(0.24,h.rough));
+        return s.times(m.mul(value,power),energy);
     }
 }

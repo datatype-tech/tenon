@@ -12,19 +12,22 @@ static V preview_sky(const Lighting& l, V d) {
 static V ambient(const Lighting& l, V p, V d, V n, const Surface& mat) {
     const auto& env = l.s.dome;
     const auto& volume = l.s.baked;
+    const bool probes = l.s.options & 8u;
+    if (probes && !env.image.width)
+        return {};
     if (!env.image.width && !volume.layout.width)
         return mat.base * (mat.occlusion * (0.092 + 0.041 * n.y));
     const double nv = std::clamp(-dot(n, d), 0.0, 1.0);
     const V f = mix(mat.specular, {1, 1, 1}, std::pow(1 - nv, 5));
     V kd = mat.base * (V{1, 1, 1} - f) * (1 - mat.metal);
-    V diffuse = env.image.width ? xyz(dome_diffuse(&env, n.vec())) * kd
-                                : mat.base * (0.092 + 0.041 * n.y);
-    if (l.s.options & 8u) {
-        if (env.image.width)
-            diffuse = {};
-    } else if (volume.layout.width) {
-        Vec4 gi = probe_light(&volume, l.pixels, p.vec(), n.vec());
-        diffuse = mix(diffuse, xyz(gi) * kd, gi.w);
+    V diffuse{};
+    if (!probes) {
+        diffuse = env.image.width ? xyz(dome_diffuse(&env, n.vec())) * kd
+                                  : mat.base * (0.092 + 0.041 * n.y);
+        if (volume.layout.width) {
+            Vec4 gi = probe_light(&volume, l.pixels, p.vec(), n.vec());
+            diffuse = mix(diffuse, xyz(gi) * kd, gi.w);
+        }
     }
     if (!env.image.width)
         return diffuse * mat.occlusion;

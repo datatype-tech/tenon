@@ -1,6 +1,7 @@
 #ifndef TENON_CPU_LIGHT_HPP
 #define TENON_CPU_LIGHT_HPP
 #include "../../rays.h"
+#include "ggx.hpp"
 #include "parallel.hpp"
 #include "mapped.hpp"
 #include "rock.hpp"
@@ -15,19 +16,15 @@ RTCScene cpu_scene(Bvh* bvh);
 
 namespace tenon {
 struct Surface {
-    V base, diffuse, specular, emission;
+    V base, specular, emission;
     float rough, metal, occlusion;
-    double alpha2;
     void load(const Material& m, float ao = 1) {
         occlusion = ao;
         base = xyz(m.color);
         emission = xyz(m.emission);
         rough = m.emission.w;
         metal = m.color.w;
-        diffuse = base * (0.31831 * (1 - 0.81 * metal));
-        specular = mix({0.042, 0.042, 0.042}, base, metal);
-        double a = std::max(0.075, double(rough) * rough);
-        alpha2 = a * a;
+        specular = mix(ggx::white * ggx::dielectric(m.surface.y), base, metal);
     }
 };
 
@@ -126,7 +123,9 @@ struct Lighting {
         for (unsigned i = 0; i < s.light_count; ++i) {
             const Light& l = s.lights[i];
             V direction = xyz(l.direction) * (-1);
-            double power = 1;
+            if (l.energy.x <= 0 && l.energy.y <= 0 && l.energy.z <= 0)
+                continue;
+            double power = 1, spread = l.direction.w;
             float far = 1e5f;
             if (l.position.w > 0) {
                 V offset = xyz(l.position) - hit.p;
@@ -137,6 +136,10 @@ struct Lighting {
                 direction = offset * (1.0 / dist);
                 power = 1.0 / std::max(0.05, length2);
                 far = float(dist);
+                // Approximate the rectangular emitter by a disc with the same area.
+                if (l.position.w == 3)
+                    spread = std::max(spread, std::sqrt(l.cone.x * l.cone.y / ggx::pi));
+                spread /= dist;
                 if (l.position.w >= 2) {
                     double cosine = -dot(direction, xyz(l.direction));
                     if (l.position.w == 3)
@@ -151,15 +154,14 @@ struct Lighting {
             double nl = dot(hit.n, direction);
             if (nl <= 0 || power <= 0)
                 continue;
-            if (!i) {
-                power *= visibility(hit.p, direction, far);
-                if (power <= 0)
-                    continue;
-            }
-            double nh = std::max(0.0, dot(hit.n, unit(direction - incoming)));
-            double w = 1 + nh * nh * (m.alpha2 - 1);
-            double spec = std::min(5.0, 0.07958 * m.alpha2 / (w * w));
-            color = color + (m.diffuse + m.specular * spec) * xyz(l.energy) * (nl * power);
+            power *= visibility(hit.p, direction, far);
+            if (power <= 0)
+                continue;
+            // A single deterministic sample cannot resolve arbitrarily narrow highlights.
+            const double rough = std::max(.24, double(m.rough));
+            V brdf = ggx::evaluate(hit.n, incoming * -1, direction, m.base, m.metal, rough,
+                                   m.specular, 0, spread);
+            color = color + brdf * xyz(l.energy) * power;
         }
         return color;
     }

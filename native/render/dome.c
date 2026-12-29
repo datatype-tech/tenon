@@ -7,7 +7,9 @@ static const double pi = 3.141592653589793;
 
 void tenon_rays_dome_probes(int64_t id) {
     Frame* f = rt_frame(id);
-    if (f && (f->scene.dome.image.width || f->scene.baked.layout.width))
+    // Even a scene with no sky or bake receives diffuse light from probes.
+    // Tell the live kernel to suppress its fallback ambient term.
+    if (f)
         f->scene.options |= 8u;
 }
 

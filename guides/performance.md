@@ -23,9 +23,9 @@
 
 ### 正交相机的低延迟光追
 
-俯视、等距相机和透视相机共用单采样预览。每个正交像素从平移后的镜头平面发射平行射线，半透明层和局部烟雾也使用相同原点。此路径采用直接照明、主光阴影与环境近似，适合编辑和交互。需要多次弹射、光圈采样或累积时仍使用完整积分器。用 `--quality photo` 检查最终成片。
+俯视、等距相机和透视相机共用单采样预览。每个正交像素从平移后的镜头平面发射平行射线，半透明层和局部烟雾也使用相同原点。此路径采用直接照明、逐灯阴影与环境近似，适合编辑和交互。需要多次弹射、光圈采样或累积时仍使用完整积分器。用 `--quality photo` 检查最终成片。
 
-在同一台 Linux 虚拟机上用 `taskset -c 0-2`，从 `tenon init Signal --template coop` 的项目目录运行下面的命令。开启原生预览，每版预热一次，交替运行 7 轮，取 `--profile` 中位数。修正前正交镜头误入单样本路径追踪，整帧 658.20 ms，光追 613.36 ms。修正后整帧 147.32 ms，光追 102.65 ms。两种照明近似不同，这组数字只反映该镜头的预览成本。
+在同一台 Linux 虚拟机上用 `taskset -c 0-2`，从 `tenon init Signal --template coop` 的项目目录运行下面的命令。开启原生预览，每版预热一次，交替运行 7 轮，取 `--profile` 中位数。修正前正交镜头误入单样本路径追踪，整帧 658.20 ms，光追 613.36 ms。修正后整帧 147.32 ms，光追 102.65 ms。两种照明近似不同，这组数字只反映该镜头在提交 `affe05f` 的预览成本。后续加入的逐灯阴影和采样优化见下文。
 
 ```sh
 tenon render --scene assets/Yard.tnm --backend cpu --quality live --tone filmic \
@@ -36,7 +36,7 @@ tenon render --scene assets/Yard.tnm --backend cpu --quality live --tone filmic 
 
 ### Bid 实时光追并行
 
-同机限制在三个 CPU 核心上，`Release`、`-DTENON_BID_WORKERS=ON -DTENON_NATIVE_PREVIEW=OFF`。命令沿用上节，分别传 `--threads 1` 和 `--threads 3`，输出改为 `-o yard.pfm`。子午庭使用 `--scene meridian --width 480 --height 270`。各预热一次、交替 7 轮，表中以毫秒记录单帧中位数。两种调度的原片均逐字节一致。
+同机限制在三个 CPU 核心上，`Release`、`-DTENON_BID_WORKERS=ON -DTENON_NATIVE_PREVIEW=OFF`。命令沿用上节，分别传 `--threads 1` 和 `--threads 3`，输出改为 `-o yard.pfm`。子午庭使用 `--scene meridian --width 480 --height 270`。各预热一次、交替 7 轮，表中以毫秒记录单帧中位数。两种调度的原片均逐字节一致。此组使用提交 `9839d13` 的着色方案。
 
 | 镜头 | 单线程光追 | 三线程光追 | 单线程整帧 | 三线程整帧 |
 | --- | ---: | ---: | ---: | ---: |

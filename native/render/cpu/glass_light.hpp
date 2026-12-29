@@ -4,8 +4,10 @@
 #include "sampling.hpp"
 
 namespace tenon::glass {
-inline constexpr V white{1, 1, 1};
-inline constexpr double pi = 3.141592653589793;
+using ggx::dielectric;
+using ggx::fresnel;
+using ggx::pi;
+using ggx::white;
 inline double peak(V v) {
     return std::max({v.x, v.y, v.z});
 }
@@ -17,14 +19,6 @@ inline V attenuate(V v, V sigma, double distance) {
         return v;
     return v * V{std::exp(-sigma.x * distance), std::exp(-sigma.y * distance),
                  std::exp(-sigma.z * distance)};
-}
-inline double dielectric(double ior) {
-    const double r = (ior - 1) / (ior + 1);
-    return r * r;
-}
-inline V fresnel(V f0, double cosine) {
-    const double t = 1 - std::clamp(cosine, 0.0, 1.0);
-    return mix(f0, white, t * t * t * t * t);
 }
 inline double loss(double ior, double cosine) {
     return ior == 1 ? 0 : fresnel(white * dielectric(ior), cosine).x;
@@ -68,21 +62,6 @@ inline V visibility(const Lighting& l, V p, V d, double distance) {
     return {};
 }
 
-// Same GGX and height-correlated visibility terms as cpu.bsdf.evaluate.
-inline V evaluate(V normal, V view, V light, const Surface& a, V f0, double transmit,
-                  double spread) {
-    const V half = unit(light + view);
-    const double nv = std::max(.0001, dot(normal, view)), nl = std::max(0.0, dot(normal, light));
-    const double nh = std::max(0.0, dot(normal, half));
-    const double alpha = std::max(std::clamp(spread * .35, .003, 1.), double(a.rough) * a.rough);
-    const double a2 = alpha * alpha, b = nh * nh * (a2 - 1) + 1;
-    const double g = .5 / std::max(1e-5, nl * std::sqrt(nv * nv * (1 - a2) + a2) +
-                                             nv * std::sqrt(nl * nl * (1 - a2) + a2));
-    const V f = fresnel(f0, dot(view, half));
-    return ((white - f) * a.base * ((1 - a.metal) * (1 - transmit) / pi) +
-            f * (g * a2 / (pi * b * b))) *
-           nl;
-}
 inline V local(V n, double x, double y, double z) {
     const V axis = std::abs(n.y) < .99 ? V{0, 1, 0} : V{1, 0, 0};
     const V tangent = unit(cross(axis, n));
@@ -125,7 +104,8 @@ inline V direct(const Lighting& lighting, V p, V n, V view, const Surface& a, V 
             continue;
         const V power = visibility(lighting, p, d, distance - .0002);
         if (peak(power) > 0)
-            sum = sum + energy * power * evaluate(n, view, d, a, f0, transmit, spread);
+            sum = sum + energy * power *
+                            ggx::evaluate(n, view, d, a.base, a.metal, a.rough, f0, transmit, spread);
     }
     return sum;
 }

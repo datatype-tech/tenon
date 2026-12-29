@@ -5,12 +5,13 @@ private var math=import("std.math");
 private var light=import("engine.render.cpu.preview_light");
 
 private var ambient(ctx,p,d,n,h) => {
+    if (ctx.probes && !ctx.dome) return [0.0,0.0,0.0];
     if (!ctx.dome && !ctx.baked) return m.mul(h.base,h.occlusion*(0.092+0.041*n[1]));
     return import("engine.render.cpu.dome").ambient(ctx,p,d,n,h.base,h.metal,h.rough,
         h.specular,h.occlusion,ctx.probes ? 0.0 : 1.0,0.092+0.041*n[1]);
 }
 
-// Opaque surfaces use one primary hit and key shadow. Alpha layers shade in depth order.
+// Each active light has its own shadow ray. Alpha layers shade in depth order.
 // Workers receive disjoint scanlines and keep material state local to their strip.
 var rows(ctx,first,stop) => {
     const lens=ctx.camera;
@@ -18,8 +19,10 @@ var rows(ctx,first,stop) => {
     const base_ray=lens.ortho ? lens.eye : lens.forward;
     var key=light.Source(ctx.lights,0);
     key.blended=ctx.blended;
-    const rim=light.Source(ctx.lights,14);
-    const fill=light.Source(ctx.lights,28);
+    var rim=light.Source(ctx.lights,14);
+    rim.blended=ctx.blended;
+    var fill=light.Source(ctx.lights,28);
+    fill.blended=ctx.blended;
     const count=ctx.lights.length();
     var h=light.Surface();
     const du=m.mul(lens.right,2.0/ctx.width);
@@ -49,11 +52,12 @@ var rows(ctx,first,stop) => {
             const a=ctx.blended ? api.hit(id,19) : 1.0;
             var rgb=m.add(h.emit,ambient(ctx,point,d,n,h));
             rgb=m.add(rgb,key.apply(id,point,d,n,h,true));
-            rgb=m.add(rgb,rim.apply(id,point,d,n,h,false));
-            rgb=m.add(rgb,fill.apply(id,point,d,n,h,false));
+            rgb=m.add(rgb,rim.apply(id,point,d,n,h,true));
+            rgb=m.add(rgb,fill.apply(id,point,d,n,h,true));
             for (var j=42;j<count;j+=14) {
-                const extra=light.Source(ctx.lights,j);
-                rgb=m.add(rgb,extra.apply(id,point,d,n,h,false));
+                var extra=light.Source(ctx.lights,j);
+                extra.blended=ctx.blended;
+                rgb=m.add(rgb,extra.apply(id,point,d,n,h,true));
             }
             if (a<1.0) {
                 var remain=1.0-a;
@@ -73,11 +77,12 @@ var rows(ctx,first,stop) => {
                     const opacity=layer==16 ? 1.0 : api.hit(id,19);
                     var lit=m.add(h.emit,ambient(ctx,point,d,normal,h));
                     lit=m.add(lit,key.apply(id,point,d,normal,h,true));
-                    lit=m.add(lit,rim.apply(id,point,d,normal,h,false));
-                    lit=m.add(lit,fill.apply(id,point,d,normal,h,false));
+                    lit=m.add(lit,rim.apply(id,point,d,normal,h,true));
+                    lit=m.add(lit,fill.apply(id,point,d,normal,h,true));
                     for (var j=42;j<count;j+=14) {
-                        const extra=light.Source(ctx.lights,j);
-                        lit=m.add(lit,extra.apply(id,point,d,normal,h,false));
+                        var extra=light.Source(ctx.lights,j);
+                        extra.blended=ctx.blended;
+                        lit=m.add(lit,extra.apply(id,point,d,normal,h,true));
                     }
                     rgb=m.add(rgb,m.mul(lit,remain*opacity));
                     remain*=1.0-opacity;
