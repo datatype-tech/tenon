@@ -1,0 +1,105 @@
+// Attach static gameplay collision to resolved TML transforms. Explicit
+// proxies work even on a group with no visible geometry or a complex GLB.
+private var m=import("engine.core.math3");
+private var q=import("engine.animation.quaternion");
+private var p=import("engine.physics.world");
+private var math=import("std.math");
+private var lists=import("std.collections");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+
+private var automatic(kind) => {
+    if (kind=="box" || kind=="cube" || kind=="bevel") return "box";
+    if (kind=="sphere" || kind=="cylinder" || kind=="plane") return kind;
+    return "none";
+}
+private var size(n,x,y,z) => math.abs(m.dot(x,n))+math.abs(m.dot(y,n))+math.abs(m.dot(z,n));
+// Maximum absolute row sum of A^T A bounds the squared stretch, including
+// parent shear. Orthogonal columns give the exact longest semiaxis.
+private var stretch(x,y,z) => math.sqrt(math.max(size(x,x,y,z),math.max(size(y,x,y,z),size(z,x,y,z))));
+
+private var create(space,shape,t) => {
+    const a=[t[0],t[4],t[8]];
+    const b=[t[1],t[5],t[9]];
+    const c=[t[2],t[6],t[10]];
+    const y=m.unit(b);
+    const z=m.unit(m.cross(a,y));
+    const x=m.cross(y,z);
+    if (m.dot(x,x)<0.99 || math.abs(m.dot(c,z))<0.00001) return 0;
+    const rotation=q.basis(x,y,z);
+    var center=[t[3],t[7],t[11]];
+    var id=0;
+    if (shape=="sphere") return space.sphere(p.fixed,center,stretch(a,b,c)*0.5,1.0);
+    if (shape=="capsule") {
+        const r=stretch(a,m.mul(b,0.5),c)*0.5;
+        id=space.capsule(p.fixed,center,r,0.5*math.sqrt(m.dot(b,b)),1.0);
+    } else if (shape=="box" || shape=="cylinder") {
+        // Cylinders use an enclosing oriented box on both solvers.
+        const extent=[size(x,a,b,c),size(y,a,b,c),size(z,a,b,c)];
+        id=space.box(p.fixed,center,extent,1.0);
+    } else if (shape=="plane") {
+        const normal=m.unit(m.cross(c,a));
+        const dir=m.unit(a);
+        const side=m.cross(dir,normal);
+        center=m.sub(center,m.mul(normal,0.02));
+        const width=size(dir,a,zero,c);
+        const depth=size(side,a,zero,c);
+        id=space.box(p.fixed,center,[width,0.04,depth],1.0);
+        if (id>0 && space.place(id,center,q.basis(dir,normal,side))) return id;
+        if (id>0) space.remove(id);
+        return 0;
+    }
+    if (id>0 && space.place(id,center,rotation)) return id;
+    if (id>0) space.remove(id);
+    return 0;
+}
+
+var Fixtures() => {
+    private var entities=lists.numbers();
+    private var bodies=lists.numbers();
+    private var binding=lists.numbers();
+    var error="";
+    var count() => bodies.length();
+    var body(entity) => {
+        for (i in 0..this.count()) if (entities.get(i)==entity) return bodies.get(i);
+        return 0;
+    }
+    var entity(body) => {
+        for (i in 0..this.count()) if (bodies.get(i)==body) return entities.get(i);
+        return -1;
+    }
+    var clear(space) => {
+        if (binding.length()>0 && space.handle()!=binding.get(0)) return false;
+        for (i in 0..this.count()) space.remove(bodies.get(i));
+        bodies.clear(); entities.clear(); binding.clear();
+        return true;
+    }
+    private var fail(space,name,reason) => {
+        this.clear(space);
+        error=name+" "+reason;
+        return false;
+    }
+    var load(space,world,infer) => {
+        if (space.handle()<=0 || binding.length()!=0) { error="fixtures need a fresh binding"; return false; }
+        binding.push(space.handle()); error="";
+        for (i in 1..world.capacity()) {
+            const id=world.handle(i);
+            if (id<=0) continue;
+            var row=import("engine.tml.fields").Fields(world.properties(id));
+            if (!infer && !row.has("collider")) continue;
+            const model=row.text("mesh",row.text("type","group"));
+            const shape=row.text("collider",infer ? automatic(model) : "none");
+            if (row.error!="") return this.fail(space,world.name(id),row.error);
+            if (shape=="none") continue;
+            const offset=row.vec("collider_offset",zero);
+            const scale=row.vec("collider_size",one);
+            if (row.error!="") return this.fail(space,world.name(id),row.error);
+            for (v in scale) if (!(v>0.0)) return this.fail(space,world.name(id),"invalid collider size");
+            const frame=m.compose(world.transform(id),m.transform(offset,zero,scale));
+            const key=create(space,shape,frame);
+            if (key<=0) return this.fail(space,world.name(id),"cannot attach "+shape);
+            entities.push(id); bodies.push(key);
+        }
+        return true;
+    }
+}

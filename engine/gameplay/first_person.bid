@@ -1,0 +1,124 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+private var clamp(n,lo,hi) => math.max(lo,math.min(n,hi));
+private var reduce(t,dt) => math.max(0.0,t-dt);
+private var approach(v,target,delta) => v+clamp(target-v,-delta,delta);
+private var wrap(d) => d-360.0*math.floor((d+180.0)/360.0);
+
+// Pure gameplay component. No global clock, live device reads or rendering
+// calls. Feed a quantized Command and the fixed simulation interval.
+var Walker() => {
+    var body=import("engine.physics.character").Character();
+    var yaw=0.0;
+    var pitch=0.0;
+    var turn_rate=220.0;
+    var pitch_rate=155.0;
+    var sensitivity=1.0;
+    var standing=1.8;
+    var ducking=1.12;
+    var pace=3.5;
+    var sprint=6.1;
+    var gravity=18.0;
+    var launch=5.7;
+    var stride=1.52;
+    var motion=1.0;
+    var velocity=[0.0,0.0,0.0];
+    var speed=0.0;
+    var crouching=false;
+    var running=false;
+    var footstep=false;
+    var landed=0.0;
+    private var phase=0.0;
+    private var lean=0.0;
+    private var bounce=0.0;
+    private var stair=0.0;
+    private var eyes=1.65;
+    private var grace=0.0;
+    private var buffer=0.0;
+    private var burst=0.0;
+    private var step=0;
+
+    var reset(space,feet,heading,look) => {
+        body.foot=feet; body.floor=0; body.height=standing;
+        yaw=wrap(heading); pitch=clamp(look,-86.0,86.0);
+        phase=0.0; lean=0.0; bounce=0.0; stair=0.0;
+        grace=0.0; buffer=0.0; burst=0.0; landed=0.0; step=0;
+        running=false; crouching=false; footstep=false;
+        speed=0.0; velocity=zero; eyes=standing-0.15;
+        return body.move(space,zero);
+    }
+    var forward() => {
+        const h=m.radians(yaw);
+        return [math.sin(h),0.0,-math.cos(h)];
+    }
+    var right() => {
+        const f=this.forward();
+        return [-f[2],0.0,f[0]];
+    }
+    var aim() => {
+        const h=m.radians(pitch);
+        const f=this.forward();
+        return [f[0]*math.cos(h),math.sin(h),f[2]*math.cos(h)];
+    }
+    var eye() => {
+        const side=m.mul(this.right(),lean*motion);
+        const level=eyes+motion*(bounce*math.sin(phase*2.0)-stair);
+        return m.add(m.add(body.foot,side),[0.0,clamp(level,0.1,body.height-0.09),0.0]);
+    }
+
+    private var locomotion(space,cmd,dt) => {
+        const target=cmd.guard ? ducking : standing;
+        const next=approach(body.height,target,dt*3.7);
+        if (next!=body.height) body.resize(space,next);
+        crouching=body.height<standing-0.01;
+        eyes=approach(eyes,body.height-0.15,dt*3.6);
+        if (cmd.dash) burst=0.68;
+        if (crouching) burst=0.0;
+        running=burst>0.0 && cmd.aim>0.1;
+        burst=reduce(burst,dt);
+        const wish=m.add(m.mul(this.forward(),cmd.aim),m.mul(this.right(),cmd.move));
+        const scale=crouching ? pace*0.47 : (running ? sprint : pace);
+        const desired=m.mul(wish,scale/math.max(1.0,math.sqrt(m.dot(wish,wish))));
+        const dv=[desired[0]-velocity[0],0.0,desired[2]-velocity[2]];
+        const accel=body.grounded() ? 29.0 : 7.0;
+        const t=math.min(1.0,dt*accel/math.max(1e-8,math.sqrt(m.dot(dv,dv))));
+        velocity=m.add(velocity,m.mul(dv,t));
+    }
+    private var walk_cycle(dt) => {
+        speed=body.distance/dt;
+        const moving=body.grounded() && speed>0.05;
+        if (moving) phase+=body.distance*(math.pi*2.0/stride);
+        const index=num(math.floor(phase/math.pi));
+        footstep=moving && index!=step;
+        step=index;
+        const amount=moving ? math.min(1.4,speed/pace) : 0.0;
+        lean=approach(lean,amount*0.012*math.sin(phase),0.45*dt);
+        bounce=approach(bounce,amount*0.014,0.18*dt);
+        stair=math.min(0.38,reduce(stair,2.2*dt)+body.climbed+math.min(0.06,landed*0.008));
+    }
+
+    var tick(space,cmd,dt) => {
+        if (!(dt>0.0 && dt<=0.1 && stride>0.0 && pace>0.0 && gravity>=0.0 &&
+            ducking>=2.0*body.radius && standing>=ducking)) return false;
+        yaw=wrap(yaw+cmd.turn*turn_rate*sensitivity*dt);
+        pitch=clamp(pitch+cmd.pitch*pitch_rate*sensitivity*dt,-86.0,86.0);
+        this.locomotion(space,cmd,dt);
+        const supported=body.grounded();
+        if (supported) grace=0.095;
+        if (cmd.jump) buffer=0.12;
+        var vy=velocity[1];
+        if (buffer>0.0 && grace>0.0 && !crouching) {
+            vy=launch; grace=0.0; buffer=0.0;
+        }
+        buffer=reduce(buffer,dt); grace=reduce(grace,dt);
+        vy=math.max(-65.0,vy-gravity*dt);
+        velocity=[velocity[0],vy,velocity[2]];
+        if (!body.move(space,m.mul(velocity,dt))) return false;
+        landed=body.grounded() && !supported ? math.max(0.0,-vy) : 0.0;
+        if ((body.grounded() && vy<=0.0) || (body.ceiling!=0 && vy>0.0))
+            velocity=[velocity[0],0.0,velocity[2]];
+        this.walk_cycle(dt);
+        return true;
+    }
+}

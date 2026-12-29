@@ -55,6 +55,13 @@ var Space() => {
     var cast(start,delta,layer) => p.ray(this.handle(),start[0],start[1],start[2],
                                           delta[0],delta[1],delta[2],layer);
     var hit() => p.hit(this.handle());
+    // Use the sole of the foot as the origin. Height includes the two
+    // hemispheres. A zero delta tests overlap, height=2*radius casts a ball.
+    var sweep(foot,delta,radius,height,layer,ignore) =>
+        p.sweep(this.handle(),foot[0],foot[1],foot[2],delta[0],delta[1],delta[2],
+            radius,height,layer,ignore);
+    var normal() => [p.contact(this.handle(),0),p.contact(this.handle(),1),p.contact(this.handle(),2)];
+    var depth() => p.contact(this.handle(),3);
     var blocked(a,b) => this.cast(a,m.sub(b,a),0)>=0.0;
 
     // Three toe probes give consistent landings near the edges of platforms.

@@ -77,11 +77,12 @@ pkg_check_modules(CURL REQUIRED IMPORTED_TARGET libcurl)
 pkg_check_modules(HARFBUZZ REQUIRED IMPORTED_TARGET harfbuzz)
 include(cmake/Sources.cmake)
 include(cmake/Dependencies.cmake)
-set(tenon_shared_physics portable/src/capsule.c portable/src/sweep.c portable/src/body.c portable/src/solver.c portable/src/ray.c
+set(tenon_shared_physics portable/src/capsule.c portable/src/probe_tree.c portable/src/shape_cast.c portable/src/sweep.c
+    portable/src/body.c portable/src/solver.c portable/src/ray.c
     portable/src/step.c portable/src/box_contact.c portable/src/round_contact.c portable/src/impulse.c)
 set_source_files_properties(${tenon_shared_physics} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 add_library(tenon_native SHARED ${tenon_shared_physics}
-    native/libraries.c native/font.c native/platform/glyph.c native/render/screen.c native/jolt.cpp native/physics/world.cpp native/physics/body.cpp
+    native/libraries.c native/font.c native/platform/glyph.c native/render/screen.c native/jolt.cpp native/physics/world.cpp native/physics/body.cpp native/physics/sweep.cpp
     native/platform/window.c native/platform/input.c portable/src/arena.c portable/src/text_events.c portable/linux/text_sdl.c
     portable/net/client.c portable/net/worker.c portable/net/http_linux.c
     native/audio/device.c native/audio/clip.c native/audio/clip_stream.c

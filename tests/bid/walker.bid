@@ -1,0 +1,123 @@
+private var test=import("std.test");
+private var player=import("engine.gameplay.first_person");
+private var input=import("engine.gameplay.command");
+private var p=import("engine.physics.world");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+private const dt=1.0/60.0;
+private var near(a,b) => math.abs(a-b)<0.005;
+
+private var exercise(mode) => {
+    var w=p.Space();
+    var actor=player.Walker();
+    var cmd=input.Command();
+    test.assert(w.open_with(zero,mode) &&
+        w.box(p.fixed,[0.0,-0.25,0.0],[60.0,0.5,60.0],1.0)>0 &&
+        actor.reset(w,zero,0.0,0.0),"spawn");
+    var ok=true;
+    var steps=0;
+    cmd.move=1.0; cmd.aim=1.0;
+    for (i in 0..70) {
+        ok=ok && actor.tick(w,cmd,dt);
+        if (actor.footstep) steps++;
+    }
+    test.assert(ok && near(actor.speed,actor.pace) && steps>=4 && steps<=6 &&
+        near(actor.body.foot[0],-actor.body.foot[2]),"normalized diagonal and strides");
+    cmd.dash=true; cmd.move=0.0; cmd.turn=1.0; cmd.pitch= -1.0;
+    ok=ok && actor.tick(w,cmd,dt);
+    cmd.dash=false;
+    for (i in 0..20) ok=ok && actor.tick(w,cmd,dt);
+    test.assert(ok && actor.running && actor.speed>actor.pace && near(actor.yaw,77.0) &&
+        near(actor.pitch,-54.25) && near(m.dot(actor.aim(),actor.aim()),1.0),"four-axis sprint");
+    cmd=input.Command(); cmd.guard=true;
+    for (i in 0..30) ok=ok && actor.tick(w,cmd,dt);
+    const spot=m.add(actor.body.foot,[0.0,1.35,0.0]);
+    const roof=w.box(p.fixed,spot,[2.0,0.1,2.0],1.0);
+    test.assert(ok && actor.crouching && near(actor.body.height,1.12) && actor.eye()[1]<1.1 &&
+        !actor.running,"lower capsule and eye");
+    cmd.guard=false;
+    for (i in 0..30) ok=ok && actor.tick(w,cmd,dt);
+    test.assert(ok && actor.crouching && actor.body.height<=1.30 && w.remove(roof),"low clearance");
+    for (i in 0..30) ok=ok && actor.tick(w,cmd,dt);
+    test.assert(ok && !actor.crouching && near(actor.body.height,1.8),"stand");
+    var peak=0.0;
+    var impact=0.0;
+    cmd.pitch=1.0;
+    for (i in 0..80) {
+        cmd.jump=i==0 || i==32;
+        ok=ok && actor.tick(w,cmd,dt);
+        peak=math.max(peak,actor.body.foot[1]);
+        impact=math.max(impact,actor.landed);
+    }
+    test.assert(ok && peak>0.8 && peak<0.91 && impact>5.0 && actor.pitch==86.0 &&
+        actor.body.grounded(),"landing, buffered jump and pitch stop");
+    test.assert(!actor.tick(w,cmd,0.0) && !actor.tick(w,cmd,1.0),"invalid interval");
+    w.close();
+}
+
+private var ramp(mode) => {
+    var w=p.Space();
+    var actor=player.Walker();
+    var cmd=input.Command();
+    test.assert(w.open_with(zero,mode),"ramp");
+    const deck=w.box(p.fixed,zero,[20.0,0.1,10.0],1.0);
+    const rot=import("engine.animation.quaternion").axis_angle([0.0,0.0,1.0],m.radians(22.0));
+    var ok=w.place(deck,zero,rot) && actor.reset(w,[0.0,0.09,0.0],90.0,0.0);
+    cmd.aim=1.0;
+    for (i in 0..100) ok=ok && actor.tick(w,cmd,dt);
+    test.assert(ok && actor.body.floor==deck && actor.body.foot[1]>1.5 &&
+        near(actor.body.surface[1],math.cos(m.radians(22.0))),"walk on incline");
+    actor.body.slope=15.0;
+    const old=actor.body.foot;
+    for (i in 0..24) ok=ok && actor.tick(w,cmd,dt);
+    test.assert(ok && !actor.body.grounded() && actor.body.foot[1]<old[1]+0.01,"steep slope blocks ascent");
+    w.close();
+}
+
+private var replay(mode) => {
+    var w=p.Space();
+    var actor=player.Walker();
+    var cmd=input.Command();
+    var keys=import("std.collections").numbers();
+    var look=import("std.collections").numbers();
+    var samples=import("std.collections").doubles();
+    var valid=w.open_with(zero,mode) &&
+        w.box(p.fixed,[0.0,-0.25,0.0],[48.0,0.5,48.0],1.0)>0 &&
+        w.box(p.fixed,[0.0,0.1,-1.4],[6.0,0.2,0.8],1.0)>0;
+    for (i in 0..360) {
+        cmd.turn=i>70 ? 0.38 : 0.0;
+        cmd.pitch=math.sin(double(i)*0.037)*0.41;
+        cmd.move=i%36<9 ? -0.24 : 0.0;
+        cmd.aim=1.0;
+        cmd.jump=i==128; cmd.dash=i==152; cmd.guard=i>237 && i<280;
+        keys.push(cmd.encode()); look.push(cmd.look_code());
+    }
+    var k=0;
+    for (pass in 0..2) {
+        valid=valid && actor.reset(w,zero,0.0,0.0);
+        for (i in 0..360) {
+            valid=valid && cmd.decode(keys.get(i)) && cmd.decode_look(look.get(i)) &&
+                actor.tick(w,cmd,dt);
+            const eye=actor.eye();
+            for (v in [eye[0],eye[1],eye[2],actor.yaw,actor.pitch,actor.speed,
+                       actor.footstep ? 1.0 : 0.0,actor.landed]) {
+                if (pass==0) samples.push(v);
+                else {
+                    valid=valid && samples.get(k)==v;
+                    k++;
+                }
+            }
+        }
+    }
+    test.assert(valid && k==2880,"reset, repeat four axes, compare camera and movement events");
+    w.close();
+}
+
+var main() => {
+    replay(p.shared);
+    if (import("std.process").arg(1)=="full") replay(p.jolt);
+    exercise(p.shared); ramp(p.shared);
+    if (import("std.process").arg(1)=="full") { exercise(p.jolt); ramp(p.jolt); }
+    return test.report();
+}

@@ -7,6 +7,8 @@ typedef struct {
     const TenonWorldAPI* api;
     int64_t id, world;
     int mode;
+    bool cast;
+    TenonSweep sweep;
 } Binding;
 static Binding table[WORLD_CAPACITY];
 static int64_t next_id = WORLD_CAPACITY;
@@ -39,7 +41,7 @@ int64_t tenon_physics_open_backend(int32_t mode, double x, double y, double z) {
         int64_t key = api->open(x, y, z);
         if (!key)
             return 0;
-        table[i] = (Binding){api, next_id + i, key, mode};
+        table[i] = (Binding){.api = api, .id = next_id + i, .world = key, .mode = mode};
         next_id += WORLD_CAPACITY;
         return table[i].id;
     }
@@ -79,7 +81,11 @@ int64_t tenon_physics_create(int64_t id, int32_t shape, int32_t motion, double x
 
 int32_t tenon_physics_destroy(int64_t id, int64_t key) {
     Binding* b = binding(id);
-    return b && b->api->body->destroy(b->world, key);
+    if (!b || !b->api->body->destroy(b->world, key))
+        return 0;
+    if (b->sweep.hit == key)
+        b->sweep.hit = 0;
+    return 1;
 }
 
 int32_t tenon_physics_velocity(int64_t id, int64_t key, double x, double y, double z, double ax,
@@ -107,10 +113,48 @@ double tenon_physics_read(int64_t id, int64_t key, int32_t field) {
 double tenon_physics_ray(int64_t id, double x, double y, double z, double dx, double dy, double dz,
                          int32_t layer) {
     Binding* b = binding(id);
+    if (b)
+        b->cast = false;
     return b ? b->api->ray(b->world, x, y, z, dx, dy, dz, layer) : -1;
 }
 
 int64_t tenon_physics_hit(int64_t id) {
     Binding* b = binding(id);
-    return b ? b->api->hit(b->world) : 0;
+    if (!b)
+        return 0;
+    return b->cast ? b->sweep.hit : b->api->hit(b->world);
+}
+
+double tenon_physics_sweep(int64_t id, double x, double y, double z, double dx, double dy,
+                           double dz, double radius, double height, int32_t layer, int64_t ignore) {
+    Binding* b = binding(id);
+    if (!b)
+        return -2;
+    b->sweep = (TenonSweep){0};
+    b->cast = true;
+    if (!valid3(x, y, z) || !valid3(dx, dy, dz) ||
+        !(radius >= 1e-4 && height >= 2 * radius && height <= 1e4) || layer < -1 || layer > 1 ||
+        ignore < 0)
+        return -2;
+    TenonSweep* q = &b->sweep;
+    *q = (TenonSweep){.center = {x, y + height * .5, z},
+                      .delta = {dx, dy, dz},
+                      .half = {radius, height * .5, radius},
+                      .layer = layer,
+                      .ignore = ignore,
+                      .time = 1};
+    for (int i = 0; i < 3; ++i) {
+        double start = q->center[i], end = start + q->delta[i];
+        q->low[i] = fmin(start, end) - q->half[i] - 1e-7;
+        q->high[i] = fmax(start, end) + q->half[i] + 1e-7;
+    }
+    b->api->sweep(b->world, q);
+    return q->hit ? q->time : -1;
+}
+
+double tenon_physics_contact(int64_t id, int32_t field) {
+    Binding* b = binding(id);
+    if (!b || !b->cast || !b->sweep.hit || (unsigned)field > 3)
+        return 0;
+    return field == 3 ? b->sweep.depth : b->sweep.normal[field];
 }

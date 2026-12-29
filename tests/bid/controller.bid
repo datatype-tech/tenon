@@ -1,0 +1,110 @@
+private var test=import("std.test");
+private var p=import("engine.physics.world");
+private var controller=import("engine.physics.character");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+private var near(a,b) => math.abs(a-b)<0.006;
+
+private var corridor(mode) => {
+    var w=p.Space();
+    var c=controller.Character();
+    test.assert(w.open_with(zero,mode),"open world");
+    const plane=w.box(p.fixed,[0.0,-0.5,0.0],[20.0,1.0,30.0],1.0);
+    const side=w.box(p.fixed,[3.0,1.5,0.0],[0.01,3.0,20.0],1.0);
+    const end=w.box(p.fixed,[0.0,1.5,5.0],[20.0,3.0,0.01],1.0);
+    c.foot=[0.0,7.0,0.0];
+    test.assert(c.move(w,[0.0,-15.0,0.0]) && c.floor==plane && near(c.foot[1],0.0),"fall onto floor");
+    test.assert(c.move(w,[10.0,-0.006,2.0]) && c.wall==side && near(c.foot[0],2.695)
+        && near(c.foot[2],2.0) && c.floor==plane,"slide along wall");
+    test.assert(c.move(w,[10.0,0.0,8.0]) && c.wall==end && near(c.foot[2],4.695)
+        && near(c.foot[0],2.695),"corner");
+    test.assert(c.move(w,[-2.0,0.0,0.0]) && near(c.foot[0],0.695),"leave corner");
+    const roof=w.box(p.fixed,[0.0,2.5,2.0],[4.0,0.2,8.0],1.0);
+    test.assert(c.move(w,[0.0,4.0,0.0]) && near(c.foot[1],0.6) && c.ceiling==roof &&
+        !c.grounded(),"head collision");
+    test.assert(c.move(w,[0.0,-2.0,0.0]) && c.resize(w,0.9),"crouch");
+    const over=w.box(p.fixed,[0.0,1.12,2.0],[4.0,0.01,8.0],1.0);
+    test.assert(over>0 && !c.resize(w,1.8) && c.height==0.9 && w.remove(over)
+        && c.resize(w,1.8),"clearance before standing");
+    c.foot=[2.8,0.1,0.0];
+    test.assert(c.move(w,zero) && near(c.foot[0],2.695),"separate before motion");
+    w.close();
+}
+
+private var stairs(mode) => {
+    var w=p.Space();
+    var c=controller.Character();
+    test.assert(w.open_with(zero,mode),"steps");
+    w.box(p.fixed,[0.0,-0.2,0.0],[20.0,0.4,6.0],1.0);
+    for (i in 0..3) w.box(p.fixed,[1.5+double(i),0.12*(i+1),0.0],[1.0,0.24*(i+1),4.0],1.0);
+    w.box(p.fixed,[4.5,0.75,0.0],[1.0,1.5,4.0],1.0);
+    var ok=c.move(w,zero);
+    var ascent=0;
+    for (i in 0..105) {
+        ok=ok && c.move(w,[0.04,-0.005,0.0]);
+        if (c.climbed>0.1) ascent++;
+    }
+    print("Stairs | {num} rises | {double} {double}\n",ascent,c.foot[0],c.foot[1]);
+    test.assert(ok && ascent==3 && near(c.foot[0],3.7) && near(c.foot[1],0.72) &&
+        c.wall!=0 && c.grounded(),"three treads and a high barrier");
+    c.foot=[0.0,0.0,0.0];
+    c.step_height=0.0;
+    ok=c.move(w,zero);
+    for (i in 0..30) ok=ok && c.move(w,[0.04,-0.005,0.0]);
+    test.assert(ok && c.foot[0]<0.74 && c.foot[1]<0.01,"step disabled");
+    w.close();
+}
+
+private var fixtures(mode) => {
+    var w=p.Space();
+    var f=import("engine.physics.level").Fixtures();
+    var g=import("engine.core.world").World();
+    const json=import("std.json");
+    const floor=g.spawn("Deck",0);
+    const parent=g.spawn("Building",0);
+    const child=g.spawn("Block",parent);
+    const off=g.spawn("Trigger",parent);
+    const cap=g.spawn("Barrel",0);
+    const sphere=g.spawn("Beacon",0);
+    const rail=g.spawn("Railing",0);
+    test.assert(w.open_with(zero,mode) && g.set_properties(floor,json.parse("{\"type\":\"plane\"}")) &&
+        g.set_properties(child,json.parse("{\"collider\":\"box\",\"collider_offset\":[0,0,1]}")) &&
+        g.set_properties(off,json.parse("{\"type\":\"bevel\",\"collider\":\"none\"}")) &&
+        g.set_properties(cap,json.parse("{\"collider\":\"capsule\"}")) &&
+        g.set_properties(sphere,json.parse("{\"type\":\"sphere\"}")) &&
+        g.set_properties(rail,json.parse("{\"collider\":\"cylinder\",\"collider_size\":[0.5,1,0.8]}")),
+        "collider properties");
+    const one=[1.0,1.0,1.0];
+    test.assert(g.set_local(floor,m.transform(zero,zero,[40.0,1.0,40.0])) &&
+        g.set_local(parent,m.transform([3.0,1.0,0.0],[0.0,90.0,0.0],one)) &&
+        g.set_local(child,m.transform(zero,zero,[3.0,2.0,0.2])) &&
+        g.set_local(cap,m.transform([0.0,1.0,6.0],[0.0,0.0,180.0],[1.0,2.0,1.0])) &&
+        g.set_local(sphere,m.transform([7.0,1.0,0.0],zero,one)) &&
+        g.set_local(rail,m.transform([-4.0,0.5,0.0],zero,one)), "shape placements");
+    test.assert(f.load(w,g,true) && f.count()==5 && f.body(off)==0 && f.body(parent)==0 &&
+        f.entity(f.body(child))==child,"bind authored world");
+    test.assert(near(w.sweep(zero,[5.0,0.0,0.0],0.3,1.8,0,0),0.56) &&
+        w.hit()==f.body(child),"parent rotation and scaled local offset");
+    test.assert(near(w.sweep([0.0,2.0,0.0],[0.0,-4.0,0.0],0.3,1.8,0,0),0.5) &&
+        w.hit()==f.body(floor),"plane top");
+    test.assert(near(w.sweep(zero,[0.0,0.0,10.0],0.3,1.8,0,0),0.52) &&
+        w.hit()==f.body(cap),"capsule");
+    test.assert(near(w.sweep(zero,[-5.0,0.0,0.0],0.3,1.8,0,0),0.69) &&
+        w.hit()==f.body(rail),"cylinder proxy bounds");
+    test.assert(f.clear(w) && f.load(w,g,false) && f.count()==3 && f.body(floor)==0 &&
+        f.body(sphere)==0 && f.clear(w),"explicit mode");
+    const bad=g.spawn("Broken",0);
+    test.assert(g.set_properties(bad,json.parse("{\"collider\":\"banana\"}")) &&
+        !f.load(w,g,false) && f.error.contains("Broken") && f.count()==0 &&
+        w.cast([0.0,1.0,0.0],[10.0,0.0,0.0],-1)== -1.0,"failed load rolls back");
+    w.close();
+}
+
+var main() => {
+    corridor(p.shared); stairs(p.shared); fixtures(p.shared);
+    if (import("std.process").arg(1)=="full") {
+        corridor(p.jolt); stairs(p.jolt); fixtures(p.jolt);
+    }
+    return test.report();
+}

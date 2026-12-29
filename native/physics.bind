@@ -12,3 +12,5 @@ place               tenon_physics_place                 i32(i64,i64,f64,f64,f64,
 read                tenon_physics_read                  f64(i64,i64,i32)
 ray                 tenon_physics_ray                   f64(i64,f64,f64,f64,f64,f64,f64,i32)
 hit                 tenon_physics_hit                   i64(i64)
+sweep               tenon_physics_sweep                f64(i64,f64,f64,f64,f64,f64,f64,f64,f64,i32,i64)
+contact             tenon_physics_contact              f64(i64,i32)

@@ -44,32 +44,51 @@ static double capsule(const double* p, const double* d, double h, double r) {
     }
     return t;
 }
+
+typedef struct {
+    double origin[3], delta[3], best;
+    const Body* hit;
+} Probe;
+
+static inline void test_one(Body* b, Probe* q) {
+    double p[3] = {0}, d[3] = {0};
+    for (int a = 0; a < 3; ++a)
+        for (int k = 0; k < 3; ++k) {
+            p[a] += (q->origin[k] - b->p[k]) * b->rotation[k][a];
+            d[a] += q->delta[k] * b->rotation[k][a];
+        }
+    double t = b->shape ? capsule(p, d, b->half[1] - b->half[0], b->half[0]) : box(p, d, b->half);
+    // Preserve the original slot-order tie break even when spatial order differs.
+    if (t >= 0 && t <= 1 && (!q->hit || t < q->best || (t == q->best && b < q->hit))) {
+        q->hit = b;
+        q->best = t;
+    }
+}
+
+static void ray_test(Body* b, void* ctx) {
+    test_one(b, ctx);
+}
+
 double port_ray(int64_t id, double x, double y, double z, double dx, double dy, double dz,
                 int32_t layer) {
     Space* w = port_space(id);
     if (!w)
         return -1;
     w->hit = 0;
-    double start[] = {x, y, z}, delta[] = {dx, dy, dz}, best = 2;
+    Probe q = {.origin = {x, y, z}, .delta = {dx, dy, dz}, .best = 1};
     if (layer < -1 || layer > 1 || !valid3(x, y, z) || !valid3(dx, dy, dz) ||
-        length2(delta) < 1e-14)
+        length2(q.delta) < 1e-14)
         return -1;
-    for (int j = 0; j < w->count; ++j) {
-        const Body* b = w->list + j;
-        if (layer >= 0 && layer != (b->motion != 0))
-            continue;
-        double p[3] = {0}, d[3] = {0};
-        for (int a = 0; a < 3; ++a)
-            for (int k = 0; k < 3; ++k) {
-                p[a] += (start[k] - b->p[k]) * b->rotation[k][a];
-                d[a] += delta[k] * b->rotation[k][a];
-            }
-        double t =
-            b->shape ? capsule(p, d, b->half[1] - b->half[0], b->half[0]) : box(p, d, b->half);
-        if (t >= 0 && t <= 1 && t < best) {
-            w->hit = b->key;
-            best = t;
+    if (w->count < PROBE_MIN) {
+        for (int j = 0; j < w->count; ++j) {
+            Body* b = w->list + j;
+            if (layer < 0 || layer == (b->motion != 0))
+                test_one(b, &q);
         }
-    }
-    return w->hit ? best : -1;
+    } else
+        port_physics_query(w, q.origin, q.delta, NULL, layer, &q.best, ray_test, &q);
+    if (!q.hit)
+        return -1;
+    w->hit = q.hit->key;
+    return q.best;
 }

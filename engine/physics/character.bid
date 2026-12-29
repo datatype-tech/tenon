@@ -1,0 +1,136 @@
+// Kinematic upright capsule. Foot position, metres, Y up. The caller owns
+// velocity, gravity and game rules. A move never steps the physics world.
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+private var up(y) => [0.0,y,0.0];
+private var len(v) => math.sqrt(m.dot(v,v));
+
+var Character() => {
+    var foot=[0.0,0.0,0.0];
+    var radius=0.3;
+    var height=1.8;
+    var skin=0.001;
+    var step_height=0.32;
+    var snap=0.14;
+    var slope=46.0;
+    var layer= -1;
+    var ignore=0;
+    var floor=0;
+    var surface=[0.0,1.0,0.0];
+    var wall=0;
+    var ceiling=0;
+    var climbed=0.0;
+    var distance=0.0;
+    var grounded() => floor!=0;
+    private var walk(n) => n[1]>=math.cos(m.radians(slope));
+    private var probe(w,p,d) => w.sweep(p,d,radius,height,layer,ignore);
+
+    // Check the entire path of the top cap. An overlap test at the target
+    // alone would allow standing up through a very thin overhang.
+    var resize(w,h) => {
+        if (!(h>=2.0*radius && h<=10000.0)) return false;
+        if (h>height) {
+            const top=m.add(foot,up(height-2.0*radius));
+            if (w.sweep(top,up(h-height),radius,2.0*radius,layer,ignore)!= -1.0) return false;
+        }
+        height=h;
+        return true;
+    }
+    private var separate(w) => {
+        for (i in 0..8) {
+            const t=this.probe(w,foot,zero);
+            if (t<0.0) return t== -1.0;
+            foot=m.add(foot,m.mul(w.normal(),w.depth()+skin));
+        }
+        return this.probe(w,foot,zero)== -1.0;
+    }
+    private var land(w,range) => {
+        const t=this.probe(w,foot,up(-range));
+        if (t<0.0 || !this.walk(w.normal())) return false;
+        surface=w.normal(); floor=w.hit();
+        foot=m.add(foot,up(-math.max(0.0,range*t-skin/surface[1])));
+        return true;
+    }
+
+    // Validate a raised path and the landing under the leading toe. The
+    // probe can look ahead by one radius, but never adds horizontal travel.
+    private var ascend(w,d) => {
+        const step=[d[0],0.0,d[2]];
+        const length=len(step);
+        if (length<1e-8 || step_height<=skin || d[1]>skin) return false;
+        const lift=step_height+skin;
+        const raised=m.add(foot,up(lift));
+        if (this.probe(w,foot,up(lift))!= -1.0) return false;
+        const lead=m.mul(step,1.0+radius/length);
+        const limit=this.probe(w,raised,lead);
+        if (limit!= -1.0 && limit*len(lead)<length+skin) return false;
+        const offset=limit<0.0 ? 1.0 : math.max(0.0,limit-skin/len(lead));
+        const toe=m.add(raised,m.mul(lead,offset));
+        const t=this.probe(w,toe,up(-lift));
+        if (t<0.0 || !this.walk(w.normal())) return false;
+        const gain=lift*(1.0-t)+skin;
+        if (gain<=skin || gain>step_height+2.0*skin) return false;
+        const support=w.hit();
+        const normal=w.normal();
+        var next=m.add(raised,step);
+        const down=math.max(0.0,lift-gain);
+        if (down>0.0) {
+            const stop=this.probe(w,next,up(-down));
+            if (stop== -2.0) return false;
+            next=m.add(next,up(stop<0.0 ? -down : -math.max(0.0,down*stop-skin)));
+        }
+        climbed=next[1]-foot[1]; foot=next;
+        floor=support; surface=normal;
+        return true;
+    }
+
+    private var travel(w,delta,supported) => {
+        var d=delta;
+        for (i in 0..6) {
+            const length=len(d);
+            if (length<1e-9) return true;
+            const t=this.probe(w,foot,d);
+            if (t== -2.0) return false;
+            if (t<0.0) { foot=m.add(foot,d); return true; }
+            var n=w.normal();
+            const hit=w.hit();
+            if (this.walk(n)) { floor=hit; surface=n; }
+            else if (n[1]<-0.05) ceiling=hit;
+            else {
+                if (supported && this.ascend(w,d)) return true;
+                wall=hit;
+                // A near-vertical face must not convert forward input into
+                // upward speed. Gravity still slides along a steep slope.
+                if (n[1]>0.0 && d[1]<=0.0 && d[0]*n[0]+d[2]*n[2]<0.0)
+                    n=m.unit([n[0],0.0,n[2]]);
+            }
+            const advance=math.max(0.0,t-skin/length);
+            foot=m.add(foot,m.mul(d,advance));
+            d=m.mul(d,1.0-advance);
+            const into=m.dot(d,n);
+            if (into>=0.0) return true;
+            d=m.sub(d,m.mul(n,into));
+        }
+        return true;
+    }
+
+    var move(w,delta) => {
+        if (!(skin>0.0 && skin<radius && step_height>=0.0 && snap>=0.0 &&
+              slope>=0.0 && slope<90.0 && height>=2.0*radius)) return false;
+        const origin=foot;
+        const supported=this.grounded() && delta[1]<=0.0;
+        wall=0; floor=0; ceiling=0; distance=0.0; climbed=0.0;
+        if (!this.separate(w) || !this.travel(w,delta,supported)) {
+            foot=origin; floor=0;
+            return false;
+        }
+        if (delta[1]<=0.0 && climbed==0.0) {
+            floor=0;
+            this.land(w,supported ? math.max(snap,skin*3.0) : skin*3.0);
+        }
+        const diff=m.sub(foot,origin);
+        distance=math.sqrt(diff[0]*diff[0]+diff[2]*diff[2]);
+        return true;
+    }
+}

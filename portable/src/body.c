@@ -29,6 +29,7 @@ static void solver_close(int64_t id) {
     Space* w = port_space(id);
     if (!w)
         return;
+    port_invalidate_probes(w);
     free(w->scratch);
     free(w->list);
     *w = (Space){0};
@@ -67,6 +68,8 @@ static int64_t solver_create(int64_t id, int32_t shape, int32_t motion, double x
         space->list = list;
         space->capacity = n;
     }
+    if (!motion)
+        port_invalidate_probes(space);
     Body* b = space->list + space->count++;
     *b = (Body){.key = ++space->last,
                 .shape = shape,
@@ -90,6 +93,7 @@ static int32_t solver_destroy(int64_t id, int64_t key) {
         return 0;
     if (w->hit == key)
         w->hit = 0;
+    port_probe_remove(w, b);
     *b = w->list[--w->count];
     w->rest = 0;
     return 1;
@@ -121,6 +125,8 @@ static int32_t solver_place(int64_t id, int64_t key, double x, double y, double 
     double q[] = {qx, qy, qz, qw}, p[] = {x, y, z};
     if (!b || !valid3(x, y, z) || !(fabs(length2(q) + qw * qw - 1) < 1e-4))
         return 0;
+    if (!b->motion)
+        port_invalidate_probes(port_space(id));
     memcpy(b->p, p, sizeof(p));
     double size = sqrt(length2(q) + qw * qw);
     for (int i = 0; i < 4; ++i)
@@ -146,5 +152,5 @@ static int64_t solver_hit(int64_t id) {
 
 static const TenonBodyAPI bodies = {solver_create,  solver_destroy, solver_velocity,
                                     solver_impulse, solver_place,   solver_read};
-const TenonWorldAPI tenon_shared_world = {&bodies,   solver_open, solver_close,
-                                          port_step, port_ray,    solver_hit};
+const TenonWorldAPI tenon_shared_world = {&bodies,  solver_open, solver_close,      port_step,
+                                          port_ray, solver_hit,  tenon_sweep_shared};

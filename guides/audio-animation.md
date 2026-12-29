@@ -96,6 +96,8 @@ return ok ? 0 : 1;
 
 ## 物理与特效
 
+要做步行、跳跃、蹲伏和沿墙滑动，可从[第一人称角色和胶囊查询](first-person.md)接入场景碰撞、台阶和四轴视角。
+
 `engine.physics.world.Space` 持有一个独立物理世界。`open(g)` 按平台选择，完整 Linux 版默认 Jolt，轻量版默认共享求解器。需要在开发机、网页和桌面客户端复现同一玩法时，显式调用 `open_shared(g)`。要求 Jolt 的玩法可以调用 `open_jolt(g)`，未链接 Jolt 的客户端会返回失败。打开后用 `backend()` 对照 `engine.physics.world.shared` 或 `jolt`，关闭后返回 0。完整版可以同时使用两种世界，各自的刚体编号只在所属世界内有效。示例关卡 `samples/game/route.bid` 固定使用共享模式。
 
 `g` 指定三轴重力，`box`、`sphere`、`capsule` 创建静态、动态或运动学物体。`impulse`、`velocity` 和 `place` 改变运动，`advance(dt,substeps)` 推进求解。`cast(start,delta,layer)` 的第二个参数为射线位移，命中返回路程比例，负数表示未命中。`floor_at` 用三条射线判断落地。结束时调用 `close()`。

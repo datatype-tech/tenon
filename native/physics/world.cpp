@@ -91,4 +91,5 @@ static int64_t solver_hit(int64_t id) {
 }
 
 const TenonWorldAPI tenon_jolt_world = {&tenon_jolt_bodies, solver_open, solver_close,
-                                        solver_step,        solver_ray,  solver_hit};
+                                        solver_step,        solver_ray,  solver_hit,
+                                        tenon_sweep_jolt};

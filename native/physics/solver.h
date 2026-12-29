@@ -1,6 +1,7 @@
 #ifndef TENON_PHYSICS_SOLVER_H
 #define TENON_PHYSICS_SOLVER_H
 #include "../physics.h"
+#include "sweep.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -21,6 +22,7 @@ typedef struct {
     int32_t (*step)(int64_t, double, int32_t);
     double (*ray)(int64_t, double, double, double, double, double, double, int32_t);
     int64_t (*hit)(int64_t);
+    void (*sweep)(int64_t, TenonSweep*);
 } TenonWorldAPI;
 
 extern const TenonWorldAPI tenon_shared_world;

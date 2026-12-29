@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { WORLD_CAPACITY = 16, BODY_CAPACITY = 4096 };
+enum { WORLD_CAPACITY = 16, BODY_CAPACITY = 4096, PROBE_MIN = 24 };
 typedef struct {
     int64_t key;
     int shape, motion;
@@ -22,8 +22,14 @@ typedef struct {
     int capacity;
     double rest;
     struct Scratch* scratch;
+    struct ProbeTree* tree;
 } Space;
 Space* port_space(int64_t id);
+typedef void (*ProbeVisit)(Body*, void*);
+void port_physics_query(Space* w, const double* start, const double* delta, const double* half,
+                        int layer, const double* best, ProbeVisit visit, void* ctx);
+void port_invalidate_probes(Space* w);
+void port_probe_remove(Space* w, Body* at);
 void port_orientation(Body* b);
 int32_t port_step(int64_t id, double dt, int32_t n);
 double port_ray(int64_t id, double x, double y, double z, double dx, double dy, double dz,

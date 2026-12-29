@@ -1,0 +1,116 @@
+private var test=import("std.test");
+private var p=import("engine.physics.world");
+private var q=import("engine.animation.quaternion");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+private var close(a,b) => math.abs(a-b)<0.000002;
+
+private var probe(mode) => {
+    var w=p.Space();
+    const dx=[10.0,0.0,0.0];
+    const dy=[0.0,-4.0,0.0];
+    test.assert(w.sweep(zero,dx,0.3,1.8,0,0)== -2.0 && w.open_with(zero,mode),"open");
+    const ground=w.box(p.fixed,[0.0,-0.25,0.0],[100.0,0.5,100.0],1.0);
+    test.assert(ground>0 && close(w.sweep([0.0,2.0,0.0],dy,0.3,1.8,0,0),0.5) &&
+        w.hit()==ground && w.normal()[1]>0.99999 && w.depth()==0.0,"touch floor");
+    test.assert(w.sweep(zero,dy,0.3,1.8,0,0)==0.0 && w.hit()==ground,"inside-facing start");
+    test.assert(w.sweep(zero,dx,0.3,1.8,-1,0)== -1.0 && w.hit()==0 && w.depth()==0.0 &&
+        w.normal()[1]==0.0 && w.sweep(zero,zero,0.3,1.8,0,0)== -1.0,"parallel and still");
+    test.assert(w.sweep([0.0,-0.05,0.0],zero,0.3,1.8,0,0)==0.0 && close(w.depth(),0.05) &&
+        w.normal()[1]>0.999,"penetration depth");
+    const wall=w.box(p.fixed,[3.0,1.5,0.0],[0.002,3.0,3.0],1.0);
+    const ball=w.sphere(p.kinematic,[2.0,1.0,0.0],0.2,1.0);
+    const rod=w.capsule(p.dynamic,[5.0,1.0,0.0],0.1,1.0,1.0);
+    test.assert(close(w.sweep(zero,[3500.0,0.0,0.0],0.3,1.8,0,0)*3500.0,2.699) &&
+        w.hit()==wall && w.normal()[0]<-0.999,"fast capsule and two mm sheet");
+    test.assert(close(w.sweep(zero,dx,0.3,1.8,-1,0),0.15) && w.hit()==ball,"earliest obstacle");
+    test.assert(close(w.sweep(zero,dx,0.3,1.8,1,ball),0.46) && w.hit()==rod,"ignore one");
+    test.assert(close(w.sweep([0.0,0.7,0.0],dx,0.3,0.6,1,0),0.15),"sphere cast");
+    test.assert(w.sweep([3.0,0.1,0.0],zero,0.3,1.8,0,0)==0.0 && close(w.depth(),0.301)
+        && math.abs(w.normal()[0])>0.999,"center line inside box");
+    test.assert(w.sweep([2.0,0.1,0.0],zero,0.3,1.8,1,0)==0.0 && close(w.depth(),0.5)
+        && w.hit()==ball,"concentric rounded overlap");
+    test.assert(w.sweep(zero,dx,0.3,0.4,0,0)== -2.0 && w.hit()==0 && w.depth()==0.0 &&
+        w.sweep(zero,dx,0.1,1.1,-2,0)== -2.0 && w.sweep(zero,dx,0.1,1.1,1,-1)== -2.0,
+        "invalid arguments clear contact");
+    test.assert(w.place(wall,[3.0,1.5,0.0],q.axis_angle([0.0,1.0,0.0],math.pi*0.25))
+        && close(w.sweep(zero,dx,0.3,1.8,0,0),(3.0-0.301*math.sqrt(2.0))/10.0)
+        && close(w.normal()[2],0.5*math.sqrt(2.0)),"rotated thin face");
+    test.assert(w.remove(wall) && w.hit()==0 && w.normal()[2]==0.0,"remove hit");
+    test.assert(w.sweep(zero,dx,0.3,1.8,1,0)>0.0 && w.hit()==ball &&
+        w.cast([0.0,1.0,0.0],dy,0)>0.0 && w.hit()==ground && w.normal()[0]==0.0,"ray resets normal");
+    w.close();
+}
+
+private var lifecycle(mode) => {
+    var w=p.Space();
+    const dx=[50.0,0.0,0.0];
+    const id=[0.0,0.0,0.0,1.0];
+    var good=w.open_with(zero,mode);
+    for (i in 0..120) {
+        const where=[12.0+double(i%6)*2.0,0.8,3.0*double(i/6)];
+        if (w.box(p.fixed,where,[0.3,1.6,0.3],1.0)<=0) good=false;
+    }
+    const movable=w.sphere(p.kinematic,[2.0,0.8,0.0],0.5,1.0);
+    test.assert(good && movable>0 && close(w.sweep(zero,dx,0.25,1.6,0,0),11.6/50.0)
+        && w.hit()==1,"large fixed set with mixed layers");
+    const other=w.sphere(p.dynamic,[1.0,0.8,1.0],0.25,1.0);
+    test.assert(other>0 && close(w.sweep(zero,dx,0.25,1.6,-1,0),1.25/50.0)
+        && w.hit()==movable,"append moving body");
+    test.assert(w.place(other,[1.0,0.8,0.0],id) && close(w.sweep(zero,dx,0.25,1.6,-1,0),0.01)
+        && w.hit()==other,"moving body changes after indexing");
+    test.assert(w.place(1,[4.0,0.8,0.0],id) && close(w.cast([0.0,0.8,0.0],dx,0),3.85/50.0)
+        && w.hit()==1,"moving a fixed collider updates bounds");
+    test.assert(w.remove(1) && w.remove(movable) && close(w.sweep(zero,dx,0.25,1.6,0,0),13.6/50.0)
+        && w.hit()==2,"remove and compact");
+    const cap=w.capsule(p.fixed,[6.0,0.7,0.0],0.4,0.6,1.0);
+    test.assert(cap>other && close(w.sweep(zero,dx,0.25,1.6,0,0),5.35/50.0) &&
+        w.hit()==cap,"new static body after query");
+    w.close();
+}
+
+// Swap-removal of a moving body can reuse an indexed slot or an appended
+// one. Cross the small-world threshold in both directions several times.
+private var churn() => {
+    var w=p.Space();
+    var keys=import("std.collections").numbers();
+    var valid=w.open_shared(zero);
+    const delta=[8.0,0.0,0.0];
+    const rotation=[0.0,0.0,0.0,1.0];
+    for (i in 0..20) {
+        const key=w.box(p.fixed,[6.0,0.8,double(i)*4.0],[0.1,2.0,2.0],1.0);
+        valid=valid && key>0;
+    }
+    for (round in 0..4) {
+        keys.clear();
+        for (i in 0..48) {
+            const kind=i%2==0 ? p.kinematic : p.dynamic;
+            const key=w.sphere(kind,[2.0,0.8,double(i)*4.0],0.5,1.0);
+            keys.push(key);
+            if (i%5==0 && round%2==0) {
+                // Static re-fit with moving slots already present.
+                valid=valid && w.place(1,[6.0,0.8,0.0],rotation);
+            }
+            const from=[0.0,0.0,double(i)*4.0];
+            valid=valid && key>0 && close(w.sweep(from,delta,0.25,1.6,-1,0),1.25/8.0) &&
+                w.hit()==key;
+        }
+        for (i in 0..48) {
+            const slot=(i*19+round)%48;
+            const from=[0.0,0.0,double(slot)*4.0];
+            const target=[0.0,0.8,double(slot)*4.0];
+            valid=valid && close(w.cast(target,delta,1),1.5/8.0) && w.hit()==keys.get(slot) &&
+                w.remove(keys.get(slot)) && w.sweep(from,delta,0.25,1.6,1,0)== -1.0 &&
+                w.hit()==0 && close(w.sweep(zero,delta,0.25,1.6,0,0),5.7/8.0);
+        }
+    }
+    test.assert(valid,"static tree and live slots after swap removal");
+    w.close();
+}
+
+var main() => {
+    churn();
+    probe(p.shared); lifecycle(p.shared);
+    if (import("std.process").arg(1)=="full") { probe(p.jolt); lifecycle(p.jolt); }
+    return test.report();
+}
