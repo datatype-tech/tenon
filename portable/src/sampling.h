@@ -91,8 +91,8 @@ static inline ShadowKernel shadow_kernel(TraceGrid grid, int phase, int aa) {
         step = low(2, extent);
     return (ShadowKernel){step, step == 1 ? 12 : 8, 1.125f};
 }
-void trace_shadows(const uint32_t* source, const uint32_t* loss, ShadowKernel kernel);
+void trace_shadows(const uint32_t* source, const uint32_t* guide, ShadowKernel kernel);
 
 void trace_estimate(TraceGrid grid, int pass, int age, uint32_t* pixels, const float* depth,
-                    uint32_t* loss);
+                    uint32_t* guide);
 #endif

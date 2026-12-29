@@ -5,7 +5,7 @@ import path from 'node:path';
 // Retain the last rendered image for readback only during these pixel tests.
 export async function preview({game, gpu, call, script, load, result, expected, ticks, output}) {
     const options = game === 'patterns' ? 'width=480&height=192&view=albedo&rays=480&aa=off&no-hud=1' :
-        game === 'contact' ? 'width=320&height=180&rays=320&aa=taa&no-hud=1' :
+        ['contact','gloss'].includes(game) ? 'width=320&height=180&rays=320&aa=taa&no-hud=1' :
         game === 'retained' ? 'width=256&height=144&view=albedo&rays=256&aa=off&no-hud=1&debug=1' :
         game === 'transforms' ? 'width=256&height=256&view=albedo' :
         game === 'surface' ? 'demo=1&width=384&height=216' : 'width=192&height=120';
@@ -31,7 +31,7 @@ export async function preview({game, gpu, call, script, load, result, expected, 
             assert.ok(bytes[0]>bytes[2] && bytes[2]>bytes[1] && bytes[0]>bytes[7] && bytes[7]>bytes[1],bytes);
         }
     }
-    if (['patterns','contact','retained'].includes(game)) {
+    if (['patterns','contact','gloss','retained'].includes(game)) {
         const data = await script("document.querySelector('"+(gpu?'#world':'#tenon-game')+"').toDataURL()");
         assert.match(data, /^data:image\/png;base64,/);
         fs.writeFileSync(path.join(output, end.renderer+'.png'), Buffer.from(data.split(',')[1],'base64'));

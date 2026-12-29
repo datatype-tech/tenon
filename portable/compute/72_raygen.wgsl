@@ -29,13 +29,14 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
     if (mode==2u && passIndex%sweep>=tile.x*tile.y) { return; }
     let count=select(select(1u,2u,mode==3u),4u,mode==4u);
     var c=vec4f(0);
-    var loss=vec4f(0);
+    var guide=vec4f(0);
     for (var i=0u;i<count;i++) {
         let tap=select(i,(frame+tracking)%8u,mode==2u);
         let delta=select(vec2f(0.5),taps[tap],mode>=2u);
         var hidden=vec4f(0);
         let s=evaluate(pos+delta,select(8u,tap,shadowGuide()),&hidden);
-        loss+=hidden/f32(count);
+        let reference=s.xyz+hidden.xyz;
+        guide+=vec4f(reference*reference,hidden.w)/f32(count);
         c+=vec4f(s.xyz*s.xyz,s.w)/f32(count);
     }
     // A static silhouette straddles different depths. Integrate *all*
@@ -45,9 +46,15 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
         let old=film[n];
         let a=max(0.125,1./f32(frame+1u));
         c=mix(vec4f(old.xyz*old.xyz,old.w),c,a);
-        if (shadowGuide()) { loss=mix(lossAt(n),loss,a); }
+        if (shadowGuide()) {
+            let previous=guideAt(n);
+            guide=mix(vec4f(previous.xyz*previous.xyz,previous.w),guide,a);
+        }
     }
-    if (shadowGuide()) { saveLoss(n,loss); }
+    if (shadowGuide()) {
+        guide=vec4f(sqrt(guide.xyz),guide.w);
+        saveGuide(n,guide);
+    }
     c=vec4f(sqrt(c.xyz),c.w);
     if (tracking!=0u && f[13].w==1.) {
         film[n]=reproject(xy,c,.65);
@@ -55,7 +62,7 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
         for (var y=first.y;y<end.y;y++) {
             for (var x=first.x;x<end.x;x++) {
                 film[x+dims.x*y]=c;
-                if (shadowGuide()) { saveLoss(x+dims.x*y,loss); }
+                if (shadowGuide()) { saveGuide(x+dims.x*y,guide); }
             }
         }
     } else { film[n]=c; }

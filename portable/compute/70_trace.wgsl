@@ -18,6 +18,7 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>) -> vec4f {
         var reflected=vec4f(0);
         var bed=vec4f(0);
         var scatter=false;
+        var glossy=false;
         var glass:GlassRay;
         var throughput=vec3f(0);
         var count=1u;
@@ -40,7 +41,10 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>) -> vec4f {
                 } else if (scatter) {
                     dir=diffuseRay(primary.normal,j);
                     far=1.75;
-                } else if (dot(dir,primary.geometric)<=0.) { continue; }
+                } else {
+                    if (glossy) { dir=glossyRay(primary,-r.dir,vec2u(q),tap); }
+                    if (dot(dir,primary.geometric)<=0.) { continue; }
+                }
                 ray=Ray(origin,dir,0.00008,far);
             }
             let info=trace(ray,false,secondary);
@@ -105,6 +109,12 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>) -> vec4f {
                 if (h.transmit>0. || h.metal>0.2 || h.rough<0.12 || (fx()==2u && h.rough<0.48 && (nv<0.6 || h.rough<0.24))) {
                     count=2u;
                     incoming=env;
+                    glossy=h.transmit==0. && h.rough>=.08 && h.rough<.75 && any(primarySample!=vec4f(0));
+                    if (glossy && f[162].z==0.) {
+                        let color=sky(d);
+                        incoming=color*color;
+                        lit+=spec*incoming;
+                    }
                     if (h.transmit>0.) {
                         glass=glassStep(h,ray.dir);
                         throughput=glass.weight;
@@ -128,8 +138,10 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>) -> vec4f {
         else {
             if (scatter) { lit+=incoming*spec; }
             else if (reflected.w>0.) {
-                lit+=spec*(reflected.xyz-incoming)*saturate(1.2-primary.rough*1.6);
-            } else if (count>=2u && f[162].z==0.) {
+                let delta=(reflected.xyz-incoming)*saturate(1.2-primary.rough*1.6);
+                lit+=spec*delta;
+                if (glossy) { blocked-=spec*delta/lightTint(); }
+            } else if (!glossy && count>=2u && f[162].z==0.) {
                 let v=sky(reflect(r.dir,primary.normal));
                 lit+=spec*v*v;
             }
@@ -138,7 +150,9 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>) -> vec4f {
         }
         let fog=1.-exp(-f[5].w*max(0.,z-2.6));
         if (i==0u && primary.water==0u && first.alpha>=.999) {
-            *loss=vec4f(select(vec3f(0),tone(lit+blocked*lightTint())-c,top(blocked)>0.)*(1.-fog),1.);
+            let group=select(0.,select(1.,2.,primary.rough>=.2),glossy);
+            let delta=select(vec3f(0),tone(lit+blocked*lightTint())-c,any(blocked!=vec3f(0)));
+            *loss=vec4f(delta*(1.-fog),1.+group/128.);
         }
         result+=mix(c,f[5].xyz,fog)*(first.alpha*weight);
         weight*=1.-first.alpha;

@@ -1,5 +1,5 @@
 #include "sampling.h"
-#include "draw.h"
+#include "trace.h"
 #include "temporal.h"
 #include "workers.h"
 
@@ -16,7 +16,7 @@ typedef struct {
     int width, height, pass, age, radius;
     bool diamond;
     unsigned mask[4][4];
-    uint32_t *pixels, *loss;
+    uint32_t *pixels, *guide;
     const float* depth;
 } Estimate;
 
@@ -47,8 +47,8 @@ static inline bool measured(const Estimate* f, int x, int y) {
 }
 
 typedef struct {
-    V3 sum, loss;
-    float mass;
+    V3 sum, reference;
+    float mass, group;
     bool excluded;
 } Gather;
 
@@ -57,9 +57,10 @@ static inline void include(const Estimate* f, int at, float weight, float z, Gat
     if (delta > .05f * fmaxf(.001f, z))
         weight *= .68f;
     g->sum = add(g->sum, scale(rgb(f->pixels[at]), weight));
-    if (f->loss && weight > 0) {
-        g->loss = add(g->loss, scale(rgb(f->loss[at]), weight));
-        g->excluded |= !f->loss[at];
+    if (f->guide && weight > 0) {
+        g->reference = add(g->reference, scale(rgb(f->guide[at]), weight));
+        g->group += (f->guide[at] >> 24) * weight;
+        g->excluded |= !f->guide[at];
     }
     g->mass += weight;
 }
@@ -116,9 +117,9 @@ static void row(void* data, int y) {
         }
         if (g.mass == 0)
             continue;
-        if (f->loss)
-            f->loss[at] =
-                g.excluded ? 0 : color(add(scale(g.loss, 1.f / g.mass), vec(.5f, .5f, .5f)));
+        if (f->guide)
+            f->guide[at] =
+                g.excluded ? 0 : pack_reference(scale(g.reference, 1.f / g.mass), g.group / g.mass);
         V3 c = scale(g.sum, 1.f / g.mass);
         f->pixels[at] =
             f->age ? trace_history(x, y, z, c, .82f) : color(add(c, vec(.5f, .5f, .5f)));
@@ -126,7 +127,7 @@ static void row(void* data, int y) {
 }
 
 void trace_estimate(TraceGrid grid, int pass, int age, uint32_t* pixels, const float* depth,
-                    uint32_t* loss) {
+                    uint32_t* guide) {
     static Estimate f;
     f.width = grid.width;
     f.height = grid.height;
@@ -136,7 +137,7 @@ void trace_estimate(TraceGrid grid, int pass, int age, uint32_t* pixels, const f
     f.radius = ((pass == 1 && grid.passes > 4) || (pass == 2 && grid.passes > 9)) ? 2 : 1;
     TraceOffset s = trace_shift(age);
     f.pixels = pixels;
-    f.loss = loss;
+    f.guide = guide;
     f.depth = depth;
     for (int j = 1; j <= 4; j++)
         for (int i = 1; i <= 4; i++)

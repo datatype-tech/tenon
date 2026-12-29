@@ -1,0 +1,30 @@
+// The emitter behind the camera is only visible in the metal's reflection.
+private const zero=[0.0,0.0,0.0];
+private const white=[1.0,1.0,1.0];
+
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    var begin(cfg) => {
+        scene.camera.eye=[0.0,0.0,0.14];
+        scene.camera.target=zero;
+        scene.camera.ortho_height=2.0;
+        const dome=import("tenon.engine.assets.library").project()+"/dome.hdr";
+        if (!scene.environment(dome,0.0,0.0)) return false;
+        const levels=[0.035,0.14,0.27,0.42];
+        for (i in 0..4) {
+            const name=import("std.json").from_integer(i).encode();
+            const mat=scene.material(white,1.0,levels[i]);
+            const p=[0.0,0.75-i*0.5,-0.1];
+            if (scene.add("Panel"+name,0,"box",mat,p,zero,[8.0,0.50,0.2])<=0) return false;
+        }
+        const block=scene.surface(white,0.0,0.6,0.0,1.5,white,0,1.0,zero,0.0);
+        return scene.add("Card",0,"box",block,[-3.0,0.0,1.2],zero,[6.0,8.0,0.08])>0;
+    }
+    var step(command) => true;
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(frame,capture) => capture.render(frame,scene);
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Gloss | ready\n");
+    var end(ok) => { scene.release(); return true; }
+}

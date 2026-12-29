@@ -18,8 +18,15 @@ EmitterSample trace_emitter(uint32_t x, uint32_t y, int tap) {
     // radial stratum for the other half of the sequence.
     float u = ((a ^ (tap & 4 ? 32768u : 0u)) + .5f) / 32768.f - 1;
     float v = ((b ^ (tap & 4 ? 32768u : 0u)) + .5f) / 32768.f - 1;
-    return (EmitterSample){side * r * cosf(angle), side * r * sinf(angle),
-                           side * (tap & 2 ? -v : u), side * (tap & 2 ? u : v), black()};
+    return (EmitterSample){side * r * cosf(angle),
+                           side * r * sinf(angle),
+                           side * (tap & 2 ? -v : u),
+                           side * (tap & 2 ? u : v),
+                           black(),
+                           0,
+                           x,
+                           y,
+                           (uint32_t)tap};
 }
 
 // Keep the smooth GGX lobe evaluated at the center. Distribute visibility
@@ -138,23 +145,7 @@ V3 trace_lighting(PhotoSurface h, V3 eye, bool bounce, EmitterSample* sample) {
         sample->blocked = scale(removed, h.ao);
         lit = sub(lit, removed);
     }
-    V3 dir = sub(scale(h.normal, 2 * nv), eye);
-    V3 sky = black();
-    if (view.dome.image.width) {
-        Vec4 s = dome_radiance(&view.dome, view.texels, (Vec4){dir.x, dir.y, dir.z, 0}, m.rough);
-        sky = vec(s.x, s.y, s.z);
-    }
-    if (!bounce && (m.transmit > 0 || m.metal > .2f || m.rough < .12f ||
-                    (trace_quality == 2 && m.rough < .48f && (nv < .6f || m.rough < .24f)))) {
-        V3 reflection;
-        float distance;
-        bool hit =
-            dot(dir, h.geometric) > 0 && trace_secondary(shifted(h), dir, &reflection, &distance);
-        if (hit)
-            sky = mix(sky, reflection, sat(1.2f - m.rough * 1.6f));
-        else if (!view.dome.image.width)
-            sky = photo_sky(dir);
-    }
+    V3 sky = trace_specular(h, eye, nv, f, bounce, sample);
     if (!bounce && trace_quality == 2 && !view.baked.layout.width && !view.dome.image.width &&
         m.transmit == 0 && m.metal <= .2f && m.rough >= .48f) {
         V3 n = h.normal, sum = black();

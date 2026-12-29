@@ -54,7 +54,7 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     packet.bytes[4] = count * sizeof(int);
     packet.bytes[5] = view.texel_count * sizeof(uint32_t);
     packet.bytes[6] = w * h * sizeof(Vec4);
-    // Pack TAA history, then blocked light after the presented image.
+    // Pack TAA history, then the light reference after the presented image.
     // Even with all four planes 3840x2160 fits a 128 MiB storage binding.
     bool shadows = trace_spread(aa);
     int planes = (aa == 2 ? 2 : 0) + shadows;
