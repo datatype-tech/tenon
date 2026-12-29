@@ -33,6 +33,22 @@ def pose(root, model, graph):
     assert idle != blended and data["state"] == "Walk" and data["weight"] == .5
     stopped, image = render([begin, {"dt": .09, "fire": ["jump"]}])
     assert stopped["state"] == "Jump" and stopped["transition"] == 0 and blended == image
+    assert "layers" not in first
+    old = graph
+    graph = json.loads((ROOT / "templates/motion/Courier.tnam").read_bytes())
+    run = [{"dt": .01, "set": {"speed": 1}, "fire": ["salute"]}, {"dt": .06}, {"dt": .24}]
+    mute, lowered = render(run)
+    assert mute["state"] == "Run" and mute["layers"][0]["state"] == "Salute"
+    assert mute["layers"][0]["amount"] == 0
+    for amount in [.5, 1]:
+        run[0]["set"]["raise"] = amount
+        full, raised = render(run)
+        assert raised != lowered and full["layers"][0]["name"] == "Gesture"
+        assert full["layers"][0]["amount"] == amount and full["layers"][0]["weight"] == 1
+    graph["layers"][0]["root"] = "Absent"
+    render([], False)
+    graph = old
+    assert render([{"dt": .01, "set": {"speed": 1}}, {"dt": .06}, {"dt": .24}])[1] == lowered
     for invalid in (None, {}, [{"dt": 0}]*1025, [{"dt": -1}], [{"dt": "1"}],
                     [{"dt": 0, "fire": ["speed"]}], [{"dt": 0, "set": {"jump": 2}}],
                     [{"dt": .2, "wrong": 2}], [{"dt": 0, "set": {"speed": []}}]):
@@ -52,6 +68,8 @@ def motion(root):
         return p.stdout + p.stderr
 
     assert "4 states | 6 transitions | 2 signals" in run("--check", doc)
+    summary = run("--check", ROOT / "templates/motion/Courier.tnam")
+    assert "4 signals" in summary and "1 overlay" in summary
     report = root / "角色 动画.html"
     run("-o", report)
     assert '"entry":"Start"' in report.read_text()

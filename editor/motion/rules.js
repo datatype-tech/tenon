@@ -11,11 +11,39 @@ function requireFields(o, keys) {
         throw Error('文件中含有未知字段');
 }
 export function normalizeGraph(doc,clips) {
-    requireFields(doc,['states','transitions','entry','version']);
+    const signals=new Map();
+    const result=readTrack(doc,clips,signals,true);
+    if ('layers' in doc) {
+        if (!Array.isArray(doc.layers)||doc.layers.length>8) throw Error('最多 8 个叠加层');
+        const seen=new Set();
+        result.layers=doc.layers.map(item=>{
+            requireFields(item,['name','root','feather','weight','additive','input','graph']);
+            const layer={weight:1,feather:0,additive:false,...item};
+            if (!validLabel(layer.name)||seen.has(layer.name)) throw Error('图层名为空、重复或过长');
+            seen.add(layer.name);
+            if (typeof layer.root!=='string'||!layer.root) throw Error('请选择根骨骼');
+            if (!Number.isInteger(layer.feather)||layer.feather<0||layer.feather>256 ||
+                !Number.isFinite(layer.weight)||layer.weight<0||layer.weight>1||
+                typeof layer.additive!=='boolean') throw Error('请检查图层权重、羽化层数与混合方式');
+            if ('input' in layer) {
+                if (!validLabel(layer.input)||signals.get(layer.input)) throw Error('图层权重需要数值信号名');
+                signals.set(layer.input,false);
+            }
+            layer.graph=readTrack(layer.graph,clips,signals,false);
+            return layer;
+        });
+    }
+    if (bytes(JSON.stringify(result))>1048576) throw Error('超出 1 MiB 的文件上限');
+    return result;
+}
+function readTrack(doc,clips,signals,base) {
+    const keys=['states','transitions','entry','version'];
+    if(base) keys.push('layers');
+    requireFields(doc,keys);
     if (doc.version!==1 || !Array.isArray(doc.states) || !doc.states.length || doc.states.length>256 ||
         !Array.isArray(doc.transitions) || doc.transitions.length>2048)
         throw Error('仅支持第 1 版，最多 256 个状态、2048 条过渡');
-    const names=new Set(), signals=new Map();
+    const names=new Set();
     const states=doc.states.map((state,i)=>{
         requireFields(state,['name','clip','speed','loop','x','y']);
         const s={loop:true,speed:1,x:46+i%3*272,y:48+Math.floor(i/3)*164,...state};
@@ -50,7 +78,5 @@ export function normalizeGraph(doc,clips) {
         return e;
     });
     if (signals.size>256) throw Error('超过 256 个信号');
-    const result={version:1,entry:doc.entry,states,transitions};
-    if (bytes(JSON.stringify(result))>1048576) throw Error('超出 1 MiB 的文件上限');
-    return result;
+    return {version:1,entry:doc.entry,states,transitions};
 }

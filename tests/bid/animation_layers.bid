@@ -1,0 +1,113 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var json=import("std.json");
+private var arg(i) => import("std.process").arg(i);
+private var dist(a,b) => {
+    var x=0.0;
+    for (i in 0..a.length()) x=math.max(x,math.abs(a.get(i)-b.get(i)));
+    return x;
+}
+private var same_bone(a,b,id) => {
+    for (i in 0..10) if (math.abs(a.get(id*10+i)-b.get(id*10+i))>1e-6) return false;
+    return true;
+}
+private var pose(rig,clip,t) => {
+    rig.sample(rig.clips.find(clip),t,false);
+    return rig.pose.snapshot();
+}
+private var list(v) => json.array().append(v);
+
+var main() => {
+    var model=import("engine.assets.gltf").Import(arg(1));
+    const rig=model.scene.rig;
+    const graph=json.parse(import("std.fs").read(arg(2)));
+    var player=import("engine.animation.machine").Machine();
+    test.assert(model.error=="" && player.open(rig,arg(2)),"load layers");
+    const overlay=graph.get("layers").at(0);
+    const layers=player.layers;
+    test.assert(layers.count()==1 && layers.state(0)=="Rest" && layers.amount(0)==0.0,"initial");
+    test.assert(player.set("speed",1.0) && player.fire("salute") && player.advance(rig,0.0) &&
+        player.state=="Walk" && layers.state(0)=="Salute" && layers.transition(0)==0,"independent edges");
+    test.assert(player.advance(rig,0.06) && layers.weight(0)==0.5 && layers.amount(0)==0.0 &&
+        player.state=="Run","muted layer advances even during a base interruption");
+    test.assert(player.set("raise",9.0) && !player.fire("raise") && player.advance(rig,0.24) &&
+        layers.amount(0)==1.0 && layers.transition(0)==-1 && layers.clip(0)=="Salute" &&
+        rig.commit(model.scene),"full weight and one-shot event");
+    const layered=rig.pose.snapshot();
+    const base=pose(rig,"Run",0.24);
+    const salute=pose(rig,"Salute",0.30);
+    const root=rig.skeleton.bone("ClavicleL");
+    var differences=0;
+    for (i in 0..rig.skeleton.count()) {
+        if (rig.skeleton.inside(i,root)) {
+            test.assert(same_bone(layered,salute,i),"arm follows the overlay");
+            if (!same_bone(layered,base,i)) differences++;
+        } else test.assert(same_bone(layered,base,i),"unmasked bone follows locomotion");
+    }
+    test.assert(differences>0,"gesture changed the pose");
+    test.assert(player.advance(rig,0.0) && dist(rig.pose,layered)<1e-6,"no feedback");
+    test.assert(player.play(rig,"Jump",0.5) && dist(rig.pose,layered)<1e-6,"interrupt without popping");
+    test.assert(player.set("raise",-1.0) && player.advance(rig,0.0) && dist(rig.pose,base)<1e-6,
+        "the interrupted base snapshot contains no overlay");
+    test.assert(player.reset(rig) && player.state=="Idle" && layers.state(0)=="Rest" &&
+        layers.time(0)==0.0 && layers.amount(0)==0.0,"reset all tracks");
+
+    const second=overlay.put("name",json.from_string("Echo")).put("root",json.from_string("Spine"))
+        .put("feather",json.from_integer(2)).put("additive",json.from_bool(true));
+    const both=graph.put("layers",list(overlay).append(second));
+    test.assert(player.load(rig,both) && player.layers.count()==2 && player.set("raise",0.5) &&
+        player.fire("salute") && player.advance(rig,0.0) && player.advance(rig,0.3),"two tracks");
+    test.assert(player.layers.state(0)=="Salute" && player.layers.state(1)=="Salute" &&
+        player.layers.amount(1)==0.5 && player.layers.progress(1)>0.0,"shared event and parameter");
+    const actual=rig.pose.snapshot();
+    const clip=rig.clips.find("Salute");
+    var mask=import("engine.animation.mask").Mask();
+    rig.sample(rig.clips.find("Idle"),0.3,true);
+    test.assert(rig.layer(clip,0.3,false,root,0.5,false) && mask.reset(rig.skeleton,0.0) &&
+        mask.branch(rig.skeleton,"Spine",1.0,2) && rig.masked(clip,0.3,false,mask,0.5,true) &&
+        dist(rig.pose,actual)<1e-6,"same as manual ordered additive and masked layers");
+
+    const bad=list(overlay).append(overlay);
+    test.assert(!player.load(rig,graph.put("layers",bad)) && player.layers.count()==2,"reject duplicates");
+    for (field in ["root","name","input","weight","feather","additive","abc"]) {
+        const item=overlay.put(field,json.from_string(field=="input" ? "jump" : ""));
+        test.assert(!player.load(rig,graph.put("layers",list(item))) && player.error!="","invalid "+field);
+    }
+    test.assert(!player.load(rig,graph.put("layers",list(overlay.put("graph",graph)))),"no nesting");
+    var too_many=json.array();
+    for (i in 0..9) too_many=too_many.append(overlay.put("name",json.from_string(json.from_integer(i).encode())));
+    test.assert(!player.load(rig,graph.put("layers",too_many)) && player.advance(rig,0.0) &&
+        dist(rig.pose,actual)<1e-6,"bad loads do not replace active layers");
+    // A second transition interrupts a half-faded overlay. Its first pose must be
+    // continuous, including when the overlay was muted on the previous step.
+    const cancel=json.parse("{\"from\":\"Salute\",\"to\":\"Rest\",\"input\":\"cancel\",\"test\":\"event\",\"fade\":0.2}");
+    const inner=overlay.get("graph");
+    const quick=inner.put("transitions",inner.get("transitions").append(cancel));
+    const interrupt=graph.put("layers",list(overlay.put("graph",quick)));
+    for (i in 0..2) {
+        test.assert(player.load(rig,interrupt) && player.set("raise",1.0) && player.fire("salute") &&
+            player.advance(rig,0.0) && player.advance(rig,0.06) &&
+            player.layers.weight(0)==0.5,"half fade on arm");
+        const halfway=rig.pose.snapshot();
+        if (i==1) player.set("raise",0.0);
+        test.assert(player.fire("cancel") && player.advance(rig,0.0) && player.layers.state(0)=="Rest" &&
+            player.layers.transition(0)==2 && player.layers.weight(0)==0.0,"interrupt the arm");
+        test.assert(player.set("raise",1.0) && player.advance(rig,0.0) && dist(rig.pose,halfway)<1e-6,
+            "arm fades resume from the actual blended pose");
+    }
+    const pool=import("native.arena");
+    if (pool.supported()>0) {
+        const id=pool.create();
+        var ok=pool.enter(id)==1;
+        for (i in 0..480) {
+            if (i%24==0) player.fire("salute");
+            if (i%24==9) player.fire("cancel");
+            if (!player.advance(rig,1.0/60.0)) ok=false;
+        }
+        const blocks=pool.blocks(id);
+        test.assert(pool.leave(id)==1 && ok && blocks==0,"advance and interrupted crossfades allocate no arena blocks");
+        pool.drop(id);
+    }
+    model.scene.release();
+    return test.report();
+}

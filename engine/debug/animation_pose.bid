@@ -67,7 +67,18 @@ var Probe() => {
         if (!rig.commit(scene)) return this.fail("cannot apply animation pose");
         const id=machine.data.state(machine.state);
         const clip=rig.clips.names.get(machine.data.clips.get(id));
-        result=j.object().put("state",j.from_string(machine.state)).put("clip",j.from_string(clip))
+        var details=j.array();
+        const layers=machine.layers;
+        for (i in 0..layers.count()) {
+            details=details.append(j.object().put("name",j.from_string(layers.names.get(i)))
+                .put("state",j.from_string(layers.state(i))).put("clip",j.from_string(layers.clip(i)))
+                .put("elapsed",j.from_number(layers.time(i))).put("progress",j.from_number(layers.progress(i)))
+                .put("transition",j.from_integer(layers.transition(i))).put("weight",j.from_number(layers.weight(i)))
+                .put("amount",j.from_number(layers.amount(i))));
+        }
+        var report=j.object();
+        if (layers.count()>0) report=report.put("layers",details);
+        result=report.put("state",j.from_string(machine.state)).put("clip",j.from_string(clip))
             .put("transition",j.from_integer(machine.transition)).put("elapsed",j.from_number(machine.elapsed))
             .put("weight",j.from_number(machine.weight())).put("progress",j.from_number(machine.progress()))
             .put("steps",j.from_integer(steps.value.length())).encode();

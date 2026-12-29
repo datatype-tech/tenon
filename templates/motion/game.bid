@@ -2,6 +2,7 @@
 // controls that rig while the rest of the level stays editable in TML.
 private var j=import("std.json");
 private var std=import("std");
+private var math=import("std.math");
 private var trace=import("tenon.engine.debug.script");
 private var fail(message) => { import("std.io").write_error(message+"\n"); return false; }
 
@@ -13,6 +14,8 @@ var Rehearsal() => {
     private var ticks=0;
     private var yaw=0.0;
     private var paused=false;
+    private var raised=0.0;
+    private var held=false;
     var init(path) => { folder=path; }
     var begin(options) => {
         const path=folder+"/Rehearsal.tnm";
@@ -30,18 +33,20 @@ var Rehearsal() => {
         pad.orbit();
         const zh=options.game.chinese;
         return pad.hint("A",zh ? "行走" : "Walk") && pad.hint("D",zh ? "奔跑" : "Run") &&
-            pad.hint("Space",zh ? "跳跃" : "Jump") && pad.hint("W S",zh ? "环绕" : "Orbit") &&
+            pad.hint("Space",zh ? "跳跃" : "Jump") && pad.hint("J",zh ? "敬礼" : "Salute") && pad.hint("W S",zh ? "环绕" : "Orbit") &&
             pad.button("left","left","‹",zh ? "行走" : "Walk") &&
             pad.button("left","right","›",zh ? "奔跑" : "Run") &&
             pad.button("right","aim-up","↶",zh ? "左转" : "Turn left") &&
             pad.button("right","aim-down","↷",zh ? "右转" : "Turn right") &&
+            pad.button("right","fire","◇",zh ? "敬礼" : "Salute") &&
             pad.button("primary","jump","↑",zh ? "跳跃" : "Jump");
     }
     var step(command) => {
         ticks++;
         if (command.reset) {
             yaw=0.0; paused=false;
-            if (!motion.play(scene.rig,motion.data.names.get(motion.data.entry),0.0)) return false;
+            raised=0.0; held=false;
+            if (!motion.reset(scene.rig)) return false;
         }
         if (command.pause) paused=!paused;
         if (paused) return true;
@@ -51,11 +56,17 @@ var Rehearsal() => {
         const speed=command.move < -0.1 ? 0.45 : (command.move>0.1 ? command.move : 0.0);
         motion.set("speed",speed);
         if (command.jump || command.start) motion.fire("jump");
+        const salute=command.fire && !held;
+        held=command.fire;
+        if (salute) motion.fire("salute");
+        const active=salute || (motion.layers.count()>0 && motion.layers.state(0)=="Salute");
+        raised=math.min(1.0,math.max(0.0,raised+(active ? 0.14 : -0.09)));
+        motion.set("raise",raised);
         if (!motion.advance(scene.rig,1.0/60.0) || !scene.rig.commit(scene)) return fail(motion.error);
-        if (trace.tracking("animation")) trace.mark("animation","game.bid",55,j.object()
+        if (trace.tracking("animation")) trace.mark("animation","game.bid",66,j.object()
             .put("state",j.from_string(motion.state)).put("speed",j.from_number(speed))
             .put("transition",j.from_integer(motion.transition)).put("weight",j.from_number(motion.weight()))
-            .put("elapsed",j.from_number(motion.elapsed)));
+            .put("raise",j.from_number(raised)).put("elapsed",j.from_number(motion.elapsed)));
         return true;
     }
     var pilot() => {
@@ -64,6 +75,7 @@ var Rehearsal() => {
         if (phase>=30 && phase<105) command.move= -1.0;
         if (phase>=105 && phase<235) command.move=1.0;
         command.jump=phase==160;
+        command.fire=phase==77;
         return command;
     }
     var draw(frame,capture) => {

@@ -46,7 +46,7 @@ def shell(dest):
         "tenon.assets": "# Project resources only\n",
         "assets/Rehearsal.tnm": (stage / "Rehearsal.tnm").read_text(),
         "assets/Rehearsal.film.json": (stage / "Rehearsal.film.json").read_text(),
-        "assets/Courier.tnam": (SDK / "samples/timelines/Courier.tnam").read_text(),
+        "assets/Courier.tnam": (stage / "Courier.tnam").read_text(),
         "assets/Courier.glb": {"base64": base64.b64encode(actor).decode("ascii")},
     })
 

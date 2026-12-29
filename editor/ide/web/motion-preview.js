@@ -3,7 +3,8 @@
 import {btn,el,span,input,api,icon,guard,timeout,blob,stem} from './core.js'
 
 export function simulation(view,host){
-    const graph=view.data
+    const graph=view.graph
+    let last
     const image=el('img'),state=span('入口','bright'),details=span('','muted small')
     const stage=el('div','pose-frame'),frame=el('div','pose-data stack')
     const signals=el('div','machine-signals row'),bar=el('div','row')
@@ -11,7 +12,10 @@ export function simulation(view,host){
     stage.append(image);image.alt='光追姿势';image.hidden=true
     const params=new Map(),buttons=new Map(),events=new Set()
     const signalNames=new Map()
-    for(const e of graph.transitions)if(e.test!=='always')signalNames.set(e.input,e.test==='event')
+    for(const track of [graph,...(graph.layers||[]).map(l=>l.graph)]){
+        for(const e of track.transitions)if(e.test!=='always')signalNames.set(e.input,e.test==='event')
+    }
+    for(const item of graph.layers||[])if(item.input)signalNames.set(item.input,false)
     let active=false,processing=false,closed=false,steps=[],uri,run=0
     const origin=view.model
     function setPlaying(value) {
@@ -37,6 +41,24 @@ export function simulation(view,host){
         return [...steps,entry]
     }
     const encode=log=>JSON.stringify({graph,steps:log})
+    function track(){
+        if(!last||closed)return
+        const layer=view.tab.motionLayer,result=last
+        const m=layer>=0?result.motion?.layers?.[layer]:result.motion
+        if(!m)throw Error('未读取到状态信息')
+        delete state.dataset.amount
+        state.textContent=m.state===m.clip?m.state:m.state+'  ·  '+m.clip
+        state.dataset.state=m.state
+        state.dataset.weight=m.weight
+        details.textContent=m.elapsed.toFixed(2)+' s · 混合 '+Math.round(m.weight*100)+'% · 进度 '+Math.round(m.progress*100)+'%'
+        if(layer>=0){
+            state.dataset.amount=m.amount
+            details.textContent+=' · 权重 '+Math.round(m.amount*100)+'%'
+        }
+        view.mark(m)
+        const cause=m.transition<0?'':'  ·  命中过渡 '+(m.transition+1)
+        text.textContent='第 '+result.motion.steps+' 步'+cause+'  ·  '+(result.model.backend==='cpu'?'CPU':result.model.backend)
+    }
     async function render(next) {
         if(processing||closed)return
         processing=true
@@ -46,20 +68,13 @@ export function simulation(view,host){
             if(log.length>1024)throw Error('已达 1024 步。导出记录或重置后继续。')
             const result=await api('model',{path:origin,width:320,shape:'square',motion:encode(log)})
             if(closed)return
-            const m=result.motion
-            if(!m)throw Error('未读取到状态信息')
+            last=result
+            track()
             steps=log
             if(uri)URL.revokeObjectURL(uri)
             uri=result.blob&&URL.createObjectURL(result.blob)
             image.src=uri||'data:image/png;base64,'+result.image
             image.hidden=false
-            state.textContent=m.state===m.clip?m.state:m.state+'  ·  '+m.clip
-            state.dataset.state=m.state
-            state.dataset.weight=m.weight
-            details.textContent=m.elapsed.toFixed(2)+' s · 混合 '+Math.round(m.weight*100)+'% · 进度 '+Math.round(m.progress*100)+'%'
-            view.mark(m)
-            const cause=m.transition<0?'':'  ·  命中过渡 '+(m.transition+1)
-            text.textContent='第 '+m.steps+' 步'+cause+'  ·  '+(result.model.backend==='cpu'?'CPU':result.model.backend)
             download.disabled=false
         }catch(e){
             if(!closed){
@@ -127,5 +142,7 @@ export function simulation(view,host){
     frame.append(title,details,bar,signals,text)
     host.replaceChildren(stage,frame)
     guard(render)(()=>[])
-    return ()=>{closed=true;active=false;if(uri)URL.revokeObjectURL(uri)}
+    const close=()=>{closed=true;active=false;if(uri)URL.revokeObjectURL(uri)}
+    close.track=track
+    return close
 }

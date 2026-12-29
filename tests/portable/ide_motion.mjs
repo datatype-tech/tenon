@@ -1,9 +1,63 @@
 import assert from 'node:assert/strict'
 
+export async function layers({evaluate,script,click,until},backend){
+    const index=i=>evaluate('const f=document.querySelector("#motion-layer");f.value="'+i+'";f.onchange()')
+    const set=values=>evaluate('for(const [name,value] of Object.entries('+JSON.stringify(values)+')){'+
+        'const f=document.getElementById("layer-"+name);f.value=value;f.dispatchEvent(new Event("input"))}')
+    const st='document.querySelector(".pose-data [data-state]").dataset'
+    const profile='graphTab.machine.graph.layers'
+    const old=await script('graphTab.cm.doc.toString()')
+    assert(await script('graphTab.machine.mesh.bones.includes("ClavicleL")'))
+    await index(0)
+    await until('graphTab.machine.data.entry==="Rest"')
+    await click('#motion-test')
+    await until('document.querySelector(".pose-message")?.innerText.startsWith("第 0 步")')
+    await evaluate('document.querySelector("[data-signal=speed]").value=1;'+
+        'document.querySelector("[data-signal=raise]").value=.85')
+    await click('[aria-label="触发 salute"]')
+    await until('document.querySelector(".pose-message").innerText.startsWith("第 1 步")')
+    assert.deepEqual(await script('[...Object.values('+st+')]'),['Salute','0','0.85'])
+    assert(await script('document.querySelector(".pose-message").innerText.endsWith("'+backend+'")'))
+    const src=await script('document.querySelector(".pose-frame img").src')
+    await index(-1)
+    await until(st+'.state==="Walk"')
+    assert.equal(await script('document.querySelector(".pose-frame img").src'),src)
+    assert.equal(await script(st+'.amount??null'),null)
+    await click('[aria-label="推进一步"]')
+    await until(st+'.state==="Run"')
+    await index(0)
+    assert.equal(await script(st+'.state'),'Salute')
+    await click('#motion-test')
+    await click('#motion-layers')
+    await click('#motion-layer-add')
+    await set({name:'Gesture'})
+    assert(await script('document.getElementById("motion-layer-apply").disabled'))
+    await set({name:'披风',input:'jump',root:'Spine',weight:.5,feather:2,blend:'add'})
+    assert(await script('document.getElementById("motion-layer-apply").disabled'))
+    await set({input:'wind'})
+    await click('[aria-label="提前混合"]')
+    await click('#motion-layer-apply')
+    await until(profile+'.length===2')
+    const layer=await script(profile+'[0]')
+    assert.deepEqual([layer.name,layer.root,layer.additive,layer.weight,layer.input,layer.feather],
+        ['披风','Spine',true,.5,'wind',2])
+    assert.equal(await script('graphTab.machine.data.entry'),'Start')
+    await click('#motion-add')
+    await until(profile+'[0].graph.states.length===2')
+    assert.equal(await script('graphTab.machine.graph.states.length'),4)
+    await click('#undo')
+    await until(profile+'[0].graph.states.length===1')
+    await click('#undo')
+    await until(profile+'.length===1')
+    await index(-1)
+    assert.equal(await script('graphTab.cm.doc.toString()'),old)
+}
+
 export async function machine({call,evaluate,script,click,until},backend) {
     await evaluate('await api.open("assets/Courier.tnam","visual");window.graphTab=app.tab')
     await until('app.tab.machine?.mesh?.clips.length===13')
     assert.equal(await script('document.querySelectorAll(".machine-wire").length'),6)
+    await layers({evaluate,script,click,until},backend)
     const idle=await script('graphTab.saved')
     await click('#motion-test')
     const check=async(steps,name,weight)=>{

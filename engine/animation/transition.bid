@@ -1,0 +1,37 @@
+// All channels read the same parameter snapshot. A fired event can trigger
+// independent transitions on several layers during one simulation step.
+var weight(elapsed,fade) => {
+    if (fade<=0.0 || elapsed>=fade) return 1.0;
+    const x=elapsed/fade;
+    return x*x*(3.0-2.0*x);
+}
+
+var progress(data,index,elapsed) => {
+    if (index<0) return 0.0;
+    const length=data.durations.get(index);
+    return length<=0.0 ? 1.0 : elapsed*data.speeds.get(index)/length;
+}
+
+private var matches(data,params,i) => {
+    const op=data.tests.get(i);
+    if (op=="always") return true;
+    const a=params.get(data.inputs.get(i));
+    const b=data.values.get(i);
+    if (op=="event") return a>0.0;
+    if (op=="<") return a<b;
+    if (op=="<=") return a<=b;
+    if (op==">") return a>b;
+    if (op==">=") return a>=b;
+    if (op=="==") return a==b;
+    return a!=b;
+}
+
+var choose(data,params,index,elapsed,begin,end) => {
+    const normalized=progress(data,index,elapsed);
+    for (var i=begin;i<end;i++) {
+        const source=data.origins.get(i);
+        if ((source<0 || source==index) && data.targets.get(i)!=index &&
+            normalized>=data.exits.get(i) && matches(data,params,i)) return i;
+    }
+    return -1;
+}

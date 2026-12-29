@@ -1,11 +1,14 @@
 private var std=import("std");
 private var math=import("std.math");
+private var step=import("engine.animation.transition");
+private var overlays=import("engine.animation.layers");
 private var graph=import("engine.animation.state_graph");
 
 // The caller owns the rig. advance writes local transforms so that IK,
 // additive layers and facial expressions can run before rig.commit(scene).
 var Machine() => {
     var data=graph.Graph();
+    var layers=overlays.Stack();
     var error="";
     var state="";
     var elapsed=0.0;
@@ -24,14 +27,22 @@ var Machine() => {
     }
     var load(rig,doc) => {
         var next=graph.Graph();
-        if (!next.parse(rig,doc)) return this.fail(next.error);
+        if (!next.read(rig,doc,"|version|entry|states|transitions|layers|")) return this.fail(next.error);
+        var stack=overlays.Stack();
+        if (!stack.load(rig,doc,next)) return this.fail(stack.error);
         data=next;
+        layers=stack;
+        return this.reset(rig);
+    }
+    var reset(rig) => {
+        if (data.entry<0) return false;
+        layers.reset();
         error="";
         params.clear();
         for (i in 0..data.signals.length()) params.push(0.0);
         index= -1;
         transition= -1;
-        return this.enter(rig,data.entry,0.0);
+        return this.enter(rig,data.entry,0.0) && layers.apply(rig,params,0.0,false);
     }
     var set(name,value) => {
         const id=data.signal(name);
@@ -41,16 +52,8 @@ var Machine() => {
         const id=data.signal(name);
         return id>=0 && data.events.get(id) && params.set(id,1.0);
     }
-    var weight() => {
-        if (fade<=0.0 || elapsed>=fade) return 1.0;
-        const x=elapsed/fade;
-        return x*x*(3.0-2.0*x);
-    }
-    var progress() => {
-        if (index<0) return 0.0;
-        const length=data.durations.get(index);
-        return length<=0.0 ? 1.0 : elapsed*data.speeds.get(index)/length;
-    }
+    var weight() => step.weight(elapsed,fade);
+    var progress() => step.progress(data,index,elapsed);
     private var sample(rig) => {
         if (index<0 || !rig.sample(data.clips.get(index),elapsed*data.speeds.get(index),data.loops.get(index)))
             return this.fail("cannot sample "+state);
@@ -68,38 +71,21 @@ var Machine() => {
     }
     var play(rig,name,seconds) => {
         transition= -1;
-        return this.enter(rig,data.state(name),seconds);
-    }
-    private var matches(i) => {
-        const op=data.tests.get(i);
-        if (op=="always") return true;
-        const a=params.get(data.inputs.get(i));
-        const b=data.values.get(i);
-        if (op=="event") return a>0.0;
-        if (op=="<") return a<b;
-        if (op=="<=") return a<=b;
-        if (op==">") return a>b;
-        if (op==">=") return a>=b;
-        if (op=="==") return a==b;
-        return a!=b;
+        const next=data.state(name);
+        if (next<0 || !(seconds>=0.0 && seconds<=60.0)) return false;
+        // Restore the outgoing base pose before snapshotting an explicit cut.
+        if (seconds>0.0 && layers.count()>0 && !this.sample(rig)) return false;
+        return this.enter(rig,next,seconds) && layers.apply(rig,params,0.0,false);
     }
     var advance(rig,delta) => {
         if (index<0 || !(delta>=0.0 && delta<=86400.0)) return false;
         elapsed+=delta;
         if (!this.sample(rig)) return false;
-        const normalized=this.progress();
-        transition= -1;
-        for (i in 0..data.targets.length()) {
-            const source=data.origins.get(i);
-            if ((source<0 || source==index) && data.targets.get(i)!=index &&
-                normalized>=data.exits.get(i) && this.matches(i)) {
-                transition=i;
-                break;
-            }
-        }
-        // Pulses live for exactly one tick, even if another edge won.
+        transition=step.choose(data,params,index,elapsed,0,data.targets.length());
+        if (transition>=0 && !this.enter(rig,data.targets.get(transition),data.fades.get(transition)))
+            return false;
+        if (!layers.apply(rig,params,delta,true)) return this.fail(layers.error);
         for (i in 0..params.length()) if (data.events.get(i)) params.set(i,0.0);
-        if (transition<0) return true;
-        return this.enter(rig,data.targets.get(transition),data.fades.get(transition));
+        return true;
     }
 }

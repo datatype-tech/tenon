@@ -13,6 +13,7 @@ private var check(scene,graph) => {
     }
     print("Tenon motion | {num} states | {num} transitions | {num} signals\n",
         machine.data.names.length(),machine.data.targets.length(),machine.data.signals.length());
+    if (machine.layers.count()>0) print("Tenon motion | {num} overlay layer(s)\n",machine.layers.count());
     return 0;
 }
 

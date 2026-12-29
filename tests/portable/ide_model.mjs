@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url'
 
 export async function actor({call,evaluate,script,click,until},backend) {
     const asset=fileURLToPath(new URL('../../samples/library/characters/Courier_L2.glb',import.meta.url))
-    const track=fileURLToPath(new URL('../../samples/timelines/Courier.tnam',import.meta.url))
+    const track=fileURLToPath(new URL('../../templates/motion/Courier.tnam',import.meta.url))
     await evaluate('window.beforeActor=app.scene.text;window.fileTest=document.body.appendChild(document.createElement("input"));'+
         'fileTest.hidden=true;fileTest.multiple=true;fileTest.type="file"')
     const {root}=await call('DOM.getDocument')

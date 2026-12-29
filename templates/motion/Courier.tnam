@@ -1,0 +1,33 @@
+{
+  "version": 1, "entry": "Idle",
+  "states": [
+    {"name":"Idle","clip":"Idle","x":46,"y":224},
+    {"name":"Walk","clip":"Walk","x":318,"y":224},
+    {"name":"Run","clip":"Run","x":590,"y":224},
+    {"name":"Jump","clip":"Jump","loop":false,"speed":1.1,"x":318,"y":42}
+  ],
+  "transitions": [
+    {"from":"*","to":"Jump","test":"event","input":"jump","fade":0.09},
+    {"from":"Jump","to":"Idle","exit":1.0,"fade":0.15},
+    {"from":"Idle","to":"Walk","test":">","input":"speed","value":0.1,"fade":0.18},
+    {"from":"Walk","to":"Run","test":">=","input":"speed","value":0.75,"fade":0.22},
+    {"from":"Run","to":"Walk","test":"<","input":"speed","value":0.6,"fade":0.14},
+    {"from":"Walk","to":"Idle","test":"<=","input":"speed","value":0.05,"fade":0.18}
+  ],
+  "layers": [
+    {
+      "name":"Gesture","root":"ClavicleL","input":"raise","weight":1,
+      "graph":{
+        "version":1,"entry":"Rest",
+        "states":[
+          {"name":"Rest","clip":"Idle","x":60,"y":140},
+          {"name":"Salute","clip":"Salute","loop":false,"x":360,"y":140}
+        ],
+        "transitions":[
+          {"from":"Rest","to":"Salute","test":"event","input":"salute","fade":0.12},
+          {"from":"Salute","to":"Rest","exit":1,"fade":0.18}
+        ]
+      }
+    }
+  ]
+}

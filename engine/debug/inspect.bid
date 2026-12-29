@@ -81,7 +81,10 @@ var mesh_info(scene) => {
             .put("duration",j.from_number(rig.clips.duration.get(i)));
         clips=clips.append(item);
     }
-    return j.object().put("vertices",j.from_integer(scene.geometry.vertices()))
+    var bones=j.array();
+    if (rig.clips.count()>0 && rig.skeleton.count()<=1024)
+        for (name in rig.skeleton.names) bones=bones.append(j.from_string(name));
+    return j.object().put("vertices",j.from_integer(scene.geometry.vertices())).put("bones",bones)
         .put("joints",j.from_integer(joints)).put("morphs",j.from_integer(rig.skeleton.targets.length()))
         .put("clips",clips);
 }

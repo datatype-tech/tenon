@@ -125,7 +125,7 @@ await browser(false,async({call,script,errors})=>{
     assert(await script(player+'.querySelector(".hints").textContent.includes("U跳跃")'))
     const hit=await script('app.samples.at(-1)')
     assert.deepEqual([hit.file,hit.line,hit.point,hit.tick,hit.values.state,hit.values.weight],
-        ['game.bid',55,'animation',3,'Jump',1])
+        ['game.bid',66,'animation',3,'Jump',1])
     await click('#step')
     await until('app.samples.at(-1)?.tick===4')
     await click('#stop')

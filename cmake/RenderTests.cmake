@@ -31,6 +31,8 @@ tenon_bid_test(gi.compute probes compute)
 set_tests_properties(gi.vulkan gi.compute PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
 tenon_cli_test(ortho ortho)
 tenon_cli_test(preview_light preview_light)
+tenon_bid_test(animation.layers animation_layers "${CMAKE_CURRENT_SOURCE_DIR}/samples/library/characters/Courier_L2.glb"
+    "${CMAKE_CURRENT_SOURCE_DIR}/templates/motion/Courier.tnam")
 tenon_cli_test(film film film_compute film_vk)
 tenon_cli_test(film_review film_review)
 tenon_cli_test(film_diff film_diff)

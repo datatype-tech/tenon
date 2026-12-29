@@ -35,13 +35,24 @@ export function bindingProblems(t,graph,text){
     const model=t.motionModel
     if(!model||model.stamp!==file(model.path)?.stamp)return []
     const tokens=[...text.matchAll(/"clip"\s*:\s*("(?:\\.|[^"\\])*")/g)]
-    return graph.states.flatMap((s,i)=>{
+    const layers=graph.layers||[]
+    const order=layers.length?Object.keys(JSON.parse(text)):['states']
+    const entries=order.flatMap(key=>key==='states'?graph.states:key==='layers'?layers.flatMap(l=>l.graph.states):[])
+    const problems=entries.flatMap((s,i)=>{
         if(model.clips.has(s.clip))return []
         const m=tokens[i],pos=m?m.index+m[0].indexOf(m[1]):0
         const line=text.slice(0,pos)
         return [{source:'动画图',severity:'warning',path:t.path,line:line.split('\n').length,
             column:line.length-line.lastIndexOf('\n'),message:s.name+' · '+model.path+' 缺少片段 '+s.clip}]
     })
+    const roots=[...text.matchAll(/"root"\s*:\s*"(?:\\.|[^"\\])*"/g)]
+    if(model.bones?.length)layers.forEach((l,i)=>{
+        if(model.bones.filter(b=>b===l.root).length===1)return
+        const before=text.slice(0,roots[i]?.index||0)
+        problems.push({source:'动画图',severity:'warning',path:t.path,line:before.split('\n').length,
+            column:before.length-before.lastIndexOf('\n'),message:l.name+' · 找不到唯一的骨骼 '+l.root})
+    })
+    return problems
 }
 export async function createMotion(t,folder='assets'){
     const entry=file(t?.path)
@@ -60,14 +71,22 @@ export async function createMotion(t,folder='assets'){
     await act.open(path,'visual')
 }
 export function mutate(view,action){
-    const {tab,source,data}=view
+    const graph=structuredClone(view.graph)
+    const selection=action(graph.layers?.[view.tab.motionLayer]?.graph||graph)
+    commit(view,graph,selection)
+}
+export function mutateStack(view,graph,index){
+    commit(view,graph,null,index)
+    view.fit()
+}
+function commit(view,graph,selection,index){
+    const {tab,source}=view
     if(tab!==S.tab||source!==textOf(tab))throw Error('源码已更新，请稍后重试')
-    const graph=structuredClone(data)
-    const selection=action(graph)
     const text=encode(normalizeGraph(graph))
     if(new TextEncoder().encode(text).length>1048576)throw Error('动画图超过 1 MiB，未应用')
+    if(index!==undefined){tab.motionLayer=index;delete tab.motionPick}
     if(selection)tab.motionPick=selection
-    replace(tab,text,'animation')
+    if(text!==encode(view.graph))replace(tab,text,'animation')
     view.refresh()
 }
 export function addState(view,copy=false){

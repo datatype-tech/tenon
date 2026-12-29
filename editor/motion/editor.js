@@ -5,6 +5,7 @@ function note(text,failed=false) {
     $('message').className=failed?'error':'';
 }
 function render() {
+    $('title').textContent=model.title+(graph.layers?.length?' · 仅预览基础层 · 请在项目编辑器中编辑图层':'');
     drawBoard();drawSignals();inspect();drawPose();
 }
 function select(kind,index) {

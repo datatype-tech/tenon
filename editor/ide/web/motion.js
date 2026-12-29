@@ -1,9 +1,10 @@
-import {act,state as S,btn,el,icon,span,guard,base,file,setting,on,emit,textOf,toast,blank} from './core.js'
-import {readMotion,boundModel,preference,stateIndex,models,addState,title} from './motion-data.js'
+import {act,state as S,btn,el,icon,span,guard,file,setting,on,emit,textOf,toast,blank} from './core.js'
+import {readMotion,boundModel,preference,stateIndex,addState,title} from './motion-data.js'
 import {readMesh} from './clips.js'
 import {dropTarget} from './bindings.js'
 import {board} from './motion-map.js'
 import {simulation} from './motion-preview.js'
+import {options,layerPicker} from './motion-layers.js'
 
 function table(view,host) {
     const titleBar=el('div','machine-priority row')
@@ -34,15 +35,6 @@ function highlight(view) {
     const add=view.box.querySelector('#motion-link')
     add.setAttribute('aria-pressed',!!view.link)
     view.box.classList.toggle('connecting',!!view.link)
-}
-function options(list){
-    const entries=models(),used=new Set(),duplicate=new Set()
-    for(const {path} of entries){
-        if(used.has(base(path)))duplicate.add(base(path))
-        used.add(base(path))
-    }
-    list.replaceChildren(new Option('绑定预览模型…',''))
-    for(const {path} of entries)list.add(new Option(duplicate.has(base(path))?path:base(path),path))
 }
 const modelField=()=>{
     const list=el('select')
@@ -100,13 +92,17 @@ export function showMotion(tab,host) {
         if(view.data)table(view,bottom)
         if(view.data)highlight(view)
     }
-    function refresh(){
+    function refresh(switching=false){
         if(!current())return
         clearTimeout(timer)
         const text=textOf(tab)
+        const keep=stop&&switching&&text===view.source
         view.link=null;view.source=text
         let error
-        try{view.data=readMotion(text)}catch(e){error=e.message;view.data=null}
+        try{
+            view.graph=readMotion(text)
+            view.data=selectLayer(view.graph)
+        }catch(e){error=e.message;view.graph=view.data=null}
         const data=view.data
         if(!data)run.setAttribute('aria-pressed','false')
         mapRoot.hidden=bottom.hidden=!data;failure.hidden=!!data
@@ -121,7 +117,9 @@ export function showMotion(tab,host) {
             if(!s||!(s.kind==='edge'?data.transitions:data.states)[s.index])
                 tab.motionPick={kind:'state',index:stateIndex(data,data.entry)}
             info.textContent=data.states.length+' 个状态'
-            map.draw();reset()
+            map.draw()
+            if(keep){highlight(view);stop.track()}
+            else reset()
         }
         if(!S.asset)act.drawInspector()
     }
@@ -146,7 +144,7 @@ export function showMotion(tab,host) {
             const mesh=await readMesh(file(path))
             if(!current()||token!==id)return
             view.mesh=mesh
-            tab.motionModel={path,stamp:view.stamp,clips:new Set(mesh.clips.map(c=>c.name))}
+            tab.motionModel={path,stamp:view.stamp,clips:new Set(mesh.clips.map(c=>c.name)),bones:mesh.bones}
             emit('binding',tab)
             if(!mesh.clips.length)toast('模型没有动画片段','error')
         }
@@ -167,6 +165,7 @@ export function showMotion(tab,host) {
     const tool=(glyph,name,fn)=>btn(glyph,name,fn,'','tiny',14)
     foot.append(info,tool('ZoomOut','缩小动画图',()=>map.zoom(.8)),view.scale,
         tool('ZoomIn','放大动画图',()=>map.zoom(1.25)),tool('Scan','适应画布',map.fit))
+    const selectLayer=layerPicker(view,foot)
     mapRoot.append(canvas,foot)
     box.append(controls,mapRoot,bottom,failure)
     box.onkeydown=e=>{if(e.key==='Escape'&&view.link)linking(view.link)}

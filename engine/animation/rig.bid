@@ -68,34 +68,52 @@ var Rig() => {
         if (!clips.sample(second,clip,time,loop)) return false;
         for (i in 0..skeleton.count()) {
             const weight=mask.weight(i)*amount;
-            if (weight>0.0) this.blend_node(i,second,weight,additive);
+            if (weight>0.0) this.blend_node(i,second,0,weight,additive);
         }
+        return true;
+    }
+    // Overlay only the bones covered by this channel. Morph weights stay
+    // attached to their owning nodes and follow the same mask.
+    var compose(other,weights,start,amount,additive) => {
+        if (other.length()!=pose.length() || start<0 || start+skeleton.count()>weights.length() ||
+            !(amount>=0.0 && amount<=1.0)) return false;
+        if (amount==0.0) return true;
+        for (i in 0..skeleton.count()) {
+            const weight=weights.get(start+i)*amount;
+            if (weight>0.0) this.blend_node(i,other,0,weight,additive);
+        }
+        return true;
+    }
+    var fade_from(other,offset,weight) => {
+        if (offset<0 || offset+pose.length()>other.length() || !(weight>=0.0 && weight<=1.0))
+            return false;
+        for (i in 0..skeleton.count()) this.blend_node(i,other,offset,weight,false);
         return true;
     }
     private var mix(other,root,weight,additive) => {
         if (!(weight>=0.0 && weight<=1.0)) return false;
         if (weight==0.0) return true;
         for (i in 0..skeleton.count()) {
-            if (root<0 || skeleton.inside(i,root)) this.blend_node(i,other,weight,additive);
+            if (root<0 || skeleton.inside(i,root)) this.blend_node(i,other,0,weight,additive);
         }
         return true;
     }
-    private var blend_node(i,other,weight,additive) => {
+    private var blend_node(i,other,offset,weight,additive) => {
         const rest=skeleton.rest;
         const base=i*10;
         const j=base+3;
         const a=q.read(pose,j);
-        var b=q.read(other,j);
+        var b=q.read(other,offset+j);
         if (additive) b=q.multiply(a,q.multiply(q.inverse(q.read(rest,j)),b));
         q.write(pose,j,q.slerp(a,b,weight));
         for (field in [0,1,2,7,8,9]) {
             const k=base+field;
-            const d=other.get(k)-(additive ? rest.get(k) : pose.get(k));
+            const d=other.get(offset+k)-(additive ? rest.get(k) : pose.get(k));
             pose.set(k,pose.get(k)+weight*d);
         }
         for (var m=skeleton.offsets.get(i);m<skeleton.offsets.get(i+1);m++) {
             const k=skeleton.count()*10+m;
-            const d=other.get(k)-(additive ? rest.get(k) : pose.get(k));
+            const d=other.get(offset+k)-(additive ? rest.get(k) : pose.get(k));
             pose.set(k,pose.get(k)+weight*d);
         }
     }

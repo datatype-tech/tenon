@@ -1,0 +1,171 @@
+private var c=import("std.collections");
+private var std=import("std");
+private var math=import("std.math");
+private var graph=import("engine.animation.state_graph");
+private var step=import("engine.animation.transition");
+
+// Resolve clip IDs, parameter slots and bone masks at load time. All overlays
+// share one scratch rig. Only the interrupted outgoing poses need private space.
+var Stack() => {
+    var names=c.strings();
+    var error="";
+    private var data=graph.Graph();
+    private var first=c.numbers();
+    private var indices=c.numbers();
+    private var entries=c.numbers();
+    private var elapsed=c.doubles();
+    private var fades=c.doubles();
+    private var edges=c.numbers();
+    private var gains=c.doubles();
+    private var drivers=c.numbers();
+    private var additive=c.bools();
+    private var weights=c.doubles();
+    private var amounts=c.doubles();
+    private var held=c.doubles();
+    private var work=import("engine.animation.rig").Rig();
+    var count() => names.length();
+    var state(i) => data.names.get(indices.get(i));
+    var clip(i) => work.clips.names.get(data.clips.get(indices.get(i)));
+    var time(i) => elapsed.get(i);
+    var transition(i) => edges.get(i);
+    var weight(i) => step.weight(elapsed.get(i),fades.get(i));
+    var amount(i) => amounts.get(i);
+    var progress(i) => step.progress(data,indices.get(i),elapsed.get(i));
+
+    private var fail(message) => { error=message; return false; }
+    private var append(base,track) => {
+        const offset=data.names.length();
+        indices.push(offset+track.entry);
+        entries.push(offset+track.entry);
+        for (i in 0..track.names.length()) {
+            data.names.push(track.names.get(i));
+            data.clips.push(track.clips.get(i));
+            data.speeds.push(track.speeds.get(i));
+            data.loops.push(track.loops.get(i));
+            data.durations.push(track.durations.get(i));
+        }
+        var slots=c.numbers();
+        for (i in 0..track.signals.length()) {
+            const name=track.signals.get(i);
+            const slot=base.bind_signal(name,track.events.get(i));
+            if (slot<0) return this.fail("too many or conflicting inputs at "+name);
+            slots.push(slot);
+        }
+        for (i in 0..track.targets.length()) {
+            const from=track.origins.get(i);
+            const slot=track.inputs.get(i);
+            data.origins.push(from<0 ? -1 : from+offset);
+            data.targets.push(track.targets.get(i)+offset);
+            data.tests.push(track.tests.get(i));
+            data.inputs.push(slot<0 ? -1 : slots.get(slot));
+            data.values.push(track.values.get(i));
+            data.exits.push(track.exits.get(i));
+            data.fades.push(track.fades.get(i));
+        }
+        first.push(data.targets.length());
+        return true;
+    }
+
+    private var bind(rig,base,item) => {
+        if (!graph.keys(item,"|name|root|feather|weight|input|additive|graph|"))
+            return this.fail("invalid animation layer fields");
+        var f=import("engine.tml.fields").Fields(item);
+        const name=f.text("name","");
+        const root=f.text("root","");
+        const feather=f.number("feather",0.0);
+        const gain=f.number("weight",1.0);
+        const input=f.text("input","");
+        const add=f.flag("additive",false);
+        if (f.error!="") return this.fail(f.error);
+        if (name=="" || name=="*" || name.bytes()>128 || !(gain>=0.0 && gain<=1.0) ||
+            !(feather>=0.0 && feather<=256.0 && feather==double(num(feather))))
+            return this.fail("invalid name, weight or feather on layer "+name);
+        for (existing in names) if (name==existing) return this.fail("duplicate layer "+name);
+        var hits=0;
+        for (bone in rig.skeleton.names) if (root==bone) hits++;
+        var mask=import("engine.animation.mask").Mask();
+        if (root=="" || hits!=1 || !mask.reset(rig.skeleton,0.0) ||
+            !mask.branch(rig.skeleton,root,1.0,num(feather)))
+            return this.fail("missing or ambiguous layer root "+root);
+        const slot=f.has("input") ? base.bind_signal(input,false) : -1;
+        if (f.has("input") && slot<0) return this.fail("invalid layer input "+input);
+        const inner=std.result(item.get("graph"));
+        if (!inner.ok) return this.fail("missing graph for layer "+name);
+        var track=graph.Graph();
+        if (!track.parse(rig,inner.value)) return this.fail("layer "+name+" "+track.error);
+        if (!this.append(base,track)) return false;
+        names.push(name);
+        gains.push(gain);
+        drivers.push(slot);
+        amounts.push(0.0);
+        additive.push(add);
+        for (i in 0..mask.count()) weights.push(mask.weight(i));
+        for (v in rig.skeleton.rest) held.push(v);
+        elapsed.push(0.0);
+        fades.push(0.0);
+        edges.push(-1);
+        return true;
+    }
+
+    var load(rig,doc,base) => {
+        const list=std.result(doc.get("layers"));
+        if (!list.ok) return true;
+        if (list.value.kind()!="array" || list.value.length()>8)
+            return this.fail("expected up to eight animation layers");
+        first.push(0);
+        for (i in 0..list.value.length()) if (!this.bind(rig,base,list.value.at(i))) return false;
+        if (this.count()>0) {
+            work.clips=rig.clips;
+            work.skeleton=rig.skeleton;
+            work.pose=rig.skeleton.rest.snapshot();
+        }
+        return true;
+    }
+
+    var reset() => {
+        for (i in 0..this.count()) {
+            indices.set(i,entries.get(i));
+            elapsed.set(i,0.0);
+            fades.set(i,0.0);
+        }
+    }
+    private var sample(i,index) => {
+        const t=elapsed.get(i)*data.speeds.get(index);
+        if (!work.sample(data.clips.get(index),t,data.loops.get(index))) return false;
+        const alpha=this.weight(i);
+        return alpha>=1.0 || work.fade_from(held,i*work.pose.length(),1.0-alpha);
+    }
+    private var advance(i,params,delta,run) => {
+        const index=indices.get(i);
+        const t=elapsed.get(i)+delta;
+        elapsed.set(i,t);
+        const edge=run ? step.choose(data,params,index,t,first.get(i),first.get(i+1)) : -1;
+        edges.set(i,edge<0 ? -1 : edge-first.get(i));
+        // Muted tracks advance and consume events. Skip sampling unless a
+        // crossfade needs the outgoing pose for a possible later unmute.
+        const active=amounts.get(i)>0.0;
+        if (edge<0) return !active || this.sample(i,index);
+        const fade=data.fades.get(edge);
+        if (fade>0.0) {
+            if (!this.sample(i,index)) return false;
+            const offset=i*work.pose.length();
+            for (k in 0..work.pose.length()) held.set(offset+k,work.pose.get(k));
+        }
+        indices.set(i,data.targets.get(edge));
+        elapsed.set(i,0.0);
+        fades.set(i,fade);
+        return !active || fade>0.0 || this.sample(i,indices.get(i));
+    }
+    var apply(rig,params,delta,run) => {
+        for (i in 0..this.count()) {
+            const slot=drivers.get(i);
+            const driver=slot<0 ? 1.0 : math.min(1.0,math.max(0.0,params.get(slot)));
+            const scale=gains.get(i)*driver;
+            amounts.set(i,scale);
+            if (!this.advance(i,params,delta,run) ||
+                !rig.compose(work.pose,weights,i*rig.skeleton.count(),scale,additive.get(i)))
+                return this.fail("cannot apply layer "+names.get(i));
+        }
+        return true;
+    }
+}
