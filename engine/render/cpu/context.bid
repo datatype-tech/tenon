@@ -91,17 +91,20 @@ var Context() => {
         dome=api.dome(id,0)>0.0;
         baked=!probes && api.dome(id,4)>0.0;
         for (var i=11;i<volumes.length();i+=12) if (volumes.get(i)>0.0) has_smoke=true;
+        var polished=false;
         for (i in 0..materials.length()/16) {
+            if (materials.get(i*16+4)<0.345) polished=true;
             if (materials.get(i*16+5)>0.0 && materials.get(i*16+3)<1.0) transmissive=true;
             if (api.map_info(id,i,0,3)/134217728%2!=0) blended=true;
             var flags=0;
             for (slot in 0..5) {
                 const w=api.map_info(id,i,slot,1);
                 if (w>0) flags++;
+                if (slot==1 && w>0) polished=true;
             }
             maps.push(flags);
         }
-        live_glass=glass && !probes && bounces==0 && transmissive;
+        live_glass=glass && !probes && bounces==0 && (transmissive || polished);
         camera=Lens(id,0);
         previous=Lens(id,1);
     }

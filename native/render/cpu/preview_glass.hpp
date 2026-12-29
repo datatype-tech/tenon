@@ -67,6 +67,20 @@ inline V outgoing(V d, V n, V ng, double eta) {
     return {};
 }
 
+// Fade the single-direction mirror lobe into filtered sky as it broadens.
+// This is the same cut-off as engine/render/cpu/integrator.bid and liveMirror.
+inline V mirror_weight(const Surface& a, V d, V n, V ng, V& ray) {
+    if (a.rough >= .345)
+        return {};
+    const double nv = std::clamp(-dot(n, d), 0.0, 1.0);
+    ray = d + n * (2 * nv);
+    if (dot(ray, ng) <= 0)
+        return {};
+    const double u = std::clamp((a.rough - .10) / .245, 0.0, 1.0);
+    const double w = (1 - u * u * (3 - 2 * u)) * (1 - .48 * a.rough) * a.occlusion;
+    return fresnel(a.specular, nv) * w;
+}
+
 inline V preview(const Lighting& l, Hit h, Surface a, V d, uint32_t pixel) {
     using sampling::stride;
     const auto seq = sampling::hash(pixel + sampling::hash(l.s.seed));
@@ -88,6 +102,21 @@ inline V preview(const Lighting& l, Hit h, Surface a, V d, uint32_t pixel) {
         const auto seed = seq + (8u + depth * 72u) * stride;
         const V light = direct(l, p, h.n, d * -1, a, f0, m.surface.x, seed);
         sum = sum + throughput * (light + indirect(l, h, d, a, f0, m.surface.x));
+        if (!depth && m.surface.x == 0 && a.rough < .345) {
+            V ray{};
+            const V w = mirror_weight(a, d, h.n, ng, ray);
+            if (peak(w) < .01 || !l.hit(p, ray, .0001f, 1e6f, h)) {
+                if (!l.s.dome.image.width && peak(w) >= .01)
+                    sum = sum + throughput * w * sky(l, ray);
+                break;
+            }
+            d = ray;
+            throughput = throughput * w;
+            if (l.s.dome.image.width)
+                sum = sum - throughput * xyz(dome_radiance(&l.s.dome, l.pixels, d.vec(), a.rough));
+            a = l.surface(h, d);
+            continue;
+        }
         if (depth == 8 || m.surface.x <= 0 || a.metal >= 1)
             break;
         const double t = (1 - a.metal) * m.surface.x * (1 - loss(ior, -dot(h.n, d)));

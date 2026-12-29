@@ -32,3 +32,21 @@ vec3 specular(vec3 d, vec3 n, float rough, vec3 base, out vec3 weight) {
     weight = fresnel(base,dot(v,h))*g;
     return l;
 }
+
+// One reflected direction in automatic preview. Fade smoothly into the
+// filtered environment on rough surfaces without counting that light twice.
+bool liveMirror(Contact h, Material m, inout vec3 dir, vec3 n, vec3 ng, vec3 f,
+                inout vec3 throughput, inout vec3 radiance, inout float mirror) {
+    float rough=m.emission.w;
+    vec3 ray=reflect(dir,n);
+    float fade=1.0-smoothstep(0.10,0.345,rough);
+    vec3 w=f*(fade*(1.0-0.48*rough)*occlusion(h.material,m.maps[4],h.coordinate,h.footprint));
+    if (dot(ray,ng)<=0.0 || max(w.r,max(w.g,w.b))<0.01) return false;
+    dir=ray;
+    throughput*=w;
+    if (s.dome.y>0u) {
+        mirror=rough;
+        radiance-=throughput*domeSky(ray,rough);
+    }
+    return true;
+}

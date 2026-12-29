@@ -1,40 +1,6 @@
-#include "preview_glass.hpp"
-#include "../dome.h"
-#include "../irradiance.h"
+#include "preview_specular.hpp"
 
 using namespace tenon;
-
-static V preview_sky(const Lighting& l, V d) {
-    const auto& env = l.s.dome;
-    return env.image.width ? xyz(dome_radiance(&env, l.pixels, d.vec(), 0)) : xyz(l.s.horizon);
-}
-
-static V ambient(const Lighting& l, V p, V d, V n, const Surface& mat) {
-    const auto& env = l.s.dome;
-    const auto& volume = l.s.baked;
-    const bool probes = l.s.options & 8u;
-    if (probes && !env.image.width)
-        return {};
-    if (!env.image.width && !volume.layout.width)
-        return mat.base * (mat.occlusion * (0.092 + 0.041 * n.y));
-    const double nv = std::clamp(-dot(n, d), 0.0, 1.0);
-    const V f = ggx::fresnel(mat.specular, nv);
-    V kd = mat.base * (V{1, 1, 1} - f) * (1 - mat.metal);
-    V diffuse{};
-    if (!probes) {
-        diffuse = env.image.width ? xyz(dome_diffuse(&env, n.vec())) * kd
-                                  : mat.base * (0.092 + 0.041 * n.y);
-        if (volume.layout.width) {
-            Vec4 gi = probe_light(&volume, l.pixels, p.vec(), n.vec());
-            diffuse = mix(diffuse, xyz(gi) * kd, gi.w);
-        }
-    }
-    if (!env.image.width)
-        return diffuse * mat.occlusion;
-    const V r = d + n * (2 * nv);
-    V spec = xyz(dome_radiance(&env, l.pixels, r.vec(), mat.rough)) * f * (1 - .48 * mat.rough);
-    return (diffuse + spec) * mat.occlusion;
-}
 
 // Match the center ray used by the offline renderer and the Vulkan AOVs.
 // For a deforming mesh interpolate the previous pose with this hit's barycentrics.
@@ -68,16 +34,16 @@ extern "C" int32_t tenon_rays_preview(int64_t id) {
     const bool dielectric = scene.transmissive > 0;
     if (dielectric && !glass::supported(*f))
         return 0;
-    if (scene.bounces || scene.samples != 1 || scene.aa != 1 || c.lens.x ||
-        scene.jitter.x || scene.jitter.y)
+    if (scene.bounces || scene.samples != 1 || scene.aa != 1 || c.lens.x || scene.jitter.x ||
+        scene.jitter.y)
         return 0;
     const Lighting lighting(*f);
     const V eye = xyz(c.origin), forward = xyz(c.forward), right = xyz(c.right);
     const bool ortho = c.origin.w != 0;
     const V step = right * (2.0 / scene.width);
     return rows(scene.height, [&](uint32_t y) {
-        V scan = (ortho ? eye : forward) +
-                 (xyz(c.up) * (1.0 - (2.0 * y + 1.0) / scene.height) - right);
+        V scan =
+            (ortho ? eye : forward) + (xyz(c.up) * (1.0 - (2.0 * y + 1.0) / scene.height) - right);
         Pixel* pixels = f->pixels + y * scene.width;
         for (uint32_t x = 0; x < scene.width; ++x) {
             const V ray = scan + step * (x + 0.5);
@@ -85,13 +51,14 @@ extern "C" int32_t tenon_rays_preview(int64_t id) {
             const V d = ortho ? forward : unit(ray);
             Hit h;
             if (!lighting.hit(origin, d, c.lens.z, c.lens.w, h)) {
-                const V bg = dielectric ? limit(glass::sky(lighting, d), 64) : preview_sky(lighting, d);
+                const V bg =
+                    dielectric ? limit(glass::sky(lighting, d), 64) : preview_sky(lighting, d);
                 pixels[x] = {bg.vec(), {}, {}, {}};
                 continue;
             }
             const Surface m = lighting.surface(h, d);
             V light = dielectric ? glass::preview(lighting, h, m, d, y * scene.width + x)
-                                 : lighting.direct(h, d, m) + ambient(lighting, h.p, d, h.n, m);
+                                 : opaque(lighting, h, d, m);
             if (f->blended) {
                 // The first visible layer owns depth, normals and object ID.
                 float a = lighting.alpha(h);
@@ -106,17 +73,14 @@ extern "C" int32_t tenon_rays_preview(int64_t id) {
                         break;
                     }
                     Surface mat = lighting.surface(behind, d);
-                    V lit = lighting.direct(behind, d, mat) +
-                            ambient(lighting, behind.p, d, behind.n, mat);
+                    V lit = opaque(lighting, behind, d, mat);
                     a = layer == 16 ? 1 : lighting.alpha(behind);
                     light = light + lit * (transmission * a);
                     transmission *= 1 - a;
                     t = behind.t;
                 }
             }
-            pixels[x] = {light.vec(float(dot(d, forward) * h.t)),
-                         h.n.vec(m.rough),
-                         m.base.vec(),
+            pixels[x] = {light.vec(float(dot(d, forward) * h.t)), h.n.vec(m.rough), m.base.vec(),
                          velocity(scene, h, x, y)};
         }
     });
@@ -167,16 +131,16 @@ extern "C" int run_lens(Frame* f, double power, double inverse) {
 extern "C" int run_reduce(Frame* f, int ratio) {
     const int width = f->resolved_width, stride = f->scene.width;
     if (!rows(f->resolved_height, [&](uint32_t y) {
-        for (int x = 0; x < width; ++x) {
-            V sum{};
-            for (int i = 0; i < ratio; ++i) {
-                const Pixel* p = f->pixels + (y * ratio + i) * stride + x * ratio;
-                for (int j = 0; j < ratio; ++j)
-                    sum = sum + xyz(p[j].color_depth);
+            for (int x = 0; x < width; ++x) {
+                V sum{};
+                for (int i = 0; i < ratio; ++i) {
+                    const Pixel* p = f->pixels + (y * ratio + i) * stride + x * ratio;
+                    for (int j = 0; j < ratio; ++j)
+                        sum = sum + xyz(p[j].color_depth);
+                }
+                f->resolved[y * width + x] = (sum * (1.0 / (ratio * ratio))).vec(1);
             }
-            f->resolved[y * width + x] = (sum * (1.0 / (ratio * ratio))).vec(1);
-        }
-    }))
+        }))
         return 0;
     f->resolved_written = f->resolved_count;
     return 1;

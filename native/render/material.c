@@ -3,11 +3,11 @@
 #include "../assets/atlas.h"
 #include <string.h>
 
-// Only the automatic zero-bounce preview continues along glass. Explicit
+// Only the automatic zero-bounce preview continues through glass and off polished surfaces. Explicit
 // bounce counts are kept intact. begin() rebuilds scene.options every frame.
 void tenon_rays_live_glass(int64_t id) {
     Frame* f = rt_frame(id);
-    if (f && f->scene.transmissive && !f->scene.bounces)
+    if (f && !f->scene.bounces)
         f->scene.options |= 32u;
 }
 

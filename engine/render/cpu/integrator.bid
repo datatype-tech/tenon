@@ -30,6 +30,7 @@ private var shade(ctx,origin,direction,sequence,first) => {
     var throughput=white();
     var sigma=[0.0,0.0,0.0];
     var min_roughness=0.0;
+    var mirror=0.0;
     const limit=ctx.live_glass ? 8 : ctx.bounces;
     for (depth in 0..=limit) {
         const near=depth==0 ? ctx.camera.near : 0.0001;
@@ -41,12 +42,14 @@ private var shade(ctx,origin,direction,sequence,first) => {
             throughput=m.mul(throughput,q[3]);
         }
         if (t<0.0) {
-            radiance=m.add(radiance,s.times(throughput,surfaces.sky(ctx,d)));
+            const sky=ctx.dome && depth==1 && mirror>0.0 ?
+                dome.lookup(ctx.frame,d,mirror) : surfaces.sky(ctx,d);
+            radiance=m.add(radiance,s.times(throughput,sky));
             break;
         }
         const h=surfaces.Contact(ctx,p,d,t);
         const entering=m.dot(h.geometric,d)<0.0;
-        if (depth==0 && !entering) sigma=h.sigma;
+        if (depth==0 && !entering && h.transmission>0.0) sigma=h.sigma;
         if (s.peak(sigma)>0.0)
             throughput=s.times(throughput,import("engine.render.absorption").through(sigma,t));
         const ng=entering ? h.geometric : m.mul(h.geometric,-1.0);
@@ -67,6 +70,21 @@ private var shade(ctx,origin,direction,sequence,first) => {
         }
         if (depth==limit) break;
         if (ctx.live_glass) {
+            // Trace one glossy direction. Replace only its share of the
+            // prefiltered dome and let a reflected window transmit as usual.
+            if (depth==0 && h.transmission==0.0 && rough<0.345) {
+                const ray=s.reflect(d,n);
+                const fade=1.0-s.smooth(0.10,0.345,rough);
+                const w=m.mul(bsdf.fresnel(f0,-m.dot(n,d)),fade*(1.0-0.48*rough)*h.occlusion);
+                if (m.dot(ray,ng)<=0.0 || s.peak(w)<0.01) break;
+                throughput=s.times(throughput,w);
+                if (ctx.dome) {
+                    mirror=rough;
+                    radiance=m.sub(radiance,s.times(throughput,dome.lookup(ctx.frame,ray,rough)));
+                }
+                d=ray;
+                continue;
+            }
             if (h.transmission<=0.0 || h.metal>=1.0) break;
             const loss=h.ior==1.0 ? 0.0 : bsdf.fresnel(m.mul(white(),ref*ref),-m.dot(n,d))[0];
             throughput=m.mul(throughput,(1.0-h.metal)*h.transmission*(1.0-loss));

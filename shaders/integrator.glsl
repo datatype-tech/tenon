@@ -14,6 +14,7 @@ vec3 shadePath(vec3 origin, vec3 dir) {
     vec3 radiance = vec3(0.0);
     vec3 throughput = vec3(1.0);
     vec3 sigma = vec3(0.0);
+    float mirror = 0.0;
     // A diffuse bounce loses directional resolution. Regularize subsequent
     // GGX evaluations so tiny caustics do not dominate a single sample.
     float minRoughness = 0.0;
@@ -41,7 +42,7 @@ vec3 shadePath(vec3 origin, vec3 dir) {
             throughput *= trans;
         }
         if (hit.x<0.0) {
-            radiance += throughput*sky(dir);
+            radiance += throughput*(depth==1u && mirror>0.0 ? domeSky(dir,mirror) : sky(dir));
             break;
         }
         Contact h = contact(origin,dir);
@@ -75,6 +76,8 @@ vec3 shadePath(vec3 origin, vec3 dir) {
         }
         if (depth==limit) break;
         if (liveGlass) {
+            if (depth==0u && transmission==0.0 && rough<0.345 &&
+                liveMirror(h,m,dir,n,ng,f,throughput,radiance,mirror)) continue;
             if (transmission<=0.0 || metal>=1.0) break;
             float loss=ior==1.0 ? 0.0 : fresnel(vec3(ref*ref),-dot(n,dir)).x;
             throughput*=(1.0-metal)*transmission*(1.0-loss);
@@ -87,7 +90,6 @@ vec3 shadePath(vec3 origin, vec3 dir) {
             if (max(throughput.r,max(throughput.g,throughput.b))<0.001) break;
             continue;
         }
-
         throughput *= occlusion(h.material,m.maps[4],h.coordinate,h.footprint);
         float chance = clamp(max(f.x,max(f.y,f.z)),0.05,0.95);
         rng = sequence+(4u+depth*72u)*stepKey;

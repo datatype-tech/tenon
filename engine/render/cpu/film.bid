@@ -14,7 +14,7 @@ var execute(frame,ctx,options,measure) => {
                 if (ctx.transmissive) return -65;
                 return import("engine.render.cpu.local_volumes").apply(ctx) ? -65 : 0;
             }
-            if (!ctx.transmissive) return import("engine.render.cpu.realtime").render(ctx,options.threads);
+            if (!ctx.transmissive && !ctx.live_glass) return import("engine.render.cpu.realtime").render(ctx,options.threads);
         }
     }
     const count=import("native.tiles").begin(frame,options.threads,ctx.probes ? 1 : 0);
