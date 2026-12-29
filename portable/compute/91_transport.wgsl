@@ -133,7 +133,7 @@ fn photograph(primary:Ray,sequence:Sequence) -> Measurement {
         rough=max(rough,step.rough);
     }
     if (f[5].w>0. && result.depth>0.) {
-        sum=mix(sum,photoSky(primary.dir,0.),1.-exp(-f[5].w*max(0.,result.depth-2.6)));
+        sum=mix(sum,photoSky(primary.dir,0.),1.-exp(-f[5].w*max(0.,result.depth-f[185].z)));
     }
     result.radiance=clamp(sum,vec3f(0),vec3f(65504));
     return result;

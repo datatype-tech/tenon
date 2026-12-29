@@ -19,6 +19,7 @@ var Scene() => {
     var climate="off";
     var wind_load=1.0;
     var fog_start=2.6;
+    var fog_color=[-1.0,-1.0,-1.0];
     var water=import("engine.fluid.water").Water();
     var terrain=import("engine.render.terrain").Terrain();
     var zenith=[0.20,0.36,0.63];
@@ -144,7 +145,6 @@ var Scene() => {
         }
         return id;
     }
-
     private var set_sky(frame) => rt.sky(frame,zenith[0],zenith[1],zenith[2],
         horizon[0],horizon[1],horizon[2],ground[0],ground[1],ground[2])==1;
 

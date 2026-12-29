@@ -173,6 +173,6 @@ V3 photo_shade(const Photo* image, PhotoRay ray, PhotoHit hit, Sequence s, Photo
     }
     result = absorb(result, filter, first);
     if (view.fog > 0)
-        result = mix(result, photo_sky(initial), 1 - expf(-view.fog * fmaxf(0, guide->depth - 2.6f)));
+        result = mix(result, photo_sky(initial), 1 - expf(-view.fog * fmaxf(0, guide->depth - view.fog_start)));
     return result;
 }

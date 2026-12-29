@@ -9,6 +9,7 @@ private var number(v) => {
 }
 
 private var editable(key,v) => {
+    if (key=="climate") return v.kind()=="string" && import("engine.weather.sky").valid(v.string());
     if (key=="collider") {
         if (v.kind()!="string") return false;
         const shape=v.string();
@@ -19,13 +20,13 @@ private var editable(key,v) => {
         for (i in 0..3) if (!number(v.at(i)) || !(v.at(i).number()>0.0)) return false;
         return true;
     }
-    for (field in ["pos","rot","size","collider_offset","target","direction","up","color","emission","tint","attenuation_color","horizon","ground","zenith"]) {
+    for (field in ["pos","rot","size","collider_offset","target","direction","up","color","emission","tint","attenuation_color","horizon","fog_color","ground","zenith"]) {
         if (field==key) return v.kind()=="array" && v.length()==3 &&
             number(v.at(0)) && number(v.at(1)) && number(v.at(2));
     }
     for (field in ["metallic","roughness","transmission","ior","attenuation_distance","opacity","cutoff","amount","scale","segments",
                    "fov","aperture","focus","ortho","exposure","saturation","contrast","vignette",
-                   "bloom","near","far","temperature","hour","fog","indirect",
+                   "bloom","near","far","temperature","hour","fog","fog_start","indirect",
                    "intensity","range","radius","scattering","inner","outer","angle","width","height","yaw"]) {
         if (field==key) return number(v);
     }

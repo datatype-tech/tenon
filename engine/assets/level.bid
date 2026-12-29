@@ -83,6 +83,15 @@ var Preparation() => {
             scene.zenith=f.vec("zenith",scene.zenith);
             scene.horizon=f.vec("horizon",scene.horizon);
             scene.ground=f.vec("ground",scene.ground);
+            scene.climate=f.text("climate","off");
+            if (!import("engine.weather.sky").valid(scene.climate)) return "unknown sky climate";
+            scene.fog_start=f.number("fog_start",2.6);
+            if (!(scene.fog_start>=0.0 && scene.fog_start<=1e8)) return "invalid fog_start";
+            if (f.has("fog_color")) {
+                scene.fog_color=f.vec("fog_color",zero);
+                for (v in scene.fog_color)
+                    if (!(v>=0.0 && v<=1.0)) return "fog_color needs linear RGB in [0,1]";
+            }
             const path=f.text("environment","");
             const yaw=f.number("yaw",0.0);
             const ev=f.number("exposure",0.0);

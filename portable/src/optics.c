@@ -72,7 +72,7 @@ V3 port_optics(V3 p, V3 n, int object, float shadow) {
     V3 delta = sub(view.eye, p);
     float dist = sqrtf(dot(delta, delta));
     V3 eye = view.ortho ? scale(view.forward, -1) : unit(delta);
-    float haze = 1 - expf(-view.fog * fmaxf(0, dist - 2.6f));
+    float haze = 1 - expf(-view.fog * fmaxf(0, dist - view.fog_start));
     if (water->kind == 3)
         return mix(scale(curtain(p, n, water), shadow * view.daylight), view.horizon, haze);
     if (dot(n, eye) < 0)

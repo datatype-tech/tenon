@@ -32,6 +32,17 @@ var Sky() => {
     var snow=false;
     var active=false;
 
+    // Shared by the native capture pipeline and the portable player.
+    var atmosphere(scene) => {
+        if (!(scene.fog_start>=0.0 && scene.fog_start<=1e8)) return false;
+        fog_start=scene.fog_start;
+        if (scene.fog_color[0]>=0.0) {
+            for (v in scene.fog_color) if (!(v>=0.0 && v<=1.0)) return false;
+            mist=scene.fog_color;
+            haze=scene.fog_color;
+        }
+        return true;
+    }
     var configure(default_style,lights) => {
         if (style=="auto") {
             style=default_style;

@@ -95,7 +95,7 @@ V3 trace_pixel(float x, float y, int tap, float* depth, LightingDelta* change, V
                     lit = absorb(lit, h.paint.absorption, hit.t);
             }
             c = trace_tone(lit);
-            float clear = view.fog > 0 ? expf(-view.fog * fmaxf(0, z - 2.6f)) : 1;
+            float clear = view.fog > 0 ? expf(-view.fog * fmaxf(0, z - view.fog_start)) : 1;
             if (guide) {
                 change->valid = true;
                 change->gloss = sample.gloss;

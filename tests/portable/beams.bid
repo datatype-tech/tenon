@@ -8,6 +8,12 @@ var Game() => {
         scene.camera.eye=zero;
         scene.camera.target=[0.0,0.0,-4.0];
         scene.camera.fov=48.0;
+        if (!cfg.game.hud) {
+            scene.climate="clear";
+            scene.fog_start=cfg.game.intro ? 10.0 : 0.0;
+            scene.fog_color=[0.43,0.29,0.21];
+            scene.camera.grade.fog=0.25;
+        }
         const black=scene.material(zero,0.0,1.0);
         scene.add("Wall",0,"box",black,[0.0,0.0,-8.0],zero,[16.0,10.0,0.1]);
         scene.add("Post",0,"box",black,[0.0,0.0,-2.4],zero,[0.52,4.0,0.15]);

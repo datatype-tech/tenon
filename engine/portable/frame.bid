@@ -45,8 +45,8 @@ var Capture() => {
             return false;
         if (view.aperture!=0.0 && api.lens(view.aperture,view.focus)!=1) return false;
         const g=view.grade;
-        const w=g.climate(weather,scene.climate,scene.lights.resolved);
-        if (w.style=="") return false;
+        var w=g.climate(weather,scene.climate,scene.lights.resolved);
+        if (w.style=="" || !w.atmosphere(scene)) return false;
         if ((filmic || g.active()) && api.grade(g.exposure,g.contrast,g.saturation,g.temperature,g.vignette,g.bloom)!=1)
             return false;
         scene.daylight(w);

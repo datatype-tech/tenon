@@ -153,7 +153,7 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>,motion:ptr<function,vec3f>,
             if (!primary.entering && primary.transmit>0.) { lit*=exp(-primary.absorption*first.t); }
             c=tone(lit);
         }
-        let fog=1.-exp(-f[5].w*max(0.,z-2.6));
+        let fog=1.-exp(-f[5].w*max(0.,z-f[185].z));
         if (i==0u && primary.water==0u && first.alpha>=.999) {
             let group=select(0.,select(1.,2.,primary.rough>=.2),glossy);
             let delta=select(vec3f(0),tone(lit+blocked*lightTint())-c,any(blocked!=vec3f(0)));

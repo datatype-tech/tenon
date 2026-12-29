@@ -64,5 +64,16 @@ var main() => {
         var miss=level.LevelScene(beams.replace("type=spot; scattering=2.6;",bad),"Test.tnm");
         test.assert(miss.error.contains("scattering"),"reject invalid scattering");
     }
+    const preset="type=sky; climate=clear; fog_start=6.25; fog_color=0.02,0.04,0.09;";
+    const weather="level Test {entity Floor {type=box;} entity Sky {"+preset+"}}";
+    var clear=level.LevelScene(weather,"Test.tnm");
+    var sky=import("engine.weather.sky").Sky();
+    test.assert(clear.error=="" && clear.scene.climate=="clear" && sky.atmosphere(clear.scene) &&
+        sky.fog_start==6.25 && sky.haze[2]==0.09 && sky.mist[0]==0.02,"authored atmosphere");
+    clear.scene.release();
+    for (bad in ["climate=winter;","fog_start=-1;","fog_color=1,2,0;"]) {
+        var miss=level.LevelScene(weather.replace(preset,"type=sky;"+bad),"Test.tnm");
+        test.assert(miss.error!="","invalid sky "+bad);
+    }
     return test.report();
 }

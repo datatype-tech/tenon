@@ -99,6 +99,7 @@ int port_accelerate(const void* points, int vertices, const void* faces, int cou
     put(p[184], vec(kernel.step, kernel.neighbors, kernel.center),
         shadows && (lens || warp || (fixed && grid.passes == 1)));
     p[185][1] = fixed;
+    p[185][2] = view.fog_start;
     phase = 1 + phase % 1048576;
     put(p[10], vec(w, h, grid.columns), grid.rows);
     put(p[11], vec(aa, tenon_port_option(FILTER), tenon_port_option(FILTER_GAIN) * .01f), 0);

@@ -1,5 +1,7 @@
 const colliders={none:'不阻挡',box:'盒子',sphere:'球体',cylinder:'圆柱体',capsule:'胶囊体'};
+const climates={off:'关闭',clear:'晴朗',sunset:'日落',cloudy:'多云',rain:'雨',storm:'雷雨',snow:'雪',fog:'雾',auto:'自动'};
 const labels={
+    climate:'天气',fog_start:'起雾距离',fog_color:'雾色',
     collider:'形状',collider_size:'尺寸',collider_offset:'偏移',
     segments:'环向分段',attenuation_color:'介质透光色',attenuation_distance:'参考厚度',
     indirect:'间接光权重',pos:'位置',rot:'旋转 °',size:'缩放',target:'目标点',up:'上方向',direction:'方向',color:'颜色',emission:'自发光',
@@ -9,7 +11,7 @@ const labels={
     range:'范围',radius:'半径',scattering:'体积散射',angle:'角度 °',inner:'内锥角 °',outer:'外锥角 °',width:'宽度',height:'高度',
     yaw:'旋转 °',near:'近裁剪',far:'远裁剪',temperature:'冷暖',fog:'雾密度',hour:'时间',ground:'地面',zenith:'天顶',horizon:'地平线'
 };
-const palette=['color','emission','tint','attenuation_color','zenith','ground','horizon'];
+const palette=['color','emission','tint','attenuation_color','zenith','ground','horizon','fog_color'];
 const shapes=['cube','box','bevel','plane','sphere','ring','torus','triangle','cylinder'];
 const lamps=['sun','light','spot','rect','point'];
 const axes=['X','Y','Z'];
@@ -28,13 +30,14 @@ export function defaults(e,camera,navigation=false) {
     }
     if(type==='camera') Object.assign(fields,{target:camera.target,fov:camera.fov,
         aperture:camera.aperture,focus:camera.focus,ortho:0,near:.001,far:10000,exposure:0,
-        temperature:0,saturation:1,contrast:1,vignette:0,bloom:0});
+        temperature:0,saturation:1,contrast:1,vignette:0,bloom:0,fog:.008});
     if(type==='sun') Object.assign(fields,{angle:.5});
     if(type==='rect') Object.assign(fields,{width:1,height:1});
     if(['spot','sun','rect'].includes(type)) fields.direction=[0,-1,0];
     if(type==='spot') Object.assign(fields,{inner:15,outer:30});
     if(['spot','point','light'].includes(type)) Object.assign(fields,{radius:0,range:1000,scattering:0});
     if(lamps.includes(type)) Object.assign(fields,{color:[1,1,1],intensity:1});
+    if(type==='sky') Object.assign(fields,{climate:v.climate??'off',fog_start:2.6,fog_color:[.67,.81,.94]});
     if(type==='sky' && v.irradiance) fields.indirect=1;
     if(type==='sky' && v.environment) Object.assign(fields,{yaw:0,exposure:0});
     const shape=v.mesh||type;
@@ -76,10 +79,10 @@ export function controls(doc,container,e,model,patch,change,focus,navigation=fal
         line.append(caption);
         const vector=Array.isArray(base);
         const value=Object.hasOwn(patch,key)?patch[key]:base;
-        if(key==='collider'){
+        if(key==='collider'||key==='climate'){
             const select=el('select');
-            select.name=key;select.setAttribute('aria-label','导航碰撞体形状');
-            for(const [shape,label] of Object.entries(colliders)) {
+            select.name=key;select.setAttribute('aria-label',key==='climate'?'场景天气':'导航碰撞体形状');
+            for(const [shape,label] of Object.entries(key==='climate'?climates:colliders)) {
                 const opt=el('option',label);opt.value=shape;select.append(opt);
             }
             select.value=value;

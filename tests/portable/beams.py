@@ -36,6 +36,11 @@ def compare(name, *command, full=False):
     lit = shoot(1, "--demo")
     assert min(lit[i]-plain[i] for i in (0, 2)) > 12
     assert abs(lit[1]-plain[1]) < 1
+    # Two opaque blockers at different depths. Both must be clear when
+    # the authored fog starts behind the far wall, even with no lamp beams.
+    near = shoot(3, "--no-hud")
+    far = shoot(4, "--no-hud", "--intro")
+    assert near[1] > far[1] + 25 and near[0] > near[1] + 12 and max(far) < 12, (near, far)
     if full:
         shutter = shoot(2, "--intro", "--demo")
         assert abs(shutter[2]-plain[2]) < 1

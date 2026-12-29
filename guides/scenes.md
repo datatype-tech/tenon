@@ -65,7 +65,9 @@ level Desk {
 | point / light | `pos`、`color`、`intensity`、`range`、`radius` |
 | spot | 在点光源字段上增加 `direction`、`inner`、`outer`，锥角单位为度 |
 | rect | `pos`、`direction`、`width`、`height`、`color`、`intensity`、`range`。单面矩形光源。强度表示整块面板的光强，面积影响高光与半影范围 |
-| sky | `zenith`、`horizon`、`ground` 三个线性 RGB 颜色 |
+| sky | `zenith`、`horizon`、`ground` 三个线性 RGB 颜色，`climate`、`fog_start`、`fog_color` 调节天气和雾 |
+
+在 `sky` 中用 `climate=clear` 开启空气散射，`fog_start` 以米为单位，默认 2.6，范围 0 到 1 亿。可选的 `fog_color` 为线性 RGB，每通道 0 到 1，覆盖天气的雾色和地平线薄霭。相机 `fog` 决定浓度，命令行 `--weather` 可覆盖关卡预设。天气还支持 `sunset`、`cloudy`、`rain`、`storm`、`snow` 和 `fog`，默认 `off`。
 
 点光与聚光灯支持 `scattering`，取值 0 到 64，默认 0。编辑器的“体积散射”可以调节光束的可见度。灯的 `range` 与锥角决定覆盖范围。使用实时画质时，先在少量局部灯上启用，再评估雾中遮挡的采样成本。
 

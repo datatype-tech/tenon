@@ -87,9 +87,7 @@ var Capture() => {
         stage.target_width=width;
         stage.target_height=height;
         var sky=view.grade.climate(weather,scene.climate,scene.lights.resolved);
-        if (!(scene.fog_start>=0.0 && scene.fog_start<=1e8)) return false;
-        sky.fog_start=scene.fog_start;
-        if (sky.style=="") return false;
+        if (sky.style=="" || !sky.atmosphere(scene)) return false;
         scene.daylight(sky);
         if (!environment.apply(scene)) return false;
         if (!import("engine.render.detail").submit(frame,scene,view,w,h,detail)) return false;
