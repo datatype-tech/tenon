@@ -49,7 +49,7 @@ vec3 shadePath(vec3 origin, vec3 dir) {
         vec3 ng = entering ? h.geometric : -h.geometric;
         vec3 n = entering ? h.n : -h.n;
         if (dot(n,dir)>=-0.00001) n = ng;
-        Material m = sampleMaterial(h.material,h.coordinate,h.footprint);
+        Material m = sampleMaterial(h.material,h.coordinate,h.footprint,h.variance);
         m.emission.w = max(m.emission.w,minRoughness);
         vec3 color = surfaceColor(m,h.p,n,h.coordinate.xyz);
         float metal = m.color.w;
@@ -163,7 +163,7 @@ void tracePixel(uvec2 local) {
     queryRay(origin,dir,s.camera.lens.z,s.camera.lens.w,false);
     if (hit.x>=0.0) {
         Contact h = contact(origin,dir);
-        Material m = sampleMaterial(h.material,h.coordinate,h.footprint);
+        Material m = sampleMaterial(h.material,h.coordinate,h.footprint,h.variance);
         result.colorDepth.w = dot(h.p-s.camera.origin.xyz,s.camera.forward.xyz);
         result.normalRoughness = vec4(h.n,m.emission.w);
         result.albedoDistance.rgb = surfaceColor(m,h.p,h.n,h.coordinate.xyz);

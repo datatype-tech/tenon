@@ -4,6 +4,13 @@ private var m=import("engine.core.math3");
 // Project the triangle onto the plane perpendicular to the ray. Store
 // the inverse Gram matrix once, independent of UV set and map transform.
 var Cone() => {
+    // Estimated unresolved normal variation, in squared GGX alpha.
+    var variance=0.0;
+    var roughness(value) => {
+        if (variance<=0.0 || value>=1.0) return value;
+        const a=value*value;
+        return math.sqrt(math.sqrt(a*a+(1.0-a*a)*variance));
+    }
     var normal=[0.0,0.0,0.0];
     var span=[0.0,0.0];
     var limit=1;

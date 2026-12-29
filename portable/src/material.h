@@ -66,8 +66,15 @@ static inline float sample_material(Paint* target, const MaterialFace* face, Vec
         Vec4 q = fetch(source, face, 3, uv);
         V3 d = add(scale(x, 2 * q.x - 1), scale(y, 2 * q.y - 1));
         V3 tilted = unit(add(scale(d, map_amount(maps[3])), scale(n, 2 * q.z - 1)));
-        if (dot(n, tilted) > 0)
+        if (dot(n, tilted) > 0) {
+            const Texture t = maps[3];
+            const float span = t.flags & MAP_UV1 ? face->secondary : face->primary;
+            const Vec4 op = source->mapping[3].uv;
+            float scale2 = t.flags & MAP_TRANSFORM ? fabsf(op.z * op.w) : 1;
+            paint.rough = map_roughness(paint.rough, t, span * span * scale2, 2 * q.x - 1,
+                                        2 * q.y - 1, 2 * q.z - 1);
             n = tilted;
+        }
     }
     float ao = 1;
     if (maps[4].width)

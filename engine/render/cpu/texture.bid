@@ -179,7 +179,16 @@ var surface(ctx,index,uv,n,ng,dir,t) => {
     if (m.dot(m.cross(a,b),n)*det<0.0) bitangent=m.mul(bitangent,-1.0);
     const q=m.sub(m.mul(filtered(id,index,3,uv,result),2.0),[1.0,1.0,1.0]);
     const tilt=m.add(m.mul(tangent,q[0]),m.mul(bitangent,q[1]));
-    const normal=m.unit(m.add(m.mul(tilt,strength(id,index,3)),m.mul(n,q[2])));
-    if (m.dot(normal,ng)>0.0) result.normal=normal;
+    const amount=strength(id,index,3);
+    const normal=m.unit(m.add(m.mul(tilt,amount),m.mul(n,q[2])));
+    if (m.dot(normal,ng)<=0.0) return result;
+    result.normal=normal;
+    if (flags/16%2==0 && q[2]>0.0) {
+        const w=api.map_info(id,index,3,1);
+        const h=api.map_info(id,index,3,2);
+        const pixels=math.abs(det)*width*width*w*h/area;
+        if (pixels>1.0 && (w>1 || h>1))
+            result.variance=math.min(1.0,pixels-1.0)*s.clamp(0.25*(0.984375-m.dot(q,q))*amount*amount,0.0,0.125);
+    }
     return result;
 }

@@ -2,7 +2,7 @@ struct Contact {
     vec3 p, n, previous, geometric;
     vec4 coordinate;
     int material;
-    float id;
+    float id, variance;
     MapCone footprint;
 };
 
@@ -31,7 +31,13 @@ void surfaceDetail(inout Contact h, Vertex a, Vertex b, Vertex c, vec3 dir) {
     if (dot(cross(ab,ac),h.n)*det<0.0) bitangent *= -1.0;
     vec3 q = sampleMap(h.material,3,t,h.coordinate,h.footprint,false)*2.0-1.0;
     vec3 mapped = normalize((tangent*q.x+bitangent*q.y)*strength(t)+h.n*q.z);
-    if (dot(mapped,h.geometric)>0.0) h.n = mapped;
+    if (dot(mapped,h.geometric)<=0.0) return;
+    h.n = mapped;
+    if ((t.w&16u)!=0u || all(equal(t.yz,uvec2(1))) || q.z<=0.) return;
+    float area=abs(det)*width*width*float(t.y)*float(t.z)/max(abs(dot(cross(ab,ac),dir)),1e-16);
+    float lost=.984375-dot(q,q);
+    float rate=strength(t);
+    h.variance=clamp(area-1.,0.,1.)*clamp(.25*lost*rate*rate,0.,.125);
 }
 
 Contact contact(vec3 origin, vec3 direction) {
@@ -50,6 +56,7 @@ Contact contact(vec3 origin, vec3 direction) {
     h.coordinate = a.coordinate*w.x+b.coordinate*w.y+c.coordinate*w.z;
     h.material = int(a.position.w);
     h.id = a.normal.w;
+    h.variance = 0.;
     h.footprint = MapCone(vec2(0),vec4(0),vec4(0),vec3(0));
     if ((s.options&7u)!=0u) surfaceDetail(h,a,b,c,direction);
     return h;

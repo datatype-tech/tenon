@@ -35,6 +35,14 @@ export async function preview({game, gpu, call, script, load, result, expected, 
         const data = await script("document.querySelector('"+(gpu?'#world':'#tenon-game')+"').toDataURL()");
         assert.match(data, /^data:image\/png;base64,/);
         fs.writeFileSync(path.join(output, end.renderer+'.png'), Buffer.from(data.split(',')[1],'base64'));
+        if (game==='patterns') {
+            await load(804,580,'?'+options.replace('albedo','roughness')+'&ticks='+ticks+'&stride=1');
+            const next=await result();
+            assert.equal(next.renderer,end.renderer);
+            assert.equal(+next.frames,ticks);
+            const layer=await script("document.querySelector('"+(gpu?'#world':'#tenon-game')+"').toDataURL()");
+            fs.writeFileSync(path.join(output,end.renderer+'.rough.png'),Buffer.from(layer.split(',')[1],'base64'));
+        }
         return;
     }
     if (game === 'transforms') {

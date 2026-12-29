@@ -105,7 +105,7 @@ float occlusion(int index,uvec4 t,vec4 coord,MapCone footprint) {
     return 1.0-strength(t)*(1.0-sampleMap(index,4,t,coord,footprint,false).x);
 }
 
-Material sampleMaterial(int index,vec4 uv,MapCone footprint) {
+Material sampleMaterial(int index,vec4 uv,MapCone footprint,float variance) {
     Material m=s.materials[index];
     if (m.maps[0].y!=0) m.color.rgb*=sampleMap(index,0,m.maps[0],uv,footprint,true);
     if (m.maps[1].y!=0) {
@@ -114,5 +114,9 @@ Material sampleMaterial(int index,vec4 uv,MapCone footprint) {
         m.emission.w*=data.g;
     }
     if (m.maps[2].y!=0) m.emission.rgb*=sampleMap(index,2,m.maps[2],uv,footprint,true);
+    if (variance>0.) {
+        float a=m.emission.w*m.emission.w;
+        m.emission.w=sqrt(sqrt(mix(a*a,1.,variance)));
+    }
     return m;
 }

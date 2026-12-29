@@ -95,6 +95,24 @@ static inline float map_amount(Texture t) {
     return (t.flags & 32u) ? ((t.flags >> 8) & 65535u) / 1024.0f : 1.0f;
 }
 
+// A linear normal mip stores a mean direction. Its squared length
+// estimates how much slope variation went unresolved. Do not apply this
+// to a magnified surface or nearest sampling. Leave room for UNORM8 noise.
+static inline float map_roughness(float rough, Texture t, float span2, float x, float y, float z) {
+    if ((t.flags & 16u) || (t.width == 1 && t.height == 1))
+        return rough;
+    float area = span2 * t.width * t.height;
+    float lost = .984375f - (x * x + y * y + z * z);
+    if (area <= 1 || lost <= 0 || z <= 0 || rough >= 1)
+        return rough;
+    // Add a bounded approximation in squared GGX alpha, before any
+    // lighting, importance sampling or secondary ray is evaluated.
+    float amount = map_amount(t);
+    float v = fminf(1, area - 1) * fminf(.125f, .25f * lost * amount * amount);
+    float a = rough * rough;
+    return sqrtf(sqrtf(a * a + (1 - a * a) * v));
+}
+
 static inline Vec4 map_sample(const uint32_t* pixels, const Texture* maps, const Mapping* ops,
                               int slot, Vec4 coord, float span0, float span1, const MapCone* cone) {
     Texture t = maps[slot];

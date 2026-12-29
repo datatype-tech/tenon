@@ -152,7 +152,17 @@ fn unpackCone(r:Ray,h:Hit,cone:f32) -> Surface {
                     let bitangent=cross(n,tangent)*sign(t*dot(plane,n));
                     let q=sample.xyz*2.0-1.0;
                     let v=safe((tangent*q.x+bitangent*q.y)*m.strength+n*q.z);
-                    if (abs(t)>1e-12 && dot(v,n)>0.0) { n=v; }
+                    if (abs(t)>1e-12 && dot(v,n)>0.0) {
+                        n=v;
+                        // Filter subpixel normal variance in squared GGX alpha.
+                        let size=m.texels*select(span.x,span.y,(m.flags&256u)!=0u);
+                        let lost=.984375-dot(q,q);
+                        if (lost>0. && size>1. && (m.flags&16u)==0u && any(m.dims!=vec2u(1))) {
+                            let amount=min(.125,.25*lost*m.strength*m.strength)*saturate(size*size-1.);
+                            let a=emission.w*emission.w;
+                            emission.w=sqrt(sqrt(mix(a*a,1.,amount)));
+                        }
+                    }
                 }
                 default: { ao=mix(1.0,sample.r,m.strength); }
             }

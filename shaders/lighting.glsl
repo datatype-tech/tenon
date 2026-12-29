@@ -11,7 +11,7 @@ vec3 visibility(vec3 p, vec3 dir, float limit) {
         queryRay(p,dir,start,limit,false);
         if (hit.x<0.0) return power;
         Contact h = contact(p,dir);
-        Material m = sampleMaterial(h.material,h.coordinate,h.footprint);
+        Material m = sampleMaterial(h.material,h.coordinate,h.footprint,h.variance);
         float r = (m.surface.y-1.0)/(m.surface.y+1.0);
         float c = dot(dir,h.geometric);
         float loss = m.surface.y==1.0 ? 0.0 : fresnel(vec3(r*r),abs(c)).x;

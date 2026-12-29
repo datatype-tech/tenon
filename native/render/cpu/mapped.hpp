@@ -32,7 +32,8 @@ struct Plane {
 };
 
 // Preserve tangent handedness on mirrored UVs and the back of two-sided geometry.
-inline V detail_normal(V a, V b, V n, V incoming, const Plane& plane, V sample, double amount) {
+inline V detail_normal(V a, V b, V n, V incoming, const Plane& plane, V sample, Texture map,
+                       double projection, float& rough) {
     const double det = plane.det();
     if (std::abs(det) < 1e-12)
         return n;
@@ -43,9 +44,12 @@ inline V detail_normal(V a, V b, V n, V incoming, const Plane& plane, V sample, 
         return n;
     const V bitangent = cross(n, tangent) * (dot(geom, n) * det < 0 ? -1 : 1);
     const V tilt = tangent * (2 * sample.x - 1) + bitangent * (2 * sample.y - 1);
-    V mapped = unit(tilt * amount + n * (2 * sample.z - 1));
+    V mapped = unit(tilt * map_amount(map) + n * (2 * sample.z - 1));
     if (dot(mapped, geom) * dot(geom, n) <= 0)
         return n;
+    rough =
+        map_roughness(rough, map, float(projection * projection * std::abs(det)),
+                      float(2 * sample.x - 1), float(2 * sample.y - 1), float(2 * sample.z - 1));
     return dot(incoming, mapped) > 0 ? mapped * (-1) : mapped;
 }
 } // namespace detail
@@ -98,8 +102,8 @@ inline float apply_maps(Material& m, Hit& h, const Scene& s, const uint32_t* pix
             plane = plane.transform(ops[3]);
         const V normal = unit(xyz(v[0].normal) * (1 - h.u - h.v) + xyz(v[1].normal) * h.u +
                               xyz(v[2].normal) * h.v);
-        const V n =
-            detail::detail_normal(a, b, normal, incoming, plane, fetch(3), map_amount(m.maps[3]));
+        const V n = detail::detail_normal(a, b, normal, incoming, plane, fetch(3), m.maps[3],
+                                          projection, m.emission.w);
         h.n = dot(n, incoming) > 0 ? n * (-1) : n;
     }
     return m.maps[4].width ? 1 - map_amount(m.maps[4]) * (1 - float(fetch(4).x)) : 1;
