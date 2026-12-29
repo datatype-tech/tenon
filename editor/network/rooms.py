@@ -55,24 +55,55 @@ class Player:
             self.vx = self.vz = self.buttons = 0
 
 
+@dataclass
+class Beacons:
+    mask: int = 0
+    first: int = -1
+
+    def sample(self, room, tick):
+        # All positions and distances are integer millimetres. Only the
+        # server can publish the first step with two simultaneous signals.
+        mask = 0
+        for player in room.values():
+            if player.buttons & 1:
+                for bit, x in ((1, -4000), (2, 4000)):
+                    if (player.x - x) ** 2 + (player.z - 1500) ** 2 <= 1800 ** 2:
+                        mask |= bit
+        self.mask = mask
+        if mask == 3 and self.first < 0:
+            self.first = tick
+
+
 class Rooms:
     def __init__(self):
         self.lock = threading.Lock()
         self.tick = 0
         self.serial = 0
         self.groups = {}
+        self.beacons = {}
 
     def advance(self, tick):
         if tick <= self.tick:
             return
         for name, room in list(self.groups.items()):
+            previous = self.tick
+            objective = self.beacons.get(name)
+            if objective:
+                # A visit can start and end between consecutive requests.
+                # Past HOLD steps all current controls have expired.
+                for step in range(previous + 1, min(tick, previous + HOLD) + 1):
+                    for player in room.values():
+                        player.advance(step - 1, step)
+                    objective.sample(room, step)
+                    previous = step
             for key, player in list(room.items()):
                 if tick - player.tick >= EXPIRE:
                     del room[key]
-                else:
-                    player.advance(self.tick, tick)
+                elif previous < tick:
+                    player.advance(previous, tick)
             if not room:
                 del self.groups[name]
+                self.beacons.pop(name, None)
         self.tick = tick
 
     def exchange(self, data, tick):
@@ -87,9 +118,16 @@ class Rooms:
             self.advance(tick)
             group = self.groups.get(name)
             if op == "join":
+                mode = data.get("mode", "free")
+                if mode not in ("free", "beacons"):
+                    raise Rejected(400, "unknown room mode")
+                if group is not None and (mode == "beacons") != (name in self.beacons):
+                    raise Rejected(409, "room mode mismatch")
                 if group is None and len(self.groups) >= MAX_ROOMS:
                     raise Rejected(503, "room limit")
                 group = self.groups.setdefault(name, {})
+                if mode == "beacons":
+                    self.beacons.setdefault(name, Beacons())
                 if len(group) >= MAX_PLAYERS:
                     raise Rejected(409, "room full")
                 self.serial += 1
@@ -109,11 +147,18 @@ class Rooms:
                     del group[key]
                     if not group:
                         del self.groups[name]
+                        self.beacons.pop(name, None)
+                    elif name in self.beacons:
+                        self.beacons[name].sample(group, self.tick)
                     return {"v": 1, "left": True}
                 player = group[key]
                 player.controls(data, self.tick)
             reply = {"v": 1, "tick": self.tick, "rate": RATE, "you": player.id,
                      "players": [[p.id, p.seq, p.x, p.z, p.buttons] for p in group.values()]}
+            if name in self.beacons:
+                objective = self.beacons[name]
+                objective.sample(group, self.tick)
+                reply["beacons"] = [objective.mask, objective.first]
             if op == "join":
                 reply["lease"] = key
             return reply

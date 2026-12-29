@@ -24,6 +24,7 @@ var Room() => {
     private var since=0.0;
     private var interval=0.0;
     private var failures=0;
+    private var signals=false;
     private var current=states.Snapshot();
     private var forecast=motion.Prediction();
 
@@ -43,6 +44,8 @@ var Room() => {
     var rendered(key) => key>0 && key==current.local ? forecast.position() : current.position(key);
     var correction() => forecast.error();
     var buttons(key) => current.buttons(key);
+    var beacons() => current.mask;
+    var linked_at() => current.linked;
     var acknowledged() => current.ack(current.local);
     var close() => {
         channel.close();
@@ -68,13 +71,18 @@ var Room() => {
         interval=0.0;
         return true;
     }
-    var connect(url,name) => {
+    var connect(url,name) => this.join(url,name,false);
+    var connect_beacons(url,name) => this.join(url,name,true);
+    private var join(url,name,beacons) => {
         if ((state!="closed" && state!="error") || !valid(name,32)) return false;
         if (!channel.open(url,2000)) return this.fail(wire.failed);
         room=name;
         state="joining";
         error=0; seq=0; failures=0; retries=0; latency=0.0;
-        return this.send("join",json.object());
+        signals=beacons;
+        var body=json.object();
+        if (beacons) body=body.put("mode",json.from_string("beacons"));
+        return this.send("join",body);
     }
     var leave() => {
         if (state!="playing") return false;
@@ -97,7 +105,8 @@ var Room() => {
         const body=std.result(json.parse(channel.reply));
         if (!body.ok) return this.fail(wire.bad_text);
         var snapshot=states.Snapshot();
-        if (!snapshot.decode(body.value,current,seq)) return this.fail(wire.bad_text);
+        if (!snapshot.decode(body.value,current,seq) ||
+            (signals && !snapshot.objective(body.value,current))) return this.fail(wire.bad_text);
         if (op=="join") {
             const key=std.result(body.value.get("lease").string());
             if (!key.ok || !valid(key.value,64)) return this.fail(wire.bad_text);

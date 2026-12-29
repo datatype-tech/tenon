@@ -11,6 +11,20 @@ var number(value) => {
 var Snapshot() => {
     var tick= -1;
     var local=0;
+    var mask= -1;
+    var linked= -1;
+    var objective(doc,previous) => {
+        const pair=doc.get("beacons");
+        if (pair.kind()!="array" || pair.length()!=2) return false;
+        const bits=number(pair.at(0));
+        const first=number(pair.at(1));
+        if (bits<0 || bits>3 || first< -1 || first>tick || (bits==3 && first<0) ||
+            (previous.linked>=0 && first!=previous.linked) ||
+            (previous.linked<0 && first>=0 && first<previous.tick)) return false;
+        mask=bits;
+        linked=first;
+        return true;
+    }
     // Fixed arrays copy by value. Nothing in the snapshot can retain a
     // pointer into the temporary JSON packet after it has been accepted.
     private var used=0;
@@ -52,7 +66,7 @@ var Snapshot() => {
     var decode(doc,previous,expected) => {
         if (doc.kind()!="object" || number(doc.get("v"))!=1 || number(doc.get("rate"))!=30)
             return false;
-        used=0; elapsed=0.0; duration=0.0;
+        used=0; elapsed=0.0; duration=0.0; mask= -1; linked= -1;
         tick=number(doc.get("tick"));
         local=number(doc.get("you"));
         if (local<=0 || tick<0 || tick<previous.tick || (previous.local>0 && previous.local!=local))

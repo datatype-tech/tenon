@@ -19,6 +19,15 @@ private var snapshots() => {
     b.advance(0.1);
     check.assert(b.position(1)[0]==0.8 && !profiles.Snapshot().decode(base,b,5) &&
         !profiles.Snapshot().decode(moved,a,9),"ignore stale tick or wrong acknowledgement");
+    var signal=profiles.Snapshot();
+    const win=moved.put("beacons",json.parse("[3,32]"));
+    check.assert(signal.decode(win,a,6) && signal.objective(win,a) && signal.mask==3 && signal.linked==32,
+        "authoritative scoring across ticks");
+    for (pair in ["[]","[3,-1]","[2,34]","[7,32]","[1,31]","[1,-1]","[false,32]"]) {
+        var next=profiles.Snapshot();
+        const invalid=moved.put("beacons",json.parse(pair));
+        check.assert(next.decode(invalid,signal,6) && !next.objective(invalid,signal),"invalid or lost result");
+    }
     var rows=json.array();
     for (i in 1..9) {
         rows=rows.append(json.array().append(json.from_integer(i)).append(json.from_integer(7))
@@ -69,5 +78,13 @@ var main() => {
     check.assert(ok && b.local()!=old && a.has(b.local()) && b.count()==2,"explicit reconnect");
     a.close();
     b.close();
+    check.assert(a.connect_beacons(url,"arena"),"request beacon scoring");
+    for (i in 0..20) {
+        a.update(0.01,0.0,0.0,0);
+        time.sleep(0.01);
+    }
+    check.assert(a.state=="playing" && a.beacons()==0 && a.linked_at()== -1 &&
+        a.rendered(a.local())[0]==a.target(a.local())[0],"new authoritative room");
+    a.close();
     return check.report();
 }

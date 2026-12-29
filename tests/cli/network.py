@@ -16,6 +16,7 @@ import time
 
 root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "editor/network"))
+from beacons import objectives
 from rooms import EXPIRE, HOLD, MAX_PLAYERS, MAX_ROOMS, Rejected, Rooms
 
 app, bid, library = sys.argv[1:]
@@ -168,5 +169,6 @@ def clients():
 
 
 protocol()
+objectives(rejected)
 channel()
 clients()
