@@ -10,7 +10,7 @@ export function shared(){
     const t=S.tab,model=S.scene.model
     const rows=selected().map(name=>{
         const obj=S.scene.byName.get(name)
-        const base=defaults(obj,model.camera)
+        const base=defaults(obj,model.camera,true)
         if(obj.properties?.material)base.material=obj.properties.material
         const initial={...base,...t.fields?.get(name)}
         return {name,base,initial,values:{...initial},id:obj.handle}
@@ -39,12 +39,12 @@ export function shared(){
         const select=field.querySelector('select')
         if(select){
             const min=Math.min(...rows.map(r=>r.id))
-            for(const option of [...select.options]){
+            for(const option of key==='material'?[...select.options]:[]){
                 if(S.scene.byName.get(option.value).handle>min)option.remove()
             }
             if(!select.options.length)return false
             if(rows.some(r=>r.initial[key]!==lead.initial[key])){
-                select.add(new Option('多种材质','',true,true),0)
+                select.add(new Option(key==='material'?'多种材质':'多种形状','',true,true),0)
                 select.options[0].disabled=true
             }
             field.querySelector('button')?.remove()

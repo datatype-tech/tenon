@@ -1,4 +1,6 @@
+const colliders={none:'不阻挡',box:'盒子',sphere:'球体',cylinder:'圆柱体',capsule:'胶囊体'};
 const labels={
+    collider:'形状',collider_size:'尺寸',collider_offset:'偏移',
     segments:'环向分段',attenuation_color:'介质透光色',attenuation_distance:'参考厚度',
     indirect:'间接光权重',pos:'位置',rot:'旋转 °',size:'缩放',target:'目标点',up:'上方向',direction:'方向',color:'颜色',emission:'自发光',
     tint:'染色',metallic:'金属度',roughness:'粗糙度',transmission:'透射率',ior:'折射率',opacity:'不透明度',cutoff:'裁切阈值',
@@ -15,7 +17,7 @@ const linear=s=>s<=.04045?s/12.92:((s+.055)/1.055)**2.4;
 const srgb=x=>x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055;
 const hex=rgb=>'#'+rgb.map(x=>Math.round(Math.min(1,Math.max(0,srgb(x)))*255).toString(16).padStart(2,'0')).join('');
 
-export function defaults(e,camera) {
+export function defaults(e,camera,navigation=false) {
     const v=e.properties||{}, type=v.type||e.kind, local=e.local, fields={};
     if(type!=='material' && type!=='sky') {
         fields.pos=[local[3],local[7],local[11]];
@@ -44,20 +46,27 @@ export function defaults(e,camera) {
         fields.attenuation_distance=1;
         if(v.attenuation_distance) fields.attenuation_color=[1,1,1];
     }
+    if(navigation && fields.size) {
+        const auto=['box','cube','bevel'].includes(shape)?'box':['sphere','cylinder'].includes(shape)?shape:'none';
+        fields.collider=v.collider??auto;
+        fields.collider_size=[1,1,1];
+        fields.collider_offset=[0,0,0];
+    }
     for(const [k,x] of Object.entries(v)) {
+        if(k.startsWith('collider') && (!Object.hasOwn(fields,k)||k==='collider'))continue;
         if(Object.hasOwn(labels,k) && (typeof x==='number' ||
             (Array.isArray(x) && x.length===3 && x.every(Number.isFinite)))) fields[k]=x;
     }
     return fields;
 }
 
-export function controls(doc,container,e,model,patch,change,focus) {
+export function controls(doc,container,e,model,patch,change,focus,navigation=false) {
     function el(tag,text='') {
         const node=doc.createElement(tag);
         node.textContent=text;return node;
     }
     const v=e.properties||{};
-    const data=defaults(e,model.camera);
+    const data=defaults(e,model.camera,navigation);
     const row=el('div');row.className='field-title';
     row.append(el('h3',e.name),el('small',v.type||e.kind));
     container.append(row);
@@ -67,6 +76,19 @@ export function controls(doc,container,e,model,patch,change,focus) {
         line.append(caption);
         const vector=Array.isArray(base);
         const value=Object.hasOwn(patch,key)?patch[key]:base;
+        if(key==='collider'){
+            const select=el('select');
+            select.name=key;select.setAttribute('aria-label','导航碰撞体形状');
+            for(const [shape,label] of Object.entries(colliders)) {
+                const opt=el('option',label);opt.value=shape;select.append(opt);
+            }
+            select.value=value;
+            select.onchange=()=>{
+                line.classList.toggle('changed',select.value!==base);
+                change(e.name,key,base,select.value);
+            };
+            line.append(select);container.append(line);continue;
+        }
         const values=vector?value.slice():[value];
         const tinted=vector && palette.includes(key);
         let color;
@@ -74,7 +96,7 @@ export function controls(doc,container,e,model,patch,change,focus) {
         function send(index) {
             const result=vector?values.slice():values[0];
             line.classList.toggle('changed',JSON.stringify(result)!==JSON.stringify(base));
-            line.classList.toggle('invalid',!values.every(Number.isFinite));
+            line.classList.toggle('invalid',!values.every(n=>Number.isFinite(n)&&(key!=='collider_size'||n>0)));
             change(e.name,key,base,result,index);
         }
         if(tinted) {

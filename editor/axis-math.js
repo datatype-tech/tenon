@@ -7,7 +7,7 @@ const cross=(a,b)=>a.map((_,i)=>a[(i+1)%3]*b[(i+2)%3]-a[(i+2)%3]*b[(i+1)%3])
 const sub=(a,b)=>a.map((x,i)=>x-b[i])
 const basis=[[1,0,0],[0,1,0],[0,0,1]]
 
-function oriented(rotation) {
+export function oriented(rotation) {
     const [x,y,z]=rotation.map(a=>a*Math.PI/180)
     const cx=Math.cos(x),sx=Math.sin(x),cy=Math.cos(y),sy=Math.sin(y),cz=Math.cos(z),sz=Math.sin(z)
     const rotZ=([a,b,c])=>[cz*a-sz*b,sz*a+cz*b,c]

@@ -9,7 +9,17 @@ private var number(v) => {
 }
 
 private var editable(key,v) => {
-    for (field in ["pos","rot","size","target","direction","up","color","emission","tint","attenuation_color","horizon","ground","zenith"]) {
+    if (key=="collider") {
+        if (v.kind()!="string") return false;
+        const shape=v.string();
+        return shape=="none" || shape=="box" || shape=="cylinder" || shape=="capsule" || shape=="sphere";
+    }
+    if (key=="collider_size") {
+        if (v.kind()!="array" || v.length()!=3) return false;
+        for (i in 0..3) if (!number(v.at(i)) || !(v.at(i).number()>0.0)) return false;
+        return true;
+    }
+    for (field in ["pos","rot","size","collider_offset","target","direction","up","color","emission","tint","attenuation_color","horizon","ground","zenith"]) {
         if (field==key) return v.kind()=="array" && v.length()==3 &&
             number(v.at(0)) && number(v.at(1)) && number(v.at(2));
     }

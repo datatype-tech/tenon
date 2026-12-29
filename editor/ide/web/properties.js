@@ -8,6 +8,7 @@ import {batchToolbar,batchMenu,canUnwrap,ungroup} from './batch.js'
 import {shared} from './batch-fields.js'
 import {linked} from './structure.js'
 import {openSurfaces,materialLink} from './surface-editor.js'
+import {enableProxies,proxyGroup} from './route-proxy.js'
 import {controls} from './fields.js'
 import {changeField,clearFields,validFields} from './changes.js'
 import {confirm} from './dialogs.js'
@@ -73,8 +74,8 @@ function prefab(root,name) {
 function objectFields(root,n,batch) {
     const name=n.name,type=n.properties.type||n.kind,scene=S.scene
     const buffer=el('div')
-    controls(document,buffer,n,scene.model,S.tab.fields?.get(name)||{},batch?.change||changeField.bind(null,S.tab),id=>act.select(id))
-    let transformBox,lensBox,styleBox
+    controls(document,buffer,n,scene.model,S.tab.fields?.get(name)||{},batch?.change||changeField.bind(null,S.tab),id=>act.select(id),true)
+    let transformBox,lensBox,styleBox,colliderBox
     for(const row of buffer.querySelectorAll('.field')) {
         const key=row.querySelector('input[type=number],select')?.name.split('.')[0]
         if(!key||batch&&!batch.keep(row,key))continue
@@ -91,6 +92,9 @@ function objectFields(root,n,batch) {
         if(transform.includes(key)){
             transformBox??=group(root,'Move3d','变换','局部')
             transformBox.append(row)
+        }else if(key.startsWith('collider')){
+            colliderBox??=proxyGroup(root,group)
+            colliderBox.append(row)
         }else if(slots.includes(key)){
             lensBox??=group(root,type==='camera'?'Camera':'Compass',type==='camera'?'镜头':'方向')
             lensBox.append(row)
@@ -150,6 +154,7 @@ export function properties(root) {
     actions(root);bind(n,root)
 }
 export function propertyActions() {
+    enableProxies()
     act.openSurfaces=openSurfaces
     on('fields',status)
     $('inspector').addEventListener('keydown',e=>{

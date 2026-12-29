@@ -5,7 +5,8 @@ import {confirm} from './dialogs.js'
 
 const valid=n=>typeof n==='string'||(Array.isArray(n)?n:[n]).every(Number.isFinite)
 export function validFields(t) {
-    return !t?.fields||[...t.fields.values()].every(obj=>Object.values(obj).every(valid))
+    return !t?.fields||[...t.fields.values()].every(obj=>Object.entries(obj).every(([k,v])=>
+        valid(v)&&(k!=='collider_size'||Array.isArray(v)&&v.every(n=>n>0))))
 }
 export function clearFields(t) {
     delete t.fields;delete t.fieldSource
@@ -30,7 +31,7 @@ function batchSource(view,edits){
         const n=view.entries.get(entity),add=[]
         if(!n||entity==='Game'||chars[n.body-1]!=='{')throw Error('实体结构已更改，请刷新关卡')
         for(const [key,value] of Object.entries(fields)){
-            if(!/^[a-z_]+$/.test(key)||typeof value==='string'&&key!=='material')throw Error('不支持的检查器字段')
+            if(!/^[a-z_]+$/.test(key)||typeof value==='string'&&!['collider','material'].includes(key))throw Error('不支持的检查器字段')
             const span=n.spans[key],text=JSON.stringify(value)
             if(span)patch.push([...span,text])
             else add.push(' '+key+'='+text+';')

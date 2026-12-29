@@ -29,6 +29,39 @@ await browser(false,async({call,script,errors})=>{
     await call('Page.navigate',{url:process.argv[2]})
     await login()
     await until('app.scene?.path===app.tab?.path&&app.scene?.input===app.tab.text')
+    // Inspect nested and imported meshes using their real parent and camera;
+    // a temporary collision proxy must leave the saved scene unchanged.
+    const entity=tour?'Statue':'Amber'
+    await script('window.target='+JSON.stringify(entity)+';api.select(target);document.querySelector(".proxy-settings").open=true')
+    const field=async(name,v)=>evaluate('const n=document.querySelector(\'[name="'+name+'"]\');n.value='+
+        JSON.stringify(v)+'; n.dispatchEvent(new Event(n.tagName==="SELECT"?"change":"input",{bubbles:true}))')
+    await field('collider','capsule')
+    await until('!!document.querySelector("#navigation-proxies path")')
+    const path=()=>script('document.querySelector("#navigation-proxies path")?.getAttribute("d")')
+    const beforeScale=await path()
+    assert(!beforeScale.includes('NaN'))
+    await field('collider_size.1',0)
+    assert(await script('document.querySelector(".property-apply .primary").disabled'))
+    await field('collider_size.1',1.9)
+    await field('collider_offset.0',.11)
+    await wait(90)
+    assert.notEqual(await path(),beforeScale)
+    assert(await evaluate('return await api.applyFields()'),await script('app.issues'))
+    assert.deepEqual(await script('((p)=>[p.collider,p.collider_size,p.collider_offset])(app.scene.byName.get(target).properties)'),
+        ['capsule',[1,1.9,1],[.11,0,0]])
+    await script('editor.undo()')
+    await until('app.tab.saved===app.scene.input&&app.scene.byName.get(target).properties.collider===undefined')
+    if(!tour){
+        await script('api.select(["Amber","Pearl"])')
+        await field('collider','box')
+        await until('document.querySelectorAll("#navigation-proxies path").length===2')
+        assert(await evaluate('return await api.applyFields()'),await script('app.issues'))
+        assert(await script('["Amber","Pearl"].every(k=>app.scene.byName.get(k).properties.collider==="box")'))
+        await script('editor.undo()')
+        await until('app.tab.saved===app.scene.input')
+    }
+    await script('document.querySelector(".proxy-settings").open=false')
+    await until('!document.querySelector("#navigation-proxies path")')
     await click('#nav-build')
     await until('document.querySelector("#route-floor")?.value==="Floor"')
     const cell=async value=>script('window.a=document.querySelector(".nav-numbers input");a.value='+value+
