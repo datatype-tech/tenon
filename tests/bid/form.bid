@@ -4,6 +4,16 @@ private var settings=import("samples.game.settings");
 private var replay=import("engine.gameplay.replay");
 private var cmd=import("engine.gameplay.command");
 
+private var Effects() => {
+    var values=import("std.collections").numbers();
+    var send(low,high,ms) => {
+        values.push(low);
+        values.push(high);
+        values.push(ms);
+        return 1;
+    }
+}
+
 var main() => {
     const row=import("engine.ui.layout").Box(0.0,0.0,200.0,30.0);
     const span=form.Form().track(row);
@@ -33,6 +43,21 @@ var main() => {
     test.assert(e.consume()==0 && !e.post(256),"empty");
 
     const pad=import("engine.ui.pad").Pad();
+    const controls=pad;
+    const effects=Effects();
+    test.assert(!controls.rumble(0.2,0.4,100),"skip keyboard input");
+    pad.update(3);
+    test.assert(!controls.rumble(0.0,0.0,-1) && !controls.rumble(0.0,0.0,1001) &&
+        !controls.rumble(0.1,1.1,10) && !controls.rumble(-0.1,1.0,10),"motor bounds");
+    test.assert(controls.rumble(0.1,0.2,130) && controls.rumble(0.5,1.0,80),"queue pulse");
+    pad.feedback(effects.send);
+    pad.feedback(effects.send);
+    test.assert(effects.values.length()==3 && effects.values.get(0)==32768 &&
+        effects.values.get(1)==65535 && effects.values.get(2)==80,"latest pulse, shared pad");
+    pad.update(4);
+    test.assert(controls.rumble(0.0,0.7,30) && controls.silence(),"cancel");
+    pad.feedback(effects.send);
+    test.assert(effects.values.length()==6 && effects.values.get(5)==0,"stop motor");
     test.assert(pad.hint("A D","前后") && !pad.hint("","空") && !pad.hint("F","多\n行"),"hint labels");
     test.assert(!pad.button("upper","pause","P","Pause") && !pad.button("left","other","?","Unknown"),
         "reject unbound controls");

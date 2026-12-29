@@ -12,6 +12,11 @@
 #define HOST(name) __attribute__((import_module("tenon"), import_name(#name)))
 HOST(open)
 extern int browser_open(const char* title, int32_t* options, int count);
+HOST(rumble)
+extern int browser_rumble(int low, int high, int ms);
+int32_t tenon_platform_rumble(int32_t low, int32_t high, int32_t ms) {
+    return browser_rumble(low, high, ms);
+}
 HOST(pad)
 extern int browser_pad(int kind, int mask, const char* mark, const char* label);
 HOST(graphics)

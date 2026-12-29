@@ -11,6 +11,14 @@
         }                                                                                          \
     } while (0)
 
+static Uint16 slow, fast;
+static bool SDLCALL motors(void* data, Uint16 lo, Uint16 hi) {
+    (void)data;
+    slow = lo;
+    fast = hi;
+    return true;
+}
+
 int main(void) {
     CHECK(tenon_platform_open(80, 64, "Tenon input"));
     CHECK(tenon_platform_poll() == 1);
@@ -62,10 +70,12 @@ int main(void) {
     CHECK(tenon_platform_button(0, key) == 4 && tenon_platform_button(1, SDL_BUTTON_LEFT) == 4);
     CHECK(tenon_platform_axis(1, 2) == 0 && tenon_platform_axis(1, 5) == 0);
 
+    CHECK(!tenon_platform_rumble(1, 1, 1));
     SDL_VirtualJoystickDesc pad = {.version = sizeof(pad),
                                    .type = SDL_JOYSTICK_TYPE_GAMEPAD,
                                    .naxes = SDL_GAMEPAD_AXIS_COUNT,
                                    .nbuttons = SDL_GAMEPAD_BUTTON_COUNT,
+                                   .Rumble = motors,
                                    .name = "Tenon virtual pad"};
     SDL_JoystickID id = SDL_AttachVirtualJoystick(&pad);
     CHECK(id && tenon_platform_poll() == 1);
@@ -77,9 +87,21 @@ int main(void) {
     CHECK(tenon_platform_device() == 4);
     CHECK(tenon_platform_axis(2, SDL_GAMEPAD_AXIS_LEFTX) == -1);
     CHECK(tenon_platform_button(2, SDL_GAMEPAD_BUTTON_SOUTH) == 3);
+    SDL_Event gained = {.type = SDL_EVENT_WINDOW_FOCUS_GAINED};
+    CHECK(SDL_PushEvent(&gained) && tenon_platform_poll() == 1);
+    CHECK(!tenon_platform_rumble(-1, 1, 1) && !tenon_platform_rumble(1, 65536, 1));
+    CHECK(!tenon_platform_rumble(1, 1, 1001));
+    CHECK(tenon_platform_rumble(1250, 32000, 300) && slow == 1250 && fast == 32000);
+    CHECK(tenon_platform_rumble(64000, 200, 300) && slow == 64000 && fast == 200);
+    CHECK(SDL_PushEvent(&lost) && tenon_platform_poll() == 1);
+    CHECK(!slow && !fast && !tenon_platform_rumble(1250, 1, 10));
+    CHECK(SDL_PushEvent(&gained) && tenon_platform_poll() == 1);
+    CHECK(tenon_platform_rumble(122, 321, 20) && slow == 122 && fast == 321);
+    CHECK(tenon_platform_rumble(0, 0, 0) && !slow && !fast);
     SDL_CloseJoystick(joystick);
     CHECK(SDL_DetachVirtualJoystick(id) && tenon_platform_poll() == 1);
     CHECK(tenon_platform_device() == 0);
+    CHECK(!tenon_platform_rumble(100, 500, 40));
     CHECK(tenon_platform_axis(2, SDL_GAMEPAD_AXIS_LEFTX) == 0);
     CHECK(!(tenon_platform_button(2, SDL_GAMEPAD_BUTTON_SOUTH) & 1));
 

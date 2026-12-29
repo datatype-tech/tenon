@@ -179,6 +179,7 @@ void port_caption(const char* title) {
         SetWindowTextW(window, caption);
 }
 void port_close_window(void) {
+    port_reset_keys();
     tenon_platform_writing(0, 0, 0, 0);
     DestroyWindow(window);
 }

@@ -10,3 +10,4 @@ native/text_sdl.h
 native/audio.h
 native/audio/clip_stream.h
 native/portable.h
+native/platform.h

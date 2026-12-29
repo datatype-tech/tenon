@@ -69,6 +69,23 @@ if (!pad.hint("A D",zh ? "移动" : "Move") ||
 - Linux 使用 SDL3 Gamepad。Windows 独立播放器支持四个 XInput 槽位和 Sony DualShock 4、DualSense、DualSense Edge 的原始输入。若系统将手柄映射为 Xbox，提示也可能切换成通用手柄样式。
 - 标准布局将 × 映射为跳跃或确认，○ 为防御或返回，□ 为射击，△ 为暂停。R1 冲刺，L2 防御，R2 射击，Options 确认。功能取决于游戏对命令的使用。
 
+### 手柄振动
+
+游戏可用 [Pad](../engine/ui/pad.bid) 在交互发生时请求双马达振动。示例中 `pad` 是 `begin(options)` 时保存的 `options.game.pad`。把输出放在模拟事件里，确保相同事件只处理一次。
+
+```bid
+var feedback(confirmed,paused) => {
+    if (paused) pad.silence();
+    else if (confirmed) pad.rumble(0.38,0.44,118);
+}
+```
+
+- 前两个参数分别是低频和高频马达强度，范围 0.0 到 1.0。时长为 0 到 1000 的整数毫秒。零时长、两个强度都为零或 `pad.silence()` 都会请求停止。
+- `pad.controller()` 表示当前输入来自普通手柄或 PlayStation 手柄。`pad.rumble` 返回是否接受了请求。设备可能不提供马达，浏览器也可能拒绝调用，游戏判定应独立于返回值。
+- 每个显示周期保留最后一个请求，避免赶帧时连续叠加。窗口失焦、断开手柄或切换目标时停止。演示、回放和无窗口运行不向硬件发请求，振动不会写入输入带。
+- Linux 使用 SDL，Windows 独立客户端使用 XInput。原始 Sony HID 通道只接收输入。网页需要浏览器向当前控制器提供 `dual-rumble`，并且游戏页面拥有焦点。桌面启动前设 `TENON_RUMBLE=0` 或在网页地址中加 `?rumble=0` 可关闭振动。
+- [子午庭](../samples/meridian/panel.bid) 演示了怎样在进入对准范围时提示一次，并为失误、成功和通关选择不同的强度。
+
 ## 图集与逐帧动画
 
 将一张从左向右排列的四帧图集放到项目 `assets/signal.png`，每帧 32 × 32 像素。示例模块在初始化时读入，游戏每次绘制时传入当前模拟步，退出时调用 `close`。

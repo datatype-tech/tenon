@@ -18,7 +18,7 @@ globalThis.document = Object.assign(new EventTarget(),{
 });
 let connected;
 Object.defineProperty(globalThis,'navigator',{value:{getGamepads:()=>connected}});
-const {sample, keep, remap, bind} = controls(canvas, ()=>{});
+const {sample, keep, remap, bind, rumble} = controls(canvas, ()=>{});
 const values = new Int32Array(11);
 function next(skip=false) {
     sample(values,0,skip);
@@ -103,3 +103,48 @@ physical.buttons = [];
 next();
 physical.buttons[0] = {pressed:true};
 assert.equal(next()[1],1024);
+
+const pulses = [], stopped = [];
+function motor(index) {
+    return {
+        effects:['dual-rumble'],
+        playEffect(type,data){ pulses.push([index,type,data]); return Promise.resolve('complete'); },
+        reset(){ stopped.push(index); return Promise.resolve('complete'); }
+    };
+}
+physical.vibrationActuator = motor(0);
+next();
+assert.equal(rumble(65535,32768,80),1);
+assert.deepEqual(pulses[0],[0,'dual-rumble',{
+    duration:80,startDelay:0,strongMagnitude:1,weakMagnitude:32768/65535
+}]);
+assert.equal(rumble(1,2,1001),0);
+assert.equal(rumble(-1,2,50),0);
+physical.buttons = [];
+next();
+assert.equal(rumble(5,120,80),1);
+const second = {id:'Standard',mapping:'standard',axes:[],buttons:[{pressed:true}],vibrationActuator:motor(1)};
+connected.push(second);
+next();
+assert.deepEqual(stopped,[0]);
+rumble(1,2,3);
+assert.equal(pulses.at(-1)[0],1);
+second.connected = false;
+next();
+assert.deepEqual(stopped,[0,1]);
+assert.equal(rumble(300,600,12),0);
+physical.buttons[0]={pressed:true};
+next();
+rumble(1,2,3);
+window.dispatchEvent(new Event('blur'));
+assert.deepEqual(stopped,[0,1,0]);
+assert.equal(rumble(1,2,3),0);
+next();
+physical.vibrationActuator.playEffect = ()=>Promise.reject(new Error('Controller denied'));
+rumble(1,2,3);
+await new Promise(r=>setTimeout(r,0));
+physical.vibrationActuator.playEffect = ()=>{ throw new Error('Unavailable'); };
+assert.equal(rumble(1,2,3),0);
+physical.vibrationActuator = null;
+next();
+assert.equal(rumble(1,2,3),0);

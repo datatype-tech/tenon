@@ -29,6 +29,7 @@ var Meridian() => {
         if (trace.tracking("alignment")) trace.mark("alignment","game/meridian.bid",29,json.object()
             .put("yaw",json.from_number(state.yaw)).put("height",json.from_number(state.height))
             .put("locks",json.from_integer(state.locks)).put("paused",json.from_bool(state.paused)));
+        panel.feedback(state,command);
         sound.update(state.signal,state.paused,command.mute);
         return true;
     }

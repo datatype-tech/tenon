@@ -1,10 +1,14 @@
 #include "text_sdl.h"
+#include "feedback_sdl.h"
 #include "../platform.h"
 #include "input.h"
 #include <string.h>
 
 enum { HELD = 1, PRESSED = 2, RELEASED = 4, MOUSE_CODES = 9 };
 static SDL_Gamepad* pad;
+int32_t tenon_platform_rumble(int32_t low, int32_t high, int32_t ms) {
+    return feedback_send(pad, low, high, ms);
+}
 static uint8_t keys[SDL_SCANCODE_COUNT], mouse[MOUSE_CODES], buttons[SDL_GAMEPAD_BUTTON_COUNT];
 static float axes[8];
 static int32_t device;
@@ -33,9 +37,11 @@ void input_connect(void) {
 }
 
 void input_reset(void) {
+    feedback_send(pad, 0, 0, 0);
     if (pad)
         SDL_CloseGamepad(pad);
     pad = NULL;
+    feedback_focus(NULL, true);
     memset(keys, 0, sizeof(keys));
     memset(mouse, 0, sizeof(mouse));
     memset(buttons, 0, sizeof(buttons));
@@ -83,7 +89,11 @@ int32_t tenon_platform_poll(void) {
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             active = false;
             break;
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            feedback_focus(pad, true);
+            break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            feedback_focus(pad, false);
             release(keys, sizeof(keys));
             release(mouse, sizeof(mouse));
             release(buttons, sizeof(buttons));
@@ -128,6 +138,7 @@ int32_t tenon_platform_poll(void) {
             break;
         case SDL_EVENT_GAMEPAD_REMOVED:
             if (pad && event.gdevice.which == SDL_GetGamepadID(pad)) {
+                feedback_send(pad, 0, 0, 0);
                 SDL_CloseGamepad(pad);
                 pad = NULL;
                 if (device >= 3)

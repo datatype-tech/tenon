@@ -113,6 +113,7 @@ var Loop() => {
                 if (cfg.replay!="") target=math.min(target,cfg.tape.ticks*800);
             }
             if (!this.advance(game,options,target)) return false;
+            if (options.window && !cfg.demo && cfg.replay=="") cfg.pad.feedback(platform.rumble);
             if (window && scripts.take_stop()) capture.monitor.pause_script(frames+1);
             if (options.window && !game.live(0.24)) return false;
             const final=frames+1==options.frames ||

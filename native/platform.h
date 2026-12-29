@@ -21,6 +21,8 @@ int32_t tenon_platform_button(int32_t device, int32_t code);
 double tenon_platform_axis(int32_t device, int32_t code);
 /* Last input family: keyboard, touch, mouse, PlayStation or other pad. */
 int32_t tenon_platform_device(void);
+/* Two unsigned 16-bit motor strengths, 1..1000 milliseconds. Zero stops. */
+int32_t tenon_platform_rumble(int32_t low, int32_t high, int32_t milliseconds);
 /* Unscaled image coordinates, negative outside. Axes 2 and 3 are the press origin. */
 double tenon_platform_pointer(int32_t axis);
 int32_t tenon_platform_base_byte(int32_t offset);

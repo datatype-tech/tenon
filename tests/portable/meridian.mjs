@@ -24,6 +24,7 @@ export async function meridian({script,call,load,result,capture,expected,ticks,g
         fs.writeFileSync(path.join(output, 'atrium.png'), Buffer.from(shot.data,'base64'));
         await capture('start');
     }
+    await controller({call,script,load,result});
     await wall({script,call,load,result,gpu});
     // A real-time high-effects game defaults to TAA. Fixed captures above
     // still take the same exact samples independent of the presentation rate.
@@ -135,5 +136,35 @@ async function landscape({call,script}) {
                 'return r.width>0 && r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight;})()'));
             await click();
         }
+    }
+}
+
+async function controller({call,script,load,result}) {
+    await call('Page.bringToFront');
+    await call('Emulation.setFocusEmulationEnabled',{enabled:true});
+    const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {source:`
+        globalThis.effectsLog=[];
+        const testPad={
+            id:'DualSense Wireless Controller',mapping:'standard',connected:true,
+            axes:[0,0,0,0], buttons:[{pressed:true,value:1}],
+            vibrationActuator:{playEffect(type,params){
+                effectsLog.push([type,params.duration]); return Promise.resolve('complete');
+            }}
+        };
+        Object.defineProperty(navigator,'getGamepads',{value:()=>[null,testPad]});
+    `});
+    try {
+        // Cross misses the unaligned first dial. One held press creates
+        // one effect, and the same input in a recording is silent.
+        for (const flags of ['record=1','replay=1','rumble=0']) {
+            await load(720,540,'?renderer=software&width=192&rays=96&ticks=3&no-audio=1&stride=1&'+flags,1);
+            const end=await result();
+            assert.equal(end.input,'playstation');
+            assert.match(end.result,/3 ticks .*0\/3 seals/);
+            assert.deepEqual(await script('effectsLog'),flags==='record=1'?[['dual-rumble',55]]:[]);
+        }
+    } finally {
+        await call('Emulation.setFocusEmulationEnabled',{enabled:false});
+        await call('Page.removeScriptToEvaluateOnNewDocument',{identifier});
     }
 }

@@ -48,7 +48,7 @@ export function controller(pad, orbit, profile=normal) {
     return {mask,move,aim,active,device:ps ? 3 : 4};
 }
 
-export function gamepads(profile) {
+export function gamepads(profile, route) {
     let current = -1, previous = new Map();
     return (pads,orbit) => {
         const next = new Map();
@@ -65,6 +65,50 @@ export function gamepads(profile) {
         }
         previous = next;
         if (!next.get(current)?.active) current = active;
+        route?.(pads,current);
         return next.get(current) || {mask:0,move:0,aim:0,active:false,device:0};
     };
+}
+
+// Keep the last active controller through a neutral tick. Never send an
+// effect to the first enumerated pad just because it happens to exist.
+export function feedback(enabled) {
+    let slot = -1, id, motor, playing = false;
+    function stop() {
+        if (playing) {
+            playing = false;
+            try { Promise.resolve(motor.reset?.()).catch(()=>{}); } catch { /* Unplugged. */ }
+        }
+    }
+    function route(pads, current) {
+        if (!enabled) return;
+        const index = current < 0 ? slot : current;
+        const pad = pads?.[index];
+        if (!pad || pad.connected === false || (current < 0 && pad.id !== id)) {
+            stop();
+            motor = null;
+            slot = -1;
+            return;
+        }
+        if (index !== slot || pad.id !== id) stop();
+        slot = index;
+        id = pad.id;
+        try { motor = pad.vibrationActuator; } catch { motor = null; }
+    }
+    function rumble(low, high, duration) {
+        if (!motor || !(low>=0 && low<=65535 && high>=0 && high<=65535 &&
+                        duration>=0 && duration<=1000)) return 0;
+        if (!duration || !(low || high)) { stop(); return 1; }
+        if (!document.hasFocus() || document.hidden) return 0;
+        try {
+            if (!motor.playEffect || (motor.effects && !motor.effects.includes('dual-rumble'))) return 0;
+            const effect = motor.playEffect('dual-rumble', {
+                duration, startDelay:0, strongMagnitude:low/65535, weakMagnitude:high/65535
+            });
+            playing = true;
+            Promise.resolve(effect).catch(()=>{});
+            return 1;
+        } catch { return 0; }
+    }
+    return {route,rumble};
 }

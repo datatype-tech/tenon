@@ -138,6 +138,12 @@ with TemporaryDirectory(prefix="tenon-win-kit-") as tmp:
     assert (folder / "TenonCheck.exe").read_bytes()[:2] == b"MZ"
     wine = shutil.which("wine") or "/usr/lib/wine/wine64"
     if Path(wine).is_file() and shutil.which("xvfb-run"):
+        source = Path(__file__).resolve().parents[2]
+        motor = root / "feedback.exe"
+        run(os.getenv("TENON_WIN_CC", "x86_64-w64-mingw32-gcc"), "-std=gnu17", "-O2",
+            "-I", source/"portable/src", "-I", source/"native", source/"tests/native/rumble_win.c",
+            "-o", motor)
+        run("xvfb-run", "-a", wine, motor)
         run(exe, "build", project, "--target", "linux-live", "--release")
         run(exe, "qualify", "run", "--client", project/"build/linux-live/game",
             "--build", "baseline", "--evidence", "-o", root/"Linux")

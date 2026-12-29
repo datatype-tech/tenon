@@ -43,7 +43,7 @@ const mixer = audio(memory);
 if (query.get('qualify')==='1') qualify(canvas,mixer,query);
 const files = storage(memory, () => document.querySelector('#tenon-title').textContent, saved => menu.notice(saved));
 const menu = library(files, english, canvas);
-const {sample, attach, keep, remap, bind} = controls(canvas, mixer.enable);
+const {sample, attach, keep, remap, bind, rumble} = controls(canvas, mixer.enable, query.get('rumble')!=='0');
 const gpu = graphics(memory, canvas, query.get('renderer') || 'auto',monitor,fail);
 const studio = photography(canvas, () => engine, english, workers,fail,gpu);
 const advance = clock(gpu,monitor,studio,keep,limit,stride);
@@ -58,7 +58,7 @@ const host = {
         ticks -= remaining; steps -= remaining; skip=false; return v;
     },
     ...editor(memory, canvas, english),
-    pad: pad(memory, attach, bind),
+    pad: pad(memory, attach, bind), rumble,
     open(title, ptr, count) {
         const bytes = new Uint8Array(memory().buffer, title);
         const game = new TextDecoder().decode(bytes.slice(0, bytes.indexOf(0)));

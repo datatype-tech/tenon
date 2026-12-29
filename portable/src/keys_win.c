@@ -70,8 +70,12 @@ static int code(WPARAM k) {
     }
 }
 
+void port_rumble_route(HWND window, DWORD index);
+static DWORD active = XUSER_MAX_COUNT;
 static int held[256];
 void port_reset_keys(void) {
+    active = XUSER_MAX_COUNT;
+    port_rumble_route(NULL, active);
     memset(held, 0, sizeof(held));
     input.edge = (input.mouse & FIRE) ? RELEASE : 0;
     input.x = input.y = -1;
@@ -136,8 +140,11 @@ static int xbox(XINPUT_GAMEPAD p) {
 int port_hid_pad(void);
 int port_pad(HWND window) {
     input.move = input.aim = 0;
-    if (GetForegroundWindow() != window)
+    if (GetForegroundWindow() != window) {
+        active = XUSER_MAX_COUNT;
+        port_rumble_route(NULL, active);
         return 0;
+    }
     static ULONGLONG next[XUSER_MAX_COUNT];
     ULONGLONG now = GetTickCount64();
     int bits = 0;
@@ -147,15 +154,22 @@ int port_pad(HWND window) {
             continue;
         XINPUT_STATE state;
         if (XInputGetState(i, &state) != ERROR_SUCCESS) {
+            if (i == active)
+                active = XUSER_MAX_COUNT;
             next[i] = now + 1000;
             continue;
         }
         connected = true;
-        bits |= xbox(state.Gamepad);
+        int mask = xbox(state.Gamepad);
+        if (mask || abs(state.Gamepad.sThumbLX) > 5242 || abs(state.Gamepad.sThumbRY) > 5570)
+            active = i;
+        bits |= mask;
     }
     if (bits || abs(input.move) > 5242 || abs(input.aim) > 5570)
         input.device = 4;
     else if (!connected && input.device == 4)
         input.device = 0;
-    return bits | port_hid_pad();
+    bits |= port_hid_pad();
+    port_rumble_route(window, input.device == 4 ? active : XUSER_MAX_COUNT);
+    return bits;
 }

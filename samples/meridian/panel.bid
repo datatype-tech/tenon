@@ -32,6 +32,22 @@ var Panel() => {
         return true;
     }
 
+    private var aligned=false;
+    var feedback(state,command) => {
+        if (!controls.controller()) { aligned=false; return; }
+        if (state.paused || state.ticks==0) {
+            if (command.pause || state.ticks==0) controls.silence();
+            if (state.ticks==0) aligned=false;
+            return;
+        }
+        const ready=!state.solved() && state.aligned();
+        if (state.signal==3) controls.rumble(0.68,0.42,235);
+        else if (state.signal>0) controls.rumble(0.38,0.44,118);
+        else if (state.signal<0) controls.rumble(0.19,0.08,55);
+        else if (ready && !aligned) controls.rumble(0.02,0.18,32);
+        aligned=ready;
+    }
+
     private var jewel(c,x,y,r,color,filled) => {
         c.line(x,y-r,x+r,y,0.93,color,244);
         c.line(x+r,y,x,y+r,0.93,color,244);

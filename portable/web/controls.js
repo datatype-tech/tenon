@@ -1,4 +1,4 @@
-import {gamepads, inputMap} from './gamepad.js';
+import {feedback, gamepads, inputMap} from './gamepad.js';
 const keys = {
     ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4 | 2097152, KeyW: 16,
     ArrowDown: 8, KeyI: 524288, KeyS: 1048576, Space: 16, KeyJ: 32, KeyK: 64, ShiftLeft: 64, KeyL: 128,
@@ -6,10 +6,11 @@ const keys = {
     Tab: 8192, F2: 16384,
 };
 
-export function controls(canvas, enableAudio) {
+export function controls(canvas, enableAudio, enabled = true) {
     let held = 0, edge = 0, x = -1, y = -1, pointer = null;
     const profile = inputMap();
-    const devices = new Map(), pads = gamepads(profile.pad);
+    const {route,rumble} = feedback(enabled);
+    const devices = new Map(), pads = gamepads(profile.pad, route);
     let primary = false;
     const orbit = () => canvas.dataset.orbit === '1';
     const sources = ['keyboard','touch','mouse','playstation','gamepad'];
@@ -59,6 +60,7 @@ export function controls(canvas, enableAudio) {
         for (const btn of document.querySelectorAll('#tenon-player .pressed')) btn.classList.remove('pressed');
     }
     window.addEventListener('blur', clear);
+    window.addEventListener('pagehide',clear);
     document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
     canvas.addEventListener('wheel', event => {
         if (!orbit() || event.ctrlKey || !event.deltaY) return;
@@ -181,5 +183,5 @@ export function controls(canvas, enableAudio) {
             for (const i of [3,9]) entry[i] = map(entry[i],sy);
         }
     }
-    return {sample,attach,keep,remap,bind:profile.bind};
+    return {sample,attach,keep,remap,rumble,bind:profile.bind};
 }

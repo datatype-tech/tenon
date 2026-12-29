@@ -38,6 +38,26 @@ var Pad() => {
         if (n==4) return "gamepad";
         return "keyboard";
     }
+    // Queue feedback only on live gamepad input. Several simulation ticks
+    // can share a frame. The last request wins, including an explicit stop.
+    private var pulse=c.numbers();
+    var controller() => source.length()>0 && source.get(0)>=3 && source.get(0)<=4;
+    var rumble(low,high,milliseconds) => {
+        if (!(low>=0.0 && low<=1.0 && high>=0.0 && high<=1.0 &&
+              milliseconds>=0 && milliseconds<=1000 && milliseconds==num(milliseconds))) return false;
+        if (!this.controller()) return false;
+        pulse.clear();
+        pulse.push(num(low*65535.0+0.5));
+        pulse.push(num(high*65535.0+0.5));
+        pulse.push(num(milliseconds));
+        return true;
+    }
+    var silence() => this.rumble(0.0,0.0,0);
+    var feedback(send) => {
+        if (pulse.length()==0) return;
+        send(pulse.get(0),pulse.get(1),pulse.get(2));
+        pulse.clear();
+    }
     var count() => kinds.length();
     private var add(kind,action,mark,label) => {
         if (!text(mark,kind==0 ? 48 : 12) || !text(label,96)) return false;

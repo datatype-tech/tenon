@@ -143,6 +143,8 @@ private var run(game,cfg) => {
             ticks++;
             if (scripts.enabled() && bridge.pause(budget-i-1)) { paused=true; break; }
         }
+        if (cfg.window && !cfg.game.demo && !replay)
+            cfg.game.pad.feedback(import("native.platform").rumble);
         if (track && down(edge,262144) && !recorded.save("record.tnr"))
             io.write_error("Tenon: cannot save replay\n");
         capture.weather.time=(ticks+cfg.game.resume_tick)/60.0;
