@@ -1,3 +1,4 @@
+import {setTimeout as wait} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
@@ -47,6 +48,22 @@ function channel(child) {
         });
     }
     return {send, errors, stop};
+}
+
+// Page.reload acknowledges the command before the old execution context
+// goes away. Wait for the main frame to commit and parse the new document.
+export async function reload(call, options={}) {
+    const loader = async () => (await call('Page.getFrameTree')).frameTree.frame.loaderId;
+    const before = await loader();
+    await call('Page.reload', options);
+    for (let i = 0; i < 400; i++) {
+        await wait(50);
+        const current = await loader();
+        if (!current || current === before) continue;
+        const {result} = await call('Runtime.evaluate', {expression:'document.readyState'});
+        if (['interactive','complete'].includes(result?.value)) return;
+    }
+    throw Error('Chrome did not finish loading a new main frame');
 }
 
 export async function browser(gpu, test, simulatedInput=false) {

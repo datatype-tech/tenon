@@ -9,7 +9,7 @@ import {navigation} from './ide_navigation.mjs'
 import {actor} from './ide_model.mjs'
 import {graphics} from './ide_graphics.mjs'
 import {links} from './ide_links.mjs'
-import {browser} from './chrome.mjs'
+import {browser,reload} from './chrome.mjs'
 import {transform} from './ide_transform.mjs'
 import {authoring} from './ide_scene.mjs'
 
@@ -133,8 +133,7 @@ await browser(mode==='player',async({call,script,errors})=>{
     // A dirty session deliberately shows the native leave-page confirmation.
     const timer=setInterval(()=>call('Page.handleJavaScriptDialog',{accept:true}).catch(()=>{}),120)
     try {
-        await call('Page.reload')
-        await wait(300)
+        await reload(call)
         await until('typeof window.level==="undefined"')
     }finally{clearInterval(timer)}
     await ready()

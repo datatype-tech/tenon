@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {setTimeout as delay} from 'node:timers/promises'
 import {actor} from './ide_model.mjs'
-import {browser} from './chrome.mjs'
+import {browser,reload} from './chrome.mjs'
 
 const [url]=process.argv.slice(2)
 await browser(true,async({call,script,errors})=>{
@@ -60,8 +60,7 @@ await browser(true,async({call,script,errors})=>{
     assert.equal((await play())-baseline,edited-initial)
     // Reopen with a real user preference, including on GPU-less machines.
     await evaluate("const {setting}=await import('./core.js');setting('settings',{viewport:'wasm',preview:640})")
-    await call('Page.reload',{ignoreCache:true})
-    await delay(300)
+    await reload(call,{ignoreCache:true})
     await ready()
     assert.equal(await script('app.scene.model.triangles'),edited)
     assert.equal(await script('app.scene.model.backend'),'Wasm')
