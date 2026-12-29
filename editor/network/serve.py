@@ -11,6 +11,9 @@ from rooms import RATE, Rejected, Rooms
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    # Flush a tiny snapshot body immediately after its headers, including
+    # on the second and subsequent requests of a persistent connection.
+    disable_nagle_algorithm = True
 
     def setup(self):
         super().setup()

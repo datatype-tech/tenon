@@ -111,6 +111,17 @@ var Room() => {
         current.advance(dt);
         since+=dt;
         interval+=dt;
+        if (op=="" && state=="playing" && interval+1e-9<0.05) return true;
+        // The initial join owns the lease string. Subsequent packets
+        // only transfer scalar state and fixed-size position arrays.
+        var packet=import("engine.core.domain").Domain();
+        if (op=="join" || !packet.begin()) return this.exchange(x,z,buttons);
+        const ok=this.exchange(x,z,buttons);
+        channel.reply="";
+        if (!packet.leave() || !packet.close()) return this.fail(wire.failed);
+        return ok;
+    }
+    private var exchange(x,z,buttons) => {
         if (op!="" && !this.receive()) return false;
         if (op!="" || state=="closed") return true;
         if (state=="playing" && interval+1e-9<0.05) return true;

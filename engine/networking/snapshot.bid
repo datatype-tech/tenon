@@ -1,5 +1,4 @@
 private var std=import("std");
-private var lists=import("std.collections");
 private var math=import("std.math");
 
 var number(value) => {
@@ -12,21 +11,26 @@ var number(value) => {
 var Snapshot() => {
     var tick= -1;
     var local=0;
-    private var keys=lists.numbers();
-    private var data=lists.numbers();
-    private var start=lists.doubles();
+    // Fixed arrays copy by value. Nothing in the snapshot can retain a
+    // pointer into the temporary JSON packet after it has been accepted.
+    private var used=0;
+    private var keys=[0,0,0,0,0,0,0,0];
+    private var data=[0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,
+                      0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0];
+    private var start=[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,
+                       0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0];
     private var elapsed=0.0;
     private var duration=0.0;
-    var count() => keys.length();
-    var id(i) => i>=0 && i<keys.length() ? keys.get(i) : 0;
+    var count() => used;
+    var id(i) => i>=0 && i<used ? keys[i] : 0;
     private var index(key) => {
-        for (i in 0..keys.length()) if (keys.get(i)==key) return i;
+        for (i in 0..used) if (keys[i]==key) return i;
         return -1;
     }
     var has(key) => this.index(key)>=0;
     private var field(key,k) => {
         const i=this.index(key);
-        return i<0 ? -1 : data.get(4*i+k);
+        return i<0 ? -1 : data[4*i+k];
     }
     var ack(key) => this.field(key,0);
     var buttons(key) => this.field(key,3);
@@ -36,18 +40,19 @@ var Snapshot() => {
     var target(key) => {
         const i=this.index(key);
         if (i<0) return [0.0,0.0];
-        return [0.001*data.get(4*i+1),0.001*data.get(4*i+2)];
+        return [0.001*data[4*i+1],0.001*data[4*i+2]];
     }
     var position(key) => {
         const i=this.index(key);
         if (i<0) return [0.0,0.0];
         const t=duration<=0.0 ? 1.0 : elapsed/duration;
-        return [start.get(2*i)*(1.0-t)+data.get(4*i+1)*0.001*t,
-                start.get(2*i+1)*(1.0-t)+data.get(4*i+2)*0.001*t];
+        return [start[2*i]*(1.0-t)+data[4*i+1]*0.001*t,
+                start[2*i+1]*(1.0-t)+data[4*i+2]*0.001*t];
     }
     var decode(doc,previous,expected) => {
         if (doc.kind()!="object" || number(doc.get("v"))!=1 || number(doc.get("rate"))!=30)
             return false;
+        used=0; elapsed=0.0; duration=0.0;
         tick=number(doc.get("tick"));
         local=number(doc.get("you"));
         if (local<=0 || tick<0 || tick<previous.tick || (previous.local>0 && previous.local!=local))
@@ -65,9 +70,11 @@ var Snapshot() => {
             if (key<=0 || this.has(key) || seq<0 || seq>2147483647 || seq<previous.ack(key) ||
                 x< -12000 || x>12000 || z< -12000 || z>12000 || buttons<0 || buttons>65535) return false;
             const from=previous.has(key) ? previous.position(key) : [0.001*x,0.001*z];
-            start.push(from[0]); start.push(from[1]);
-            keys.push(key);
-            for (v in [seq,x,z,buttons]) data.push(v);
+            start[2*i]=from[0]; start[2*i+1]=from[1];
+            keys[i]=key;
+            data[4*i]=seq; data[4*i+1]=x;
+            data[4*i+2]=z; data[4*i+3]=buttons;
+            used++;
         }
         if (previous.tick>=0) duration=math.max(1.0/30.0,math.min(0.2,(tick-previous.tick)/30.0));
         return this.ack(local)==expected;

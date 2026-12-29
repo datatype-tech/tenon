@@ -5,6 +5,8 @@ import http.client
 import http.server
 import json
 import os
+import resource
+import tempfile
 from pathlib import Path
 import signal
 import subprocess
@@ -125,6 +127,21 @@ def channel():
         server.shutdown()
 
 
+def bounded_client(url):
+    def limit():
+        _, hard = resource.getrlimit(resource.RLIMIT_DATA)
+        cap = 64 << 20
+        resource.setrlimit(resource.RLIMIT_DATA, (min(cap, hard) if hard >= 0 else cap, hard))
+
+    with tempfile.TemporaryDirectory(prefix="tenon-network-") as tmp:
+        game = Path(tmp) / "client"
+        subprocess.run([bid, "build", "-O2", "--root", root, "--link", library,
+                        root / "tests/bid/net_load.bid", "-o", game], check=True, timeout=80)
+        result = subprocess.run([game, url], preexec_fn=limit, timeout=85)
+        if result.returncode != 77:
+            result.check_returncode()
+
+
 def clients():
     proc = subprocess.Popen([app, "room", "--port", "0", "--origin", "http://127.0.0.1:8000"],
                             stdout=subprocess.PIPE, start_new_session=True, text=True)
@@ -143,6 +160,7 @@ def clients():
             client.close()
         subprocess.run([bid, "run", "-O2", "--root", root, "--link", library,
                         root / "tests/bid/network.bid", "--", url], check=True, timeout=85)
+        bounded_client(url)
     finally:
         if proc.poll() is None:
             os.killpg(proc.pid, signal.SIGTERM)

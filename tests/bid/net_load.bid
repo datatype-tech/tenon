@@ -1,0 +1,21 @@
+// Run against a fresh loopback room. Advance simulation time faster
+// than wall time so a heap regression is visible in a short test.
+private var time=import("std.time");
+
+var main() => {
+    if (import("native.arena").supported()!=1) return 77;
+    var room=import("engine.networking.room").Room();
+    if (!room.connect(import("std.process").arg(1),"load")) return 1;
+    var confirmed= -1;
+    for (poll in 0..120000) {
+        if (!room.update(0.05,0.5,-0.1,1)) return 2;
+        const ack=room.acknowledged();
+        if (ack<confirmed || ack>confirmed+1 || (ack>0 && room.buttons(room.local())!=1)) return 3;
+        confirmed=ack;
+        if (confirmed==8192) break;
+        time.sleep(0.0004);
+    }
+    print("Confirmed {num} inputs\n",confirmed);
+    room.close();
+    return confirmed==8192 ? 0 : 4;
+}

@@ -19,6 +19,17 @@ private var snapshots() => {
     b.advance(0.1);
     check.assert(b.position(1)[0]==0.8 && !profiles.Snapshot().decode(base,b,5) &&
         !profiles.Snapshot().decode(moved,a,9),"ignore stale tick or wrong acknowledgement");
+    var rows=json.array();
+    for (i in 1..9) {
+        rows=rows.append(json.array().append(json.from_integer(i)).append(json.from_integer(7))
+            .append(json.from_integer(i*100)).append(json.from_integer(i*400)).append(json.from_integer(i*3)));
+    }
+    var crowded=profiles.Snapshot();
+    check.assert(crowded.decode(moved.put("players",rows),b,7) && crowded.count()==8 &&
+        crowded.id(7)==8 && crowded.buttons(8)==24 && crowded.target(8)[1]==3.2,"full fixed-size packet");
+    const saved=crowded;
+    check.assert(crowded.decode(base,empty,5) && crowded.count()==1 && !crowded.has(8) &&
+        saved.buttons(8)==24,"snapshot copies cannot alias subsequent packets");
     for (text in ["[]","[[1,6,12001,0,0]]","[[1,6,0,0,0],[1,0,0,0,0]]","[[1,6,0,0,false]]"]) {
         const value=moved.put("players",json.parse(text));
         check.assert(!profiles.Snapshot().decode(value,a,6),"reject malformed snapshot");
