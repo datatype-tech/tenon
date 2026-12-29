@@ -59,8 +59,10 @@ def exercise(stack, server, release):
     thread.start()
     stack.callback(server.shutdown)
     clients = {}
+    # The room advances on wall time. A fast GPU or a retained CPU scene
+    # can finish an unpaced replay before its avatar reaches the second dock.
     args = ["--demo", "--no-audio", "--renderer", "software", "--fx", "0", "--headless",
-            "--width", "224", "--height", "126", "--rays", "128", "--ticks", "180", "--stride", "1"]
+            "--width", "224", "--height", "126", "--rays", "128", "--ticks", "180", "--stride", "15", "--realtime"]
     if arm64:
         # Pace real HTTP input at game speed and still render the final frame.
         args = ["--demo", "--no-audio", "--renderer", "software", "--fx", "0", "--headless",
