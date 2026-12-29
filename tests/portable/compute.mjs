@@ -9,8 +9,9 @@ const uri=name=>{
     return 'data:text/javascript;base64,'+Buffer.from(js).toString('base64');
 };
 textureDeltas((await import(uri('transfers.js'))).atlasChanges);
+await (await import('./adapter.mjs')).adapterTests(await import(uri('adapter.js')));
 const source = Buffer.from(readFileSync(new URL('../../portable/web/gpu.js',import.meta.url),'utf8')
-    .replace('./pixels.js',uri('pixels.js')).replace('./compute.js',uri('compute.js')));
+    .replace('./adapter.js',uri('adapter.js')).replace('./pixels.js',uri('pixels.js')).replace('./compute.js',uri('compute.js')));
 const {graphics,adaptive} = await import('data:text/javascript;base64,'+source.toString('base64'));
 const memory = {buffer:new ArrayBuffer(16<<20)};
 const writes = [], stages = [], copies = [], destroyed = [];

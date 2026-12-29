@@ -1,3 +1,4 @@
+import {acquire} from './adapter.js';
 import {pixels} from './pixels.js';
 import {pipeline} from './compute.js';
 // WebGPU compute only. A work item launches camera rays through the BVH.
@@ -77,15 +78,10 @@ export function graphics(memory, canvas, choice, monitor, fail) {
         if (choice !== 'auto' && !forced) throw new Error('Invalid renderer');
         try {
             if (!navigator.gpu) throw new Error(isSecureContext ? 'WebGPU unavailable' : 'WebGPU requires HTTPS');
-            let adapter = await navigator.gpu.requestAdapter({powerPreference:'high-performance'});
-            if (!adapter) await new Promise(done=>setTimeout(done,100));
-            if (closing) return;
-            adapter ??= await navigator.gpu.requestAdapter();
-            if (!adapter) throw new Error('WebGPU adapter unavailable');
-            software = !!adapter.info?.isFallbackAdapter;
-            const features = adapter.features?.has('timestamp-query') ? ['timestamp-query'] : [];
-            device = await adapter.requestDevice({requiredFeatures:features});
-            if (closing) return device.destroy();
+            const acquired = await acquire(navigator.gpu, () => closing);
+            if (!acquired) return;
+            ({device, software} = acquired);
+            if (acquired.retries) canvas.dataset.adapterRetries = acquired.retries;
             device.lost.then(info => fallback('Device lost: ' + info.message));
             device.addEventListener('uncapturederror', e => {
                 e.preventDefault();

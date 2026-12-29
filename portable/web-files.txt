@@ -12,6 +12,7 @@ gamepad.js
 host.js
 stream.js
 network.js
+adapter.js
 gpu.js
 compute.js
 still.js
