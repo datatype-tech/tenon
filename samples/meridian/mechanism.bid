@@ -1,5 +1,6 @@
 private var alignment=import("samples.meridian.alignment");
 private var math=import("std.math");
+private var ease=import("engine.ui.animation");
 private var m=import("engine.core.math3");
 private const zero=[0.0,0.0,0.0];
 private const unit=[1.0,1.0,1.0];
@@ -15,6 +16,11 @@ private var emission(materials,index,color,energy) => {
 var Mechanism() => {
     private var seals=import("std.collections").numbers();
     private var pendants=import("std.collections").numbers();
+    private var wires=import("std.collections").numbers();
+    private var bands=import("std.collections").numbers();
+    private var poses=import("std.collections").numbers();
+    private var spark= -1;
+    private var flash= -1;
     private var sockets=import("std.collections").numbers();
     private var lamps=import("std.collections").numbers();
     private var rim= -1;
@@ -49,9 +55,58 @@ var Mechanism() => {
                 scene.add(name+"Amber",id,"sphere",lamp,zero,zero,[0.078,0.082,0.078])<0 ||
                 scene.add(name+"Band",id,"ring",mat,zero,zero,[0.082,0.007,0.082])<0) return false;
             pendants.push(id);
+            wires.push(scene.world.find(name+"Line"));
+            bands.push(scene.world.find(name+"Dial"));
+            poses.push(-3);
         }
+        spark=scene.add("LatchLight",0,"group",0,zero,zero,unit);
+        flash=scene.lights.length();
+        if (spark<0 || !scene.bind_light(spark,1,zero,gold,0.69,0.046,0.0,0.0)) return false;
         emission(scene.materials,lamp,gold,3.5);
         return true;
+    }
+
+    // Evaluate directly at the requested tick so replays, skips and slow
+    // displays reach the same pose. A seated bead stays in its own socket.
+    private var fit(world,i,age) => {
+        if (age==poses.get(i)) return true;
+        const id=pendants.get(i);
+        if (!world.show(id,age!= -2)) return false;
+        if (age!= -2 || poses.get(i)>=0) {
+            const start=alignment.bead(i);
+            const target=alignment.dial(i);
+            const wire=wires.get(i);
+            if (!world.show(wire,age<8)) return false;
+            if (age<8) {
+                const drop=3.49-start[1];
+                const length=drop*(1.0-ease.smooth(age/8.0));
+                const stretch=m.transform([0.0,drop-length*0.5,0.0],zero,[0.0048,length,0.0048]);
+                if (!world.set_local(wire,stretch)) return false;
+            }
+            const t=ease.smooth((age-8.0)/21.0);
+            const settle=ease.window(age,24.0,41.0,8.0);
+            const seat=m.add(target,[0.0,0.0,0.036]);
+            const path=m.add(start,m.mul(m.sub(seat,start),t));
+            const pos=m.add(path,[0.0,0.31*t*(1.0-t),-0.023*settle]);
+            const spin=[90.0*t,180.0*t,0.0];
+            const size=1.0-0.21*t+0.14*settle;
+            if (!world.set_local(id,m.transform(pos,spin,m.mul(unit,size)))) return false;
+            const tilt=[90.0+180.0*ease.smooth((age-5.0)/27.0),0.0,0.0];
+            const dial=m.transform(m.add(target,[0.0,0.0,0.026]),tilt,[0.196,0.018,0.196]);
+            if (!world.set_local(bands.get(i),dial)) return false;
+        }
+        poses.set(i,age);
+        return true;
+    }
+
+    private var strike(scene,state) => {
+        const active=state.locks>0 && state.age<60;
+        if (!scene.world.show(spark,active)) return false;
+        if (!active) return true;
+        const pos=m.add(alignment.dial(state.locks-1),[0.0,0.022,0.169]);
+        if (!scene.world.set_local(spark,m.transform(pos,zero,unit))) return false;
+        const peak=ease.smooth((state.age-8.0)/22.0)*ease.smooth((60.0-state.age)/31.0);
+        return scene.lights.energy(flash,m.mul(gold,peak*0.43));
     }
 
     var update(scene,state) => {
@@ -62,15 +117,17 @@ var Mechanism() => {
         for (i in 0..3) {
             const active=i==state.locks;
             const passed=i<state.locks;
-            if (!scene.world.show(pendants.get(i),active)) return false;
+            const age=passed ? (i+1==state.locks ? math.min(state.age,42) : 42) : (active ? -1 : -2);
+            if (!this.fit(scene.world,i,age)) return false;
             const color=active && ready ? [0.4,1.0,0.78] : gold;
-            const gain=active ? (ready ? 4.0 : 2.1+pulse) : (passed ? 0.76 : 0.0);
+            const impact=passed ? ease.window(age,18.0,42.0,10.0) : 0.0;
+            const gain=active ? (ready ? 4.0 : 2.1+pulse) : (passed ? 0.76+impact*4.8 : 0.0);
             emission(a,sockets.get(i),color,active ? 0.23*gain : 0.0);
             emission(a,lamps.get(i),color,gain);
             emission(a,seals.get(i),gold,passed ? 1.42 : 0.0);
         }
         emission(a,rim,gold,0.04*state.locks+end*0.72);
         const glow=state.locks>0 ? math.max(0.0,1.0-state.age/64.0) : 0.0;
-        return scene.lights.energy(light,m.mul([1.0,0.54,0.28],0.68+end*0.42+glow*1.35));
+        return this.strike(scene,state) && scene.lights.energy(light,m.mul([1.0,0.54,0.28],0.68+end*0.42+glow*1.35));
     }
 }

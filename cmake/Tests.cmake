@@ -35,6 +35,7 @@ tenon_test(package.bootstrap "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_
 tenon_bid_test(core.world world)
 tenon_bid_test(core.hierarchy hierarchy)
 tenon_bid_test(game.mission mission)
+tenon_bid_test(game.meridian_motion meridian_motion)
 tenon_bid_test(animation.character character "${CMAKE_CURRENT_SOURCE_DIR}/samples/library/characters/Courier_L2.glb")
 tenon_bid_test(animation.machine machine "${CMAKE_CURRENT_SOURCE_DIR}/samples/library/characters/Courier_L2.glb"
     "${CMAKE_CURRENT_SOURCE_DIR}/samples/timelines/Courier.tnam")

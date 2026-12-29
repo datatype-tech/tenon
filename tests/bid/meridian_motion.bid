@@ -1,0 +1,74 @@
+// Evaluate poses through each transition, seek past it and reset at impact.
+private var test=import("std.test");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var setup=import("samples.meridian.alignment");
+private var scene=import("engine.render.scene");
+private const zero=[0.0,0.0,0.0];
+private const unit=[1.0,1.0,1.0];
+
+private var Rig() => {
+    var stage=scene.Scene();
+    var rig=import("samples.meridian.mechanism").Mechanism();
+    var begin() => {
+        for (key in ["Glass","Stamp0","Stamp1","Stamp2"]) {
+            const material=stage.material(unit,0.2,0.32);
+            if (stage.add(key,0,"box",material,zero,zero,unit)<0) return false;
+        }
+        const light=stage.add("Edge",0,"group",0,zero,zero,unit);
+        return stage.bind_light(light,1,zero,unit,2.0,0.1,0.0,0.0) && rig.install(stage);
+    }
+    var pose(state) => rig.update(stage,state);
+    var visible(key) => stage.world.visible(stage.world.find(key));
+    var matrix(key) => stage.world.transform(stage.world.find(key));
+}
+
+private var match(a,b) => {
+    for (k in 0..12) if (math.abs(a[k]-b[k])>0.000001) return false;
+    return true;
+}
+private var same(a,b) => {
+    for (name in ["East","West","Dusk"]) {
+        for (suffix in ["Pendant","Line","Dial","Crown","Amber","Band"]) {
+            const key=name+suffix;
+            if (a.visible(key)!=b.visible(key) || (a.visible(key) && !match(a.matrix(key),b.matrix(key))))
+                return false;
+        }
+    }
+    if (a.visible("LatchLight")!=b.visible("LatchLight")) return false;
+    if (a.visible("LatchLight") && !match(a.matrix("LatchLight"),b.matrix("LatchLight"))) return false;
+    return true;
+}
+
+var main() => {
+    var exact=Rig();
+    var sampled=Rig();
+    var state=setup.Alignment();
+    test.assert(exact.begin() && sampled.begin(),"clockwork");
+    test.assert(exact.pose(state) && sampled.pose(state),"initial");
+    test.assert(exact.visible("EastLine") && !exact.visible("WestPendant"),"suspended");
+    for (i in 0..840) {
+        state.step(state.pilot());
+        test.assert(exact.pose(state),"pose");
+        if (i%61==0 || i==839)
+            test.assert(sampled.pose(state) && same(exact,sampled),"seek");
+        if (state.locks>0 && state.age==17) {
+            test.assert(exact.visible("LatchLight"),"warm light");
+            const from=setup.Alignment();
+            test.assert(exact.pose(from) && sampled.pose(from) && same(exact,sampled),"reset mid-turn");
+            test.assert(exact.pose(state),"resume");
+        }
+    }
+    test.assert(state.solved() && !exact.visible("LatchLight"),"3/3");
+    const names=["East","West","Dusk"];
+    for (i in 0..3) {
+        const key=names[i];
+        const target=m.add(setup.dial(i),[0.0,0.0,0.036]);
+        const delta=m.sub(m.point(exact.matrix(key+"Pendant"),zero),target);
+        test.assert(exact.visible(key+"Amber") && !exact.visible(key+"Line") &&
+            m.dot(delta,delta)<0.0000001,"latched");
+    }
+    const version=exact.stage.world.version();
+    test.assert(exact.pose(state) && version==exact.stage.world.version(),"idle pose is unchanged");
+    return test.report();
+}
