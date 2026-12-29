@@ -3,6 +3,7 @@ const climates={off:'关闭',clear:'晴朗',sunset:'日落',cloudy:'多云',rain
 const labels={
     climate:'天气',fog_start:'起雾距离',fog_color:'雾色',
     collider:'形状',collider_size:'尺寸',collider_offset:'偏移',
+    normal_scale:'法线强度',occlusion_strength:'遮蔽强度',
     segments:'环向分段',attenuation_color:'介质透光色',attenuation_distance:'参考厚度',
     indirect:'间接光权重',pos:'位置',rot:'旋转 °',size:'缩放',target:'目标点',up:'上方向',direction:'方向',color:'颜色',emission:'自发光',
     tint:'染色',metallic:'金属度',roughness:'粗糙度',transmission:'透射率',ior:'折射率',opacity:'不透明度',cutoff:'裁切阈值',
@@ -49,6 +50,8 @@ export function defaults(e,camera,navigation=false) {
         fields.attenuation_distance=1;
         if(v.attenuation_distance) fields.attenuation_color=[1,1,1];
     }
+    if(v.normal_map) fields.normal_scale=1;
+    if(v.occlusion_map) fields.occlusion_strength=1;
     if(navigation && fields.size) {
         const auto=['box','cube','bevel'].includes(shape)?'box':['sphere','cylinder'].includes(shape)?shape:'none';
         fields.collider=v.collider??auto;

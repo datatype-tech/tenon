@@ -24,7 +24,7 @@ private var editable(key,v) => {
         if (field==key) return v.kind()=="array" && v.length()==3 &&
             number(v.at(0)) && number(v.at(1)) && number(v.at(2));
     }
-    for (field in ["metallic","roughness","transmission","ior","attenuation_distance","opacity","cutoff","amount","scale","segments",
+    for (field in ["metallic","roughness","normal_scale","occlusion_strength","transmission","ior","attenuation_distance","opacity","cutoff","amount","scale","segments",
                    "fov","aperture","focus","ortho","exposure","saturation","contrast","vignette",
                    "bloom","near","far","temperature","hour","fog","fog_start","indirect",
                    "intensity","range","radius","scattering","inner","outer","angle","width","height","yaw"]) {

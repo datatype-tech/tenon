@@ -121,7 +121,14 @@ function textures(root,v){
         }
         const current=v.props[key]||''
         if(!Object.hasOwn(paths,current))paths[current]='当前 · '+current
-        const row=choose(root,label,key,current,paths,value=>v.set({[key]:value||undefined}))
+        const gain=key==='normal_map'?'normal_scale':key==='occlusion_map'?'occlusion_strength':null
+        const row=choose(root,label,key,current,paths,value=>{
+            const patch={[key]:value||undefined}
+            if(gain&&!value)patch[gain]=undefined
+            v.set(patch)
+        })
+        if(current&&gain==='normal_scale')slider(root,v,gain,'法线强度',0,4,.01,32)
+        if(current&&gain==='occlusion_strength')slider(root,v,gain,'遮蔽强度')
         const path=resolve(v.view.path,current),asset=file(path)
         if(asset?.kind==='image'){
             const thumb=el('img')

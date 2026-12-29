@@ -53,7 +53,8 @@ def material_files(root):
     assert changed == shot(dest / "assets/Kit/Room.tnm", root / "imported.png")
     stone = assets / "Wall.material.json"
     doc = stone.read_text()
-    for bad in ['{}', '{"version":1,"color":[1]}', '{"version":1,"roughness":2}',
+    for bad in ['{}', '{"version":1,"normal_scale":1}', '{"version":1,"occlusion_strength":0}',
+                '{"version":1,"normal_map":"A.png","normal_scale":33}',  '{"version":1,"color":[1]}', '{"version":1,"roughness":2}',
                 '{"version":1,"scale":0}', '{"version":1,"scale":10001}', '{"version":1,"tint":[0,2,0]}',
                 '{"version":1,"color":[0,0,2]}', '{"version":1,"emission":[0,10001,0]}',
                 '{"version":1,"color":[1,1,1],"color":[1,1,1]}', '{"version":1,"oops":2}',

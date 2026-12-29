@@ -6,7 +6,7 @@ export const maps={albedo_map:'基础色',metal_rough_map:'金属 / 粗糙',norm
 export const alpha={opaque:'不透明',blend:'混合',mask:'裁切'}
 export const defaults={color:[.6,.6,.6],roughness:.5,metallic:0,transmission:0,ior:1.5,
     emission:[0,0,0],attenuation_color:[1,1,1],attenuation_distance:1,
-    opacity:1,cutoff:.5,pattern:'none',scale:1,amount:1}
+    normal_scale:1,occlusion_strength:1,opacity:1,cutoff:.5,pattern:'none',scale:1,amount:1}
 export const mipKeys=['mip_kib','mip_blocks','mip_pixels','mip_focus']
 export const keys=[...Object.keys(defaults),'tint','alpha',...Object.keys(maps),...mipKeys]
 const shapes=new Set(['sphere','plane','triangle','torus','box','cube','bevel','ring','cylinder','paged'])
@@ -68,6 +68,7 @@ export function validate(data){
         else if(key==='alpha'||key==='pattern')ok=typeof v==='string'&&own(key==='alpha'?alpha:patterns,v)
         else if(['attenuation_color','mip_focus','color','tint'].includes(key))ok=vector(v,1)
         else if(key==='emission')ok=vector(v,1e4)
+        else if(key==='normal_scale')ok=Number.isFinite(v)&&v>=0&&v<=32
         else if(key==='ior')ok=Number.isFinite(v)&&v>=1&&v<=4
         else if(key==='attenuation_distance')ok=Number.isFinite(v)&&v>=1e-6&&v<=1e38
         else if(key==='scale')ok=Number.isFinite(v)&&v>0&&v<=1e4
@@ -77,6 +78,8 @@ export function validate(data){
         if(!ok)throw Error('材质参数超出范围 · '+key)
     }
     if(data.attenuation_color&&!data.attenuation_distance)throw Error('请填写透光色对应的参考厚度')
+    if(own(data,'normal_scale')&&!data.normal_map)throw Error('法线强度需要法线贴图')
+    if(own(data,'occlusion_strength')&&!data.occlusion_map)throw Error('遮蔽强度需要遮蔽贴图')
     if(data.opacity_map&&!data.albedo_map)throw Error('透明贴图需要相同尺寸的基础色贴图')
     if(mipKeys.some(k=>own(data,k))&&!Object.keys(maps).some(k=>k!=='opacity_map'&&data[k]?.toLowerCase().endsWith('.tvt')))
         throw Error('流送参数需要 TVT 贴图，请先清除流送参数')

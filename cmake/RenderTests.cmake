@@ -88,5 +88,7 @@ set_tests_properties(cli.water_vk cli.water_compute PROPERTIES LABELS "vulkan" S
 
 tenon_cli_test(lens lens lens_vk lens_compute)
 set_tests_properties(cli.lens_vk cli.lens_compute PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
+tenon_cli_test(textures relief relief_vk)
+set_tests_properties(cli.relief_vk PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)
 tenon_cli_test(mirror mirror mirror_compute mirror_vk)
 set_tests_properties(cli.mirror_compute cli.mirror_vk PROPERTIES LABELS "vulkan" SKIP_RETURN_CODE 77)

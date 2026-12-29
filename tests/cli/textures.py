@@ -126,5 +126,48 @@ level Grid {
     assert abs(avg[0] - 0.304) < 0.005 and abs(avg[2] - 0.5) < 0.005, avg
 
 
+def relief(root, backend="cpu"):
+    # A constant tilted normal has unit tangent slope. AO uses linear red.
+    def image(name, rgb):
+        def chunk(tag, data):
+            return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+        head = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
+        row = zlib.compress(bytes([0, *rgb]))
+        (root / name).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head)
+                                  + chunk(b"IDAT", row) + chunk(b"IEND", b""))
+
+    image("Tilt.png", (255, 128, 255))
+    image("AO.png", (0, 0, 0))
+    scene = root / "Wall.tnm"
+    body = """level Wall {
+        entity Eye { type=camera; pos=0,0,3; target=0,0,0; ortho=4; }
+        entity Screen { type=box; size=6,6,0.2; color=1,1,1; roughness=0.8; %s }
+    }"""
+
+    def surface(t):
+        fields = 'normal_map="Tilt.png"; occlusion_map="AO.png"; normal_scale=' + str(t) + ';'
+        scene.write_text(body % fields)
+        return pixel(read(root, "tilt" + str(t), scene, backend), key="normal")
+
+    for t in (0, .125, .5, 1.0, 2.0):
+        x, y, z = surface(t)
+        assert abs(abs(x/z) - t) < .001 and abs(y/z) < .01 and z > 0, (t, x, y, z)
+    if backend != "cpu":
+        return
+    import math
+    from common import pfm
+    for strength in (0, .25, 1):
+        scene.write_text(body % f'occlusion_map="AO.png"; occlusion_strength={strength};')
+        image = root / "ambient.pfm"
+        run("--scene", scene, "--width", 64, "--height", 64, "--quality", "live", "-o", image)
+        mid = pfm(image, 64, 64, 3)[3*(64*32 + 32)]
+        assert math.isclose(mid, (1-strength)*.092, abs_tol=1.e-5), mid
+    for invalid in ('normal_map="Tilt.png"; normal_scale=-1;', 'normal_scale=1;',
+                    'occlusion_map="AO.png"; occlusion_strength=1.01;', 'occlusion_strength=1;'):
+        scene.write_text(body % invalid)
+        run("--scene", scene, "-o", image, expect=2)
+
+
 if __name__ == "__main__":
-    check({"detail": detail, "detail_vk": lambda root: detail(root, "vulkan"), "textures": textures, "sampler": sampler, "texture_vk": texture_vk})
+    check({"relief": relief, "relief_vk": lambda root: relief(root, "vulkan"),
+           "detail": detail, "detail_vk": lambda root: detail(root, "vulkan"), "textures": textures, "sampler": sampler, "texture_vk": texture_vk})

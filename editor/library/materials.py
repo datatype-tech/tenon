@@ -8,9 +8,9 @@ from .recipes import unique
 
 EXT = ".material.json"
 MAPS = {"albedo_map", "metal_rough_map", "normal_map", "occlusion_map", "opacity_map", "emissive_map"}
-UNIT = {"metallic", "roughness", "transmission", "amount", "cutoff", "opacity"}
+UNIT = {"occlusion_strength", "metallic", "roughness", "transmission", "amount", "cutoff", "opacity"}
 VECTORS = {"color", "tint", "attenuation_color", "emission", "mip_focus"}
-LIMITS = {"ior": (1, 4), "attenuation_distance": (1e-6, 1e38),
+LIMITS = {"normal_scale": (0, 32), "ior": (1, 4), "attenuation_distance": (1e-6, 1e38),
           "mip_pixels": (0, 8192), "mip_kib": (1, 131072), "mip_blocks": (1, 256)}
 TAGS = {"pattern": {"none", "tile", "wood", "stone", "strata", "moss"}, "alpha": {"opaque", "blend", "mask"}}
 
@@ -47,6 +47,9 @@ def inspect(path):
     for key, value in doc.items():
         if key != "version" and not valid(key, value):
             raise ValueError(f"材质属性无效 {key}")
+    for factor, slot in (("normal_scale", "normal_map"), ("occlusion_strength", "occlusion_map")):
+        if factor in doc and slot not in doc:
+            raise ValueError(f"{factor} 需要 {slot}")
     if "opacity_map" in doc and "albedo_map" not in doc:
         raise ValueError("透明度贴图需要基础色贴图")
     if "attenuation_color" in doc and "attenuation_distance" not in doc:

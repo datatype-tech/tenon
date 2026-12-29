@@ -13,6 +13,7 @@ var load(a0, a1, a2, a3) => _native.call("tenon_texture_load", "i32(i64,i32,i32,
 var read_gltf(a0, a1, a2, a3) => _native.call("tenon_texture_read_gltf", "i32(i64,i64,str,i32)", a0, a1, a2, a3);
 var opacity(a0, a1, a2) => _native.call("tenon_texture_opacity", "i32(i64,i32,str)", a0, a1, a2);
 var filter(a0) => _native.call("tenon_texture_filter", "i32(i64)", a0);
+var gain(a0, a1, a2, a3) => _native.call("tenon_texture_gain", "i32(i64,i32,i32,f64)", a0, a1, a2, a3);
 var alpha(a0, a1, a2, a3, a4) => _native.call("tenon_texture_alpha", "i32(i64,i32,i32,f64,f64)", a0, a1, a2, a3, a4);
 var dome(a0, a1, a2, a3) => _native.call("tenon_texture_dome", "i32(i64,str,f64,f64)", a0, a1, a2, a3);
 var irradiance(a0, a1, a2) => _native.call("tenon_texture_irradiance", "i32(i64,str,f64)", a0, a1, a2);

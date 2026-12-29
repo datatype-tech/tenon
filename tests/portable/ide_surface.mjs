@@ -113,11 +113,14 @@ try{
     assert.equal(alphaValue({}),'opaque')
     assert.equal(alphaValue({alpha:'opaque',opacity_map:'a.png'}),'opaque')
     assert.throws(()=>fromHex('foo'),/颜色/)
-    for(const invalid of [{extra:1},{opacity_map:'empty.png'},{ior:0},{roughness:2},{alpha:'dither'},{scale:NaN},
+    for(const invalid of [{extra:1},{opacity_map:'empty.png'},
+        {normal_scale:1},{occlusion_strength:0},{occlusion_map:'a.png',occlusion_strength:1.001},
+        {normal_map:'n.png',normal_scale:33},{ior:0},{roughness:2},{alpha:'dither'},{scale:NaN},
         {scale:0},{scale:10001},{color:[2,0,0]},{tint:[0,2,0]},{emission:[0,0,10001]},
         {color:[Infinity,0,0]},{tint:1},{emission:[0,0]},{amount:-.1},{pattern:'not-found'},{attenuation_color:[1,2,3]},
         {albedo_map:'bad\nfile'},{albedo_map:'base.jpg',mip_kib:4},{albedo_map:'base.tvt',mip_blocks:257}])
         assert.throws(()=>validate(invalid))
+    assert.doesNotThrow(()=>validate({normal_map:'x.tvt',normal_scale:32,occlusion_map:'p.png',occlusion_strength:0}))
     assert.doesNotThrow(()=>validate({albedo_map:'base.tvt',mip_pixels:1024,mip_focus:[0,.5,.75]}))
     assert.doesNotThrow(()=>validate({color:[1,1,1],emission:[0,1,10000],scale:10000}))
     for(const [i,[,data]] of finishes.entries()){

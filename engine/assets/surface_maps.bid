@@ -3,7 +3,7 @@ private var paths=import("std.path");
 private const channels=["color","metallic","roughness","transmission","ior","emission","pattern",
                  "attenuation_color","attenuation_distance",
                  "scale","tint","amount","albedo_map","metal_rough_map","emissive_map",
-                 "normal_map","occlusion_map","opacity_map","opacity","alpha","cutoff",
+                 "normal_map","occlusion_map","normal_scale","occlusion_strength","opacity_map","opacity","alpha","cutoff",
                  "mip_kib","mip_blocks","mip_pixels","mip_focus"];
 
 var pattern(name) => {
@@ -33,6 +33,14 @@ var apply(scene,folder,f,mat) => {
         if (f.error!="") return f.error;
         if (file!="" && !scene.map(mat,i,import("std.path").join(folder,file)))
             return "cannot load "+maps[i]+" "+file;
+        if (i<3) continue;
+        const key=i==3 ? "normal_scale" : "occlusion_strength";
+        if (!f.has(key)) continue;
+        const amount=f.number(key,1.0);
+        if (f.error!="") return f.error;
+        if (file=="") return key+" needs "+maps[i];
+        if (import("native.texture").gain(scene.images(),mat,i,amount)!=1)
+            return "invalid "+key;
     }
     const mask=f.text("opacity_map","");
     if (f.error!="") return f.error;

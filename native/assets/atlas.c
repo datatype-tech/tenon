@@ -67,6 +67,25 @@ int32_t tenon_texture_load(int64_t id, int32_t material, int32_t slot, const cha
     return 1;
 }
 
+// Same 10 fractional bits as glTF normalTexture.scale / occlusionTexture.strength.
+// A virtual binding can exist before the first mip is resident. Its slot
+// keeps the flags across changes of the resident image.
+int32_t tenon_texture_gain(int64_t id, int32_t material, int32_t slot, double amount) {
+    Atlas* a = get_atlas(id);
+    if (!a || (unsigned)material >= MAX_MATERIALS || (slot != 3 && slot != 4) ||
+        !(amount >= 0 && amount <= (slot == 3 ? 32 : 1)))
+        return 0;
+    Texture* t = &a->maps[material][slot];
+    if (!t->width && (!a->pool || !a->pool->links[material][slot]))
+        return 0;
+    const unsigned flags = (t->flags & ~(65535u << 8)) | 32u | ((uint32_t)(amount * 1024 + .5) << 8);
+    if (t->flags != flags) {
+        t->flags = flags;
+        atlas_changed(a);
+    }
+    return 1;
+}
+
 int32_t tenon_texture_opacity(int64_t id, int32_t material, const char* path) {
     Atlas* a = get_atlas(id);
     if (!a || a->pending || (unsigned)material >= MAX_MATERIALS || !path || !*path)

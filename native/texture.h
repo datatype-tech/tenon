@@ -24,6 +24,8 @@ int32_t tenon_texture_level(int64_t atlas, int32_t material, int32_t slot);
 /* Multiply the base map's alpha by the linear red channel of a matching image. */
 int32_t tenon_texture_opacity(int64_t atlas, int32_t material, const char* path);
 int32_t tenon_texture_filter(int64_t atlas);
+/* Tangent normal scale (slot 3) or occlusion strength (slot 4). */
+int32_t tenon_texture_gain(int64_t atlas, int32_t material, int32_t slot, double amount);
 /* Scene-owned 2:1 linear Radiance HDR panorama, yaw in degrees and gain in stops. */
 int32_t tenon_texture_dome(int64_t atlas, const char* path, double yaw, double ev);
 /* Modes: 0 opaque, 1 cutout, 2 alpha blend. 1 = changed, 2 = unchanged. */

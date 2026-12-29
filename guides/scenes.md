@@ -59,6 +59,7 @@ level Desk {
 | 程序纹理 | `pattern` 取 none、tile、wood、stone，搭配 `scale`、`tint` 和 `amount` |
 | 透明度 | `alpha=opaque`、`alpha=mask` 或 `alpha=blend`。单独指定 `opacity=0.6` 时采用混合，指定 `cutoff=0.5` 时默认采用遮罩。两个数值都在 0 到 1 之间。 |
 | 贴图 | `albedo_map`、`metal_rough_map`、`emissive_map`、`normal_map`、`occlusion_map`，使用相对于关卡的图片路径 |
+| 贴图强度 | 有 `normal_map` 时，`normal_scale` 范围 0 到 32。绑定 `occlusion_map` 后，`occlusion_strength` 范围 0 到 1。两项默认 1，0 消除该贴图效果 |
 | 独立遮罩 | `opacity_map="leaf_mask.png"` 的红通道与原贴图透明度相乘。需要同尺寸的底色图。默认采用阈值 0.5 的遮罩。 |
 | camera | `target`、`up`、`fov`、`ortho`、`focus`、`aperture`、`near`、`far`。显式目标用世界坐标，默认沿局部 -Z |
 | sun | `direction`、`color`、`intensity`、`angle` |
@@ -66,6 +67,8 @@ level Desk {
 | spot | 在点光源字段上增加 `direction`、`inner`、`outer`，锥角单位为度 |
 | rect | `pos`、`direction`、`width`、`height`、`color`、`intensity`、`range`。单面矩形光源。强度表示整块面板的光强，面积影响高光与半影范围 |
 | sky | `zenith`、`horizon`、`ground` 三个线性 RGB 颜色，`climate`、`fog_start`、`fog_color` 调节天气和雾 |
+
+法线强度控制切线空间的水平和垂直偏移。调低到 0.2 可减小湿地面倒影的破碎程度，粗糙度独立控制反射波瓣。环境遮蔽强度控制从白色到贴图红通道的混合量。两个参数可用于 TML、共享材质和 `.material.json`，也能在 IDE 材质面板选择贴图后调整。每个材质保存自己的系数，和 glTF 一样以 1/1024 为步长。
 
 在 `sky` 中用 `climate=clear` 开启空气散射，`fog_start` 以米为单位，默认 2.6，范围 0 到 1 亿。可选的 `fog_color` 为线性 RGB，每通道 0 到 1，覆盖天气的雾色和地平线薄霭。相机 `fog` 决定浓度，命令行 `--weather` 可覆盖关卡预设。天气还支持 `sunset`、`cloudy`、`rain`、`storm`、`snow` 和 `fog`，默认 `off`。
 
