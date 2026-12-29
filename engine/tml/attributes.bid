@@ -1,0 +1,25 @@
+// Consecutive TML attributes belong to one entity. Keep their typed
+// values until a child or parent needs the buffer, then encode just once.
+private var json=import("std.json");
+
+var Batch() => {
+    private var entity= -1;
+    private var row=json.object();
+
+    var flush(world) => {
+        if (entity<0) return true;
+        if (!world.set_properties(entity,row)) return false;
+        entity= -1;
+        return true;
+    }
+    var put(world,id,key,value) => {
+        if (entity!=id) {
+            if (!this.flush(world)) return false;
+            entity=id;
+            // A parent may resume after one or more nested declarations.
+            row=world.properties(id);
+        }
+        row=row.put(key,value);
+        return true;
+    }
+}

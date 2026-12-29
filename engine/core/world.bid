@@ -143,16 +143,23 @@ var World() => {
         if (this.segments(id)!=n) { slices.set(slot(id),num(n)); this.changed(); }
         return true;
     }
-    var set_property(id, key, value) => {
+    var set_property(id,key,value) => {
         if (!this.valid(id) || key=="") return false;
+        return this.set_properties(id,this.properties(id).put(key,value));
+    }
+    // Replace an entire row and update the render-side part cache in
+    // the same revision. A removed or malformed part cannot keep its slot.
+    var set_properties(id,props) => {
+        if (!this.valid(id) || props.kind()!="object") return false;
         const i=slot(id);
-        const props=json.parse(attributes.get(i));
-        attributes.set(i,json.encode(props.put(key,value)));
-        // Avoid building a fresh JSON tree for every model on every frame.
-        if (key=="part") {
-            const index=import("std").result(value.integer());
-            parts.set(i,index.ok ? index.value : -1);
+        const field=import("std").result(props.get("part"));
+        var part= -1;
+        if (field.ok) {
+            const index=import("std").result(field.value.integer());
+            if (index.ok) part=index.value;
         }
+        parts.set(i,part);
+        attributes.set(i,props.encode());
         this.changed();
         return true;
     }

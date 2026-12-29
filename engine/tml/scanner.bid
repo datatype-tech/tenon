@@ -13,6 +13,7 @@ var Scanner() => {
     var start=0;
     var end=0;
     private var cursor=0;
+    private var current= -1;
     private var position=0;
     private var limit=0;
     private var total=0;
@@ -20,6 +21,9 @@ var Scanner() => {
     private var next_base=0;
     private var block="";
     private var current_line=1;
+    private var page="";
+    private var first=0;
+    private var after=0;
 
     var init(source) => {
         this.source=source;
@@ -28,38 +32,47 @@ var Scanner() => {
         this.next();
     }
 
-    // Bid 0.5 scans from the start of a string for each code-point slice.
-    // Bound that scan by keeping a small UTF-8 block around the cursor.
+    // Both slice and byte_at rescan their input. Amortize large UTF-8
+    // offsets across a page, then keep token lookahead in a tiny block.
     private var refill() => {
         base=position;
-        next_base=import("std.math").min(total,base+768);
-        block=source.slice(base,next_base);
+        if (base==after) {
+            first=base;
+            after=import("std.math").min(total,first+16384);
+            page=first==0 && after==total ? source : source.slice(first,after);
+        }
+        next_base=import("std.math").min(after,base+256);
+        block=page.slice(base-first,next_base-first);
         limit=block.bytes();
         cursor=0;
+        current=limit==0 ? -1 : block.byte_at(0);
     }
 
     var fail(reason) => {
         if (error=="") error="line "+json.from_integer(line).encode()+": "+reason;
         return false;
     }
-    private var peek(ahead) => {
-        if (cursor+ahead<limit) return block.byte_at(cursor+ahead);
+    private var following() => {
+        if (cursor+1<limit) return block.byte_at(cursor+1);
+        if (next_base<after) return page.codepoint(next_base-first);
         if (next_base<total) return source.codepoint(next_base);
         return -1;
     }
     private var step() => {
-        const ch=block.byte_at(cursor);
+        const ch=current;
         cursor++;
         if (ch<128 || ch>=192) position++;
         if (ch=='\n') current_line++;
-        if (cursor==limit && next_base<total) this.refill();
+        if (cursor<limit) current=block.byte_at(cursor);
+        else if (next_base<total) this.refill();
+        else current= -1;
     }
-    private var comment() => this.peek(0)=='#' || (this.peek(0)=='/' && this.peek(1)=='/');
+    private var comment() => current=='#' || (current=='/' && this.following()=='/');
     private var skip_space() => {
         while (cursor<limit) {
-            if (this.peek(0)<=32) this.step();
+            if (current<=32) this.step();
             else if (this.comment()) {
-                while (cursor<limit && this.peek(0)!='\n') this.step();
+                while (cursor<limit && current!='\n') this.step();
             } else break;
         }
     }
@@ -70,20 +83,22 @@ var Scanner() => {
         start=position;
         token="";
         if (cursor>=limit || error!="") return;
-        const ch=this.peek(0);
+        const ch=current;
         this.step();
         if (ch=='"') {
-            while (cursor<limit && this.peek(0)!='"') {
-                if (this.peek(0)=='\\') this.step();
+            while (cursor<limit && current!='"') {
+                if (current=='\\') this.step();
                 if (cursor<limit) this.step();
             }
             if (cursor==limit) { this.fail("unterminated string"); return; }
             this.step();
         } else if (!delimiter(ch)) {
-            while (this.peek(0)>32 && !delimiter(this.peek(0)) && !this.comment()) this.step();
+            while (current>32 && !delimiter(current) && !this.comment()) this.step();
         }
         end=position;
-        token=start>=base ? block.slice(start-base,end-base) : source.slice(start,end);
+        if (start>=base) token=block.slice(start-base,end-base);
+        else if (start>=first) token=page.slice(start-first,end-first);
+        else token=source.slice(start,end);
     }
     var accept(text) => {
         if (token!=text) return false;

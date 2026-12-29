@@ -40,5 +40,21 @@ var main() => {
     test.assert(rejects("level Test {entity A {hp=3}}"),"missing semicolon");
     var result=level.LevelScene("level Test {entity A {type=box; roughness=high;}}","Test.tnm");
     test.assert(result.error!="","invalid material field");
+    const mixed="level Test {entity P { part=12; a=one; entity C {part=26; b=two;} d=3; "+
+                "entity Empty {} entity D {e=4;} c=5; } }";
+    var resumed=tml.Level(mixed,"Test.tnm");
+    test.assert(resumed.error=="" && resumed.world.part(1)==12 && resumed.world.part(2)==26 &&
+        resumed.world.properties(1).length()==4 && resumed.world.properties(1).get("d").integer()==3 &&
+        resumed.world.properties(3).length()==0 && resumed.world.properties(4).get("e").integer()==4,
+        "parent properties resume after non-empty and empty children");
+    test.assert(rejects("level Test {entity P {a=1;entity C {x=0;}a=2;}}"),"nonadjacent duplicate");
+    const unicode="蓝".repeat(256)+"窗".repeat(16384)+"\\\"";
+    const head=" ".repeat(16383)+"// 文\nlevel Test {entity A {k=\"";
+    const large=head+unicode+"\"; y=4;}}";
+    var crossed=tml.Level(large,"Test.tnm");
+    test.assert(crossed.error=="" && crossed.world.properties(1).get("k").string().length()==16641 &&
+        crossed.offset("A.k",0)==head.length()-1 &&
+        crossed.edited("A","y",json.from_integer(7))==large.replace("y=4","y=7"),
+        "comment spans a page, escaped UTF-8 string spans a second one, source offsets survive");
     return test.report();
 }

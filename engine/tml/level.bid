@@ -15,7 +15,7 @@ var Level() => {
     private var ranges=import("engine.core.name_index").Index();
     private var offsets=c.numbers();
     private var last=0;
-
+    private var attributes=import("engine.tml.attributes").Batch();
     private var scalar() => {
         const text=scan.token;
         var value=json.null();
@@ -66,7 +66,7 @@ var Level() => {
             return world.set_local(id,m.transform(p,[0.0,0.0,0.0],[1.0,1.0,1.0]));
         }
         if (key=="type" && value.kind()!="string") return scan.fail("type must be a name");
-        return world.set_property(id,key,value);
+        return attributes.put(world,id,key,value);
     }
 
     // Script and package directives do not instantiate entities.
@@ -109,7 +109,7 @@ var Level() => {
                 scan.next();
                 if (current==0) {
                     if (scan.token!="") return scan.fail("trailing content after level");
-                    return scan.error=="";
+                    return scan.error=="" && attributes.flush(world);
                 }
                 current=world.parent(current);
             } else if (scan.accept("entity")) {

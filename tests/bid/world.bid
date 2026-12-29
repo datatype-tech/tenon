@@ -86,5 +86,18 @@ var main() => {
     const other=world.spawn("Counterweight",0);
     test.assert(world.segments(other)==0 && !world.tessellate(other,32) &&
                 !world.tessellate(bead,32),"recycled slot never inherits segments");
+    const item=world.spawn("Tagged",0);
+    var row=json.object().put("part",json.from_integer(13)).put("tag",json.from_string("royal"));
+    const before=world.version();
+    test.assert(world.set_properties(item,row) && world.version()==before+1 && world.part(item)==13 &&
+        world.properties(item).get("tag").string()=="royal","replace all fields and cache part once");
+    test.assert(!world.set_properties(item,json.array()) && !world.set_properties(-1,row) &&
+        world.version()==before+1 && world.part(item)==13,"invalid replacement is atomic");
+    test.assert(world.set_property(item,"hp",json.from_integer(100)) && world.part(item)==13 &&
+        world.properties(item).length()==3,"single property preserves the batch");
+    test.assert(world.set_properties(item,json.object()) && world.part(item)== -1 &&
+        world.properties(item).length()==0,"empty batch drops cached part");
+    test.assert(world.set_properties(item,row.put("part",json.from_string("old"))) &&
+        world.part(item)== -1,"invalid part has no cache");
     return test.report();
 }

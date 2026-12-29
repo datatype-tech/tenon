@@ -59,6 +59,32 @@
 bid run -O2 --root "$PWD" --link "$PWD/build/lib/libtenon_native.so" tests/bid/bench_hierarchy.bid
 ```
 
+### Bid 关卡解析
+
+TML 读取器按页和短块扫描 UTF-8，连续的实体字段合并成一次属性写入。在 Linux x86-64 的同一逻辑核上，交替运行改动前后两份 Bid `-O2` 程序。每组先预热一次，再取七次的中位数。解析计时从文件读入后开始，到生成世界和可编辑源码区间为止。常驻峰值包含整个进程。没有加载模型，也没有计入着色时间。
+
+| 实体 | 字节 | 原解析毫秒 | 新解析毫秒 | 原峰值 MiB | 新峰值 MiB |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 16,874 | 17.58 | 11.13 | 17.5 | 17.1 |
+| 500 | 86,074 | 117.25 | 59.25 | 27.9 | 22.7 |
+| 1,600 | 278,774 | 598.13 | 200.40 | 56.2 | 39.6 |
+
+复测时先构建完整 Linux 引擎。用下面的脚本生成同样的混合中英文关卡。输出依次为实体数、文件字节与解析微秒，`time` 另报 KiB。可更换最后一行的文件名。
+
+```sh
+python3 - <<'LEVEL'
+from pathlib import Path
+for size in (100, 500, 1600):
+    lines = ['level Hall {']
+    for i in range(size):
+        lines.append(f'    entity Stone{i} {{ type=box;pos={i},1,2;color=[0.22,0.33,0.44];scale=[1,2,3];'
+                     f'roughness=0.45;metallic=0.9;draw=true;hp=100;label="纹理板 {i}";part={i};distance=52.5; }}')
+    Path(f'hall{size}.tnm').write_text('\n'.join(lines + ['}']))
+LEVEL
+bid build -O2 --root "$PWD" --link "$PWD/build/lib/libtenon_native.so" tests/bid/bench_tml.bid -o /tmp/tenon-level
+/usr/bin/time -f '%M KiB' /tmp/tenon-level hall1600.tnm
+```
+
 ## 轻量客户端的三角形加速树
 
 Windows、Linux 轻量版和 Web 共用三角形 BVH。帧报告里的“BVH 深度”从根节点 0 开始，最高 40 层。“最大叶节点”是单个叶节点包含的最大面数，上限 8。空场景两者均为 0。遇到覆盖整张地图的地板、成排立柱和大量相同重心的面，构建器会继续分裂过大的节点。移动已有网格时，保持拓扑并从叶节点重新计算包围盒。

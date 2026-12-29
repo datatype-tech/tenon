@@ -74,13 +74,15 @@ private var merge(target,source,name,pos) => {
         const id=target.spawn(label,root+source.parent(i));
         if (id!=root+i || !target.set_local(id,source.local(i))) return "cannot place "+label;
         const props=source.properties(i);
+        var mapped=json.object();
         for (j in 0..props.length()) {
             const key=props.key(j);
             const value=remap(props,key,source,prefix);
             if (key=="type" && (value.string()=="camera" || value.string()=="sky"))
                 return "place sky and camera in the main level";
-            if (!target.set_property(id,key,value)) return "cannot set "+label+"."+key;
+            mapped=mapped.put(key,value);
         }
+        if (props.length()>0 && !target.set_properties(id,mapped)) return "cannot set "+label;
     }
     return "";
 }

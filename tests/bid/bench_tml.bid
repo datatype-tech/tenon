@@ -1,0 +1,17 @@
+private var std=import("std");
+private var io=import("native.regions");
+
+// Use the fixture in guides/performance.md. Keep I/O, the correctness
+// checks and result formatting outside the timed section.
+var main() => {
+    const input=std.result(std.fs.read(std.process.arg(1)));
+    if (!input.ok) return 1;
+    const start=io.clock();
+    var level=import("engine.tml.level").Level(input.value,"Hall.tnm");
+    const elapsed=io.clock()-start;
+    if (level.error!="") { print("{str}\n",level.error); return 2; }
+    const n=level.world.count()-1;
+    if (n<=0 || level.world.part(n)!=n-1 || level.world.properties(n).get("hp").integer()!=100) return 3;
+    print("{num} {num} {num}\n",n,input.value.bytes(),num(elapsed*1e6));
+    return 0;
+}
