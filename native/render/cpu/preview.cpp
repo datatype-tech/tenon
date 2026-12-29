@@ -18,7 +18,7 @@ static V ambient(const Lighting& l, V p, V d, V n, const Surface& mat) {
     if (!env.image.width && !volume.layout.width)
         return mat.base * (mat.occlusion * (0.092 + 0.041 * n.y));
     const double nv = std::clamp(-dot(n, d), 0.0, 1.0);
-    const V f = mix(mat.specular, {1, 1, 1}, std::pow(1 - nv, 5));
+    const V f = ggx::fresnel(mat.specular, nv);
     V kd = mat.base * (V{1, 1, 1} - f) * (1 - mat.metal);
     V diffuse{};
     if (!probes) {

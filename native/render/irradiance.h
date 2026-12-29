@@ -1,10 +1,11 @@
 #ifndef TENON_IRRADIANCE_H
 #define TENON_IRRADIANCE_H
 #include "scene.h"
+#include "rgbe.h"
 #include <math.h>
 
 static inline float probe_clamp(float x) {
-    return fmaxf(0, fminf(1, x));
+    return x <= 0 ? 0 : x < 1 ? x : 1;
 }
 
 // Keep in sync with shaders/irradiance.glsl. Reject neighbors behind
@@ -35,7 +36,9 @@ static inline Vec4 probe_light(const BakedLight* volume, const uint32_t* atlas, 
         float rx = (cell[6 + (dx > 0)] & 255) * (2.0f / 255);
         float ry = ((cell[6 + (dy > 0)] >> 8) & 255) * (2.0f / 255);
         float rz = ((cell[6 + (dz > 0)] >> 16) & 255) * (2.0f / 255);
-        float gap = fmaxf(fabsf(dx) - rx, fmaxf(fabsf(dy) - ry, fabsf(dz) - rz));
+        float gx = fabsf(dx) - rx, gy = fabsf(dy) - ry, gz = fabsf(dz) - rz;
+        float gap = gy > gz ? gy : gz;
+        gap = gx > gap ? gx : gap;
         weight *= probe_clamp(1.3f - gap * 10);
         dx /= s.x;
         dy /= s.y;
@@ -53,7 +56,7 @@ static inline Vec4 probe_light(const BakedLight* volume, const uint32_t* atlas, 
             uint32_t rgb = cell[lobe * 2 + (d < 0)];
             if (d == 0 || !rgb)
                 continue;
-            float gain = ldexpf(weight * d * d, (int)(rgb >> 24) - 136);
+            float gain = weight * d * d * rgbe_scale(rgb);
             color.x += (rgb & 255) * gain;
             color.y += ((rgb >> 8) & 255) * gain;
             color.z += ((rgb >> 16) & 255) * gain;

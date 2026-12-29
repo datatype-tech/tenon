@@ -1,6 +1,7 @@
 #ifndef TENON_DOME_H
 #define TENON_DOME_H
 #include "scene.h"
+#include "rgbe.h"
 #include <math.h>
 
 static inline Vec4 dome_local(const Dome* d, Vec4 v) {
@@ -34,7 +35,7 @@ static inline Vec4 dome_pixel(const uint32_t* map, Texture t, int x, int y) {
         Vec4 zero = {0, 0, 0, 0};
         return zero;
     }
-    float f = ldexpf(1.0f, (int)(p >> 24) - 136);
+    float f = rgbe_scale(p);
     Vec4 r = {f * ((p & 255) + 0.5f), f * (((p >> 8) & 255) + 0.5f),
               f * (((p >> 16) & 255) + 0.5f), 0};
     return r;

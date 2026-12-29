@@ -4,7 +4,7 @@
 #include "footprint.h"
 
 // RGB values are linearized before filtering. Alpha and data maps stay linear.
-static inline Vec4 map_value(const uint32_t* pixels, const Texture* t, int x, int y, bool srgb) {
+static inline Vec4 map_decode(uint32_t rgba, bool srgb) {
     static const float linear[] = {
         0.000000000e+00f, 3.035269835e-04f, 6.070539671e-04f, 9.105809506e-04f, 1.214107934e-03f,
         1.517634918e-03f, 1.821161901e-03f, 2.124688885e-03f, 2.428215868e-03f, 2.731742852e-03f,
@@ -58,11 +58,25 @@ static inline Vec4 map_value(const uint32_t* pixels, const Texture* t, int x, in
         9.130986518e-01f, 9.215818563e-01f, 9.301108584e-01f, 9.386857285e-01f, 9.473065367e-01f,
         9.559733532e-01f, 9.646862479e-01f, 9.734452904e-01f, 9.822505503e-01f, 9.911020971e-01f,
         1.000000000e+00f};
-    uint32_t rgba = map_pixel(pixels, t, x, y);
     unsigned r = rgba & 255, g = (rgba >> 8) & 255, b = (rgba >> 16) & 255;
     const float unit = 1.0f / 255;
-    Vec4 v = {srgb ? linear[r] : r * unit, srgb ? linear[g] : g * unit, srgb ? linear[b] : b * unit,
-              (rgba >> 24) * unit};
+    if (srgb) {
+        Vec4 c = {linear[r], linear[g], linear[b], (rgba >> 24) * unit};
+        return c;
+    }
+#if defined(__GNUC__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ && \
+    (defined(__SSE2__) || defined(__ARM_NEON) || defined(__wasm_simd128__))
+    // Expand the four linear data channels in one vector operation.
+    typedef unsigned char Bytes __attribute__((vector_size(4)));
+    typedef float Float4 __attribute__((vector_size(16)));
+    Bytes bytes;
+    __builtin_memcpy(&bytes, &rgba, sizeof(bytes));
+    Float4 channels = __builtin_convertvector(bytes, Float4) * unit;
+    Vec4 v;
+    __builtin_memcpy(&v, &channels, sizeof(channels));
+#else
+    Vec4 v = {r * unit, g * unit, b * unit, (rgba >> 24) * unit};
+#endif
     return v;
 }
 
@@ -81,13 +95,15 @@ static inline Vec4 map_level(const uint32_t* pixels, const Texture* t, float u, 
     x *= t->width;
     y *= t->height;
     if (t->flags & 16)
-        return map_value(pixels, t, (int)x, (int)y, srgb);
-    int i = (int)floorf(x - .5f), j = (int)floorf(y - .5f);
+        return map_decode(map_pixel(pixels, t, (int)x, (int)y), srgb);
+    // Wrapped coordinates are non-negative. Only the first half texel floors to -1.
+    int i = (int)(x - .5f) - (x < .5f), j = (int)(y - .5f) - (y < .5f);
     x -= i + .5f;
     y -= j + .5f;
-    Vec4 a = map_lerp(map_value(pixels, t, i, j, srgb), map_value(pixels, t, i + 1, j, srgb), x);
-    Vec4 b =
-        map_lerp(map_value(pixels, t, i, j + 1, srgb), map_value(pixels, t, i + 1, j + 1, srgb), x);
+    uint32_t rgba[4];
+    map_quad(pixels, t, i, j, rgba);
+    Vec4 a = map_lerp(map_decode(rgba[0], srgb), map_decode(rgba[1], srgb), x);
+    Vec4 b = map_lerp(map_decode(rgba[2], srgb), map_decode(rgba[3], srgb), x);
     return map_lerp(a, b, y);
 }
 

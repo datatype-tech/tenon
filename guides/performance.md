@@ -45,6 +45,19 @@ tenon render --scene assets/Yard.tnm --backend cpu --quality live --tone filmic 
 
 整帧还需提交场景、着色后处理等，子午庭首次准备模型的耗时较大。此处测的是完整 Linux 引擎的首帧预览，不推算轻量客户端帧率。`cli.threads` 对比各线程下的透明材质、烟雾、多帧轨道和非整除尺寸。`--profile` 会区分 Bid 实时内核、原生实时内核和完整积分器。
 
+### 逐灯阴影与贴图采样成本
+
+加入逐灯遮挡、基于折射率的高光后，按帧采样发现两个场景约有 13% 至 20% 的 CPU 时间花在材质过滤。引擎现在成组读取相邻四个纹素，共用边界计算，对线性数据贴图并行转换 RGBA。跨虚拟页的四个坐标仍然独立解析页表。另将光探针和环境贴图的 RGBE 解码改为直接构造精确的二次幂。
+
+在同一主机上限制为三个核心，原生实时预览，预热一次、七轮交替取光追阶段中位数。第一次 A/B 比较增加逐灯阴影前后。第二次 A/B 比较在同一光照算法下优化取样前后。两次测量时间不同。子午庭使用 `--scene meridian --width 936 --height 526 --exposure 0.31`，Signal Yard 其余参数见上节。
+
+| 镜头 | 原光照 → 逐灯阴影与 GGX | 保留逐灯阴影，优化取样前 → 后 |
+| --- | ---: | ---: |
+| Signal Yard | 98.78 → 110.51 ms | 110.32 → 99.60 ms |
+| 子午庭 | 257.68 → 297.97 ms | 307.02 → 258.83 ms |
+
+第二组每幅 PNG 与优化前逐字节相同。[边界回归](../tests/native/quad.c)覆盖单像素、奇数尺寸、重复、镜像、钳位、虚拟页边界和全部 256 种 RGBE 指数。运行 `ctest --test-dir build -R 'render.quad|cli.preview_light|cli.ortho'` 复查。
+
 ### CPU 离线光追
 
 在同一台 4 核 Linux 虚拟机，交替使用 `--threads 1`、`--threads 4`，每轮交换顺序，共 5 轮。下表取 `--profile` 的 `trace` 中位数，含原片保存与降噪，不含场景提交、后续调色和 PNG 编码。测试使用 `--quality photo --backend cpu --width 256 --height 144 --spp 8 --bounces 6 --exposure 0.31 --save-film`。每轮使用独立的原片文件。每个场景的 EXR 和 PNG 分别逐字节一致。

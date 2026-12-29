@@ -79,6 +79,27 @@ static inline uint32_t map_pixel(const uint32_t* pixels, const Texture* t, int x
     unsigned stride = remaining < 64 ? remaining : 64;
     return pixels[(page & 0x0fffffffu) + u % 64 + stride * (v % 64)];
 }
+// Address four neighbours as a group. Resident tiles may straddle pages
+// (and even different fallback mip levels), so preserve independent taps.
+static inline void map_quad(const uint32_t* pixels, const Texture* t, int x, int y,
+                            uint32_t rgba[4]) {
+    if (map_tiled(t)) {
+        rgba[0] = map_pixel(pixels, t, x, y);
+        rgba[1] = map_pixel(pixels, t, x + 1, y);
+        rgba[2] = map_pixel(pixels, t, x, y + 1);
+        rgba[3] = map_pixel(pixels, t, x + 1, y + 1);
+        return;
+    }
+    unsigned left = map_edge(x, t->width, t->flags);
+    unsigned right = map_edge(x + 1, t->width, t->flags);
+    unsigned top = t->offset + t->width * map_edge(y, t->height, t->flags >> 2);
+    unsigned bottom = t->offset + t->width * map_edge(y + 1, t->height, t->flags >> 2);
+    rgba[0] = pixels[top + left];
+    rgba[1] = pixels[top + right];
+    rgba[2] = pixels[bottom + left];
+    rgba[3] = pixels[bottom + right];
+}
+
 static inline float map_alpha(const uint32_t* pixels, const Texture* t, int x, int y) {
     return (map_pixel(pixels, t, x, y) >> 24) * (1.0f / 255);
 }
@@ -95,11 +116,15 @@ static inline float coverage(const uint32_t* pixels, const Texture* t, const Map
     y *= t->height;
     if (t->flags & 16)
         return map_alpha(pixels, t, (int)x, (int)y);
-    int i = (int)floorf(x - .5f), j = (int)floorf(y - .5f);
+    // Wrapped coordinates are non-negative. Only the first half texel floors to -1.
+    int i = (int)(x - .5f) - (x < .5f), j = (int)(y - .5f) - (y < .5f);
     x -= i + .5f;
     y -= j + .5f;
-    float a = map_alpha(pixels, t, i, j) * (1 - x) + map_alpha(pixels, t, i + 1, j) * x;
-    float b = map_alpha(pixels, t, i, j + 1) * (1 - x) + map_alpha(pixels, t, i + 1, j + 1) * x;
+    uint32_t rgba[4];
+    map_quad(pixels, t, i, j, rgba);
+    const float unit = 1.0f / 255;
+    float a = ((rgba[0] >> 24) * unit) * (1 - x) + ((rgba[1] >> 24) * unit) * x;
+    float b = ((rgba[2] >> 24) * unit) * (1 - x) + ((rgba[3] >> 24) * unit) * x;
     return a * (1 - y) + b * y;
 }
 static inline float opacity(const uint32_t* pixels, const Texture* t, const Mapping* op, Vec4 uv) {
