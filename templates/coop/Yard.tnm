@@ -1,0 +1,170 @@
+level Yard {
+    # A floodlit copper relay over polished aggregate.
+    entity Slate { type=material; color=0.28,0.38,0.46; metallic=0.31; roughness=0.26; scale=0.24;
+        albedo_map="concrete_wall_007/Diffuse.jpg"; normal_map="concrete_wall_007/nor_gl.jpg";
+        occlusion_map="concrete_wall_007/arm.jpg"; }
+    entity Copper { type=material; color=1,0.78,0.62; roughness=0.51; metallic=0.92; scale=0.51;
+        albedo_map="rusty_metal_02/Diffuse.jpg"; normal_map="rusty_metal_02/nor_gl.jpg";
+        metal_rough_map="rusty_metal_02/arm.jpg"; occlusion_map="rusty_metal_02/arm.jpg"; }
+    entity Gold { type=material; color=0.75,0.435,0.19; roughness=0.225; metallic=0.9; }
+    entity Iron { type=material; color=0.049,0.068,0.085; roughness=0.17; metallic=0.74; }
+    entity Enamel { type=material; color=0.024,0.042,0.054; roughness=0.12; metallic=0.4;
+        normal_map="concrete_wall_007/nor_gl.jpg"; scale=0.295; }
+    entity Thread { type=material; color=1,0.64,0.23; metallic=0.52; roughness=0.23; emission=0.57,0.255,0.084; }
+    entity Glass { type=material; color=0.63,0.93,1; roughness=0.18; emission=0.97,2.62,3.4; }
+    entity Camera { type=camera; pos=0,17,15; target=0,0,0.65; ortho=10.6; fov=36;
+        exposure=0.15; contrast=1.08; vignette=0.32; saturation=0.97; bloom=0.21; }
+    entity BlueHour { type=sky; environment="forest_slope.hdr"; yaw=194; exposure=-1.25; }
+    entity Sunset { type=sun; direction=0.94,-0.38,-0.56; color=1,0.69,0.41; intensity=3.65; angle=2.4; }
+    entity Strip { type=rect; pos=0,6,-5.4; direction=0,-1,0.84; width=8.6; height=0.81;
+        color=0.42,0.71,1; intensity=21; range=18; }
+    entity LampWest { type=point; pos=-7.3,2.75,1.5; color=1,0.47,0.18; intensity=5.4; radius=0.28; range=6; }
+    entity LampEast { type=point; pos=7.3,2.75,1.5; color=0.27,0.63,1; intensity=6.2; radius=0.28; range=6; }
+
+    entity Subfloor { type=box; pos=0,-0.38,0; size=90,0.29,90; material=Iron; }
+    entity Slab0 { type=bevel; pos=-10.4,-0.16,-10.4; size=5.175,0.32,5.175; material=Slate; }
+    entity Slab1 { type=bevel; pos=-5.2,-0.16,-10.4; size=5.175,0.32,5.175; material=Slate; rot=0,90,0; }
+    entity Slab2 { type=bevel; pos=0,-0.16,-10.4; size=5.175,0.32,5.175; material=Slate; }
+    entity Slab3 { type=bevel; pos=5.2,-0.16,-10.4; size=5.175,0.32,5.175; material=Slate; rot=0,90,0; }
+    entity Slab4 { type=bevel; pos=10.4,-0.16,-10.4; size=5.175,0.32,5.175; material=Slate; }
+    entity Slab5 { type=bevel; pos=-10.4,-0.16,-5.2; size=5.175,0.32,5.175; material=Slate; rot=0,90,0; }
+    entity Slab6 { type=bevel; pos=-5.2,-0.16,-5.2; size=5.175,0.32,5.175; material=Slate; }
+    entity Slab7 { type=bevel; pos=0,-0.16,-5.2; size=5.175,0.32,5.175; material=Slate; rot=0,90,0; }
+    entity Slab8 { type=bevel; pos=5.2,-0.16,-5.2; size=5.175,0.32,5.175; material=Slate; }
+    entity Slab9 { type=bevel; pos=10.4,-0.16,-5.2; size=5.175,0.32,5.175; material=Slate; rot=0,90,0; }
+    entity Slab10 { type=bevel; pos=-10.4,-0.16,0; size=5.175,0.32,5.175; material=Slate; }
+    entity Slab11 { type=bevel; pos=-5.2,-0.16,0; size=5.175,0.32,5.175; material=Slate; rot=0,90,0; }
+    entity Slab12 { type=bevel; pos=0,-0.16,0; size=5.175,0.32,5.175; material=Slate; }
+    entity Slab13 { type=bevel; pos=5.2,-0.16,0; size=5.175,0.32,5.175; material=Slate; rot=0,90,0; }
+    entity Slab14 { type=bevel; pos=10.4,-0.16,0; size=5.175,0.32,5.175; material=Slate; }
+    entity Slab15 { type=bevel; pos=-10.4,-0.16,5.2; size=5.175,0.32,5.175; material=Slate; rot=0,90,0; }
+    entity Slab16 { type=bevel; pos=-5.2,-0.16,5.2; size=5.175,0.32,5.175; material=Slate; }
+    entity Slab17 { type=bevel; pos=0,-0.16,5.2; size=5.175,0.32,5.175; material=Slate; rot=0,90,0; }
+    entity Slab18 { type=bevel; pos=5.2,-0.16,5.2; size=5.175,0.32,5.175; material=Slate; }
+    entity Slab19 { type=bevel; pos=10.4,-0.16,5.2; size=5.175,0.32,5.175; material=Slate; rot=0,90,0; }
+    entity Slab20 { type=bevel; pos=-10.4,-0.16,10.4; size=5.175,0.32,5.175; material=Slate; }
+    entity Slab21 { type=bevel; pos=-5.2,-0.16,10.4; size=5.175,0.32,5.175; material=Slate; rot=0,90,0; }
+    entity Slab22 { type=bevel; pos=0,-0.16,10.4; size=5.175,0.32,5.175; material=Slate; }
+    entity Slab23 { type=bevel; pos=5.2,-0.16,10.4; size=5.175,0.32,5.175; material=Slate; rot=0,90,0; }
+    entity Slab24 { type=bevel; pos=10.4,-0.16,10.4; size=5.175,0.32,5.175; material=Slate; }
+
+    entity WestDock { pos=-4,0,1.5;
+        entity WestCollar { type=cylinder; pos=0,0.027,0; size=4.51,0.074,4.51; material=Copper; }
+        entity WestLip { type=ring; pos=0,0.07,0; size=4.39,0.029,4.39; material=Gold; }
+        entity WestFace { type=cylinder; pos=0,0.084,0; size=4.18,0.055,4.18; material=Enamel; }
+        entity WestFillet { type=ring; pos=0,0.118,0; size=3.99,0.058,3.99; material=Gold; }
+        entity WestHalo { type=ring; pos=0,0.157,0; size=3.61,0.052,3.61; material=Thread; }
+        entity WestRim { type=ring; pos=0,0.145,0; size=2.99,0.04,2.99; material=Copper; }
+        entity WestInner { type=ring; pos=0,0.129,0; size=1.6,0.018,1.6; material=Gold; }
+        entity WestCentre { type=cylinder; pos=0,0.12,0; size=1.32,0.048,1.32; material=Copper; }
+        entity WestDial0 { type=box; pos=0,0.129,1.594; size=0.052,0.024,0.163; material=Thread; }
+        entity WestDial1 { type=box; pos=0.4126,0.129,1.5397; size=0.02,0.024,0.089; material=Gold; rot=0,15,0; }
+        entity WestDial2 { type=box; pos=0.797,0.129,1.3804; size=0.02,0.024,0.089; material=Gold; rot=0,30,0; }
+        entity WestDial3 { type=box; pos=1.1271,0.129,1.1271; size=0.052,0.024,0.163; material=Thread; rot=0,45,0; }
+        entity WestDial4 { type=box; pos=1.3804,0.129,0.797; size=0.02,0.024,0.089; material=Gold; rot=0,60,0; }
+        entity WestDial5 { type=box; pos=1.5397,0.129,0.4126; size=0.02,0.024,0.089; material=Gold; rot=0,75,0; }
+        entity WestDial6 { type=box; pos=1.594,0.129,0; size=0.052,0.024,0.163; material=Thread; rot=0,90,0; }
+        entity WestDial7 { type=box; pos=1.5397,0.129,-0.4126; size=0.02,0.024,0.089; material=Gold; rot=0,105,0; }
+        entity WestDial8 { type=box; pos=1.3804,0.129,-0.797; size=0.02,0.024,0.089; material=Gold; rot=0,120,0; }
+        entity WestDial9 { type=box; pos=1.1271,0.129,-1.1271; size=0.052,0.024,0.163; material=Thread; rot=0,135,0; }
+        entity WestDial10 { type=box; pos=0.797,0.129,-1.3804; size=0.02,0.024,0.089; material=Gold; rot=0,150,0; }
+        entity WestDial11 { type=box; pos=0.4126,0.129,-1.5397; size=0.02,0.024,0.089; material=Gold; rot=0,165,0; }
+        entity WestDial12 { type=box; pos=0,0.129,-1.594; size=0.052,0.024,0.163; material=Thread; rot=0,180,0; }
+        entity WestDial13 { type=box; pos=-0.4126,0.129,-1.5397; size=0.02,0.024,0.089; material=Gold; rot=0,195,0; }
+        entity WestDial14 { type=box; pos=-0.797,0.129,-1.3804; size=0.02,0.024,0.089; material=Gold; rot=0,210,0; }
+        entity WestDial15 { type=box; pos=-1.1271,0.129,-1.1271; size=0.052,0.024,0.163; material=Thread; rot=0,225,0; }
+        entity WestDial16 { type=box; pos=-1.3804,0.129,-0.797; size=0.02,0.024,0.089; material=Gold; rot=0,240,0; }
+        entity WestDial17 { type=box; pos=-1.5397,0.129,-0.4126; size=0.02,0.024,0.089; material=Gold; rot=0,255,0; }
+        entity WestDial18 { type=box; pos=-1.594,0.129,0; size=0.052,0.024,0.163; material=Thread; rot=0,270,0; }
+        entity WestDial19 { type=box; pos=-1.5397,0.129,0.4126; size=0.02,0.024,0.089; material=Gold; rot=0,285,0; }
+        entity WestDial20 { type=box; pos=-1.3804,0.129,0.797; size=0.02,0.024,0.089; material=Gold; rot=0,300,0; }
+        entity WestDial21 { type=box; pos=-1.1271,0.129,1.1271; size=0.052,0.024,0.163; material=Thread; rot=0,315,0; }
+        entity WestDial22 { type=box; pos=-0.797,0.129,1.3804; size=0.02,0.024,0.089; material=Gold; rot=0,330,0; }
+        entity WestDial23 { type=box; pos=-0.4126,0.129,1.5397; size=0.02,0.024,0.089; material=Gold; rot=0,345,0; }
+    }
+    entity WestStand0 { type=bevel; pos=-8.23,0.354,-6.5; size=0.97,0.71,1.62; material=Copper; }
+    entity WestLamp0 { type=box; pos=-8.23,0.721,-6.5; size=0.82,0.044,1.41; material=Thread; }
+    entity WestTop0 { type=bevel; pos=-8.23,0.823,-6.5; size=0.85,0.18,1.52; material=Iron; }
+    entity WestStand1 { type=bevel; pos=-8.23,0.354,-2.5; size=0.97,0.71,1.62; material=Copper; }
+    entity WestLamp1 { type=box; pos=-8.23,0.721,-2.5; size=0.82,0.044,1.41; material=Thread; }
+    entity WestTop1 { type=bevel; pos=-8.23,0.823,-2.5; size=0.85,0.18,1.52; material=Iron; }
+    entity WestStand2 { type=bevel; pos=-8.23,0.354,1.5; size=0.97,0.71,1.62; material=Copper; }
+    entity WestLamp2 { type=box; pos=-8.23,0.721,1.5; size=0.82,0.044,1.41; material=Thread; }
+    entity WestTop2 { type=bevel; pos=-8.23,0.823,1.5; size=0.85,0.18,1.52; material=Iron; }
+    entity WestStand3 { type=bevel; pos=-8.23,0.354,5.5; size=0.97,0.71,1.62; material=Copper; }
+    entity WestLamp3 { type=box; pos=-8.23,0.721,5.5; size=0.82,0.044,1.41; material=Thread; }
+    entity WestTop3 { type=bevel; pos=-8.23,0.823,5.5; size=0.85,0.18,1.52; material=Iron; }
+    entity WestStand4 { type=bevel; pos=-8.23,0.354,9.5; size=0.97,0.71,1.62; material=Copper; }
+    entity WestLamp4 { type=box; pos=-8.23,0.721,9.5; size=0.82,0.044,1.41; material=Thread; }
+    entity WestTop4 { type=bevel; pos=-8.23,0.823,9.5; size=0.85,0.18,1.52; material=Iron; }
+    entity WestConduit0 { type=box; pos=-7.85,0.013,0; size=0.062,0.017,26; material=Gold; }
+    entity WestWireArm0 { type=box; pos=-6.33,0.018,1.36; size=3.33,0.03,0.042; material=Thread; }
+    entity WestNeedle0 { type=box; pos=-4,0.012,-5.9; size=0.045,0.016,10.35; material=Gold; }
+    entity WestPillar0 { type=bevel; pos=-6.5,0.22,-3.16; size=2.8,0.44,0.39; material=Iron; }
+    entity WestPin0 { type=box; pos=-6.5,0.453,-3.16; size=2.5,0.024,0.034; material=Thread; }
+    entity WestConduit1 { type=box; pos=-8.64,0.013,0; size=0.062,0.017,26; material=Gold; }
+    entity WestWireArm1 { type=box; pos=-6.33,0.018,1.64; size=3.33,0.03,0.042; material=Thread; }
+    entity WestNeedle1 { type=box; pos=-4,0.012,8.26; size=0.045,0.016,8.93; material=Gold; }
+    entity WestPillar1 { type=bevel; pos=-6.5,0.22,6.39; size=2.8,0.44,0.39; material=Iron; }
+    entity WestPin1 { type=box; pos=-6.5,0.453,6.39; size=2.5,0.024,0.034; material=Thread; }
+
+    entity EastDock { pos=4,0,1.5;
+        entity EastCollar { type=cylinder; pos=0,0.027,0; size=4.51,0.074,4.51; material=Copper; }
+        entity EastLip { type=ring; pos=0,0.07,0; size=4.39,0.029,4.39; material=Gold; }
+        entity EastFace { type=cylinder; pos=0,0.084,0; size=4.18,0.055,4.18; material=Enamel; }
+        entity EastFillet { type=ring; pos=0,0.118,0; size=3.99,0.058,3.99; material=Gold; }
+        entity EastHalo { type=ring; pos=0,0.157,0; size=3.61,0.052,3.61; material=Thread; }
+        entity EastRim { type=ring; pos=0,0.145,0; size=2.99,0.04,2.99; material=Copper; }
+        entity EastInner { type=ring; pos=0,0.129,0; size=1.6,0.018,1.6; material=Gold; }
+        entity EastCentre { type=cylinder; pos=0,0.12,0; size=1.32,0.048,1.32; material=Copper; }
+        entity EastDial0 { type=box; pos=0,0.129,1.594; size=0.052,0.024,0.163; material=Thread; }
+        entity EastDial1 { type=box; pos=0.4126,0.129,1.5397; size=0.02,0.024,0.089; material=Gold; rot=0,15,0; }
+        entity EastDial2 { type=box; pos=0.797,0.129,1.3804; size=0.02,0.024,0.089; material=Gold; rot=0,30,0; }
+        entity EastDial3 { type=box; pos=1.1271,0.129,1.1271; size=0.052,0.024,0.163; material=Thread; rot=0,45,0; }
+        entity EastDial4 { type=box; pos=1.3804,0.129,0.797; size=0.02,0.024,0.089; material=Gold; rot=0,60,0; }
+        entity EastDial5 { type=box; pos=1.5397,0.129,0.4126; size=0.02,0.024,0.089; material=Gold; rot=0,75,0; }
+        entity EastDial6 { type=box; pos=1.594,0.129,0; size=0.052,0.024,0.163; material=Thread; rot=0,90,0; }
+        entity EastDial7 { type=box; pos=1.5397,0.129,-0.4126; size=0.02,0.024,0.089; material=Gold; rot=0,105,0; }
+        entity EastDial8 { type=box; pos=1.3804,0.129,-0.797; size=0.02,0.024,0.089; material=Gold; rot=0,120,0; }
+        entity EastDial9 { type=box; pos=1.1271,0.129,-1.1271; size=0.052,0.024,0.163; material=Thread; rot=0,135,0; }
+        entity EastDial10 { type=box; pos=0.797,0.129,-1.3804; size=0.02,0.024,0.089; material=Gold; rot=0,150,0; }
+        entity EastDial11 { type=box; pos=0.4126,0.129,-1.5397; size=0.02,0.024,0.089; material=Gold; rot=0,165,0; }
+        entity EastDial12 { type=box; pos=0,0.129,-1.594; size=0.052,0.024,0.163; material=Thread; rot=0,180,0; }
+        entity EastDial13 { type=box; pos=-0.4126,0.129,-1.5397; size=0.02,0.024,0.089; material=Gold; rot=0,195,0; }
+        entity EastDial14 { type=box; pos=-0.797,0.129,-1.3804; size=0.02,0.024,0.089; material=Gold; rot=0,210,0; }
+        entity EastDial15 { type=box; pos=-1.1271,0.129,-1.1271; size=0.052,0.024,0.163; material=Thread; rot=0,225,0; }
+        entity EastDial16 { type=box; pos=-1.3804,0.129,-0.797; size=0.02,0.024,0.089; material=Gold; rot=0,240,0; }
+        entity EastDial17 { type=box; pos=-1.5397,0.129,-0.4126; size=0.02,0.024,0.089; material=Gold; rot=0,255,0; }
+        entity EastDial18 { type=box; pos=-1.594,0.129,0; size=0.052,0.024,0.163; material=Thread; rot=0,270,0; }
+        entity EastDial19 { type=box; pos=-1.5397,0.129,0.4126; size=0.02,0.024,0.089; material=Gold; rot=0,285,0; }
+        entity EastDial20 { type=box; pos=-1.3804,0.129,0.797; size=0.02,0.024,0.089; material=Gold; rot=0,300,0; }
+        entity EastDial21 { type=box; pos=-1.1271,0.129,1.1271; size=0.052,0.024,0.163; material=Thread; rot=0,315,0; }
+        entity EastDial22 { type=box; pos=-0.797,0.129,1.3804; size=0.02,0.024,0.089; material=Gold; rot=0,330,0; }
+        entity EastDial23 { type=box; pos=-0.4126,0.129,1.5397; size=0.02,0.024,0.089; material=Gold; rot=0,345,0; }
+    }
+    entity EastStand0 { type=bevel; pos=8.23,0.354,-6.5; size=0.97,0.71,1.62; material=Copper; }
+    entity EastLamp0 { type=box; pos=8.23,0.721,-6.5; size=0.82,0.044,1.41; material=Thread; }
+    entity EastTop0 { type=bevel; pos=8.23,0.823,-6.5; size=0.85,0.18,1.52; material=Iron; }
+    entity EastStand1 { type=bevel; pos=8.23,0.354,-2.5; size=0.97,0.71,1.62; material=Copper; }
+    entity EastLamp1 { type=box; pos=8.23,0.721,-2.5; size=0.82,0.044,1.41; material=Thread; }
+    entity EastTop1 { type=bevel; pos=8.23,0.823,-2.5; size=0.85,0.18,1.52; material=Iron; }
+    entity EastStand2 { type=bevel; pos=8.23,0.354,1.5; size=0.97,0.71,1.62; material=Copper; }
+    entity EastLamp2 { type=box; pos=8.23,0.721,1.5; size=0.82,0.044,1.41; material=Thread; }
+    entity EastTop2 { type=bevel; pos=8.23,0.823,1.5; size=0.85,0.18,1.52; material=Iron; }
+    entity EastStand3 { type=bevel; pos=8.23,0.354,5.5; size=0.97,0.71,1.62; material=Copper; }
+    entity EastLamp3 { type=box; pos=8.23,0.721,5.5; size=0.82,0.044,1.41; material=Thread; }
+    entity EastTop3 { type=bevel; pos=8.23,0.823,5.5; size=0.85,0.18,1.52; material=Iron; }
+    entity EastStand4 { type=bevel; pos=8.23,0.354,9.5; size=0.97,0.71,1.62; material=Copper; }
+    entity EastLamp4 { type=box; pos=8.23,0.721,9.5; size=0.82,0.044,1.41; material=Thread; }
+    entity EastTop4 { type=bevel; pos=8.23,0.823,9.5; size=0.85,0.18,1.52; material=Iron; }
+    entity EastConduit0 { type=box; pos=7.85,0.013,0; size=0.062,0.017,26; material=Gold; }
+    entity EastWireArm0 { type=box; pos=6.33,0.018,1.36; size=3.33,0.03,0.042; material=Thread; }
+    entity EastNeedle0 { type=box; pos=4,0.012,-5.9; size=0.045,0.016,10.35; material=Gold; }
+    entity EastPillar0 { type=bevel; pos=6.5,0.22,-3.16; size=2.8,0.44,0.39; material=Iron; }
+    entity EastPin0 { type=box; pos=6.5,0.453,-3.16; size=2.5,0.024,0.034; material=Thread; }
+    entity EastConduit1 { type=box; pos=8.64,0.013,0; size=0.062,0.017,26; material=Gold; }
+    entity EastWireArm1 { type=box; pos=6.33,0.018,1.64; size=3.33,0.03,0.042; material=Thread; }
+    entity EastNeedle1 { type=box; pos=4,0.012,8.26; size=0.045,0.016,8.93; material=Gold; }
+    entity EastPillar1 { type=bevel; pos=6.5,0.22,6.39; size=2.8,0.44,0.39; material=Iron; }
+    entity EastPin1 { type=box; pos=6.5,0.453,6.39; size=2.5,0.024,0.034; material=Thread; }
+}

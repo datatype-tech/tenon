@@ -1,0 +1,80 @@
+// Two light pulses travel from the pads. The seal in the middle only
+// lights up once the room confirms the first simultaneous activation.
+private var m=import("tenon.engine.core.math3");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+
+var Circuit() => {
+    private var pad=import("tenon.engine.ui.pad").Pad();
+    var sound=import("sounds").Sound();
+    private var runners=[0,0];
+    private var wires=[0,0];
+    private var gem=0;
+    private var orbit=0;
+    private var lit=0;
+    private var cold=0;
+    var active= -1;
+    var solved=false;
+
+    var open(options,scene,dark,warm,cool) => {
+        pad=options.game.pad;
+        cold=dark;
+        lit=cool;
+        for (i in 0..2) {
+            const x=double(i*2-1);
+            const side=i==0 ? "West" : "East";
+            scene.add(side+"Rail",0,"bevel",dark,[x*1.04,0.049,1.5],zero,[2.05,0.08,0.27]);
+            wires[i]=scene.add(side+"Wire",0,"box",dark,[x*1.04,0.102,1.5],zero,[2.04,0.028,0.057]);
+            runners[i]=scene.add(side+"Pulse",0,"bevel",warm,zero,zero,[0.26,0.13,0.13]);
+            scene.world.show(runners[i],false);
+        }
+        scene.add("Lock",0,"cylinder",dark,[0.0,0.081,1.5],zero,[1.09,0.16,1.09]);
+        scene.add("Key",0,"ring",warm,[0.0,0.173,1.5],zero,[0.95,0.026,0.95]);
+        orbit=scene.add("Orbit",0,"group",0,[0.0,0.312,1.5],zero,[0.62,0.62,0.62]);
+        gem=scene.add("Core",orbit,"sphere",cold,zero,zero,[0.42,0.42,0.42]);
+        scene.world.tessellate(gem,24);
+        const metal=scene.world.material(scene.world.find("WestFillet"));
+        const crown=scene.add("Equator",orbit,"ring",metal,zero,zero,[0.82,0.081,0.82]);
+        const arch=scene.add("Axis",orbit,"ring",metal,zero,[77.0,24.0,0.0],[0.72,0.062,0.72]);
+        scene.world.tessellate(crown,48);
+        scene.world.tessellate(arch,48);
+        return sound.open(options);
+    }
+    private var powered(side) => active>=0 && (side==0 ? active%2==1 : active>=2);
+
+    var update(scene,room,command) => {
+        const win=room.linked_at()>=0;
+        const mask=room.beacons();
+        var cue=command.jump ? -1 : 0;
+        if (mask!=active) {
+            active=mask;
+            for (i in 0..2) {
+                const on=this.powered(i);
+                scene.world.set_geometry(wires[i],"box",on ? lit : cold);
+                scene.world.show(runners[i],on);
+            }
+            if (mask>0) { cue=1; pad.rumble(0.13,0.31,78); }
+        }
+        if (win!=solved) {
+            solved=win;
+            scene.world.set_geometry(gem,"sphere",win ? lit : cold);
+            if (!win) scene.world.set_local(orbit,m.transform([0.0,0.312,1.5],zero,[0.62,0.62,0.62]));
+            if (win) { cue=3; pad.rumble(0.65,0.46,240); }
+        }
+        sound.update(cue,false,command.mute);
+    }
+    var animate(scene,tick) => {
+        const phase=double(tick%54)/54.0;
+        for (i in 0..2) {
+            if (!this.powered(i)) continue;
+            const x=double(i*2-1)*(2.04-1.59*phase);
+            const pos=[x,0.19+0.13*math.sin(math.pi*phase),1.5];
+            scene.world.set_local(runners[i],m.transform(pos,zero,[0.22,0.112,0.112]));
+        }
+        if (solved) {
+            const peak=math.sin(math.pi*phase);
+            scene.world.set_local(orbit,m.transform([0.0,0.74+0.18*peak,1.5],
+                [19.0,tick*1.5,24.0],[1.12,1.12,1.12]));
+        }
+    }
+}

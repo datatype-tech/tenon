@@ -18,9 +18,26 @@ private var copy(src,dest,game) => {
     return fs.write(dest,code);
 }
 
+private var signal_yard(root,dir) => {
+    const dest=dir+"/assets/";
+    const folder=root+"/samples/meridian/assets/";
+    if (!fs.mkdir(dir+"/assets") || !copy(root+"/templates/coop/Yard.tnm",dest+"Yard.tnm","") ||
+        !copy(root+"/templates/coop/CREDITS.txt",dest+"CREDITS.txt","")) return false;
+    for (name in ["forest_slope.hdr","concrete_wall_007","rusty_metal_02"]) {
+        var args=import("std.collections").strings();
+        for (arg in ["-E",name.ends_with(".hdr") ? "copy" : "copy_directory",folder+name,dest+name])
+            args.push(arg);
+        if (cli.call("cmake",args)!=0) return false;
+    }
+    return true;
+}
+
 private var starter(root,dir,template) =>
     copy(root+"/templates/"+template+"/main.bid",dir+"/main.bid","") &&
-    copy(root+"/templates/"+template+"/game.bid",dir+"/game.bid","");
+    copy(root+"/templates/"+template+"/game.bid",dir+"/game.bid","") &&
+    (template!="coop" ||
+        (copy(root+"/templates/coop/signals.bid",dir+"/signals.bid","") &&
+         copy(root+"/samples/meridian/sound.bid",dir+"/sounds.bid","meridian") && signal_yard(root,dir)));
 
 private var gallery(root,dir,template) => {
     const studio=root+"/templates/"+template+"/";
