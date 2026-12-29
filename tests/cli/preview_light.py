@@ -15,7 +15,10 @@ def lighting(root):
                             ior={ior}; roughness={rough}; }}
             {lights}
         }}""")
-        log = run("--scene", scene, "--width", 75, "--height", 75, "--quality", "live",
+        # This test measures only direct lighting. With automatic bounces a
+        # polished card may select the path tracer on Bid-only builds. The
+        # separate mirror test covers that mode and the explicit opt-out.
+        log = run("--scene", scene, "--width", 75, "--height", 75, "--quality", "live", "--bounces", 0,
                   "--no-denoise", "--profile", "--threads", 3, "-o", target)
         assert "CPU live" in log, log
         return pfm(target, 75, 75, 3)[3*(37*75+37)]
