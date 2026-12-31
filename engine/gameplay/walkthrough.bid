@@ -1,0 +1,158 @@
+private var std=import("std");
+private var entry=import("engine.gameplay.entry");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var limit(n) => math.max(-1.0,math.min(1.0,n));
+
+/** Run the editor's standalone walking preview or embed it in an SDK project.
+ * No gameplay scripts from the inspected project are loaded by the viewer. */
+var Walkthrough() => {
+    private var path="";
+    private var request="";
+    private var scene=import("engine.render.scene").Scene();
+    private var space=import("engine.physics.world").Space();
+    private var fixtures=import("engine.physics.level").Fixtures();
+    private var spawn=entry.Entry();
+    private var actor=import("engine.gameplay.first_person").Walker();
+    private var ticks=0;
+    private var paused=false;
+    private var guide=false;
+    private var route=import("std.collections").numbers();
+    private var look_at=0;
+    private var checkpoint=1;
+    private var steps=0;
+    private var floor_y= -1e6;
+    var fov=64.0;
+    var pace=3.5;
+    var motion=0.42;
+    var init(file,start) => { path=file; request=start; }
+
+    private var controls(pad,zh) => {
+        pad.dual_stick();
+        return pad.hint("WASD",zh ? "移动" : "Walk") && pad.hint("Q E",zh ? "转向" : "Turn") &&
+            pad.hint("Space",zh ? "跳跃" : "Jump") && pad.hint("K",zh ? "冲刺" : "Sprint") &&
+            pad.hint("L",zh ? "下蹲" : "Crouch") && pad.hint("R",zh ? "回到出生点" : "Respawn") &&
+            (route.length()==0 || pad.hint("Enter",zh ? "自动游览" : "Guided walk")) &&
+            pad.button("primary","jump","↑",zh ? "跳跃" : "Jump") &&
+            pad.button("right","dash","»",zh ? "冲刺" : "Sprint") &&
+            pad.button("right","guard","↓",zh ? "下蹲" : "Crouch");
+    }
+    private var reset() => {
+        checkpoint=1; paused=false; guide=false;
+        return actor.reset(space,spawn.foot,spawn.yaw,spawn.pitch);
+    }
+    private var fail(reason) => {
+        std.io.write_error("Walk | "+reason+"\n");
+        this.end(false);
+        return false;
+    }
+    var begin(options) => {
+        const source=std.result(std.fs.read(path));
+        if (!source.ok) return this.fail("cannot load "+path);
+        const stage=import("engine.assets.level").LevelScene(source.value,path);
+        scene=stage.scene;
+        if (stage.error!="") return this.fail(stage.error);
+        ticks=0; steps=0;
+        route.clear();
+        for (i in 0..scene.world.count()) {
+            const id=scene.world.find("WalkTo"+std.json.from_integer(i+1).encode());
+            if (id<=0) break;
+            route.push(id);
+        }
+        look_at=scene.world.find("WalkLook");
+        if (!this.controls(options.game.pad,options.game.chinese)) return this.fail("invalid controls");
+        if (!scene.camera.follow(scene.world) || !space.open_shared([0.0,-9.81,0.0]))
+            return this.fail("invalid camera or physics world");
+        if (!fixtures.load(space,scene.world,true)) return this.fail(fixtures.error);
+        actor.pace=pace; actor.motion=motion;
+        if (!spawn.find(space,actor,scene.world,scene.camera,request)) return this.fail(spawn.error);
+        if (!this.reset()) return this.fail("cannot stand at spawn");
+        const water=scene.world.find("ReturnHeight");
+        floor_y=water>0 ? scene.world.transform(water)[7] : spawn.foot[1]-64.0;
+        scene.camera.entity= -1;
+        scene.camera.fov=fov;
+        scene.camera.focus=0.0;
+        scene.camera.aperture=0.0;
+        scene.camera.ortho_height=0.0;
+        scene.camera.up=[0.0,1.0,0.0];
+        if (spawn.fallback) print("Walk | 已移动到落点附近的可行走地面\n");
+        print("Walk | {num} colliders | spawn {double} {double} {double}\n",
+            fixtures.count(),spawn.foot[0],spawn.foot[1],spawn.foot[2]);
+        return true;
+    }
+
+    /** Waypoint names are optional. All steering goes through Command so a
+     * recording of the guided walk can be replayed with ordinary player input. */
+    private var marker() => checkpoint<=route.length() ? route.get(checkpoint-1) : 0;
+    var pilot() => {
+        var cmd=import("engine.gameplay.command").Command();
+        const id=this.marker();
+        const target=id>0 ? id : look_at;
+        if (target<=0) return cmd;
+        const t=scene.world.transform(target);
+        const d=m.sub([t[3],actor.body.foot[1],t[11]],actor.body.foot);
+        const length=math.sqrt(m.dot(d,d));
+        const dir=m.unit(d);
+        const dot=m.dot(dir,actor.forward());
+        const side=m.dot(dir,actor.right());
+        cmd.turn=limit(side*3.1);
+        if (dot<0.0 && math.abs(side)<0.1) cmd.turn=1.0;
+        var look=4.0;
+        if (id<=0) look=import("native.trig").atan2(t[7]-actor.eye()[1],length)*180.0/math.pi;
+        cmd.pitch=limit((look-actor.pitch)*0.12);
+        if (id>0 && dot>0.24) cmd.aim=math.min(1.0,length*1.15);
+        return cmd;
+    }
+    var step(cmd) => {
+        ticks++;
+        if (cmd.reset) return this.reset() && scene.fx.reset(scene.world,scene.effects);
+        if (cmd.pause) paused=!paused;
+        if (paused) return true;
+        const marker=this.marker();
+        if (cmd.start && (guide || marker>0)) guide=!guide;
+        if (cmd.jump || math.abs(cmd.aim)+math.abs(cmd.move)>0.15) guide=false;
+        if (!actor.tick(space,guide ? this.pilot() : cmd,1.0/60.0)) return false;
+        if (actor.footstep) steps++;
+        const p=actor.body.foot;
+        if (p[1]<floor_y) return this.reset() && scene.fx.advance(scene.world,scene.effects,1.0/60.0);
+        if (marker>0) {
+            const t=scene.world.transform(marker);
+            const dx=p[0]-t[3];
+            const dz=p[2]-t[11];
+            if (dx*dx+dz*dz<0.49) checkpoint++;
+        }
+        return scene.fx.advance(scene.world,scene.effects,1.0/60.0);
+    }
+    /** @return A snapshot of the feet in world coordinates. */
+    var position() => {
+        const p=actor.body.foot;
+        return [p[0],p[1],p[2]];
+    }
+    /** @return Number of consecutive markers reached since the last spawn. */
+    var visited() => checkpoint-1;
+    var draw(frame,capture) => {
+        scene.camera.eye=actor.eye();
+        scene.camera.target=m.add(scene.camera.eye,actor.aim());
+        return capture.render(frame,scene);
+    }
+    var live(seconds) => true;
+    var audio(samples) => true;
+    var stats() => {
+        const p=actor.body.foot;
+        print("Walk | {num} ticks | {num} steps | {num} waypoints | foot {double} {double} {double}\n",
+            ticks,steps,this.visited(),p[0],p[1],p[2]);
+    }
+    var end(success) => {
+        fixtures.clear(space);
+        space.close();
+        scene.release();
+        return true;
+    }
+}
+
+var start(path,request) => {
+    var image=import("engine.app.graphics").Graphics();
+    image.filmic=true;
+    image.anisotropy=4;
+    return import("engine.app.player").launch_configured(Walkthrough(path,request),"Walk",image);
+}

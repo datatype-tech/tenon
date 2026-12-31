@@ -1,5 +1,6 @@
 #ifndef __wasm__
 #include "photo.h"
+#include "review.h"
 #include "desktop.h"
 #include "workers.h"
 #include <stdio.h>
@@ -14,6 +15,29 @@
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
 
+/** A capture during play must leave the screen and any retained display inputs untouched. */
+unsigned char* port_encode_frame(const uint32_t* pixels, bool rgba, int* size) {
+    size_t n = (size_t)screen.width * screen.height;
+    uint32_t* copy = malloc(n * sizeof(*copy));
+    if (!pixels || !copy) {
+        free(copy);
+        return NULL;
+    }
+    for (size_t i = 0; i < n; ++i) {
+        uint32_t p = pixels[i];
+        copy[i] =
+            rgba ? (p | 0xff000000u) : (p & 0xff00ff00u) | ((p & 255) << 16) | ((p >> 16) & 255);
+    }
+    unsigned char* data = stbi_write_png_to_mem((const unsigned char*)copy, screen.width * 4,
+                                                screen.width, screen.height, 4, size);
+    free(copy);
+    return data;
+}
+
+uint32_t port_png_crc(unsigned char* data, int length) {
+    return stbiw__crc32(data, length);
+}
+
 int port_frame_png(const char* path) {
     int n = screen.width * screen.height;
     for (int i = 0; i < n; ++i) {
@@ -27,8 +51,8 @@ static void store(void* stream, void* data, int size) {
     fwrite(data, 1, (size_t)size, stream);
 }
 
-// Never truncate a previous photograph. The generated name is also
-// printed for launches from a terminal or the project runner.
+/** Never truncate a previous photograph. The generated name is also
+ * printed for launches from a terminal or the project runner. */
 static int save_photo(const char* file, uint32_t* pixels, int width, int height) {
 #ifdef _WIN32
     int fd = _open(file, _O_CREAT | _O_EXCL | _O_WRONLY | _O_BINARY, 0600);

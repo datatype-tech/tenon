@@ -13,7 +13,7 @@ static unsigned hash(unsigned n) {
     return n ^ (n >> 16);
 }
 float water_noise(float x, float z) {
-    // Signed, bounded input even for long-running games.
+    /** Signed, bounded input even for long-running games. */
     x = clampf(x, -1e8f, 1e8f);
     z = clampf(z, -1e8f, 1e8f);
     int i = (int)floorf(x), j = (int)floorf(z);
@@ -26,7 +26,7 @@ float water_noise(float x, float z) {
 static V3 ripple(V3 p, const Liquid* water, float footprint) {
     float x = p.x, z = p.z - view.time * water->flow;
     float t = view.time * 1.7f;
-    // Advect two crossing wave trains through a slowly varying current.
+    /** Advect two crossing wave trains through a slowly varying current. */
     float u = water_noise(1.27f * x + 0.21f * t, 0.95f * z - 0.31f * t) - 0.5f;
     float v = water_noise(1.66f * z + 0.14f * t, 1.54f * x + 0.19f * t) - 0.5f;
     x += 0.43f * u + 0.16f * v;
@@ -106,7 +106,8 @@ V3 port_optics(V3 p, V3 n, int object, float shadow) {
     foam = fmaxf(foam, 0.49f * edge);
     float glint = 1 / (1 + 720 * (1 - sat(dot(ray, view.sun))));
     V3 light = view.mode == 2 ? vec(255, 155, 70) : vec(213, 242, 255);
-    if (view.stars >= 0) light = view.solar;
+    if (view.stars >= 0)
+        light = view.solar;
     V3 result = mix(scale(base, view.daylight), mirror, fresnel);
     result = add(result,
                  scale(light, (0.85f * glint + 5 * glint * glint) * shadow * (1 - view.overcast)));

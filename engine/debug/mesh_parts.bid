@@ -1,0 +1,19 @@
+private var j=import("std.json");
+
+/** Both editors and the command line use the same eligibility test and part numbers. */
+var can_bake(scene) => scene.rig.clips.count()==0 && scene.rig.binding.vertices.length()==0;
+
+var describe(scene) => {
+    const world=scene.world;
+    var items=j.array();
+    for (i in 1..world.capacity()) {
+        const id=world.handle(i);
+        if (id<=0 || world.kind(id)!="model") continue;
+        const part=world.part(id);
+        items=items.append(j.object().put("part",j.from_integer(part))
+            .put("name",j.from_string(world.name(id)))
+            .put("triangles",j.from_integer(scene.geometry.size(part)))
+            .put("material",j.from_integer(world.material(id))));
+    }
+    return j.object().put("canBake",j.from_bool(can_bake(scene))).put("parts",items).encode();
+}

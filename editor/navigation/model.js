@@ -1,6 +1,6 @@
 "use strict";
-// Offline pages own a Wasm worker. The editor mounts the same diagram
-// in a shadow root and supplies its player backend and document history.
+/** Offline pages own a Wasm worker. The editor mounts the same diagram
+ * in a shadow root and supplies its player backend and document history. */
 const studio = typeof workspacePanel === "undefined" ? null : workspacePanel;
 const owner = studio?.root || document;
 const $ = id => owner.getElementById(id);
@@ -56,7 +56,7 @@ function restore() {
 
 function dispatch() {
     active = true;
-    runner.postMessage({id:revision, mesh, query, wasm: sent ? null : wasm});
+    runner.postMessage({id:revision, mesh, query, language: navText("zh", "en"), wasm: sent ? null : wasm});
     sent = true;
 }
 
@@ -78,7 +78,7 @@ runner.onmessage = ({data}) => {
 };
 runner.onerror = event => {
     active = false;
-    updatePanel(event.message || "当前浏览器无法运行 WebAssembly，请用新版浏览器打开。");
+    updatePanel(event.message || navText("当前浏览器无法运行 WebAssembly，请用新版浏览器打开。", "Use a browser with WebAssembly support."));
 };
 
 function download(name, data) {

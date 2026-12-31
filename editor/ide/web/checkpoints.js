@@ -1,10 +1,10 @@
-// Project probes run before a Bid statement. Named script checkpoints
-// run at tick boundaries and are also available in exported games.
+/** Project probes run before a Bid statement. Named script checkpoints
+ * run at tick boundaries and are also available in exported games. */
 import {statements,atCursor,keyOf} from './bid-statements.js'
 import {toggle,resolved,visibleStop} from './source-session.js'
 import {StateField,StateEffect,RangeSetBuilder,GutterMarker,gutter,Decoration,EditorView} from './vendor.js'
 import {index,scripts,mask} from './symbols.js'
-import {act,state as S,base,source,el,toast,demo,guard} from './core.js'
+import {tr as uiText,act,state as S,base,source,el,toast,demo,guard} from './core.js'
 
 export const refreshProbes=StateEffect.define()
 export const selectedMode=name=>S.debug?.rule?.split(':')[0]===name?S.debug.mode:'off'
@@ -52,6 +52,13 @@ export function locationOf(record) {
 
 export function toggleAtCursor(watch=false,edit=false) {
     const tab=S.tab
+    const ability=tab?.abilities
+    if(tab?.kind==='abilities'&&tab.mode!=='source'&&ability?.section==='abilities'&&ability.data)
+        return act.togglePoint('ability.'+ability.data.abilities[ability.index].id,watch)
+    if(tab?.kind==='behavior'&&tab.mode!=='source'&&tab.behavior?.selected)
+        return act.togglePoint('ai.'+tab.behavior.selected,watch)
+    if(tab?.kind==='logic'&&tab.mode!=='source'&&tab.logic?.selected)
+        return act.togglePoint('logic.'+tab.logic.selected,watch)
     if(tab?.kind==='script'&&tab.editable&&tab.cm) {
         const line=tab.cm.doc.lineAt(tab.cm.selection.main.head).number
         const entry=points(tab.path).find(p=>p.line===line)
@@ -60,9 +67,9 @@ export function toggleAtCursor(watch=false,edit=false) {
             const site=atCursor(tab.path,line,tab.cm.selection.main.head)
             if(site)return toggle(site,watch,edit)
             act.side('debug')
-            return toast('请在带花括号的函数体内，选择语句起始行。')
+            return toast(uiText('请在带花括号的函数体内，选择语句起始行。','Select the first line of a statement in a braced function body.'))
         }
-        toast('请在有圆点的行设置断点。输入 watch 并按 Ctrl Space 可插入检查点。')
+        toast(uiText('请在有圆点的行设置断点。输入 watch 并按 Ctrl Space 可插入检查点。','Set a breakpoint on a dotted line. Type watch and press Ctrl Space to insert a checkpoint.'))
     }
     act.side('debug')
 }
@@ -75,7 +82,7 @@ class Marker extends GutterMarker {
         mark.type='button'
         mark.tabIndex=-1
         mark.dataset.point=this.point
-        mark.title=this.point+' · '+({off:'设置断点',break:'移除断点',watch:'已观察'}[this.mode])+' · F9 · Shift 点击观察'
+        mark.title=this.point+' · '+({off:uiText('设置断点','Set breakpoint'),break:uiText('移除断点','Remove breakpoint'),watch:uiText('已观察','Watching')}[this.mode])+uiText(' · F9 · Shift 点击观察',' · F9 · Shift-click to watch')
         mark.setAttribute('aria-label',mark.title)
         mark.setAttribute('aria-pressed',this.mode!=='off')
         mark.onmousedown=e=>e.preventDefault()
@@ -92,8 +99,8 @@ class Site extends Marker {
         delete node.dataset.point
         node.dataset.site=this.site.line
         node.classList.add('source-stop')
-        node.title=this.site.owner+'() · F9 断点 · Shift 点击观察 · 右键设置变量'
-        node.setAttribute('aria-label','语句断点 · 第 '+this.site.line+' 行')
+        node.title=this.site.owner+uiText('() · F9 断点 · Shift 点击观察 · 右键设置变量','() · F9 breakpoint · Shift-click to watch · Right-click for variables')
+        node.setAttribute('aria-label',uiText('语句断点 · 第 '+this.site.line+' 行','Statement breakpoint · Line '+this.site.line))
         node.onclick=guard(e=>toggle(this.site,e.shiftKey,e.altKey))
         node.oncontextmenu=e=>{e.preventDefault();guard(toggle)(this.site,false,true)}
         return node

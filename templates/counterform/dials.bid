@@ -1,0 +1,90 @@
+private var clamp_turn(n) => (n%12+12)%12;
+private var shortest(n) => clamp_turn(n+6)-6;
+private var sign(n) => n>0 ? 1 : (n<0 ? -1 : 0);
+
+/** One input pulse per press. Holding a key or thumbstick repeats after the initial delay. */
+private var Key() => {
+    private var held=0;
+    private var delay=0;
+    var next(axis) => {
+        const dir=axis>0.35 ? 1 : (axis< -0.35 ? -1 : 0);
+        if (dir==0 || dir!=held) { delay=22; held=dir; return dir; }
+        delay--;
+        if (delay>0) return 0;
+        delay=10;
+        return dir;
+    }
+}
+
+/** The two turntables have twelve detents. All three gear trains have determinant one. */
+var Puzzle() => {
+    var left=5;
+    var right=5;
+    var bronze=0.0;
+    var ivory=0.0;
+    var stage=0;
+    var moves=0;
+    var wait=0;
+    var miss=0;
+    var paused=false;
+    var restart=false;
+    private var copper_key=Key();
+    private var ivory_key=Key();
+    private var pressed=false;
+    private var a=0;
+    private var b=0;
+
+    var goal_left() => stage==0 ? 4 : (stage==1 ? 6 : 1);
+    var goal_right() => stage==0 ? 7 : (stage==1 ? 3 : 9);
+    var aligned() => left==this.goal_left() && right==this.goal_right();
+    var score() => stage+(wait>0 ? 1 : 0);
+
+    private var rotate(x,y) => {
+        if (x==0 && y==0) return;
+        const l=stage==2 ? x+y : x;
+        const r=stage==0 ? y : (stage==1 ? y-x : x+2*y);
+        left=clamp_turn(left+l);
+        right=clamp_turn(right+r);
+        a+=l;
+        b+=r;
+        moves+=(x!=0 ? 1 : 0)+(y!=0 ? 1 : 0);
+        miss=0;
+    }
+    var step(cmd) => {
+        if (cmd.pause) paused=!paused;
+        if (paused) return;
+        const fire=cmd.jump || cmd.start;
+        const submit=fire && !pressed;
+        pressed=fire;
+        if (stage==3 && submit) restart=true;
+        const x=copper_key.next(cmd.move);
+        const y=ivory_key.next(cmd.aim);
+        if (miss>0) miss--;
+        if (wait>0) {
+            wait--;
+            if (wait==0) stage++;
+        } else if (stage<3) {
+            this.rotate(x,y);
+            if (submit) {
+                if (this.aligned()) wait=54;
+                else miss=36;
+            }
+        }
+        bronze+=(30.0*a-bronze)*0.24;
+        ivory+=(30.0*b-ivory)*0.24;
+    }
+
+    /** Invert the active coupling. A demonstration sends normal one-tick button inputs. */
+    var pilot(ticks) => {
+        var cmd=import("tenon.engine.gameplay.command").Command();
+        if (stage==3 || wait>0 || ticks%20!=12) return cmd;
+        const l=this.goal_left()-left;
+        const r=this.goal_right()-right;
+        const x=shortest(stage==2 ? 2*l-r : l);
+        const y=shortest(stage==0 ? r : (stage==1 ? r+l : r-l));
+        if (x!=0) cmd.move=double(sign(x));
+        else if (y!=0) cmd.aim=double(sign(y));
+        else cmd.jump=true;
+        return cmd;
+    }
+}

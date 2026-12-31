@@ -1,86 +1,33 @@
 """A small authoritative movement service. Clients submit controls, never poses."""
-from dataclasses import dataclass
-import math
 import re
 import secrets
 import threading
 
-RATE = 30
-LIMIT = 12000  # millimetres
-MAX_ROOMS, MAX_PLAYERS = 32, 8
-HOLD, EXPIRE = 9, 300  # steps
-
-
-class Rejected(ValueError):
-    def __init__(self, status, reason):
-        super().__init__(reason)
-        self.status = status
-
-
-def number(document, key, low, high):
-    n = document.get(key)
-    if type(n) is not int or not low <= n <= high:
-        raise Rejected(400, f"invalid {key}")
-    return n
-
-
-@dataclass
-class Player:
-    id: int
-    tick: int
-    x: int
-    z: int
-    vx: int = 0
-    vz: int = 0
-    buttons: int = 0
-    seq: int = 0
-
-    def controls(self, data, tick):
-        sequence = number(data, "seq", 1, 2147483647)
-        x, z = number(data, "x", -1000, 1000), number(data, "z", -1000, 1000)
-        buttons = number(data, "buttons", 0, 65535)
-        if sequence <= self.seq:
-            return
-        scale = 140 / max(1000, math.hypot(x, z))
-        self.vx, self.vz = round(x * scale), round(z * scale)
-        self.tick, self.buttons, self.seq = tick, buttons, sequence
-
-    def advance(self, previous, tick):
-        # Integrate only the time covered by the last input. No catch-up
-        # burst following a loss of connectivity or a suspended browser.
-        steps = max(0, min(tick, self.tick + HOLD) - previous)
-        self.x = max(-LIMIT, min(LIMIT, self.x + steps * self.vx))
-        self.z = max(-LIMIT, min(LIMIT, self.z + steps * self.vz))
-        if tick >= self.tick + HOLD:
-            self.vx = self.vz = self.buttons = 0
-
-
-@dataclass
-class Beacons:
-    mask: int = 0
-    first: int = -1
-
-    def sample(self, room, tick):
-        # All positions and distances are integer millimetres. Only the
-        # server can publish the first step with two simultaneous signals.
-        mask = 0
-        for player in room.values():
-            if player.buttons & 1:
-                for bit, x in ((1, -4000), (2, 4000)):
-                    if (player.x - x) ** 2 + (player.z - 1500) ** 2 <= 1800 ** 2:
-                        mask |= bit
-        self.mask = mask
-        if mask == 3 and self.first < 0:
-            self.first = tick
+from network.room_history import WINDOW, History
+from network.room_players import RATE, LIMIT, MAX_ROOMS, MAX_PLAYERS, EXPIRE, HOLD, Rejected, number, Player, Beacons
+from network.room_tags import Tags
+from network.matchmaking import MatchBook
 
 
 class Rooms:
-    def __init__(self):
+    def __init__(self, record=None):
         self.lock = threading.Lock()
         self.tick = 0
         self.serial = 0
         self.groups = {}
         self.beacons = {}
+        self.matches = MatchBook(record)
+        self.closed = False
+
+    def retire(self, name, tick, reason):
+        del self.groups[name]
+        self.matches.finish(name, tick, self.beacons.pop(name, None), reason)
+
+    def close(self):
+        with self.lock:
+            self.closed = True
+            for name in list(self.groups):
+                self.retire(name, self.tick, "shutdown")
 
     def advance(self, tick):
         if tick <= self.tick:
@@ -88,7 +35,10 @@ class Rooms:
         for name, room in list(self.groups.items()):
             previous = self.tick
             objective = self.beacons.get(name)
-            if objective:
+            if isinstance(objective, History):
+                objective.advance(room, previous, tick)
+                previous = tick
+            elif objective:
                 # A visit can start and end between consecutive requests.
                 # Past HOLD steps all current controls have expired.
                 for step in range(previous + 1, min(tick, previous + HOLD) + 1):
@@ -96,14 +46,16 @@ class Rooms:
                         player.advance(step - 1, step)
                     objective.sample(room, step)
                     previous = step
+            before = len(room)
             for key, player in list(room.items()):
                 if tick - player.tick >= EXPIRE:
                     del room[key]
                 elif previous < tick:
                     player.advance(previous, tick)
             if not room:
-                del self.groups[name]
-                self.beacons.pop(name, None)
+                self.retire(name, tick, "expired")
+            elif len(room) != before and objective:
+                objective.sample(room, tick)
         self.tick = tick
 
     def exchange(self, data, tick):
@@ -112,24 +64,19 @@ class Rooms:
         name, op = data.get("room"), data.get("op")
         if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", name):
             raise Rejected(400, "invalid room")
-        if op not in ("join", "input", "leave"):
+        if op not in ("join", "match", "input", "leave"):
             raise Rejected(400, "unknown operation")
         with self.lock:
+            if self.closed:
+                raise Rejected(503, "server closing")
             self.advance(tick)
             group = self.groups.get(name)
-            if op == "join":
-                mode = data.get("mode", "free")
-                if mode not in ("free", "beacons"):
-                    raise Rejected(400, "unknown room mode")
-                if group is not None and (mode == "beacons") != (name in self.beacons):
-                    raise Rejected(409, "room mode mismatch")
-                if group is None and len(self.groups) >= MAX_ROOMS:
-                    raise Rejected(503, "room limit")
+            if op in ("join", "match"):
+                name, match = self.matches.open(self, name, op, data)
+                mode = match.mode
                 group = self.groups.setdefault(name, {})
-                if mode == "beacons":
-                    self.beacons.setdefault(name, Beacons())
-                if len(group) >= MAX_PLAYERS:
-                    raise Rejected(409, "room full")
+                if mode != "free" and name not in self.beacons:
+                    self.beacons[name] = {"rollback": History, "tag": Tags, "beacons": Beacons}[mode]()
                 self.serial += 1
                 key = secrets.token_urlsafe(18)
                 # Use stable player IDs. An old acknowledgement can never
@@ -137,8 +84,9 @@ class Rooms:
                 spawn = next(i for i in range(MAX_PLAYERS)
                              if all(p.id % MAX_PLAYERS != i for p in group.values()))
                 player = Player(self.serial * MAX_PLAYERS + spawn, self.tick,
-                                (spawn % 4) * 2000 - 3000, (spawn // 4) * 2400 - 1200)
+                                (spawn % 4) * 2000 - 3000, (spawn // 4) * 2400 - 1200, self.tick)
                 group[key] = player
+                match.joined(len(group))
             else:
                 key = data.get("lease")
                 if not group or not isinstance(key, str) or key not in group:
@@ -146,19 +94,25 @@ class Rooms:
                 if op == "leave":
                     del group[key]
                     if not group:
-                        del self.groups[name]
-                        self.beacons.pop(name, None)
+                        self.retire(name, self.tick, "left")
                     elif name in self.beacons:
                         self.beacons[name].sample(group, self.tick)
                     return {"v": 1, "left": True}
                 player = group[key]
-                player.controls(data, self.tick)
+                objective = self.beacons.get(name)
+                player.controls(data, self.tick, objective if isinstance(objective, History) else None)
             reply = {"v": 1, "tick": self.tick, "rate": RATE, "you": player.id,
                      "players": [[p.id, p.seq, p.x, p.z, p.buttons] for p in group.values()]}
             if name in self.beacons:
                 objective = self.beacons[name]
                 objective.sample(group, self.tick)
                 reply["beacons"] = [objective.mask, objective.first]
-            if op == "join":
+                if isinstance(objective, History):
+                    reply["rollback"] = [WINDOW, player.applied, max(-1, self.tick - WINDOW - 1)]
+                if isinstance(objective, Tags):
+                    reply["tag"] = objective.snapshot(group, player.id)
+            if op in ("join", "match"):
                 reply["lease"] = key
+            if op == "match":
+                reply.update(room=name, seats=match.seats, pool=match.pool, mode=match.mode)
             return reply

@@ -1,0 +1,101 @@
+private var t=import("std.test");
+private var agents=import("engine.behavior.agent");
+private var trees=import("engine.behavior.tree");
+private var json=import("std.json");
+
+private var chain(count) => {
+    var rows=json.array();
+    for (i in 0..count) {
+        const name="N"+json.from_integer(i).encode();
+        var n=json.object().put("id",json.from_string(name));
+        if (i==count-1) n=n.put("op",json.from_string("task"));
+        else {
+            const child=json.from_string("N"+json.from_integer(i+1).encode());
+            n=n.put("op",json.from_string("invert")).put("children",json.array().append(child));
+        }
+        rows=rows.append(n);
+    }
+    return json.object().put("version",json.from_integer(1)).put("root",json.from_string("N0"))
+        .put("blackboard",json.object()).put("nodes",rows).encode();
+}
+
+private var fixtures(data) => {
+    for (mode in ["accept","reject"]) {
+        const rows=data.get(mode);
+        for (i in 0..rows.length()) {
+            var a=agents.Agent();
+            const text=rows.at(i).encode();
+            const ok=a.parse(text);
+            t.assert(ok==(mode=="accept"),mode+" "+text+" "+a.tree.error);
+            if (!ok) t.assert(a.step()== -1 && a.tree.error!="","reject invalid tree");
+        }
+    }
+    var exact=agents.Agent();
+    var overflow=agents.Agent();
+    t.assert(exact.parse(chain(32)) && exact.step()==2 && exact.pending()=="N31","32 levels");
+    t.assert(!overflow.parse(chain(33)),"depth limit");
+    var duplicate=agents.Agent();
+    t.assert(!duplicate.parse("{\"version\":1,\"version\":1,\"blackboard\":{},\"root\":\"A\","+
+        "\"nodes\":[{\"id\":\"A\",\"op\":\"task\"}]}"),"duplicate field");
+}
+
+private var actors(data) => {
+    var tree=trees.Tree();
+    var a=agents.Agent();
+    var b=agents.Agent();
+    t.assert(tree.parse(data.at(0).encode()) && a.start(tree) && b.start(tree),"shared template");
+    t.assert(!a.start(tree) && !a.set("unknown",1.0) && !a.set("x",1000001.0),"defensive access");
+    a.probe.select(tree,"ai.Run","var.x","ai.");
+    t.assert(a.step()==2 && a.request()==1 && a.pending()=="Patrol","issue task");
+    t.assert(a.step()==2 && a.request()==1 && !a.reply(0,true),"keep a pending request");
+    t.assert(a.set("alert",1.0) && a.step()==2 && a.get("x")== -0.5,"reactive abort");
+    t.assert(a.pending()=="" && a.cancelled()==1 && !a.reply(1,true),"ignore late result");
+    const mark=a.probe.snapshot(tree);
+    t.assert(mark.get("var.x").number()== -0.5 && mark.get("next").string()=="Guard","probe");
+    t.assert(a.step()==2 && a.cancelled()==0 && a.step()==2 && a.step()==1,"arrival");
+    t.assert(a.get("x")==1.0 && b.get("x")== -1.0 && tree.initial.get(2)== -1.0,"isolation");
+    t.assert(b.step()==2 && b.reply(1,true) && !b.reply(1,false) && b.step()==1,"single completion");
+    t.assert(b.request()==0 && b.step()==2 && b.request()==3 && !b.reply(1,true),"fresh token");
+    var world=import("engine.core.world").World();
+    const lamp=world.spawn("Lamp",0);
+    t.assert(a.apply(world) && world.visible(lamp) && world.local(lamp)[3]==1.0,"binding");
+    t.assert(b.apply(world) && !world.visible(lamp) && world.local(lamp)[3]== -1.0,"second actor");
+    const version=world.version();
+    t.assert(b.apply(world) && world.version()==version,"display cadence");
+    t.assert(world.destroy(lamp) && a.apply(world),"stream out");
+    const next=world.spawn("Lamp",0);
+    t.assert(next!=lamp && a.apply(world) && world.local(next)[3]==1.0,"respawn");
+}
+
+private var decorators(data) => {
+    var a=agents.Agent();
+    t.assert(a.parse(data.at(1).encode()) && a.step()==2 && a.step()==2 && a.step()==1,"repeat");
+    t.assert(a.get("x")==3.0 && a.step()==2 && a.get("x")==4.0,"repeat restarted");
+    var b=agents.Agent();
+    t.assert(b.parse(data.at(2).encode()) && b.step()==2 && b.reply(1,true) && b.step()==1,"success");
+    t.assert(b.step()==0 && b.step()==0 && b.step()==2 && b.request()==5,"cooldown");
+    t.assert(b.reply(5,false) && b.step()==0 && b.step()==2 && b.request()==7,"failure retries");
+    var c=agents.Agent();
+    t.assert(c.parse(data.at(3).encode()) && c.step()==1 && c.set("alert",1.0) && c.step()==0,"invert");
+    var d=agents.Agent();
+    t.assert(d.parse(data.at(4).encode()) && d.step()==2 && d.step()==2 && d.step()==1,"wait");
+    t.assert(d.get("x")==1.0 && d.get("y")==1.0 && d.state(1)== -1,"resume exact cursor");
+    for (i in 0..30000) d.step();
+    t.assert(d.get("y")==10001.0,"fixed-step repeatability");
+    var e=agents.Agent();
+    t.assert(e.parse(data.at(5).encode()) && e.step()==2 && e.set("alert",1.0) && e.step()==1,"interrupt wait");
+    t.assert(e.set("alert",0.0) && e.step()==2 && e.step()==2 && e.step()==1,"restart interrupted wait");
+    var f=agents.Agent();
+    t.assert(f.parse(data.at(6).encode()) && f.step()==2 && f.reply(1,true) && f.step()==2,"next task");
+    t.assert(f.pending()=="Next" && f.request()==2 && f.cancelled()==0 && f.reply(2,true) && f.step()==1,"handoff");
+    var g=agents.Agent();
+    t.assert(g.parse(data.at(9).encode()) && g.step()==1 && g.get("x")==1000000.0,"saturate");
+}
+
+var main() => {
+    const data=json.parse(import("std.fs").read(import("std.process").arg(1)));
+    fixtures(data);
+    actors(data.get("accept"));
+    decorators(data.get("accept"));
+    return t.report();
+}

@@ -1,5 +1,5 @@
-// Feet follow the same directed portal walk as the horizontal solver.
-// Body envelopes cover every intervening slope, including very short ramps.
+/** Feet follow the same directed portal walk as the horizontal solver.
+ * Body envelopes cover every intervening slope, including very short ramps. */
 private var c=import("std.collections");
 private var math=import("std.math");
 private var geo=import("engine.navigation.surface");
@@ -42,8 +42,8 @@ var Floors() => {
         return cell;
     }
 
-    // An explicit action may land only on the named, enabled destination.
-    // Searching the outgoing arcs also enforces direction and body width.
+    /** An explicit action may land only on the named, enabled destination.
+     * Searching the outgoing arcs also enforces direction and body width. */
     var landing(map,cell,link,point,width) => {
         if (!map.surface.layered || !map.link_enabled(link) || map.cost(cell)==0 ||
             !map.surface.inside(cell,geo.xz(point))) return -1;

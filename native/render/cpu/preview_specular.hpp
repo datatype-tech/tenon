@@ -35,8 +35,8 @@ inline V ambient(const Lighting& l, V p, V d, V n, const Surface& mat) {
     return (diffuse + spec) * mat.occlusion;
 }
 
-// Primary coverage, depth and object motion always belong to the mirror.
-// A secondary ray has its own hit record and composites coverage in HDR.
+/** Primary coverage, depth and object motion always belong to the mirror.
+ * A secondary ray has its own hit record and composites coverage in HDR. */
 inline V opaque(const Lighting& l, const Hit& h, V d, const Surface& mat) {
     V base = l.direct(h, d, mat) + ambient(l, h.p, d, h.n, mat);
     if (!(l.s.options & 32u) || mat.rough >= .345)
@@ -70,5 +70,5 @@ inline V opaque(const Lighting& l, const Hit& h, V d, const Surface& mat) {
     }
     return base;
 }
-} // namespace tenon
+} /** namespace tenon */
 #endif

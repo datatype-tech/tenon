@@ -1,7 +1,8 @@
+import {tr} from './project-language.js'
 import {partition} from './bid-blocks.js'
 
-// File-local resolution only. Calls through an arbitrary expression cannot
-// be resolved without the compiler's specializations.
+/** File-local resolution only. Calls through an arbitrary expression cannot
+ * be resolved without the compiler's specializations. */
 const reserved=new Set(('var const static true false if else for while do break continue return in switch case default '+
     'implement define extends import null this main init export private print num double str bool typeof sizeof').split(' '))
 const lexical=new WeakMap()
@@ -31,7 +32,7 @@ export function scopeIndex(info){
         while(scope.parent&&scope.end<=i)scope=scope.parent
         while(regions[at]?.start===i){
             const child=regions[at++]
-            if(child.end>scope.end)problem='作用域不完整'
+            if(child.end>scope.end)problem=tr('作用域不完整','Incomplete scope')
             child.bindings=new Map()
             child.parent=scope
             scope=child
@@ -41,9 +42,9 @@ export function scopeIndex(info){
         if(!d)continue
         const pos=point(offsets[i])
         const name=w[i]
-        if(scope.bindings.has(name))problem='同一作用域内有重名声明 · '+name
+        if(scope.bindings.has(name))problem=tr('同一作用域内有重名声明 · ','Duplicate declaration in scope · ')+name
         const prior=byOffset.get(pos.from)
-        const kind={iteration:'循环变量',parameter:'参数',constant:'常量',function:'函数'}[d.role]||'变量'
+        const kind={iteration:tr('循环变量','Loop variable'),parameter:tr('参数','Parameter'),constant:tr('常量','Constant'),function:tr('函数','Function')}[d.role]||tr('变量','Variables')
         const decl=['static','const'].includes(w[i-1])&&w[i-2]==='var'?i-2:i-1
         const modulePrivate=scope===root&&w[decl-1]==='private'&&name!=='main'
         d.end=d.visible
@@ -51,7 +52,7 @@ export function scopeIndex(info){
         d.exported=scope===root&&w[decl-1]==='export'
         const local=scope!==root&&scope.kind!=='object'
         d.scope=scope
-        d.name=name;d.kind=modulePrivate?'私有'+kind:kind
+        d.name=name;d.kind=modulePrivate?tr('私有','Private ')+kind:kind
         d.eligible=local||modulePrivate
         if(!local)d.visible=0
         d.symbol=prior||{name,...pos,signature:name,type:d.role==='constant'?'constant':'variable',
@@ -92,14 +93,14 @@ export function scopeIndex(info){
         if(!item)return
         const name=item.name,sites=[],captures=[]
         let reason=problem
-        if(!item.eligible&&!(allowRoot&&item.public))reason='公开接口和对象成员需要检查调用方'
-        else if(reserved.has(name)||macros.has(name))reason='保留名称或宏不支持局部改名'
+        if(!item.eligible&&!(allowRoot&&item.public))reason=tr('公开接口和对象成员需要检查调用方','Review callers of public APIs and object members')
+        else if(reserved.has(name)||macros.has(name))reason=tr('保留名称或宏不支持局部改名','Local rename is unavailable for reserved names or macros')
         for(let j=0;j<w.length;j++){
             if(w[j]!==name||binding(j)!==item)continue
-            // In init(value), Bid can treat the LHS of value=value as
-            // this.value. An explicit receiver removes that ambiguity.
+            /** In init(value), Bid can treat the LHS of value=value as
+             * this.value. An explicit receiver removes that ambiguity. */
             if(item.role==='parameter'&&w[item.scope.id]==='init'&&w[j+1]==='=')
-                reason='请先把构造器赋值写成 this.'+name+' = '+name
+                reason=tr('请先把构造器赋值写成 this.','Rewrite the constructor assignment as this.')+name+' = '+name
             if(w[j-1]==='&'&&w[j-2]!=='&'){
                 let open=j-2
                 while(w[open]===',')open-=3
@@ -111,15 +112,15 @@ export function scopeIndex(info){
         }
         function conflict(next){
             if(reason)return reason
-            if(!/^[A-Za-z_]\w*$/.test(next))return '名字以英文字母或下划线开头，可包含数字'
-            if(next===name)return '请输入新名称'
-            if(reserved.has(next)||macros.has(next))return '请避开关键字、保留名称和宏'
-            if(captures.some(group=>group.includes(next)))return '闭包的参数已经使用 '+next
+            if(!/^[A-Za-z_]\w*$/.test(next))return tr('名字以英文字母或下划线开头，可包含数字','Start with a letter or underscore. Digits are allowed after the first character.')
+            if(next===name)return tr('请输入新名称','Enter a new name')
+            if(reserved.has(next)||macros.has(next))return tr('请避开关键字、保留名称和宏','Avoid keywords, reserved names and macros')
+            if(captures.some(group=>group.includes(next)))return tr('闭包的参数已经使用 ','Closure parameter already uses ')+next
             if(item.role==='parameter'&&w[item.scope.id]==='init'&&item.scope.parent?.bindings.has(next))
-                return '构造器字段已使用 '+next
-            if(item.scope.bindings.has(next))return '当前作用域已有 '+next
-            // Check both directions. The new name must neither shadow a
-            // reference to an outer name nor be captured by a nested scope.
+                return tr('构造器字段已使用 ','Constructor field already uses ')+next
+            if(item.scope.bindings.has(next))return tr('当前作用域已有 ','Already defined in scope · ')+next
+            /** Check both directions. The new name must neither shadow a
+             * reference to an outer name nor be captured by a nested scope. */
             for(let j=item.scope.start;j<item.scope.end;j++){
                 if(j===item.i||j<item.visible||member(j)||names.has(j))continue
                 const current=w[j]
@@ -130,7 +131,7 @@ export function scopeIndex(info){
                     const d=c.bindings.get(next)
                     if(d&&d.visible<=j){inner=true;break}
                 }
-                if((current===name)===inner)return '第 '+point(offsets[j]).line+' 行会引用另一个 '+next
+                if((current===name)===inner)return tr('第 ','Line ')+point(offsets[j]).line+tr(' 行会引用另一个 ',' would reference another ')+next
             }
             return ''
         }

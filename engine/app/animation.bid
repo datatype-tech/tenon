@@ -1,4 +1,15 @@
 private var io=import("std.io");
+var PoseInput() => {
+    var file="";
+    var source="";
+    var matches=import("std.collections").strings();
+    var set(key,path) => {
+        if (key=="--motion-pose" && file=="") { file=path; return true; }
+        if (key=="--pose-source" && source=="" && matches.length()==0) { source=path; return true; }
+        if (key=="--match-source" && source=="" && matches.length()<15) { matches.push(path); return true; }
+        return false;
+    }
+}
 var list(scene) => {
     const actors=scene.timeline;
     if (actors.count()>0) {
@@ -27,19 +38,35 @@ var list(scene) => {
         print("  {str}  {double} s\n",tracks.names.get(i),tracks.duration.get(i));
     for (name in rig.skeleton.targets) print("  morph {str}\n",name);
 }
-var select(scene,options) => {
-    if (options.motion_pose!="") {
-        if (options.clip!="" || !(options.scene.ends_with(".gltf") || options.scene.ends_with(".glb"))) {
-            io.write_error("Tenon: use --motion-pose with a glTF model and no --clip\n");
-            return -2;
+/** Clip and pose selection also own the lens for this render. */
+var Selection() => {
+    var view=import("engine.render.camera").Camera();
+    var select(scene,options) => {
+        view=scene.camera;
+        if (options.pose.file!="") {
+            if (options.clip!="" || !(options.scene.ends_with(".gltf") || options.scene.ends_with(".glb"))) {
+                io.write_error("Tenon: use --motion-pose with a glTF model and no --clip\n");
+                return -2;
+            }
+            const file=import("std").result(import("std.fs").read(options.pose.file));
+            if (!file.ok) { io.write_error("Tenon: cannot read animation pose\n"); return -2; }
+            var probe=import("engine.debug.animation_pose").Probe();
+            if (!probe.inputs(scene,file.value,options.pose.source,options.pose.matches)) { io.write_error("Tenon: "+probe.error+"\n"); return -2; }
+            view=probe.view;
+            print("Tenon pose | {str}\n",probe.result);
+            return -1;
         }
-        const file=import("std").result(import("std.fs").read(options.motion_pose));
-        if (!file.ok) { io.write_error("Tenon: cannot read animation pose\n"); return -2; }
-        var probe=import("engine.debug.animation_pose").Probe();
-        if (!probe.run(scene,file.value)) { io.write_error("Tenon: "+probe.error+"\n"); return -2; }
-        print("Tenon pose | {str}\n",probe.result);
-        return -1;
+        return choose_clip(scene,options);
     }
+}
+
+/** Return only the clip id for callers that do not render a posed camera. */
+var select(scene,options) => {
+    var action=Selection();
+    return action.select(scene,options);
+}
+
+private var choose_clip(scene,options) => {
     if (options.clip=="bind") return -1;
     const actors=scene.timeline;
     if (actors.count()>0) {

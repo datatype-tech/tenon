@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-/* Main-thread lifetime domains for self-contained BID objects. The caller
+/** Main-thread lifetime domains for self-contained BID objects. The caller
  * must stop all users of a domain and dispose native handles before drop.
  * No pointers, callbacks or borrowed lists are exchanged with the host. */
 int32_t tenon_arena_supported(void);

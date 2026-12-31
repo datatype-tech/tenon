@@ -57,8 +57,8 @@ private var population() => {
     test.assert(pack.step(map,0.1,0.8) && pack.proximity_tests()>0 && pack.proximity_tests()<2048*32 &&
         math.abs(pack.position(2047)[0]-248.1)<1e-8,"sparse population skips most pairs");
 
-    // At most a single small bin lies between these agents near the edge of
-    // the world. The neighbors still straddle a negative coordinate border.
+    /** At most a single small bin lies between these agents near the edge of
+     * the world. The neighbors still straddle a negative coordinate border. */
     var tiny=crowd.Crowd();
     for (i in 0..12) {
         const x= -900000.0+(double(i)-0.5)*0.0008;
@@ -85,7 +85,7 @@ private var population() => {
         if (geo.distance(jam.position(i),jam.position(j))<0.399999) valid=false;
     test.assert(valid,"dense fallback with more than 96 potential contacts");
 
-    // All neighbor lists are warm. No arena allocations on steady updates.
+    /** All neighbor lists are warm. No arena allocations on steady updates. */
     const pool=import("native.arena");
     if (pool.supported()>0) {
         const scope=pool.create();

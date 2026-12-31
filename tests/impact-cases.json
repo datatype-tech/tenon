@@ -1,0 +1,21 @@
+{
+  "version":1,
+  "attributes":[
+    {"id":"Health","max":100},
+    {"id":"Energy","max":12},
+    {"id":"Speed","max":8}
+  ],
+  "tags":["Marked","Immune","Slowed"],
+  "effects":[
+    {"id":"Hit","attribute":"Health","amount":-10,"cue":"Spark"},
+    {"id":"Frost","attribute":"Speed","amount":-3,"duration":5,"tag":"Slowed","policy":"deny"},
+    {"id":"Burn","attribute":"Health","amount":-2,"duration":6,"period":2,"stacks":2},
+    {"id":"Guard","duration":4,"tag":"Immune"}
+  ],
+  "abilities":[
+    {"id":"Bolt","button":"fire","resource":"Energy","cost":3,"effects":[],"cue":"Launch",
+     "impacts":["Hit","Frost","Burn"],"targetRequire":["Marked"],"targetBlock":["Immune"],"maxTargets":2},
+    {"id":"Block","button":"guard","effects":["Guard"]},
+    {"id":"Blast","button":"dash","effects":["Guard"],"impacts":["Hit","Burn"]}
+  ]
+}

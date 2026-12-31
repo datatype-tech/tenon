@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 
-TARGETS = ("preview", "web", "windows", "linux", "linux-live", "linux-arm64", "all", "video", "debug", "doctor", "check", "imports")
+TARGETS = ("preview", "web", "windows", "linux", "linux-live", "linux-arm64", "all", "video", "debug", "doctor", "check", "imports", "patch")
 VIDEO = {"format": ("mp4", "webm"), "width": (320, 640, 960, 1280, 1920),
          "quality": ("live", "photo"), "backend": ("cpu", "auto"),
          "fps": (24, 25, 30, 50, 60), "hud": (False, True)}
@@ -23,7 +23,7 @@ def preview_command(engine, root, args, run):
             return run(*command, "--preview-lines", plan)
     if not args:
         return run(engine, "build", root, "--target", "web")
-    return run(*command, "--preview-scene", args[0])
+    return run(*command, "--preview-scene", *args)
 
 
 def video_command(engine, root, movie, data, args):
@@ -35,22 +35,40 @@ def video_command(engine, root, movie, data, args):
 def options(data, tapes, root=None):
     if not isinstance(data, dict) or data.get("target") not in TARGETS:
         raise ValueError("Unknown build target")
+    if data["target"] == "patch":
+        from delta import options as delta_options
+        return delta_options(data)
     fields = set(data) - {"target"}
     if data["target"] == "video" and "timeline" in fields:
         from time_video import sequence
         return sequence(root, data, VIDEO)
     if data["target"] == "preview" and fields == {"lines"} and isinstance(data["lines"], dict):
         return data["lines"]
-    if data["target"] == "preview" and fields == {"level"}:
+    if data["target"] == "preview" and fields in ({"level"}, {"level", "walk"}):
         level = data["level"]
         if (not isinstance(level, str) or not level.startswith("assets/") or not level.lower().endswith(".tnm")
                 or re.search(r"[\\\x00-\x1f]", level) or any(not x or x.startswith(".") for x in level.split("/"))):
             raise ValueError("Expected a .tnm scene in assets/")
+        if "walk" in data:
+            walk = data["walk"]
+            if not isinstance(walk, dict) or set(walk) not in (set(), {"eye", "direction"}):
+                raise ValueError("Expected a spawn marker or a viewport ray")
+            for key, v in walk.items():
+                if (not isinstance(v, list) or len(v) != 3 or
+                        not all(type(x) in (int, float) and -1e6 <= x <= 1e6 for x in v)):
+                    raise ValueError("Invalid walk ray")
+                if key == "direction" and not .9999 <= sum(x * x for x in v) <= 1.0001:
+                    raise ValueError("Invalid walk direction")
+            return [level, "--preview-walk", json.dumps(walk, separators=(",", ":"))]
         return [level]
     if data["target"] == "check" and fields == {"platform"}:
         if data["platform"] not in ("web", "windows", "linux", "linux-live", "linux-arm64", "all"):
             raise ValueError("Unknown check platform")
         return ["--target", data["platform"]]
+    if fields == {"adapters"}:
+        from adapter_release import environment
+        environment(data["target"], data["adapters"])
+        return []
     if data["target"] not in ("video", "debug"):
         if fields:
             raise ValueError("Unexpected build option")
@@ -162,7 +180,7 @@ def history(folder):
 def valid_file(folder, record):
     name = record["name"]
     if not isinstance(name, str) or Path(name).name != name or not re.fullmatch(
-            r"[\w.-]+\.(html|mp4|webm|tar[.]gz|zip|json|png|tnr)", name):
+            r"[\w.-]+\.(html|mp4|webm|tar[.]gz|zip|json|png|tnr|tnp)", name):
         return False
     f = folder / name
     return (f.is_file() and not f.is_symlink() and f.stat().st_size == record["bytes"]

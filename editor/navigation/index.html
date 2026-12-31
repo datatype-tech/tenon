@@ -56,12 +56,38 @@
         <button id="start" aria-pressed="true">起点 A</button>
         <button id="end" aria-pressed="false">终点 B</button>
         <button id="paint" aria-pressed="false">面代价</button>
+        <button id="obstacle" aria-pressed="false">障碍</button>
       </div>
+      <button id="obstacle-summary" class="text" hidden></button>
       <div id="positions">
         <div class="xyz axes" aria-hidden="true"><span></span><span>X</span><span>Y</span><span>Z</span></div>
         <div id="origin" class="xyz"><em>A</em></div>
         <div id="goal" class="xyz"><em>B</em></div>
       </div>
+      <form id="obstacle-fields" hidden>
+        <div class="row">
+          <select id="obstacle-id" aria-label="选择障碍"></select>
+          <button id="obstacle-add" type="button" title="新建障碍" aria-label="新建障碍">＋</button>
+          <button id="obstacle-delete" type="button">移除</button>
+        </div>
+        <div class="pair">
+          <label>形状<select id="obstacle-kind"><option value="box">箱体</option>
+            <option value="cylinder">圆柱</option></select></label>
+          <label>高度 · m<input id="obstacle-height" type="number" step="any" value="1" min="0.000001"></label>
+        </div>
+        <div class="triple" id="obstacle-box">
+          <label>宽 · m<input id="obstacle-x" type="number" step="any" value="0.8" min="0.000001"></label>
+          <label>深 · m<input id="obstacle-z" type="number" step="any" value="0.6" min="0.000001"></label>
+          <label>旋转 · °<input id="obstacle-yaw" type="number" step="any" min="-360000" max="360000" value="0"></label>
+        </div>
+        <label id="obstacle-cylinder">半径 · m<input id="obstacle-radius" type="number" step="any" value="0.4" min="0.000001"></label>
+        <div class="pair">
+          <label>角色半径 · m<input id="obstacle-padding" type="number" step="any" min="0" value="0.1"></label>
+          <label>角色高度 · m<input id="obstacle-standing" type="number" step="any" min="0.000001" value="1.8"></label>
+        </div>
+        <div id="obstacle-center" class="triple"></div>
+        <p id="obstacle-help"></p>
+      </form>
       <label id="weight-row" hidden>面代价 · 0 表示封路<input id="weight" type="number" required min="0" max="255" value="0"></label>
       <div class="pair">
         <label>通行宽度 · m<input id="width" type="number" min="0" max="3000000" step="any"></label>

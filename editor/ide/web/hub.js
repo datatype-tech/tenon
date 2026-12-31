@@ -1,62 +1,177 @@
 import {hydrate,icon} from './icons.js'
+import {projectImport} from './hub-import.js'
+import {cards,labels} from './hub-text.js'
+
 const ui=id=>document.getElementById(id)
-const titles={
-    motion:['Activity','排练场','角色动作图'],
-    meridian:['Sun','子午庭','雕塑与机关'],scene:['Aperture','序厅','可编辑场景'],starter:['Box','灯笼','基础玩法'],cloister:['TreePine','林廊','分区流送'],
-    optics:['Aperture','余晖','光学实验'],coop:['Network','协作','多人联机'],crossing:['Gamepad2','穿越','动作闯关'],
-    showcase:['Boxes','展厅','资源与渲染'],voyage:['Compass','航行','航海探索']
+const text=key=>labels[key][lang==='zh'?0:1]
+const nameOf=key=>cards[key][lang==='zh'?1:2]
+const configured=new URLSearchParams(location.search).get('lang')
+let template='meridian',category='all',lang,model,pulse,busy=false,notice
+
+function issue(message=''){
+    ui('error').hidden=!message
+    ui('error').textContent=message
 }
-let template='meridian'
-function tile(parent,glyph,name,desc) {
-    const row=document.createElement('button'), label=document.createElement('span')
-    const title=document.createElement('strong'),note=document.createElement('small')
-    title.textContent=name;note.textContent=desc;title.className='truncate';label.className='fill';note.className='muted'
-    label.append(title,note);row.type='button';row.append(icon(glyph,22),label);parent.append(row)
-    return row
+function library(open){
+    ui('library').classList.toggle('open',open)
+    ui('recent').setAttribute('aria-expanded',open)
+    if(open)ui('search').focus()
+    else ui('recent').focus()
 }
-async function request(path,data) {
-    const res=await fetch(path,data&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+async function request(path,data){
+    const options=data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{}
+    const res=await fetch(path,options)
     const result=await res.json()
-    if(!res.ok)throw Error(result.error||'无法访问工作区')
+    if(!res.ok)throw Error(result.error||res.statusText)
     return result
 }
-async function open(name,newProject=false) {
-    ui('error').textContent=''
-    for(const b of document.querySelectorAll('button')) b.disabled=true
-    try {
-        const {url}=await request(newProject?'create':'open',{name,template})
+
+async function open(name,create=false){
+    if(busy)return
+    issue()
+    if(create){
+        if(!name||/[\\/:*?"<>|\u0000-\u001f]/.test(name)||name.startsWith('.')||name.endsWith('.'))return issue(text('invalid'))
+        if(model.items.some(item=>item.name===name))return issue(text('duplicate'))
+    }
+    busy=true
+    for(const el of document.querySelectorAll('button,select,input'))el.disabled=true
+    ui('new').firstElementChild.textContent=text(create?'creating':'opening')
+    try{
+        const {url}=await request(create?'create':'open',{name,template,language:lang})
         location.assign(url)
-    } catch(e) {
-        ui('error').textContent=e.message
-        for(const b of document.querySelectorAll('button')) b.disabled=false
+    }catch(e){
+        busy=false
+        issue(e instanceof TypeError?text('retry'):e.message)
+        for(const el of document.querySelectorAll('button,select,input'))el.disabled=false
+        ui('new').firstElementChild.textContent=text('start')
     }
 }
-async function reload() {
-    const {root,items,templates}=await request('projects')
-    ui('root').textContent=root;hydrate()
+
+function element(tag,content,style=''){
+    const el=document.createElement(tag)
+    el.textContent=content
+    el.className=style
+    return el
+}
+function projects(){
     const list=ui('projects')
+    const query=ui('search').value.trim().toLowerCase()
+    const date=new Intl.DateTimeFormat(lang==='en'?'en-GB':'zh-CN',{dateStyle:'medium'})
+    const items=model.items.filter(x=>x.name.toLowerCase().includes(query))
     list.replaceChildren()
-    if(!items.length) {
-        const empty=document.createElement('p')
-        empty.className='blank';empty.textContent='工作区里暂时没有工程。新建一个项目开始创作。'
-        list.append(empty)
+    ui('count').textContent=items.length
+    if(!items.length){
+        const blank=element('div','','empty')
+        blank.append(icon('Folders',28),element('strong',text(query?'none':'empty')))
+        if(!query)blank.append(element('span',text('intro')))
+        list.append(blank)
     }
-    for(const item of items) {
-        const row=tile(list,'Folder',item.name,'main.bid  ·  '+new Date(item.time).toLocaleDateString())
-        row.append(icon('ChevronRight'));row.onclick=()=>open(item.name)
-    }
-    const grid=ui('templates')
-    grid.replaceChildren()
-    for(const key of templates) {
-        const row=tile(grid,...titles[key])
-        row.setAttribute('aria-pressed',key===template)
-        row.onclick=()=>{
-            template=key
-            for(const b of grid.children)b.setAttribute('aria-pressed',b===row)
-        }
+    for(const item of items){
+        const row=element('button','')
+        const label=element('span','')
+        label.append(element('strong',item.name),element('small',date.format(item.time)))
+        row.title=item.name
+        row.append(icon('Folder',20),label,icon('ChevronRight',14))
+        row.onclick=()=>open(item.name)
+        list.append(row)
     }
 }
-hydrate()
+function choose(key){
+    template=key
+    ui('selected').textContent=nameOf(key)
+    for(const el of ui('templates').children)el.setAttribute('aria-pressed',el.dataset.key===key)
+    issue()
+}
+
+function gallery(){
+    const nav=ui('categories'),grid=ui('templates')
+    nav.replaceChildren()
+    for(const id of ['all','game','scene','system']){
+        const b=element('button',text(id))
+        b.type='button'
+        b.setAttribute('aria-pressed',category===id)
+        b.onclick=()=>{category=id;gallery();nav.querySelector('[aria-pressed=true]').focus()}
+        nav.append(b)
+    }
+    grid.replaceChildren()
+    const keys=Object.keys(cards).filter(k=>model.templates.includes(k)&&(category==='all'||cards[k][0]===category))
+    for(const key of keys){
+        const b=element('button','','cover')
+        b.type='button'
+        b.dataset.key=key
+        const image=document.createElement('img')
+        image.alt=''
+        image.src='preview/'+key
+        const mark=element('span','','check')
+        mark.append(icon('Check',14))
+        const label=element('span','','caption')
+        label.append(element('strong',nameOf(key)),element('small',cards[key][lang==='zh'?3:4]))
+        b.append(image,mark,label)
+        b.onclick=()=>choose(key)
+        grid.append(b)
+    }
+    choose(keys.includes(template)?template:keys[0])
+}
+
+function paint(){
+    document.documentElement.lang=lang==='zh'?'zh-CN':'en'
+    document.title=text('title')+' · Tenon'
+    ui('language').value=lang
+    for(const item of document.querySelectorAll('[data-text]'))item.textContent=text(item.dataset.text)
+    for(const item of document.querySelectorAll('[data-tip]')){
+        item.title=text(item.dataset.tip)
+        item.setAttribute('aria-label',item.title)
+    }
+    ui('search').placeholder=text('search')
+    ui('search').setAttribute('aria-label',text('search'))
+    ui('version').textContent=model.version
+    ui('root').textContent=model.display
+    ui('root').title=model.path
+    ui('notice').textContent=''
+    hydrate()
+    projects()
+    gallery()
+}
+
+async function reload(){
+    try{
+        model=await request('projects')
+        lang||=['zh','en'].includes(configured)?configured:model.language
+        if(model.desktop&&!pulse)pulse=setInterval(()=>request('heartbeat').catch(()=>issue(text('retry'))),45000)
+        paint()
+    }catch(e){issue(e instanceof TypeError&&lang?text('retry'):e.message)}
+}
+
+projectImport({ui,text,issue,open,reload,context:()=>!busy&&model&&{model,lang}})
 ui('refresh').onclick=reload
-ui('create').onsubmit=e=>{e.preventDefault();open(ui('name').value.trim(),true)}
-reload().catch(e=>ui('error').textContent=e.message)
+ui('search').oninput=()=>{if(model)projects()}
+ui('recent').onclick=()=>library(!ui('library').classList.contains('open'))
+ui('hide').onclick=()=>library(false)
+ui('language').onchange=e=>{lang=e.target.value;if(model)paint()}
+ui('name').oninput=()=>issue()
+ui('copy').onclick=async()=>{
+    if(!model)return
+    try{
+        await navigator.clipboard.writeText(model.path)
+        ui('notice').textContent=text('copied')
+        clearTimeout(notice)
+        notice=setTimeout(()=>ui('notice').textContent='',2000)
+    }catch{
+        ui('root').textContent=model.path
+        window.getSelection().selectAllChildren(ui('root'))
+    }
+}
+ui('create').onsubmit=e=>{e.preventDefault();if(model)open(ui('name').value.trim(),true)}
+addEventListener('keydown',e=>{
+    if(e.key==='Escape'){
+        if(ui('library').classList.contains('open'))library(false)
+        issue()
+    }
+})
+addEventListener('pageshow',e=>{
+    if(!e.persisted)return
+    busy=false
+    for(const item of document.querySelectorAll('button,select,input'))item.disabled=false
+    reload()
+})
+reload()

@@ -3,7 +3,7 @@ find_program(SPIRV_VAL spirv-val REQUIRED)
 enable_language(ASM)
 
 file(GLOB shader_includes CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.glsl")
-foreach(stage path.comp path.rgen path.rmiss path.rchit path.rahit denoise.comp)
+foreach(stage path.comp path.rgen path.rmiss path.rchit path.rahit denoise.comp display.comp layers.comp)
     string(REPLACE "." "_" symbol "${stage}")
     set(spv "${generated}/${stage}.spv")
     set(assembly "${generated}/${symbol}.S")

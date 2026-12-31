@@ -1,5 +1,5 @@
-// These controls apply to the next world frame. The UI always uses the
-// output pixel size, even if only a fraction of camera rays are requested.
+/** These controls apply to the next world frame. The UI always uses the
+ * output pixel size, even if only a fraction of camera rays are requested. */
 export function video(canvas, gpu, query, limit, instance, english, workers) {
     const form = document.getElementById('display');
     const {aa, filter, rays, anisotropy} = form.elements;
@@ -8,8 +8,8 @@ export function video(canvas, gpu, query, limit, instance, english, workers) {
     const info = document.getElementById('sampling');
     const pick = (zh, en) => english ? en : zh;
     const fields = [aa,filter,gain,rays,anisotropy];
-    // An editor run always starts with the current project's defaults.
-    // Shared player URLs must not carry settings between unrelated projects.
+    /** An editor run always starts with the current project's defaults.
+     * Shared player URLs must not carry settings between unrelated projects. */
     const persist = !limit && query.get('editor') !== '1';
     let key;
     function update(width) {
@@ -54,7 +54,7 @@ export function video(canvas, gpu, query, limit, instance, english, workers) {
         if (!persist) return;
         const settings = Object.fromEntries(fields.map(el=>[el.name,el.value]));
         try { localStorage.setItem(key,JSON.stringify(settings)); } catch {}
-        // Explicit link overrides should reflect edits after a reload too.
+        /** Explicit link overrides should reflect edits after a reload too. */
         if (location.protocol !== 'file:') {
             const url = new URL(location.href);
             for (const [k,v] of Object.entries(settings))

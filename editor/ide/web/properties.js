@@ -1,4 +1,4 @@
-import {$,el,span,btn,icon,guard,state as S,act,file,dir,base,join,tabFor,demo,toast,on,emit,debounce} from './core.js'
+import {tr,$,el,span,btn,icon,guard,state as S,act,file,dir,base,join,tabFor,demo,toast,on,emit,debounce} from './core.js'
 import {object,entity,bind} from './scene.js'
 import {entities} from './explorer.js'
 import {nodeMenu,entityMenu,publish} from './entities.js'
@@ -8,6 +8,7 @@ import {batchToolbar,batchMenu,canUnwrap,ungroup} from './batch.js'
 import {shared} from './batch-fields.js'
 import {linked} from './structure.js'
 import {openSurfaces,materialLink} from './surface-editor.js'
+import {imageLinks} from './surface-sources.js'
 import {enableProxies,proxyGroup} from './route-proxy.js'
 import {controls} from './fields.js'
 import {changeField,clearFields,validFields} from './changes.js'
@@ -28,7 +29,7 @@ export function heading(root,glyph,title,detail,more) {
     const name=el('div','stack fill')
     name.append(span(title,'truncate bright'),span(detail,'truncate muted small'))
     head.append(icon(glyph,21),name)
-    if(more)head.append(btn('Ellipsis','更多操作',()=>more(head.lastChild),'','tiny'))
+    if(more)head.append(btn('Ellipsis',tr('更多操作','More actions'),()=>more(head.lastChild),'','tiny'))
     root.append(head)
 }
 export function pair(box,name,value) {
@@ -43,32 +44,32 @@ function status() {
     if(!footer?.isConnected)return
     footer.hidden=!S.tab?.fields?.size
     applyBtn.disabled=!validFields(S.tab)
-    applyBtn.lastChild.textContent=applyBtn.disabled?'数值无效':'应用修改'
+    applyBtn.lastChild.textContent=applyBtn.disabled?tr('数值无效','Invalid value'):tr('应用修改','Apply changes')
 }
 function reset() {clearFields(S.tab);act.drawInspector()}
 function actions(root) {
     footer=el('div','property-apply row')
-    applyBtn=btn('Check','应用并预览',act.applyFields,'应用修改','primary fill',15)
-    footer.append(btn('RotateCcw','重置尚未应用的值',reset,'重置','solid',14),applyBtn)
+    applyBtn=btn('Check',tr('应用并预览','Apply and preview'),act.applyFields,tr('应用修改','Apply changes'),'primary fill',15)
+    footer.append(btn('RotateCcw',tr('重置尚未应用的值','Reset pending values'),reset,tr('重置','Reset'),'solid',14),applyBtn)
     root.append(footer);status()
 }
 function prefab(root,name) {
     const data=S.scene.prefabs
     const link=data.links.find(l=>l.entity===name||l.entity===data.owners[name])
     if(!link)return
-    const box=group(root,'Boxes',link.prefab,'预制体')
+    const box=group(root,'Boxes',link.prefab,tr('预制体','Prefab'))
     const change=op=>act.patch([{op,entity:link.entity,version:link.latest}],link.entity)
     if(link.error)box.append(span(link.error,'error small'))
-    pair(box,'版本',link.version.slice(0,10))
-    pair(box,'覆盖项',link.overrides?.length||0)
+    pair(box,tr('版本','Version'),link.version.slice(0,10))
+    pair(box,tr('覆盖项','Overrides'),link.overrides?.length||0)
     for(const item of link.overrides||[])box.append(span(item,'small muted'))
     const actions=el('div','row wrapping')
-    if(link.latest&&link.version!==link.latest)actions.append(btn('RefreshCw','更新并合并覆盖项',()=>change('sync'),'更新','solid',14))
-    if(link.latest)actions.append(btn('RotateCcw','还原至最新版本',async()=>{
-        if(await confirm('还原预制体','清除实例覆盖项并恢复至最新版本。','还原'))await change('revert')
-    },'还原','solid',14))
-    actions.append(btn('Unlink','断开关联',()=>change('detach'),'解除','solid',14))
-    if(link.nested)actions.append(btn('PackageOpen','解包一层',()=>change('unpack'),'解包','solid',14))
+    if(link.latest&&link.version!==link.latest)actions.append(btn('RefreshCw',tr('更新并合并覆盖项','Update and merge overrides'),()=>change('sync'),tr('更新','Update'),'solid',14))
+    if(link.latest)actions.append(btn('RotateCcw',tr('还原至最新版本','Restore latest version'),async()=>{
+        if(await confirm(tr('还原预制体','Restore prefab'),tr('清除实例覆盖项并恢复至最新版本。','Clear instance overrides and restore the latest version.'),tr('还原','Restore')))await change('revert')
+    },tr('还原','Restore'),'solid',14))
+    actions.append(btn('Unlink',tr('断开关联','Unlink'),()=>change('detach'),tr('解除','Detach'),'solid',14))
+    if(link.nested)actions.append(btn('PackageOpen',tr('解包一层','Unpack one level'),()=>change('unpack'),tr('解包','Unpack'),'solid',14))
     box.append(actions)
 }
 function objectFields(root,n,batch) {
@@ -90,57 +91,58 @@ function objectFields(root,n,batch) {
             }
         }
         if(transform.includes(key)){
-            transformBox??=group(root,'Move3d','变换','局部')
+            transformBox??=group(root,'Move3d',tr('变换','Transform'),tr('局部','Local'))
             transformBox.append(row)
         }else if(key.startsWith('collider')){
             colliderBox??=proxyGroup(root,group)
             colliderBox.append(row)
         }else if(slots.includes(key)){
-            lensBox??=group(root,type==='camera'?'Camera':'Compass',type==='camera'?'镜头':'方向')
+            lensBox??=group(root,type==='camera'?'Camera':'Compass',type==='camera'?tr('镜头','Lens'):tr('方向','Direction'))
             lensBox.append(row)
         }else{
-            const label=batch?'共同属性':['point','light','rect','spot','sun','sky'].includes(type)?'照明':type==='camera'?'后期处理':'材质与表面'
+            const label=batch?tr('共同属性','Shared properties'):['point','light','rect','spot','sun','sky'].includes(type)?tr('照明',
+                'Lighting'):type==='camera'?tr('后期处理','Post-processing'):tr('材质与表面','Materials and surfaces')
             styleBox??=group(root,'Palette',label)
             styleBox.append(row)
         }
     }
     if(batch){
-        if(!transformBox&&!styleBox&&!lensBox)root.append(span('没有可一起编辑的属性','batch-note muted'))
+        if(!transformBox&&!styleBox&&!lensBox)root.append(span(tr('没有可一起编辑的属性','No shared editable properties'),'batch-note muted'))
         batch.arrange(root,group)
-        root.append(btn('Check','结束多选 · Esc',clearPick,'仅保留 '+name,'batch-clear solid'))
+        root.append(btn('Check',tr('结束多选 · Esc','End multi-select · Esc'),clearPick,tr('仅保留 ','Keep only ')+name,'batch-clear solid'))
         return
     }
     bindings(root,name,group)
     if(!demo)prefab(root,name)
-    const props=group(root,'Box','实体信息')
+    const props=group(root,'Box',tr('实体信息','Entity info'))
     const parent=scene.handles.get(n.parent)?.name||'—'
-    if(linked(scene,name))pair(props,'父实体',parent)
+    if(linked(scene,name))pair(props,tr('父实体','Parent'),parent)
     else{
         const row=el('div','row info-pair')
-        row.append(span('父实体','muted'),btn('ListTree','更改父实体',()=>act.chooseParent(name),parent,'tiny parent',13))
+        row.append(span(tr('父实体','Parent'),'muted'),btn('ListTree',tr('更改父实体','Change parent'),()=>act.chooseParent(name),parent,'tiny parent',13))
         props.append(row)
     }
-    pair(props,'场景编号','#'+n.handle)
-    if(canUnwrap(name))props.append(btn('Folders','解组 · Ctrl Shift G',()=>ungroup(name),'解组','solid',14))
+    pair(props,tr('场景编号','Scene ID'),'#'+n.handle)
+    if(canUnwrap(name))props.append(btn('Folders',tr('解组 · Ctrl Shift G','Ungroup · Ctrl Shift G'),()=>ungroup(name),tr('解组','Ungroup'),'solid',14))
     const material=n.properties.material
-    if(material)props.append(btn('SwatchBook','定位材质',()=>act.select(material),material,'solid',14))
-    if(!demo)props.append(btn('Boxes','发布为预制体',()=>publish(name),'发布为预制体','solid',14))
+    if(material)props.append(btn('SwatchBook',tr('定位材质','Locate material'),()=>act.select(material),material,'solid',14))
+    if(!demo)props.append(btn('Boxes',tr('发布为预制体','Publish as prefab'),()=>publish(name),tr('发布为预制体','Publish as prefab'),'solid',14))
 }
 export function properties(root) {
     const n=object(S.selected)
     const model=S.scene.model
     if(!n||n.name==='Game'){
-        heading(root,'Box',base(S.scene.path),'TML 场景')
-        const info=group(root,'Activity','场景统计')
-        pair(info,'声明',model.declarations);pair(info,'三角形',model.triangles.toLocaleString())
-        pair(info,'灯光',model.lights);pair(info,'材质',model.materials)
-        info.append(btn('Plus','添加实体',()=>entityMenu(info.lastChild,'Game'),'添加实体','solid'))
+        heading(root,'Box',base(S.scene.path),tr('TML 场景','TML scene'))
+        const info=group(root,'Activity',tr('场景统计','Scene statistics'))
+        pair(info,tr('声明','Declarations'),model.declarations);pair(info,tr('三角形','Triangles'),model.triangles.toLocaleString())
+        pair(info,tr('灯光','Lights'),model.lights);pair(info,tr('材质','Material'),model.materials)
+        info.append(btn('Plus',tr('添加实体','Add entity'),()=>entityMenu(info.lastChild,'Game'),tr('添加实体','Add entity'),'solid'))
         actions(root)
         if(n)bind(n,root)
         return
     }
     if(many()){
-        heading(root,'Boxes','已选 '+selected().length+' 个实体','主实体 · '+n.name,batchMenu)
+        heading(root,'Boxes',tr('已选 ','Selected ')+selected().length+tr(' 个实体',' entities'),tr('主实体 · ','Primary · ')+n.name,batchMenu)
         batchToolbar(root)
         materialLink(root,S.scene,n.name)
         objectFields(root,n,shared())
@@ -150,6 +152,7 @@ export function properties(root) {
     const type=n.properties.type||n.kind
     heading(root,entities[type]||'Box',n.name,type+'  ·  #'+n.handle,a=>nodeMenu(a,n.name))
     materialLink(root,S.scene,n.name)
+    imageLinks(root,n.name,group)
     objectFields(root,n)
     actions(root);bind(n,root)
 }

@@ -1,0 +1,128 @@
+private var list=import("std.collections");
+private var math=import("std.math");
+private var schema=import("engine.logic.schema");
+private var bounded=import("engine.behavior.schema");
+
+/** Mutable state for one actor. Many agents may share one parsed tree.
+ * The evaluator visits each active node at most once per fixed step.
+ */
+var Agent() => {
+    var tree=import("engine.behavior.tree").Tree();
+    private var board=list.doubles();
+    private var seen=list.numbers();
+    private var states=list.numbers();
+    private var cursor=list.numbers();
+    private var due=list.numbers();
+    private var task=import("engine.behavior.task").Task();
+    var probe=import("engine.logic.probe").Probe();
+    var ticks=0;
+    var last= -1;
+
+    var start(compiled) => {
+        if (states.length()!=0 || compiled.root<0) return false;
+        tree=compiled;
+        for (v in tree.initial) board.push(v);
+        for (i in 0..tree.names.length()) {
+            seen.push(0);
+            states.push(-1);
+            cursor.push(0);
+            due.push(0);
+        }
+        return true;
+    }
+    var parse(text) => tree.parse(text) && this.start(tree);
+    var get(key) => {
+        const slot=tree.variables.get(key);
+        return slot<0 || slot>=board.length() ? 0.0 : board.get(slot);
+    }
+    var set(key,value) => {
+        const slot=tree.variables.get(key);
+        if (slot<0 || slot>=board.length() || !bounded.bounded(value)) return false;
+        board.set(slot,value);
+        return true;
+    }
+    var state(i) => i<0 || i>=seen.length() || seen.get(i)!=ticks ? -1 : states.get(i);
+    var pending() => task.node<0 ? "" : tree.names.get(task.node);
+    var request() => task.token;
+    var cancelled() => task.cancelled;
+    var reply(token,ok) => task.reply(token,ok);
+
+    private var leaf(i,op,resumed) => {
+        last=i;
+        if (op=="task") return task.visit(i,ticks);
+        if (op=="wait") {
+            if (!resumed) due.set(i,ticks+num(tree.amounts.get(i)));
+            return ticks>=due.get(i) ? 1 : 2;
+        }
+        const key=tree.targets.get(i);
+        const old=board.get(key);
+        const src=tree.sources.get(i);
+        const v=src<0 ? tree.amounts.get(i) : board.get(src);
+        if (op=="test") return schema.condition(tree.tests.get(i),old,v) ? 1 : 0;
+        if (op=="seek") {
+            const step=tree.steps.get(i);
+            if (math.abs(v-old)>step) {
+                board.set(key,old+(v>old ? step : -step));
+                return 2;
+            }
+        }
+        const next=op=="add" ? old+v : v;
+        board.set(key,next>1000000.0 ? 1000000.0 : (next< -1000000.0 ? -1000000.0 : next));
+        return 1;
+    }
+
+    /** Return failure (0), success (1), running (2), or -1 before successful initialization. */
+    var step() => {
+        if (states.length()==0) return -1;
+        ticks++;
+        task.begin();
+        probe.hits=0;
+        var i=tree.root;
+        var entering=true;
+        var result=0;
+        while (i>=0) {
+            const op=tree.ops.get(i);
+            const branch=op=="sequence" || op=="selector";
+            if (entering) {
+                const resume=seen.get(i)==ticks-1 && states.get(i)==2;
+                if (tree.begin.get(i)==tree.end.get(i)) result=this.leaf(i,op,resume);
+                else if (op=="cooldown" && due.get(i)>ticks) { last=i; result=0; }
+                else {
+                    if (branch && (tree.reactive.get(i) || !resume)) cursor.set(i,tree.begin.get(i));
+                    if (op=="repeat" && !resume) cursor.set(i,0);
+                    i=tree.children.get(branch ? cursor.get(i) : tree.begin.get(i));
+                    continue;
+                }
+            } else if (branch) {
+                const next=cursor.get(i)+1;
+                if (result==(op=="sequence" ? 1 : 0) && next<tree.end.get(i)) {
+                    cursor.set(i,next);
+                    i=tree.children.get(next);
+                    entering=true;
+                    continue;
+                }
+            } else if (op=="invert" && result!=2) result=1-result;
+            else if (op=="cooldown" && result==1) due.set(i,ticks+num(tree.amounts.get(i)));
+            else if (op=="repeat" && result==1) {
+                cursor.set(i,cursor.get(i)+1);
+                if (cursor.get(i)<num(tree.amounts.get(i))) result=2;
+            }
+            seen.set(i,ticks);
+            states.set(i,result);
+            if (probe.node==i) probe.visit(board,double(result),tree.parent.get(i));
+            i=tree.parent.get(i);
+            entering=false;
+        }
+        task.finish();
+        return result;
+    }
+
+    var apply(world) => {
+        if (states.length()==0) return false;
+        for (i in 0..tree.objects.length()) {
+            if (!import("engine.logic.output").apply(world,tree.objects.get(i),tree.channels.get(i),
+                board.get(tree.output_slots.get(i)))) return false;
+        }
+        return true;
+    }
+}

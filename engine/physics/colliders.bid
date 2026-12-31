@@ -2,7 +2,7 @@ private var c=import("std.collections");
 private var math=import("std.math");
 private var m=import("engine.core.math3");
 
-// A zero length capsule is a sphere. All coordinates are in the solver's space.
+/** A zero length capsule is a sphere. All coordinates are in the solver's space. */
 var Colliders() => {
     private var shapes=c.doubles();
     var count() => shapes.length()/8;

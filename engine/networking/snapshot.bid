@@ -6,27 +6,83 @@ var number(value) => {
     return r.ok ? r.value : -2147483648;
 }
 
-// Wire values use millimetres. Each row is [player, ack, x, z, buttons].
-// Decode into a candidate snapshot before replacing any live positions.
+/** Wire values use millimetres. Each row is [player, ack, x, z, buttons].
+ * Decode into a candidate snapshot before replacing any live positions. */
 var Snapshot() => {
     var tick= -1;
     var local=0;
     var mask= -1;
     var linked= -1;
-    var objective(doc,previous) => {
+    var applied= -1;
+    var confirmed= -1;
+    private var scores=[0,0,0,0,0,0,0,0];
+    var issued=0;
+    var issued_at= -1;
+    var result=0;
+    var result_at= -1;
+    var tagged=0;
+    var score(key) => {
+        const i=this.index(key);
+        return i<0 ? -1 : scores[i];
+    }
+    /** Accept the last issued and last resolved tag, even when their replies were lost.
+     * A confirmed recipient may have left the room since the tagged step. */
+    var tags(doc,previous) => {
+        const info=doc.get("tag");
+        if (info.kind()!="object") return false;
+        const table=info.get("scores");
+        const sent=info.get("issued");
+        const settled=info.get("result");
+        if (table.kind()!="array" || table.length()!=this.count() ||
+            sent.kind()!="array" || sent.length()!=2 ||
+            settled.kind()!="array" || settled.length()!=3) return false;
+        for (i in 0..this.count()) {
+            scores[i]=number(table.at(i));
+            const key=this.id(i);
+            if (scores[i]<0 || scores[i]<previous.score(key) || scores[i]>this.ack(key)) return false;
+        }
+        issued=number(sent.at(0)); issued_at=number(sent.at(1));
+        result=number(settled.at(0)); result_at=number(settled.at(1));
+        tagged=number(settled.at(2));
+        if (issued<previous.issued || issued>this.ack(local) || issued_at>tick ||
+            result<previous.result || result>issued || result_at>confirmed ||
+            tagged<0 || tagged==local || this.score(local)>result ||
+            (issued==0 ? issued_at!= -1 : issued_at<0) ||
+            (result==0 ? (result_at!= -1 || tagged!=0) : result_at<0) ||
+            (issued==previous.issued && issued_at!=previous.issued_at) ||
+            (issued>previous.issued && previous.issued>0 && issued_at-previous.issued_at<12) ||
+            (result==previous.result && (result_at!=previous.result_at || tagged!=previous.tagged ||
+                (previous.has(local) && this.score(local)!=previous.score(local)))) ||
+            (result>previous.result && result_at<=previous.result_at)) return false;
+        if (result==issued) return result_at==issued_at;
+        return issued_at>confirmed && (result==0 || issued_at-result_at>=12);
+    }
+    var objective(doc,previous) => this.signal(doc,previous,0);
+    /** The current light mask is provisional until its step leaves the replay window. */
+    var rollback(doc,previous) => {
+        const info=doc.get("rollback");
+        if (info.kind()!="array" || info.length()!=3 || number(info.at(0))!=6) return false;
+        applied=number(info.at(1));
+        confirmed=number(info.at(2));
+        if (applied<0 || applied<previous.applied || applied>tick || applied<tick-6 ||
+            confirmed!=(tick<7 ? -1 : tick-7)) return false;
+        return this.signal(doc,previous,6);
+    }
+    private var signal(doc,previous,steps) => {
         const pair=doc.get("beacons");
         if (pair.kind()!="array" || pair.length()!=2) return false;
         const bits=number(pair.at(0));
         const first=number(pair.at(1));
-        if (bits<0 || bits>3 || first< -1 || first>tick || (bits==3 && first<0) ||
+        if (bits<0 || bits>3 || first< -1 || first>tick || (steps==0 && bits==3 && first<0) ||
+            (steps>0 && first>confirmed) ||
             (previous.linked>=0 && first!=previous.linked) ||
-            (previous.linked<0 && first>=0 && first<previous.tick)) return false;
+            (previous.linked<0 && first>=0 && first<previous.tick-steps)) return false;
         mask=bits;
         linked=first;
         return true;
     }
-    // Fixed arrays copy by value. Nothing in the snapshot can retain a
-    // pointer into the temporary JSON packet after it has been accepted.
+    /** Fixed arrays copy by value. Nothing in the snapshot can retain a
+     * pointer into the temporary JSON packet after it has been accepted. */
     private var used=0;
     private var keys=[0,0,0,0,0,0,0,0];
     private var data=[0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,
@@ -67,9 +123,11 @@ var Snapshot() => {
         if (doc.kind()!="object" || number(doc.get("v"))!=1 || number(doc.get("rate"))!=30)
             return false;
         used=0; elapsed=0.0; duration=0.0; mask= -1; linked= -1;
+        confirmed= -1; applied= -1;
+        issued=0; issued_at= -1; result=0; result_at= -1; tagged=0;
         tick=number(doc.get("tick"));
         local=number(doc.get("you"));
-        if (local<=0 || tick<0 || tick<previous.tick || (previous.local>0 && previous.local!=local))
+        if (local<=0 || tick<0 || tick>2147483647 || tick<previous.tick || (previous.local>0 && previous.local!=local))
             return false;
         const actors=doc.get("players");
         if (actors.kind()!="array" || actors.length()<1 || actors.length()>8) return false;
@@ -86,6 +144,7 @@ var Snapshot() => {
             const from=previous.has(key) ? previous.position(key) : [0.001*x,0.001*z];
             start[2*i]=from[0]; start[2*i+1]=from[1];
             keys[i]=key;
+            scores[i]=0;
             data[4*i]=seq; data[4*i+1]=x;
             data[4*i+2]=z; data[4*i+3]=buttons;
             used++;

@@ -1,11 +1,20 @@
-// The linker drops unused WASI functions. Output streams are the only files
-// accessed by this player. Game assets are compiled into read-only pack data.
+/** The linker drops unused WASI functions. Output streams are the only files
+ * accessed by this player. Game assets are compiled into read-only pack data. */
 export function wasi(memory, log) {
     const text = new TextDecoder();
     return {
+        /** Some libc paths query environment variables at startup.
+         * Expose an empty list in both the player and the offline editor. */
+        environ_sizes_get(count, size) {
+            const view = new DataView(memory().buffer);
+            view.setUint32(count, 0, true);
+            view.setUint32(size, 0, true);
+            return 0;
+        },
+        environ_get: () => 0,
         fd_close: () => 8,
-        // cgltf also links its default stdio backend. The packed reader
-        // replaces it. Expose no preopened directories to the module.
+        /** cgltf also links its default stdio backend. The packed reader
+         * replaces it. Expose no preopened directories to the module. */
         fd_fdstat_set_flags: () => 8,
         fd_prestat_get: () => 8,
         fd_prestat_dir_name: () => 8,
@@ -36,8 +45,8 @@ export function wasi(memory, log) {
     };
 }
 
-// The same BID mixer runs on every target. Only scheduling and the final
-// stereo sink live here. Never hold a wasm view across memory.grow().
+/** The same BID mixer runs on every target. Only scheduling and the final
+ * stereo sink live here. Never hold a wasm view across memory.grow(). */
 export function audio(memory) {
     let context, master, muted = false, time = 0, frames = 0;
     const pcm = new Float32Array(4096);
@@ -114,7 +123,7 @@ export function audio(memory) {
     };
 }
 
-// Scope records to this game and its URL, even on origins with several games.
+/** Scope records to this game and its URL, even on origins with several games. */
 export function storage(memory, title, notice) {
     const encoder = new TextEncoder(), decoder = new TextDecoder();
     const key = name => 'tenon/' + location.pathname + '/' + title() + '/' + name;

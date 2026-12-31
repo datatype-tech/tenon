@@ -20,7 +20,7 @@ static double dot(Vec4 a, Vec4 b) {
     return (double)a.x * b.x + (double)a.y * b.y + (double)a.z * b.z;
 }
 
-// Match the per-triangle tangent basis used by Tenon's texture sampler.
+/** Match the per-triangle tangent basis used by Tenon's texture sampler. */
 static Vec4 tangent(const Vertex* tri, Vec4 n, const Scene* s) {
     int material = (int)tri[0].position.w;
     const Texture* normal = &s->materials[material].maps[3];

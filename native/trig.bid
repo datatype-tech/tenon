@@ -1,4 +1,4 @@
-// Bid 0.5 has sin and cos. Read inverse trigonometric functions directly from libm.
+/** Bid 0.5 has sin and cos. Read inverse trigonometric functions directly from libm. */
 private var native=import("std.native");
 var acos(x) => native.call("acos","f64(f64)",x);
 var atan2(y,x) => native.call("atan2","f64(f64,f64)",y,x);

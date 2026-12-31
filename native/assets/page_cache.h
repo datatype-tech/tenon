@@ -4,10 +4,18 @@
 #include <stdio.h>
 
 typedef struct {
+    uint32_t older, newer;
+} TvLinks;
+
+typedef struct {
     TvVertex* data;
     uint32_t* faces;
     uint32_t pin;
-    int64_t touch;
+    /** Directory validation finishes before the resident list is initialized. */
+    union {
+        int64_t source_faces;
+        TvLinks lru;
+    };
 } TvSlot;
 typedef struct {
     int64_t id;
@@ -23,7 +31,7 @@ typedef struct {
     TvSlot* slots;
     uint32_t budget, resident, locked, count, epoch, matrices, gpu_slots;
     int32_t rate, remaining;
-    int64_t clock, read, bytes, evicted, deferred, limited;
+    int64_t read, bytes, evicted, deferred, limited;
     double transform[3][12];
 } TvStream;
 

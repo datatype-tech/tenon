@@ -1,0 +1,73 @@
+private var nav=import("engine.navigation.mesh");
+private var dynamic=import("engine.navigation.obstacle");
+private var test=import("std.test");
+private var json=import("std.json");
+private var math=import("std.math");
+
+private var corridor(file) => {
+    var map=nav.Mesh();
+    var path=nav.Route();
+    var crate=dynamic.Obstacle();
+    var barrel=dynamic.Obstacle();
+    const a=[1.0,3.0]; const b=[5.0,3.0];
+    test.assert(map.open(file) && path.find(map,a,b,0.0) && path.cell(2)==1,"shorter route");
+    test.assert(crate.box([3.0,0.5,1.0],[0.8,1.0,0.4],35.0,0.2,1.7),"crate");
+    test.assert(map.move_obstacle(17,crate) && map.affected(17)==1 && map.cost(1)==0 &&
+        path.status()=="stale" && map.locate(3.0,1.0)== -1,"temporary closure invalidates route");
+    test.assert(path.find(map,a,b,0.0) && path.cell(2)==6,"walk round the other side");
+    const changed=map.version();
+    test.assert(barrel.cylinder([3.1,0.1,1.0],0.3,1.2,0.2,1.7) && map.move_obstacle(0,barrel) &&
+        map.version()==changed && path.status()=="found","overlap keeps route");
+    test.assert(map.set(1,9) && map.version()==changed && map.cost(1)==0,"authored cost behind obstacle");
+    test.assert(map.remove_obstacle(17) && map.cost(1)==0 && path.status()=="found","partial removal");
+    test.assert(map.remove_obstacle(0) && map.cost(1)==9 && path.status()=="stale","restore edited cost");
+    test.assert(map.remove_obstacle(0) && map.affected(0)==0 && map.tested_cells()==0,"idempotent removal");
+    test.assert(map.set(1,1) && path.begin(map,a,b,0.0) && map.move_obstacle(17,crate) &&
+        path.advance(1)=="stale","closure invalidates pending search");
+    test.assert(barrel.cylinder([3.0,1.0,5.0],0.2,1.0,0.1,1.7) && map.move_obstacle(3,barrel) &&
+        !path.find(map,a,b,0.0) && path.status()=="blocked","both corridors closed");
+    test.assert(crate.box([3.0,0.5,5.0],[0.4,1.0,0.4],0.0,0.0,1.7) && map.move_obstacle(17,crate) &&
+        path.find(map,a,b,0.0) && path.cell(2)==1,"atomic move");
+    const version=map.version();
+    test.assert(!map.move_obstacle(1024,crate) && !map.remove_obstacle(-1) && !map.move_obstacle(-1,barrel) &&
+        !crate.box([3.0,0.5,1.0],[0.0,1.0,1.0],0.0,0.0,1.7) && !map.move_obstacle(17,crate) &&
+        map.affected(17)==1 && map.version()==version,"invalid edits leave old coverage intact");
+    test.assert(!map.load(json.object()) && map.affected(17)==1 && path.status()=="found","failed load preserves obstacle");
+    test.assert(map.open(file) && path.status()=="stale" && map.affected(17)==0 && map.cost(6)==2,"reset on reload");
+}
+
+private var geometry() => {
+    var map=nav.Mesh();
+    var body=dynamic.Obstacle();
+    const ramp=json.parse("{\"version\":2,\"points\":[[0,0,0],[4,4,0],[4,4,2],[0,0,2],[0,6,0],[4,6,0],[4,6,2],[0,6,2]],\"faces\":[[0,1,2,3],[4,5,6,7]]}");
+    test.assert(map.load(ramp),"sloped floor");
+    test.assert(body.cylinder([3.5,0.5,1.0],0.2,1.0,0.1,1.7) && map.move_obstacle(9,body) &&
+        map.affected(9)==0,"obstacle below high part of ramp");
+    test.assert(body.cylinder([0.5,1.5,1.0],0.2,1.0,0.1,1.7) && map.move_obstacle(9,body) &&
+        map.cost(0)==0 && map.cost(1)==1,"touches ramp");
+    test.assert(body.box([0.5,7.0,1.0],[0.2,2.0,0.4],0.0,0.0,1.8) && map.move_obstacle(9,body) &&
+        map.cost(1)==0 && map.cost(0)==1,"upper deck only");
+    test.assert(body.cylinder([1.0,8.5,1.0],0.5,1.0,0.0,2.0) && map.move_obstacle(9,body) &&
+        map.affected(9)==0,"exact overhead clearance");
+    const square=json.parse("{\"version\":1,\"points\":[[0,0],[1,0],[1,1],[0,1]],\"faces\":[[0,1,2,3]]}");
+    test.assert(map.load(square),"flat unit square");
+    test.assert(body.cylinder([1.5,0.5,1.5],0.69,1.0,0.0,1.0) && map.move_obstacle(0,body) &&
+        map.affected(0)==0,"circular margin misses corner");
+    test.assert(body.cylinder([1.5,0.5,1.5],0.69,1.0,0.03,1.0) && map.move_obstacle(0,body) &&
+        map.affected(0)==1,"agent margin reaches corner");
+    test.assert(body.box([1.5,0.5,1.5],[1.45,1.0,0.05],45.0,0.0,1.0) &&
+        map.move_obstacle(0,body) && map.affected(0)==0,"rotated separating axis");
+    test.assert(body.box([1.5,0.5,1.5],[1.45,1.0,0.05],-45.0,0.0,1.0) &&
+        map.move_obstacle(0,body) && map.affected(0)==1,"rotated corner");
+    test.assert(body.box([0.5,0.5,0.5],[0.05,1.0,0.05],0.0,0.0,1.0) &&
+        map.move_obstacle(0,body) && map.affected(0)==1,"fully enclosed");
+    test.assert(body.box([0.5,0.5,0.5],[0.05,1.0,3.0],0.0,0.0,1.0) &&
+        map.move_obstacle(0,body) && map.affected(0)==1,"edge-only intersection");
+    test.assert(!body.cylinder([0.5,1.0,0.5],0.0,1.0,0.1,1.7) && !body.valid(),"invalid cylinder");
+}
+
+var main() => {
+    corridor(import("std.process").arg(1));
+    geometry();
+    return test.report();
+}

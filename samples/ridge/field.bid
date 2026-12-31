@@ -1,8 +1,8 @@
 private var math=import("std.math");
 private var s=import("engine.render.cpu.sampling");
 
-// A level road follows the summit. Drop the ground into a valley behind
-// the gate and raise a succession of more distant, overlapping ridges.
+/** A level road follows the summit. Drop the ground into a valley behind
+ * the gate and raise a succession of more distant, overlapping ridges. */
 var height(x,z) => {
     const d=math.sqrt(x*x+z*z);
     const spine=x+1.7-z*0.38;

@@ -1,9 +1,10 @@
-// Source breakpoints stop immediately *before* a statement. Do not add
-// a statement to expression bodies, a control header, an unbraced branch,
-// a module initializer or a declaration-only object.
+/** Source breakpoints stop immediately *before* a statement. Do not add
+ * a statement to expression bodies, a control header, an unbraced branch,
+ * a module initializer or a declaration-only object. */
 import {index,scripts} from './symbols.js'
 import {scopeIndex} from './bid-scope.js'
-import {source} from './core.js'
+import {tr,source} from './core.js'
+import {comparison} from './source-condition.js'
 
 const code = r=>r.kind==='function'||r.kind==='lambda'
 export function statements(path,text=source(path)){
@@ -84,16 +85,16 @@ async function fileRecord(path,text,items) {
     return [path,sha,positions]
 }
 
-// Both sides assign IDs 1..n in the order in which files appear here.
-// Keep the compiled text by reference for stale-source checks at a stop.
+/** Both sides assign IDs 1..n in the order in which files appear here.
+ * Keep the compiled text by reference for stale-source checks at a stop. */
 export async function plan(rules){
     const sites=[null],ids=new Map(),sources=new Map(),stops=[],files=[]
     for(const path of scripts()){
         const text=source(path)
-        if(text==null)throw Error('缺少工程源码 · '+path+'，请刷新工程')
+        if(text==null)throw Error(tr('缺少工程源码 · ','Project source missing · ')+path+tr('，请刷新工程','. Refresh the project.'))
         const items=statements(path,text)
         if(!items.length)continue
-        if(sites.length+items.length>16385)throw Error('源码调试支持最多 16384 条语句')
+        if(sites.length+items.length>16385)throw Error(tr('源码调试支持最多 16384 条语句','Source debugging supports up to 16384 statements'))
         sources.set(path,text)
         files.push(fileRecord(path,text,items))
         for(const site of items){
@@ -104,11 +105,11 @@ export async function plan(rules){
     const resolved=new Set()
     for(const rule of rules){
         const p=locate(rule),id=p&&ids.get(keyOf(p))
-        if(!id||resolved.has(id))throw Error('断点已移动或重复 · '+rule.path+':'+rule.line+'，请重新设置')
-        stops.push([id,rule.watch,rule.skip,rule.values])
+        if(!id||resolved.has(id))throw Error(tr('断点已移动或重复 · ','Breakpoint moved or duplicated · ')+rule.path+':'+rule.line+tr('，请重新设置','. Set it again'))
+        stops.push([id,rule.watch,rule.skip,rule.values,comparison(rule.condition,rule.values)])
         resolved.add(id)
     }
     const lines={files:await Promise.all(files),stops}
-    for(const [path,text] of sources)if(text!==source(path))throw Error('草稿已更改，请重新启动')
+    for(const [path,text] of sources)if(text!==source(path))throw Error(tr('草稿已更改，请重新启动','Draft changed. Restart'))
     return {lines,sites,ids,sources}
 }

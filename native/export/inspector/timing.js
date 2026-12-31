@@ -31,7 +31,7 @@ function timeline() {
         if(!w || !h) return;
         plot.width=w*scale; plot.height=h*scale;
         ctx.scale(scale,scale);
-        // When many frames share one screen column, draw its slowest frame.
+        /** When many frames share one screen column, draw its slowest frame. */
         const bins=Math.max(1,Math.min(w,rows.length)), dx=w/bins;
         for(let col=0;col<bins;col++) {
             const start=Math.floor(col*rows.length/bins), end=Math.floor((col+1)*rows.length/bins);

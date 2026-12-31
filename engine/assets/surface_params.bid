@@ -1,0 +1,97 @@
+private var std=import("std");
+private var json=import("std.json");
+private var fields=import("engine.tml.fields");
+private var schema=import("engine.logic.schema");
+
+private const keys="|color|tint|emission|roughness|metallic|transmission|ior|scale|amount|nodes|"+
+                   "normal_scale|occlusion_strength|attenuation_color|attenuation_distance|alpha|opacity|cutoff|";
+
+/** A level can specialize PBR factors and graph constants without copying the file.
+ * Validate any replaced property first so a bad parent cannot hide behind an override.
+ */
+private var valid(f,key) => {
+    if (key=="alpha") {
+        const mode=f.text(key,"");
+        return f.error=="" && (mode=="opaque" || mode=="blend" || mode=="mask");
+    }
+    if (key=="color" || key=="tint" || key=="emission" || key=="attenuation_color") {
+        const limit=key=="emission" ? 10000.0 : 1.0;
+        const rgb=f.vec(key,[0.0,0.0,0.0]);
+        for (value in rgb) if (!(value>=0.0 && value<=limit)) return false;
+        return f.error=="";
+    }
+    const value=f.number(key,0.0);
+    if (f.error!="") return false;
+    if (key=="normal_scale") return value>=0.0 && value<=32.0;
+    if (key=="attenuation_distance") return value>=0.000001 && value<=1e38;
+    if (key=="ior") return value>=1.0 && value<=4.0;
+    if (key=="scale") return value>0.0 && value<=10000.0;
+    return value>=0.0 && value<=1.0;
+}
+
+var Instance() => {
+    var data=json.object();
+    var nodes=json.object();
+
+    /** @param base Parsed contents of the linked material, relative to its own file.
+     * @param text JSON object stored as the level declaration's material_params string.
+     */
+    var read(base,text) => {
+        if (text.bytes()>16384) return "material_params exceeds 16 KiB";
+        const parsed=std.result(json.parse(text));
+        if (!parsed.ok) return "invalid material_params JSON";
+        return this.patch(base,parsed.value);
+    }
+
+    /** Apply one parsed layer without serializing and parsing its graph constants again. */
+    var patch(base,patch) => {
+        if (!schema.fields(patch,keys) || patch.length()==0)
+            return "expected nonempty material_params with unique supported fields";
+        var parent=fields.Fields(base);
+        if (parent.has("attenuation_color") && !parent.has("attenuation_distance"))
+            return "attenuation_color requires attenuation_distance";
+        var local=fields.Fields(patch);
+        if (local.has("attenuation_color") && !local.has("attenuation_distance") && !parent.has("attenuation_distance"))
+            return "attenuation_color requires attenuation_distance";
+        data=base;
+        for (i in 0..patch.length()) {
+            const key=patch.key(i);
+            if (key=="nodes") {
+                if (!parent.has("surface_graph")) return "material_params.nodes requires surface_graph";
+                nodes=patch.get(key);
+                if (nodes.kind()!="object" || nodes.length()==0 || nodes.length()>64)
+                    return "expected 1..64 material node overrides";
+            } else {
+                if ((parent.has(key) && !valid(parent,key)) || !valid(local,key))
+                    return "invalid material parameter "+key;
+                data=data.put(key,patch.get(key));
+            }
+        }
+        return "";
+    }
+}
+
+/** Resolve named constants once, after parsing the original graph and before baking.
+ * The node index is one-based, the vector storage is flat and zero-based.
+ */
+var apply(nodes,ids,ops,values) => {
+    var seen=import("std.collections").set();
+    var patch=fields.Fields(nodes);
+    for (i in 0..nodes.length()) {
+        const key=nodes.key(i);
+        const slot=ids.get(key)-1;
+        if (slot<0 || seen.has(key)) return "missing or duplicate material constant "+key;
+        seen.add(key);
+        const op=ops.get(slot);
+        if (op!="value" && op!="color") return "expected a value or color constant "+key;
+        var rgb=[0.0,0.0,0.0];
+        if (op=="value") rgb[0]=patch.number(key,0.0);
+        else rgb=patch.vec(key,rgb);
+        if (patch.error!="") return patch.error;
+        for (j in 0..3) {
+            if (!(rgb[j]>= -1024.0 && rgb[j]<=1024.0)) return "invalid material constant "+key;
+            values.set(3*slot+j,rgb[j]);
+        }
+    }
+    return "";
+}

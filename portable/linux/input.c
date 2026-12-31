@@ -110,19 +110,23 @@ void port_poll(void) {
             if (e.key.repeat)
                 break;
             input.device = 0;
+            if (e.key.scancode >= SDL_SCANCODE_F1 && e.key.scancode <= SDL_SCANCODE_F12)
+                input.shortcuts |= port_shortcut(e.key.scancode - SDL_SCANCODE_F1 + 1);
             if (e.key.scancode == SDL_SCANCODE_F11) {
                 input.fullscreen = !input.fullscreen;
                 SDL_SetWindowFullscreen(w, input.fullscreen);
             }
             if ((unsigned)e.key.scancode < SDL_SCANCODE_COUNT)
                 input.edge |= key(e.key.scancode);
+            if (e.key.scancode == SDL_SCANCODE_TAB && (e.key.mod & SDL_KMOD_SHIFT))
+                input.edge |= REVERSE_TAB;
             break;
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
             feedback_focus(pad, true);
             break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             feedback_focus(pad, false);
-            input.edge = 0;
+            input.edge = input.shortcuts = 0;
             input.pointer.cancel = true;
             input.x = input.y = -1;
             if (input.mouse & FIRE)

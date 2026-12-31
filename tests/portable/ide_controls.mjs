@@ -1,12 +1,6 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {parseControls,encode,assign,mapped,sourceButtons,sourceKey} from '../../editor/ide/web/controls-data.js'
 
-// Same pure profile reader that the IDE uses, even on Node versions that
-// would treat the web directory as CommonJS.
-const file=name=>readFileSync(new URL('../../editor/ide/web/'+name+'.js',import.meta.url),'utf8')
-const moduleURL=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64')
-const {parseControls,encode,assign,mapped,sourceButtons,sourceKey}=await import(moduleURL(
-    file('controls-data').replace('./json-data.js',moduleURL(file('json-data')))))
 for(const fields of [{bindings:[['F6','none']]},{touch:[['unknown','jump','↑','跳跃']]},
     {bindings:[['PadR1','step']]},{bindings:[['F','jump'],['F','fire']]},{hints:[['F','']]},
     {bindings:'broken'},{touch:[['primary','guard','×','防御'],['primary','jump','↑','跳跃']]},
@@ -50,7 +44,7 @@ export async function controls({click,evaluate,until,script,call}){
     await click('[data-control=PadSquare]')
     await set('#input-action','jump')
     await mode('touch')
-    await click('[data-touch="4"]')
+    await click('[data-touch="5"]')
     await set('[name=input-item-2]','⇧')
     await set('[name=input-item-3]','跳高')
     await click('#input-apply')
@@ -63,6 +57,7 @@ export async function controls({click,evaluate,until,script,call}){
     await evaluate('await api.save();await api.open("assets/tenon.controls.json","visual")')
     const doc=parseControls(await script('app.tab.cm.doc.toString()'))
     assert.deepEqual(doc.bindings,[['U','jump'],['PadSquare','jump']])
+    assert.deepEqual(doc.touch.slice(2,5).map(b=>b[1]),['guard','dash','fire'])
     assert.deepEqual(doc.touch.at(-1),['primary','jump','⇧','跳高'])
     assert.deepEqual(doc.hints[2],['U','跳跃'])
     assert(!await script('app.issues.some(i=>i.source==="操作设置")'))

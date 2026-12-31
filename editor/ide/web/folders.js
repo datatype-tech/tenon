@@ -1,4 +1,4 @@
-import {$,act,api,query,join,bytes,toast,demo,log,guard} from './core.js'
+import {tr,$,act,api,query,join,bytes,toast,demo,log,guard} from './core.js'
 import {confirm,menu} from './dialogs.js'
 
 const maxFiles=2048
@@ -7,7 +7,7 @@ const ignored=name=>name.startsWith('.')||name.startsWith('build-')||
 async function walk(entry,inside,files) {
     if(ignored(entry.name))return
     if(entry.isFile){
-        if(files.length>=maxFiles)throw Error('每个目录最多包含 2048 个文件')
+        if(files.length>=maxFiles)throw Error(tr('每个目录最多包含 2048 个文件','Up to 2,048 files per folder'))
         const file=await new Promise((ok,no)=>entry.file(ok,no))
         files.push({path:join(inside,entry.name),file})
         return
@@ -31,26 +31,27 @@ async function send(path,files) {
     return api(query('folder',path),new Blob([length,header,...files.map(f=>f.file)]))
 }
 async function importFolder(target,files) {
-    if(!files.length)throw Error('没有可导入的文件')
+    if(!files.length)throw Error(tr('没有可导入的文件','No files to import'))
     const root=files[0].path.split('/')[0]
-    if(!root||files.some(f=>!f.path.startsWith(root+'/')))throw Error('请逐个目录导入')
+    if(!root||files.some(f=>!f.path.startsWith(root+'/')))throw Error(tr('请逐个目录导入','Import one folder at a time'))
     const path=join(target,root)
     const size=files.reduce((n,{file})=>n+file.size,0)
-    if(size>(demo?64:512)*1024*1024||files.length>maxFiles)throw Error('目录超过导入上限 · 2048 个文件，'+(demo?64:512)+' MiB')
-    if(!await confirm('导入目录',path+'\n'+files.length+' 个文件 · '+bytes(size)+
-        '\n\n保留子目录和文件名，跳过隐藏项及生成目录。若名称冲突或格式不支持，将取消整个目录的导入。','导入'))return
+    if(size>(demo?64:512)*1024*1024||files.length>maxFiles)throw Error(tr('目录超过导入上限 · 2048 个文件，','Folder exceeds the import limit · 2,048 files, ')+(demo?64:512)+' MiB')
+    if(!await confirm(tr('导入目录','Import folder'),path+'\n'+files.length+tr(' 个文件 · ',' files · ')+bytes(size)+
+        tr('\n\n保留子目录和文件名，跳过隐藏项及生成目录。若名称冲突或格式不支持，将取消整个目录的导入。',
+            '\n\nKeeps names and subfolders. Hidden and generated items are skipped. Naming conflicts or unsupported formats cancel the entire import.'),tr('导入','Import')))return
     const entries=files.map(f=>({...f,path:f.path.slice(root.length+1)}))
-    $('message').textContent='正在导入 '+root+'…'
+    $('message').textContent=tr('正在导入 ','Importing ')+root+'…'
     try{
         await send(path,entries)
         await act.refresh()
         act.folder(path)
-        log('已导入 '+files.length+' 个文件 · '+path)
-        toast('已导入 '+path+' · '+bytes(size))
+        log(tr('已导入 ','Imported ')+files.length+tr(' 个文件 · ',' files · ')+path)
+        toast(tr('已导入 ','Imported ')+path+' · '+bytes(size))
     }finally{$('message').textContent=''}
 }
 export async function dropped(transfer,target){
-    // Native drag items are only readable synchronously inside the drop event.
+    /** Native drag items are only readable synchronously inside the drop event. */
     const files=Array.from(transfer.files)
     const entries=Array.from(transfer.items||[],item=>item.webkitGetAsEntry?.()).filter(Boolean)
     if(!entries.some(e=>e.isDirectory))return act.upload(files,target)
@@ -69,8 +70,8 @@ export function folders(){
     let target
     act.chooseFolder=path=>{target=path;input.click()}
     act.importMenu=(path,anchor)=>menu(anchor,[
-        ['FilePlus','导入文件…',()=>act.choose(path)],
-        ['FolderPlus','导入文件夹…',()=>act.chooseFolder(path)]])
+        ['FilePlus',tr('导入文件…','Import files…'),()=>act.choose(path)],
+        ['FolderPlus',tr('导入文件夹…','Import folder…'),()=>act.chooseFolder(path)]])
     input.onchange=guard(async()=>{
         const files=Array.from(input.files,file=>({file,path:file.webkitRelativePath}))
         input.value=''

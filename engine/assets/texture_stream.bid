@@ -2,48 +2,13 @@ private var io=import("native.texture");
 private var c=import("std.collections");
 private var math=import("std.math");
 private var m=import("engine.core.math3");
-private var project=import("engine.render.clusters.select");
-
-// Project the half-extents onto a camera axis. A thin wall behind the
-// camera should not keep its finest texture just because its diagonal is long.
-private var span(t,axis) => {
-    var n=0.0;
-    for (i in 0..3) n+=math.abs(t[i]*axis[0]+t[i+4]*axis[1]+t[i+8]*axis[2]);
-    return 0.5*n;
-}
-
-// Demand is the largest projected diameter across the instances sharing a
-// map. Keep a low-resolution mip tail for offscreen secondary ray hits.
-private var extent(world,id,pages,lens,scale) => {
-    const transform=world.transform(id);
-    var center=[0.0,0.0,0.0];
-    var radius=0.85;
-    if (world.kind(id)=="paged") {
-        const part=world.part(id);
-        if (part<0 || part>=pages.count()) return 0;
-        const b=pages.bounds(part);
-        center=[b[0],b[1],b[2]];
-        radius=b[3];
-    }
-    radius*=project.stretch(transform);
-    const p=m.sub(m.point(transform,center),lens.eye);
-    const z=m.dot(p,lens.forward);
-    const box=world.kind(id)=="box" || world.kind(id)=="cube";
-    const half=box ? span(transform,lens.forward) : radius;
-    var bound=radius;
-    if (lens.aperture>0.0 && lens.focus>0.0)
-        bound+=lens.aperture*(1.0+math.max(z+half,0.0)/lens.focus);
-    if (z+half<(lens.ortho ? lens.near : 0.0) || z-half>lens.far ||
-        project.outside(lens,p,z,bound,lens.right) || project.outside(lens,p,z,bound,lens.up))
-        return 0;
-    const depth=lens.ortho ? 1.0 : math.max(1e-6,math.max(lens.near,z-half));
-    return num(math.max(1.0,math.min(8192.0,2.0*radius*scale/depth+0.5)));
-}
+private var projection=import("engine.assets.texture_projection");
 
 var Textures() => {
     private var settings=c.numbers();
     private var targets=c.numbers();
     private var areas=c.doubles();
+    private var bound=c.numbers();
     private var no_scale=c.doubles();
     var init() => this.reset();
     var active() => settings.get(0)>0;
@@ -57,28 +22,62 @@ var Textures() => {
         settings.clear();
         targets.clear();
         areas.clear();
-        for (n in [0,65536,4,0,0]) settings.push(n);
+        bound.clear();
+        for (n in [0,65536,4,0,0,0]) settings.push(n);
     }
+    /** A graph edit changes only texel contents. Geometry and descriptors retain their layout. */
+    var painted() => settings.set(5,1);
+    var attach(atlas,frame) => {
+        if (atlas>0 && io.attach(atlas,frame)==0) return false;
+        settings.set(5,0);
+        return true;
+    }
+    var refresh(atlas,frame) => settings.get(5)==0 || this.attach(atlas,frame);
     var load(atlas,material,slot,path) => {
-        if (!path.ends_with(".tvt")) return io.load(atlas,material,slot,path)==1 &&
+        if (!path.lower().ends_with(".tvt")) return io.load(atlas,material,slot,path)==1 &&
             import("engine.assets.mipmaps").generate(atlas);
         if (io.stream(atlas,material,slot,path)!=1) return false;
         settings.set(0,atlas);
+        this.register(material);
+        return true;
+    }
+    private var register(material) => {
         while (targets.length()<=material) {
+            bound.push(0);
             targets.push(-2);
             for (n in [0.5,0.5,-1.0]) areas.push(n);
         }
         if (targets.get(material)==-2) targets.set(material,-1);
-        return true;
+        bound.set(material,1);
     }
-    // -1 = projection, 0 = coarsest, otherwise desired longest side in pixels.
+    /** Keep projection and manual requests on the receiving material. A static override
+     * pauses demand without losing the user's focus or pixel limit on restoration.
+     */
+    var changed(material) => {
+        if (!this.active()) return;
+        for (slot in 0..5) {
+            if (io.level(settings.get(0),material,slot)<0) continue;
+            this.register(material);
+            return;
+        }
+        if (material<targets.length()) bound.set(material,0);
+    }
+    /** Update scheduling only when the native descriptor really changed. */
+    var route(atlas,material,slot,source) => {
+        const result=io.route(atlas,material,slot,source);
+        if (result==1) this.changed(material);
+        return result;
+    }
+    /** Request actual sample feedback on the material's tiled images before first draw. */
+    var feedback(material) => this.active() && io.feedback(settings.get(0),material)==1;
+    /** -1 = projection, 0 = coarsest, otherwise desired longest side in pixels. */
     var request(material,pixels) => {
         if (material<0 || material>=targets.length() || targets.get(material)==-2 ||
             pixels< -1 || pixels>8192) return false;
         targets.set(material,pixels);
         return true;
     }
-    // Texture-space centre and half-extent. Radius one restores full coverage.
+    /** Texture-space centre and half-extent. Radius one restores full coverage. */
     var focus(material,u,v,radius) => {
         if (material<0 || material>=targets.length() || targets.get(material)==-2 ||
             !(u>=0.0 && u<=1.0 && v>=0.0 && v<=1.0 && radius>=0.0 && radius<=1.0)) return false;
@@ -99,7 +98,7 @@ var Textures() => {
     }
     var place(material,f) => {
         if (targets.length()<=material || targets.get(material)==-2)
-            return (f.has("mip_kib") || f.has("mip_blocks") || f.has("mip_pixels") || f.has("mip_focus")) ?
+            return (f.has("mip_kib") || f.has("mip_blocks") || f.has("mip_pixels") || f.has("mip_focus") || f.has("mip_feedback")) ?
                 "mip settings require a .tvt map" : "";
         for (i in 0..2) {
             const field=i==0 ? "mip_kib" : "mip_blocks";
@@ -111,6 +110,12 @@ var Textures() => {
                 return field+" must match across the scene";
             settings.set(i+3,num(n));
             settings.set(i+1,num(n));
+        }
+        if (f.has("mip_feedback")) {
+            const enabled=f.number("mip_feedback",-1.0);
+            if (f.error!="" || (enabled!=0.0 && enabled!=1.0)) return "mip_feedback expects 0 or 1";
+            if (enabled==1.0 && !this.feedback(material))
+                return "mip_feedback requires a tiled .tvt map with detail pages";
         }
         if (this.metric(10)>settings.get(1)*1024) return "mip_kib cannot fit the resident mip tails";
         if (f.has("mip_focus")) {
@@ -137,14 +142,14 @@ var Textures() => {
         const scale=0.5*import("native.mesh").budget(frame,1)/math.sqrt(m.dot(lens.up,lens.up));
         for (material in 0..targets.length()) {
             const want=targets.get(material);
-            if (want>=0 && this.demand(material,want)!=1) return 0;
+            if (want>=0 && bound.get(material)!=0 && this.demand(material,want)!=1) return 0;
         }
         for (i in 1..world.capacity()) {
             const id=world.handle(i);
             if (id<0 || !world.visible(id)) continue;
             const mat=world.material(id);
-            if (mat<0 || mat>=targets.length() || targets.get(mat)!=-1) continue;
-            const pixels=extent(world,id,pages,lens,scale);
+            if (mat<0 || mat>=targets.length() || targets.get(mat)!=-1 || bound.get(mat)==0) continue;
+            const pixels=projection.extent(world,id,pages,lens,scale);
             if (pixels==0) continue;
             const kind=world.kind(id);
             const k=mat*16+11;

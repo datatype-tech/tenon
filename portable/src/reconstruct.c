@@ -8,9 +8,9 @@
 #include "sampling.h"
 #include "hold.h"
 
-// The HUD keeps the requested output dimensions. The world can sample a
-// smaller grid while moving. At rest each pass replaces another subpixel
-// in every tile. During small camera moves TAA reprojects visible surfaces.
+/** The HUD keeps the requested output dimensions. The world can sample a
+ * smaller grid while moving. At rest each pass replaces another subpixel
+ * in every tile. During small camera moves TAA reprojects visible surfaces. */
 static Surface work;
 static uint32_t *cache, *shadow;
 static float* distance;
@@ -82,7 +82,7 @@ static void scan(void* unused, int line) {
     for (int i = 0; i < grid.columns; i++) {
         int col = i * w / grid.columns, right = (i + 1) * w / grid.columns;
         int dx = right - col, dy = bottom - row;
-        // Unequal edge tiles must take each jitter position once per sweep.
+        /** Unequal edge tiles must take each jitter position once per sweep. */
         if (mode == 2 && pass % grid.passes >= dx * dy)
             continue;
         int phase = tracking ? moving_slot(dx, dy, tracking) : trace_slot(dx, dy, pass);
@@ -101,7 +101,7 @@ static void scan(void* unused, int line) {
             screen.pixels[y * w + x] = pixel;
             screen.depth[y * w + x] = depth;
         } else if (!pass && dx * dy > 1) {
-            // During motion, holes only need a displacement and seed depth.
+            /** During motion, holes only need a displacement and seed depth. */
             uint32_t hint = flow ? velocity_pack(offset) : pixel;
             for (int b = row; b < bottom; b++)
                 for (int a = col; a < right; a++) {

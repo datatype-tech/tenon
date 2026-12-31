@@ -1,0 +1,60 @@
+private var proc=import("std.process");
+private var std=import("std");
+private var cli=import("engine.project.sdk");
+
+var help() => {
+    print("       tenon physics FILE.physics.json [--backend shared|jolt] [--time SEC] [--frames 1..181]\n");
+    print("                     [--impulse BODY X Y Z] [--check-model MODEL.glb] [--json]\n");
+}
+
+private var number(s) => {
+    const doc=std.result(import("std.json").parse(s));
+    if (doc.ok) {
+        const value=std.result(doc.value.number());
+        if (value.ok) return value.value;
+    }
+    return 1e10;
+}
+
+var execute() => {
+    if (proc.argc()==3 && proc.arg(2)=="--help") { help(); return 0; }
+    if (proc.argc()<3) return cli.error("expected a physics asset");
+    const seen=import("std.collections").set();
+    var mode=1;
+    var seconds= -1.0;
+    var frames=1;
+    var model="";
+    var body="";
+    var impulse=[0.0,0.0,0.0];
+    for (var i=3;i<proc.argc();i++) {
+        const key=proc.arg(i);
+        if (seen.has(key)) return cli.error("repeated option "+key);
+        seen.add(key);
+        if (key=="--json") continue;
+        if (i+1>=proc.argc()) return cli.error("missing value for "+key);
+        i++;
+        const arg=proc.arg(i);
+        if (key=="--check-model" && (arg.ends_with(".glb") || arg.ends_with(".gltf"))) model=arg;
+        else if (key=="--impulse") {
+            if (arg=="" || i+3>=proc.argc()) return cli.error("expected BODY X Y Z");
+            body=arg;
+            for (k in 0..3) { i++; impulse[k]=number(proc.arg(i)); }
+        } else if (key=="--backend" && (arg=="shared" || arg=="jolt")) {
+            mode=arg=="shared" ? 1 : 2;
+        } else {
+            const x=number(arg);
+            if (key=="--time" && x>=0.0 && x<=30.0) seconds=x;
+            else if (key=="--frames" && x>=1.0 && x<=181.0 && import("std.math").floor(x)==x) frames=num(x);
+            else return cli.error("invalid physics option "+key);
+        }
+    }
+    const file=std.result(import("std.fs").read(proc.arg(2)));
+    if (!file.ok) return cli.error("cannot read physics asset");
+    if (file.value.bytes()>1048576) return cli.error("physics asset exceeds 1 MiB");
+    if (model!="") {
+        const message=import("engine.debug.puppet_pose").inspect(file.value,model,mode);
+        if (message!="") return cli.error(message);
+    }
+    const error=import("engine.debug.physics_samples").sample(file.value,mode,seconds,frames,body,impulse,seen.has("--json"));
+    return error=="" ? 0 : cli.error(error);
+}

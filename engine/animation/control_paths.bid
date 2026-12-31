@@ -1,0 +1,16 @@
+/** Keep authored model references relative to their control file and inside assets. */
+private var path=import("std.path");
+private var relative(name) => {
+    if (name=="" || name.bytes()>4095 || path.is_absolute(name) ||
+        name.contains("\\") || name.contains(":") || name.contains("//") ||
+        ("/"+name+"/").contains("/./")) return false;
+    for (i in 0..name.bytes()) if (name.byte_at(i)<32) return false;
+    return true;
+}
+var valid(name) => relative(name) && (name.ends_with(".glb") || name.ends_with(".gltf"));
+var database(name) => relative(name) && name.ends_with(".match.json");
+var model(root,control,name) => valid(name) ? resolve(root,control,name) : "";
+var library(root,control,name) => database(name) ? resolve(root,control,name) : "";
+
+private var resolve(root,control,name) => import("engine.assets.relative").resolve(root,control,name);
+var asset_root(file) => import("engine.assets.relative").asset_root(file);

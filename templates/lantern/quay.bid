@@ -1,0 +1,97 @@
+private var math=import("std.math");
+private var m=import("tenon.engine.core.math3");
+private var route=import("route");
+private var json=import("std.json");
+private const zero=[0.0,0.0,0.0];
+private const unit=[1.0,1.0,1.0];
+private const skyline=[0.6,1.2,2.3,1.7,1.2,2.3,2.9,1.35,1.1,1.9,2.17,0.7,1.6,2.36,1.1];
+private const names=["West","Bay","Rail","Arch","Park","East","Pier"];
+
+private var light(scene,color,glow) => scene.surface(color,0.0,0.3,0.0,1.5,glow,0,1.0,zero,0.0);
+
+/** The skyline and its lamps share materials and are built once per run. */
+private var city(scene,steel,blue,lamp) => {
+    scene.add("Basin",0,"box",steel,[0.0,-0.44,-3.0],zero,[23.0,0.32,8.0]);
+    for (i in 0..15) {
+        const id=json.from_integer(i).encode();
+        const x=double(i-7)*0.9;
+        const h=skyline[i];
+        const z= -5.8+double(i%3)*0.4;
+        scene.add("Tower"+id,0,"box",steel,[x,h*0.5-0.2,z],zero,[0.68,h,0.65]);
+        scene.add("Roof"+id,0,"box",i%4==1 ? lamp : blue,[x,h-0.2,z],zero,[0.67,0.026,0.62]);
+        if (i%3!=0) {
+            scene.add("Bar"+id,0,"box",blue,[x-0.26,h*0.5-0.2,z+0.33],zero,[0.015,h*0.85,0.01]);
+        }
+    }
+    for (side in 0..2) {
+        const id=side==0 ? "Port" : "Starboard";
+        const x=side==0 ? -3.2 : 3.2;
+        scene.add("Dock"+id,0,"bevel",steel,[x,1.08,-0.64],zero,[0.16,2.16,0.18]);
+        scene.add("Guide"+id,0,"bevel",blue,[x,1.1,-0.52],zero,[0.03,2.01,0.028]);
+        scene.add("Beacon"+id,0,"bevel",lamp,[x,2.23,-0.64],zero,[0.24,0.13,0.24]);
+    }
+}
+
+var Harbor() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    private var player= -1;
+    private var target= -1;
+    private var flash= -1;
+    private var previous= -1;
+
+    var open() => {
+        scene.camera.eye=[0.0,2.12,6.53];
+        scene.camera.target=[0.0,0.98,0.0];
+        scene.zenith=[0.003,0.01,0.023];
+        scene.horizon=[0.029,0.074,0.131];
+        scene.sun([0.3,-1.0,0.4],[1.65,2.56,3.89],3.5);
+        const stone=scene.material([0.07,0.16,0.23],0.24,0.34);
+        const metal=scene.material([0.42,0.16,0.041],0.63,0.23);
+        const steel=scene.material([0.023,0.072,0.11],0.33,0.58);
+        const lamp=light(scene,[1.0,0.52,0.13],[3.6,1.1,0.22]);
+        const blue=light(scene,[0.1,0.6,1.0],[0.07,1.45,3.4]);
+        const mint=light(scene,[0.24,1.0,0.76],[0.14,5.4,2.8]);
+        city(scene,steel,blue,lamp);
+        scene.add("Floor",0,"box",stone,[0.0,-0.12,0.0],zero,[8.4,0.24,3.2]);
+        scene.add("Strip",0,"box",blue,[0.0,-0.1,1.61],zero,[8.28,0.012,0.01]);
+        for (i in 0..7) {
+            const x=route.position(i);
+            scene.add("Mooring"+names[i],0,"bevel",metal,[x,0.14,-1.18],zero,[0.13,0.28,0.13]);
+            scene.add("Gem"+names[i],0,"bevel",lamp,[x,0.4,-1.18],zero,[0.14,0.2,0.14]);
+            scene.add("Pad"+names[i],0,"box",blue,[x,0.007,0.54],zero,[0.26,0.01,0.032]);
+        }
+        target=scene.add("Target",0,"group",0,zero,zero,unit);
+        scene.add("Core",target,"bevel",mint,zero,[0.0,0.0,45.0],[0.23,0.23,0.23]);
+        scene.add("Halo",target,"ring",mint,zero,[90.0,0.0,0.0],[0.88,0.032,0.88]);
+        flash=scene.add("Ripple",0,"ring",lamp,zero,zero,unit);
+        player=scene.add("Lantern",0,"group",0,zero,zero,unit);
+        scene.add("Light",player,"bevel",lamp,zero,zero,[0.53,0.65,0.53]);
+        scene.add("Cap",player,"bevel",metal,[0.0,0.375,0.0],zero,[0.72,0.1,0.72]);
+        scene.add("Base",player,"bevel",metal,[0.0,-0.375,0.0],zero,[0.63,0.1,0.63]);
+        const glow=scene.add("Glow",player,"group",0,[0.0,-0.32,0.46],zero,unit);
+        return scene.bind_light(glow,1,[0.0,-1.0,0.0],[3.8,1.6,0.4],3.5,0.1,0.0,0.0);
+    }
+
+    /** One transform per moving group. Pausing freezes all animation at the same tick. */
+    var draw(frame,capture,r) => {
+        const world=scene.world;
+        const t=double(r.elapsed);
+        const pos=[r.x,0.65+r.height+0.035*math.sin(t*0.05),0.0];
+        const rot=[0.0,23.0+t*0.9,0.0];
+        if (!world.set_local(player,m.transform(pos,rot,unit))) return false;
+        if (previous!=r.score) {
+            if (!world.show(target,!r.finished())) return false;
+            for (i in 0..7) if (!world.show(world.find("Gem"+names[i]),r.lit(i))) return false;
+            previous=r.score;
+        }
+        if (!world.show(flash,r.flash>0)) return false;
+        const point=[r.destination(),0.65+r.elevation()+0.04*math.sin(t*0.08),0.0];
+        if (!world.set_local(target,m.transform(point,[0.0,11.0*math.sin(t*0.051),0.0],unit))) return false;
+        if (r.flash>0) {
+            const radius=2.4-double(r.flash)*0.079;
+            if (!world.set_local(flash,m.transform([r.last(),0.02,0.0],zero,[radius,0.02,radius]))) return false;
+        }
+        return capture.render(frame,scene);
+    }
+    var close() => scene.release();
+}

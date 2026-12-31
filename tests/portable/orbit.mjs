@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
 
-// Inject real browser gestures and read the resulting Bid replay, not the
-// intermediate button state. Pause the simulation to control tick boundaries.
+/** Inject real browser gestures and read the resulting Bid replay, not the
+ * intermediate button state. Pause the simulation to control tick boundaries. */
 export async function gestures({call,script,load,result,capture}) {
     await call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
     await load(800,361,'?width=320&rays=96&ticks=30&record=1&debug=1&no-audio=1&renderer=software',1);

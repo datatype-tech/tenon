@@ -1,4 +1,4 @@
-// Keep metadata embedded. No network task keeps a pointer into Wasm memory.
+/** Keep metadata embedded. No network task keeps a pointer into Wasm memory. */
 #ifndef TENON_PORTABLE
 #define _XOPEN_SOURCE 700
 #endif
@@ -12,8 +12,11 @@
 #ifdef __wasm__
 __attribute__((import_module("tenon"), import_name("seconds")))
 #endif
-extern double port_seconds(void);
-double tenon_regions_clock(void) { return port_seconds(); }
+extern double
+port_seconds(void);
+double tenon_regions_clock(void) {
+    return port_seconds();
+}
 #else
 #include <time.h>
 double tenon_regions_clock(void) {
@@ -45,7 +48,7 @@ bool region_info(RegionFile* file) {
     const PortAsset* entry = port_lookup(file->path);
     if (!entry)
         return false;
-    // Embedded resources are immediately available to the normal readers.
+    /** Embedded resources are immediately available to the normal readers. */
     if (entry->length >= 0)
         return true;
     const uint8_t* data = port_data + entry->offset;
@@ -55,7 +58,7 @@ bool region_info(RegionFile* file) {
     if (!size || size > 512u * 1024u * 1024u)
         return false;
     uint32_t count = (size + REGION_BLOCK - 1) / REGION_BLOCK;
-    if (8u + count * 36u != (uint32_t)-(int64_t)entry->length)
+    if (8u + count * 36u != (uint32_t) - (int64_t)entry->length)
         return false;
     file->table = data + 8;
     file->size = size;
@@ -69,8 +72,8 @@ int region_block(RegionFile* f, uint32_t length) {
     int ok = port_block_read(key, dst, length);
 #ifdef __wasm__
     if (!ok) {
-        // The importer deduplicates the current request. Submit it again as a
-        // hint in case all four HTTP slots were busy. Only digests are queued.
+        /** The importer deduplicates the current request. Submit it again as a
+         * hint in case all four HTTP slots were busy. Only digests are queued. */
         for (uint32_t j = i; j < i + 16 && j * REGION_BLOCK < f->size; ++j)
             port_block_read(f->table + 36 * j, NULL, 0);
     }
@@ -99,8 +102,8 @@ int region_block(RegionFile* f, uint32_t length) {
     FILE* in = fopen(f->path, "rb");
     if (!in)
         return -1;
-    bool ok = fseek(in, f->loaded, SEEK_SET) == 0 &&
-              fread(f->data + f->loaded, 1, length, in) == length;
+    bool ok =
+        fseek(in, f->loaded, SEEK_SET) == 0 && fread(f->data + f->loaded, 1, length, in) == length;
     fclose(in);
     return ok ? 1 : -1;
 }

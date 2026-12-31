@@ -48,7 +48,9 @@ with tempfile.TemporaryDirectory(prefix="tenon-particles-") as tmp:
     run(cli, "build", project, "--target", "linux-live", "--release")
     linux = project/"build/linux-live/game"
     play([linux], "sw", "--headless")
+    play([linux], "sw-photo", "--headless", "--photo", "2")
     if gpu and shutil.which("xvfb-run"):
+        play(["xvfb-run", "-a", linux], "gpu-photo", "--renderer", "gpu", "--photo", "2")
         for fx in ("0","1","2"):
             play(["xvfb-run","-a",linux], "gl"+fx, "--renderer", "gpu", "--fx", fx)
     run(cli, "build", project, "--target", "windows", "--release")
@@ -57,6 +59,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-particles-") as tmp:
         env.setdefault("WINEPREFIX", str(root/"wine"))
         cmd = ["xvfb-run","-a",wine,project/"build/windows/game.exe"]
         play(cmd,"win","--headless",frames=(2,4))
+        play(cmd, "win-photo", "--headless", "--photo", "2", frames=(1, 3))
         if gpu:
             play(cmd,"wingl","--renderer","gpu","--fx","2",frames=(1,3))
     run(cli, "build", project, "--target", "web", "--release")

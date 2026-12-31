@@ -1,0 +1,78 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var emit(text) => print("{str}",text);
+private var ticks(time) => num(math.floor(time*120.0+0.5));
+
+/** Stream fixed-width records. Include the last load and the exact tick of a broken joint. */
+private var snapshot(trial,machine) => {
+    const rows=trial.asset.bodies;
+    const links=trial.asset.joints;
+    const s=trial.space;
+    if (machine) {
+        emit("{\"tick\":");
+        print("{num}",trial.tick);
+        emit(",\"bodies\":[");
+    }
+    for (i in 0..rows.count()) {
+        const key=rows.handles.get(i);
+        if (machine && i>0) emit(",");
+        for (k in 0..7) {
+            const value=s.read(key,k);
+            if (!math.finite(value)) return false;
+            if (machine) {
+                if (k>0) emit(",");
+                print("{double}",value);
+            }
+        }
+    }
+    if (machine) emit("],\"joints\":[");
+    for (i in 0..links.count()) {
+        const key=links.handles.get(i);
+        const x=key==0 ? 0.0 : s.coordinate(key);
+        const twist=key==0 ? 0.0 : s.twist(key);
+        const force=links.loads.get(i);
+        if (!math.finite(x) || !math.finite(force)) return false;
+        if (machine) {
+            if (i>0) emit(",");
+            print("{double},{double},{double},{num}",x,math.finite(twist) ? twist : 0.0,force,links.broken.get(i));
+        }
+    }
+    if (machine) emit("]}");
+    return true;
+}
+
+private var run(trial,time,frames,name,push,machine) => {
+    const duration=time<0.0 ? trial.asset.duration : time;
+    const last=ticks(duration);
+    if (name!="") {
+        const key=trial.asset.bodies.body(name);
+        if (!trial.space.impulse(key,push)) return "impulse requires a dynamic body";
+    }
+    const count=math.min(frames,last+1);
+    if (machine) {
+        emit("{\"version\":1,\"backend\":");
+        print("{num}",trial.space.backend());
+        emit(",\"frames\":[");
+    }
+    for (i in 0..count) {
+        const tick=count==1 ? last : num(math.floor(double(i*last)/double(count-1)+0.5));
+        if (!trial.advance(tick)) return "physics step failed";
+        if (machine && i>0) emit(",");
+        if (!snapshot(trial,machine)) return "non-finite physics state";
+    }
+    if (machine) emit("]}\n");
+    else print("Tenon physics | {num} bodies | {num} joints | {num} ticks\n",
+        trial.asset.bodies.count(),trial.asset.joints.count(),last);
+    return "";
+}
+
+var sample(text,mode,time,frames,name,push,machine) => {
+    if (mode<1 || mode>2 || !(time== -1.0 || (time>=0.0 && time<=30.0)) ||
+        frames<1 || frames>181 || !import("engine.physics.body_set").valid(push,10000.0))
+        return "invalid physics sampling options";
+    var trial=import("engine.physics.assembly").Trial();
+    if (!trial.open(text,mode)) return trial.asset.error;
+    const result=run(trial,time,frames,name,push,machine);
+    trial.close();
+    return result;
+}

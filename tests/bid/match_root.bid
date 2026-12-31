@@ -1,0 +1,41 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var json=import("std.json");
+private var matching=import("engine.animation.matching");
+private var fk=import("engine.animation.motion");
+private var path=import("engine.animation.match_path");
+private var near(a,b) => math.abs(a-b)<1e-6;
+private var same(a,b) => near(a[0],b[0]) && near(a[1],b[1]) && near(a[2],b[2]) && near(a[3],b[3]);
+private const doc="{\"version\":1,\"model\":\"turning.gltf\",\"root\":\"Root\",\"bones\":[\"Tip\"],"+
+    "\"samples\":[1],\"rate\":8,\"interval\":1,\"inPlace\":true,\"weights\":{\"pose\":0,\"velocity\":0},"+
+    "\"clips\":[{\"clip\":\"Corner\",\"loop\":true}]}";
+
+/** Linear travel by two metres and a quarter turn. The next lap walks along the new facing. */
+var main() => {
+    var model=import("engine.assets.gltf").Import(import("std.process").arg(1));
+    test.assert(model.error=="",model.error);
+    if (model.error!="") return test.report();
+    const rig=model.scene.rig;
+    const s=math.sqrt(0.5);
+    var play=matching.Matcher();
+    var target=import("std.collections").doubles();
+    for (v in [0.0,2.0,1.0,0.0]) target.push(v);
+    test.assert(play.load(rig,json.parse(doc)) && play.index.count()==8,play.error);
+    test.assert(play.follow(rig,2.5,target) && play.sample==0 && near(play.elapsed,0.5) &&
+        same(play.delta,[2.0,1.0,-s,-s]),"multiple laps starting away from the origin");
+    const tr=fk.joint(rig,0);
+    test.assert(near(tr[7],1.0) && same(path.frame(tr),[3.0,-2.0,0.0,1.0]),"in-place retains height");
+    play.reset();
+    test.assert(play.follow(rig,0.5,target),"first half");
+    const first=play.delta;
+    test.assert(play.follow(rig,2.0,target) && same(path.compose(first,play.delta),[2.0,1.0,-s,-s]),
+        "partitioning the step preserves local planar displacement and rotation");
+    const once=doc.replace("true","false");
+    test.assert(play.load(rig,json.parse(once)) && play.follow(rig,4.5,target) &&
+        near(play.elapsed,1.0) && same(play.delta,[0.0,2.0,1.0,0.0]),"non-looping track stops at its end");
+    test.assert(same(path.frame(fk.joint(rig,0)),[3.0,0.0,1.0,0.0]),"original root motion remains visible");
+    const other=import("engine.animation.rig").Rig();
+    test.assert(!play.follow(other,0.2,target) && play.elapsed==1.0,"cannot use a differently bound rig");
+    model.scene.release();
+    return test.report();
+}

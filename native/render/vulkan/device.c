@@ -1,4 +1,5 @@
-#include "device.h"
+#include "present.h"
+#include "requirements.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -9,30 +10,16 @@ static const char* const rt_extensions[] = {
 };
 enum { rt_count = sizeof(rt_extensions) / sizeof(rt_extensions[0]) };
 
-static int has_extensions(VkPhysicalDevice gpu) {
-    uint32_t count = 0;
-    if (vkEnumerateDeviceExtensionProperties(gpu, NULL, &count, NULL) != VK_SUCCESS)
+static int supports(VkPhysicalDevice gpu, const char* const* names, uint32_t count, bool report) {
+    TvExtensions available;
+    if (!tv_extensions(&available, gpu, vkEnumerateDeviceExtensionProperties))
         return -1;
-    if (count < rt_count)
-        return 0;
-    VkExtensionProperties* properties = calloc(count, sizeof(*properties));
-    if (!properties)
-        return -1;
-    int result = -1;
-    if (vkEnumerateDeviceExtensionProperties(gpu, NULL, &count, properties) == VK_SUCCESS) {
-        result = 1;
-        for (int i = 0; i < rt_count; ++i) {
-            uint32_t n = 0;
-            while (n < count && strcmp(properties[n].extensionName, rt_extensions[i]) != 0)
-                ++n;
-            if (n == count) {
-                result = 0;
-                break;
-            }
-        }
-    }
-    free(properties);
-    return result;
+    VkPhysicalDeviceProperties device;
+    if (report)
+        vkGetPhysicalDeviceProperties(gpu, &device);
+    bool ok = tv_required(&available, report ? device.deviceName : NULL, names, count);
+    free(available.items);
+    return ok;
 }
 
 static int create_device(Device* out, VkPhysicalDevice gpu, const void* features) {
@@ -43,12 +30,24 @@ static int create_device(Device* out, VkPhysicalDevice gpu, const void* features
         return -1;
     vkGetPhysicalDeviceQueueFamilyProperties(gpu, &count, queues);
     uint32_t family = 0;
-    while (family < count && !(queues[family].queueFlags & VK_QUEUE_COMPUTE_BIT))
+    VkQueueFlags need = VK_QUEUE_COMPUTE_BIT;
+    if (out->surface)
+        need |= VK_QUEUE_GRAPHICS_BIT;
+    while (family < count &&
+           (!queues[family].queueCount || (queues[family].queueFlags & need) != need ||
+            !present_family(out, gpu, family)))
         ++family;
+    if (family < count)
+        out->timestamp_bits = queues[family].timestampValidBits;
     free(queues);
     if (family == count)
         return 0;
 
+    VkPhysicalDeviceFeatures available;
+    vkGetPhysicalDeviceFeatures(gpu, &available);
+    VkPhysicalDeviceFeatures optional = {.pipelineStatisticsQuery =
+                                             available.pipelineStatisticsQuery};
+    out->statistics = optional.pipelineStatisticsQuery == VK_TRUE;
     const float priority = 1.0f;
     VkDeviceQueueCreateInfo queue = {.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
                                      .queueFamilyIndex = family,
@@ -56,21 +55,42 @@ static int create_device(Device* out, VkPhysicalDevice gpu, const void* features
                                      .pQueuePriorities = &priority};
     VkDeviceCreateInfo settings = {.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
                                    .pNext = features,
+                                   .pEnabledFeatures = &optional,
                                    .queueCreateInfoCount = 1,
                                    .pQueueCreateInfos = &queue,
                                    .enabledExtensionCount = features ? rt_count : 0,
                                    .ppEnabledExtensionNames = features ? rt_extensions : NULL};
-#ifdef TENON_NGX
     const char* extensions[MAX_REQUIRED_EXTENSIONS];
+    for (uint32_t i = 0; i < settings.enabledExtensionCount; ++i)
+        extensions[i] = rt_extensions[i];
+#ifdef TENON_NGX
+    NgxNames storage;
     if (out->dlss) {
-        for (uint32_t i = 0; i < settings.enabledExtensionCount; ++i)
-            extensions[i] = rt_extensions[i];
-        if (!ngx_extensions(out->instance, gpu, extensions, &settings.enabledExtensionCount))
+        if (!ngx_extensions(out, gpu, extensions, &settings.enabledExtensionCount, storage))
             return 0;
+        int supported = supports(gpu, extensions, settings.enabledExtensionCount, true);
+        if (supported != 1)
+            return supported;
         settings.ppEnabledExtensionNames = extensions;
     }
 #endif
-    if (!VK_OK(vkCreateDevice(gpu, &settings, NULL, &out->device)))
+    /** Keep room for presentation and latency extensions. Failure to enumerate feedback
+     * is non-fatal and never changes backend selection. */
+    out->creation_feedback = false;
+    const char* name = VK_EXT_PIPELINE_CREATION_FEEDBACK_EXTENSION_NAME;
+    for (uint32_t i = 0; i < settings.enabledExtensionCount; ++i)
+        out->creation_feedback |= strcmp(extensions[i], name) == 0;
+    if (!out->creation_feedback && settings.enabledExtensionCount + 4 < MAX_REQUIRED_EXTENSIONS &&
+        pipeline_feedback_available(gpu, vkEnumerateDeviceExtensionProperties)) {
+        extensions[settings.enabledExtensionCount++] = name;
+        settings.ppEnabledExtensionNames = extensions;
+        out->creation_feedback = true;
+    }
+    if (out->surface) {
+        int status = present_device(out, gpu, &settings, extensions);
+        if (status != 1)
+            return status;
+    } else if (!VK_OK(vkCreateDevice(gpu, &settings, NULL, &out->device)))
         return -1;
     out->gpu = gpu;
     out->family = family;
@@ -80,9 +100,9 @@ static int create_device(Device* out, VkPhysicalDevice gpu, const void* features
     return 1;
 }
 
-/* Vulkan 1.2 supplies buffer device address and SPIR-V 1.4 in core. */
+/** Vulkan 1.2 supplies buffer device address and SPIR-V 1.4 in core. */
 int bind_ray_tracing(Device* out, VkPhysicalDevice gpu) {
-    int available = has_extensions(gpu);
+    int available = supports(gpu, rt_extensions, rt_count, false);
     if (available != 1)
         return available;
     VkPhysicalDeviceRayTracingPipelineFeaturesKHR pipeline = {
@@ -100,7 +120,7 @@ int bind_ray_tracing(Device* out, VkPhysicalDevice gpu) {
         !pipeline.rayTracingPipeline)
         return 0;
 
-    /* Enable only the three queried features required for KHR tracing. */
+    /** Enable only the three queried features required for KHR tracing. */
     pipeline = (VkPhysicalDeviceRayTracingPipelineFeaturesKHR){
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR,
         .rayTracingPipeline = VK_TRUE};
@@ -139,8 +159,12 @@ int bind_ray_tracing(Device* out, VkPhysicalDevice gpu) {
 void rt_device_close(Device* d) {
     if (d->device)
         vkDestroyDevice(d->device, NULL);
+    present_release_surface(d);
     if (d->instance)
         vkDestroyInstance(d->instance, NULL);
+#ifdef TENON_NGX_MODULE
+    ngx_module_unload(d);
+#endif
     *d = (Device){0};
 }
 

@@ -1,7 +1,7 @@
 private var c=import("std.collections");
 
-// One pending entry per node and O(log n) decrease-key. Equal priorities
-// favor the cell closer to the goal, then the lower row-major index.
+/** One pending entry per node and O(log n) decrease-key. Equal priorities
+ * favor the cell closer to the goal, then the lower row-major index. */
 var Queue() => {
     private var heap=c.numbers();
     private var index=c.numbers();

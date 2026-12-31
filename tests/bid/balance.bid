@@ -1,0 +1,101 @@
+private var test=import("std.test");
+private var args=import("std.process");
+private var m=import("engine.core.math3");
+private var fk=import("engine.animation.motion");
+private var math=import("std.math");
+private var json=import("std.json");
+private var sk=import("engine.animation.skeleton");
+private var controls=import("engine.animation.controls");
+
+private var length(v) => math.sqrt(m.dot(v,v));
+private var pos(t) => [t[3],t[7],t[11]];
+
+/** Check from the committed transforms, independently of the native solver's counters. */
+private var trace(scene,stack) => {
+    const rig=scene.rig;
+    const plan=stack.plan;
+    const body=plan.body;
+    var moved=0.0;
+    var worst=0.0;
+    for (frame in 0..109) {
+        rig.reset();
+        const t=double(frame)/60.0;
+        const origin=pos(fk.joint(rig,body.joints.get(0)));
+        if (!stack.apply(t) || !rig.commit(scene)) return false;
+        const shift=length(m.sub(pos(fk.joint(rig,body.joints.get(0))),origin));
+        if (shift>body.travel+1e-9 || math.abs(shift-stack.balance.shift)>1e-9) return false;
+        moved=math.max(moved,shift);
+        var peak=0.0;
+        for (i in 0..body.pins.length()) {
+            const id=body.pins.get(i);
+            const entity=rig.skeleton.entities.get(plan.bones.get(id));
+            const matrix=scene.world.transform(entity);
+            const point=pos(matrix);
+            peak=math.max(peak,length(m.sub(point,plan.target(id,t))));
+            if (body.locks.get(i)) {
+                const identity=m.identity();
+                for (k in 0..12) if (k%4!=3 && math.abs(matrix[k]-identity[k])>1e-7) return false;
+            }
+        }
+        if (math.abs(peak-stack.balance.peak)>1e-7 || !(peak<=body.tolerance)) return false;
+        worst=math.max(peak,worst);
+        for (i in 1..body.joints.length()) {
+            const at=body.joints.get(i)*10;
+            if (length(m.sub(sk.vec(rig.pose,at),sk.vec(rig.skeleton.rest,at)))>1e-10) return false;
+        }
+    }
+    print("109 poses | peak {num} | travel {num}\n",worst,moved);
+    return moved>0.01 && worst>0.0;
+}
+
+private var bad(stack,rig,text) => {
+    const changed=json.parse(text);
+    return !stack.load(rig,changed) && stack.count()==4;
+}
+private var valid(text) => {
+    var plan=import("engine.animation.control_plan").Plan();
+    return plan.check(json.parse(text));
+}
+var main() => {
+    var model=import("engine.assets.gltf").Import(args.arg(1));
+    const rig=model.scene.rig;
+    var stack=controls.Controls();
+    test.assert(model.error=="" && stack.open(rig,args.arg(2)),stack.error);
+    test.assert(stack.plan.body.pins.length()==4 && stack.plan.body.joints.length()==17,"parent-first compact paths");
+    test.assert(trace(model.scene,stack),"planted feet, hand targets, length and orientation");
+    const text=import("std.fs").read(args.arg(2));
+    const limited=text.replace("\"angle\": 18","\"angle\": 18, \"min\":[0,-5,0], \"max\":[0,2,0]");
+    test.assert(valid(limited) && stack.load(rig,json.parse(limited)) &&
+        stack.plan.body.ranges.length()>=6 && stack.apply(0.5),"one-axis hip limit");
+    test.assert(!valid(limited.replace("[0,-5,0]","[0,-181,0]")) &&
+        !valid(limited.replace("[0,2,0]","[0,-1,0]")) &&
+        !valid(limited.replace("[0,2,0]","[0,1]")) &&
+        !valid(limited.replace(", \"max\":[0,2,0]","")),"reject malformed signed ranges");
+    test.assert(stack.load(rig,json.parse(text)),"restoring the unconstrained controls");
+    test.assert(valid(text) && !valid(text.replace("\"iterations\": 32","\"iterations\": 3.5")) &&
+        !valid(text.replace("\"pull\": 0.15","\"pull\": 2")),"static body configuration");
+    test.assert(bad(stack,rig,text.replace("FootR","FootL")) &&
+        bad(stack,rig,text.replace("HandR","Missing")) && bad(stack,rig,text.replace("Hips","ArmL")),
+        "reject duplicate and unreachable chains without losing the bound pose");
+    test.assert(bad(stack,rig,text.replace("\"angle\": 18","\"angle\": 200")) &&
+        bad(stack,rig,text.replace("FootR","Chest")),"limit range and locking a nonterminal ancestor");
+    rig.reset();
+    test.assert(stack.apply(0.9) && stack.balance.passes>0,"valid pose retained after rebind failures");
+    test.assert(stack.target(0,[2.0,3.0,2.0]) && stack.apply(0.2) &&
+        stack.balance.peak>1.0 && stack.balance.shift<=0.140001,"out of reach clamps root travel");
+    test.assert(stack.resume(0),"return to the timeline");
+    test.assert(stack.open(rig,args.arg(2)) && stack.balance.passes==0 && stack.balance.peak==0.0 &&
+        stack.balance.shift==0.0,"fresh diagnostics after successful rebind");
+    rig.reset();
+    for (i in 0..4) stack.weight(i,0.0);
+    test.assert(stack.apply(0.9) && stack.balance.peak==0.0 && stack.balance.passes==0,"zero influence skips solve");
+    var unchanged=true;
+    for (i in 0..rig.pose.length()) if (rig.pose.get(i)!=rig.skeleton.rest.get(i)) unchanged=false;
+    test.assert(unchanged,"identity at zero influence");
+    const arm=10*rig.skeleton.bone("ArmL");
+    rig.pose.set(arm+7,2.0);
+    test.assert(stack.weight(0,1.0) && !stack.apply(0.4) && rig.pose.get(arm+7)==2.0,
+        "reject non-uniform scale transactionally");
+    model.scene.release();
+    return test.report();
+}

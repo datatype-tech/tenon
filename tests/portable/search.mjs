@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 
 export async function search({script,call,load,result,capture,read,gpu}) {
-    // IME focus is owned by the simulation. A browser animation callback
-    // can run without consuming any input when both GPU slots are busy.
+    /** IME focus is owned by the simulation. A browser animation callback
+     * can run without consuming any input when both GPU slots are busy. */
     const frame = () => script(`new Promise(resolve => {
         const state=document.querySelector('canvas').dataset;
         const tick=state.ticks;
@@ -11,8 +11,8 @@ export async function search({script,call,load,result,capture,read,gpu}) {
         requestAnimationFrame(poll);
     })`);
     const focused = () => script('document.activeElement.id === "tenon-input"');
-    // Key and pointer edges may be queued in separate simulation updates,
-    // particularly while a submitted frame is still being displayed.
+    /** Key and pointer edges may be queued in separate simulation updates,
+     * particularly while a submitted frame is still being displayed. */
     async function focus(expected, reason) {
         for (let i=0;i<5;++i) {
             if (await focused()===expected) return;

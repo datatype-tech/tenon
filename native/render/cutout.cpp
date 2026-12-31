@@ -3,8 +3,8 @@ extern "C" {
 #include "cutout.h"
 }
 
-// Embree can group independent rays into an arbitrary number of lanes.
-// Filtering at candidate time preserves coplanar hits and early-out shadows.
+/** Embree can group independent rays into an arbitrary number of lanes.
+ * Filtering at candidate time preserves coplanar hits and early-out shadows. */
 extern "C" void tenon_cutout(const RTCFilterFunctionNArguments* args) {
     const auto* f = static_cast<const Frame*>(args->geometryUserPtr);
     RTCHitN* hit = args->hit;

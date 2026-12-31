@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {readFile} from 'node:fs/promises'
+import {readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
 export async function suspend({call,click,evaluate,script,until,project}){
@@ -15,7 +15,9 @@ export async function suspend({call,click,evaluate,script,until,project}){
     await until('!!document.querySelector(".source-dialog[open]")')
     for(const name of ['state.ticks','state.paused','state.yaw','file'])
         await click('.variable-chips [title^="添加 '+name+' ·"]')
-    await evaluate('document.querySelector(".source-dialog [type=number]").value=4')
+    await evaluate('document.querySelectorAll(".variable-rows [type=checkbox]").forEach(c=>c.click())')
+    await evaluate('document.querySelector(".source-dialog [type=number]").value=2;'+
+        'document.querySelector(\'.source-dialog [aria-label="命中条件"]\').value="state.ticks >= 4"')
     await click('.source-dialog [data-answer=apply]')
     await until('app.debug.statements.length===1')
     await click('#run')
@@ -32,9 +34,67 @@ export async function suspend({call,click,evaluate,script,until,project}){
     await key('F10')
     await until('app.hold?.path==="game/alignment.bid"&&app.tab.path==="game/alignment.bid"')
     assert.equal(await script('app.hold.owner'),'step')
+    assert.deepEqual(await script('app.hold.stack.slice(0,2).map(s=>s.path)'),
+        ['game/alignment.bid','game/meridian.bid'])
+    assert.equal(await script('app.hold.stack[1].line'),28)
+    assert.equal(await script('app.hold.depth'),record.depth+1)
+    if(process.env.TENON_EDITOR_SHOTS){
+        const {data}=await call('Page.captureScreenshot',{format:'png'})
+        await writeFile(join(process.env.TENON_EDITOR_SHOTS,'source-stack.png'),Buffer.from(data,'base64'))
+    }
+    await click('.frame-jump:nth-of-type(2)')
+    await until('app.tab.path==="game/meridian.bid"')
+    assert.equal(await script('app.hold.path'),'game/alignment.bid')
+    await key('F10',8)
+    await until('app.hold?.path==="game/meridian.bid"&&app.hold.line===29')
+    assert.equal(await script('app.hold.depth'),record.depth)
     await key('F6')
     await until('app.hold?.path==="game/meridian.bid"&&app.hold.visit===6')
     assert.equal(await script('app.hold.values["state.ticks"]'),5)
+    await key('F10',2)
+    await until('app.hold?.path==="game/meridian.bid"&&app.hold.line===29')
+    assert.equal(await script('app.hold.depth'),record.depth)
+    await evaluate("await api.goto('game/meridian.bid',33,11);edit.codeView().focus()")
+    await key('F8',2)
+    await until('app.hold?.path==="game/meridian.bid"&&app.hold.line===33')
+    assert.equal(await script('app.hold.depth'),record.depth)
+    await key('F6')
+    await until('app.hold?.path==="game/meridian.bid"&&app.hold.visit===7')
+    assert.equal(await script('app.hold.values["state.ticks"]'),6)
+    async function stage(name,text,invalid=false){
+        await click('[title="修改运行值 · '+name+'"]')
+        await until('!!document.querySelector(".source-dialog[open] [aria-label=新值]")')
+        await evaluate('const field=document.querySelector(".source-dialog [aria-label=新值]");'+
+            'field.value='+JSON.stringify(text)+';field.oninput()')
+        assert.equal(await script('document.querySelector("[data-answer=stage]").disabled'),invalid)
+        await click('.source-dialog [data-answer="'+(invalid?'':'stage')+'"]')
+        await until('!document.querySelector(".source-dialog[open]")')
+    }
+    await stage('state.ticks','9223372036854775808',true)
+    await stage('state.yaw','Infinity',true)
+    await stage('file','调试'.repeat(129),true)
+    await stage('state.ticks','12')
+    await until('app.hold.changes.size===1')
+    await click('[title="撤销待写入 · state.ticks"]')
+    await until('app.hold.changes.size===0')
+    const edited={'state.ticks':'9223372036854775805','state.yaw':3.125,'state.paused':true,file:'试验🌿.tnm'}
+    for(const [name,text] of Object.entries(edited))await stage(name,String(text))
+    await until('app.hold.changes.size===4&&document.querySelectorAll(".pending-value").length===4')
+    assert.equal(await script('app.hold.values["state.ticks"]'),6)
+    if(process.env.TENON_EDITOR_SHOTS){
+        const {data}=await call('Page.captureScreenshot',{format:'png'})
+        await writeFile(join(process.env.TENON_EDITOR_SHOTS,'source-values.png'),Buffer.from(data,'base64'))
+    }
+    await key('F6')
+    await until('app.hold?.visit===8')
+    assert.deepEqual(await script('app.hold.values'),edited)
+    assert.equal(await script('app.hold.changes.size'),0)
+    await stage('state.ticks','6')
+    await stage('state.paused','false')
+    await key('F6')
+    await until('app.hold?.visit===9')
+    assert.equal(await script('app.hold.values["state.ticks"]'),7)
+    assert.equal(await script('app.hold.values["state.paused"]'),false)
     await click('[title="移除语句断点"]')
     await until('app.debug.statements.length===0')
     await click('#pause')
@@ -47,6 +107,10 @@ export async function suspend({call,click,evaluate,script,until,project}){
     const imports=b=>WebAssembly.Module.imports(new WebAssembly.Module(b)).map(v=>v.name)
     assert(imports(wasm).includes('suspendLine'))
     assert(!imports(shipped).includes('suspendLine'))
+    for(const name of ['debugPush','debugPop','debugNumber','debugPending','debugData']){
+        assert(imports(wasm).includes(name))
+        assert(!imports(shipped).includes(name))
+    }
     const cache=join(project,'build','.tenon-objects','web')
     for(const [tag,data] of [['preview',shipped],['debug',wasm]]){
         const file=await readFile(join(cache,'asyncify-'+tag+'.bin'))

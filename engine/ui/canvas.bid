@@ -3,8 +3,8 @@ private var math=import("std.math");
 private var round(x) => num(math.floor(x+0.5));
 private var clamp(x) => math.max(0.0,math.min(1.0,x));
 
-// Logical units. Child canvases inherit the transform, opacity and intersection
-// with the parent's scissor. The frame handle is shared, the layout is a value.
+/** Logical units. Child canvases inherit the transform, opacity and intersection
+ * with the parent's scissor. The frame handle is shared, the layout is a value. */
 var Canvas() => {
     var frame=0;
     var width=0;
@@ -113,8 +113,8 @@ var Canvas() => {
         }
     }
     var disk(x,y,r,color,a) => this.rounded(x-r,y-r,r*2.0,r*2.0,r,color,a);
-    // A capsule with a one-pixel coverage ramp. Limit each row to the
-    // portion of the segment crossed by the expanded pixel footprint.
+    /** A capsule with a one-pixel coverage ramp. Limit each row to the
+     * portion of the segment crossed by the expanded pixel footprint. */
     var line(ax,ay,bx,by,thickness,color,a) => {
         if (!(thickness>0.0 && a>0 && math.finite(ax+ay+bx+by+thickness))) return;
         const x0=ox+ax*scale; const y0=oy+ay*scale;
@@ -146,7 +146,7 @@ var Canvas() => {
         if (fb.span(font,label,round(scale*size),first,last)<=0) return 0.0;
         return fb.advance(font)/scale;
     }
-    // x is the left edge, center or right edge, y is the baseline.
+    /** x is the left edge, center or right edge, y is the baseline. */
     var text(font,label,x,y,size,align,color,a) =>
         this.run(font,label,0,label.bytes(),x,y,size,align,color,a);
 

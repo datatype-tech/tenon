@@ -126,8 +126,8 @@ int32_t tenon_mesh_submit(int64_t id, int32_t first, int32_t end, int32_t materi
         V x = w.apply(a.position), y = w.apply(b.position), z = w.apply(c.position);
         V na = normal(n, a.normal, ng), nb = normal(n, b.normal, ng), nc = normal(n, c.normal, ng);
         V pa = prev.apply(a.previous), pb = prev.apply(b.previous), pc = prev.apply(c.previous);
-        // Apply exactly the same float conversion, collapse and UV validation
-        // as the scalar primitive path used for procedural shapes.
+        /** Apply exactly the same float conversion, collapse and UV validation
+         * as the scalar primitive path used for procedural shapes. */
         int status = tenon_rt_triangle(id, material, object, x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y,
                                        z.z, na.x, na.y, na.z, nb.x, nb.y, nb.z, nc.x, nc.y, nc.z,
                                        pa.x, pa.y, pa.z, pb.x, pb.y, pb.z, pc.x, pc.y, pc.z);

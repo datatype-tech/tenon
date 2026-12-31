@@ -41,9 +41,33 @@ def create(root):
             paint.update(roughness=.16, normal_map={0: "Fine.png", 6: "Broad.png", 8: "Flat.png"}[i])
         if i == 8:
             paint["albedo_map"] = "Tint.png"
+            paint["surface_graph"] = {
+                "size": 32, "nodes": [{"id": "UV", "op": "uv"}, {"id": "Ink", "op": "albedo", "a": "UV"}],
+                "outputs": {"color": "Ink"}}
+        if i == 9:
+            paint["surface_graph"] = {
+                "size": 128,
+                "nodes": [
+                    {"id": "Mix", "op": "mix", "a": "Light", "b": "Blue", "c": "Flow"},
+                    {"id": "Flow", "op": "noise", "a": "UV", "value": 6},
+                    {"id": "UV", "op": "uv"},
+                    {"id": "Light", "op": "color", "value": [1, .8, .35]},
+                    {"id": "Blue", "op": "color", "value": [.08, .4, .91]}
+                ],
+                "outputs": {"color": "Mix", "roughness": "Flow", "height": "Flow"}}
+            paint["normal_scale"] = 0.4
         name = f"Paint{i}.material.json"
+        params = {}
+        if i == 7:
+            # Recover tile 2's pattern using only level parameters over a different base file.
+            params.update(color=paint["color"], scale=paint["scale"], amount=paint["amount"])
+            paint.update(color=[.95, .74, .32], scale=7.0, amount=.07)
+        if i == 9:
+            params["nodes"] = {"Blue": paint["surface_graph"]["nodes"][-1]["value"]}
+            paint["surface_graph"]["nodes"][-1]["value"] = [1, .8, .35]
         (assets / name).write_text(json.dumps(paint))
-        source += f'    entity Ink{i} {{ type=material; material_file="{name}"; }}\n'
+        patch = f" material_params={json.dumps(json.dumps(params))};" if params else ""
+        source += f'    entity Ink{i} {{ type=material; material_file="{name}";{patch} }}\n'
         source += f"    entity Sample{i} {{ type=box; material=Ink{i}; pos={i%5-2},{.5-i//5},0; size=0.96,0.96,0.24; }}\n"
     (assets / "Stage.tnm").write_text(source + "}\n")
     return project
@@ -106,9 +130,47 @@ def inspect(name, image, expected):
     assert region(image, 0).tobytes() == region(image, 6).tobytes()
 
 
+def signals(project):
+    """Recover two deliberately wrong bindings and a pair of changed PBR channels at runtime."""
+    assets = project / "assets"
+    path = assets / "Paint6.material.json"
+    doc = json.loads(path.read_text())
+    doc.update(roughness=.77, color=[.81, .09, .72], normal_map="Fine.png")
+    path.write_text(json.dumps(doc))
+    stage = assets / "Stage.tnm"
+    # Tile 0 samples Detail, while tile 6 reads tile 0's own authored map.
+    # Following the link twice would send both tiles to the same mip level.
+    first = assets / "Paint0.material.json"
+    doc = json.loads(first.read_text())
+    doc.update(normal_map="Fine.png", roughness=.64)
+    (assets / "Coat.material.json").write_text(json.dumps(doc))
+    first.write_text(json.dumps(dict(version=1, parent="Coat.material.json", normal_map="Broad.png", params=dict(roughness=.16))))
+    ink = assets / "Paint8.material.json"
+    base = dict(json.loads(ink.read_text()), albedo_map="Flat.png")
+    (assets / "Print.material.json").write_text(json.dumps(base))
+    ink.write_text(json.dumps(dict(version=1, parent="Print.material.json", albedo_map="Tint.png")))
+    source = stage.read_text().replace("entity Ink0 {", "entity Ink0 { normal_source=Detail;")
+    source = source.rstrip()[:-1] + ' entity Detail {type=material; normal_map="Fine.png";}\n}\n'
+    for i in (6, 8):
+        original = f"entity Sample{i} {{ type=box; material=Ink{i};"
+        assert source.count(original) == 1
+        source = source.replace(original, f"entity Sample{i} {{ type=box; material=Ink1;")
+    stage.write_text(source)
+    rules = [
+        dict(id="Start", op="event", key="begin", next="Switch"),
+        dict(id="Switch", op="variant", key="Sample6", field="Ink6", value=1, next="Map"),
+        dict(id="Map", op="variant", key="Sample8", field="Ink8", value=1, next="Red"),
+        dict(id="Red", op="surface", key="Ink6", field="color.r", value=.08, next="Gloss"),
+        dict(id="Gloss", op="surface", key="Sample6", field="roughness", value=.16, next="Normal"),
+        dict(id="Normal", op="texture", key="Ink6", slot="normal_map", field="Ink0", value=1),
+    ]
+    (assets / "tenon.logic.json").write_text(json.dumps(dict(version=1, nodes=rules)))
+
+
 def compare(root):
     project = create(root)
     expected = reference(project, root)
+    signals(project)
     run(EXE, "build", project, "--target", "linux-live", "--release")
     modes = ["software"]
     if env.get("TENON_TEST_RENDERER") == "gpu":

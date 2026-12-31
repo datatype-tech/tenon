@@ -13,7 +13,7 @@ int32_t bid_path_is_absolute(const char* path) {
     return separator(path[0]) || (path[0] && path[1] == ':');
 }
 
-// POSIX virtual paths on all targets. Pack entries never contain dot segments.
+/** POSIX virtual paths on all targets. Pack entries never contain dot segments. */
 static char* join(const char* base, const char* path) {
     if (bid_path_is_absolute(path))
         base = "";
@@ -97,8 +97,8 @@ static const PortAsset* locate(const char* path, const unsigned char** base) {
     return NULL;
 }
 
-// The reader may release heap-backed region copies. Neither the compiled
-// pack nor an editor's injected pack transfers ownership of its contents.
+/** The reader may release heap-backed region copies. Neither the compiled
+ * pack nor an editor's injected pack transfers ownership of its contents. */
 static int packed(const PortAsset* index, const unsigned char* base, const void* data) {
     for (const PortAsset* it = index; it && it->name; ++it)
         if (it->length >= 0 && data == base + it->offset)
@@ -121,8 +121,8 @@ const PortAsset* port_lookup(const char* path) {
 const unsigned char* port_asset(const char* path, int* size) {
     const unsigned char* base;
     const PortAsset* entry = locate(path, &base);
-    // Negative sizes identify streamed descriptors. Only a ready, selected
-    // region exposes those bytes to the synchronous model and image readers.
+    /** Negative sizes identify streamed descriptors. Only a ready, selected
+     * region exposes those bytes to the synchronous model and image readers. */
     *size = entry && entry->length >= 0 ? entry->length : 0;
     return entry && entry->length >= 0 ? base + entry->offset : NULL;
 }
@@ -134,7 +134,7 @@ const char* bid_fs_read(const char* path) {
         bid_fail("cannot read text asset %s", path);
         return "";
     }
-    // Pack entries are zero terminated, including empty text files.
+    /** Pack entries are zero terminated, including empty text files. */
     return (const char*)bytes;
 }
 int32_t bid_fs_exists(const char* path) {

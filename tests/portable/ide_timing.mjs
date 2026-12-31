@@ -1,4 +1,6 @@
-// Timeline transactions use the same row layout as the Bid cinematic runtime.
+/** Timeline transactions use the same row layout as the Bid cinematic runtime. */
+import './timeline_properties.mjs'
+import './timeline_collections.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {decode,encode,validate,lanes,stamp,startOf} from '../../editor/ide/web/timeline-format.js'

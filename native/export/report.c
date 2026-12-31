@@ -2,6 +2,9 @@
 #include "../report.h"
 #include "../assets/stream_report.h"
 #include "inspector.h"
+#ifdef TENON_PRESENT
+#include "../render/vulkan/present.h"
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -16,6 +19,9 @@ typedef struct Report {
     char final[PATH_MAX], temp[PATH_MAX];
     FILE* out;
     double origin;
+#ifdef TENON_PRESENT
+    uint64_t last_timing;
+#endif
     bool written, error, html, events;
 } Report;
 
@@ -50,8 +56,8 @@ int32_t tenon_report_open(int64_t id, int32_t kind, const char* path) {
 }
 
 static void frame_data(FILE* out, const Frame* f) {
-    fprintf(out, ",\"filmWidth\":%u,\"filmHeight\":%u,\"rays\":%u",
-            f->scene.width, f->scene.height, f->scene.width);
+    fprintf(out, ",\"filmWidth\":%u,\"filmHeight\":%u,\"rays\":%u", f->scene.width, f->scene.height,
+            f->scene.width);
     stream_report(out, f->atlas_id);
     if (!f->gpu)
         return;
@@ -62,16 +68,16 @@ static void frame_data(FILE* out, const Frame* f) {
             p->fixed + p->reclaimable, gpu_property(f->gpu, 9), gpu_property(f->gpu, 7),
             gpu_property(f->gpu, 8));
     fprintf(out,
-            ",\"pool\":{\"written\":%" PRId64 ",\"binding\":%" PRIu64
-            ",\"fixed\":%" PRIu64 ",\"heapBudget\":%" PRIu64 ",\"heapUsage\":%" PRIu64,
+            ",\"pool\":{\"written\":%" PRId64 ",\"binding\":%" PRIu64 ",\"fixed\":%" PRIu64
+            ",\"heapBudget\":%" PRIu64 ",\"heapUsage\":%" PRIu64,
             gpu_property(f->gpu, 5), p->binding, p->fixed, p->budget, p->usage);
     if (p->cap && tenon_pages_total(0))
         fprintf(out, ",\"budget\":%u", p->cap);
     fputc('}', out);
 }
 
-// Chrome Trace Event format. Write incrementally to avoid keeping strings and
-// JSON arrays from every previous frame in the main Bid thread's arena.
+/** Chrome Trace Event format. Write incrementally to avoid keeping strings and
+ * JSON arrays from every previous frame in the main Bid thread's arena. */
 int32_t tenon_report_event(int64_t id, int32_t stage, int32_t index, double start, double ms) {
     static const char* const names[] = {NULL,    "pose",       "submit",  "trace",   "gi",
                                         "water", "atmosphere", "weather", "resolve", NULL,
@@ -100,16 +106,23 @@ int32_t tenon_report_event(int64_t id, int32_t stage, int32_t index, double star
                         r->written ? ",\n" : "", names[stage], llround((start - r->origin) * 1e6),
                         llround(ms * 1000), index, backend, f->triangles, f->material_count,
                         f->scene.light_count);
-    if (stage == 3)
+    if (stage == 3) {
         frame_data(r->out, f);
+#ifdef TENON_PRESENT
+        present_timings(f->gpu, r->out, &r->last_timing, index);
+#endif
+    }
+#ifdef TENON_PRESENT
+    gpu_time_event(f->gpu, stage, index, r->out);
+#endif
     r->written = true;
     if (count < 0 || fputs("}}", r->out) < 0 || ferror(r->out))
         r->error = true;
     return !r->error;
 }
 
-// The engine encodes one bounded JSON object per matched simulation tick.
-// Instant events never add to the duration of a rendering stage.
+/** The engine encodes one bounded JSON object per matched simulation tick.
+ * Instant events never add to the duration of a rendering stage. */
 int32_t tenon_report_script(int64_t id, int32_t index, double time, const char* sample) {
     Frame* f = rt_frame(id);
     Report* r = f ? f->reports[0] : NULL;
@@ -117,8 +130,9 @@ int32_t tenon_report_script(int64_t id, int32_t index, double time, const char* 
         return 0;
     if (!r->written)
         r->origin = time;
-    if (fprintf(r->out, "%s{\"ph\":\"i\",\"s\":\"t\",\"cat\":\"tenon.script\",\"name\":\"checkpoint\","
-                       "\"pid\":1,\"tid\":1,\"ts\":%lld,\"args\":{\"frame\":%d,\"script\":%s}}",
+    if (fprintf(r->out,
+                "%s{\"ph\":\"i\",\"s\":\"t\",\"cat\":\"tenon.script\",\"name\":\"checkpoint\","
+                "\"pid\":1,\"tid\":1,\"ts\":%lld,\"args\":{\"frame\":%d,\"script\":%s}}",
                 r->written ? ",\n" : "", llround((time - r->origin) * 1e6), index, sample) < 0)
         r->error = true;
     r->written = true;
@@ -149,8 +163,16 @@ int32_t tenon_report_close(int64_t id, int32_t publish) {
         Report* r = f->reports[i];
         if (!r)
             continue;
-        if (i == 0)
-            fputs("\n]}\n", r->out);
+        if (i == 0) {
+            fputs("\n]", r->out);
+#ifdef TENON_PRESENT
+            present_timings(f->gpu, r->out, &r->last_timing, -1);
+            gpu_time_event(f->gpu, 0, -1, r->out);
+            if (publish)
+                gpu_time_free(f->gpu);
+#endif
+            fputs("}\n", r->out);
+        }
         if (r->html)
             fputs("</script></body></html>\n", r->out);
         bool ok = r->written && !r->error && !ferror(r->out);

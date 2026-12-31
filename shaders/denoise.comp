@@ -52,5 +52,5 @@ void main() {
         float limit = 0.07+second*1.65;
         color -= center.colorDepth.rgb*(1.0-limit/intensity);
     }
-    outputColor[index] = vec4(color/total, depth);
+    outputColor[index] = vec4(color/total, (s.options&FILM_GUIDES)!=0u ? 1.0 : depth);
 }

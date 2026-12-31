@@ -1,10 +1,12 @@
-private var std=import("std");
-private var paths=import("std.path");
-private const channels=["color","metallic","roughness","transmission","ior","emission","pattern",
+private var files=import("engine.assets.surface_chain");
+private var graphs=import("engine.assets.surface_graph");
+private var empty=graphs.Graph();
+private const unchanged=["","","","","",""];
+private const channels=["surface_graph","color","metallic","roughness","transmission","ior","emission","pattern",
                  "attenuation_color","attenuation_distance",
                  "scale","tint","amount","albedo_map","metal_rough_map","emissive_map",
                  "normal_map","occlusion_map","normal_scale","occlusion_strength","opacity_map","opacity","alpha","cutoff",
-                 "mip_kib","mip_blocks","mip_pixels","mip_focus"];
+                 "mip_kib","mip_blocks","mip_pixels","mip_focus","mip_feedback"];
 
 var pattern(name) => {
     const codes=["none","tile","wood","stone","strata","moss"];
@@ -18,8 +20,8 @@ var check_shared(f,name) => {
     return "";
 }
 
-// Read the maps before applying alpha flags so virtual and static slots share the same material.
-var apply(scene,folder,f,mat) => {
+/** Read the maps before applying alpha flags so virtual and static slots share the same material. */
+private var attach(scene,folder,f,mat,graph,images) => {
     if (f.has("attenuation_color") || f.has("attenuation_distance")) {
         const rgb=f.vec("attenuation_color",[1.0,1.0,1.0]);
         const distance=f.number("attenuation_distance",0.0);
@@ -31,23 +33,28 @@ var apply(scene,folder,f,mat) => {
     for (i in 0..5) {
         const file=f.text(maps[i],"");
         if (f.error!="") return f.error;
-        if (file!="" && !scene.map(mat,i,import("std.path").join(folder,file)))
-            return "cannot load "+maps[i]+" "+file;
-        if (i<3) continue;
+        if (file=="") continue;
+        const image=images[i]!="" ? images[i] : import("std.path").join(folder,file);
+        if (!scene.map(mat,i,image)) return "cannot load "+maps[i]+" "+image;
+    }
+    const mask=f.text("opacity_map","");
+    if (f.error!="") return f.error;
+    const alpha_map=images[5]!="" ? images[5] : import("std.path").join(folder,mask);
+    if (mask!="" && !scene.opacity_map(mat,alpha_map))
+        return "opacity_map needs a matching albedo_map and image dimensions";
+    if (f.has("surface_graph") && !graph.bake(scene.images(),mat))
+        return "surface_graph needs matching static inputs, free outputs and texture budget";
+    for (i in 3..5) {
         const key=i==3 ? "normal_scale" : "occlusion_strength";
         if (!f.has(key)) continue;
         const amount=f.number(key,1.0);
         if (f.error!="") return f.error;
-        if (file=="") return key+" needs "+maps[i];
+        if (!graph.wired(i+1) && f.text(maps[i],"")=="") return key+" needs "+maps[i];
         if (import("native.texture").gain(scene.images(),mat,i,amount)!=1)
             return "invalid "+key;
     }
-    const mask=f.text("opacity_map","");
-    if (f.error!="") return f.error;
-    if (mask!="" && !scene.opacity_map(mat,import("std.path").join(folder,mask)))
-        return "opacity_map needs a matching albedo_map and image dimensions";
-    if (f.has("alpha") || f.has("opacity") || f.has("cutoff")) {
-        const mode=f.text("alpha",(mask!="" || f.has("cutoff")) ? "mask" : "blend");
+    if (graph.wired(6) || f.has("alpha") || f.has("opacity") || f.has("cutoff")) {
+        const mode=f.text("alpha",(graph.wired(6) || mask!="" || f.has("cutoff")) ? "mask" : "blend");
         const opacity=f.number("opacity",1.0);
         const cutoff=f.number("cutoff",0.5);
         if (f.error!="") return f.error;
@@ -56,11 +63,12 @@ var apply(scene,folder,f,mat) => {
     return scene.textures.place(mat,f);
 }
 
-private var local(file) => {
-    if (file=="" || file.bytes()>4095 || paths.is_absolute(file) ||
-        file.contains("\\") || file.contains(":") || file.contains("//")) return false;
-    for (i in 0..file.bytes()) if (file.byte_at(i)<32 || file.byte_at(i)==127) return false;
-    return true;
+var apply(scene,folder,f,mat) => {
+    if (!f.has("surface_graph")) return attach(scene,folder,f,mat,empty,unchanged);
+    var graph=graphs.Graph();
+    const error=graph.read(scene.images(),f.raw("surface_graph"),false);
+    if (error!="") return "surface_graph: "+error;
+    return attach(scene,folder,f,mat,graph,unchanged);
 }
 
 private var valid_color(v,limit) => {
@@ -68,14 +76,23 @@ private var valid_color(v,limit) => {
     return true;
 }
 
-private var add(scene,folder,f,asset) => {
+private var add(scene,folder,f,asset,images) => {
+    if (!f.has("surface_graph")) return finish(scene,folder,f,asset,empty,images);
+    var graph=graphs.Graph();
+    const error=graph.read(scene.images(),f.raw("surface_graph"),asset);
+    if (error!="") return "surface_graph: "+error;
+    return finish(scene,folder,f,asset,graph,images);
+}
+
+private var finish(scene,folder,f,asset,graph,images) => {
     const zero=[0.0,0.0,0.0];
-    const rgb=f.vec("color",[0.6,0.6,0.6]);
-    const metal=f.number("metallic",0.0);
-    const rough=f.number("roughness",0.5);
+    const white=[1.0,1.0,1.0];
+    const rgb=f.vec("color",graph.wired(0) ? white : [0.6,0.6,0.6]);
+    const metal=f.number("metallic",graph.wired(1) ? 1.0 : 0.0);
+    const rough=f.number("roughness",graph.wired(2) ? 1.0 : 0.5);
     const transmit=f.number("transmission",0.0);
     const ior=f.number("ior",1.5);
-    const emit=f.vec("emission",zero);
+    const emit=f.vec("emission",graph.wired(3) ? white : zero);
     const name=f.text("pattern","none");
     const scale=f.number("scale",1.0);
     const tint=f.vec("tint",rgb);
@@ -89,18 +106,16 @@ private var add(scene,folder,f,asset) => {
         return "invalid material color or PBR factor";
     const mat=scene.surface(rgb,metal,rough,transmit,ior,emit,code,scale,tint,amount);
     if (mat<0) return "too many materials";
-    return apply(scene,folder,f,mat);
+    return attach(scene,folder,f,mat,graph,images);
 }
 
-// A file uses the same PBR fields as a level declaration, relative to the
-// asset's own directory. Never mix a local surface with a linked definition.
-private var from_file(scene,folder,text) => {
-    if (text.bytes()>65536) return "material exceeds 64 KiB";
-    const parsed=std.result(import("std.json").parse(text));
-    if (!parsed.ok || parsed.value.kind()!="object") return "expected material JSON object";
-    const data=parsed.value;
+/** Load the root graph once and preserve the directory of its authored image paths. */
+private var from_file(scene,folder,src,reference) => {
+    var chain=files.Chain();
+    const error=chain.read(folder,src);
+    if (error!="") return error;
+    const data=chain.data;
     var f=import("engine.tml.fields").Fields(data);
-    if (f.number("version",0.0)!=1.0) return "expected material version 1";
     var seen=import("std.collections").set();
     for (i in 0..data.length()) {
         const key=data.key(i);
@@ -108,21 +123,26 @@ private var from_file(scene,folder,text) => {
         for (name in channels) if (key==name) allowed=true;
         if (!allowed || seen.has(key)) return "unknown or duplicate material field "+key;
         seen.add(key);
-        if (key.ends_with("_map") && !local(f.text(key,""))) return "invalid relative path for "+key;
+        if (key.ends_with("_map") && !files.local(f.text(key,""))) return "invalid relative path for "+key;
     }
-    return add(scene,folder,f,true);
+    const invalid=chain.apply(reference);
+    if (invalid!="") return invalid;
+    var props=import("engine.tml.fields").Fields(chain.data);
+    if (chain.layers.length()==0) return add(scene,chain.folder,props,true,chain.images);
+    var graph=graphs.Graph();
+    graph.parameters=chain.layers;
+    const reason=graph.read(scene.images(),props.raw("surface_graph"),true);
+    if (reason!="") return "surface_graph: "+reason;
+    return finish(scene,chain.folder,props,true,graph,chain.images);
 }
 
 var create(scene,folder,f) => {
-    if (!f.has("material_file")) return add(scene,folder,f,false);
+    if (!f.has("material_file")) return add(scene,folder,f,false,unchanged);
     const src=f.text("material_file","");
     if (f.error!="") return f.error;
-    if (!src.ends_with(".material.json") || !local(src)) return "expected relative .material.json asset";
+    if (!src.ends_with(".material.json") || !files.local(src)) return "expected relative .material.json asset";
     const conflict=check_shared(f,src);
     if (conflict!="") return conflict;
-    const file=paths.join(folder,src);
-    const text=std.result(import("std.fs").read(file));
-    if (!text.ok) return "cannot read material "+src;
-    const error=from_file(scene,paths.dirname(file),text.value);
+    const error=from_file(scene,folder,src,f);
     return error=="" ? "" : src+": "+error;
 }

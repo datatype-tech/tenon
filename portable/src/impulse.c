@@ -1,7 +1,7 @@
 #include "contact.h"
 
-// Body-space principal inverse inertia. A capsule consists of a cylinder
-// and two hemispherical caps of the same density.
+/** Body-space principal inverse inertia. A capsule consists of a cylinder
+ * and two hemispherical caps of the same density. */
 void port_mass(Body* b) {
     if (!b->inverse)
         return;
@@ -20,12 +20,6 @@ void port_mass(Body* b) {
     b->inertia[1] = b->inverse / ((0.4 + 0.1 * f) * r * r);
 }
 
-static PVec inertia(Body* b, PVec torque) {
-    PVec localTorque = local(b, torque);
-    for (int i = 0; i < 3; i++)
-        localTorque.v[i] *= b->inertia[i];
-    return rotate(b, localTorque);
-}
 static PVec speed(Body* b, PVec arm) {
     return plus(point(b->v), cross3(point(b->omega), arm));
 }
@@ -33,13 +27,13 @@ static double effective(Body* b, PVec arm, PVec axis) {
     if (!b->inverse)
         return 0;
     PVec torque = cross3(arm, axis);
-    return b->inverse + dot3(torque, inertia(b, torque));
+    return b->inverse + dot3(torque, port_tensor(b, torque));
 }
 static void apply(Body* b, PVec arm, PVec impulse) {
     if (!b->inverse)
         return;
     increment(b->v, times(impulse, b->inverse));
-    increment(b->omega, inertia(b, cross3(arm, impulse)));
+    increment(b->omega, port_tensor(b, cross3(arm, impulse)));
 }
 static void prepare(Contact* c) {
     Body* a = c->a;
@@ -62,8 +56,8 @@ static void constrain(Contact* c, Constraint* pt) {
     double speedN = dot3(n, minus(speed(a, u), speed(b, v)));
     if (speedN >= pt->target && !pt->normal)
         return;
-    // Accumulate only compressive impulses. A later pass may remove an
-    // overestimate made before the other contacts in the stack were solved.
+    /** Accumulate only compressive impulses. A later pass may remove an
+     * overestimate made before the other contacts in the stack were solved. */
     double k = effective(a, u, n) + effective(b, v, n);
     double dj = fmax(-pt->normal, (pt->target - speedN) / k);
     pt->normal += dj;
@@ -88,8 +82,8 @@ static void constrain(Contact* c, Constraint* pt) {
     apply(b, v, times(delta, -1));
 }
 static Previous* previous(Solver* solver, const Contact* c) {
-    // A hash collision just discards the older estimate. Never reuse an
-    // impulse when either body, the orientation or the time step changed.
+    /** A hash collision just discards the older estimate. Never reuse an
+     * impulse when either body, the orientation or the time step changed. */
     uint64_t i = (uint64_t)c->a->key * 3266489917u + (uint64_t)c->b->key * 2654435761u;
     return &solver->history[(i ^ (i >> 16)) % 512];
 }
@@ -150,7 +144,7 @@ void port_solve(Contact* pairs, int count, Solver* solver) {
         }
     for (int i = 0; i < count; i++)
         store(solver, pairs + i);
-    // Split position correction from velocity to avoid energy injection.
+    /** Split position correction from velocity to avoid energy injection. */
     for (int sweep = 0; sweep < 4; sweep++)
         for (int i = 0; i < count; i++) {
             Contact* c = pairs + i;

@@ -6,15 +6,15 @@ fn interval(n:Node,org:vec3f,inv:vec3f,start:f32,limit:f32) -> f32 {
     return select(-1.0,lo,lo<=hi*1.000002);
 }
 
-// Project the two-dimensional edge tests along the ray's dominant axis.
-// Every shared edge uses the same two endpoints even when facing away.
+/** Project the two-dimensional edge tests along the ray's dominant axis.
+ * Every shared edge uses the same two endpoints even when facing away. */
 fn shear(p:vec3f,ax:vec3u,basis:vec3f) -> vec3f {
     let z=p[ax.z];
     return vec3f(vec2f(p[ax.x],p[ax.y])-basis.xy*z,z*basis.z);
 }
 
-// The CPU builder limits the tree to 40 levels. Siblings are contiguous.
-// Near-first traversal shortens the interval as soon as we see a surface.
+/** The CPU builder limits the tree to 40 levels. Siblings are contiguous.
+ * Near-first traversal shortens the interval as soon as we see a surface. */
 fn trace(r:Ray,shadow:bool,secondary:bool) -> Hit {
     var result=Hit(r.far,vec2f(0),MISS,1.0);
     if (f[9].x==0.0) { return result; }
@@ -47,7 +47,7 @@ fn trace(r:Ray,shadow:bool,secondary:bool) -> Hit {
             continue;
         }
         for (var j=0u;j<node.count;j++) {
-            let id=order[node.first+j];
+            let id=traversal.order[node.first+j];
             let a=verts[faces[3u*id]];
             if (secondary && (a.tag>>24u)!=0u) { continue; }
             let b=verts[faces[3u*id+1u]];
@@ -71,8 +71,8 @@ fn trace(r:Ray,shadow:bool,secondary:bool) -> Hit {
     return result;
 }
 
-// Keep the early any-hit path for opaque/cutout-only scenes. Blended
-// and glass layers need depth ordering to skip coplanar triangles at a shared edge.
+/** Keep the early any-hit path for opaque/cutout-only scenes. Blended
+ * and glass layers need depth ordering to skip coplanar triangles at a shared edge. */
 fn transmittance(segment:Ray) -> vec3f {
     var ray=segment;
     var value=vec3f(1);

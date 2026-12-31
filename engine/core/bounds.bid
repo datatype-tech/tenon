@@ -1,0 +1,28 @@
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+
+var extent(n,x,y,z) => math.abs(m.dot(x,n))+math.abs(m.dot(y,n))+math.abs(m.dot(z,n));
+
+/** The maximum absolute row sum of AᵀA bounds the squared stretch including
+ * parent shear. For orthogonal columns this is the longest semiaxis. */
+var stretch(x,y,z) => math.sqrt(math.max(extent(x,x,y,z),
+    math.max(extent(y,x,y,z),extent(z,x,y,z))));
+
+/** Enclose a scaled or sheared scatter instance with the same primitive used
+ * by the physics fixture. Both solvers use box colliders for tree trunks. */
+var enclosure(shape,t) => {
+    const a=[t[0],t[4],t[8]];
+    const b=[t[1],t[5],t[9]];
+    const c=[t[2],t[6],t[10]];
+    if (shape=="sphere") {
+        const d=stretch(a,b,c);
+        return [d,0.0,0.0,t[3],0.0,d,0.0,t[7],0.0,0.0,d,t[11]];
+    }
+    const y=m.unit(b);
+    const z=m.unit(m.cross(a,y));
+    const x=m.cross(y,z);
+    const u=m.mul(x,extent(x,a,b,c));
+    const v=m.mul(y,extent(y,a,b,c));
+    const w=m.mul(z,extent(z,a,b,c));
+    return [u[0],v[0],w[0],t[3],u[1],v[1],w[1],t[7],u[2],v[2],w[2],t[11]];
+}

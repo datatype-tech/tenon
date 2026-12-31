@@ -3,14 +3,15 @@ private var m=import("engine.core.math3");
 private var math=import("std.math");
 private const stride=24;
 
-private var valid(v,limit) => math.abs(v[0])<=limit && math.abs(v[1])<=limit && math.abs(v[2])<=limit;
+private var spec=import("engine.effects.emitter");
 
 var Particles() => {
-    // Per-particle record: p, v, age, lifetime, kind, color endpoints,
-    // size endpoints, density, gravity, drag, curl, phase, bounce, stretch.
+    /** Per-particle record: p, v, age, lifetime, kind, color endpoints,
+     * size endpoints, density, gravity, drag, curl, phase, bounce, stretch. */
     var data=c.doubles();
     var volumes=c.doubles();
     var bounds=c.doubles();
+    var contacts=import("engine.effects.contacts").Contacts();
     private var state=c.numbers();
     private var wind_field=c.doubles();
     var init() => {
@@ -19,6 +20,7 @@ var Particles() => {
         for (x in [0.0,0.0,0.0,-1e6]) wind_field.push(x);
     }
     var clear(seed) => {
+        contacts.clear();
         state.set(0,0);
         state.set(1,(seed%2147483646+2147483646)%2147483646+1);
         return true;
@@ -26,7 +28,7 @@ var Particles() => {
     var active() => state.get(0);
     var sample(index,field) => data.get(index*stride+field);
     var wind(v,floor_y) => {
-        if (!valid(v,1000.0) || !(math.abs(floor_y)<=1e6)) return false;
+        if (!spec.valid(v,1000.0) || !(math.abs(floor_y)<=1e6)) return false;
         for (i in 0..3) wind_field.set(i,v[i]);
         wind_field.set(3,floor_y);
         return true;
@@ -36,16 +38,35 @@ var Particles() => {
         state.set(1,value);
         return double(value)/2147483647.0;
     }
-    var spawn(e,p,requested) => {
-        if (requested<0 || e.kind<0 || e.kind>3 || !valid(p,1e6) || !valid(e.velocity,1e4) ||
-            !valid(e.color,1e4) || !valid(e.end_color,1e4) ||
-            !(e.spread>=0.0 && e.spread<=1e4 && e.lifetime>=0.001 && e.lifetime<=120.0 &&
-              e.radius>0.0 && e.radius<=1e4 && e.end_radius>=0.0 && e.end_radius<=1e4 &&
-              e.density>=0.0 && e.density<=1000.0 && math.abs(e.gravity)<=1000.0 &&
-              e.drag>=0.0 && e.drag<=100.0 && e.turbulence>=0.0 && e.turbulence<=1000.0 &&
-              e.bounce>=0.0 && e.bounce<=1.0 && e.stretch>=0.0 && e.stretch<=5.0)) return -1;
+    /** Each authored emitter owns an independent, repeatable random stream. */
+    var sequence(value) => {
+        const previous=state.get(1);
+        if (value>0 && value<2147483647) state.set(1,value);
+        return previous;
+    }
+    private var location(e,p,t) => {
+        var x=this.unit()*2.0-1.0;
+        var y=this.unit()*2.0-1.0;
+        var z=this.unit()*2.0-1.0;
+        if (e.shape!=1) {
+            const a=x*math.pi;
+            const volume=e.shape==2;
+            const radius=volume ? math.pow(0.5+0.5*z,1.0/3.0) : math.sqrt(0.5+0.5*z);
+            const r=volume ? radius*math.sqrt(1.0-y*y) : radius;
+            x=r*math.cos(a);
+            z=r*math.sin(a);
+            y=volume ? radius*y : 0.0;
+        }
+        const d=e.extent;
+        return m.add(p,m.point(t,[x*d[0],y*d[1],z*d[2]]));
+    }
+    var spawn(e,p,requested) => this.place(e,p,requested,-1,m.identity());
+    var place(e,p,requested,channel,basis) => {
+        if (channel< -1 || (channel>=0 && channel>=contacts.fields.length()/4) ||
+            requested<0 || !spec.valid(p,1e6) || !spec.parameters(e)) return -1;
         const n=this.active();
         const count=math.min(512-n,requested);
+        contacts.tag(n,count,channel);
         const a=e.color;
         const b=e.end_color;
         for (i in 0..count) {
@@ -56,7 +77,8 @@ var Particles() => {
             const v=m.add(e.velocity,m.mul([s*math.cos(angle),u,s*math.sin(angle)],speed));
             const life=e.lifetime*(count==1 ? 1.0 : 0.75+0.5*this.unit());
             var j=(i+n)*stride;
-            for (x in [p[0],p[1],p[2],v[0],v[1],v[2],0.0,life,double(e.kind),
+            const pos=e.shape==0 ? p : this.location(e,p,basis);
+            for (x in [pos[0],pos[1],pos[2],v[0],v[1],v[2],0.0,life,double(e.kind),
                        a[0],a[1],a[2],b[0],b[1],b[2],e.radius,e.end_radius,e.density,
                        e.gravity,e.drag,e.turbulence,angle,e.bounce,e.stretch]) {
                 if (j==data.length()) data.push(x);
@@ -67,37 +89,67 @@ var Particles() => {
         state.set(0,n+count);
         return count;
     }
-    private var step(dt) => {
-        const w=[wind_field.get(0),wind_field.get(1),wind_field.get(2)];
-        const floor=wind_field.get(3);
+    private var step(dt,steps) => {
         const d=data;
+        const fields=contacts.fields;
+        const tracking=fields.length()!=0;
+        var channel= -1;
+        var previous= -1;
+        var wx=wind_field.get(0); var wy=wind_field.get(1); var wz=wind_field.get(2);
+        var floor=wind_field.get(3);
+        var drag= -1.0; var damping=1.0;
         var alive=0;
         for (i in 0..this.active()) {
             const j=i*stride;
-            const age=d.get(j+6)+dt;
-            if (age>=d.get(j+7)) continue;
-            var p=[d.get(j),d.get(j+1),d.get(j+2)];
-            var v=[d.get(j+3),d.get(j+4),d.get(j+5)];
-            if (d.get(j+20)>0.0) {
-                const t=d.get(j+21)+age*4.0;
-                const flow=[math.sin(p[1]*3.0+t),math.cos(p[2]*3.0-t),math.sin(p[0]*3.0+2.0*t)];
-                v=m.add(v,m.mul(flow,dt*d.get(j+20)));
+            const life=d.get(j+7);
+            var age=d.get(j+6);
+            if (tracking) channel=contacts.tags.get(i);
+            if (channel!=previous) {
+                const field=channel<0 ? wind_field : fields;
+                const b=channel<0 ? 0 : channel*4;
+                wx=field.get(b); wy=field.get(b+1); wz=field.get(b+2); floor=field.get(b+3);
+                previous=channel;
             }
-            v[1]+=d.get(j+18)*dt;
-            v=m.add(w,m.mul(m.sub(v,w),math.exp(-d.get(j+19)*dt)));
-            p=m.add(p,m.mul(v,dt));
-            if (p[1]<floor && v[1]<0.0) {
-                p[1]=floor;
-                v[1]*=-d.get(j+22);
-                v[0]*=0.76;
-                v[2]*=0.76;
+            var x=d.get(j); var y=d.get(j+1); var z=d.get(j+2);
+            var u=d.get(j+3); var v=d.get(j+4); var w=d.get(j+5);
+            const curl=d.get(j+20);
+            const friction=d.get(j+19);
+            if (friction!=drag) { drag=friction; damping=math.exp(-drag*dt); }
+            const phase=d.get(j+21);
+            const gravity=d.get(j+18)*dt;
+            for (substep in 0..steps) {
+                age+=dt;
+                if (age>=life) break;
+                if (curl>0.0) {
+                    const t=phase+age*4.0;
+                    const f=dt*curl;
+                    u+=math.sin(y*3.0+t)*f;
+                    v+=math.cos(z*3.0-t)*f;
+                    w+=math.sin(x*3.0+2.0*t)*f;
+                }
+                v+=gravity;
+                u=wx+(u-wx)*damping;
+                v=wy+(v-wy)*damping;
+                w=wz+(w-wz)*damping;
+                x+=u*dt; y+=v*dt; z+=w*dt;
+                if (y<floor && v<0.0) {
+                    y=floor;
+                    v*=-d.get(j+22);
+                    u*=0.76; w*=0.76;
+                    if (tracking) contacts.record(i,channel,true,x,y,z);
+                }
+            }
+            if (age>=life) {
+                if (tracking) contacts.record(i,channel,false,x,y,z);
+                continue;
             }
             const k=alive*stride;
-            if (i!=alive) for (q in 7..stride) d.set(k+q,d.get(j+q));
-            for (q in 0..3) {
-                d.set(k+q,p[q]);
-                d.set(k+q+3,v[q]);
+            if (i!=alive) {
+                for (q in 7..stride) d.set(k+q,d.get(j+q));
+                if (tracking) contacts.move(i,alive);
             }
+            d.set(k,x); d.set(k+1,y); d.set(k+2,z);
+            d.set(k+3,u); d.set(k+4,v); d.set(k+5,w);
             d.set(k+6,age);
             alive++;
         }
@@ -106,7 +158,11 @@ var Particles() => {
     var tick(dt) => {
         if (!(dt>=0.0 && dt<=5.0)) return false;
         const n=num(math.ceil(dt*120.0));
-        for (i in 0..n) this.step(dt/n);
+        if (n==0 || this.active()==0) return true;
+        /** Unobserved substeps share particle state in registers. Preserve the time
+         * order of contact events when the pool is driving authored emitters. */
+        if (contacts.fields.length()==0) this.step(dt/n,n);
+        else for (i in 0..n) this.step(dt/n,1);
         return true;
     }
 }

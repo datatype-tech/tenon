@@ -1,4 +1,4 @@
-// Embedded resources form a read-only virtual filesystem.
+/** Embedded resources form a read-only virtual filesystem. */
 var base() => "";
 var project() => "assets";
 var checkout(binary) => "";

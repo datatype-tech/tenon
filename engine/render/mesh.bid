@@ -3,14 +3,15 @@ private var m = import("engine.core.math3");
 private var math = import("std.math");
 private var links = import("engine.core.hierarchy");
 
-// Preserve every slot and the low 8 generation bits in an exact float ID.
-// The root cannot submit geometry. Zero is reserved for the sky.
+/** Preserve every slot and the low 8 generation bits in an exact float ID.
+ * The root cannot submit geometry. Zero is reserved for the sky. */
 var object_id(id) => 1+links.slot(id)+(id/links.stride%256)*(links.stride-1);
 
-// The tree supplies each instance transform and its previous value for motion vectors.
+/** The tree supplies each instance transform and its previous value for motion vectors. */
 var Mesh() => {
     var frame = 0;
     var object = 0;
+    var entity = -1;
     var material = 0;
     var world = m.identity();
     var previous = m.identity();
@@ -18,6 +19,7 @@ var Mesh() => {
     private var dimensions = [1.0,1.0,1.0];
     var init(frame, id, material, transform, last) => {
         this.frame=frame;
+        entity=id;
         object=object_id(id);
         this.material=material;
         world=transform;
@@ -31,6 +33,12 @@ var Mesh() => {
         const d=dimensions;
         return rt.coordinates(frame,a[0]*d[0],a[1]*d[1],a[2]*d[2],
             b[0]*d[0],b[1]*d[1],b[2]*d[2],c[0]*d[0],c[1]*d[1],c[2]*d[2])==1;
+    }
+    var chart() => rt.chart(frame,material);
+    var patch(a,b,c,na,nb,nc,u0,v0,u1,v1,u2,v2) => {
+        const status=this.moving(a,b,c,na,nb,nc,a,b,c);
+        if (status!=1) return status==2;
+        return rt.coordinates2(frame,u0,v0,0.0,0.0,u1,v1,0.0,0.0,u2,v2,0.0,0.0)==1;
     }
     var moving(a,b,c,na,nb,nc,pa,pb,pc) => {
         const v0=m.point(world,a); const v1=m.point(world,b); const v2=m.point(world,c);
@@ -65,6 +73,7 @@ private var box(mesh) => {
 }
 
 private var curved(mesh,torus,slices) => {
+    const repeats=mesh.chart();
     const rings=torus ? slices*3/8 : slices/2;
     for (j in 0..rings) {
         const a=torus ? 2.0*math.pi*j/rings : math.pi*(double(j)/rings-0.5);
@@ -83,7 +92,18 @@ private var curved(mesh,torus,slices) => {
             const radius=torus ? 0.135 : 0.5;
             const low=m.add(center,m.mul(na,radius));
             const high=m.add(center,m.mul(nb,radius));
-            if (i>0) {
+            if (i>0 && repeats>0.0) {
+                const u0=repeats*(i-1)/slices;
+                const u1=repeats*i/slices;
+                const v0=repeats*(rings-j)/rings;
+                const v1=repeats*(rings-j-1)/rings;
+                const top=(!torus && j+1==rings) ? (u0+u1)*0.5 : u0;
+                const base=(!torus && j==0) ? (u0+u1)*0.5 : u1;
+                if ((torus || j>0) && !mesh.patch(lastLow,lastHigh,low,lastNa,lastNb,na,
+                    u0,v0,top,v1,u1,v0)) return false;
+                if ((torus || j+1<rings) && !mesh.patch(low,lastHigh,high,na,lastNb,nb,
+                    base,v0,u0,v1,u1,v1)) return false;
+            } else if (i>0) {
                 if ((torus || j>0) && !mesh.triangle(lastLow,lastHigh,low,lastNa,lastNb,na)) return false;
                 if ((torus || j+1<rings) && !mesh.triangle(low,lastHigh,high,na,lastNb,nb)) return false;
             }

@@ -1,8 +1,8 @@
 private var units=import("engine.ui.units");
 private var math=import("std.math");
 
-// A command advances one edge at most. All timing is on the simulation clock.
-// Layout, fonts, frame rate and the number of draw calls never affect choices.
+/** A command advances one edge at most. All timing is on the simulation clock.
+ * Layout, fonts, frame rate and the number of draw calls never affect choices. */
 var Dialogue() => {
     var script=import("engine.cinematic.script").Script();
     private var words=units.Units();

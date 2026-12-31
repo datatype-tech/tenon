@@ -1,0 +1,45 @@
+private var lane=import("engine.cinematic.lane");
+private var audio=import("engine.audio.mixer");
+private var f=import("engine.cinematic.format");
+
+/** Each track decodes only the currently playing source. Speech remains the lip-sync driver. */
+var Sound() => {
+    var processors=import("engine.audio.inserts").Rack();
+    var automation=import("engine.audio.automation").Automation();
+    var music=lane.Lane();
+    var effects=lane.Lane();
+    var ambience=lane.Lane();
+
+    var count() => music.count()+effects.count()+ambience.count();
+
+    var load(doc,folder,duration) => {
+        if (!processors.load(f.optional(doc,"processors"))) return "master processors";
+        if (!processors.lanes(f.optional(doc,"inserts"))) return "bus inserts";
+        if (!automation.load(f.optional(doc,"mix"),duration)) return "mix tracks";
+        if (f.optional(doc,"music").length()==0 && f.optional(doc,"effects").length()==0 &&
+            f.optional(doc,"ambience").length()==0) return "";
+        var mixer=audio.Mixer();
+        if (!mixer.open(audio.stereo,false)) return "audio decoder";
+        var error=music.load(mixer,doc,folder,duration,"music",audio.music);
+        if (error=="") error=effects.load(mixer,doc,folder,duration,"effects",audio.effects);
+        if (error=="") error=ambience.load(mixer,doc,folder,duration,"ambience",audio.ambience);
+        mixer.close();
+        return error;
+    }
+
+    /** Inserted buses receive the master automation after processing. */
+    var gain(bus,t,master) => automation.level(bus,t)*(processors.routes[bus] ? 1.0 : master);
+
+    var sync(mixer,t,paused,speed,master) => {
+        return music.sync(mixer,t,paused,speed,this.gain(audio.music,t,master)) &&
+            effects.sync(mixer,t,paused,speed,this.gain(audio.effects,t,master)) &&
+            ambience.sync(mixer,t,paused,speed,this.gain(audio.ambience,t,master));
+    }
+
+    var stop(mixer) => {
+        mixer.remove_effects(processors.key);
+        music.stop(mixer);
+        effects.stop(mixer);
+        ambience.stop(mixer);
+    }
+}

@@ -7,16 +7,18 @@
 #include "specular.glsl"
 #include "mixture.glsl"
 #include "statistics.glsl"
+#include "primary.glsl"
 
 float afterLayer(float t) { return t+max(1e-5,t*1e-6); }
 
-vec3 shadePath(vec3 origin, vec3 dir) {
+vec3 shadePath(vec3 origin, vec3 dir, out float coverage) {
+    coverage = 0.0;
     vec3 radiance = vec3(0.0);
     vec3 throughput = vec3(1.0);
     vec3 sigma = vec3(0.0);
     float mirror = 0.0;
-    // A diffuse bounce loses directional resolution. Regularize subsequent
-    // GGX evaluations so tiny caustics do not dominate a single sample.
+    /** A diffuse bounce loses directional resolution. Regularize subsequent
+     * GGX evaluations so tiny caustics do not dominate a single sample. */
     float minRoughness = 0.0;
     bool liveGlass = (s.options&32u)!=0u;
     uint limit = liveGlass ? 8u : s.bounces;
@@ -38,6 +40,8 @@ vec3 shadePath(vec3 origin, vec3 dir) {
         if (s.volumeCount>0u) {
             vec3 source;
             float trans = medium(origin,dir,near,hit.x<0.0 ? far : hit.x,false,source);
+            if (depth==0u && (s.options&FILM_PARTICLE_BIAS)!=0u)
+                coverage = max(1.0-trans,max(max(source.r,source.g),source.b));
             radiance += throughput*source;
             throughput *= trans;
         }
@@ -133,68 +137,27 @@ vec3 shadePath(vec3 origin, vec3 dir) {
     return min(radiance,vec3(64.0));
 }
 
-vec3 path(vec2 pixel,uint rotation,uint index) {
+vec3 path(vec2 pixel,uint rotation,uint index,bool reuse,inout float bias) {
     vec3 origin,dir;
     cameraRay(pixel,true,rotation,index,origin,dir);
     float lo=s.camera.lens.z;
     vec3 rgb=vec3(0.0);
     float remain=1.0;
     for (uint i=0u;i<=16u;++i) {
-        if (lo<s.camera.lens.w) queryRay(origin,dir,lo,s.camera.lens.w,false);
-        else hit.x=-1.0;
+        if (i!=0u || !reuse) {
+            if (lo<s.camera.lens.w) queryRay(origin,dir,lo,s.camera.lens.w,false);
+            else hit.x=-1.0;
+        }
         float a=i==16u ? 1.0 : opacity(hit);
         lo=afterLayer(hit.x);
-        rgb+=shadePath(origin,dir)*(a*remain);
+        float coverage;
+        rgb+=shadePath(origin,dir,coverage)*(a*remain);
+        if ((s.options&FILM_PARTICLE_BIAS)!=0u)
+            bias=max(bias,coverage*(a*remain));
         remain*=1.0-a;
         if (remain<0.0001) break;
     }
     return rgb;
 }
 
-void tracePixel(uvec2 local) {
-    uvec2 px = tile.offset+local;
-    vec2 center = vec2(px)+0.5;
-    uint id = px.y*s.width+px.x;
-    Pixel result = Pixel(vec4(0),vec4(0),vec4(0),vec4(0));
-    // Center-ray AOVs do not flicker as sample count or the lens seed changes.
-    vec3 origin, dir;
-    // DLSS needs depth and velocity at the same location as the jittered color.
-    // Project the offset hit against that same sample to keep velocity jitter-free.
-    vec2 surface = s.jitter.z < 0.0 ? center+s.jitter.xy : center;
-    cameraRay(surface,false,0u,0u,origin,dir);
-    queryRay(origin,dir,s.camera.lens.z,s.camera.lens.w,false);
-    if (hit.x>=0.0) {
-        Contact h = contact(origin,dir);
-        Material m = sampleMaterial(h.material,h.coordinate,h.footprint,h.variance);
-        result.colorDepth.w = dot(h.p-s.camera.origin.xyz,s.camera.forward.xyz);
-        result.normalRoughness = vec4(h.n,m.emission.w);
-        result.albedoDistance.rgb = surfaceColor(m,h.p,h.n,h.coordinate.xyz);
-        result.motionId = motion(h,surface);
-        result.albedoDistance.w = reflectionDistance(h,dir);
-    }
-    uint count = s.samples*s.aa*s.aa;
-    bool measure=(s.options&64u)!=0u && count>1u;
-    vec2 stats=vec2(0);
-    uint rotation=hashBits(id+hashBits(s.seed+5131u*stepKey));
-    vec3 sum = vec3(0);
-    for (uint i=0; i<count; ++i) {
-        sequence = hashBits(id+hashBits(s.seed+i*stepKey));
-        rng = sequence;
-        float jx = random01();
-        vec2 jitter = vec2(jx,random01());
-        if ((s.options&16u)!=0u) {
-            uint key=rotation+(i%(s.aa*s.aa))*4u*stepKey;
-            uint group=i/(s.aa*s.aa);
-            jitter=vec2(rotated(key,group,12664746u),rotated(key+stepKey,group,9560334u));
-        }
-        vec2 cell = vec2(i%s.aa,(i/s.aa)%s.aa);
-        vec2 pixel = count == 1 ? center : vec2(px) + (cell+jitter)/float(s.aa);
-        vec3 radiance=path(pixel,rotation,i);
-        sum += radiance;
-        if (measure) observe(stats,radiance,i);
-    }
-    result.colorDepth.rgb = sum/float(count);
-    uint pos=local.y*tile.size.x+local.x;
-    pixels[pos] = result;
-    if (measure) storeMoment(stats,pos,count);
-}
+#include "film.glsl"

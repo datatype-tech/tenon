@@ -1,10 +1,11 @@
 #include "geometry.h"
 #include "retained.h"
+#include "render/projection.h"
 
-// The stream is append-only between port_begin_geometry and port_resolve.
-// Thus a range at exactly the same two cursors has not yet been overwritten.
-// Reuse only a complete range from the immediately preceding submission.
-// No hash collisions, no second transformed mesh and no dependence on names.
+/** The stream is append-only between port_begin_geometry and port_resolve.
+ * Thus a range at exactly the same two cursors has not yet been overwritten.
+ * Reuse only a complete range from the immediately preceding submission.
+ * No hash collisions, no second transformed mesh and no dependence on names. */
 typedef struct {
     double pose[12];
     uint64_t model;
@@ -56,8 +57,8 @@ bool port_next_kept(int* cursor, Kept* out) {
 }
 
 static bool recall(const Key* key) {
-    // Bound the metadata even for many tiny props. Larger scenes can still
-    // submit the rest normally. An interrupted recording can never be a hit.
+    /** Bound the metadata even for many tiny props. Larger scenes can still
+     * submit the rest normally. An interrupted recording can never be a hit. */
     pending = NULL;
     if (next == capacity) {
         if (capacity >= 4096)
@@ -99,9 +100,9 @@ int32_t tenon_port_remember(void) {
     return 1;
 }
 
-bool port_model_range(int material, uint32_t tag, int start, int end,
-                      uint64_t revision, const float matrices[2][12]) {
-    // Indexed vertices carry authored UVs, independent of material mapping.
+bool port_model_range(int material, uint32_t tag, int start, int end, uint64_t revision,
+                      const float matrices[2][12]) {
+    /** Indexed vertices carry authored UVs, independent of material mapping. */
     Key key = {.model = revision, .tag = tag, .material = material, .kind = start, .detail = end};
     _Static_assert(sizeof(key.pose) == 24 * sizeof(float), "model transform key");
     memcpy(key.pose, matrices, sizeof(key.pose));
@@ -115,15 +116,17 @@ int32_t tenon_port_primitive(int32_t object, int32_t material, int32_t shape, in
         return -1;
     const Paint* m = view.paint + material;
     Key key = {.pose = {xx, xy, xz, ox, yx, yy, yz, oy, zx, zy, zz, oz},
-               .tag = port_surface_tag(object), .material = material,
-               .kind = -shape, .detail = segments};
-    // Purely optical edits do not move the primitive. Projected maps and
-    // unprojected wood change the stored coordinates, so include them.
+               .tag = port_surface_tag(object),
+               .material = material,
+               .kind = -shape,
+               .detail = segments};
+    /** Purely optical edits do not move the primitive. Projected maps and
+     * unprojected wood change the stored coordinates, so include them. */
     if (m->pattern && m->pattern->kind == 2)
         key.mapping = 1;
     for (int slot = 0; m->texture && slot < MAP_COUNT; slot++) {
         if (m->texture[slot].flags & MAP_PROJECT) {
-            key.mapping = 2;
+            key.mapping = needs_chart(m->texture) ? 3 : 2;
             key.scale = m->scale;
             break;
         }

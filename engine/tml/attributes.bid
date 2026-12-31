@@ -1,5 +1,5 @@
-// Consecutive TML attributes belong to one entity. Keep their typed
-// values until a child or parent needs the buffer, then encode just once.
+/** Consecutive TML attributes belong to one entity. Keep their typed
+ * values until a child or parent needs the buffer, then encode just once. */
 private var json=import("std.json");
 
 var Batch() => {
@@ -16,7 +16,7 @@ var Batch() => {
         if (entity!=id) {
             if (!this.flush(world)) return false;
             entity=id;
-            // A parent may resume after one or more nested declarations.
+            /** A parent may resume after one or more nested declarations. */
             row=world.properties(id);
         }
         row=row.put(key,value);

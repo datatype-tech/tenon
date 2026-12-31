@@ -5,8 +5,8 @@ private var json=import("std.json");
 
 var Plain() => { var tile(i,j,w,h) => 0; }
 
-// Grids can share a single solver even when the texture, dimensions or pins
-// differ. A pattern returns a material slot per cell, or -1 for a cutout.
+/** Grids can share a single solver even when the texture, dimensions or pins
+ * differ. A pattern returns a material slot per cell, or -1 for a cutout. */
 var Panels() => {
     var cloth=import("engine.physics.cloth").Cloth();
     var subdivisions=1;
@@ -33,7 +33,7 @@ var Panels() => {
                 const k=cloth.vertex(p,this.pinned(mode,i,j,w) ? 0.0 : 1.0);
                 if (k<0) return -1;
 
-                // Warp, weft, both shear diagonals and two-hop bend constraints.
+                /** Warp, weft, both shear diagonals and two-hop bend constraints. */
                 if (i>0 && !cloth.elastic(k-1,k,0.000004)) return -1;
                 if (j>0 && !cloth.elastic(k-w,k,0.000004)) return -1;
                 if (i>0 && j>0 && !cloth.elastic(k-w-1,k,0.00048)) return -1;
@@ -94,8 +94,8 @@ var Panels() => {
             scene.world.set_property(id,"part",json.from_integer(part));
     }
 
-    // Bilinear subdivision is confined to the render mesh. Wind, pins and
-    // collision continue to run at the author-selected simulation density.
+    /** Bilinear subdivision is confined to the render mesh. Wind, pins and
+     * collision continue to run at the author-selected simulation density. */
     private var refine(geo,start,index,w,h,n) => {
         const columns=(w-1)*n+1;
         const rows=(h-1)*n+1;

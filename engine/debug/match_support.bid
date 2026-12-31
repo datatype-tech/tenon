@@ -1,0 +1,64 @@
+/** Reproduce deterministic ray hits for an editor segment. All values use actor axes.
+ * Runtime games can submit independent moving contacts directly to Support.surfaces.
+ */
+private var std=import("std");
+private var gap=import("engine.animation.foot_sole").gap;
+private var fields=import("engine.tml.fields");
+private var keys=import("engine.animation.state_graph").keys;
+private var math=import("std.math");
+private var path=import("engine.animation.match_path");
+private var surface=import("engine.animation.foot_surface");
+
+var Stage() => {
+    private var id=0;
+    private var profiled=false;
+    private var levels=[gap,gap,gap,gap,gap,gap,gap,gap,gap,gap,gap,gap,gap,gap,gap,gap];
+    private var count=0;
+    private var offset=0.0;
+    private var normal=surface.up;
+    private var advance=path.origin;
+
+    var read(doc,dt) => {
+        if (!keys(doc,"|id|height|slopeX|slopeZ|x|z|turn|heights|")) return false;
+        var f=fields.Fields(doc);
+        const key=f.number("id",1.0);
+        offset=f.number("height",0.0);
+        const sx=f.number("slopeX",0.0);
+        const sz=f.number("slopeZ",0.0);
+        const x=f.number("x",0.0);
+        const z=f.number("z",0.0);
+        const turn=f.number("turn",0.0);
+        if (f.error!="" || !(key>=-1.0 && key<=1000000.0 && key!=0.0 && double(num(key))==key &&
+            math.abs(offset)<=0.5 && math.abs(sx)<=1.0 && math.abs(sz)<=1.0 &&
+            math.abs(x)<=20.0 && math.abs(z)<=20.0 && math.abs(turn)<=360.0)) return false;
+        id=num(key);
+        profiled=f.has("heights");
+        if (profiled) {
+            if (id<0 || f.has("height") || f.has("slopeX") || f.has("slopeZ")) return false;
+            const profile=f.raw("heights");
+            if (profile.kind()!="array" || profile.length()<3 || profile.length()>levels.length()) return false;
+            count=profile.length();
+            for (i in 0..count) {
+                const h=std.result(profile.at(i).number());
+                if (!h.ok || (h.value!=gap && !(math.abs(h.value)<=0.5))) return false;
+                levels[i]=h.value;
+            }
+        }
+        normal=[-sx,1.0,-sz];
+        advance=path.steer(x,z,turn,dt);
+        return true;
+    }
+
+    var apply(a) => {
+        if (id==0) return true;
+        if (profiled && !a.sole.enabled) return false;
+        for (i in 0..a.ends.length()) {
+            if (id<0) {
+                if (!a.surfaces.miss(i)) return false;
+            } else if (profiled) {
+                if (!a.sole.buffer(i,id,levels,count,advance)) return false;
+            } else if (!a.surfaces.hit(i,id,[0.0,offset,0.0],normal,advance)) return false;
+        }
+        return true;
+    }
+}

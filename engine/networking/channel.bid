@@ -9,8 +9,8 @@ const oversized= -3;
 const bad_text= -4;
 const closed= -5;
 
-// One asynchronous UTF-8 message in flight. Every poll is nonblocking and
-// completed text remains available until the next post or close.
+/** One asynchronous UTF-8 message in flight. Every poll is nonblocking and
+ * completed text remains available until the next post or close. */
 var Channel() => {
     private var handle=0;
     var status=closed;

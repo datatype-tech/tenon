@@ -1,0 +1,26 @@
+private var rt=import("native.render");
+private var mesh=import("engine.render.mesh");
+private var bindings=import("engine.core.bindings");
+
+/** Replay visible material switches only if the entire interval is covered by the journal.
+ * @param submitted Last complete upload for this scene and renderer.
+ * @return False for changes that require the caller to resubmit the geometry.
+ */
+var sync(frame,world,submitted) => {
+    const before=submitted.get(2);
+    const version=world.version();
+    if (before==version) return true;
+    if (before>version || version-before>bindings.history_size) return false;
+    const log=world.switches;
+    for (i in 0..version-before) {
+        const id=log.entity(before+i+1);
+        if (id<=0 || !world.valid(id) || !mesh.supported(world.kind(id))) return false;
+    }
+    for (i in 0..version-before) {
+        const id=log.entity(before+i+1);
+        if (world.visible(id) && rt.rebind(frame,mesh.object_id(id),world.material(id))!=1)
+            return false;
+    }
+    submitted.set(2,version);
+    return true;
+}

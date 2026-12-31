@@ -7,8 +7,8 @@ private var film=import("engine.render.cpu.film");
 private const white=[1.0,1.0,1.0];
 private const black=[0.0,0.0,0.0];
 
-// Recast only glass pixels to retain the unflipped geometric normal. Both
-// entry and exit matter, including a camera inside the refractive object.
+/** Recast only glass pixels to retain the unflipped geometric normal. Both
+ * entry and exit matter, including a camera inside the refractive object. */
 private var through(ctx,x,y,shift) => {
     const ray=film.ray(ctx,x+0.5+shift[0],y+0.5+shift[1],0,false);
     var p=[ray[0],ray[1],ray[2]];

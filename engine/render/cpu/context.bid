@@ -27,6 +27,14 @@ var Lens() => {
     }
 }
 
+/** Resolved light values are constant for all rays submitted in a frame. */
+private var light(data,i) => {
+    if (i>=data.length()) return [0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0];
+    return [data.get(i),data.get(i+1),data.get(i+2),data.get(i+3),data.get(i+4),data.get(i+5),
+            data.get(i+6),data.get(i+7),data.get(i+8),data.get(i+9),data.get(i+10),data.get(i+11),
+            data.get(i+12),data.get(i+13)];
+}
+
 var Context() => {
     var frame=0;
     var width=0;
@@ -41,6 +49,19 @@ var Context() => {
     var materials=c.doubles();
     var maps=c.numbers();
     var lights=c.doubles();
+    private var first=light(lights,0);
+    private var second=light(lights,0);
+    private var third=light(lights,0);
+    private var fourth=light(lights,0);
+    var has_volumes=false;
+    /** Cache the common one to four light case without changing larger scenes. */
+    var emitter(i) => {
+        if (i==0) return first;
+        if (i==14) return second;
+        if (i==28) return third;
+        if (i==42) return fourth;
+        return light(lights,i);
+    }
     var beams=c.doubles();
     var volumes=c.doubles();
     var bounds=c.doubles();
@@ -80,11 +101,16 @@ var Context() => {
         ground=scene.ground;
         this.attach(id,options.live_glass);
     }
-    // The main thread and the isolated Bid workers share this binding step.
+    /** The main thread and the isolated Bid workers share this binding step. */
     var attach(id,glass) => {
         frame=id;
         maps.clear();
         has_smoke=false;
+        has_volumes=volumes.length()!=0;
+        first=light(lights,0);
+        second=light(lights,14);
+        third=light(lights,28);
+        fourth=light(lights,42);
         transmissive=false;
         blended=false;
         history=api.mode(frame);
@@ -93,6 +119,10 @@ var Context() => {
         for (var i=11;i<volumes.length();i+=12) if (volumes.get(i)>0.0) has_smoke=true;
         var polished=false;
         for (i in 0..materials.length()/16) {
+            if (api.material_used(id,i)!=1) {
+                maps.push(0);
+                continue;
+            }
             if (materials.get(i*16+4)<0.345) polished=true;
             if (materials.get(i*16+5)>0.0 && materials.get(i*16+3)<1.0) transmissive=true;
             if (api.map_info(id,i,0,3)/134217728%2!=0) blended=true;

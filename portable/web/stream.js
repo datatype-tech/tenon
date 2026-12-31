@@ -1,5 +1,5 @@
-// The CPU mesh cache always has a drawable parent. The synchronous Wasm
-// import only copies completed blocks. Fetches never retain a Wasm pointer.
+/** The CPU mesh cache always has a drawable parent. The synchronous Wasm
+ * import only copies completed blocks. Fetches never retain a Wasm pointer. */
 const blockSize = 65536, capacity = 64, maxRequests = 4, maxQueued = 12;
 function hex(bytes) {
     return bytes.toHex?.() ?? Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
@@ -24,7 +24,7 @@ async function download(key, signal) {
     }
     if (!size) throw new Error('Empty mesh block');
     const data = bytes.slice(0,size);
-    // Native TVG decoding also checks the checksum of every individual page.
+    /** Native TVG decoding also checks the checksum of every individual page. */
     if (globalThis.crypto?.subtle) {
         const hash = await crypto.subtle.digest('SHA-256',data);
         if (hex(new Uint8Array(hash))!==key) throw new Error('Mesh block hash mismatch');
@@ -34,8 +34,8 @@ async function download(key, signal) {
 
 export function meshStream(memory) {
     const cache = new Map(), active = new Map(), errors = new Map();
-    // Store only digest strings. The Wasm heap may move before a slot opens.
-    // Keep the in-flight and waiting windows together below cache capacity.
+    /** Store only digest strings. The Wasm heap may move before a slot opens.
+     * Keep the in-flight and waiting windows together below cache capacity. */
     const queued = new Set();
     let closed = false;
     let bytes = 0, requests = 0, received = 0, evicted = 0, failed = 0, reads = 0;
@@ -125,7 +125,7 @@ export function meshStream(memory) {
     return {meshBlock,stats,finish,busy:()=>active.size>0};
 }
 
-// A shared-memory Wasm build needs an ordinary byte copy for TextDecoder.
+/** A shared-memory Wasm build needs an ordinary byte copy for TextDecoder. */
 export function tileCoverage(wasm) {
     const start = wasm.tenon_tile_coverage?.();
     if (!start) return;
@@ -141,14 +141,16 @@ export function residency(metric,streaming) {
         hits:metric(28),cancelled:metric(29),failed:metric(30),prepareUs:metric(31),
         reused:metric(44),reusedBytes:metric(45),modelHits:metric(50),modelSaved:metric(51),
         modelBytes:metric(52),modelBudget:metric(53),modelMisses:metric(54),modelDrops:metric(55),
-        reusedVertices:metric(56),blocks:streaming()} : undefined;
+        reusedVertices:metric(56),sources:metric(60),requested:metric(61),resident:metric(62),
+        prefetchErrors:metric(63),blocks:streaming()} : undefined;
     const pages = metric(0) ? {count:metric(0), resident:metric(4), bytes:metric(2),
         budget:metric(3), reads:metric(5), readBytes:metric(6), evicted:metric(7),
         pending:metric(8), limited:metric(9), blocks:streaming()} : undefined;
     const mips = metric(39)>0 ? {bytes:metric(32),budget:metric(33),readBytes:metric(34),
         promotions:metric(35),drops:metric(36),pending:metric(37),spent:metric(38),count:metric(39),
         failed:metric(40),limited:metric(41),roots:metric(42),staged:metric(43),
-        tableBytes:metric(46),tiles:metric(47),tilePending:metric(48),tileLimited:metric(49),blocks:streaming()} : undefined;
+        tableBytes:metric(46),tiles:metric(47),tilePending:metric(48),tileLimited:metric(49),
+        sampled:metric(57),prioritized:metric(58),feedbackBytes:metric(59),blocks:streaming()} : undefined;
     return {pages,regions,mips};
 }
 

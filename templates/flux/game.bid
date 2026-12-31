@@ -1,0 +1,69 @@
+private var stage=import("stage");
+private var sim=import("battle");
+private var panel=import("panel");
+private var trace=import("tenon.engine.debug.script");
+private var json=import("std.json");
+
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    private var fonts=import("tenon.engine.ui.fonts").Fonts();
+    private var run=sim.Battle();
+    private var sound=import("tenon.samples.meridian.sound").Sound();
+    private var finish=import("tenon.engine.ui.result").Result();
+    private var ticks=0;
+    private var zh=false;
+    private var hud=true;
+
+    private var fail(why) => {
+        import("std.io").write_error("Flux Core: "+why+"\n");
+        return false;
+    }
+    var begin(options) => {
+        zh=options.game.chinese;
+        hud=options.game.hud;
+        finish.open(options.game.save_dir,"flux",true);
+        if (!run.begin()) return this.fail("check assets/tenon.abilities.json");
+        if (!panel.controls(options.game.pad,zh)) return false;
+        const path=import("tenon.engine.assets.library").project()+"/Flux.tnm";
+        const source=import("std").result(import("std.fs").read(path));
+        if (!source.ok) return this.fail("could not read level "+path);
+        const level=import("tenon.engine.assets.level").LevelScene(source.value,path);
+        if (level.error!="") return this.fail(level.error);
+        scene=level.scene;
+        if (!stage.open(scene.world)) return this.fail("missing arena objects");
+        return (!hud || fonts.open(import("tenon.engine.assets.library").root()+"/game/fonts")) && sound.open(options);
+    }
+
+    var step(cmd) => {
+        const done=run.finished;
+        ticks++;
+        if (!run.step(cmd)) return this.fail("unable to prepare wave");
+        if (!done && run.won) finish.submit(run.clock);
+        sound.update(run.sound,run.paused,cmd.mute);
+        if (trace.tracking("flux")) trace.mark("flux","game.bid",43,json.object()
+            .put("clock",json.from_integer(run.clock)).put("wave",json.from_integer(run.wave))
+            .put("kills",json.from_integer(run.kills)).put("hits",json.from_integer(run.hits))
+            .put("blocks",json.from_integer(run.blocks)).put("dodges",json.from_integer(run.dodges))
+            .put("shield",json.from_integer(sim.shield() ? 1 : 0))
+            .put("bolt",json.from_integer(run.bolt)).put("bursts",json.from_integer(run.bursts))
+            .put("hull",json.from_integer(sim.hp())).put("flux",json.from_integer(sim.flux()))
+            .put("warning",json.from_integer(run.warning())).put("x",json.from_number(run.x)));
+        return true;
+    }
+    var pilot() => run.pilot();
+    var draw(frame,capture) => {
+        capture.interpolate=run.running && !run.paused;
+        if (!stage.pose(scene.world,run)) return this.fail("arena is missing a gameplay object");
+        if (!capture.render(frame,scene)) return false;
+        if (!hud) return true;
+        if (!capture.display(frame,0)) return false;
+        panel.draw(import("tenon.engine.ui.canvas").Canvas(frame,capture.width,capture.height),fonts,run,zh,finish,scene.camera);
+        return true;
+    }
+
+    var audio(samples) => sound.advance(samples);
+    var live(seconds) => sound.pump(seconds);
+    var stats() => print("Flux Core | {num} ticks | {num}/9 drones | clock {num} | hull {num} | hits {num} | peak {num} | blocks {num} | dodges {num}\n",
+        ticks,run.kills,run.clock,sim.hp(),run.hits,run.peak,run.blocks,run.dodges);
+    var end(ok) => { fonts.close(); scene.release(); return sound.close(ok); }
+}

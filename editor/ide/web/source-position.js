@@ -1,8 +1,8 @@
 import {EditorView} from './vendor.js'
 import {on,emit} from './core.js'
 
-// A pixel offset becomes stale after a font, DPI or pane-width change. Keep
-// the first fully visible text row and its small offset from the top instead.
+/** A pixel offset becomes stale after a font, DPI or pane-width change. Keep
+ * the first fully visible text row and its small offset from the top instead. */
 export function scrolled(tab,pane){
     const {scrollTop,scrollLeft}=pane.scrollDOM
     tab.scroll=scrollTop

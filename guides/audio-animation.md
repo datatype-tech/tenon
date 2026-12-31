@@ -96,6 +96,8 @@ return ok ? 0 : 1;
 
 ## 物理与特效
 
+[物理资产与骨骼](physics.md)介绍碰撞体、六类关节、运动学跟随与角色倒地。[粒子系统](particles.md)介绍发射器、事件和光追预览。
+
 要做步行、跳跃、蹲伏和沿墙滑动，可从[第一人称角色和胶囊查询](first-person.md)接入场景碰撞、台阶和四轴视角。
 
 `engine.physics.world.Space` 持有一个独立物理世界。`open(g)` 按平台选择，完整 Linux 版默认 Jolt，轻量版默认共享求解器。需要在开发机、网页和桌面客户端复现同一玩法时，显式调用 `open_shared(g)`。要求 Jolt 的玩法可以调用 `open_jolt(g)`，未链接 Jolt 的客户端会返回失败。打开后用 `backend()` 对照 `engine.physics.world.shared` 或 `jolt`，关闭后返回 0。完整版可以同时使用两种世界，各自的刚体编号只在所属世界内有效。示例关卡 `samples/game/route.bid` 固定使用共享模式。

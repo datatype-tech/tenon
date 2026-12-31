@@ -1,7 +1,7 @@
 #ifndef TENON_RELATIVE_WIN_H
 #define TENON_RELATIVE_WIN_H
-// Win32 delivers relative deltas to WM_INPUT even at the desktop boundary.
-// Register only for a captured gesture. Never constrain other applications.
+/** Win32 delivers relative deltas to WM_INPUT even at the desktop boundary.
+ * Register only for a captured gesture. Never constrain other applications. */
 static bool view_allowed(void) {
     return input.dual && !input.menu && !input.modal && !text_active();
 }
@@ -33,7 +33,7 @@ static void view_begin(HWND w) {
     }
     SetCursor(NULL);
 }
-// Map double-click messages back to normal presses for all game bindings.
+/** Map double-click messages back to normal presses for all game bindings. */
 static bool view_message(HWND w, UINT* msg, WPARAM key) {
     if (*msg == WM_LBUTTONDBLCLK) {
         if ((GetMessageExtraInfo() & 0xFFFFFF80) != 0xFF515780)

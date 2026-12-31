@@ -67,7 +67,7 @@
 #player-wait .progress{height:2px;width:min(60%,320px);background:#414248;overflow:hidden;position:relative}
 .progress:after{content:"";display:block;width:30%;height:100%;background:var(--accent);animation:busy 1.7s ease-in-out infinite}
 @keyframes busy{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
-/* Bid script checkpoints */
+/** Bid script checkpoints */
 .cm-editor .cm-probes{min-width:16px;align-items:center}
 .cm-editor .cm-probes .cm-gutterElement{position:relative;width:16px}
 .cm-editor button.probe-marker{position:absolute;inset:0;color:#959ba7;width:16px;height:1.7em;font-family:inherit;font-size:inherit;
@@ -127,7 +127,15 @@
 .source-dialog .scroller>*{flex:none}
 .source-dialog input[type=number]{width:76px}
 .source-dialog select{min-width:85px}
-.source-dialog .variable-rows input{min-width:0;flex:1;font:13px var(--code)}
+.source-dialog .source-access{display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}
+.source-dialog .source-access input{margin:0;width:14px;height:14px;accent-color:var(--accent)}
+.source-dialog textarea{width:100%;min-height:88px;resize:vertical;font:13px var(--code)}
+#source-snapshot .writable-value{display:grid;grid-template-columns:minmax(0,1fr) fit-content(52%) 22px}
+#source-snapshot .writable-value>code{min-width:0;max-width:100%;text-align:right}
+.source-card .writable-value .tiny{width:22px;height:22px}
+#source-snapshot .pending-value{grid-column:1/-1;width:100%;gap:6px;background:var(--bg);padding:3px 0 3px 6px;border-radius:4px}
+#source-snapshot .pending-value code{max-width:none;min-width:0;color:var(--green)}
+.source-dialog .variable-rows input[type=text]{min-width:0;flex:1;font:13px var(--code)}
 .variable-rows:empty{display:none}
 .variable-chips button{font:11.5px var(--code);max-width:100%;height:24px;color:var(--blue)}
 .source-dialog .row.variable-chips{gap:5px}
@@ -145,6 +153,14 @@
 .source-card .source-code{color:var(--fg);font-size:11.5px;display:block}
 .source-card .row{min-width:0}
 .source-card .solid{flex:1}
+.source-stack{border-block:1px solid #504339;padding:6px 0;max-height:180px;overflow:auto}
+.patch-form select{min-width:0;width:100%;max-width:100%}
+.patch-size{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 8px;background:#18191c;border-radius:5px;gap:8px}
+.patch-size strong{font:600 13px var(--code);color:var(--warm)}
+.patch-hash{font:11.5px var(--code);overflow-wrap:anywhere;user-select:all}
+.source-stack summary{font-size:12px;color:var(--fg);cursor:pointer}
+.source-stack .frame-jump{width:100%;justify-content:space-between;overflow:hidden;font:11.5px var(--code);padding:0 4px}
+.source-stack .frame-jump[aria-current=step]{color:var(--warm);background:#453629}
 .source-card .sample-value{font-size:11.5px;gap:4px}
 .source-card .sample-value code{max-width:56%;white-space:pre-wrap}
 .source-card .precise{cursor:pointer}

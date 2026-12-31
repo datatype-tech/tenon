@@ -27,7 +27,7 @@ int main(int argc, char** argv) {
     const int64_t donor = tenon_texture_create();
     CHECK(tenon_texture_load(donor, 2, 0, png));
     const int64_t probe = tenon_texture_create();
-    // A partially written chain must be invisible to the next scene.
+    /** A partially written chain must be invisible to the next scene. */
     CHECK(tenon_texture_load(probe, 3, 0, png) && tenon_texture_pending(probe, 0) > 0);
     tenon_texture_release(probe);
     uint32_t dims[2];
@@ -70,8 +70,8 @@ int main(int argc, char** argv) {
     CHECK(now->dome.control.z == 2 && now->dome.control.y == 1);
     CHECK(tenon_texture_load(next, 7, 0, png) && now->maps[7][0].offset == 0);
 
-    // A same-size successor with an independently decoded prefix has a gap
-    // in its transfer plan. Keep every descriptor and its own backing store.
+    /** A same-size successor with an independently decoded prefix has a gap
+     * in its transfer plan. Keep every descriptor and its own backing store. */
     const int64_t source = tenon_texture_create(), mixed = tenon_texture_create();
     CHECK(tenon_texture_dome(source, hdr, 0, 0) && tenon_texture_load(source, 0, 0, png));
     CHECK(tenon_regions_select(0));
@@ -88,13 +88,13 @@ int main(int argc, char** argv) {
     const int64_t hits = tenon_regions_metric(world, 16);
     CHECK(hits == 5);
 
-    // A combined base+opacity chain has its own identity. A second mask
-    // on top is another multiplication and cannot reuse the first result.
+    /** A combined base+opacity chain has its own identity. A second mask
+     * on top is another multiplication and cannot reuse the first result. */
     CHECK(tenon_texture_opacity(next, 6, png) == 1);
     CHECK(now->maps[5][2].offset != now->maps[6][0].offset);
     int filtered = tenon_texture_filter(next);
     if (filtered == 2) {
-        // Reference builds let the Bid caller write the reduced levels.
+        /** Reference builds let the Bid caller write the reduced levels. */
         for (uint32_t i = dims[0] * dims[1]; i < pixels; i++)
             CHECK(tenon_texture_write(next, (int)i, i));
         CHECK(tenon_texture_commit(next));
@@ -111,8 +111,8 @@ int main(int argc, char** argv) {
     CHECK(tenon_texture_opacity(peer, 1, png) && tenon_texture_pending(peer, 0) > 0);
     tenon_texture_release(peer);
 
-    // Force eviction and reuse the source path. The next cache generation
-    // must never inherit stale content, even if its donor is still live.
+    /** Force eviction and reuse the source path. The next cache generation
+     * must never inherit stale content, even if its donor is still live. */
     CHECK(tenon_regions_select(0) && !region_serial(png));
     CHECK(tenon_regions_tick(world, 1, -1) == 1 && tenon_regions_metric(world, 3) == 2);
     CHECK(tenon_regions_tick(world, 0, -1) == 1 && tenon_regions_select(world));

@@ -1,8 +1,8 @@
 #include "draw.h"
 #include "workers.h"
 
-// Camera rays report reciprocal forward depth. Thin-lens circle
-// of confusion in screen pixels is aperture * focal * (1/z - 1/focus).
+/** Camera rays report reciprocal forward depth. Thin-lens circle
+ * of confusion in screen pixels is aperture * focal * (1/z - 1/focus). */
 enum { TAPS = 20 };
 typedef struct {
     float aperture, inverse, limit;
@@ -37,7 +37,7 @@ static void defocus_row(void* data, int y) {
                 continue;
             int q = t * w + u;
             float neighbor = (screen.depth[q] - k->inverse) * k->aperture;
-            // A sharp foreground silhouette must not smear onto the distant sky.
+            /** A sharp foreground silhouette must not smear onto the distant sky. */
             float reach = coc > 0 && neighbor < coc ? radius : fabsf(neighbor);
             float amount = sat(reach - v.z * radius + 0.65f);
             V3 sample = rgb(snapshot[q]);

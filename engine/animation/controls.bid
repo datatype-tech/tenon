@@ -1,0 +1,139 @@
+/** Ordered model-space constraints. Bind once, sample the base animation on
+ * each update, apply the stack and then commit the rig to the scene. */
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var std=import("std");
+private var q=import("engine.animation.quaternion");
+private var sk=import("engine.animation.skeleton");
+private var fk=import("engine.animation.motion");
+private var plans=import("engine.animation.control_plan");
+private var transfer=import("engine.animation.transfer_map");
+
+private var rotation(v) => {
+    const x=q.axis_angle([1.0,0.0,0.0],m.radians(v[0]));
+    const y=q.axis_angle([0.0,1.0,0.0],m.radians(v[1]));
+    const z=q.axis_angle([0.0,0.0,1.0],m.radians(v[2]));
+    return q.multiply(z,q.multiply(y,x));
+}
+
+private var invertible(t) => {
+    const x=[t[0],t[4],t[8]];
+    const y=[t[1],t[5],t[9]];
+    const z=[t[2],t[6],t[10]];
+    const det=math.abs(m.dot(x,m.cross(y,z)));
+    return det>=1e-16 && math.finite(det);
+}
+
+var Controls() => {
+    var plan=plans.Plan();
+    var balance=import("engine.animation.body_fit").Solver();
+    var link=transfer.Transfer();
+    var error="";
+    private var rig=import("engine.animation.rig").Rig();
+    private var chain=import("engine.animation.fabrik").Chain();
+    private var saved=import("std.collections").doubles();
+    private var bound=false;
+    private var fail(reason) => { error=reason; return false; }
+    var count() => plan.names.length();
+    var find(name) => plan.find(name);
+
+    /** A rejected rebind leaves the last working program usable. */
+    private var bind(dest,doc,from,paired) => {
+        var next=plans.Plan();
+        var connection=transfer.Transfer();
+        const s=dest.skeleton;
+        if (s.count()==0 || dest.pose.length()!=10*s.count()+s.targets.length())
+            return this.fail("expected a populated rig");
+        if (!next.read(s,doc)) return this.fail(next.error);
+        const input=std.result(doc.get("transfer"));
+        if (input.ok!=paired) return this.fail("source model and transfer must be supplied together");
+        if (paired && !connection.bind(from,dest,input.value)) return this.fail(connection.error);
+        rig=dest; plan=next; link=connection;
+        balance=import("engine.animation.body_fit").Solver();
+        saved.clear();
+        if (this.count()>0 || paired) for (x in dest.pose) saved.push(x);
+        error=""; bound=true;
+        return true;
+    }
+    var load(dest,doc) => this.bind(dest,doc,dest,false);
+    var pair(dest,doc,source) => this.bind(dest,doc,source,true);
+    var open(dest,path) => this.open_at(dest,path,import("std.path").dirname(path));
+    var open_at(dest,path,root) => {
+        const text=std.result(import("std.fs").read(path));
+        if (!text.ok || text.value.bytes()>1048576) return this.fail("cannot read rig "+path);
+        const doc=std.result(import("std.json").parse(text.value));
+        if (!doc.ok || doc.value.kind()!="object") return this.fail("invalid rig JSON");
+        const from=std.result(doc.value.get("transfer"));
+        if (!from.ok) return this.load(dest,doc.value);
+        const file=std.result(from.value.get("model").string());
+        if (!file.ok) return this.fail("invalid source path");
+        const entry=import("engine.animation.control_paths").model(root,path,file.value);
+        if (entry=="") return this.fail("source model outside asset directory");
+        const model=import("engine.assets.gltf").Import(entry);
+        if (model.error!="") return this.fail(model.error);
+        const ok=this.pair(dest,doc.value,model.scene.rig);
+        model.scene.release();
+        return ok;
+    }
+
+    var weight(i,value) => i>=0 && i<this.count() && value>=0.0 && value<=1.0 && plan.weights.set(i,value);
+    var target(i,v) => {
+        if (i<0 || i>=this.count() || !plans.valid(v) ||
+            (plan.types.get(i)=="shape" && math.abs(v[0])>2.0)) return false;
+        for (k in 0..3) plan.goals.set(3*i+k,v[k]);
+        return plan.manual.set(i,true);
+    }
+    var resume(i) => i>=0 && i<this.count() && plan.manual.set(i,false);
+
+    private var reach(i,bone,v,w) => {
+        const parent=rig.skeleton.parents.get(bone);
+        const t=fk.joint(rig,parent);
+        if (!invertible(t)) return false;
+        const inv=m.inverse(t);
+        const root=sk.vec(rig.pose,10*bone);
+        const local=m.sub(m.point(inv,v),root);
+        const pole=m.sub(m.point(inv,sk.vec(plan.poles,i*3)),root);
+        const tip=plan.tips.get(i);
+        if (plan.types.get(i)=="chain") return chain.solve(rig,bone,tip,local,pole,w);
+        return import("engine.animation.ik").solve(rig,bone,rig.skeleton.parents.get(tip),tip,local,pole,w);
+    }
+    private var solve(i,t) => {
+        const w=plan.weight(i,t);
+        if (w==0.0) return true;
+        const v=plan.target(i,t);
+        const kind=plan.types.get(i);
+        const id=plan.bones.get(i);
+        if (kind=="shape") {
+            const s=rig.skeleton;
+            const name=s.targets.get(id);
+            for (k in 0..s.targets.length()) if (s.targets.get(k)==name) {
+                const j=s.count()*10+k;
+                const base=rig.pose.get(j);
+                rig.pose.set(j,base+w*(v[0]-base));
+            }
+            return true;
+        }
+        if (kind=="turn") return rig.turn(id,rotation(v),w);
+        if (kind=="look") return invertible(fk.joint(rig,id)) &&
+            fk.aim(rig,id,v,plan.limits.get(i*2),plan.limits.get(i*2+1),w);
+        return this.reach(i,id,v,w);
+    }
+
+    private var restore(reason) => {
+        for (k in 0..saved.length()) rig.pose.set(k,saved.get(k));
+        return this.fail(reason);
+    }
+    var apply(t) => {
+        if (!bound || !(t>=0.0 && math.finite(t))) return this.fail("invalid control time or missing rig");
+        error="";
+        if (this.count()==0 && !link.active) return true;
+        if (rig.pose.length()!=saved.length()) return this.fail("rig changed after binding");
+        for (k in 0..saved.length()) saved.set(k,rig.pose.get(k));
+        if (!link.apply(t)) return this.restore("cannot apply source animation");
+        for (i in 0..this.count()) if (plan.types.get(i)!="pin" && !this.solve(i,t))
+            return this.restore("cannot solve control "+plan.names.get(i));
+        if (plan.body.pins.length()>0 && !balance.solve(rig,plan,t))
+            return this.restore("cannot solve body pins with these transforms");
+        return true;
+    }
+}

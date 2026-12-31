@@ -24,8 +24,8 @@ inline double loss(double ior, double cosine) {
     return ior == 1 ? 0 : fresnel(white * dielectric(ior), cosine).x;
 }
 
-// Recover the outward face normal before applying a normal map. The winding
-// of a triangle can be inverted by a negative object scale.
+/** Recover the outward face normal before applying a normal map. The winding
+ * of a triangle can be inverted by a negative object scale. */
 inline V outward(const Hit& h) {
     const auto* t = h.triangle;
     const V a = xyz(t->position);
@@ -104,10 +104,11 @@ inline V direct(const Lighting& lighting, V p, V n, V view, const Surface& a, V 
             continue;
         const V power = visibility(lighting, p, d, distance - .0002);
         if (peak(power) > 0)
-            sum = sum + energy * power *
-                            ggx::evaluate(n, view, d, a.base, a.metal, a.rough, f0, transmit, spread);
+            sum =
+                sum + energy * power *
+                          ggx::evaluate(n, view, d, a.base, a.metal, a.rough, f0, transmit, spread);
     }
     return sum;
 }
-} // namespace tenon::glass
+} /** namespace tenon::glass */
 #endif

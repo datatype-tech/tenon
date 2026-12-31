@@ -1,0 +1,88 @@
+private var t=import("std.test");
+private var logic=import("engine.logic.machine");
+private var core=import("engine.core.world");
+private var command=import("engine.gameplay.command");
+private var params=import("engine.render.parameters");
+
+/** Reusing a generation and explicitly assigning geometry must both discard any previous override. */
+private var direct() => {
+    var world=core.World();
+    const lamp=world.spawn("Lamp",0);
+    world.finishes.put("Copper",14);
+    world.finishes.put("Stone",29);
+    t.assert(!world.variant(lamp,"Stone") && !world.variant(-1,"Copper"),"not a renderable");
+    t.assert(world.set_geometry(lamp,"sphere",2),"inline material");
+    t.assert(world.variant(lamp,"Copper") && world.material(lamp)==14,"explicit selection");
+    const mark=world.version();
+    t.assert(world.variant(lamp,"Copper") && !world.variant(lamp,"Absent"),"repeat or invalid");
+    t.assert(world.version()==mark && world.material(lamp)==14,"unchanged on rejection");
+    t.assert(world.variant(lamp,"Stone") && world.variant(lamp,"") && world.material(lamp)==2,"restore original");
+    t.assert(world.variant(lamp,"Stone") && world.set_geometry(lamp,"sphere",29),"replace binding");
+    t.assert(world.variant(lamp,"") && world.material(lamp)==29,"explicit assignment replaces original");
+    t.assert(world.variant(lamp,"Copper") && world.destroy(lamp),"release");
+    const next=world.spawn("Next",0);
+    t.assert(!world.variant(lamp,"Stone") && core.slot(lamp)==core.slot(next),"recycled handle");
+    t.assert(world.set_geometry(next,"box",3) && world.variant(next,"") && world.material(next)==3,"no inherited override");
+}
+
+/** Rebinding precedes parameter writes. Editing the switched instance cannot recolor a former sibling. */
+private var level(machine,path) => {
+    const text="level Stage {entity Lens {type=camera; pos=0,2,5; target=0,0,0;}"+
+        "entity Bronze {type=material; color=1,0,0; roughness=0.4;}"+
+        "entity Glaze {type=material; material_file=\"Celadon.material.json\";}"+
+        "entity Clay {type=material; color=0,0,1; roughness=0.25;}"+
+        "entity Pot {type=box; material=Clay;} entity Vase {type=sphere; material=Clay; pos=2,0,0;} }";
+    var loaded=import("engine.assets.level").LevelScene(text,path);
+    t.assert(loaded.error=="",loaded.error);
+    if (loaded.error!="") return;
+    var s=loaded.scene;
+    const a=s.world.surface("Bronze");
+    const b=s.world.surface("Glaze");
+    const c=s.world.surface("Clay");
+    var input=command.Command();
+    t.assert(machine.apply(s.world) && s.world.surface("Pot")==c,"inactive");
+    machine.probe.arm(machine.graph,"logic.Glaze","");
+    machine.step(input);
+    t.assert(machine.probe.snapshot(machine.graph).get("value").number()==1.0,"normalized selection");
+    t.assert(machine.apply(s.world) && machine.paint(s.world,s.materials),"begin");
+    t.assert(s.world.surface("Pot")==b && s.world.surface("Vase")==c,"last switch wins");
+    t.assert(params.get(s,"Glaze","roughness",0.0)==0.6 && params.get(s,"Vase","roughness",0.0)==0.25,"selected surface");
+    const mark=s.world.version();
+    for (i in 0..64) t.assert(machine.apply(s.world) && s.world.version()==mark,"repeat without geometry rebuild");
+    input.fire=true;
+    machine.step(input);
+    t.assert(machine.apply(s.world) && s.world.surface("Pot")==a,"earlier node wins later event");
+    input=command.Command();
+    input.reset=true;
+    machine.step(input);
+    t.assert(machine.apply(s.world) && s.world.surface("Pot")==c,"restore");
+    input=command.Command();
+    input.guard=true;
+    input.turn= -0.5;
+    machine.step(input);
+    t.assert(machine.apply(s.world) && s.world.surface("Pot")==b,"nonzero input");
+    input.turn=0.0;
+    machine.step(input);
+    t.assert(machine.apply(s.world) && s.world.surface("Pot")==c,"restore on zero");
+    input.turn=0.25;
+    machine.step(input);
+    t.assert(machine.apply(s.world) && s.world.surface("Pot")==b,"select again");
+    t.assert(s.world.destroy(s.world.find("Glaze")) && machine.apply(s.world) && s.world.surface("Pot")==c,"stream out");
+    s.world.finishes.put("Glaze",a);
+    t.assert(machine.apply(s.world) && s.world.surface("Pot")==a,"relink streamed material by name");
+}
+
+var main() => {
+    direct();
+    const source=import("std.fs").read(import("std.process").arg(1));
+    const data=import("std.json").parse(source);
+    const cases=data.get("reject");
+    for (i in 0..cases.length()) {
+        var bad=logic.Machine();
+        t.assert(!bad.parse(cases.at(i).encode()),"reject invalid variant");
+    }
+    var machine=logic.Machine();
+    t.assert(machine.parse(data.get("accept").at(0).encode()),machine.graph.error);
+    if (machine.graph.error=="") level(machine,import("std.process").arg(2));
+    return t.report();
+}

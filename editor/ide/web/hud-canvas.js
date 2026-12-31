@@ -1,4 +1,5 @@
-import {el,guard,clamp} from './core.js'
+import {tr,el,guard,clamp} from './core.js'
+import {rehearse} from './hud-preview.js'
 import {transform} from './hud-geometry.js'
 import {position,rounded} from './hud-data.js'
 import {paint,element,place,faces} from './hud-render.js'
@@ -14,6 +15,7 @@ export function canvas(v,host){
     const anchor=el('i','hud-pivot')
     const camera=faces(v,board)
     const nodes=new Map()
+    const practice=rehearse(v,board,nodes)
     let drag=null,zoom=1,preview=false
     for(const edge of ['nw','n','ne','e','se','s','sw','w']){
         const knob=el('i')
@@ -44,7 +46,7 @@ export function canvas(v,host){
             if(n)paint(n,w,v)
         }
         if(drag?.next){paint(drag.node,drag.next,v);mark(drag.next)}else mark()
-        v.zoomLabel.textContent=zoom===1?'适配':Math.round(zoom*100)+'%'
+        v.zoomLabel.textContent=zoom===1?tr('适配','Fit'):Math.round(zoom*100)+'%'
     }
     const observer=new ResizeObserver(resize)
     observer.observe(area)
@@ -60,6 +62,7 @@ export function canvas(v,host){
         image.hidden=!v.photo||!v.background
         if(!image.hidden&&image.getAttribute('src')!==v.photo)image.src=v.photo
         board.classList.toggle('grid',v.grid);resize()
+        if(preview)practice.refresh()
     }
     function magnify(factor){
         const prev=zoom
@@ -81,9 +84,13 @@ export function canvas(v,host){
         return true
     }
     function toggle(){
+        cancel()
         preview=!preview
+        if(preview)practice.begin()
+        else practice.clear()
         board.classList.toggle('preview',preview)
         mark()
+        v.status()
         return preview
     }
     area.onwheel=e=>{
@@ -92,7 +99,8 @@ export function canvas(v,host){
         magnify(e.deltaY<0?1.25:.8)
     }
     board.onpointerdown=e=>{
-        if(drag||e.button!==0||!e.isPrimary||preview)return
+        if(drag||e.button!==0||!e.isPrimary)return
+        if(preview)return practice.click(e)
         const edge=e.target.dataset.edge||''
         const node=edge?nodes.get(v.selected):e.target.closest('.hud-widget')
         if(!node){v.pick('');return}
@@ -139,6 +147,7 @@ export function canvas(v,host){
         }
     }
     board.ondrop=e=>{
+        if(preview){e.preventDefault();e.stopPropagation();return}
         const path=e.dataTransfer.getData('application/x-tenon-path')
         if(!path)return
         e.preventDefault();e.stopPropagation()
@@ -146,7 +155,7 @@ export function canvas(v,host){
         const at={x:rounded((e.clientX-rect.left)/v.scale),y:rounded((e.clientY-rect.top)/v.scale)}
         guard(()=>v.add('image',path,at))()
     }
-    return {area,draw,mark,reflow:resize,cancel,toggle,magnify,dispose(){
+    return {area,draw,mark,reflow:resize,cancel,toggle,magnify,practice,get preview(){return preview},dispose(){
         observer.disconnect()
         camera.dispose()
         clear()

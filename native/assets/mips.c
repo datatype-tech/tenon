@@ -14,7 +14,7 @@ size_t mip_size(uint32_t w, uint32_t h) {
     return total;
 }
 
-// Queue access for the Bid mip generator.
+/** Queue access for the Bid mip generator. */
 static const DecodedImage* last(const Atlas* a) {
     return a && a->pending ? a->queue + a->pending - 1 : NULL;
 }
@@ -60,8 +60,8 @@ int32_t tenon_texture_commit(int64_t id) {
 
 #include <math.h>
 
-// Fast path for decoded textures on live players. Keep rounding and odd-edge
-// replication identical to engine/assets/mipmaps.bid. All storage is per call.
+/** Fast path for decoded textures on live players. Keep rounding and odd-edge
+ * replication identical to engine/assets/mipmaps.bid. All storage is per call. */
 static unsigned filter_pixel(uint32_t a, uint32_t b, uint32_t c, uint32_t d, const double* lut) {
     unsigned result = 0;
     for (int shift = 0; shift <= 24; shift += 8) {
@@ -94,7 +94,7 @@ static void filter_levels(uint32_t* src, unsigned w, unsigned h, const double* l
     }
 }
 
-static void generate(Atlas* a) {
+void atlas_filter(Atlas* a) {
     double lut[256];
     for (int i = 0; i < 256; ++i) {
         double x = i / 255.0;
@@ -108,14 +108,14 @@ static void generate(Atlas* a) {
 }
 
 #ifndef TENON_PORTABLE
-// The offline packer owns a dedicated atlas until its last mip is compressed.
+/** The offline packer owns a dedicated atlas until its last mip is compressed. */
 const uint32_t* tenon_texture_chain(int64_t id, uint32_t dims[2]) {
     Atlas* a = get_atlas(id);
     if (!a || a->written || a->pending != 1 || !dims || a->queue[0].offset)
         return NULL;
     dims[0] = a->queue[0].width;
     dims[1] = a->queue[0].height;
-    generate(a);
+    atlas_filter(a);
     return a->pixels;
 }
 #endif
@@ -127,7 +127,7 @@ int32_t tenon_texture_filter(int64_t id) {
     if (!a->pending)
         return 1;
 #if defined(TENON_NATIVE_PREVIEW) || defined(TENON_PORTABLE)
-    generate(a);
+    atlas_filter(a);
     return 1;
 #else
     return 2;

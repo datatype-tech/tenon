@@ -1,0 +1,77 @@
+private var list=import("std.collections");
+private var check=import("engine.abilities.schema");
+
+/** A button belongs to at most one ability. Unbound actions are available to Bid and AI. */
+var Actions() => {
+    var names=check.Names();
+    var buttons=list.strings();
+    var holds=list.bools();
+    var cooldowns=list.numbers();
+    var windups=list.numbers();
+    var resources=list.numbers();
+    var costs=list.numbers();
+    var required=check.Links();
+    var blocked=check.Links();
+    var effects=check.Links();
+    var impacts=check.Links();
+    var target_required=check.Links();
+    var target_blocked=check.Links();
+    var limits=list.numbers();
+    var cues=list.strings();
+
+    private var read_one(row,stats,tags,available,used) => {
+        const keys="|id|button|trigger|windup|cooldown|resource|cost|require|block|effects|cue|"+
+            "impacts|targetRequire|targetBlock|maxTargets|";
+        if (!import("engine.logic.schema").fields(row,keys)) return "invalid ability fields";
+        var f=import("engine.tml.fields").Fields(row);
+        const id=f.text("id","");
+        const button=f.text("button","");
+        const trigger=f.text("trigger","press");
+        const cue=f.text("cue","");
+        const cooldown=f.number("cooldown",0.0);
+        const windup=f.number("windup",0.0);
+        const cost=f.number("cost",0.0);
+        const limit=f.number("maxTargets",1.0);
+        const resource=f.text("resource","");
+        if (f.error!="" || !names.add(id) || !check.label(cue)) return "invalid or duplicate ability "+id;
+        if (button!="" && (!check.button(button) || used.has(button))) return "invalid or duplicate button "+button;
+        if (trigger!="press" && (trigger!="hold" || button=="")) return "invalid trigger for "+id;
+        if (button!="") used.add(button);
+        if (!check.integer(cooldown,0,36000) || !check.integer(windup,0,36000)) return "invalid timing for "+id;
+        const slot=stats.names.get(resource);
+        if (!check.integer(cost,0,1000000) || (cost==0.0)!=(resource=="")) return "invalid cost for "+id;
+        if (cost>0.0 && (slot<0 || num(cost)>stats.maximum.get(slot)-stats.minimum.get(slot)))
+            return "unavailable resource for "+id;
+        var seen=list.set();
+        if (!required.read(row,"require",tags,false,seen) || !blocked.read(row,"block",tags,false,seen))
+            return "unknown, duplicate or conflicting tag for "+id;
+        const start=impacts.slots.length();
+        if (!impacts.read(row,"impacts",available,false,list.set())) return "invalid impact effects for "+id;
+        const aimed=start!=impacts.slots.length();
+        if (!f.has("effects") || !effects.read(row,"effects",available,!aimed,list.set())) return "invalid effects for "+id;
+        var receivers=list.set();
+        if (!target_required.read(row,"targetRequire",tags,false,receivers) ||
+            !target_blocked.read(row,"targetBlock",tags,false,receivers)) return "invalid target tags for "+id;
+        if (!check.integer(limit,1,64) || (!aimed && (limit!=1.0 || receivers.length()>0)))
+            return "invalid target settings for "+id;
+        limits.push(num(limit));
+        buttons.push(button);
+        holds.push(trigger=="hold");
+        cooldowns.push(num(cooldown));
+        windups.push(num(windup));
+        resources.push(slot);
+        costs.push(num(cost));
+        cues.push(cue);
+        return "";
+    }
+
+    var read(data,stats,tags,available) => {
+        if (!check.array(data,1,64)) return "expected 1..64 abilities";
+        var used=list.set();
+        for (i in 0..data.length()) {
+            const reason=this.read_one(data.at(i),stats,tags,available,used);
+            if (reason!="") return reason;
+        }
+        return "";
+    }
+}

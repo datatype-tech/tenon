@@ -1,5 +1,5 @@
-// Inspect the same hit that feeds lighting. Match port_attribute, including
-// the triangle hash, so CPU and GPU images can be compared directly.
+/** Inspect the same hit that feeds lighting. Match port_attribute, including
+ * the triangle hash, so CPU and GPU images can be compared directly. */
 fn attributeColor(h:Surface,hit:Hit,z:f32) -> vec3f {
     let face=hit.id;
     let mode=u32(f[9].y);

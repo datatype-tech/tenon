@@ -2,11 +2,8 @@ private var rt=import("native.effects");
 private var m=import("engine.core.math3");
 private var math=import("std.math");
 
-private var rgb(a,i) => [a.get(i),a.get(i+1),a.get(i+2)];
-private var smooth(a,b,x) => {
-    const t=math.min(1.0,math.max(0.0,(x-a)/(b-a)));
-    return t*t*(3.0-2.0*t);
-}
+private var rgb=import("engine.effects.styles").vector;
+private var volume=import("engine.effects.volume");
 
 private var scatter(scene,p) => {
     var light=m.add([0.08,0.08,0.08],m.mul(scene.horizon,0.5));
@@ -20,7 +17,7 @@ private var scatter(scene,p) => {
             if (math.sqrt(r)>a.get(i+10)) continue;
             f/=math.max(0.16,r);
             const cos=m.dot(m.unit(delta),rgb(a,i+4));
-            if (kind==2) f*=smooth(a.get(i+13),a.get(i+12),cos);
+            if (kind==2) f*=volume.smooth(a.get(i+13),a.get(i+12),cos);
             if (kind==3) f*=math.max(0.0,cos);
         }
         light=m.add(light,m.mul(rgb(a,i+7),f));
@@ -29,6 +26,11 @@ private var scatter(scene,p) => {
     return light;
 }
 
+/** Submit particle volumes and their bounds to the frame.
+ * @param frame Native frame receiving the effects.
+ * @param scene Scene containing particles and resolved lighting.
+ * @return Whether the volumes and bounds were submitted successfully.
+ */
 var upload(frame,scene) => {
     if (rt.begin(frame)==0 || !scene.lights.upload(frame,scene.world)) return false;
     scene.effects.volumes.clear();
@@ -48,27 +50,17 @@ var upload(frame,scene) => {
         var hi=[-1e9,-1e9,-1e9];
         for (var i=base;i<math.min(n,base+16);i++) {
             const j=i*24;
-            const pos=rgb(a,j);
-            const vel=rgb(a,j+3);
-            const axis=m.unit(vel);
-            const t=a.get(j+6)/a.get(j+7);
-            const k=smooth(0.0,1.0,t);
-            var col=m.add(m.mul(rgb(a,j+9),1.0-k),m.mul(rgb(a,j+12),k));
-            const radius=math.max(0.001,a.get(j+15)*(1.0-t)+a.get(j+16)*t);
-            var alpha=a.get(j+17)*(1.0-smooth(0.18,1.0,t));
+            var v=volume.sample(a,j);
             if (a.get(j+8)==0.0) {
-                const illumination=scatter(scene,pos);
-                for (q in 0..3) col[q]*=illumination[q];
-            } else alpha=-alpha;
-            const speed=math.sqrt(m.dot(vel,vel));
-            const ratio=math.max(0.01,radius/(radius+speed*a.get(j+23)));
-            for (x in [pos[0],pos[1],pos[2],radius,axis[0],axis[1],axis[2],ratio,
-                       col[0],col[1],col[2],alpha]) scene.effects.volumes.push(x);
-            if (rt.put(frame,pos[0],pos[1],pos[2],radius,axis[0],axis[1],axis[2],ratio,
-                       col[0],col[1],col[2],alpha)==0) return false;
+                const illumination=scatter(scene,[v[0],v[1],v[2]]);
+                for (q in 0..3) v[q+8]*=illumination[q];
+            }
+            for (x in v) scene.effects.volumes.push(x);
+            if (rt.put(frame,v[0],v[1],v[2],v[3],v[4],v[5],v[6],v[7],v[8],v[9],v[10],v[11])==0) return false;
+            const extent=v[3]/v[7];
             for (q in 0..3) {
-                lo[q]=math.min(lo[q],pos[q]-radius/ratio);
-                hi[q]=math.max(hi[q],pos[q]+radius/ratio);
+                lo[q]=math.min(lo[q],v[q]-extent);
+                hi[q]=math.max(hi[q],v[q]+extent);
             }
         }
         const center=m.mul(m.add(lo,hi),0.5);

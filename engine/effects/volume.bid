@@ -1,0 +1,27 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var vec=import("engine.effects.styles").vector;
+
+var smooth(a,b,x) => {
+    const t=math.min(1.0,math.max(0.0,(x-a)/(b-a)));
+    return t*t*(3.0-2.0*t);
+}
+
+/** Project one particle into the ellipsoid used by both render backends and the editor.
+ * @param a Packed integration state.
+ * @param j Offset of the particle in that state.
+ * @return Centre and radius, axis and aspect ratio, linear RGB and signed extinction.
+ */
+var sample(a,j) => {
+    const vel=vec(a,j+3);
+    const speed=math.sqrt(m.dot(vel,vel));
+    const axis=speed<1e-12 ? [0.0,0.0,0.0] : m.mul(vel,1.0/speed);
+    const t=a.get(j+6)/a.get(j+7);
+    const k=smooth(0.0,1.0,t);
+    const col=m.add(m.mul(vec(a,j+9),1.0-k),m.mul(vec(a,j+12),k));
+    const radius=math.max(0.001,a.get(j+15)*(1.0-t)+a.get(j+16)*t);
+    const alpha=a.get(j+17)*(1.0-smooth(0.18,1.0,t));
+    const ratio=math.max(0.01,radius/(radius+speed*a.get(j+23)));
+    return [a.get(j),a.get(j+1),a.get(j+2),radius,axis[0],axis[1],axis[2],ratio,
+            col[0],col[1],col[2],a.get(j+8)==0.0 ? alpha : -alpha];
+}

@@ -1,0 +1,18 @@
+#version 460
+layout(local_size_x=8,local_size_y=8) in;
+layout(set=0,binding=3,rgba32f) writeonly uniform image2D hdr;
+
+/** Emulate a provider that writes an HDR output. An extra dispatch row injects a fault. */
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(hdr);
+    if (any(greaterThanEqual(p, size)))
+        return;
+    vec3 rgb = vec3(p.x * (1.0 / 64.0) - 0.25, p.y * (1.0 / 128.0),
+                    float((p.x * p.y) % 255) * (1.0 / 1024.0));
+    if (p.x < 6)
+        rgb = vec3(0.0, 1.0, 0.0);
+    if (p == size - 1 && int(gl_NumWorkGroups.y) > (size.y + 7) / 8)
+        rgb.b = uintBitsToFloat(0x7fc00000u);
+    imageStore(hdr, p, vec4(rgb, 1.0));
+}

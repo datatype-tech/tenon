@@ -1,7 +1,7 @@
 private var api=import("native.environment");
 private var rgb(frame,slot,v) => api.color(frame,slot,v[0],v[1],v[2])==1;
 
-// State is owned by the render frame. Workers never access Bid collections.
+/** State is owned by the render frame. Workers never access Bid collections. */
 var configure(id,sky,water) => {
     if (!sky.parallel || (!sky.active && !water.enabled()) || water.count()>32) return 2;
     const status=api.begin(id,sky.active ? 1 : 0,sky.time,sky.speed,sky.wet,sky.cover,sky.flash,

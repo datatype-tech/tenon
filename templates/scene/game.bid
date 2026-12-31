@@ -1,5 +1,5 @@
-// A scene-first project. Change the starting level in main.bid.
-// All gameplay input goes through the same fixed-step command used by replays.
+/** A scene-first project. Change the starting level in main.bid.
+ * All gameplay input goes through the same fixed-step command used by replays. */
 private var math=import("std.math");
 private var trace=import("tenon.engine.debug.script");
 private var j=import("std.json");
@@ -37,7 +37,7 @@ var Gallery() => {
     }
     var step(command) => {
         ticks++;
-        if (command.reset) { yaw=0.0; zoom=1.0; paused=false; auto_turn=false; return true; }
+        if (command.reset) { yaw=0.0; zoom=1.0; paused=false; auto_turn=false; return scene.fx.reset(scene.world,scene.effects); }
         if (command.pause) paused=!paused;
         if (paused) return true;
         if (command.jump || command.start) auto_turn=!auto_turn;
@@ -48,7 +48,7 @@ var Gallery() => {
         if (trace.tracking("view")) trace.mark("view","game.bid",48,j.object()
             .put("yaw",j.from_number(yaw)).put("zoom",j.from_number(zoom))
             .put("auto",j.from_bool(auto_turn)));
-        return true;
+        return scene.fx.advance(scene.world,scene.effects,1.0/60.0);
     }
     var pilot() => {
         var command=import("tenon.engine.gameplay.command").Command();
@@ -57,6 +57,7 @@ var Gallery() => {
         return command;
     }
     var draw(frame,capture) => {
+        capture.interpolate=!paused;
         var view=lens;
         view.orbit(yaw,zoom);
         if (view.focus>0.0 && view.ortho_height==0.0) view.focus*=zoom;
@@ -67,6 +68,14 @@ var Gallery() => {
     var live(seconds) => true;
     var stats() => print("Gallery | {num} ticks | {str}\n",ticks,path);
     var end(success) => { scene.release(); return true; }
+}
+
+/** An isolated viewer only receives editor-owned entry data and project assets. */
+var preview(path) => {
+    const fs=import("std.fs");
+    if (fs.exists("editor.walk"))
+        return import("tenon.engine.gameplay.walkthrough").start(path,fs.read("editor.walk"));
+    return start(path);
 }
 
 var start(path) => {

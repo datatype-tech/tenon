@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
-// Drive the time picker and then take control with identical deterministic
-// commands. Neither restoring nor making a new recording should shift a tick.
+/** Drive the time picker and then take control with identical deterministic
+ * commands. Neither restoring nor making a new recording should shift a tick. */
 export async function restore({script, load, result, capture, ticks, tape, expected}) {
     const point = ticks / 2;
     const slider = await script(`(() => {

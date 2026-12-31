@@ -1,11 +1,11 @@
-import {act,state as S,$,el,btn,input,span,toast,textOf,modified,api,demo,tabFor,source} from './core.js'
+import {tr,act,state as S,$,el,btn,input,span,toast,textOf,modified,api,demo,tabFor,source} from './core.js'
 import {panel} from './dialogs.js'
 import {change,codeView} from './editor.js'
 import {renameSites,scripts} from './symbols.js'
 import {applyRename} from './batch-history.js'
 
 function row(doc,site,i,previews) {
-    const node=btn(null,'转到第 '+site.line+' 行',()=>$('modal').close('at-'+i),'','rename-hit row')
+    const node=btn(null,tr('转到第 '+site.line+' 行','Go to line '+site.line),()=>$('modal').close('at-'+i),'','rename-hit row')
     const code=el('code','truncate')
     const next=el('ins')
     node.classList.toggle('decl',site.isDeclaration)
@@ -14,7 +14,7 @@ function row(doc,site,i,previews) {
         span(doc.slice(site.to,site.to+100).split('\n',1)[0],'rename-after truncate'))
     previews.push(next)
     node.append(span(site.line,'number'),code)
-    if(site.isDeclaration)node.append(span('定义','small'))
+    if(site.isDeclaration)node.append(span(tr('定义','Definition'),'small'))
     return node
 }
 function groupEdits(found,next){
@@ -36,56 +36,56 @@ function drafts(found,value) {
 }
 function current({watch}){
     if(!watch)return
-    if(scripts().length!==watch.size)throw Error('工程文件已变化，请重新查看引用')
+    if(scripts().length!==watch.size)throw Error(tr('工程文件已变化，请重新查看引用','Project files changed. Check references again.'))
     for(const [path,text] of watch){
-        if(source(path)!==text||!S.files.has(path))throw Error('草稿已变化 · '+path+'，请重新查看引用')
+        if(source(path)!==text||!S.files.has(path))throw Error(tr('草稿已变化 · ','Draft changed · ')+path+tr('，请重新查看引用','. Check references again.'))
     }
 }
 async function apply(found,value){
     const pending=[]
     const edits=groupEdits(found,value)
-    // Read and validate every participant before dispatching any edit.
+    /** Read and validate every participant before dispatching any edit. */
     for(const [path,changes] of edits){
         const t=tabFor(path)||await act.open(path,'source',false)
-        if(!t?.cm||!t.editable)throw Error('无法编辑 '+path)
+        if(!t?.cm||!t.editable)throw Error(tr('无法编辑 ','Cannot edit ')+path)
         pending.push([t,changes])
     }
     if(found.watch){
         const {files}=await api('sources')
         if(Object.keys(files).some(p=>p.endsWith('.bid')&&!found.watch.has(p)))
-            throw Error('脚本列表已变化，请刷新工程')
+            throw Error(tr('脚本列表已变化，请刷新工程','Script list changed. Refresh the project.'))
         for(const [path,text] of found.watch){
-            if(files[path]!== (tabFor(path)?.saved??text))throw Error('文件已变化 · '+path+'，请刷新工程')
+            if(files[path]!== (tabFor(path)?.saved??text))throw Error(tr('文件已变化 · ','File changed · ')+path+tr('，请刷新工程','. Refresh the project.'))
         }
     }
     current(found)
     for(const [tab] of pending)if(tabFor(tab.path)!==tab||textOf(tab)!==found.files.get(tab.path).text)
-        throw Error('草稿已变化，请重新查看引用')
+        throw Error(tr('草稿已变化，请重新查看引用','Draft changed. Check references again.'))
     applyRename(pending,change)
 }
 async function preview(tab,found,rename){
     const {item,sites,conflict,files}=found
-    const title=rename?'重命名 Bid 符号':'Bid 引用'
+    const title=rename?tr('重命名 Bid 符号','Rename Bid symbol'):tr('Bid 引用','Bid references')
     const doc=tab.cm.doc,name=item.name,body=el('div','stack')
     const path=el('div','row small muted')
-    path.append(span(files.size>1?files.size+' 个文件':item.symbol.path,'fill truncate'),span(item.kind+'  ·  '+sites.length+' 处'))
-    const form=el('div','row'),field=input('新名称',name),status=span('','muted small')
+    path.append(span(files.size>1?files.size+tr(' 个文件',' files'):item.symbol.path,'fill truncate'),span(item.kind+'  ·  '+sites.length+tr(' 处',' occurrences in drafts')))
+    const form=el('div','row'),field=input(tr('新名称','New name'),name),status=span('','muted small')
     status.setAttribute('role','status')
     field.maxLength=256;field.id='rename-name'
     form.append(field)
-    const verify=btn('CircleCheck','用 Bid 检查修改后的草稿',async()=>{
+    const verify=btn('CircleCheck',tr('用 Bid 检查修改后的草稿','Check edited draft with Bid'),async()=>{
         const value=field.value
-        verify.disabled=true;status.classList.remove('error');status.textContent='正在检查 Bid 草稿…'
+        verify.disabled=true;status.classList.remove('error');status.textContent=tr('正在检查 Bid 草稿…','Checking Bid draft…')
         try{
             current(found)
             const answer=await api('check',{path:item.symbol.path,files:drafts(found,value)})
             if(value!==field.value)return
-            status.textContent=answer.ok?'Bid 草稿检查通过':answer.issues?.[0]?.message||'Bid 检查未通过'
+            status.textContent=answer.ok?tr('Bid 草稿检查通过','Bid draft checks passed'):answer.issues?.[0]?.message||tr('Bid 检查未通过','Bid checks failed')
             status.classList.toggle('error',!answer.ok)
         }catch(e){
             if(value===field.value){status.textContent=e.message;status.classList.add('error')}
         }finally{if(value===field.value)verify.disabled=!!conflict(value)}
-    },'检查草稿','solid',14)
+    },tr('检查草稿','Check draft'),'solid',14)
     if(!demo)form.append(verify)
     const list=el('div','rename-sites scroller')
     const previews=[]
@@ -97,14 +97,14 @@ async function preview(tab,found,rename){
         }
         list.append(row(files.get(s.path).text,s,i,previews))
     })
-    if(sites.length>300)list.append(span('仅列出前 300 处，共 '+sites.length+' 处','muted small'))
+    if(sites.length>300)list.append(span(tr('仅列出前 300 处，共 ','Showing the first 300 of ')+sites.length+tr(' 处',' occurrences in drafts'),'muted small'))
     body.append(path)
-    if(item.exported)body.append(span('导出名称也会改变，发布前请同步工程外的调用方。','muted small'))
+    if(item.exported)body.append(span(tr('导出名称也会改变，发布前请同步工程外的调用方。','This changes the exported name. Update external callers before release.'),'muted small'))
     if(rename)body.append(form,status)
     body.append(list)
-    const actions=[['','取消']]
-    if(rename)actions.push(['apply','应用到草稿','primary','Pencil'])
-    else if(tab.editable)actions.push(['rename','重命名','primary','Pencil'])
+    const actions=[['',tr('取消','Cancel')]]
+    if(rename)actions.push(['apply',tr('应用到草稿','Apply to draft'),'primary','Pencil'])
+    else if(tab.editable)actions.push(['rename',tr('重命名','Rename'),'primary','Pencil'])
     const result=panel(title+' · '+name,body,actions,'rename-box')
     if(rename){
         const apply=$('modal').querySelector('[data-answer=apply]')
@@ -115,7 +115,7 @@ async function preview(tab,found,rename){
                 cell.parentElement.classList.toggle('rewrite',!reason)
             }
             apply.disabled=verify.disabled=!!reason
-            status.textContent=reason||'一次撤销可还原全部 '+sites.length+' 处修改'
+            status.textContent=reason||tr('一次撤销可还原全部 ','One undo restores all ')+sites.length+tr(' 处修改',' edits')
             status.classList.toggle('error',!!reason&&field.value!==name)
         }
         field.onkeydown=e=>{
@@ -127,7 +127,7 @@ async function preview(tab,found,rename){
     }
     const answer=await result
     if(!answer)return
-    if(S.tab!==tab||tab.cm.doc!==doc)throw Error('内容已经变化，请重新查看引用')
+    if(S.tab!==tab||tab.cm.doc!==doc)throw Error(tr('内容已经变化，请重新查看引用','Content changed. Check references again.'))
     current(found)
     if(answer.startsWith('at-')){
         const site=sites[+answer.slice(3)]
@@ -139,18 +139,18 @@ async function preview(tab,found,rename){
     if(reason)throw Error(reason)
     await apply(found,field.value)
     codeView()?.focus()
-    toast('已重命名 '+sites.length+' 处 · '+field.value)
+    toast(tr('已重命名 ','Renamed ')+sites.length+tr(' 处 · ',' matches · ')+field.value)
 }
 export async function symbolAction(rename=false) {
     const tab=S.tab
     const head=tab?.cm?.selection.main.head
     const word=tab?.cm?.wordAt(head)
-    if(!word)return toast('请将光标放在标识符上')
-    if(rename&&(!tab.editable||tab.kind!=='script'))return toast('请打开可编辑的 Bid 脚本')
+    if(!word)return toast(tr('请将光标放在标识符上','Place the cursor on an identifier'))
+    if(rename&&(!tab.editable||tab.kind!=='script'))return toast(tr('请打开可编辑的 Bid 脚本','Open an editable Bid script'))
     const found=tab.kind==='script'&&renameSites(tab.path,head)
     if(!found||found.reason){
         if(!rename)return act.search(tab.cm.sliceDoc(word.from,word.to),true)
-        return toast(found?.reason||'请选择变量、形参或工程内的模块声明','error')
+        return toast(found?.reason||tr('请选择变量、形参或工程内的模块声明','Select a variable, parameter or project module declaration'),'error')
     }
     await preview(tab,found,rename)
 }

@@ -1,0 +1,64 @@
+#modal.processor-dialog{width:min(990px,96vw);max-height:94dvh;gap:13px}
+.processor-body{display:grid;grid-template-columns:260px minmax(0,1fr);gap:10px;min-height:0;overflow:auto;font-size:12px}
+.processor-buses{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;
+    background:#121417;border:1px solid #32343b;border-radius:8px;padding:4px}
+.processor-buses button.solid{display:flex;justify-content:space-between;height:34px;min-width:0;
+    padding-inline:12px;background:transparent;color:var(--sub);border-color:transparent;font-size:12px}
+.processor-buses .processor-size{font:11px var(--code);color:var(--muted)}
+.processor-buses button:enabled:hover{background:#2a2c32}
+.processor-buses button[aria-pressed=true]{border-color:#794938;background:#432e28;color:#ffb39e}
+.processor-buses button[aria-pressed=true] .processor-size{color:#ffb39e}
+.processor-bar,.processor-info{grid-column:1/-1}
+.processor-bar,.processor-top,.processor-links,.processor-monitor .row{gap:8px;flex-wrap:wrap}
+.processor-bar button,.processor-top button,.processor-monitor button{height:30px;padding:0 12px}
+.processor-rail,.processor-settings,.processor-monitor{min-width:0;background:#1b1d21;border-radius:7px;
+    border:1px solid #393d45}
+.processor-info{font-size:12px;color:var(--muted);min-height:19px}
+.processor-info.bad,.processor-level.hot{color:var(--red)}
+.processor-rail{display:flex;flex-direction:column;overflow:hidden}
+.processor-top{padding:11px;border-bottom:1px solid #343741}
+#modal .processor-body :is(input,select){height:30px;font-size:12px}
+.processor-body select{flex:1;background:#141619}
+.processor-rack{flex:1;position:relative;min-height:290px;overflow:auto;
+    background:radial-gradient(#313640 1px,transparent 1px) 0 0/16px 16px,#15171b}
+.processor-stack{position:absolute;inset:0 0 auto;padding:5px 12px 5px 54px}
+.processor-stack svg{position:absolute;inset:0 auto auto 0;pointer-events:none}
+.processor-stack path{fill:none;stroke:#596975;stroke-width:2}
+.processor-stack path.chosen{stroke:var(--accent)}
+.processor-stack .processor-item{width:100%;height:46px;display:flex;align-items:center;gap:12px;padding:0 10px;
+    margin-bottom:12px;border-radius:6px;text-align:left;background:#23262b;border:1px solid #424852;position:relative}
+.processor-item span:first-child,.processor-item span:last-child{color:var(--muted);font:11px var(--code)}
+.processor-item:before{content:"";position:absolute;left:-5px;background:#91a4b0;width:8px;height:8px;
+    border-radius:50%;border:1px solid #1a1e25}
+.processor-stack button[aria-pressed=true]{background:#3c2d2a;border-color:var(--accent);color:var(--white)}
+.processor-stack button[aria-pressed=true]:before{background:var(--accent)}
+.processor-stack .output span:last-child{color:var(--green)}
+.processor-stack .output:after{content:'OUT';position:absolute;top:100%;right:9px;background:#244535;padding:1px 5px;
+    color:#adf1cc;font:10px var(--code);border-radius:0 0 4px 4px}
+.processor-detail,.processor-settings,.processor-monitor{display:flex;flex-direction:column;gap:10px}
+.processor-detail{min-width:0}
+.processor-settings,.processor-monitor{padding:13px 16px}
+.processor-settings{flex:1;min-height:207px}
+.processor-monitor canvas{width:100%;height:auto;background:#121417;border:1px solid #282c31;border-radius:4px}
+.processor-heading,.processor-monitor .fill{font-size:13px;font-weight:550;color:var(--white)}
+.processor-level{font:12px var(--code);white-space:pre;color:var(--green)}
+.processor-links{margin-bottom:4px}
+.processor-links select{min-width:96px}
+.processor-param{display:grid;grid-template-columns:65px minmax(50px,1fr) 81px 30px;align-items:center;gap:8px}
+.processor-param input[type=range]{width:100%;margin:0;accent-color:var(--accent)}
+.processor-param input[type=number]{text-align:right;background:#131519}
+.processor-monitor button[aria-pressed=true]{background:#1e473a;color:#a0ebc7}
+@media(max-width:750px){
+    #modal.processor-dialog{padding:13px}
+    .processor-body{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content}
+    .processor-rail{height:272px}
+    .processor-rack{min-height:0}
+    .processor-settings,.processor-monitor{padding:12px}
+    .processor-param{grid-template-columns:54px minmax(38px,1fr) 68px 25px;gap:5px}
+    .processor-buses{gap:2px}
+    .processor-buses button.solid{padding:4px;flex-direction:column;gap:2px;height:43px;font-size:11px}
+    .processor-bar{gap:5px}
+    .processor-bar button{padding:0 7px}
+    .processor-level{font-size:11px}
+}
+@container cut (max-width:435px){.cut-transport{overflow-x:auto;overflow-y:hidden}}

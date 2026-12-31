@@ -39,7 +39,7 @@ static void punctual(FILE* out, const Scene* s) {
     for (unsigned i = 0; i < s->light_count; i++) {
         Light l = s->lights[i];
         int kind = (int)l.position.w;
-        // glTF has no rectangle. Other readers see a point, Tenon metadata keeps both sides below.
+        /** glTF has no rectangle. Other readers see a point, Tenon metadata keeps both sides below. */
         const char* type = kind == 0 ? "directional" : kind == 2 ? "spot" : "point";
         double power = fmax(l.energy.x, fmax(l.energy.y, l.energy.z));
         fprintf(out, "%s{\"type\":\"%s\",\"intensity\":%.9g,\"color\":[", i ? "," : "", type,

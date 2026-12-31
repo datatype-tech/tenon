@@ -2,6 +2,7 @@ index.html
 player.css
 player.js
 workers.js
+bundles.js
 pixels.js
 trace-worker.js
 theme.css

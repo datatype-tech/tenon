@@ -1,0 +1,125 @@
+/** Forward and backward reaching IK. Coordinates are relative to the chain root,
+ * expressed in its parent's axes. Pose translations and twist are preserved. */
+private var sk=import("engine.animation.skeleton");
+private var q=import("engine.animation.quaternion");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var c=import("std.collections");
+private var rotate=import("engine.animation.ik").rotate;
+private var length(v) => math.sqrt(m.dot(v,v));
+private const origin=[0.0,0.0,0.0];
+const capacity=32;
+
+var count(s,root,tip) => {
+    if (root<0 || tip<0 || root>=s.count() || tip>=s.count()) return -1;
+    var i=tip;
+    for (k in 0..capacity) {
+        if (i<0 || i>=s.count() || s.fixed.get(i)) return -1;
+        if (i==root) return k;
+        i=s.parents.get(i);
+    }
+    return -1;
+}
+
+var Chain() => {
+    private var points=c.doubles();
+    private var radii=c.doubles();
+    private var joints=c.numbers();
+    private var n=0;
+    private var total=0.0;
+    var error=0.0;
+    private var write(i,v) => {
+        for (j in 0..3) points.set(i*3+j,v[j]);
+    }
+    private var point(i) => sk.vec(points,3*i);
+
+    /** Project onto a neighbour's sphere. The fallback handles coincident joints. */
+    private var project(i,base,edge) => {
+        const p=this.point(base);
+        var axis=m.unit(m.sub(this.point(i),p));
+        if (m.dot(axis,axis)<0.5) axis=[0.0,1.0,0.0];
+        this.write(i,m.add(p,m.mul(axis,radii.get(edge))));
+    }
+    private var setup(rig,root,tip) => {
+        const s=rig.skeleton;
+        n=count(s,root,tip);
+        if (n<1) return false;
+        while (joints.length()<=n) {
+            joints.push(0); radii.push(0.0);
+            for (k in 0..3) points.push(0.0);
+        }
+        var current=tip;
+        for (i in 0..n+1) {
+            joints.set(n-i,current);
+            current=s.parents.get(current);
+        }
+        total=0.0;
+        var rot=q.identity;
+        this.write(0,origin);
+        for (i in 0..n) {
+            const offset=10*joints.get(i);
+            for (k in 7..10) if (!(math.abs(rig.pose.get(offset+k)-1.0)<1e-5)) return false;
+            rot=q.unit(q.multiply(rot,q.read(rig.pose,offset+3)));
+            const edge=rotate(rot,sk.vec(rig.pose,10*joints.get(i+1)));
+            const size=length(edge);
+            if (!(size>1e-7 && size<1e8)) return false;
+            radii.set(i,size);
+            total+=size;
+            this.write(i+1,m.add(this.point(i),edge));
+        }
+        return true;
+    }
+
+    /** A straight chain aimed inward otherwise has no preferred bending plane. */
+    private var seed(goal,pole) => {
+        const end=this.point(n);
+        const axis=m.unit(end);
+        if (math.abs(length(end)-total)>total*1e-6 ||
+            length(m.cross(axis,goal))>total*1e-6) return;
+        var up=m.unit(m.sub(pole,m.mul(axis,m.dot(axis,pole))));
+        if (m.dot(up,up)<0.5) up=m.unit(m.cross(axis,math.abs(axis[2])>0.9 ? [1.0,0.0,0.0] : [0.0,0.0,1.0]));
+        for (i in 1..n) {
+            const height=0.1*total*math.sin(math.pi*i/n);
+            this.write(i,m.add(this.point(i),m.mul(up,height)));
+        }
+    }
+
+    private var reach(goal,pole) => {
+        if (length(goal)>=total) {
+            const axis=m.unit(goal);
+            for (i in 0..n) this.write(i+1,m.add(this.point(i),m.mul(axis,radii.get(i))));
+            return;
+        }
+        if (length(m.sub(this.point(n),goal))<total*1e-7) return;
+        this.seed(goal,pole);
+        for (step in 0..32) {
+            this.write(n,goal);
+            for (k in 0..n) this.project(n-1-k,n-k,n-1-k);
+            this.write(0,origin);
+            for (i in 0..n) this.project(i+1,i,i);
+            if (length(m.sub(this.point(n),goal))<total*1e-6) break;
+        }
+    }
+
+    /** Blend against the original local rotations, using the solved parent
+     * for the next joint so a fractional weight is never compounded. */
+    var solve(rig,root,tip,goal,pole,weight) => {
+        if (!(weight>=0.0 && weight<=1.0) || !math.finite(length(goal)+length(pole)) ||
+            !this.setup(rig,root,tip)) return false;
+        this.reach(goal,pole);
+        error=length(m.sub(this.point(n),goal));
+        var parent=q.identity;
+        for (i in 0..n) {
+            const offset=10*joints.get(i)+3;
+            const current=q.read(rig.pose,offset);
+            const edge=sk.vec(rig.pose,10*joints.get(i+1));
+            const next=m.sub(this.point(i+1),this.point(i));
+            const direction=rotate(q.inverse(parent),next);
+            const delta=q.between(rotate(current,edge),direction);
+            const solved=q.unit(q.multiply(delta,current));
+            if (weight>0.0) q.write(rig.pose,offset,q.slerp(current,solved,weight));
+            parent=q.unit(q.multiply(parent,solved));
+        }
+        return true;
+    }
+}

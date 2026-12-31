@@ -63,8 +63,8 @@ var Voyage() => {
                 if (!film.timeline.advance(opening/60.0-film.timeline.time)) return false;
                 for (cue in film.timeline.fired) sound.cue(cue);
             }
-            if (sound.ready && !film.speech.sync(sound.mix,previous,
-                film.timeline.paused || film.timeline.ended)) return false;
+            if (sound.ready && !film.sync_audio(sound.mix,previous,
+                film.timeline.paused || film.timeline.ended,1.0)) return false;
             sound.tick(game,1.0,film.timeline.paused);
             if (film.timeline.ended) { scene_cut=true; hud.tick(game.phase); }
             return true;
@@ -111,6 +111,7 @@ var Voyage() => {
     }
 
     var draw(id,capture) => {
+        capture.interpolate=film.timeline.ended ? game.phase=="running" && !hud.panel.active : !film.timeline.paused;
         const t=(game.time+opening)/60.0;
         capture.weather.time=t;
         capture.weather.style=hud.panel.style();

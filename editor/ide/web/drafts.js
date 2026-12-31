@@ -1,42 +1,50 @@
-// Browser-local crash recovery is separate from on-disk revisions and explicit Save.
-import {key,state as S,modified,setting,dirty,debounce,log,tabFor,textOf,on} from './core.js'
-let db
-function connect() {
-    return db??=new Promise((resolve,reject)=>{
-        const request=indexedDB.open('tenon-editor-v1',1)
-        request.onupgradeneeded=()=>request.result.createObjectStore('drafts')
-        request.onsuccess=()=>resolve(request.result)
-        request.onerror=()=>reject(request.error)
-    })
-}
-async function operation(name,method,value) {
-    const db=await connect()
-    return new Promise((resolve,reject)=>{
-        const tx=db.transaction('drafts',method==='get'?'readonly':'readwrite')
-        const store=tx.objectStore('drafts')
-        const id=key('buffer.'+name)
-        const request=method==='put'?store.put(value,id):store[method](id)
-        tx.oncomplete=()=>resolve(request.result)
-        tx.onabort=()=>reject(tx.error)
-    })
-}
-let warned=false
-function warn(e) {
-    if(warned)return
-    warned=true;log('本地草稿库不可用 · '+e.message,'warning')
-}
-export const recover=name=>operation(name,'get').catch(warn)
-export const discard=name=>operation(name,'delete').catch(warn)
+import {state as S,modified,setting,dirty,debounce,textOf,on} from './core.js'
+import {sessionKey} from './journal-owner.js'
+import {persist,remove,stamp} from './journal.js'
+export {recover} from './journal.js'
+
 const timers=new WeakMap()
-export function record(tab) {
+
+function snapshot(tab){
+    const fields=tab.fields?.size?structuredClone(tab.fields):undefined
+    return {revision:tab.revision,text:textOf(tab),fields,fieldSource:tab.fieldSource,
+        base:'mergeBase' in tab?tab.mergeBase:tab.saved,conflict:!!tab.conflict,time:stamp()}
+}
+
+/** Cancel a pending save before discarding or moving its owning tab. */
+export function discard(tab){
+    timers.get(tab)?.cancel()
+    return remove(tab.path)
+}
+
+export function flush(tab,urgent=false){
+    if(!tab.editable||!S.tabs.includes(tab))return
+    timers.get(tab)?.cancel()
+    if(!dirty(tab))return discard(tab)
+    return persist(tab.path,snapshot(tab),urgent)
+}
+
+export function record(tab){
     if(!tab.editable)return
-    if(!timers.has(tab))timers.set(tab,debounce(()=>{
-        if(!S.tabs.includes(tab))return
-        if(!dirty(tab))return discard(tab.path)
-        operation(tab.path,'put',{revision:tab.revision,text:textOf(tab),fields:tab.fields,fieldSource:tab.fieldSource,time:Date.now()}).catch(warn)
-    },260))
+    if(!timers.has(tab))timers.set(tab,debounce(()=>flush(tab),240))
     timers.get(tab)()
 }
+
+/** Keep the actual editor state, selection and undo history when a server move races with input. */
+export function relocateDraft(tab,path){
+    const old=tab.path
+    timers.get(tab)?.cancel()
+    tab.path=path
+    if(!tab.editable)return
+    if(!dirty(tab))return remove(old)
+    return flush(tab,true).then(saved=>saved&&remove(old))
+}
+
+function emergency(){
+    for(const tab of modified())flush(tab,true)
+    if(document.body.dataset.ready==='true')remember()
+}
+
 function location(t){
     const result={path:t.path,mode:t.mode}
     if(t.cm){
@@ -57,14 +65,16 @@ export function restorePosition(t,info){
 export function remember() {
     if(!S.project||!S.tab&&!S.tabs.length&&document.body.dataset.ready!=='true')return
     const tabs=S.tabs.filter(t=>t.kind!=='player').map(location)
-    setting('session',{tabs,active:S.tab?.path,pair:S.pair?.map(t=>t.path)})
+    setting(sessionKey(),{tabs,active:S.tab?.path,pair:S.pair?.map(t=>t.path)})
 }
 export function protectTabs() {
     const schedule=debounce(remember,300)
     on('cursor',schedule);on('scrolled',schedule)
-    addEventListener('pagehide',()=>{if(document.body.dataset.ready==='true')remember()})
+    addEventListener('pagehide',emergency)
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)emergency()})
     addEventListener('beforeunload',e=>{
         if(!modified().length)return
+        emergency()
         e.preventDefault();e.returnValue=''
     })
 }

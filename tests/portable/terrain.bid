@@ -5,10 +5,12 @@ private const zero=[0.0,0.0,0.0];
 private const one=[1.0,1.0,1.0];
 
 private var Waves() => {
+    var scale=1.0;
+    var center=0.0;
     var sample(x,z) => {
         const u=6.283185307179586*x;
-        const v=6.283185307179586*z;
-        return [0.27*(math.sin(u)+math.sin(v)),-1.69646*math.cos(u),1.0,-1.69646*math.cos(v)];
+        const v=6.283185307179586*(z*scale+center);
+        return [0.27*(math.sin(u)+math.sin(v)),-1.69646*math.cos(u),1.0,-1.69646*scale*math.cos(v)];
     }
 }
 
@@ -20,8 +22,8 @@ private var Hill() => {
     }
 }
 
-// The high-density panel lies outside both views. It can cast a shadow,
-// but should never require full detail with a positive error threshold.
+/** The high-density panel lies outside both views. It can cast a shadow,
+ * but should never require full detail with a positive error threshold. */
 private var panel(scene,mat) => {
     const geo=scene.geometry;
     for (j in 0..33) for (i in 0..33) {
@@ -42,6 +44,7 @@ var Game() => {
     private var frame_no=0;
     private var top=0;
     private var base=0;
+    private var south=0;
     var begin(cfg) => {
         const mat=scene.material([0.01,0.64,0.14],0.0,0.76);
         top=scene.add("Hill",0,"terrain",mat,zero,zero,one);
@@ -87,8 +90,44 @@ var Game() => {
         return extra==(frame_no==7 || frame_no==9 ? 0 : 56) &&
             scene.terrain.metric(f,base,9)==(frame_no==7 ? 0 : 1);
     }
+    private var split(f,capture) => {
+        capture.detail=0.05;
+        const m=import("tenon.engine.core.math3");
+        scene.camera.eye=[-4.0,5.0,0.0];
+        scene.camera.target=zero;
+        scene.camera.ortho_height=3.0;
+        const mat=scene.world.material(top);
+        south=scene.add("SE",0,"terrain",mat,[2.0,0.0,2.0],zero,one);
+        if (!scene.terrain.detach(base) || !scene.terrain.budget(21) ||
+            !scene.world.set_local(top,m.transform([-4.0,0.0,0.0],zero,one)) ||
+            !scene.world.set_local(base,m.transform([2.0,0.0,-2.0],zero,one)) ||
+            !scene.terrain.attach(base,Waves(),4.0,16,-1.0,1.0,4,0.05) ||
+            !scene.terrain.attach(south,Waves(),4.0,32,-1.0,1.0,16,0.05)) return false;
+        if (!scene.terrain.connect_span(top,south,"x",0.5,1.0,0.0,1.0) ||
+            !scene.terrain.connect_span(top,base,"x",0.0,0.5,0.0,1.0) ||
+            !scene.terrain.connect(base,south,"z") || !capture.render(f,scene)) return false;
+        return scene.terrain.metric(f,top,8)==40 && scene.terrain.metric(f,top,9)==2;
+    }
+    private var uneven(f,capture) => {
+        capture.detail=0.05;
+        const m=import("tenon.engine.core.math3");
+        const north=Waves(); north.scale=0.75; north.center= -2.5;
+        const low=Waves(); low.scale=1.25; low.center=1.5;
+        if (!scene.terrain.detach(base) || !scene.terrain.detach(south) ||
+            !scene.world.set_local(base,m.transform([2.0,0.0,-2.5],zero,[1.0,1.0,0.75])) ||
+            !scene.world.set_local(south,m.transform([2.0,0.0,1.5],zero,[1.0,1.0,1.25])) ||
+            !scene.terrain.attach(base,north,4.0,16,-1.0,1.0,4,0.05) ||
+            !scene.terrain.attach(south,low,4.0,32,-1.0,1.0,16,0.05) ||
+            !scene.terrain.connect_span(top,base,"x",0.0,0.375,0.0,1.0) ||
+            !scene.terrain.connect_span(top,south,"x",1.0,0.375,1.0,0.0) ||
+            !scene.terrain.connect(base,south,"z") || !capture.render(f,scene)) return false;
+        return scene.terrain.metric(f,top,8)==46 && scene.terrain.metric(f,base,8)==18 &&
+            scene.terrain.metric(f,south,8)==4;
+    }
     var draw(f,capture) => {
         frame_no++;
+        if (frame_no==12) return this.split(f,capture);
+        if (frame_no>=13) return this.uneven(f,capture);
         if (frame_no>=7) return this.seam(f,capture);
         if (frame_no==3) scene.camera.eye[0]=6.07;
         if (frame_no==4) {

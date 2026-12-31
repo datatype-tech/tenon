@@ -45,8 +45,8 @@ private var denoise(frame,w,h,x,y,radius,detail) => {
             sum=m.add(sum,m.mul(b,weight));
         }
     }
-    // Require several neighbors on the same surface. Thin features, silhouette
-    // pixels and contiguous lights retain their own high radiance.
+    /** Require several neighbors on the same surface. Thin features, silhouette
+     * pixels and contiguous lights retain their own high radiance. */
     if (count>=7 && total>1.16 && intensity>second*2.5+0.12) {
         const limit=0.07+second*1.65;
         sum=m.sub(sum,m.mul(a,1.0-limit/intensity));

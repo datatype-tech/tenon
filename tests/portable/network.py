@@ -12,11 +12,12 @@ import time
 
 here = Path(__file__).resolve()
 source = here.parents[2]
-sys.path.insert(0, str(source / "editor/network"))
-from serve import Server
+sys.path.insert(0, str(source / "editor"))
+from network.serve import Server
 
 app = Path(sys.argv[1]).resolve()
-arm64 = sys.argv[2:] == ["linux-arm64"]
+arm64 = "linux-arm64" in sys.argv[2:]
+matched = "--match" in sys.argv[2:]
 
 
 def process(stack, *cmd):
@@ -30,11 +31,21 @@ def process(stack, *cmd):
     return p
 
 
-def ready(proc, server):
-    end = time.monotonic() + 35
+def ready(proc, server, count=1, startup=None):
+    """Keep the room deadline separate from browser and shader initialization."""
+    started = time.monotonic()
+    if startup is not None:
+        while not startup.exists() and proc.poll() is None:
+            if time.monotonic() - started > 130:
+                raise AssertionError("Web client did not start its game loop")
+            time.sleep(.02)
+        print(f"Browser startup {time.monotonic() - started:.2f}s", flush=True)
+    joining = time.monotonic()
+    end = joining + 35
     while time.monotonic() < end and proc.poll() is None:
         with server.rooms.lock:
-            if any(p.seq > 1 for p in server.rooms.groups.get("yard", {}).values()):
+            if sum(p.seq > 1 for group in server.rooms.groups.values() for p in group.values()) >= count:
+                print(f"Joined {count} after {time.monotonic() - joining:.2f}s", flush=True)
                 return
         time.sleep(.02)
     raise AssertionError(proc.stdout.read() if proc.poll() is not None else "no join")
@@ -46,6 +57,9 @@ def verify(name, process):
     assert not process.returncode, process.returncode
     entry = re.search(r"playing \| (\d+) players \| (\d+) ack \| 1 linked \| 0 error", output)
     assert entry and int(entry.group(1)) >= 2 and int(entry.group(2)) >= 3, output
+    if name != "web":
+        result = re.search(r"Tags \| (\d+) points \| (\d+) contact", output)
+        assert result and int(result[1]) >= 1 and int(result[2]) > 0, output
 
 
 def exercise(stack, server, release):
@@ -64,9 +78,11 @@ def exercise(stack, server, release):
     args = ["--demo", "--no-audio", "--renderer", "software", "--fx", "0", "--headless",
             "--width", "224", "--height", "126", "--rays", "128", "--ticks", "180", "--stride", "15", "--realtime"]
     if arm64:
-        # Pace real HTTP input at game speed and still render the final frame.
+        # Emulated clients can finish initialization over a second apart. Allow
+        # both to reach their docks and receive the post-rollback commitment.
+        # Render only twice to keep HTTP polling responsive under CPU emulation.
         args = ["--demo", "--no-audio", "--renderer", "software", "--fx", "0", "--headless",
-                "--width", "224", "--height", "126", "--rays", "128", "--ticks", "120", "--stride", "120", "--realtime"]
+                "--width", "224", "--height", "126", "--rays", "128", "--ticks", "240", "--stride", "120", "--realtime"]
         cmd = [sys.executable, "-B", source / "portable/arm64.py", release / "linux-arm64/game"]
         for name in ("arm64", "peer"):
             clients[name] = process(stack, *cmd, *args)
@@ -74,19 +90,32 @@ def exercise(stack, server, release):
             verify(name, client)
         return
     if browser:
-        clients["web"] = process(stack, "node", here.with_suffix(".mjs"), url)
-        ready(clients["web"], server)
+        started = root / "web-running"
+        clients["web"] = process(stack, "node", here.with_suffix(".mjs"), url, started)
+        ready(clients["web"], server, startup=started)
     wine = shutil.which("wine") or "/usr/lib/wine/wine64"
     if Path(wine).is_file() and shutil.which("xvfb-run"):
         clients["windows"] = process(stack, "xvfb-run", "-a", wine, release / "windows/game.exe", *args)
+    if "windows" in clients:
+        # Start the native 3 s replay only once the Windows client has joined.
+        # A cold Wine prefix takes longer than an entire demo in either room mode.
+        ready(clients["windows"], server, len(clients))
+    if matched and len(clients) == 2:
+        clients["peer"] = process(stack, release / "linux-live/game", *args)
     if not clients:
         clients["peer"] = process(stack, release / "linux-live/game", *args)
     clients["linux"] = process(stack, release / "linux-live/game", *args)
     for name, client in clients.items():
         verify(name, client)
+    if matched:
+        with server.rooms.lock:
+            games = archived + [vars(m) for m in server.rooms.matches.active.values()]
+            assert len(games) * 2 == len(clients), games
+            assert all(m["pool"] == "yard" and m["peak"] == m["seats"] == 2 for m in games), games
 
 
-with tempfile.TemporaryDirectory(prefix="tenon-network-") as tmp, Server(("127.0.0.1", 0), []) as server:
+archived = []
+with tempfile.TemporaryDirectory(prefix="tenon-network-") as tmp, Server(("127.0.0.1", 0), [], archived.append) as server:
     root = Path(tmp)
     env = dict(os.environ, TENON_SOFTWARE_THREADS="1", WINEDEBUG="-all")
     env.setdefault("WINEPREFIX", str(root / "wine"))
@@ -94,6 +123,10 @@ with tempfile.TemporaryDirectory(prefix="tenon-network-") as tmp, Server(("127.0
     subprocess.run([app, "init", game, "--template", "coop"], check=True, cwd=root)
     path = game / "game.bid"
     path.write_text(path.read_text().replace(":27810/room", f":{server.server_port}/room"))
+    if matched:
+        data = path.read_text()
+        assert "const seats=0;" in data
+        path.write_text(data.replace("const seats=0;", "const seats=2;"))
     for kind in (["linux-arm64"] if arm64 else ["web", "windows", "linux-live"]):
         subprocess.run([app, "build", game, "--release", "--target", kind], check=True, cwd=root)
     release = (game / "build").rename(root / "Signal Yard")

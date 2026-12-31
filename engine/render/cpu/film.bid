@@ -3,8 +3,8 @@ private var sensor=import("engine.render.cpu.sensor");
 
 var ray(ctx,x,y,seed,lens) => sensor.ray(ctx,x,y,seed,lens);
 
-// Negative counts mark Bid live preview lanes, -65 marks the native kernel.
-// Positive counts use the full path integrator. Zero is failure.
+/** Negative counts mark Bid live preview lanes, -65 marks the native kernel.
+ * Positive counts use the full path integrator. Zero is failure. */
 var execute(frame,ctx,options,measure) => {
     if (api.prepare(frame)!=1) return 0;
     if (options.live && ctx.samples==1 && ctx.bounces==0 &&

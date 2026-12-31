@@ -6,8 +6,8 @@
 static const double pi = 3.141592653589793;
 enum { ONE = 1 << 24 };
 
-// The exponent is shared by the three linear channels. Filtering must happen
-// after decoding so an isolated light survives a change of mip level.
+/** The exponent is shared by the three linear channels. Filtering must happen
+ * after decoding so an isolated light survives a change of mip level. */
 static uint32_t rgbe(const float* rgb) {
     float peak = fmaxf(rgb[0], fmaxf(rgb[1], rgb[2]));
     if (peak < 1e-20f)
@@ -58,9 +58,9 @@ static void cumulative(uint32_t* dst, const double* weights, int n, double total
     dst[n - 1] = ONE;
 }
 
-// Project the dome into real spherical harmonics. Fold the cosine kernel
-// and Lambertian 1/pi into each band for a fast diffuse preview. For path
-// tracing, tabulate the marginal latitude and conditional longitude CDFs.
+/** Project the dome into real spherical harmonics. Fold the cosine kernel
+ * and Lambertian 1/pi into each band for a fast diffuse preview. For path
+ * tracing, tabulate the marginal latitude and conditional longitude CDFs. */
 static bool project(Dome* d, uint32_t* base, const float* rgb, int w, int h) {
     double sh[9][3] = {{0}}, total = 0;
     double* rows = malloc((h + w * 3) * sizeof(double));

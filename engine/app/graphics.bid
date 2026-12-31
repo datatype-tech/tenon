@@ -1,5 +1,5 @@
-// Project defaults are set before launch. Explicit player options can
-// override them, except for a provider disabled by the game developer.
+/** Project defaults are set before launch. Explicit player options can
+ * override them, except for a provider disabled by the game developer. */
 private const antialias=["off","fxaa","taa","ssaa2","ssaa4"];
 private const looks=["off","convex","vignette","mono","cinema","warm","cool","sepia"];
 
@@ -9,6 +9,15 @@ var Graphics() => {
     var filmic=false;
     var allow_dlss=true;
     var dlss=false;
+    var dlss_mode="quality";
+    var dlss_target=0;
+    var dlss_model="default";
+    var rr_model="default";
+    var ray_reconstruction=false;
+    /** -1 selects Tenon adaptive pacing. 0 disables generation. 2..6 are fixed multipliers. */
+    var frame_generation=0;
+    var frame_target=0;
+    var reflex="auto";
     var prefer_dlss=false;
     var width=0;
     var rays=0;
@@ -32,6 +41,13 @@ var Graphics() => {
         this.aa_id()>=-1 && this.style()>=0 && strength>=0 && strength<=100 &&
         (width==0 || (width>=320 && width<=3840 && width%16==0)) &&
         (rays==0 || rays== -1 || (rays>=96 && rays<=3840)) &&
+        import("engine.app.reconstruction").mode(dlss_mode)>0 &&
+        import("engine.app.reconstruction").valid_model(dlss_model,false) &&
+        import("engine.app.reconstruction").valid_model(rr_model,true) &&
+        import("engine.app.reconstruction").valid_multiplier(frame_generation) &&
+        import("engine.app.reconstruction").valid_target(frame_target) &&
+        import("engine.app.reconstruction").valid_target(dlss_target) &&
+        import("engine.app.reconstruction").valid_latency(reflex) &&
         detail>=0.0 && detail<=64.0 && (!(dlss || prefer_dlss) || allow_dlss);
     var option(key,value) => {
         if (key=="--dlss" || key=="--upscaler" || key=="--aa" || key=="--render-scale" ||

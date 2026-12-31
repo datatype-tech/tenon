@@ -1,0 +1,93 @@
+private var t=import("std.test");
+private var actors=import("engine.abilities.actor");
+private var commands=import("engine.gameplay.command");
+
+private var branches(book) => {
+    var a=actors.Actor();
+    var b=actors.Actor();
+    a.start(book);
+    b.start(book);
+    var cmd=commands.Command();
+    cmd.dash=true;
+    cmd.guard=true;
+    a.step(cmd);
+    t.assert(a.request("Run"),"queued action");
+    const checkpoint=a.snapshot();
+    t.assert(b.restore(checkpoint) && b.ticks==1 && b.events.length()==0,"no event playback on restore");
+    t.assert(b.read("casting","Heal")==2 && b.value("Speed")==10,"preserve in-flight state");
+    b.step(cmd);
+    t.assert(!b.fired("Dash") && b.fired("Run") && !a.fired("Run"),"independent flags and command edges");
+    t.assert(b.step(cmd).guard && b.value("Energy")==50,"restore windup");
+    t.assert(b.tagged("Moving") && b.read("remaining","Sprint")==1,"two concurrent tag grants");
+    b.step(cmd);
+    t.assert(b.tagged("Moving") && b.read("remaining","Sprint")==0,"one grant still active");
+    b.step(cmd);
+    t.assert(b.value("Health")==53 && a.value("Health")==50,"independent pulse timers");
+    t.assert(b.restore(checkpoint) && b.value("Health")==50 && b.base("Energy")==60,"snapshot can be reused");
+    for (i in 0..100) {
+        const first=a.step(cmd);
+        const second=b.step(cmd);
+        t.assert(first.encode()==second.encode() && a.value("Energy")==b.value("Energy") &&
+            a.value("Health")==b.value("Health") && a.value("Speed")==b.value("Speed"),"resimulation");
+    }
+    var other=actors.Actor();
+    t.assert(other.parse(book.signature+" ") && !other.restore(checkpoint),"different definitions");
+    t.assert(!b.reconcile(other) && !b.reconcile(actors.Actor()),"check definitions on direct reconciliation");
+    a.add("Energy",-40);
+    t.assert(b.reconcile(a) && a.value("Energy")==b.value("Energy") && b.events.length()==0,"direct restore");
+    a.add("Energy",10);
+    t.assert(a.value("Energy")!=b.value("Energy"),"reconciled values do not alias");
+}
+
+private var correction(book) => {
+    var p=import("engine.abilities.prediction").Prediction();
+    var input=commands.Command();
+    const idle=input.encode();
+    input.dash=true;
+    const dash=input.encode();
+    input.dash=false;
+    input.fire=true;
+    const fire=input.encode();
+    t.assert(p.predict(dash)== -1 && !p.accept(1,dash),"before initialization");
+    t.assert(!p.start(book,241) && p.start(book,3) && !p.start(book,1),"bounded history");
+    t.assert(p.predict(-1)== -1 && p.predict(dash)==dash && p.predict(fire)==fire,"predict combo");
+    t.assert(p.read("attribute","Health")==35 && p.accepted("attribute","Health")==50,"speculative application");
+    t.assert(!p.accept(2,dash) && !p.accept(1,-1) && p.pending()==2,"out of order");
+    t.assert(p.predict(idle)==idle && p.predict(idle)== -1,"back pressure");
+    t.assert(p.accept(1,idle) && p.changes==1 && p.replayed==2 && p.pending()==2,"reject first dash and replay");
+    t.assert(p.read("attribute","Health")==50 && p.read("attribute","Energy")==80,"discard dependent damage and cost");
+    t.assert(!p.accept(1,dash) && p.accept(2,fire) && p.accept(3,idle),"confirm prefix");
+    t.assert(p.pending()==0 && p.predict(dash)==dash && p.accept(4,dash),"wrapped slot");
+    const events=p.events();
+    t.assert(events.length()==2 && events.cues.get(0)=="Whoosh" && p.changes==1,"authoritative cue");
+    t.assert(p.ack()==4 && p.tick()==4 && p.accepted("attribute","Energy")==60,"converged");
+}
+
+private var display(book) => {
+    var a=actors.Actor();
+    a.start(book);
+    var world=import("engine.core.world").World();
+    const lamp=world.spawn("Lamp",0);
+    t.assert(a.apply(world) && !world.visible(lamp) && world.local(lamp)[3]==2.0,"initial bindings");
+    a.request("Dash");
+    a.step(commands.Command());
+    t.assert(a.apply(world) && world.visible(lamp) && world.local(lamp)[3]==4.0,"transform and tag");
+    const epoch=world.version();
+    t.assert(a.apply(world) && world.version()==epoch,"idempotent render");
+    t.assert(world.destroy(lamp) && a.apply(world),"stream-out");
+    const next=world.spawn("Lamp",0);
+    t.assert(next!=lamp && a.apply(world) && world.local(next)[3]==4.0,"stream-in");
+}
+
+var main() => {
+    const text=import("std.fs").read(import("std.process").arg(1));
+    var book=import("engine.abilities.book").Book();
+    if (!book.parse(text)) { t.assert(false,book.error); return t.report(); }
+    branches(book);
+    correction(book);
+    display(book);
+    const signal=import("engine.abilities.signal");
+    t.assert(signal.valid("ability.attribute.Speed") && signal.valid("ability.tag.Moving"),"blackboard signal");
+    t.assert(!signal.valid("ability.foo.Speed") && !signal.valid("ability.tag.Bad.Name"),"invalid signal");
+    return t.report();
+}

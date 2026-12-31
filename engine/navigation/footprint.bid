@@ -1,0 +1,83 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+
+/**
+ * @return Whether either of the terrain's two triangles exceeds the slope limit.
+ * @param limit Squared tangent of the maximum incline, including numeric tolerance.
+ */
+var steep(a,b,c,d,dx,dz,limit) => {
+    const u=(b-a)/dx;
+    const v=(c-b)/dz;
+    const s=(c-d)/dx;
+    const r=(d-a)/dz;
+    return u*u+v*v>limit || s*s+r*r>limit;
+}
+
+/** Rebuild the clearance mask over the dirty rectangle and its radius halo. */
+var Mask() => {
+    private var solid=c.bools();
+    private var extra=c.numbers();
+    private var shape=c.bools();
+    private var sum=c.numbers();
+    private var side=0;
+    private var padding=0;
+    var tested=0;
+    var changed=0;
+
+    var setup(n,border) => {
+        side=n;
+        padding=math.min(n,border);
+        solid.clear(); extra.clear(); shape.clear();
+        for (i in 0..n*n) { solid.push(false); extra.push(1); shape.push(false); }
+    }
+
+    var blocked(i,value) => solid.set(i,value);
+    var collider(i,value) => shape.set(i,value);
+    var weight(i,value) => extra.set(i,value);
+    var cost(i) => extra.get(i);
+    private var wall(i) => solid.get(i) || shape.get(i) || extra.get(i)==0;
+
+    /** Include the neighbours of every candidate cell even when they lie outside the edit. */
+    private var integral(left,top,right,bottom) => {
+        const stride=right-left+1;
+        sum.clear();
+        for (x in 0..stride) sum.push(0);
+        for (var z=top;z<bottom;z++) {
+            var row=0;
+            sum.push(0);
+            for (var x=left;x<right;x++) {
+                if (this.wall(z*side+x)) row++;
+                sum.push(sum.get(sum.length()-stride)+row);
+            }
+        }
+        return stride;
+    }
+
+    private var open(x,z,i,stride) => {
+        if (padding==0) return !this.wall(z*side+x);
+        if (x<padding || z<padding || x+padding>=side || z+padding>=side) return false;
+        const w=2*padding+1;
+        const j=i+w*stride;
+        return sum.get(j+w)-sum.get(j)==sum.get(i+w)-sum.get(i);
+    }
+
+    /** @param x1,z1 Exclusive end of the changed cells, before dilation. */
+    var apply(grid,x0,z0,x1,z1) => {
+        const left=math.max(0,x0-padding); const top=math.max(0,z0-padding);
+        const right=math.min(side,x1+padding); const bottom=math.min(side,z1+padding);
+        const xoff=math.max(0,left-padding); const zoff=math.max(0,top-padding);
+        const stride=padding==0 ? 0 : this.integral(xoff,zoff,math.min(side,right+padding),
+            math.min(side,bottom+padding));
+        tested=(right-left)*(bottom-top);
+        changed=0;
+        for (var z=top;z<bottom;z++) for (var x=left;x<right;x++) {
+            const id=z*side+x;
+            const i=(z-padding-zoff)*stride+x-padding-xoff;
+            const value=this.open(x,z,i,stride) ? extra.get(id) : 0;
+            if (grid.cost(id)!=value) {
+                grid.set(x,z,value);
+                changed++;
+            }
+        }
+    }
+}

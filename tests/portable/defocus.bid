@@ -1,7 +1,7 @@
 private const zero=[0.0,0.0,0.0];
 
-// Two resolution charts have identical projected stripe widths. The demo
-// swaps the focal plane without changing the camera or either chart.
+/** Two resolution charts have identical projected stripe widths. The demo
+ * swaps the focal plane without changing the camera or either chart. */
 var Game() => {
     var scene=import("tenon.engine.render.scene").Scene();
     var begin(cfg) => {

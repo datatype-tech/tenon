@@ -1,7 +1,7 @@
 private var b=import("engine.gameplay.bindings");
 
-// Fixed menu navigation, window controls and analog sticks are configured
-// separately. Resolve the profile once when the SDL window opens.
+/** Fixed menu navigation, window controls and analog sticks are configured
+ * separately. Resolve the profile once when the SDL window opens. */
 private var connect(actions,source,target) => {
     if (target=="none") return true;
     const axis=target=="left" || target=="right" ? "move" :

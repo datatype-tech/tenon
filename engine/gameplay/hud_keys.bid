@@ -1,0 +1,37 @@
+/** Translate SDL navigation edges to the portable player bit layout. Read direction and
+ * confirmation keys only while focused so normal gameplay does not pay for a second action map.
+ */
+private var api=import("native.platform");
+private var key(code) => code>0 && api.button(0,code)/2%2==1;
+private var pad(code) => api.button(2,code)/2%2==1;
+
+var Keys() => {
+    private var tab=0;
+    private var previous=0;
+    private var shift=0;
+    private var arrows=import("std.collections").numbers();
+    var bind() => {
+        tab=api.scancode("Tab");
+        previous=api.scancode("Left Shift");
+        shift=api.scancode("Right Shift");
+        arrows.clear();
+        for (name in ["Left","Right","Up","Down","Return","Space","Backspace","P"])
+            arrows.push(api.scancode(name));
+    }
+    var edge(active,left,settings,quit) => {
+        var flags=left/2%2==1 ? 32768 : 0;
+        if (settings) flags+=16384;
+        if (key(tab)) {
+            flags+=8192;
+            if (api.button(0,previous)%2==1 || api.button(0,shift)%2==1) flags+=268435456;
+        }
+        if (!active) return flags;
+        if (quit || key(arrows.get(6)) || key(arrows.get(7)) || pad(1)) flags+=4096;
+        if (key(arrows.get(4)) || key(arrows.get(5)) || pad(0) || pad(6)) flags+=256;
+        if (key(arrows.get(0)) || pad(13)) flags+=1;
+        if (key(arrows.get(1)) || pad(14)) flags+=2;
+        if (key(arrows.get(2)) || pad(11)) flags+=4;
+        if (key(arrows.get(3)) || pad(12)) flags+=8;
+        return flags;
+    }
+}

@@ -1,0 +1,85 @@
+/** Independently integrate the actor motion and both world-space ankle transforms. */
+private var args=import("std.process");
+private var test=import("std.test");
+private var j=import("std.json");
+private var c=import("std.collections");
+private var math=import("std.math");
+private var fk=import("engine.animation.motion");
+private var travel=import("engine.animation.match_path");
+private var matching=import("engine.animation.matching");
+private var near(a,b) => math.abs(a-b)<1e-6;
+private var square(x) => x*x;
+
+private var trace(rig,doc,speed,rate) => {
+    rig.reset();
+    var player=matching.Matcher();
+    if (!player.load(rig,j.parse(doc))) return false;
+    var previous=c.doubles();
+    for (i in 0..6) previous.push(0.0);
+    const source=rig.pose.snapshot();
+    var count=0;
+    var contact=0;
+    var slip=0.0;
+    var actor=travel.origin;
+    const dt=1.0/double(rate);
+    for (i in 0..(6*rate)) {
+        const last=player.plan.support.shift;
+        if (!player.advance(rig,dt,0.0,speed,0.0)) return false;
+        actor=travel.compose(actor,player.delta);
+        const a=player.plan.support;
+        if (a.ends.length()!=2 || a.shift<0.0 || a.shift>a.pelvis || last-a.shift>dt*0.70001) return false;
+        if (a.locked(0) || a.locked(1)) contact++;
+        const time=player.elapsed*player.plan.speeds.get(player.active);
+        if (!rig.clips.sample(source,player.plan.ids.get(player.active),time,true)) return false;
+        for (k in 0..2) {
+            const end=a.ends.get(k);
+            const t=fk.joint(rig,end);
+            const raw=fk.chain(rig.skeleton,source,end);
+            /** An ankle must not twist or change scale when a foot is planted. */
+            for (axis in [0,1,2,4,5,6,8,9,10]) if (!near(raw[axis],t[axis])) return false;
+            const point=travel.compose(actor,[t[3],t[11],0.0,1.0]);
+            const w=a.weight(k);
+            if (math.abs(w-previous.get(3*k+2))>dt/a.fade+1e-6) return false;
+            if (previous.get(3*k+2)>=1.0 && w>=1.0) {
+                slip+=math.sqrt(square(point[0]-previous.get(3*k))+square(point[1]-previous.get(3*k+1)));
+                count++;
+            }
+            previous.set(3*k,point[0]); previous.set(3*k+1,point[1]); previous.set(3*k+2,w);
+        }
+    }
+    const result=player.plan.support;
+    print("feet | speed {double} | {num} Hz | contact {num} | {num} samples | raw {double} | world {double}\n",
+        speed,rate,contact,count,result.raw,slip);
+    if (player.changes>0 || count!=result.samples || !near(slip,result.slip) ||
+        !near(actor[1],speed*6.0) || count<rate || contact<2*rate) return false;
+    if (result.raw<0.05 || slip>0.1*result.raw) return false;
+    if (!player.advance(rig,0.3,0.0,speed,0.0)) return false;
+    return !player.plan.support.locked(0) && !player.plan.support.locked(1) &&
+        player.plan.support.samples==0 && player.plan.support.shift==0.0;
+}
+
+private var valid(rig,text) => {
+    var plan=import("engine.animation.match_plan").Plan();
+    return plan.read(j.parse(text)) && plan.bind(rig);
+}
+
+var main() => {
+    var model=import("engine.assets.gltf").Import(args.arg(1));
+    const rig=model.scene.rig;
+    const text=import("std.fs").read(args.arg(2));
+    test.assert(model.error=="" && valid(rig,text),"matched two-link feet");
+    for (v in [0.0,1.6,4.2]) test.assert(trace(rig,text,v,60),"foot stability");
+    for (hz in [30,120]) test.assert(trace(rig,text,1.6,hz),"interpolated playback");
+    test.assert(!valid(rig,text.replace("\"playRate\": 2.0","\"playRate\": 0")) &&
+        !valid(rig,text.replace("\"playRate\": 1.44","\"playRate\": 4.1")),"bounded playback rate");
+    const marker="\"feet\":";
+    const pair="\"feet\": [\"FootL\", \"FootR\"]";
+    test.assert(!valid(rig,text.replace(pair,"\"feet\": [\"FootL\", \"FootL\"]")) &&
+        !valid(rig,text.replace(pair,"\"feet\": [\"FootL\", \"KneeL\"]")) &&
+        !valid(rig,text.replace(pair,"\"feet\": [\"Hips\"]")) &&
+        !valid(rig,text.replace(marker,"\"lift\":0.008, \"feet\":")) &&
+        !valid(rig,text.replace(marker,"\"speed\":-1, \"feet\":")) &&
+        !valid(rig,text.replace("\"plant\":","\"inPlace\":false, \"plant\":")),"reject invalid contacts");
+    model.scene.release();
+    return test.report();
+}

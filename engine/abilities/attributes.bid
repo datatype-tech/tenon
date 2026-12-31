@@ -1,0 +1,46 @@
+private var list=import("std.collections");
+private var check=import("engine.abilities.schema");
+
+/** Attribute bounds apply to both stored values and the result of temporary modifiers.
+ * Regeneration affects only the stored value and never consumes a temporary modifier.
+ */
+var Attributes() => {
+    var names=check.Names();
+    var minimum=list.numbers();
+    var maximum=list.numbers();
+    var initial=list.numbers();
+    var regen=list.numbers();
+    var periods=list.numbers();
+
+    var clamp(slot,v) => {
+        if (v<minimum.get(slot)) return minimum.get(slot);
+        return v>maximum.get(slot) ? maximum.get(slot) : v;
+    }
+
+    var read(data) => {
+        if (!check.array(data,1,32)) return "expected 1..32 attributes";
+        for (i in 0..data.length()) {
+            const row=data.at(i);
+            if (!import("engine.logic.schema").fields(row,"|id|min|max|value|regen|period|"))
+                return "invalid attribute fields";
+            var f=import("engine.tml.fields").Fields(row);
+            const id=f.text("id","");
+            const lo=f.number("min",0.0);
+            const hi=f.number("max",0.0);
+            const start=f.number("value",hi);
+            const delta=f.number("regen",0.0);
+            const period=f.number("period",0.0);
+            if (f.error!="" || !names.add(id)) return "invalid or duplicate attribute "+id;
+            if (!f.has("max") || !check.integer(lo,-1000000,1000000) || !check.integer(hi,-1000000,1000000) ||
+                lo>=hi || !check.integer(start,num(lo),num(hi))) return "invalid range for attribute "+id;
+            if (!check.integer(delta,-1000000,1000000) || !check.integer(period,0,36000) ||
+                (period==0.0)!=(delta==0.0)) return "invalid regeneration for "+id;
+            minimum.push(num(lo));
+            maximum.push(num(hi));
+            initial.push(num(start));
+            regen.push(num(delta));
+            periods.push(num(period));
+        }
+        return "";
+    }
+}

@@ -35,7 +35,7 @@ var Session() => {
         }
         return true;
     }
-    // Called after game.end so recorded PCM headers and samples are complete.
+    /** Called after game.end so recorded PCM headers and samples are complete. */
     var close(success) => {
         if (frame==0) return true;
         const result=api.close(frame,success ? 1 : 0,wave);

@@ -1,11 +1,11 @@
-import {$,act,state as S,btn,on,phone,icon,guard} from './core.js'
+import {tr,$,act,state as S,btn,on,phone,icon,guard} from './core.js'
 import {codeView,refreshSettings} from './editor.js'
 export function mobile() {
     const bar=$('touchbar')
-    const actions=[['Layers','层级',()=>act.side('hierarchy')],['Files','文件',()=>act.side('files')],
-        ['Search','搜索',()=>act.side('search')],['FolderOpen','资源',()=>act.dock('assets')],
-        ['Terminal','控制台',()=>act.dock('console')],['SlidersHorizontal','检查器',()=>act.toggle('right')],
-        ['Ellipsis','更多',()=>act.palette('commands')]]
+    const actions=[['Layers',tr('层级','Tree'),()=>act.side('hierarchy')],['Files',tr('文件','Files'),()=>act.side('files')],
+        ['Search',tr('搜索','Search'),()=>act.side('search')],['FolderOpen',tr('资源','Assets'),()=>act.dock('assets')],
+        ['Terminal',tr('控制台','Console'),()=>act.dock('console')],['SlidersHorizontal',tr('检查器','Inspect'),()=>act.toggle('right')],
+        ['Ellipsis',tr('更多','More'),()=>act.palette('commands')]]
     for(const [name,label,run] of actions)bar.append(btn(name,label,run,label,'touch-action',18))
     const tools=$('mobile-tools')
     for(const label of ['⇥','{','}','(',')','[',']','=','>',';',':','"','/','_','.',',']){

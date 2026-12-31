@@ -1,5 +1,5 @@
-// Power carried by the complete material, weighted by the probability of
-// sampling the ray via either visible GGX normals or diffuse illumination.
+/** Power carried by the complete material, weighted by the probability of
+ * sampling the ray via either visible GGX normals or diffuse illumination. */
 float domeDensity(vec3 d) {
     vec2 uv=domeUV(d);
     uint w=s.dome.y,h=s.dome.z,rows=s.dome.w;

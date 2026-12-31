@@ -1,0 +1,43 @@
+/** Read the same quantized command on desktop, Web and save replay. */
+var read(cmd,key,tick) => {
+    if (key=="tick") return double(tick);
+    if (key=="ui") return double(cmd.ui);
+    if (key=="move") return cmd.move;
+    if (key=="aim") return cmd.aim;
+    if (key=="turn") return cmd.turn;
+    if (key=="pitch") return cmd.pitch;
+    if (key=="jump") return cmd.jump ? 1.0 : 0.0;
+    if (key=="fire") return cmd.fire ? 1.0 : 0.0;
+    if (key=="dash") return cmd.dash ? 1.0 : 0.0;
+    if (key=="guard") return cmd.guard ? 1.0 : 0.0;
+    if (key=="start") return cmd.start ? 1.0 : 0.0;
+    if (key=="pause") return cmd.pause ? 1.0 : 0.0;
+    if (key=="reset") return cmd.reset ? 1.0 : 0.0;
+    return cmd.mute ? 1.0 : 0.0;
+}
+
+var triggered(cmd,key,tick,amount) => {
+    if (key=="begin") return tick==1;
+    if (key=="tick") return true;
+    if (key=="timer") return tick%num(amount)==0;
+    if (key=="ui") return cmd.ui==num(amount);
+    return read(cmd,key,tick)!=0.0;
+}
+
+var write(input,key,value) => {
+    var cmd=input;
+    const axis=value>1.0 ? 1.0 : (value< -1.0 ? -1.0 : value);
+    if (key=="move") cmd.move=axis;
+    if (key=="aim") cmd.aim=axis;
+    if (key=="turn") cmd.turn=axis;
+    if (key=="pitch") cmd.pitch=axis;
+    if (key=="jump") cmd.jump=value!=0.0;
+    if (key=="fire") cmd.fire=value!=0.0;
+    if (key=="dash") cmd.dash=value!=0.0;
+    if (key=="guard") cmd.guard=value!=0.0;
+    if (key=="start") cmd.start=value!=0.0;
+    if (key=="pause") cmd.pause=value!=0.0;
+    if (key=="reset") cmd.reset=value!=0.0;
+    if (key=="mute") cmd.mute=value!=0.0;
+    return cmd;
+}

@@ -1,0 +1,56 @@
+private var math=import("std.math");
+private var list=import("std.collections");
+private var schema=import("engine.logic.schema");
+
+/** Every simulation value is integral. Convert only after checking the source number. */
+var integer(v,lo,hi) => math.finite(v) && v>=double(lo) && v<=double(hi) && math.floor(v)==v;
+var array(rows,lo,hi) => rows.kind()=="array" && rows.length()>=lo && rows.length()<=hi;
+var label(v) => v=="" || schema.name(v);
+var allowed(key,values) => key!="" && !key.contains("|") && values.contains("|"+key+"|");
+var button(key) => allowed(key,"|fire|guard|dash|jump|");
+
+/** Resolve references at load time. An absent optional slot is always -1. */
+var Names() => {
+    var keys=list.strings();
+    private var lookup=import("engine.core.name_index").Index();
+    var length() => keys.length();
+    var get(key) => lookup.get(key);
+    var add(key) => {
+        if (!schema.name(key) || lookup.has(key)) return false;
+        lookup.put(key,keys.length());
+        keys.push(key);
+        return true;
+    }
+    var read(data) => {
+        if (!array(data,0,64)) return false;
+        for (i in 0..data.length()) {
+            const key=import("std").result(data.at(i).string());
+            if (!key.ok || !this.add(key.value)) return false;
+        }
+        return true;
+    }
+}
+
+/** A flat range per ability avoids pointer chasing and per-tick allocations. */
+var Links() => {
+    var slots=list.numbers();
+    var first=list.numbers();
+    var last=list.numbers();
+    var read(row,key,names,required,seen) => {
+        first.push(slots.length());
+        const data=import("std").result(row.get(key));
+        if (data.ok) {
+            if (!array(data.value,required ? 1 : 0,8)) return false;
+            for (i in 0..data.value.length()) {
+                const id=import("std").result(data.value.at(i).string());
+                if (!id.ok || seen.has(id.value)) return false;
+                const n=names.get(id.value);
+                if (n<0) return false;
+                slots.push(n);
+                seen.add(id.value);
+            }
+        } else if (required) return false;
+        last.push(slots.length());
+        return true;
+    }
+}

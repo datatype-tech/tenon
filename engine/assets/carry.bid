@@ -1,0 +1,190 @@
+private var list=import("std.collections");
+private var motion=import("engine.assets.carry_motion");
+
+/** Registration data and recipes live outside disposable scene domains.
+ * Entity handles refer only to the current region and include the slot generation.
+ */
+var State() => {
+    private var names=list.strings();
+    private var index=import("engine.core.name_index").Index();
+    private var bodies=motion.Bodies();
+    private var actors=import("engine.assets.residents").Roster();
+    private var frames=import("engine.assets.carry_frames").Frames();
+    private var known=list.bools();
+    private var applied=list.numbers();
+    private var chain=list.numbers();
+    private var positions=list.numbers();
+    var restored=0;
+    var skipped=0;
+    var count() => names.length();
+    var clear() => {
+        for (name in names) index.remove(name);
+        names.clear(); actors.clear(); frames.clear(); known.clear();
+        applied.clear(); chain.clear(); positions.clear(); bodies.clear();
+        restored=0; skipped=0;
+    }
+
+    /** Register before leaving a region. Local poses follow the destination parent.
+     * @param pose One of local, world or none.
+     * @param visibility Preserve the entity's own enabled bit, independent of ancestors.
+     * @return False for duplicate names, unsupported settings or a full table.
+     */
+    var track(name,pose,visibility) => this.register(name,pose,visibility,false);
+    var track_body(name,visibility) => this.register(name,"world",visibility,true);
+    var moving(name) => bodies.tracked(index.get(name));
+    var bound(name) => bodies.bound(index.get(name));
+    var has_motion(name) => bodies.saved(index.get(name));
+
+    /** Register a runtime primitive. A retired name can be reused with the same motion policy. */
+    var spawn(domain,world,name,kind,material,pose,slices,physics) => {
+        const old=index.get(name);
+        if (old>=0 && (!actors.retired(old) || bodies.tracked(old)!=physics)) return -1;
+        if (old<0 && (names.length()>=512 || name=="Game")) return -1;
+        const i=old<0 ? names.length() : old;
+        const id=actors.spawn(domain,world,i,name,kind,material,pose,slices);
+        if (id<=0) return -1;
+        if (old<0 && !this.register(name,"world",true,physics)) {
+            actors.remove(world,i,true);
+            return -1;
+        }
+        bodies.expect(i,id);
+        known.set(i,frames.take(world,i,id,bodies));
+        return id;
+    }
+
+    /** Retire even a deferred primitive, leaving unrelated authored entities intact. */
+    var despawn(world,name) => {
+        const i=index.get(name);
+        if (!actors.remove(world,i,true)) return false;
+        bodies.detach(i);
+        known.set(i,false);
+        applied.set(i,0);
+        return true;
+    }
+
+    /** Bind once per successful activation. The old solver must outlive the switch. */
+    var bind_body(world,name,space,body) => {
+        const i=index.get(name);
+        if (i<0 || applied.get(i)<0) return false;
+        const id=world.find(name);
+        return actors.matches(i,id) && bodies.bind(i,world,id,space,body);
+    }
+
+    /** Drop a binding and any pending velocities without destroying the physics body. */
+    var unbind_body(name) => bodies.detach(index.get(name));
+    var sync_body(world,name) => bodies.sync(index.get(name),world,world.find(name));
+
+    private var register(name,pose,visibility,physics) => {
+        if (physics && pose!="world") return false;
+        if (name=="Game" || name.bytes()>194 || !import("engine.core.world").valid_name(name) ||
+            index.has(name) || names.length()>=512) return false;
+        const mode=pose=="local" ? 1 : (pose=="world" ? 2 : (pose=="none" ? 0 : -1));
+        if (mode<0 || (mode==0 && !visibility)) return false;
+        /** A caller may pass world.name(id) from the outgoing decode domain. */
+        const label=name.slice(0,name.length());
+        index.put(label,names.length());
+        names.push(label);
+        frames.add(mode,visibility);
+        bodies.add(physics);
+        known.push(false);
+        applied.push(0);
+        positions.push(-1);
+        return true;
+    }
+
+    /** Report the most recent activation. A missing or never captured entity returns
+     * zero, a successful transfer returns one and an unavailable pose returns minus one.
+     */
+    var status(name) => {
+        const i=index.get(name);
+        return i<0 ? 0 : applied.get(i);
+    }
+    var read(doc) => {
+        const data=import("std").result(doc.get("carry"));
+        if (!data.ok) return true;
+        const rows=data.value;
+        if (rows.kind()!="array" || rows.length()>512) return false;
+        for (i in 0..rows.length()) {
+            const row=rows.at(i);
+            if (row.kind()!="object") return false;
+            for (j in 0..row.length()) {
+                const k=row.key(j);
+                if (k!="name" && k!="pose" && k!="enabled" && k!="motion") return false;
+                for (p in 0..j) if (row.key(p)==k) return false;
+            }
+            var f=import("engine.tml.fields").Fields(row);
+            const name=f.text("name","");
+            const pose=f.text("pose","local");
+            const visible=f.flag("enabled",true);
+            const physics=f.flag("motion",false);
+            if (f.error!="" || !this.register(name,pose,visible,physics)) return false;
+        }
+        return true;
+    }
+
+    /** Capture at activation, never at prefetch time. An absent entity leaves its last
+     * sample intact, including while traversing several unrelated regions.
+     */
+    private var capture(world,i) => {
+        if (applied.get(i)<0 || actors.retired(i)) return;
+        const id=world.find(names.get(i));
+        if (!actors.matches(i,id)) {
+            this.despawn(world,names.get(i));
+            return;
+        }
+        bodies.capture(i,id);
+        if (id>0 && frames.take(world,i,id,bodies)) known.set(i,true);
+    }
+
+    private var apply(world,i) => {
+        const id=positions.get(i);
+        positions.set(i,-1);
+        if (frames.write(world,i,id)) {
+            bodies.expect(i,id);
+            applied.set(i,1);
+            restored++;
+        } else {
+            actors.remove(world,i,false);
+            applied.set(i,-1);
+            skipped++;
+        }
+    }
+
+    var transfer(previous,world) => this.migrate(previous,world,import("engine.core.domain").Domain());
+
+    /** Process all local changes first. Solve absolute poses from the outermost
+     * tracked parent inward, regardless of declaration order or untracked parents.
+     */
+    var migrate(previous,world,domain) => {
+        restored=0; skipped=0;
+        var absolute=0;
+        for (i in 0..names.length()) {
+            this.capture(previous,i);
+            applied.set(i,0);
+            const id=known.get(i) ? actors.restore(domain,world,i,names.get(i)) : -1;
+            if (id<=0 && known.get(i) && actors.owns(i)) {
+                applied.set(i,-1);
+                skipped++;
+            }
+            positions.set(i,id);
+            if (id<=0) continue;
+            if (frames.absolute(i)) absolute++;
+            else this.apply(world,i);
+        }
+        if (absolute==0) return;
+        for (i in 0..names.length()) {
+            if (positions.get(i)<=0 || applied.get(i)!=0) continue;
+            chain.clear();
+            chain.push(i);
+            if (absolute>1) {
+                var p=world.parent(positions.get(i));
+                while (p>0) {
+                    const j=index.get(world.name(p));
+                    if (j>=0 && frames.absolute(j) && known.get(j) && applied.get(j)==0) chain.push(j);
+                    p=world.parent(p);
+                }
+            }
+            for (var k=chain.length()-1;k>=0;k--) this.apply(world,chain.get(k));
+        }
+    }
+}

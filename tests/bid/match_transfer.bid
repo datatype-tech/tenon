@@ -1,0 +1,69 @@
+/** Exercise two independent source rigs, including root scaling and renamed joints. */
+private var test=import("std.test");
+private var c=import("std.collections");
+private var j=import("std.json");
+private var args=import("std.process");
+private var fk=import("engine.animation.motion");
+private var m=import("std.math");
+private var near(a,b) => m.abs(a-b)<1e-6;
+
+private const target="{\"version\":1,\"model\":\"Dancer.gltf\",\"root\":\"Root\",\"bones\":[\"Tip\"],"+
+    "\"samples\":[1],\"rate\":8,\"interval\":1,\"fade\":0.2,\"inPlace\":false,"+
+    "\"weights\":{\"pose\":0,\"velocity\":0},\"clips\":[{\"clip\":\"Corner\",\"loop\":false}]}";
+private const links="\"libraries\":["+
+    "{\"name\":\"Long\",\"source\":\"Lane.match.json\",\"transfer\":{\"ratio\":1.5}},"+
+    "{\"name\":\"Sprint\",\"source\":\"Run.match.json\",\"transfer\":{\"bones\":{\"Tip\":\"Hips\"}}}],";
+private const other="{\"version\":1,\"model\":\"Courier.glb\",\"root\":\"Root\",\"bones\":[\"Hips\"],"+
+    "\"samples\":[1],\"clips\":[{\"clip\":\"Run\",\"velocity\":[0,7.2]}]}";
+
+var main() => {
+    var scene=import("engine.assets.gltf").Import(args.arg(1));
+    test.assert(scene.error=="",scene.error);
+    if (scene.error!="") return test.report();
+    const rig=scene.scene.rig;
+    const text=target.replace("\"clips\":",links+"\"clips\":");
+    const input=j.parse(text);
+    const docs=j.array().append(j.parse(target.replace("Dancer.gltf","Lane.gltf"))).append(j.parse(other));
+    const sources=c.strings();
+    var play=import("engine.animation.matching").Matcher();
+    test.assert(!play.combine(rig,input,docs),"preview JSON cannot cause model reads");
+    sources.push(args.arg(1)); sources.push(args.arg(2));
+    rig.pose.set(7,1.25);
+    if (!play.paired(rig,input,docs,sources)) {
+        test.assert(false,play.error);
+        return test.report();
+    }
+    test.assert(play.plan.bank.count()==2 && play.plan.bank.values()>0 &&
+        play.plan.ids.get(0)>=0 && play.plan.ids.get(1)<0 && rig.pose.get(7)==1.25,
+        "foreign clips are isolated from the live pose and local samplers");
+    const future=c.doubles();
+    for (x in [0.0,3.0,1.0,0.0]) future.push(x);
+    test.assert(play.follow(rig,0.5,future) && play.library()=="Long" && play.clip()=="Corner",
+        "the common query compares local and transferred root trajectories");
+    const halfway=fk.joint(rig,0);
+    test.assert(near(halfway[3],3.0) && near(halfway[7],1.5) && near(halfway[11],-0.5),
+        "scale translation around the destination rest position");
+    const tip=fk.joint(rig,1);
+    test.assert(near(tip[3],3.0+m.sqrt(0.5)) && near(tip[7],3.5) && near(tip[11],-0.5-m.sqrt(0.5)),
+        "match the source rotation while keeping the target limb length");
+    test.assert(play.follow(rig,0.8,future) && near(play.elapsed,1.0) &&
+        near(fk.joint(rig,0)[11],1.0),"non-looping playback can reach the last baked sample");
+    test.assert(play.select("Sprint") && play.advance(rig,0.1,0.0,7.2,0.0) && play.library()=="Sprint" &&
+        play.clip()=="Run" && near(play.weight(),0.5),"crossfade between two foreign rigs");
+    test.assert(play.select("") && play.advance(rig,0.05,0.0,2.0,0.0) && play.library()=="" &&
+        play.weight()>0.0 && play.weight()<0.5,"interrupt a fade and return to the local library");
+    const sample=play.sample;
+    const previous=rig.pose.get(2);
+    for (bad in ["\"ratio\":-1","\"ratio\":true","\"unknown\":1","\"ratio\":10001",
+        "\"face\":false,\"shapes\":{}","\"bones\":{\"Root\":\"Wrong\"}","\"bones\":{\"Tip\":\"\"}"]) {
+        test.assert(!play.paired(rig,j.parse(text.replace("\"ratio\":1.5",bad)),docs,sources),
+            "reject invalid transfer settings or mapping "+bad);
+    }
+    test.assert(!play.paired(rig,j.parse(text.replace("Hips","Unmapped")),docs,sources) &&
+        play.sample==sample && rig.pose.get(2)==previous && play.plan.bank.count()==2,
+        "retain the last good pose, index and baked clips on a failed link");
+    sources.push(args.arg(2));
+    test.assert(!play.paired(rig,input,docs,sources),"require exactly one source per transferred library");
+    scene.scene.release();
+    return test.report();
+}

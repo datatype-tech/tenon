@@ -1,0 +1,188 @@
+/** Validate authored channels independently of the model, then bind names once. */
+private var c=import("std.collections");
+private var math=import("std.math");
+private var fields=import("engine.tml.fields");
+private var keys=import("engine.animation.state_graph").keys;
+private var unique=import("engine.animation.body_plan").unique;
+private var valid(name) => name!="" && name.bytes()<=256;
+private var bounded(x,lo,hi) => x>=lo && x<=hi;
+
+var Plan() => {
+    var libraries=import("engine.animation.match_links").Libraries();
+    var bank=import("engine.animation.match_bake").Bank();
+    var model="";
+    var base="";
+    var root= -1;
+    var names=c.strings();
+    var joints=c.numbers();
+    var times=c.doubles();
+    var labels=c.strings();
+    var sources=c.strings();
+    var driven=c.bools();
+    var loops=c.bools();
+    var travel=c.doubles();
+    var ids=c.numbers();
+    var starts=c.numbers();
+    var periods=c.doubles();
+    var spans=c.doubles();
+    var lengths=c.doubles();
+    var speeds=c.doubles();
+    var factors=c.doubles();
+    private var nodes=0;
+    private var channels=0;
+    private var clips=0;
+    var rate=24.0;
+    var interval=0.1;
+    var fade=0.14;
+    var penalty=0.08;
+    var in_place=true;
+    var support=import("engine.animation.foot_plant").Support();
+    var error="";
+    private var fail(message) => { error=message; return false; }
+    var columns() => times.length()*4+names.length()*6;
+    var rows() => starts.get(starts.length()-1);
+
+    private var track(doc,seen) => {
+        if (!keys(doc,"|clip|name|loop|velocity|turn|playRate|")) return false;
+        var f=fields.Fields(doc);
+        const source=f.text("clip","");
+        const label=f.text("name",source);
+        const custom=f.has("velocity") || f.has("turn");
+        var x=0.0;
+        var z=0.0;
+        if (f.has("velocity")) {
+            const v=f.raw("velocity");
+            if (v.kind()!="array" || v.length()!=2 ||
+                v.at(0).kind()!="number" || v.at(1).kind()!="number") return false;
+            x=v.at(0).number(); z=v.at(1).number();
+        }
+        const speed=f.number("playRate",1.0);
+        if (!bounded(speed,0.1,4.0)) return false;
+        const yaw=f.number("turn",0.0);
+        const loop=f.flag("loop",true);
+        if (f.error!="" || !valid(source) || !valid(label) || seen.has(label) ||
+            !bounded(x,-1000.0,1000.0) || !bounded(z,-1000.0,1000.0) ||
+            !bounded(yaw,-1080.0,1080.0)) return false;
+        seen.add(label);
+        labels.push(label); sources.push(source);
+        driven.push(custom); loops.push(loop); speeds.push(speed);
+        for (component in [x,z,yaw]) travel.push(component);
+        return true;
+    }
+
+    private var weights(doc) => {
+        if (!keys(doc,"|trajectory|facing|pose|velocity|")) return false;
+        var w=fields.Fields(doc);
+        const p=w.number("trajectory",3.0);
+        const a=w.number("facing",0.5);
+        const b=w.number("pose",1.0);
+        const v=w.number("velocity",0.05);
+        if (w.error!="" || p+a+b+v<=0.0) return false;
+        for (weight in [p,a,b,v]) if (!bounded(weight,0.0,1000.0)) return false;
+        for (x in times) for (k in [p,p,a,a]) factors.push(math.sqrt(k/double(times.length())));
+        for (name in names) for (k in [b,b,b,v,v,v]) factors.push(math.sqrt(k/double(names.length())));
+        return true;
+    }
+
+    var read(doc) => {
+        if (!keys(doc,"|version|model|root|bones|samples|rate|interval|fade|penalty|weights|clips|inPlace|plant|libraries|"))
+            return this.fail("unexpected motion matching field");
+        var f=fields.Fields(doc);
+        if (!libraries.read(f)) return this.fail("invalid or repeated motion library reference");
+        model=f.text("model","");
+        base=f.text("root","");
+        rate=f.number("rate",24.0);
+        interval=f.number("interval",0.1);
+        fade=f.number("fade",0.14);
+        penalty=f.number("penalty",0.08);
+        in_place=f.flag("inPlace",true);
+        if (f.has("plant") && (!in_place || !support.read(f.raw("plant"))))
+            return this.fail("foot planting needs in-place playback and valid contact settings");
+        if (f.number("version",0.0)!=1.0 || f.error!="" || !valid(base) ||
+            !import("engine.animation.control_paths").valid(model) || !bounded(rate,8.0,60.0) ||
+            rate!=math.floor(rate) || !bounded(interval,0.0,1.0) || !bounded(fade,0.0,2.0) ||
+            !bounded(penalty,0.0,1000.0)) return this.fail("invalid motion matching settings");
+        if (!f.has("bones") || !f.has("samples") || !f.has("clips")) return this.fail("missing matching channels");
+        const bones=f.raw("bones");
+        const samples=f.raw("samples");
+        const clips=f.raw("clips");
+        if (bones.kind()!="array" || !bounded(bones.length(),1,12) ||
+            samples.kind()!="array" || !bounded(samples.length(),1,6) ||
+            clips.kind()!="array" || !bounded(clips.length(),1,128)) return this.fail("invalid matching channel size");
+        var seen=c.set();
+        seen.add(base);
+        for (i in 0..bones.length()) {
+            if (bones.at(i).kind()!="string") return this.fail("invalid pose joint");
+            const name=bones.at(i).string();
+            if (!valid(name) || seen.has(name)) return this.fail("invalid or repeated pose joint");
+            seen.add(name); names.push(name);
+        }
+        var last=0.0;
+        for (i in 0..samples.length()) {
+            const item=samples.at(i);
+            if (item.kind()!="number" || !(item.number()>last && item.number()<=3.0))
+                return this.fail("expected increasing future trajectory times in (0,3]");
+            last=item.number(); times.push(last);
+        }
+        var unique_tracks=c.set();
+        for (i in 0..clips.length()) if (!this.track(clips.at(i),unique_tracks))
+            return this.fail("invalid or repeated motion clip");
+        if (!this.weights(f.has("weights") ? f.raw("weights") : import("std.json").object()))
+            return this.fail("invalid motion weights");
+        return true;
+    }
+
+    /** Reject a different skeleton before indexing the live pose with cached sample offsets. */
+    var accepts(rig) => root>=0 && nodes==rig.skeleton.count() && clips==rig.clips.count() &&
+        channels==rig.pose.length() && channels==rig.skeleton.rest.length() &&
+        rig.skeleton.names.get(root)==base;
+
+    /** Append only the clip definitions. Features and continuity always use one shared metric. */
+    var append(other) => this.link(other,false);
+    var link(other,foreign) => {
+        if (other.libraries.files.length()>0 || (!foreign && base!=other.base))
+            return this.fail("expected an independent library with the same motion root");
+        if (sources.length()+other.sources.length()>128) return this.fail("more than 128 combined motion clips");
+        libraries.first.push(sources.length());
+        for (v in other.sources) sources.push(v);
+        for (v in other.labels) labels.push(v);
+        for (v in other.driven) driven.push(v);
+        for (v in other.loops) loops.push(v);
+        for (v in other.speeds) speeds.push(v);
+        for (v in other.travel) travel.push(v);
+        return true;
+    }
+
+    var bind(rig) => this.bind_sources(rig,c.strings());
+    var bind_sources(rig,inputs) => {
+        if (libraries.first.length()!=libraries.names.length()) return this.fail("unresolved motion libraries");
+        const s=rig.skeleton;
+        nodes=s.count();
+        channels=s.rest.length();
+        clips=rig.clips.count();
+        root=unique(s,base);
+        if (root<0 || !import("engine.animation.skeleton").traversal(s.parents,c.numbers()))
+            return this.fail("missing, ambiguous or invalid motion root "+base);
+        for (name in names) {
+            const id=unique(s,name);
+            if (id<0 || !s.inside(id,root)) return this.fail("missing or unrelated pose joint "+name);
+            joints.push(id);
+        }
+        if (!support.bind(s,root)) return this.fail("each foot needs a distinct two-link chain below the motion root and any toe must be a direct child inside the sole");
+        const issue=import("engine.animation.match_tracks").bind(this,rig,inputs);
+        if (issue!="") return this.fail(issue);
+        return true;
+    }
+
+    /** Read a local sampler or the private baked channel buffer into a rest pose. */
+    var sample(rig,out,track,time,loop) => {
+        const id=ids.get(track);
+        if (id>=0) return rig.clips.sample(out,id,time,loop);
+        return bank.sample(out,rig.skeleton,root,-1-id,time,loop);
+    }
+
+    var apply(rig,track,time,loop) => {
+        rig.reset();
+        return this.sample(rig,rig.pose,track,time,loop);
+    }
+}

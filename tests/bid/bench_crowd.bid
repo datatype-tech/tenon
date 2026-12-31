@@ -2,8 +2,8 @@ private var std=import("std");
 private var math=import("std.math");
 private var io=import("native.regions");
 
-// Counts, traffic pattern (0 sparse, 1 mixed, 2 converging), ticks,
-// optional output interval. Printing trajectory samples is not timed.
+/** Counts, traffic pattern (0 sparse, 1 mixed, 2 converging), ticks,
+ * optional output interval. Printing trajectory samples is not timed. */
 private var read(i) => {
     const n=std.result(std.json.parse(std.process.arg(i)).integer());
     return n.ok ? num(n.value) : -1;

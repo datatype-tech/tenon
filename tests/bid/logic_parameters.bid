@@ -1,0 +1,39 @@
+private var t=import("std.test");
+private var logic=import("engine.logic.machine");
+
+/** The invocation and local register snapshots must agree with the editor simulator. */
+private var nested(text) => {
+    var m=logic.Machine();
+    if (!m.parse(text)) { t.assert(false,m.graph.error); return; }
+    var cmd=import("engine.gameplay.command").Command();
+    t.assert(m.graph.variables.has("missing") && !m.graph.variables.has("trim"),"scoped argument slots");
+    m.probe.arm(m.graph,"logic.Blend","var.enabled");
+    m.step(cmd);
+    const frame=m.probe.snapshot(m.graph);
+    t.assert(m.probe.hits==3 && frame.get("var.speed").number()==1.0,"positional and named inputs");
+    t.assert(frame.get("var.trim").number()==1.0 && frame.get("var.enabled").number()==1.0,"both conversions");
+    t.assert(frame.get("var.boost").number()== -7.0 && m.value("boost")== -6.0,"local override from caller");
+    t.assert(m.value("scaled")== -1.75 && m.value("zero")== -9.0,"reset defaults before each invocation");
+    m.probe.arm(m.graph,"logic.Mul","var.factor");
+    m.step(cmd);
+    const inner=m.probe.snapshot(m.graph);
+    t.assert(m.probe.hits==2 && inner.get("var.factor").number()== -7.0,"nested argument before result write");
+    for (i in 0..600) m.step(cmd);
+    t.assert(m.value("boost")== -6.0 && m.value("scaled")== -1.75 && m.value("zero")== -9.0,"bounded reuse");
+}
+
+var main() => {
+    const path=import("std.process").arg(1);
+    const data=import("std.json").parse(import("std.fs").read(path));
+    nested(data.get("accept").at(0).encode());
+    for (mode in ["accept","reject"]) {
+        const docs=data.get(mode);
+        for (i in 0..docs.length()) {
+            var m=logic.Machine();
+            const text=docs.at(i).encode();
+            const ok=m.parse(text);
+            t.assert(ok==(mode=="accept"),mode+" "+text+" "+m.graph.error);
+        }
+    }
+    return t.report();
+}

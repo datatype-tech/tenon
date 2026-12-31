@@ -1,5 +1,6 @@
 #include "monitor.h"
 #include "draw.h"
+#include "assets/mipstream.h"
 #include "environment.h"
 #include "render.h"
 #include "mesh.h"
@@ -16,8 +17,8 @@ bool port_surface(int width, int height) {
     return port_resize(width, height);
 }
 
-// Keep the previous surface on allocation failure. Only the output and
-// sampling history change. Geometry, assets, fonts and controls stay live.
+/** Keep the previous surface on allocation failure. Only the output and
+ * sampling history change. Geometry, assets, fonts and controls stay live. */
 bool port_resize(int width, int height) {
     if (width < 160 || height < 90 || width > 3840 || height > 2160)
         return false;
@@ -58,8 +59,8 @@ int32_t tenon_port_camera(double ex, double ey, double ez, double tx, double ty,
     V3 d = sub(view.target, view.eye);
     view.focus = sqrtf(dot(d, d));
     view.ortho = ortho > 0;
-    // Round only the finished focal length. A one-ULP difference in tanf
-    // across C runtimes shifts primary rays and is amplified by reprojection.
+    /** Round only the finished focal length. A one-ULP difference in tanf
+     * across C runtimes shifts primary rays and is amplified by reprojection. */
     double half_extent = view.ortho ? ortho * 0.5 : tan(fov * (3.14159265358979323846 / 360.0));
     view.focal = (float)(0.5 * screen.height / half_extent);
     port_begin_geometry();
@@ -91,25 +92,53 @@ int32_t tenon_port_material(int32_t index, double r, double g, double b, double 
                             double er, double eg, double eb, double mapping_scale) {
     if (index != view.materials || (unsigned)index >= MAX_MATERIALS)
         return 0;
-    view.paint[view.materials++] = (Paint){.base = vec(r, g, b), .emission = vec(er, eg, eb),
-        .metal = metal, .rough = rough, .scale = mapping_scale, .ior = 1.5f, .f0 = .04f};
+    view.paint[view.materials++] = (Paint){.base = vec(r, g, b),
+                                           .emission = vec(er, eg, eb),
+                                           .metal = metal,
+                                           .rough = rough,
+                                           .scale = mapping_scale,
+                                           .ior = 1.5f,
+                                           .f0 = .04f};
     return 1;
 }
+
+#ifdef __wasm__
+/** Reacquire the active address after WebGPU completion. The scene or the memory
+ * backing store may have been replaced while the device was processing a frame. */
+__attribute__((export_name("tenon_feedback"))) uint32_t* port_feedback(uint32_t id,
+                                                                       uint32_t bytes) {
+    const Atlas* a = get_atlas(id);
+    PageFeedback* feedback = a && a->pool ? a->pool->feedback : NULL;
+    if (!feedback || id != (uint32_t)view.atlas || bytes != feedback->words * 4)
+        return NULL;
+    return feedback->marks;
+}
+#endif
 
 int32_t tenon_texture_attach(int64_t id, int64_t frame) {
     const Atlas* a = get_atlas(id);
     if (!a || frame != 1 || a->pending)
         return 0;
     view.texels = atlas_pixels(a);
+    view.feedback = a->pool ? a->pool->feedback : NULL;
     view.texel_revision = a->revision;
     view.dome = a->dome;
     if (tenon_port_option(EFFECTS) == 2)
         view.baked = a->baked;
     view.texel_count = (int)atlas_size(a);
     view.atlas = (int)id;
+    static Texture resolved[MAX_MATERIALS][MAP_COUNT];
+    static Mapping uv[MAX_MATERIALS][MAP_COUNT];
+    view.blended = false;
     for (int i = 0; i < view.materials; ++i) {
         const Texture* map = &a->maps[i][0];
+        view.paint[i].texture = NULL;
         view.paint[i].mapping = a->mapping[i];
+        if (a->routed[i]) {
+            atlas_views(a, (unsigned)i, resolved[i], uv[i]);
+            map = resolved[i];
+            view.paint[i].mapping = uv[i];
+        }
         view.blended |= (map->flags & MAP_BLEND) != 0;
         for (int k = 0; k < MAP_COUNT; k++)
             if (map[k].width || (map[k].flags & MAP_ALPHA))
@@ -158,36 +187,6 @@ int32_t tenon_port_finish(void) {
     port_mark(TRACE_END);
 #endif
     port_precipitation();
-    return 1;
-}
-
-int32_t tenon_environment_begin(int64_t frame, int32_t active, double time, double speed,
-                                double rain, double cloud, double flash, double density,
-                                double start) {
-    if (frame != 1)
-        return 0;
-    view.fog = active ? density : view.mode == 8 ? 0.034f : 0.0f;
-    view.fog_start = start;
-    view.flash = flash;
-    view.stars = -1;
-    view.daylight = 1;
-    view.solar = vec(0, 0, 0);
-    view.overcast = active ? sat((cloud - 0.55f) * 2.2f) : 0;
-    if (view.mode == 8)
-        view.horizon = vec(41, 93, 112);
-    view.sun = view.lights && !view.light[0].kind ? scale(view.light[0].d, -1)
-                                                  : unit(vec(0.3f, 0.4f, -0.86f));
-    return 1;
-}
-
-int32_t tenon_environment_cycle(int64_t frame, double stars, double fill, double r, double g,
-                                double b) {
-    if (frame != 1 || !(stars >= 0 && stars <= 1 && fill >= 0 && fill <= 1 && r >= 0 && r <= 5 &&
-                        g >= 0 && g <= 5 && b >= 0 && b <= 5))
-        return 0;
-    view.stars = stars;
-    view.solar = scale(vec(sqrtf(r), sqrtf(g), sqrtf(b)), 255);
-    view.daylight = sqrtf(fill);
     return 1;
 }
 

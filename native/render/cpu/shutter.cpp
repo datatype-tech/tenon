@@ -18,8 +18,8 @@ struct Shutter {
     double fraction, limit;
     const Pixel* image;
 
-    // The vector goes from now to the previous frame in internal pixel units.
-    // Place the exposure symmetrically about the current instant.
+    /** The vector goes from now to the previous frame in internal pixel units.
+     * Place the exposure symmetrically about the current instant. */
     Path path(const Pixel& p) const {
         Vec4 v = p.motion_id;
         if (v.w <= 0 || p.color_depth.w <= 0)
@@ -32,8 +32,8 @@ struct Shutter {
         return {x * size / radius, y * size / radius, size, p.color_depth.w};
     }
 
-    // Cover only the shutter interval. A static occluder in front of the
-    // center ray cannot be dragged along by the background's velocity.
+    /** Cover only the shutter interval. A static occluder in front of the
+     * center ray cannot be dragged along by the background's velocity. */
     V gather(int x, int y, const Pixel& center, Path axis) const {
         V color = xyz(center.color_depth);
         if (!axis.radius)
@@ -68,9 +68,9 @@ struct Shutter {
         return sum * (1 / weight);
     }
 
-    // Reconstruct trails over visible background without a global scatter or
-    // concurrent pixel writes. The tile supplies only a search direction.
-    // Each foreground sample has to reach this pixel on its own trajectory.
+    /** Reconstruct trails over visible background without a global scatter or
+     * concurrent pixel writes. The tile supplies only a search direction.
+     * Each foreground sample has to reach this pixel on its own trajectory. */
     V cover(int x, int y, const Pixel& center, Path axis, V behind) const {
         const double depth = center.color_depth.w > 0 ? center.color_depth.w : 1e30;
         if (axis.radius < .5 || axis.depth >= depth * .99)
@@ -102,7 +102,7 @@ struct Shutter {
         return total > 1 ? sum * (1 / total) : sum + behind * (1 - total);
     }
 };
-} // namespace
+} /** namespace */
 
 extern "C" int32_t tenon_rays_shutter(int64_t id, double degrees) {
     Frame* f = rt_frame(id);
@@ -126,6 +126,7 @@ extern "C" int32_t tenon_rays_shutter(int64_t id, double degrees) {
             if (v.radius > best.radius)
                 best = v;
         }
+    f->filter_matches = false;
     if (!f->cpu_filter)
         f->cpu_filter = static_cast<Vec4*>(std::malloc(f->pixel_count * sizeof(Vec4)));
     if (!f->cpu_filter)

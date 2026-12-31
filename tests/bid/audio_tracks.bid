@@ -1,0 +1,47 @@
+private var test=import("std.test");
+private var proc=import("std.process");
+private var audio=import("engine.audio.mixer");
+private var json=import("std.json");
+private var root() => proc.arg(1);
+
+private var track(kind) => {
+    var film=import("engine.cinematic.film").Film();
+    var mixer=audio.Mixer();
+    if (!mixer.open(audio.stereo,false)) return false;
+    const doc=json.parse("{\""+kind+"\":[[0,\"steam.wav\",2,0,0.5,0.1,0.1,true]]}");
+    if (kind=="speech") {
+        const rows=json.parse("[[0,\"steam.wav\",0,0.5]]");
+        const skel=import("engine.animation.rig").Rig().skeleton;
+        if (film.speech.load(rows,root(),10.0,skel)!="") return false;
+    } else if (film.sound.load(doc,root(),10.0)!="") return false;
+    if (kind=="effects" && !film.sound.processors.load(json.parse(
+        "[[\"gain\",0,-3],[\"delay\",1,6,0.25,0.4],[\"ceiling\",2,-12]]"))) return false;
+    var ok=true;
+    var played=false;
+    for (i in 0..96) {
+        const t=double(i)/60.0;
+        if (!film.sync_audio(mixer,t,false,1.0) || !mixer.advance(800)) {
+            print("failure {str} {str}\n",kind,json.from_integer(i).encode());
+            ok=false;
+            break;
+        }
+        if (kind=="effects" && mixer.level(0)>0.252) ok=false;
+        if (mixer.level(0)>0.001) played=true;
+    }
+    film.stop_audio(mixer);
+    ok=ok && mixer.advance(512) && mixer.advance(256) && mixer.level(0)==0.0 && played;
+    mixer.close();
+    return ok;
+}
+
+var main() => {
+    import("tests.bid.audio_processing").verify();
+    import("tests.bid.audio_inserts").verify(root());
+    for (name in ["speech","music","effects","ambience"]) test.assert(track(name),"voice lifetime "+name);
+    var mix=import("engine.audio.automation").Automation();
+    const rows=json.parse("[[\"master\",[[0,1,\"linear\"],[2,0,\"linear\"]]]]");
+    test.assert(mix.load(rows,3.0),"volume envelope");
+    test.assert(mix.level(0,1.0)==0.5 && mix.level(3,1.0)==1.0,"interpolation");
+    test.assert(mix.level(0,2.0)==0.0 && mix.level(0,0.5)==0.75,"seek");
+    return test.report();
+}

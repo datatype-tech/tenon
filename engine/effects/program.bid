@@ -1,0 +1,131 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var std=import("std");
+private var fields=import("engine.tml.fields");
+private var keys=import("engine.animation.state_graph").keys;
+private var style=import("engine.effects.styles");
+private const zero=[0.0,0.0,0.0];
+private const common="name|enabled|offset|start|end|rate|burst|trigger|source|keys|";
+private var label(n) => import("std.json").from_integer(n).encode();
+private var integer(x,a,b) => x>=a && x<=b && math.floor(x)==x;
+var ticks(t) => num(math.floor(t*120.0+0.5));
+
+/** Compile a level's emitter schedules once. Times are quantized to the physics
+ * clock and reactions can only reference earlier emitters in the same asset. */
+var Program() => {
+    var styles=style.Styles();
+    var names=c.strings();
+    var owners=c.numbers();
+    var enabled=c.bools();
+    var seeds=c.numbers();
+    var period=c.numbers();
+    var first=c.numbers();
+    var last=c.numbers();
+    var bursts=c.numbers();
+    var triggers=c.numbers();
+    var child=c.numbers();
+    var sibling=c.numbers();
+    var wind=c.doubles();
+    var floors=c.doubles();
+    private var offsets=c.doubles();
+    private var rates=c.doubles();
+    private var tracks=c.numbers();
+    private var gains=import("engine.animation.curves").Curves();
+    private var path=import("engine.animation.curves").Curves();
+    var duration=0.0;
+    var error="";
+    var count() => names.length();
+    private var fail(msg) => { error=msg; return false; }
+    var find(entity,name) => {
+        for (i in 0..this.count()) if (owners.get(i)==entity && names.get(i)==name) return i;
+        return -1;
+    }
+
+    private var curve(doc,span,p,rate) => {
+        if (doc.kind()!="array" || doc.length()==0 || doc.length()>256 ||
+            !path.track() || !gains.track()) return false;
+        for (k in 0..doc.length()) {
+            const key=doc.at(k);
+            if (!keys(key,"|time|offset|rate|ease|")) return false;
+            var f=fields.Fields(key);
+            const t=f.number("time",-1.0);
+            const ease=f.text("ease","linear");
+            const v=f.vec("offset",p);
+            const r=f.number("rate",rate);
+            if (f.error!="" || t>span+1e-9 || !style.valid(v,-1e5,1e5) || !(r>=0.0 && r<=61440.0) ||
+                !path.key(t,v,ease) || !gains.key(t,[r,0.0,0.0],ease)) return false;
+        }
+        return true;
+    }
+
+    private var row(doc,entity,span,base) => {
+        if (!keys(doc,style.fields+common)) return false;
+        var f=fields.Fields(doc);
+        const name=f.text("name","");
+        const active=f.flag("enabled",true);
+        const action=style.index(f.text("trigger","time"),["time","impact","death","manual"]);
+        const src=f.text("source","");
+        const after=action==1 || action==2;
+        const parent=after ? this.find(entity,src) : -1;
+        const start=f.number("start",0.0);
+        const end=f.number("end",span);
+        const burst=f.number("burst",0.0);
+        const rate=f.number("rate",0.0);
+        const pos=f.vec("offset",zero);
+        const track=f.has("keys") ? path.count() : -1;
+        if (name.trim()=="" || name.bytes()>128 || this.find(entity,name)>=0 || f.error!="" ||
+            action<0 || (after ? parent<base : f.has("source")) ||
+            !(start>=0.0 && start<end && end<=span && ticks(start)<ticks(end)) ||
+            !(rate>=0.0 && rate<=61440.0) || !integer(burst,0.0,512.0) ||
+            !style.valid(pos,-1e5,1e5) || !styles.append(f)) return false;
+        if (action!=0 && (burst==0.0 || rate!=0.0 || track>=0 || f.has("start") || f.has("end"))) return false;
+        if (track>=0 && !this.curve(f.raw("keys"),end-start,pos,rate)) return false;
+        if (after) {
+            var i=child.get(parent);
+            if (i<0) child.set(parent,this.count());
+            else {
+                while (sibling.get(i)>=0) i=sibling.get(i);
+                sibling.set(i,this.count());
+            }
+        }
+        names.push(name); owners.push(entity); enabled.push(active);
+        triggers.push(action); bursts.push(num(burst)); child.push(-1); sibling.push(-1);
+        first.push(ticks(start)); last.push(ticks(end)); rates.push(rate); tracks.push(track);
+        for (x in pos) offsets.push(x);
+        return true;
+    }
+
+    /** A failed compilation invalidates the entire plan. Only publish completed plans. */
+    var append(text,entity) => {
+        if (error!="") return false;
+        if (text.bytes()>1048576) return this.fail("effect file exceeds 1 MiB");
+        const parsed=std.result(import("std.json").parse(text));
+        if (!parsed.ok || !keys(parsed.value,"|version|seed|duration|loop|wind|floor|emitters|"))
+            return this.fail("invalid effect JSON or unknown field");
+        var f=fields.Fields(parsed.value);
+        const seed=f.number("seed",42.0);
+        const span=f.number("duration",3.0);
+        const looping=f.flag("loop",true);
+        const floor=f.number("floor",-1e6);
+        const air=f.vec("wind",zero);
+        if (f.number("version",0.0)!=1.0 || !f.has("emitters") || f.error!="" ||
+            !(span>=1.0/120.0 && span<=60.0 && math.abs(floor)<=1e6) ||
+            !integer(seed,0.0,2147483645.0) || !style.valid(air,-1000.0,1000.0))
+            return this.fail("invalid effect version, duration, seed or environment");
+        const rows=f.raw("emitters");
+        const base=this.count();
+        if (rows.kind()!="array" || rows.length()>32 || base+rows.length()>128)
+            return this.fail("expected up to 32 emitters per file and 128 per scene");
+        for (i in 0..rows.length()) {
+            if (!this.row(rows.at(i),entity,span,base)) return this.fail("invalid emitter "+label(i+1));
+            seeds.push((num(seed)+i*104729)%2147483646+1);
+            period.push(looping ? ticks(span) : 0);
+            for (x in air) wind.push(x);
+            floors.push(floor);
+        }
+        duration=math.max(duration,span);
+        return true;
+    }
+    var rate(i,time) => tracks.get(i)<0 ? rates.get(i) : gains.value(tracks.get(i),time)[0];
+    var position(i,time) => tracks.get(i)<0 ? style.vector(offsets,i*3) : path.value(tracks.get(i),time);
+}

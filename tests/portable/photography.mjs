@@ -69,7 +69,7 @@ export async function photograph({script,call,load,output,gpu,watchResources}) {
         for (let i=0;i<150 && !await script(el('meter')+'.value');++i) await wait(100);
         assert.ok(await script(el('meter')+'.value>0 && '+el('meter')+'.value<1000'));
     }
-    await key('F8'); // cancel before the third image has finished
+    await key('F8'); /** cancel before the third image has finished */
     if (gpu) assert.equal(await script('releasedResources().live'),memory);
     assert.ok(!await script(el('studio')+'.open'));
     assert.equal(await tick(),before);

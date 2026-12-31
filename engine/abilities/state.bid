@@ -1,0 +1,134 @@
+private var list=import("std.collections");
+
+/** All mutable rule state for a single actor. The active list follows application order.
+ * Reloads and prediction use independent buffers, including the held-button latches.
+ */
+var State() => {
+    var values=list.numbers();
+    var bonuses=list.numbers();
+    var flags=list.bools();
+    var grants=list.numbers();
+    /** Slot zero is the live count. All subsequent slots are preallocated effect indices. */
+    var active=list.numbers();
+    var stacks=list.numbers();
+    var remaining=list.numbers();
+    var pulses=list.numbers();
+    var cooldown=list.numbers();
+    var casting=list.numbers();
+    var requested=list.bools();
+    var cancelled=list.bools();
+    var pressed=list.bools();
+    var committed=list.bools();
+    var reasons=list.strings();
+
+    /** A new round reuses the existing vectors and drops every outstanding input and tag. */
+    var reset(book) => {
+        values.clear();
+        bonuses.clear();
+        flags.clear();
+        grants.clear();
+        active.clear();
+        stacks.clear();
+        remaining.clear();
+        pulses.clear();
+        cooldown.clear();
+        casting.clear();
+        requested.clear();
+        cancelled.clear();
+        pressed.clear();
+        committed.clear();
+        reasons.clear();
+        this.initialize(book);
+    }
+
+    var initialize(book) => {
+        for (v in book.stats.initial) {
+            values.push(v);
+            bonuses.push(0);
+        }
+        for (i in 0..book.tags.length()) {
+            flags.push(false);
+            grants.push(0);
+        }
+        active.push(0);
+        for (i in 0..book.effects.names.length()) {
+            active.push(0);
+            stacks.push(0);
+            remaining.push(0);
+            pulses.push(0);
+        }
+        for (i in 0..book.actions.names.length()) {
+            cooldown.push(0);
+            casting.push(0);
+            requested.push(false);
+            cancelled.push(false);
+            pressed.push(false);
+            committed.push(false);
+            reasons.push("");
+        }
+    }
+
+    var tagged(slot) => flags.get(slot) || grants.get(slot)>0;
+    var value(stats,slot) => stats.clamp(slot,values.get(slot)+bonuses.get(slot));
+    var add(stats,slot,delta) => values.set(slot,stats.clamp(slot,values.get(slot)+delta));
+
+    var read(stats,kind,slot) => {
+        if (slot<0) return 0;
+        if (kind=="attribute") return this.value(stats,slot);
+        if (kind=="tag") return this.tagged(slot) ? 1 : 0;
+        if (kind=="stacks") return stacks.get(slot);
+        if (kind=="remaining") return remaining.get(slot);
+        if (kind=="cooldown") return cooldown.get(slot);
+        if (kind=="casting") return casting.get(slot);
+        return committed.get(slot) ? 1 : 0;
+    }
+
+    /** Both buffers must already have the same compiled definitions. */
+    var copy_from(other) => {
+        for (i in 0..values.length()) {
+            values.set(i,other.values.get(i));
+            bonuses.set(i,other.bonuses.get(i));
+        }
+        for (i in 0..flags.length()) {
+            flags.set(i,other.flags.get(i));
+            grants.set(i,other.grants.get(i));
+        }
+        const live=other.active.get(0)+1;
+        for (i in 0..live) active.set(i,other.active.get(i));
+        for (i in 0..stacks.length()) {
+            stacks.set(i,other.stacks.get(i));
+            remaining.set(i,other.remaining.get(i));
+            pulses.set(i,other.pulses.get(i));
+        }
+        for (i in 0..cooldown.length()) {
+            cooldown.set(i,other.cooldown.get(i));
+            casting.set(i,other.casting.get(i));
+            requested.set(i,other.requested.get(i));
+            cancelled.set(i,other.cancelled.get(i));
+            pressed.set(i,other.pressed.get(i));
+            committed.set(i,other.committed.get(i));
+            reasons.set(i,other.reasons.get(i));
+        }
+    }
+}
+
+/** Events last a single fixed step. Observers decide how to play the optional named cue. */
+var Events() => {
+    var phases=list.strings();
+    var keys=list.strings();
+    var cues=list.strings();
+    var amounts=list.numbers();
+    var length() => phases.length();
+    var clear() => {
+        phases.clear();
+        keys.clear();
+        cues.clear();
+        amounts.clear();
+    }
+    var push(phase,name,cue,amount) => {
+        phases.push(phase);
+        keys.push(name);
+        cues.push(cue);
+        amounts.push(amount);
+    }
+}

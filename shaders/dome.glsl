@@ -1,5 +1,5 @@
-// HDR panoramas use the material atlas and the same sampling convention as
-// native/render/dome.h. Interpolate linear light, never the RGBE exponent.
+/** HDR panoramas use the material atlas and the same sampling convention as
+ * native/render/dome.h. Interpolate linear light, never the RGBE exponent. */
 vec3 domeLocal(vec3 d) {
     vec2 a=s.domeControl.xy;
     return vec3(a.x*d.x+a.y*d.z,d.y,a.x*d.z-a.y*d.x);

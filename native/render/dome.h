@@ -10,11 +10,11 @@ static inline Vec4 dome_local(const Dome* d, Vec4 v) {
     return r;
 }
 
-// Forward (-Z) faces the centre, north (+Y) is the first scanline.
+/** Forward (-Z) faces the centre, north (+Y) is the first scanline. */
 static inline Vec4 dome_uv(const Dome* d, Vec4 direction) {
     Vec4 p = dome_local(d, direction);
-    // Keep the angles and wrap in double. A float libm difference near a
-    // bright texel survives temporal accumulation and the lens gather.
+    /** Keep the angles and wrap in double. A float libm difference near a
+     * bright texel survives temporal accumulation and the lens gather. */
     double u = p.x == 0 && p.z == 0 ? 0.5 : atan2(p.x, -p.z) * 0.15915494309189534 + 0.5;
     double v = acos(fminf(1, fmaxf(-1, p.y))) * 0.3183098861837907;
     Vec4 r = {(float)(u - floor(u)), (float)v, 0, 0};
@@ -36,8 +36,8 @@ static inline Vec4 dome_pixel(const uint32_t* map, Texture t, int x, int y) {
         return zero;
     }
     float f = rgbe_scale(p);
-    Vec4 r = {f * ((p & 255) + 0.5f), f * (((p >> 8) & 255) + 0.5f),
-              f * (((p >> 16) & 255) + 0.5f), 0};
+    Vec4 r = {f * ((p & 255) + 0.5f), f * (((p >> 8) & 255) + 0.5f), f * (((p >> 16) & 255) + 0.5f),
+              0};
     return r;
 }
 

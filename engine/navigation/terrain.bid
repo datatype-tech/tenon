@@ -1,0 +1,144 @@
+private var m=import("std.math");
+private var slope=import("engine.navigation.footprint");
+
+/**
+ * Local pathfinding on the finest triangles of one square heightfield.
+ * Supply grid to path.Search as a read-only map. Only this object writes it.
+ */
+var Terrain() => {
+    var grid=import("engine.navigation.grid").Grid();
+    private var field=import("engine.render.land.heightmap").HeightMap();
+    private var mask=slope.Mask();
+    private var limit=0.0;
+    private var water=0.0;
+    private var step=0.0;
+    var sampled=0;
+    var tested() => mask.tested;
+    var changed() => mask.changed;
+    var size() => field.cells;
+    var version() => grid.version();
+
+    private var compatible(map) => map.cells==field.cells && map.span==field.span &&
+        map.heights.length()==(map.cells+1)*(map.cells+1);
+    private var inside(x,z,w,h,count) => x>=0 && z>=0 && w>0 && h>0 && w<=count && h<=count &&
+        x<=count-w && z<=count-h;
+    private var valid(map,x,z,w,h) => {
+        for (var j=z;j<z+h;j++) for (var i=x;i<x+w;i++)
+            if (!(m.abs(map.at(i,j))<=1000000.0)) return false;
+        return true;
+    }
+
+    private var raster(x0,z0,x1,z1) => {
+        sampled=(x1-x0)*(z1-z0);
+        for (var z=z0;z<z1;z++) for (var x=x0;x<x1;x++) {
+            const a=field.at(x,z); const b=field.at(x+1,z);
+            const c=field.at(x+1,z+1); const d=field.at(x,z+1);
+            const wet=m.min(m.min(a,b),m.min(c,d))<=water;
+            mask.blocked(z*field.cells+x,wet || slope.steep(a,b,c,d,step,step,limit));
+        }
+        mask.apply(grid,x0,z0,x1,z1);
+    }
+
+    /**
+     * @param map Decoded HeightMap in terrain-local metres. The heights are copied.
+     * @param radius Radius of the agent. Rounded up to whole cells on both axes.
+     * @param angle Maximum walkable slope in degrees.
+     * @param level Water level. Use -1000001.0 for dry land.
+     */
+    var build(map,radius,angle,level) => {
+        const n=map.cells;
+        if (n<1 || n>256 || !(map.span>=0.1 && map.span<=10000.0) ||
+            !(radius>=0.0 && radius<=1000.0 && angle>=0.0 && angle<=85.0 && m.abs(level)<=1000001.0) ||
+            map.heights.length()!=(n+1)*(n+1) || !this.valid(map,0,0,n+1,n+1)) return false;
+        field.span=map.span;
+        field.cells=n;
+        step=field.span/n;
+        const tangent=import("engine.core.math3").tangent(angle);
+        limit=tangent*tangent+1e-12;
+        water=level;
+        field.heights.clear();
+        for (v in map.heights) field.heights.push(v);
+        grid.build(n,n);
+        mask.setup(n,num(m.ceil(radius/step)));
+        this.raster(0,0,n,n);
+        return true;
+    }
+
+    /** Validate and copy a rectangle of vertices before rerasterising its incident cells. */
+    var refresh(map,x,z,w,h) => {
+        const n=field.cells;
+        if (n==0 || !this.compatible(map) || !this.inside(x,z,w,h,n+1) || !this.valid(map,x,z,w,h))
+            return false;
+        for (var j=z;j<z+h;j++) for (var i=x;i<x+w;i++)
+            field.heights.set(j*(n+1)+i,map.at(i,j));
+        this.raster(m.max(0,x-1),m.max(0,z-1),m.min(n,x+w),m.min(n,z+h));
+        return true;
+    }
+
+    /** Paint a rectangle of cells. Zero closes it, 1..255 assign persistent traversal costs. */
+    var paint(x,z,w,h,weight) => {
+        const n=field.cells;
+        if (weight<0 || weight>255 || !this.inside(x,z,w,h,n)) return false;
+        for (var j=z;j<z+h;j++) for (var i=x;i<x+w;i++) mask.weight(j*n+i,weight);
+        sampled=0;
+        mask.apply(grid,x,z,x+w,z+h);
+        return true;
+    }
+
+    /**
+     * Replace the static collider mask with the scatter proxies from this terrain.
+     * Call again when placement or standing clearance changes. Radius is applied only once.
+     */
+    var scatter(plots,standing) => {
+        const n=field.cells;
+        if (n==0 || !(standing>0.0 && standing<=1000.0)) return -1;
+        var g=import("engine.navigation.sheet").Sheet();
+        g.cols=n; g.rows=n;
+        g.width=field.span; g.depth=field.span;
+        g.dx=step; g.dz=step; g.height=standing;
+        for (z in 0..n) for (x in 0..n) {
+            const a=field.at(x,z); const b=field.at(x+1,z);
+            const c=field.at(x+1,z+1); const d=field.at(x,z+1);
+            g.lower.push(double(m.min(m.min(a,b),m.min(c,d))));
+            g.upper.push(double(m.max(m.max(a,b),m.max(c,d))));
+            g.walkable.push(true);
+        }
+        var body=import("engine.navigation.obstacles").Volume();
+        var count=0;
+        for (j in 0..plots.count()) {
+            const proxy=plots.proxy(plots.owners.get(j));
+            if (proxy.shape!="none" && body.mark(g,proxy.frame(plots.transform(j)),proxy.shape)) count++;
+        }
+        for (i in 0..n*n) mask.collider(i,!g.walkable.get(i));
+        sampled=0;
+        mask.apply(grid,0,0,n,n);
+        return count;
+    }
+
+    /** @return A point on the common edge or corner of two adjacent cells. */
+    var crossing(a,b) => {
+        if (!grid.valid(a) || !grid.valid(b) || m.abs(grid.x(a)-grid.x(b))>1 ||
+            m.abs(grid.y(a)-grid.y(b))>1) return [0.0,0.0,0.0];
+        const x=grid.x(a)+grid.x(b)+1; const z=grid.y(a)+grid.y(b)+1;
+        const y=(field.at(x/2,z/2)+field.at((x+1)/2,(z+1)/2))*0.5;
+        return [(x*step-field.span)*0.5,y,(z*step-field.span)*0.5];
+    }
+
+    var weight(id) => grid.valid(id) ? mask.cost(id) : 0;
+
+    /** @return Cell containing the point, including the outermost positive edge. */
+    var cell(x,z) => {
+        const half=field.span*0.5;
+        const end=field.cells-1;
+        if (end<0 || !(m.abs(x)<=half && m.abs(z)<=half)) return -1;
+        return grid.index(m.min(end,num((x+half)/step)),m.min(end,num((z+half)/step)));
+    }
+
+    /** @return The centre of a cell on the copied terrain's rendered diagonal. */
+    var center(id) => {
+        if (!grid.valid(id)) return [0.0,0.0,0.0];
+        const x=grid.x(id); const z=grid.y(id);
+        const y=(field.at(x,z)+field.at(x+1,z+1))*0.5;
+        return [(x+0.5)*step-field.span*0.5,y,(z+0.5)*step-field.span*0.5];
+    }
+}

@@ -12,6 +12,12 @@ var Master() => {
     private var wet=0.0;
     private var decay=0.0;
     var peak=c.doubles();
+    var graph="";
+    var suspended=false;
+    var routes=[false,false,false,false,false];
+    var insert_gain=1.0;
+    private var lane=c.doubles();
+    private var processed=false;
 
     var init() => {
         for (i in 0..8) peak.push(0.0);
@@ -24,7 +30,7 @@ var Master() => {
         if (wet>0.0 && delays.length()==0) for (i in 0..12000) delays.push(0.0);
         return true;
     }
-    // Four decorrelated delay lines with an orthogonal feedback matrix.
+    /** Four decorrelated delay lines with an orthogonal feedback matrix. */
     private var reverb(i,channels) => {
         const length=[1423,1747,2089,2687];
         var x=0.0;
@@ -41,18 +47,75 @@ var Master() => {
         }
     }
     var clear() => { for (k in 0..8) peak.set(k,0.0); }
-    var meter(channels,start,n) => {
+    var meter(id,channels,start,n) => {
+        if (processed) {
+            for (k in 0..channels)
+                peak.set(k,math.max(peak.get(k),api.peak(id,k,start,n)));
+            return;
+        }
         for (var i=start;i<start+n;i++) {
             for (k in 0..channels) peak.set(k,math.max(peak.get(k),math.abs(buffers.get(i*8+k))));
         }
     }
+    /** First sum every voice on the same bus. Filtering voices separately changes dynamics
+     * and would advance a shared delay more than once per sample.
+     */
+    private var route(id,channels,bank,bus,single) => {
+        if (lane.length()==0) for (k in 0..(8*voices.block)) lane.push(0.0);
+        else for (k in 0..(8*voices.block)) lane.set(k,0.0);
+        for (i in 0..voices.limit) {
+            if (bank.keys.get(i)>0 && num(bank.data.get(i*voices.stride+1))==bus &&
+                !spatial.mix(id,channels,bank,i,lane)) return false;
+        }
+        for (j in 0..voices.block) {
+            const k=j*8;
+            if (!single) {
+                if (api.bus_store(id,bus,j,lane.get(k),lane.get(k+1),lane.get(k+2),lane.get(k+3),
+                    lane.get(k+4),lane.get(k+5),lane.get(k+6),lane.get(k+7))!=1) return false;
+                continue;
+            }
+            if (api.bus_step(id,bus,lane.get(k),lane.get(k+1),lane.get(k+2),lane.get(k+3),
+                lane.get(k+4),lane.get(k+5),lane.get(k+6),lane.get(k+7))!=1) return false;
+            for (ch in 0..channels) {
+                const v=api.bus_read(id,bus,ch)*insert_gain;
+                buffers.set(k+ch,buffers.get(k+ch)+v);
+            }
+        }
+        return true;
+    }
+
+    /** Process all bus inserts together. Each detector receives the dry frame
+     * of its key bus, regardless of bus order or that bus's own insert graph. */
+    private var sum(id,channels,bank) => {
+        var mask=0; var count=0; var bit=1;
+        for (bus in 1..5) {
+            if (routes[bus]) { count++; mask+=bit; }
+            bit*=2;
+        }
+        for (bus in 1..5) if (routes[bus] && !this.route(id,channels,bank,bus,count==1)) return false;
+        if (count<2) return true;
+        for (j in 0..voices.block) {
+            const k=j*8;
+            if (api.bus_mix(id,j,mask,insert_gain,buffers.get(k),buffers.get(k+1),buffers.get(k+2),
+                buffers.get(k+3),buffers.get(k+4),buffers.get(k+5),buffers.get(k+6),buffers.get(k+7))!=1) return false;
+            for (ch in 0..channels) buffers.set(k+ch,api.bus_value(id,ch));
+        }
+        return true;
+    }
+
     var mix(id,channels,bank,paused) => {
+        processed=routes[0] && !paused && !suspended;
+        if (graph!="" && api.graph(id,processed ? 5 : 4)!=1) return false;
         const b=buffers;
         for (i in 0..(voices.block*8)) b.set(i,0.0);
         if (!paused) {
+            const active=!suspended && (routes[1] || routes[2] || routes[3] || routes[4]);
             for (i in 0..voices.limit) {
-                if (bank.keys.get(i)>0 && !spatial.mix(id,channels,bank,i,b)) return false;
+                if (bank.keys.get(i)<=0) continue;
+                if (active && routes[num(bank.data.get(i*voices.stride+1))]) continue;
+                if (!spatial.mix(id,channels,bank,i,b)) return false;
             }
+            if (active && !this.sum(id,channels,bank)) return false;
         }
         const volume=bank.buses.get(0);
         for (j in 0..voices.block) {
@@ -67,7 +130,7 @@ var Master() => {
             for (k in 0..channels) {
                 var x=b.get(i+k)*volume;
                 const extra=math.abs(x)-0.84;
-                if (extra>0.0) x=(x<0.0 ? -1.0 : 1.0)*(0.84+0.16*extra/(0.16+extra));
+                if (!processed && extra>0.0) x=(x<0.0 ? -1.0 : 1.0)*(0.84+0.16*extra/(0.16+extra));
                 b.set(i+k,x);
             }
             if (api.put(id,j,b.get(i),b.get(i+1),b.get(i+2),b.get(i+3),

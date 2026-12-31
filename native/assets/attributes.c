@@ -1,7 +1,7 @@
 #include "model_cache.h"
 
-// Address each shared primitive through the mesh table. A model made of
-// thousands of small parts must not scan every prior part on each lookup.
+/** Address each shared primitive through the mesh table. A model made of
+ * thousands of small parts must not scan every prior part on each lookup. */
 typedef struct AttributeSet {
     cgltf_float *positions, *normals, *uv, *uv1;
     size_t vertices;

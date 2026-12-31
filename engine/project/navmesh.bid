@@ -5,8 +5,8 @@ private var fs=import("std.fs");
 private var json=import("std.json");
 private var id(n) => json.from_integer(n).encode();
 
-// Export a dedicated, indexed walk surface. Keep the artist's vertex seams
-// (e.g. a locked gate), including when two positions coincide in XZ.
+/** Export a dedicated, indexed walk surface. Keep the artist's vertex seams
+ * (e.g. a locked gate), including when two positions coincide in XZ. */
 private var write(file,geometry,part,t,layered) => {
     const n=geometry.size(part);
     var ids=c.numbers();

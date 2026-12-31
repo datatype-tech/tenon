@@ -1,7 +1,7 @@
 import {wasi} from './host.js'
 
-// A fresh instance owns its allocator, object handles and scene cache. Only
-// the compiled module and the immutable project file data are reused.
+/** A fresh instance owns its allocator, object handles and scene cache. Only
+ * the compiled module and the immutable project file data are reused. */
 const encoder=new TextEncoder()
 export function load(engine,assets){
     const names=[]
@@ -45,7 +45,7 @@ export function runtime(module,files,data) {
     const usage=[128<<20,0,0]
     const memory=()=>engine.memory
     const tenon={
-        // Speech analysis opens an offline mixer. A still has no queued device audio.
+        /** Speech analysis opens an offline mixer. A still has no queued device audio. */
         drain(){},
         rows:()=>0,meshBlock:()=>0,fetchSave:()=>-1,
         graphics:()=>data.gpu?1:0,
@@ -63,25 +63,37 @@ export function runtime(module,files,data) {
     }
     function log(fd,text){if(fd===1)out+=text;else error+=text}
     engine=new WebAssembly.Instance(module,{tenon,wasi_snapshot_preview1:wasi(memory,log)}).exports
-    const assets=new Map(data.outline?[]:files)
+    const assets=new Map(data.outline||data.effect||data.physics||data.fxPhoto?[]:files)
+    if(data.fxPhoto)assets.set('assets/Draft.tnfx',encoder.encode(data.fxPhoto))
     const path=data.swatch&&data.path.endsWith('.material.json')?
         data.path.slice(0,data.path.lastIndexOf('/')+1)+'TenonFinish.tnm':data.path
     assets.set('editor.json',encoder.encode(JSON.stringify({path,changes:data.changes||[],
         timeline:data.timeline||'',film:data.film||'',
-        motion:data.motion||'',camera:data.camera||null,clip:data.clip||'',time:data.time||0,
-        mode:data.model?'model':data.outline?'outline':'render'})))
+        matchSources:data.matchSources||[],
+        poseSource:data.poseSource||'',motion:data.motion||'',camera:data.camera||null,clip:data.clip||'',time:data.time||0,
+        frames:data.frames||1,fire:data.fire||'',fxPhoto:!!data.fxPhoto,
+        body:data.body||'',impulse:data.impulse||[0,0,0],
+        part:data.part??-1,mode:data.cluster?'cluster':data.physics?'physics':data.effect?'effect':data.model?'model':data.outline?'outline':'render'})))
     assets.set('draft.tnm',encoder.encode(data.text||''))
     load(engine,assets)
     let status
     try{status=engine.__main_void()}catch(e){throw Error(error.trim()||'引擎无法打开场景 · '+e.message)}
     if(status!==0)throw Error(error.trim()||'视口初始化失败')
+    if(data.cluster){
+        if(data.part===undefined)return {result:JSON.parse(out),engine}
+        const start=engine.stage_pages(),size=engine.stage_page_bytes()
+        if(!start||!size||size>32<<20)throw Error('TVG encoding failed')
+        const bytes=new Uint8Array(engine.memory.buffer,start,size).slice()
+        return {result:{bytes},engine}
+    }
+    if(data.effect||data.physics)return {result:JSON.parse(out),engine}
     const result={model,text:data.text,nodes:[],prefabs:{links:[],owners:{},items:[],problems:[]}}
     rows(out,result,data.model)
     if(data.outline)return {result,engine}
     if(!packet&&!image)throw Error('引擎未返回光追数据')
     model.triangles=engine.tenon_triangles()
     model.backend=packet?'WebGPU':'Wasm'
-    return {result,engine,usage,packet,image,modelOnly:data.model||data.thumbnail||data.swatch||!!data.film}
+    return {result,engine,usage,packet,image,modelOnly:data.model||data.thumbnail||data.swatch||!!data.film||!!data.fxPhoto}
 }
 export function pick(engine,result,columns=640) {
     const w=Math.min(result.model.width,columns),h=w*9/16

@@ -1,21 +1,21 @@
 import {autocompletion,hoverTooltip,snippetCompletion,syntaxTree,completionStatus,acceptCompletion} from './vendor.js'
-import {act,el,span,ext,state as S,file,label,guard} from './core.js'
+import {tr,act,el,span,ext,state as S,file,label,guard} from './core.js'
 import {scopeIndex} from './bid-scope.js'
 import {index,scripts,members,target,modulePath} from './symbols.js'
 import {keywords,builtins,tmlWords} from './bid.js'
 import {standardNames} from './standard.js'
 
 const templates=[
-    ['fn','函数','var ${name}(${args}) => {\n\t${}\n}'],
-    ['init','游戏初始化','var init(folder) => {\n\t${}\n}'],
-    ['step','固定逻辑步','var step(command) => {\n\t${}\n\treturn true;\n}'],
-    ['import','导入模块','private var ${module}=import("${path}");'],
-    ['for','区间循环','for (${i} in 0..${end}) {\n\t${}\n}'],
-    ['forin','遍历','for (${item} in ${items}) {\n\t${}\n}'],
-    ['if','条件','if (${condition}) {\n\t${}\n}'],
-    ['main','游戏入口','var main() => {\n\t${}\n\treturn 0;\n}'],
-    ['print','调试输出','print("${message}\\n");'],
-    ['watch','脚本检查点','if (import("tenon.engine.debug.script").tracking("${point}")) {\n\t'+
+    ['fn',tr('函数','Function'),'var ${name}(${args}) => {\n\t${}\n}'],
+    ['init',tr('游戏初始化','Game setup'),'var init(folder) => {\n\t${}\n}'],
+    ['step',tr('固定逻辑步','Fixed update'),'var step(command) => {\n\t${}\n\treturn true;\n}'],
+    ['import',tr('导入模块','Imported modules'),'private var ${module}=import("${path}");'],
+    ['for',tr('区间循环','Range loop'),'for (${i} in 0..${end}) {\n\t${}\n}'],
+    ['forin',tr('遍历','For each'),'for (${item} in ${items}) {\n\t${}\n}'],
+    ['if',tr('条件','Condition'),'if (${condition}) {\n\t${}\n}'],
+    ['main',tr('游戏入口','Game entry point'),'var main() => {\n\t${}\n\treturn 0;\n}'],
+    ['print',tr('调试输出','Debug output'),'print("${message}\\n");'],
+    ['watch',tr('脚本检查点','Script checkpoints'),'if (import("tenon.engine.debug.script").tracking("${point}")) {\n\t'+
         'import("tenon.engine.debug.script").mark("${point}","${file}",${0},import("std.json").object());\n}']
 ].map(([label,detail,snippet])=>snippetCompletion(snippet,{label,detail,type:'snippet',boost:5}))
 function from(symbol) {

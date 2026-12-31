@@ -3,8 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Private ABI for the SDK's offline GLB packer. With no destination, return
-// the upper bound. Verify every encoded stream byte-for-byte before export.
+/** Private ABI for the SDK's offline GLB packer. With no destination, return
+ * the upper bound. Verify every encoded stream byte-for-byte before export. */
 size_t tenon_meshpack(int mode, int version, int stride, size_t bytes, const unsigned char* src,
                       unsigned char* dst, size_t capacity) {
     if (!src || !bytes || bytes > 256u * 1024 * 1024 || (unsigned)version > 1 || stride < 1 ||

@@ -1,5 +1,5 @@
-// The colored panel is outside the orthographic view. Only reflected light
-// can change the visible receiver when we switch the panel from red to blue.
+/** The colored panel is outside the orthographic view. Only reflected light
+ * can change the visible receiver when we switch the panel from red to blue. */
 private const zero=[0.0,0.0,0.0];
 var Game() => {
     var scene=import("tenon.engine.render.scene").Scene();

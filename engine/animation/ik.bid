@@ -10,8 +10,8 @@ var rotate(r,v) => {
     return m.add(v,m.add(m.mul(b,r[3]),m.cross(a,b)));
 }
 
-// Inputs are vectors from the first joint in its parent's coordinate system.
-// Preserve the two bone lengths. The pole selects the elbow/knee bend plane.
+/** Inputs are vectors from the first joint in its parent's coordinate system.
+ * Preserve the two bone lengths. The pole selects the elbow/knee bend plane. */
 var solve(rig,upper,lower,tip,goal,pole,weight) => {
     const s=rig.skeleton;
     if (upper<0 || lower<0 || tip<0 || upper>=s.count() || lower>=s.count() || tip>=s.count() ||

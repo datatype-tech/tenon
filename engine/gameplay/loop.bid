@@ -41,6 +41,7 @@ var Loop() => {
         cmd.ui=ui;
         if (cfg.record!="" && !tape.capture(cmd.encode(),ui,cmd.look_code())) return false;
         steps++;
+        cmd=import("engine.gameplay.rules").step(cmd);
         if (!scripts.enabled()) return game.step(cmd);
         if (!scripts.begin(steps+cfg.resume_tick)) return false;
         scripts.input(cmd);
@@ -53,8 +54,8 @@ var Loop() => {
         return true;
     }
 
-    // Integer sample boundaries avoid accumulating frame-rate conversion errors.
-    // A replay and a live simulation consume the same 800 samples per fixed tick.
+    /** Integer sample boundaries avoid accumulating frame-rate conversion errors.
+     * A replay and a live simulation consume the same 800 samples per fixed tick. */
     private var advance(game,options,end) => {
         while (samples<end) {
             if (samples%800==0 && !this.tick(game,options)) return false;
@@ -119,7 +120,7 @@ var Loop() => {
             if (options.window && !game.live(0.24)) return false;
             const final=frames+1==options.frames ||
                 (cfg.replay!="" && samples==cfg.tape.ticks*800);
-            // Velocity needs the previous pose even when a headless job skips most draws.
+            /** Velocity needs the previous pose even when a headless job skips most draws. */
             const next_final=frames+2==options.frames || (cfg.replay!="" &&
                 num(math.round((frames+2)*48000.0/options.fps))>=cfg.tape.ticks*800);
             const velocity=capture.film!="" || capture.shutter>0.0 || options.aov_dir!="" || capture.monitor.interactive();
@@ -136,7 +137,7 @@ var Loop() => {
                     return false;
                 if (!capture.monitor.draw(id,capture,frames)) return false;
                 if (options.movie() && !import("engine.app.movie").send(id,capture)) return false;
-                if (frames>=options.first && options.sequence!="" && !output.frame(id,options,frames)) return false;
+                if (frames>=options.first && options.sequence!="" && !output.frame(id,options,frames,final)) return false;
                 if (options.window && !capture.present(id,0,false)) return false;
                 capture.monitor.presented(frames+1);
                 rendered++;

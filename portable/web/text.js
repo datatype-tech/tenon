@@ -1,5 +1,5 @@
-// A focused textarea lets the platform own composition, keyboard layout and
-// clipboard permissions. Only the committed edit commands enter BID's line.
+/** A focused textarea lets the platform own composition, keyboard layout and
+ * clipboard permissions. Only the committed edit commands enter BID's line. */
 export function editor(memory, canvas, english) {
     const box = document.createElement('textarea');
     box.hidden = true;
@@ -21,7 +21,7 @@ export function editor(memory, canvas, english) {
         if (events.length < 64) events.push({code,text:text.slice(0,4096)});
     }
     function reset() {
-        // A non-empty context lets soft keyboards issue backward deletes.
+        /** A non-empty context lets soft keyboards issue backward deletes. */
         box.value = '\u200b';
         box.setSelectionRange(1,1);
     }

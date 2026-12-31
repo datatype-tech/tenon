@@ -33,9 +33,12 @@ fn edge(x:i32,size:u32,mode:u32) -> u32 {
 fn tiledMap(m:Map) -> bool {
     return (m.flags & 512u)!=0u && max(m.dims.x,m.dims.y)>64u;
 }
+fn header(m:Map) -> u32 {
+    return (m.flags>>10u)&1u;
+}
 fn mapAddress(m:Map,x:u32,y:u32) -> u32 {
     if (!tiledMap(m)) { return m.start+x+m.dims.x*y; }
-    let page=atlas[m.start+x/64u+((m.dims.x+63u)/64u)*(y/64u)];
+    let page=atlas[m.start+header(m)+x/64u+((m.dims.x+63u)/64u)*(y/64u)];
     let scale=1u<<(page>>28u);
     let u=x/scale;
     let v=y/scale;
@@ -49,14 +52,19 @@ fn texel(m:Map,p:vec2i,srgb:bool) -> vec4f {
     let v=select(pow((c.xyz+0.055)/1.055,vec3f(2.4)),c.xyz/12.92,c.xyz<=vec3f(0.04045));
     return vec4f(v,c.w);
 }
-fn layer(source:Map,srgb:bool) -> vec4f {
+fn layer(source:Map,srgb:bool,report:bool) -> vec4f {
     var m=source;
     let st=vec2f(wrap(m.st.x,m.flags),wrap(m.st.y,m.flags>>2u));
     if (tiledMap(m)) {
         let p=vec2i(st*vec2f(m.dims));
         let x=edge(p.x,m.dims.x,m.flags);
         let y=edge(p.y,m.dims.y,m.flags>>2u);
-        let page=atlas[m.start+x/64u+((m.dims.x+63u)/64u)*(y/64u)];
+        let k=x/64u+((m.dims.x+63u)/64u)*(y/64u);
+        if (report && header(m)!=0u) {
+            let id=atlas[m.start]+k;
+            atomicOr(&traversal.sampled[id>>5u],1u<<(id&31u));
+        }
+        let page=atlas[m.start+header(m)+k];
         for (var k=0u;k<(page>>28u);k++) { m=coarser(m); }
     }
     let q=st*vec2f(m.dims);
@@ -68,10 +76,11 @@ fn layer(source:Map,srgb:bool) -> vec4f {
 }
 fn coarser(m:Map) -> Map {
     let cells=select(m.dims,(m.dims+63u)/64u,tiledMap(m));
-    return Map((m.dims+1u)/2u,m.start+cells.x*cells.y,m.flags,m.st,m.strength,m.texels);
+    return Map((m.dims+1u)/2u,m.start+cells.x*cells.y+select(0u,header(m),tiledMap(m)),
+               m.flags,m.st,m.strength,m.texels);
 }
-// Ray differentials use the area of a projected pixel footprint. Compute
-// mips in the original UV set so wrapping cannot produce spurious seams.
+/** Ray differentials use the area of a projected pixel footprint. Compute
+ * mips in the original UV set so wrapping cannot produce spurious seams. */
 fn mapped(m:Map,footprint:vec2f,srgb:bool,id:u32,slot:u32,du:vec4f,dv:vec4f,metric:vec3f) -> vec4f {
     var span=m.texels*select(footprint.x,footprint.y,(m.flags&256u)!=0u);
     var t=m;
@@ -92,7 +101,7 @@ fn mapped(m:Map,footprint:vec2f,srgb:bool,id:u32,slot:u32,du:vec4f,dv:vec4f,metr
         let amount=select(1.-blend,blend,i>0u)/f32(path.count);
         for (var j=0u;j<path.count;j++) {
             t.st=m.st+path.delta*(f32(j)+.5-.5*f32(path.count));
-            value+=layer(t,srgb)*amount;
+            value+=layer(t,srgb,true)*amount;
         }
         t=coarser(t);
     }
@@ -105,7 +114,7 @@ fn coverage(a:Vertex,b:Vertex,c:Vertex,bary:vec2f) -> f32 {
     var alpha=info.y;
     if ((u32(info.z)&1u)!=0u) {
         let coord=uv(a)*(1.0-bary.x-bary.y)+uv(b)*bary.x+uv(c)*bary.y;
-        alpha*=layer(materialMap(a.material,0u,coord),false).w;
+        alpha*=layer(materialMap(a.material,0u,coord),false,false).w;
     }
     if (info.w>0.5) { return saturate(alpha); }
     return select(0.0,1.0,alpha>=info.x);
@@ -154,7 +163,7 @@ fn unpackCone(r:Ray,h:Hit,cone:f32) -> Surface {
                     let v=safe((tangent*q.x+bitangent*q.y)*m.strength+n*q.z);
                     if (abs(t)>1e-12 && dot(v,n)>0.0) {
                         n=v;
-                        // Filter subpixel normal variance in squared GGX alpha.
+                        /** Filter subpixel normal variance in squared GGX alpha. */
                         let size=m.texels*select(span.x,span.y,(m.flags&256u)!=0u);
                         let lost=.984375-dot(q,q);
                         if (lost>0. && size>1. && (m.flags&16u)==0u && any(m.dims!=vec2u(1))) {

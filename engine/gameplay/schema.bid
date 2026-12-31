@@ -1,5 +1,5 @@
-// Save documents remain compatible with {version,data}. One previous version
-// lives in the same atomic write, without a second filename or storage key.
+/** Save documents remain compatible with {version,data}. One previous version
+ * lives in the same atomic write, without a second filename or storage key. */
 private var json=import("std.json");
 private var std=import("std");
 const limit=1048576;
@@ -50,8 +50,8 @@ var replace(file,original,doc) => {
     return import("engine.gameplay.persistence").commit(file,text);
 }
 
-// The game supplies valid(version,data) and step(oldVersion,data). Validation
-// runs on every intermediate object before a single change reaches the disk.
+/** The game supplies valid(version,data) and step(oldVersion,data). Validation
+ * runs on every intermediate object before a single change reaches the disk. */
 var upgrade(file,target,recipe) => {
     const original=before(file);
     const doc=parse(original);

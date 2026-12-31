@@ -1,4 +1,6 @@
-import {el,span,icon,blank,demo,base,clamp} from './core.js'
+import {tr,el,span,icon,blank,demo,base} from './core.js'
+import {split} from './graphics-split.js'
+import {workerURL} from './project-language.js'
 import {attachImage} from './image-view.js'
 import {filters} from './graphics-data.js'
 
@@ -14,36 +16,14 @@ function paint(canvas,image){
     canvas.width=image.width;canvas.height=image.height
     canvas.getContext('2d').putImageData(image,0,0)
 }
-function split(box,view){
-    const rule=el('div','gfx-rule'),handle=el('i','row')
-    handle.append(icon('ChevronLeft',13),icon('ChevronRight',13))
-    rule.append(handle)
-    const drag=el('input','gfx-divide')
-    drag.type='range';drag.min=0;drag.max=100;drag.step=.1
-    drag.setAttribute('aria-label','原图与滤镜分界')
-    function update(value){
-        view.tab.divide=clamp(value,0,100)
-        drag.value=view.tab.divide
-        box.style.setProperty('--divide',drag.value+'%')
-    }
-    drag.oninput=()=>update(drag.valueAsNumber)
-    drag.ondblclick=()=>update(50)
-    update(view.tab.divide??50)
-    box.append(rule,drag)
-    return on=>{
-        box.classList.toggle('compare',on)
-        drag.disabled=!on
-    }
-}
-
 export function preview(host,view,scene,thumbs){
     const area=el('div','gfx-stage fill'),box=el('div','gfx-screen')
     const input=el('canvas','gfx-input'),output=el('canvas','gfx-output')
     const label=span('','gfx-label')
-    box.append(input,output,span('原图','gfx-original'),label)
+    box.append(input,output,span(tr('原图','Original'),'gfx-original'),label)
     const compare=split(box,view)
     const note=span('','gfx-scene row')
-    const status=blank('LoaderCircle','正在载入光追快照')
+    const status=blank('LoaderCircle',tr('正在载入光追快照','Loading ray-traced snapshot'))
     area.append(status)
     host.append(area)
     let worker,disposed=false,ready=false,busy=false,last,ratio=16/9,next=0
@@ -54,7 +34,7 @@ export function preview(host,view,scene,thumbs){
     function fail(message){
         ready=false
         worker?.terminate()
-        if(!disposed)area.replaceChildren(blank('Image','静帧对比不可用',message))
+        if(!disposed)area.replaceChildren(blank('Image',tr('静帧对比不可用','Still comparison unavailable'),message))
     }
     function send(){
         if(!ready||!last||busy)return
@@ -64,7 +44,7 @@ export function preview(host,view,scene,thumbs){
     function update(strength=view.data?.strength??75){
         const {filter='off',aa}=view.data||{}
         const style=Object.keys(filters).indexOf(filter),fxaa=aa==='fxaa'
-        label.textContent=(filters[filter]||'原色')+(fxaa?' · FXAA':'')
+        label.textContent=(filters[filter]||tr('原色','Unfiltered'))+(fxaa?' · FXAA':'')
         compare(view.tab.compare!==false&&(style!==0||fxaa))
         if(last?.strength===strength&&last.style===style&&last.fxaa===fxaa)return
         last={style,strength,fxaa,id:++next}
@@ -72,7 +52,7 @@ export function preview(host,view,scene,thumbs){
     }
     async function load(){
         if(!scene?.photo){
-            area.replaceChildren(blank('Image','尚无场景快照','先打开一个关卡即可在此对比滤镜效果。'))
+            area.replaceChildren(blank('Image',tr('尚无场景快照','No scene snapshot'),tr('先打开一个关卡即可在此对比滤镜效果。','Open a level to compare filter effects.')))
             return
         }
         const img=new Image()
@@ -84,8 +64,8 @@ export function preview(host,view,scene,thumbs){
         ratio=w/h
         const frame=copy(img,w,h,input),thumbnail=copy(img,192,108)
         const src=demo?'./game/looks-worker.js':'./looks-worker.js'
-        worker=new Worker(new URL(src,import.meta.url),{type:'module'})
-        worker.onerror=()=>fail('无法启动滤镜处理线程')
+        worker=new Worker(workerURL(src,import.meta.url),{type:'module'})
+        worker.onerror=()=>fail(tr('无法启动滤镜处理线程','Could not start the filter worker'))
         worker.onmessage=({data})=>{
             if(disposed)return
             if(data.error){fail(data.error);return}

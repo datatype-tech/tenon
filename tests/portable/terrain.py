@@ -32,7 +32,7 @@ def play(cmd, name, *mode):
         coverage(path)
         buf.append((root/path).read_bytes())
     assert buf[0] != buf[2]
-    for tick in (7, 10, 11):
+    for tick in (7, 10, 11, 12, 13):
         path = f"{name}-{tick}.png"
         log = run(*cmd, "--width", "192", "--height", "120", "--ticks", str(tick), "--rays", "192",
                   "--stride", "1", "--aa", "off", "--no-audio", "--detail-px", "2.25", "--capture", path, *mode)
@@ -40,7 +40,7 @@ def play(cmd, name, *mode):
             with Image.open(root/path) as image:
                 assert sum(r>g for r,g,b in image.convert("RGB").getdata())>40
         else:
-            assert log.count("Joined hill | 56 vertices") == tick-8, log
+            assert log.count("Joined hill | 56 vertices") == min(11,tick)-8, log
             coverage(path)
     return buf
 
@@ -69,5 +69,5 @@ with tempfile.TemporaryDirectory(prefix="tenon-pages-") as tmp:
         play(["xvfb-run","-a",wine,project/"build/windows/game.exe"],"windows","--headless")
     run(cli, "build", project, "--target", "web", "--release")
     if shutil.which("node") and shutil.which(env.get("CHROME", "google-chrome")):
-        for mode in ("terrain", "joins"):
+        for mode in ("terrain", "joins", "spans"):
             print(run("node", Path(__file__).with_name("browser.mjs").resolve(), project/"build/web", mode))

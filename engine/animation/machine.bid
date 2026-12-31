@@ -4,8 +4,8 @@ private var step=import("engine.animation.transition");
 private var overlays=import("engine.animation.layers");
 private var graph=import("engine.animation.state_graph");
 
-// The caller owns the rig. advance writes local transforms so that IK,
-// additive layers and facial expressions can run before rig.commit(scene).
+/** The caller owns the rig. advance writes local transforms so that IK,
+ * additive layers and facial expressions can run before rig.commit(scene). */
 var Machine() => {
     var data=graph.Graph();
     var layers=overlays.Stack();
@@ -61,7 +61,7 @@ var Machine() => {
     }
     private var enter(rig,next,seconds) => {
         if (next<0 || !(seconds>=0.0 && seconds<=60.0)) return false;
-        // Snapshot the blended outgoing pose, including interrupted fades.
+        /** Snapshot the blended outgoing pose, including interrupted fades. */
         if (index>=0 && seconds>0.0) rig.snapshot();
         fade=index<0 ? 0.0 : seconds;
         index=next;
@@ -73,17 +73,26 @@ var Machine() => {
         transition= -1;
         const next=data.state(name);
         if (next<0 || !(seconds>=0.0 && seconds<=60.0)) return false;
-        // Restore the outgoing base pose before snapshotting an explicit cut.
+        /** Restore the outgoing base pose before snapshotting an explicit cut. */
         if (seconds>0.0 && layers.count()>0 && !this.sample(rig)) return false;
         return this.enter(rig,next,seconds) && layers.apply(rig,params,0.0,false);
     }
-    var advance(rig,delta) => {
+    var advance(rig,delta) => this.advance_base(rig,delta) && this.finish(rig,delta);
+
+    /** Advance the graph before procedural locomotion. Call finish once to apply overlays. */
+    var advance_base(rig,delta) => {
         if (index<0 || !(delta>=0.0 && delta<=86400.0)) return false;
         elapsed+=delta;
         if (!this.sample(rig)) return false;
         transition=step.choose(data,params,index,elapsed,0,data.targets.length());
         if (transition>=0 && !this.enter(rig,data.targets.get(transition),data.fades.get(transition)))
             return false;
+        return true;
+    }
+
+    /** Consume events after the replacement base pose has been written. */
+    var finish(rig,delta) => {
+        if (index<0 || !(delta>=0.0 && delta<=86400.0)) return false;
         if (!layers.apply(rig,params,delta,true)) return this.fail(layers.error);
         for (i in 0..params.length()) if (data.events.get(i)) params.set(i,0.0);
         return true;

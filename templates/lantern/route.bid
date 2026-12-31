@@ -1,0 +1,117 @@
+private var math=import("std.math");
+
+/** The scoring plane is the lantern's center. Change lift to tune the jump arc. */
+private const lift=5.0;
+private const gravity=12.0;
+private const step_size=0.055;
+
+var position(slot) => double(slot-3)*0.84;
+
+var Crossing() => {
+    var x=0.65;
+    var height=0.0;
+    var speed=0.0;
+    var score=0;
+    var clock=0;
+    var elapsed=0;
+    var flash=0;
+    var chime=0;
+    var paused=false;
+    var running=false;
+    private var buffer=0;
+    private var held=false;
+
+    private var path=[1,5,2,6,4,0,3];
+    private var heights=[0.0,0.91,0.0,0.91,0.0,0.91,0.91];
+    private var slot_name="night-quay";
+    var slot() => slot_name;
+
+    /** Validate all seven stops before applying any changes to the running course.
+     * @param text Version one route. Dock numbers increase from left to right, starting at one.
+     */
+    var configure(text) => {
+        if (text.bytes()>4096 || elapsed!=0) return false;
+        const decoded=import("std").result(import("std.json").parse(text));
+        if (!decoded.ok || decoded.value.kind()!="object" || decoded.value.length()!=3) return false;
+        const doc=decoded.value;
+        const version=doc.get("version");
+        if (version.kind()!="number" || version.number()!=1.0) return false;
+        const stops=doc.get("route");
+        const jumps=doc.get("jumps");
+        if (stops.kind()!="array" || stops.length()!=7 || jumps.kind()!="array" || jumps.length()!=7)
+            return false;
+        var used=[false,false,false,false,false,false,false];
+        var order="";
+        var flags="";
+        for (i in 0..7) {
+            const n=import("std").result(stops.at(i).integer());
+            if (!n.ok || n.value<1 || n.value>7 || used[n.value-1] || jumps.at(i).kind()!="boolean")
+                return false;
+            used[n.value-1]=true;
+            order+=import("std.json").from_integer(n.value).encode();
+            flags+=jumps.at(i).boolean() ? "1" : "0";
+        }
+        for (i in 0..7) {
+            path[i]=order.byte_at(i)-'1';
+            heights[i]=jumps.at(i).boolean() ? 0.91 : 0.0;
+        }
+        slot_name=order=="2637514" && flags=="0101011" ? "night-quay" : "night-quay-"+order+"-"+flags;
+        return true;
+    }
+
+    var finished() => score==7;
+    var destination() => position(path[score<7 ? score : 6]);
+    var elevation() => heights[score<7 ? score : 6];
+    var last() => position(path[score>0 ? score-1 : 0]);
+    var lit(slot) => {
+        for (i in 0..score) if (path[i]==slot) return true;
+        return false;
+    }
+    var reset() => {
+        x=0.65; height=0.0; speed=0.0;
+        score=0; clock=0; elapsed=0; flash=0; buffer=0;
+        running=false; paused=false;
+    }
+
+    private var fall() => {
+        speed-=gravity/60.0;
+        height=math.max(0.0,height+speed/60.0);
+        if (height==0.0) speed=0.0;
+    }
+
+    /** Buffer an early jump for six ticks and count each press only once. */
+    var step(command) => {
+        chime=0;
+        const pressed=command.jump && !held;
+        held=command.jump;
+        if (command.reset || (this.finished() && pressed)) { this.reset(); return; }
+        if (command.pause && !this.finished()) paused=!paused;
+        if (paused) return;
+        elapsed++;
+        if (flash>0) flash--;
+        if (this.finished()) { this.fall(); return; }
+        if (pressed || math.abs(command.move)>0.02) running=true;
+        if (!running) return;
+        clock++;
+        if (pressed) buffer=6;
+        if (buffer>0 && height==0.0) { speed=lift; buffer=0; chime= -1; }
+        if (buffer>0) buffer--;
+        this.fall();
+        x=math.max(-3.0,math.min(3.0,x+command.move*step_size));
+        if (math.abs(x-this.destination())<=0.27 && math.abs(height-this.elevation())<=0.24) {
+            score++;
+            flash=24;
+            chime=this.finished() ? 3 : 1;
+        }
+    }
+
+    /** The demo plays through the same input path as a keyboard or touch screen. */
+    var pilot() => {
+        var command=import("tenon.engine.gameplay.command").Command();
+        if (paused || this.finished() || elapsed<24) return command;
+        const distance=this.destination()-x;
+        if (math.abs(distance)>0.035) command.move=distance>0.0 ? 1.0 : -1.0;
+        command.jump=this.elevation()>0.0 && math.abs(distance)<1.12 && height==0.0;
+        return command;
+    }
+}

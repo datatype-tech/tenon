@@ -8,8 +8,9 @@ typedef struct {
 
 static inline int tenon_grade_init(TenonGrade* p, double ev, double contrast, double saturation,
                                    double temperature, double vignette, double bloom) {
-    if (!(fabs(ev) <= 12 && contrast >= 0.25 && contrast <= 2 && saturation >= 0 && saturation <= 3 &&
-          fabs(temperature) <= 1 && vignette >= 0 && vignette <= 1 && bloom >= 0 && bloom <= 2))
+    if (!(fabs(ev) <= 12 && contrast >= 0.25 && contrast <= 2 && saturation >= 0 &&
+          saturation <= 3 && fabs(temperature) <= 1 && vignette >= 0 && vignette <= 1 &&
+          bloom >= 0 && bloom <= 2))
         return 0;
     p->gain = exp2(ev);
     p->slope = contrast - 1;

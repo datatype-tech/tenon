@@ -1,9 +1,9 @@
 #include "velocity.h"
 #include <stddef.h>
 
-// Sparse 32-vertex blocks. Four block addresses per directory row. Empty
-// spans cost one byte per eight vertices, no changes cost no transfer.
-// Keep storage binding 0 contiguous with camera and material parameters.
+/** Sparse 32-vertex blocks. Four block addresses per directory row. Empty
+ * spans cost one byte per eight vertices, no changes cost no transfer.
+ * Keep storage binding 0 contiguous with camera and material parameters. */
 enum { BLOCK = 32, LIMIT = 1 << 19, PREFIX = PARAMS + 512 * TABLE_WIDTH };
 typedef struct {
     float (*rows)[4];
@@ -72,12 +72,12 @@ bool velocity_ready(void) {
     return !invalid && moved;
 }
 
-void velocity_capture(const Point* old, const Point* now, int first, int end) {
+static void capture(const Point* old, const Point* now, int first, int end, int base) {
     if (invalid)
         return;
     for (int i = first; i < end; i++) {
-        // UVs, material and object identity must still refer to this surface.
-        // Animated normals can differ while the vertex topology stays fixed.
+        /** UVs, material and object identity must still refer to this surface.
+         * Animated normals can differ while the vertex topology stays fixed. */
         const Point *a = old + i, *b = now + i;
         V3 v = sub(a->data.position, b->data.position);
         float length2 = dot(v, v);
@@ -85,11 +85,21 @@ void velocity_capture(const Point* old, const Point* now, int first, int end) {
         bool changed = length2 > 0 || memcmp(&a->data.normal, &b->data.normal, sizeof(V3));
         if (a->material != b->material || a->tag != b->tag ||
             memcmp(&a->data.u, &b->data.u, 4 * sizeof(float)) || !(length2 <= .5625f) ||
-            (changed && !store(&cpu, i, v))) {
+            (changed && !store(&cpu, base + i, v))) {
             invalid = true;
             return;
         }
     }
+}
+
+void velocity_capture(const Point* old, const Point* now, int first, int end) {
+    capture(old, now, first, end, 0);
+}
+
+/** Positions of a matched object may have moved to another page or offset. */
+void velocity_span(const Point* prior, const Point* current, int start, int count) {
+    if (start >= 0 && count > 0 && count <= cpu.n - start)
+        capture(prior, current + start, 0, count, start);
 }
 
 static V3 lookup(int id) {
@@ -101,7 +111,7 @@ static V3 lookup(int id) {
 }
 
 bool velocity_vertex(int id, V3* v) {
-    int at = row(&cpu, id);
+    int at = !invalid && cpu.count && id >= 0 && id < cpu.n ? row(&cpu, id) : 0;
     if (!at) {
         *v = vec(0, 0, 0);
         return false;
@@ -155,8 +165,8 @@ void velocity_packet(PortPacket* packet, const uint32_t* remap) {
     packet->bytes[0] += m->count * 16;
 }
 
-// Store the seed's world displacement only in unmeasured cells. The
-// estimate pass consumes this value before replacing it with a color.
+/** Store the seed's world displacement only in unmeasured cells. The
+ * estimate pass consumes this value before replacing it with a color. */
 static const float gain[] = {131072, 16384, 2048, 512};
 static unsigned encode(float v) {
     return (unsigned)(512.5f + v);

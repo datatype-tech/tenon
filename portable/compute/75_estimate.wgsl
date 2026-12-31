@@ -1,5 +1,5 @@
-// Only a traced pixel may be used by a neighbor. The 4x4 mask table
-// comes from the same integer sampling pattern as the CPU implementation.
+/** Only a traced pixel may be used by a neighbor. The 4x4 mask table
+ * comes from the same integer sampling pattern as the CPU implementation. */
 fn cellAt(p:vec2u) -> vec2u {
     return ((p+1u)*vec2u(f[10].zw)-1u)/screen();
 }
@@ -36,9 +36,9 @@ fn firstEstimate(p:vec2u,z:f32,guide:ptr<function,vec4f>) -> vec4f {
         +neighbor(right,uv.x*uv.y,z,guide);
 }
 
-// At 2/16 coverage, adjacent samples form a square grid with basis
-// vectors (2,2) and (2,-2). Bilinear weights in that basis keep each
-// measured highlight from turning into a disconnected point.
+/** At 2/16 coverage, adjacent samples form a square grid with basis
+ * vectors (2,2) and (2,-2). Bilinear weights in that basis keep each
+ * measured highlight from turning into a disconnected point. */
 fn diagonalEstimate(p:vec2u,z:f32,guide:ptr<function,vec4f>) -> vec4f {
     let u=(p.x+p.y+2u)&3u;
     let v=(p.x-p.y)&3u;

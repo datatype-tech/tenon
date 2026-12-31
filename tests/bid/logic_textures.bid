@@ -1,0 +1,140 @@
+private var t=import("std.test");
+private var logic=import("engine.logic.machine");
+private var params=import("engine.render.parameters");
+private var command=import("engine.gameplay.command");
+private var rt=import("native.render");
+private var api=import("native.rays");
+private var fs=import("std.fs");
+private var levels=import("engine.assets.level");
+private var process=import("std.process");
+private const camera="entity Lens {type=camera; pos=0,2,5; target=0,0,0;}";
+private const box="entity Pot {type=box; material=Clay;}";
+
+private var offset(frame,k) => api.map_info(frame,k,0,0);
+
+/** The initial references are reciprocal and include a forward reference to a later declaration. */
+private var exercise(machine,folder) => {
+    for (file in ["red","green","gold"])
+        t.assert(fs.write(folder+"/route-"+file+".ppm","P6\n2 2\n255\n"+(file+file+file+file).slice(0,12)),"write "+file);
+    const text="level Stage {"+camera+
+        "entity Clay {type=material; albedo_map=\"route-red.ppm\"; albedo_source=Glaze;"+
+        "alpha=mask; cutoff=0.25; opacity=0.75;} "+box+
+        "entity Glaze {type=material; albedo_map=\"route-green.ppm\"; albedo_source=Clay;}"+
+        "entity Gold {type=material; albedo_map=\"route-gold.ppm\"; normal_map=\"route-gold.ppm\";"+
+        "normal_scale=2; occlusion_map=\"route-gold.ppm\"; occlusion_strength=0.5;"+
+        "emissive_map=\"route-gold.ppm\"; metal_rough_map=\"route-gold.ppm\"; alpha=blend;} }";
+    var level=levels.LevelScene(text,folder+"/Stage.tnm");
+    t.assert(level.error=="",level.error);
+    if (level.error!="") return;
+    var s=level.scene;
+    const a=s.world.surface("Clay");
+    const b=s.world.surface("Glaze");
+    const c=s.world.surface("Gold");
+    const frame=rt.create(0,-1);
+    t.assert(machine.textures(s) && s.upload(frame),"initial bindings");
+    const red=offset(frame,b);
+    const green=offset(frame,a);
+    const gold=offset(frame,c);
+    t.assert(red==0 && green==5 && gold==10,"one-hop reciprocal sources");
+    const flags=api.map_info(frame,a,0,3);
+    const version=s.world.version();
+    const submitted=rt.revision(frame);
+    t.assert(!params.route(s,"Clay","albedo_map","Unknown"),"unknown material");
+    t.assert(!params.route(s,"Clay","normal_map","Glaze"),"missing source map");
+    t.assert(!params.route(s,"Pot","normal_map","Gold"),"only shared targets");
+    t.assert(!params.route(s,"Clay","height","Gold") && !s.route_map(a,5,c),"bad slot");
+    t.assert(!s.route_map(a,1,-2) && !s.route_map(a,1,3) && !s.route_map(3,1,1),"invalid index");
+    machine.probe.arm(machine.graph,"Switch","");
+    var input=command.Command();
+    machine.step(input);
+    t.assert(machine.textures(s) && machine.paint(s.world,s.materials) && s.sync(frame),"first update");
+    t.assert(params.get(s,"Clay","roughness",0.0)==0.33 && offset(frame,a)==gold,"scalar and image");
+    t.assert(offset(frame,b)==red && offset(frame,c)==gold,"preserve donors");
+    t.assert(api.map_info(frame,a,0,3)==flags && api.mapping(frame,a,0,6)==0.25 &&
+        api.mapping(frame,a,0,7)==0.75,"keep alpha policy");
+    t.assert(api.map_info(frame,a,3,3)==api.map_info(frame,c,3,3),"copy gain");
+    for (slot in 1..5) {
+        t.assert(s.route_map(a,slot,c) && s.sync(frame),"select channel");
+        for (i in 0..4) t.assert(api.map_info(frame,a,slot,i)==api.map_info(frame,c,slot,i),"map channel");
+    }
+    for (i in 0..64) t.assert(machine.textures(s) && s.sync(frame),"idempotent");
+    t.assert(rt.revision(frame)==submitted && s.world.version()==version,"no geometry resubmission");
+    t.assert(api.texel(frame,19)>=0 && api.texel(frame,20)<0,"four mip chains, no duplicate pixels");
+    input.fire=true;
+    machine.step(input);
+    t.assert(machine.textures(s) && s.sync(frame) && offset(frame,a)==green,"select authored green");
+    input=command.Command();
+    input.guard=true;
+    input.turn= -0.75;
+    machine.step(input);
+    t.assert(machine.textures(s) && s.sync(frame) && offset(frame,a)==gold,"nonzero input");
+    input.turn=0.0;
+    machine.step(input);
+    t.assert(machine.textures(s) && s.sync(frame) && offset(frame,a)==green,"restore level binding");
+    t.assert(params.route(s,"Clay","albedo_map","Clay") && s.sync(frame) && offset(frame,a)==red,"own pixels");
+    t.assert(params.route(s,"Clay","albedo_map","") && s.sync(frame) && offset(frame,a)==green,"API restore");
+    input=command.Command();
+    input.mute=true;
+    machine.step(input);
+    t.assert(machine.textures(s) && s.upload(frame) && offset(frame,a)==green,"absent source on fresh upload");
+    t.assert(s.route_map(a,3,-1) && s.sync(frame) && api.map_info(frame,a,3,1)==0,"return to empty map");
+    s.release();
+    rt.destroy(frame);
+}
+
+/** Late failures must return the atlas to the pool, whose capacity is smaller than this loop. */
+private var invalid(folder) => {
+    for (i in 0..20) {
+        const bad=i%2==0 ? "Clay" : "Missing";
+        const text="level Stage {"+camera+
+            "entity Clay {type=material; albedo_map=\"route-red.ppm\"; albedo_source="+bad+";} "+box+"}";
+        var broken=levels.LevelScene(text,folder+"/Stage.tnm");
+        t.assert(broken.error.contains("albedo_source") && broken.scene.image_id()==0,"reject and release "+broken.error);
+    }
+    var wrong=levels.LevelScene("level Stage {"+camera+"entity A {type=box; normal_source=B;} }","Stage.tnm");
+    t.assert(wrong.error.contains("requires type=material"),"invalid target kind");
+}
+
+/** Adding the first projected map and changing its scale both need fresh primitive UVs.
+ * Swapping two projected maps has no such cost.
+ */
+private var projection(folder) => {
+    var s=import("engine.render.scene").Scene();
+    const white=[1.0,1.0,1.0];
+    const origin=[0.0,0.0,0.0];
+    const bare=s.material(white,0.1,0.8);
+    const donor=s.material(white,0.5,0.1);
+    const spare=s.material(white,0.5,0.1);
+    t.assert(s.map(donor,0,folder+"/route-green.ppm") && s.map(spare,0,folder+"/route-red.ppm"),"loaded donors");
+    const mesh=s.add("Tile",0,"box",bare,origin,origin,white);
+    const frame=rt.create(0,-1);
+    t.assert(s.upload(frame) && api.material_used(frame,bare)==1 && api.material_used(frame,donor)==0,"usage");
+    const initial=rt.revision(frame);
+    t.assert(s.route_map(bare,0,donor) && s.sync(frame) && rt.revision(frame)==initial+1,"projection appears");
+    t.assert(s.route_map(bare,0,spare) && s.sync(frame) && rt.revision(frame)==initial+1,"same projection");
+    t.assert(params.set(s,"Tile","scale",3.0) && s.sync(frame) && rt.revision(frame)==initial+2,"UV scale");
+    t.assert(s.route_map(bare,0,-1) && s.sync(frame) && rt.revision(frame)==initial+3,"remove projection");
+    t.assert(params.set(s,"Tile","scale",2.0) && s.sync(frame) && rt.revision(frame)==initial+3,"unmapped scale");
+    t.assert(s.world.set_geometry(mesh,"box",donor) && s.sync(frame),"rebind geometry");
+    t.assert(api.material_used(frame,bare)==0 && api.material_used(frame,donor)==1,"clear old masks");
+    t.assert(api.material_used(frame,-1)==0 && api.material_used(frame,256)==0,"ignore invalid indices");
+    s.release();
+    rt.destroy(frame);
+}
+
+var main() => {
+    const data=import("std.json").parse(fs.read(process.arg(1)));
+    const cases=data.get("reject");
+    for (i in 0..cases.length()) {
+        var bad=logic.Machine();
+        t.assert(!bad.parse(cases.at(i).encode()),"reject invalid map action");
+    }
+    var machine=logic.Machine();
+    t.assert(machine.parse(data.get("accept").at(0).encode()),machine.graph.error);
+    if (machine.graph.error=="") {
+        exercise(machine,process.arg(2));
+        invalid(process.arg(2));
+        projection(process.arg(2));
+    }
+    return t.report();
+}

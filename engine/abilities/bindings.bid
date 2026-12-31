@@ -1,0 +1,53 @@
+private var list=import("std.collections");
+private var check=import("engine.abilities.schema");
+
+/** Resolve the type and slot of an exposed gameplay value once per project. */
+var source(kind,key,stats,tags,effects,actions) => {
+    if (kind=="attribute") return stats.names.get(key);
+    if (kind=="tag") return tags.get(key);
+    if (kind=="stacks" || kind=="remaining") return effects.names.get(key);
+    if (kind=="cooldown" || kind=="casting" || kind=="fired") return actions.names.get(key);
+    return -1;
+}
+
+/** Bind absolute local values. The runtime resolves the entity again after a stream-in. */
+var Bindings() => {
+    var kinds=list.strings();
+    var slots=list.numbers();
+    var objects=list.strings();
+    var fields=list.strings();
+    var scales=list.doubles();
+    var offsets=list.doubles();
+
+    var read(data,stats,tags,effects,actions) => {
+        if (!check.array(data,0,128)) return "expected up to 128 bindings";
+        var seen=list.set();
+        for (i in 0..data.length()) {
+            const row=data.at(i);
+            if (!import("engine.logic.schema").fields(row,"|source|key|entity|field|scale|offset|"))
+                return "invalid ability binding";
+            var f=import("engine.tml.fields").Fields(row);
+            const kind=f.text("source","");
+            const key=f.text("key","");
+            const entity=f.text("entity","");
+            const field=f.text("field","");
+            const scale=f.number("scale",1.0);
+            const offset=f.number("offset",0.0);
+            const slot=source(kind,key,stats,tags,effects,actions);
+            if (slot<0 || f.error!="") return "unknown ability source "+kind+"."+key;
+            const target=entity+"."+field;
+            if (!import("engine.logic.schema").name(entity) || !check.allowed(field,"|x|y|z|visible|") ||
+                seen.has(target)) return "invalid or duplicate binding "+target;
+            if (!(scale>= -10000.0 && scale<=10000.0 && offset>= -1000000.0 && offset<=1000000.0))
+                return "invalid transform for "+target;
+            seen.add(target);
+            kinds.push(kind);
+            slots.push(slot);
+            objects.push(entity);
+            fields.push(field);
+            scales.push(scale);
+            offsets.push(offset);
+        }
+        return "";
+    }
+}

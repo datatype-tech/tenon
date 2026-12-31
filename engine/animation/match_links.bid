@@ -1,0 +1,69 @@
+/** Named libraries are independent motion assets. Each contributes one contiguous range
+ * of clips in the primary database's feature space. The empty name selects the local clips.
+ */
+private var c=import("std.collections");
+private var keys=import("engine.animation.state_graph").keys;
+private var paths=import("engine.animation.control_paths");
+private var fields=import("engine.tml.fields");
+private var path=import("std.path");
+
+var Libraries() => {
+    var names=c.strings();
+    var files=c.strings();
+    var first=c.numbers();
+    var transfers=c.strings();
+    var roots=c.strings();
+    var models=c.strings();
+    var selected= -1;
+    var dirty=false;
+
+    var read(config) => {
+        names.push(""); first.push(0);
+        if (!config.has("libraries")) return true;
+        const links=config.raw("libraries");
+        if (links.kind()!="array" || links.length()>15) return false;
+        var ids=c.set();
+        var seen=c.set();
+        for (i in 0..links.length()) {
+            const ref=links.at(i);
+            if (!keys(ref,"|name|source|transfer|")) return false;
+            var f=fields.Fields(ref);
+            const title=f.text("name","");
+            const file=f.text("source","");
+            if (f.error!="" || title=="" || title=="*" || title.bytes()>128 || ids.has(title) ||
+                !paths.database(file) || seen.has(path.normalize(file))) return false;
+            if (f.has("transfer") && !import("engine.animation.match_transfer").valid(f.raw("transfer")))
+                return false;
+            transfers.push(f.has("transfer") ? f.raw("transfer").encode() : "");
+            files.push(file); names.push(title);
+            ids.add(title); seen.add(path.normalize(file));
+        }
+        return true;
+    }
+
+    /** @param name A library name, the empty name for local clips, or * for all libraries. */
+    var select(name) => {
+        var next= -1;
+        if (name!="*") {
+            for (i in 0..names.length()) if (names.get(i)==name) next=i;
+            if (next<0) return false;
+        }
+        if (next!=selected) dirty=true;
+        selected=next;
+        return true;
+    }
+
+    var origin(clip) => {
+        if (clip<0) return "";
+        var i=0;
+        while (i+1<first.length() && first.get(i+1)<=clip) i++;
+        return names.get(i);
+    }
+
+    /** Apply a narrow query range without re-sampling the rig or rebuilding the search index. */
+    var range(starts,rows) => {
+        const begin=selected<0 ? 0 : starts.get(first.get(selected));
+        const end=(selected<0 || selected+1>=first.length()) ? rows : starts.get(first.get(selected+1));
+        return [begin,end];
+    }
+}

@@ -1,4 +1,4 @@
-// All gameplay runs in Bid. A / D move the lantern, Space makes it jump.
+/** All gameplay runs in Bid. A / D move the lantern, Space makes it jump. */
 private var trace=import("tenon.engine.debug.script");
 private var json=import("std.json");
 private var math=import("std.math");
@@ -61,6 +61,7 @@ var Game() => {
         return command;
     }
     var draw(frame,capture) => {
+        capture.interpolate=!paused;
         const pos=[x,0.68+height+0.06*math.sin(ticks*0.05),0.0];
         const rot=[0.0,23.0+ticks*0.9,0.0];
         return scene.world.set_local(player,m.transform(pos,rot,unit)) && capture.render(frame,scene);

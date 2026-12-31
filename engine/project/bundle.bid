@@ -1,4 +1,4 @@
-// Arguments are passed directly to CMake. Spaces in SDK or game paths are preserved.
+/** Arguments are passed directly to CMake. Spaces in SDK or game paths are preserved. */
 var export_game(sdk,dir,dest) => {
     var args=import("std.collections").strings();
     args.push("-DTENON_PROJECT="+dir);

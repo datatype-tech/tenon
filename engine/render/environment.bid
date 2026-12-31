@@ -1,5 +1,5 @@
-// A command-line override follows the game across scene and atlas changes.
-// Remember only the last atlas so changing levels does not leave stale handles.
+/** A command-line override follows the game across scene and atlas changes.
+ * Remember only the last atlas so changing levels does not leave stale handles. */
 var Override() => {
     var path="";
     private var ev=0.0;

@@ -1,0 +1,84 @@
+/** Keep exactly one index at coincident seam vertices. A sweep in boundary order
+ * also records all T-junctions without inserting cuts across an entire floor. */
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var eps=import("engine.navigation.seams").epsilon;
+
+var Vertices() => {
+    private var coords=c.doubles();
+    private var master=c.numbers();
+    private var start=c.numbers();
+    private var chain=c.numbers();
+    private var heads=c.numbers();
+    private var last=c.numbers();
+    private var split=c.numbers();
+    private var after=c.numbers();
+
+    var count() => master.length();
+    var point(i) => [coords.get(i*3),coords.get(i*3+1),coords.get(i*3+2)];
+    var first(id,side) => heads.get(id*4+side);
+    var next(k) => after.get(k);
+    var extra(k) => split.get(k);
+    var root(id) => {
+        var k=id;
+        while (master.get(k)!=k) {
+            master.set(k,master.get(master.get(k)));
+            k=master.get(k);
+        }
+        return k;
+    }
+    private var join(a,b) => {
+        const i=this.root(a); const j=this.root(b);
+        if (i!=j) master.set(math.max(i,j),math.min(i,j));
+    }
+    var push(p) => {
+        const k=master.length();
+        master.push(k);
+        for (v in p) coords.push(v);
+        for (i in 0..4) { heads.push(-1); last.push(-1); }
+        return k;
+    }
+    var side(first,stride,n) => {
+        start.push(chain.length());
+        for (i in 0..n) chain.push(first+i*stride);
+    }
+    private var cut(id,side,j) => {
+        const k=id*4+side;
+        const tail=last.get(k);
+        if (tail>=0) {
+            const d=m.sub(this.point(split.get(tail)),this.point(j));
+            if (m.dot(d,d)<=4.0*eps*eps) {
+                this.join(split.get(tail),j);
+                return;
+            }
+            after.set(tail,split.length());
+        } else heads.set(k,split.length());
+        last.set(k,split.length());
+        after.push(-1); split.push(j);
+    }
+    private var distance(i,a,u) => m.dot(m.sub(this.point(chain.get(i)),a),u);
+
+    /** The other side traverses the common segment in reverse winding. */
+    var stitch(seams) => {
+        start.push(chain.length());
+        for (edge in 0..seams.count()) {
+            const a=seams.corner(edge); const u=seams.axis(edge);
+            const length=m.dot(m.sub(seams.end(edge),a),u);
+            const end=start.get(edge+1)-1;
+            var i=start.get(edge);
+            for (var k=seams.first(edge);k>=0;k=seams.following(k)) {
+                const other=seams.neighbor(k);
+                for (var j=start.get(other+1)-1;j>=start.get(other);j--) {
+                    const t=this.distance(j,a,u);
+                    if (t< -eps || t>length+eps) continue;
+                    while (i<end && this.distance(i+1,a,u)<t-eps) i++;
+                    if (math.abs(this.distance(i,a,u)-t)<=eps) this.join(chain.get(i),chain.get(j));
+                    else if (i<end && math.abs(this.distance(i+1,a,u)-t)<=eps)
+                        this.join(chain.get(i+1),chain.get(j));
+                    else if (i<end) this.cut(chain.get(i),edge%4,chain.get(j));
+                }
+            }
+        }
+    }
+}

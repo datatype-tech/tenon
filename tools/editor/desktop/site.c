@@ -1,15 +1,14 @@
-// All responses are compiled into the application. A request can never
-// address a user file. Keep the editor and the Wasm game on one origin.
+/** All responses are compiled into the application. A request can never
+ * address a user file. Keep the editor and the Wasm game on one origin. */
 #include "host.h"
 
 typedef struct {
     const char* path;
     const char* mime;
-    unsigned offset;
+    unsigned first;
     int bytes;
 } Resource;
 
-extern const unsigned char tenon_archive[];
 #include "files.h"
 
 static const Resource* find(const char* path) {
@@ -61,8 +60,9 @@ bool respond(Client* c, const char* address) {
     const Resource* entry = find(path);
     const bool game = !strncmp(path, "/game/", 6);
     c->size = entry && !head ? entry->bytes : 0;
-    c->content = entry ? (const char*)tenon_archive + entry->offset : NULL;
-    c->header_size = snprintf(c->header, sizeof(c->header),
+    c->slice = c->size ? slices + entry->first : NULL;
+    c->header_size = snprintf(
+        c->header, sizeof(c->header),
         "HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %d\r\n"
         "Connection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n"
         "Cross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\n"

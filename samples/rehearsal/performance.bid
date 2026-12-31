@@ -3,7 +3,7 @@ private var math=import("std.math");
 private var q=import("engine.animation.quaternion");
 private var ramp(a,b,t) => import("engine.render.cpu.sampling").smooth(a,b,t);
 
-// A ten-second continuous take. All poses and effects are evaluated from absolute time.
+/** A ten-second continuous take. All poses and effects are evaluated from absolute time. */
 var Performance() => {
     private var hair=import("samples.rehearsal.hair").Hair();
     private var sequence=import("engine.animation.montage").Montage();

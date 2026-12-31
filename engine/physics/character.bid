@@ -1,5 +1,5 @@
-// Kinematic upright capsule. Foot position, metres, Y up. The caller owns
-// velocity, gravity and game rules. A move never steps the physics world.
+/** Kinematic upright capsule. Foot position, metres, Y up. The caller owns
+ * velocity, gravity and game rules. A move never steps the physics world. */
 private var m=import("engine.core.math3");
 private var math=import("std.math");
 private const zero=[0.0,0.0,0.0];
@@ -26,8 +26,8 @@ var Character() => {
     private var walk(n) => n[1]>=math.cos(m.radians(slope));
     private var probe(w,p,d) => w.sweep(p,d,radius,height,layer,ignore);
 
-    // Check the entire path of the top cap. An overlap test at the target
-    // alone would allow standing up through a very thin overhang.
+    /** Check the entire path of the top cap. An overlap test at the target
+     * alone would allow standing up through a very thin overhang. */
     var resize(w,h) => {
         if (!(h>=2.0*radius && h<=10000.0)) return false;
         if (h>height) {
@@ -53,8 +53,8 @@ var Character() => {
         return true;
     }
 
-    // Validate a raised path and the landing under the leading toe. The
-    // probe can look ahead by one radius, but never adds horizontal travel.
+    /** Validate a raised path and the landing under the leading toe. The
+     * probe can look ahead by one radius, but never adds horizontal travel. */
     private var ascend(w,d) => {
         const step=[d[0],0.0,d[2]];
         const length=len(step);
@@ -100,14 +100,20 @@ var Character() => {
             else {
                 if (supported && this.ascend(w,d)) return true;
                 wall=hit;
-                // A near-vertical face must not convert forward input into
-                // upward speed. Gravity still slides along a steep slope.
+                /** A near-vertical face must not convert forward input into
+                 * upward speed. Gravity still slides along a steep slope. */
                 if (n[1]>0.0 && d[1]<=0.0 && d[0]*n[0]+d[2]*n[2]<0.0)
                     n=m.unit([n[0],0.0,n[2]]);
             }
             const advance=math.max(0.0,t-skin/length);
             foot=m.add(foot,m.mul(d,advance));
             d=m.mul(d,1.0-advance);
+            /** Cancel downward input on a walkable landing. Projecting unused
+             * gravity onto the ramp would push a stationary actor downhill. */
+            if (this.walk(n) && d[1]<0.0) {
+                d[1]=0.0;
+                if (m.dot(d,n)>=0.0) continue;
+            }
             const into=m.dot(d,n);
             if (into>=0.0) return true;
             d=m.sub(d,m.mul(n,into));

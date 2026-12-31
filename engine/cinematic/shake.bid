@@ -5,8 +5,8 @@ private var envelope=import("engine.ui.animation");
 private var wave(t,phase) => 0.6*math.sin(t+phase)+0.27*math.sin(1.627*t+3.7*phase)+
     0.13*math.sin(2.341*t-0.6*phase);
 
-// Bounded camera-local translation, pan, tilt and roll with no integrated
-// velocity or random state. Replaying the same instant produces the same shot.
+/** Bounded camera-local translation, pan, tilt and roll with no integrated
+ * velocity or random state. Replaying the same instant produces the same shot. */
 var Shake() => {
     var enabled=true;
     private var cues=import("std.collections").doubles();

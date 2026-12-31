@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 export async function refactor({call,click,evaluate,script,until}){
-    // Meridian.begin has data, stage and options in the same lexical scope.
+    /** Meridian.begin has data, stage and options in the same lexical scope. */
     const original=await script('app.tab.cm.doc.toString()')
     const set=pos=>evaluate('edit.change(app.tab,{selection:{anchor:'+pos+'}});edit.codeView().focus()')
     const hot=async(key,modifiers=0)=>{
@@ -29,8 +29,8 @@ export async function refactor({call,click,evaluate,script,until}){
     await evaluate('edit.undo()')
     assert.equal(await script('app.tab.cm.doc.toString()'),original)
 
-    // The caller can be closed. Opening it and staging a rename must
-    // preserve selection and let either tab undo or redo the whole set.
+    /** The caller can be closed. Opening it and staging a rename must
+     * preserve selection and let either tab undo or redo the whole set. */
     await set(original.indexOf('Meridian()')+2)
     await hot('F2')
     await until('document.querySelectorAll("dialog[open] .rename-file").length===2')

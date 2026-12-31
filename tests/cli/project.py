@@ -4,6 +4,12 @@ import os
 from pathlib import Path
 import subprocess
 
+import project_counterform
+import project_relay
+import project_flux
+import project_lantern
+import project_celadon
+from project_rules import check_rules
 from common import EXE, ROOT, check, png
 
 
@@ -50,6 +56,7 @@ def project(root):
               12, "--width", 96, "--height", 54, "-o", "test image.png")
     assert "Source changed" in log, log
     png(root / "test image.png", 96, 54)
+    check_rules(root, game, binary, cli)
     for flag, value in (("--dlss", "on"), ("--upscaler", "dlss")):
         log = cli(root, "--plan", flag, value, exe=binary, expect=2)
         assert "disabled by the game developer" in log
@@ -165,7 +172,17 @@ def cloister(root):
     assert all(s["bytes"] <= s["budget"] == 9000*1024 for s in stats)
     assert {e["args"]["script"]["values"]["zone"] for e in events if e["name"] == "checkpoint"} >= {
         row["name"] for row in rows}
+    sparse = cli(root, "--demo", "--headless", "--backend", "cpu", "--no-audio", "--quality", "live",
+                 "--width", 160, "--height", 90, "--frames", 14, "--fps", 1, "-o", "sparse.png",
+                 exe=game / "build/game")
+    assert "840 ticks | 暮门 | visits 5 | warm 4" in sparse and "held 0" in sparse, sparse
+    png(root / "sparse.png", 160, 90)
 
 
 check(dict(project=project, project_cloister=cloister, project_optics=optics, project_voyage=voyage,
+           project_celadon=lambda root: project_celadon.check(root, cli),
+           project_lantern=lambda root: project_lantern.check(root, cli),
+           project_flux=lambda root: project_flux.check(root, cli),
+           project_relay=lambda root: project_relay.check(root, cli),
+           project_counterform=lambda root: project_counterform.check(root, cli),
            project_game=crossing, project_package=package))

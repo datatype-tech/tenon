@@ -11,9 +11,9 @@ void filter_release(void) {
     capacity = 0;
 }
 
-// Cheap, conservative contrast test for unwarped BGRA. The Rec.709
-// coefficients are exact integers with denominator 10000. Keep a small
-// guard at each threshold for the float implementation in display_edge.
+/** Cheap, conservative contrast test for unwarped BGRA. The Rec.709
+ * coefficients are exact integers with denominator 10000. Keep a small
+ * guard at each threshold for the float implementation in display_edge. */
 static inline int luma(const uint8_t* row, int x) {
     const uint8_t* p = row + x * 4;
     return 2126 * p[2] + 7152 * p[1] + 722 * p[0];
@@ -46,8 +46,8 @@ static void aa_row(void* data, int y) {
 bool port_filter(bool stabilize) {
     int style = tenon_port_option(FILTER);
     float gain = tenon_port_option(FILTER_GAIN) * .01f;
-    // A central motion sample has no subpixel coverage. Soften only
-    // detected edges, after capturing raw history. Keep sparse grids cheap.
+    /** A central motion sample has no subpixel coverage. Soften only
+     * detected edges, after capturing raw history. Keep sparse grids cheap. */
     bool fxaa = tenon_port_option(ANTIALIAS) == 1 || stabilize;
     if (!fxaa && (!style || gain <= 0))
         return true;

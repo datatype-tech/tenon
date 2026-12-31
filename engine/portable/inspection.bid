@@ -1,0 +1,4 @@
+/** Preview builds replace this module in their private SDK copy.
+ * Packaged games have no editor imports or simulation commands. */
+var redrawing() => false;
+var snapshot(world) => {}

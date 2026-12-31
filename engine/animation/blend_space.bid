@@ -2,8 +2,8 @@ private var c=import("std.collections");
 private var math=import("std.math");
 private var cross(ax,ay,bx,by) => ax*by-ay*bx;
 
-// Explicit triangles allow non-convex domains, holes and asymmetric poses.
-// A point outside the mesh lands on its nearest boundary segment.
+/** Explicit triangles allow non-convex domains, holes and asymmetric poses.
+ * A point outside the mesh lands on its nearest boundary segment. */
 var BlendSpace() => {
     private var clips=c.numbers();
     private var names=c.strings();
@@ -77,8 +77,8 @@ var BlendSpace() => {
         return 0.0;
     }
 
-    // Phase is measured in cycles, not seconds. All contributing clips
-    // arrive at the same foot contact even with different clip durations.
+    /** Phase is measured in cycles, not seconds. All contributing clips
+     * arrive at the same foot contact even with different clip durations. */
     var sample(rig,x,y,phase) => {
         if (!math.finite(phase) || !this.locate(x,y) || !mixer.begin(rig)) return false;
         for (i in 0..3) {

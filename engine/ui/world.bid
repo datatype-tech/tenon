@@ -1,8 +1,8 @@
 private var m=import("engine.core.math3");
 private var math=import("std.math");
 
-// Project a world point into logical canvas units. Signed forward depth lets
-// a HUD distinguish off-screen targets from targets behind the camera.
+/** Project a world point into logical canvas units. Signed forward depth lets
+ * a HUD distinguish off-screen targets from targets behind the camera. */
 var project(canvas,camera,p) => {
     const f=m.unit(m.sub(camera.target,camera.eye));
     const right=m.unit(m.cross(f,camera.up));

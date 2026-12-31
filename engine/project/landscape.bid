@@ -1,0 +1,122 @@
+private var proc=import("std.process");
+private var std=import("std");
+private var cli=import("engine.project.sdk");
+private var maps=import("engine.render.land.asset");
+private var math=import("std.math");
+private var path=import("std.path");
+private var json=import("std.json");
+private var emit(text) => print("{str}",text);
+
+var help() => print("       tenon terrain FILE.terrain.json [--sample X Z] [--json]\n");
+
+/** Check every source, including layers yielding no instances at the current density.
+ * @param root Project assets directory, or empty for a standalone file.
+ * @return Empty on success or the first broken model reference.
+ */
+private var references(root,file,plots) => {
+    for (i in 0..plots.files.length()) {
+        const name=plots.files.get(i);
+        if (name=="") continue;
+        if (root=="") {
+            const source=path.join(path.dirname(file),name);
+            if (import("std.fs").exists(source) && !import("std.fs").is_dir(source)) continue;
+        } else {
+            const source=import("engine.animation.control_paths").model(root,file,name);
+            if (import("engine.project.check_rig").available(root,source)) continue;
+        }
+        return "missing or invalid terrain model "+name;
+    }
+    return "";
+}
+
+var inspect(root,file) => {
+    var asset=maps.Landscape();
+    if (!asset.open(file)) return asset.error;
+    return references(root,file,asset.plots);
+}
+
+private var instances(plots) => {
+    emit(",\"layers\":[");
+    for (i in 0..plots.names.length()) {
+        if (i>0) emit(",");
+        emit(json.from_string(plots.names.get(i)).encode());
+    }
+    emit("],\"instances\":[");
+    for (i in 0..plots.count()) {
+        if (i>0) emit(",");
+        const m=plots.transform(i);
+        emit("{\"layer\":");
+        print("{num}",plots.owners.get(i));
+        emit(",\"matrix\":[");
+        for (j in 0..12) {
+            if (j>0) emit(",");
+            print("{double}",m[j]);
+        }
+        emit("]}");
+    }
+    emit("]");
+}
+
+/** Report full-resolution heights and placements independent of camera and page residency. */
+private var report(asset,machine,sample,x,z) => {
+    const grid=asset.grid;
+    const plots=asset.plots;
+    if (sample && !(math.abs(x)<=grid.span*0.5 && math.abs(z)<=grid.span*0.5))
+        return cli.error("sample outside terrain bounds");
+    if (machine) {
+        emit("{\"version\":1,\"cells\":");
+        print("{num},\"span\":{double},\"low\":{double},\"high\":{double}",
+            grid.cells,grid.span,grid.low,grid.high);
+        print(",\"pages\":{num},\"detail\":{double},\"requested\":{num}",
+            asset.pages,asset.detail,plots.requested);
+        instances(plots);
+    } else {
+        print("Terrain | {num} cells per side | {double} m | height {double} to {double} m\n",
+            grid.cells,grid.span,grid.low,grid.high);
+        print("Scatter | {num}/{num} instances in {num} layers\n",
+            plots.count(),plots.requested,plots.names.length());
+    }
+    if (sample) {
+        const p=grid.sample(x,z);
+        const mask=grid.mask(x,z);
+        if (machine) {
+            emit(",\"sample\":{\"height\":");
+            print("{double},\"density\":{num},\"normal\":[{double},{double},{double}]",
+                p[0],mask,p[1],p[2],p[3]);
+            emit("}");
+        } else print("Height {double} m | density {num} | normal {double} {double} {double}\n",
+            p[0],mask,p[1],p[2],p[3]);
+    }
+    if (machine) emit("}\n");
+    return 0;
+}
+
+var execute() => {
+    if (proc.argc()==3 && proc.arg(2)=="--help") { help(); return 0; }
+    if (proc.argc()<3 || !proc.arg(2).ends_with(".terrain.json"))
+        return cli.error("expected a .terrain.json asset");
+    var machine=false;
+    var sample=false;
+    var coords=[0.0,0.0];
+    for (var i=3;i<proc.argc();i++) {
+        const key=proc.arg(i);
+        if (key=="--json" && !machine) { machine=true; continue; }
+        if (key!="--sample" || sample || i+2>=proc.argc())
+            return cli.error("expected [--sample X Z] [--json]");
+        sample=true;
+        for (j in 0..2) {
+            i++;
+            const input=std.result(json.parse(proc.arg(i)));
+            if (!input.ok) return cli.error("invalid terrain coordinates");
+            const x=std.result(input.value.number());
+            if (!x.ok) return cli.error("invalid terrain coordinates");
+            coords[j]=x.value;
+        }
+    }
+    var asset=maps.Landscape();
+    const file=proc.arg(2);
+    if (!asset.open(file)) return cli.error(asset.error);
+    const error=references("",file,asset.plots);
+    if (error!="") return cli.error(error);
+    return report(asset,machine,sample,coords[0],coords[1]);
+}

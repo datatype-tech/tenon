@@ -1,7 +1,7 @@
 private var c=import("std.collections");
 private var math=import("std.math");
 
-// Sample in absolute time so a cut, a seek and offline frame ranges yield the same pose.
+/** Sample in absolute time so a cut, a seek and offline frame ranges yield the same pose. */
 var Montage() => {
     private var keys=c.numbers();
     private var starts=c.doubles();

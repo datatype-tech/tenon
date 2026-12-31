@@ -6,8 +6,8 @@ private var math=import("std.math");
 private var trig=import("native.trig");
 private const zero=[0.0,0.0,0.0];
 
-// Unwrap a translation channel before differencing it, so a skipped frame
-// crossing one or many clip boundaries has the same net displacement.
+/** Unwrap a translation channel before differencing it, so a skipped frame
+ * crossing one or many clip boundaries has the same net displacement. */
 var RootMotion() => {
     private var scratch=c.doubles();
     private var origin=zero;
@@ -50,21 +50,21 @@ var RootMotion() => {
     }
 }
 
-// Read an uncommitted chain without uploading skinning data or dirtying the world.
-var joint(rig,node) => {
+/** Read an uncommitted chain without uploading skinning data or dirtying the world. */
+var joint(rig,node) => chain(rig.skeleton,rig.pose,node);
+
+var chain(s,pose,node) => {
     var out=m.identity();
     var i=node;
-    while (i>=0 && i<rig.skeleton.count()) {
-        const j=i*10;
-        const t=q.matrix(sk.vec(rig.pose,j),q.read(rig.pose,j+3),sk.vec(rig.pose,j+7));
-        out=m.compose(t,out);
-        i=rig.skeleton.parents.get(i);
+    while (i>=0 && i<s.count()) {
+        out=m.compose(s.local(pose,i),out);
+        i=s.parents.get(i);
     }
     return out;
 }
 
-// Target is in model space, local forward is +Z. Recompute head space after
-// moving the neck so that the two rotations share one bounded target.
+/** Target is in model space, local forward is +Z. Recompute head space after
+ * moving the neck so that the two rotations share one bounded target. */
 var aim(rig,bone,target,yaw,pitch,weight) => {
     if (bone<0 || bone>=rig.skeleton.count() || rig.skeleton.fixed.get(bone) ||
         !(yaw>=0.0 && pitch>=0.0 && weight>=0.0 && weight<=1.0)) return false;

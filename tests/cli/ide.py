@@ -147,7 +147,14 @@ def ide(root):
         hub("/open", {"name": "../elsewhere"}, 400)
         url = hub("/create", {"name": "Game", "template": "starter"})["url"]
         assert url.endswith("/editor/") and hub("/open", {"name": "Game"})["url"] == url
+        english = hub("/open", {"name": "Game", "language": "en"})["url"]
+        assert english == url + "?lang=en"
+        hub("/open", {"name": "Game", "language": "invalid"}, 400)
+        assert hub("/open", {"name": "Game", "language": "zh"})["url"] == url
         project, request = root / "Game", client(url)
+        with live("editor", project, "--lang", "en") as direct:
+            assert direct.url.endswith("/editor/?lang=en")
+            assert b'app.js' in direct("/editor/?lang=en", raw=True)
         assert b'app.js' in request("/editor/", raw=True)
         assert b'@codemirror' in request("/editor/notices.txt", raw=True)
 
@@ -155,7 +162,13 @@ def ide(root):
             return request("/editor/api/" + name, *args, **kwargs)
 
         assert api("tree")["title"] == "Game"
-        assert "$sdk/engine/app/player.bid" in api("sdk")
+        library = api("sdk")
+        assert "$sdk/engine/app/player.bid" in library
+        guide = "$sdk/guides/build-cache.md"
+        page = api("document?path=" + guide)
+        assert page["text"] == library[guide] and not page["editable"]
+        api("document?path=$sdk/guides/build-temp/guide.md", status=400)
+        api("create", {"path": "build-cache.md"}, 400)
         assert "main.bid" in api("sources")["files"]
         assert api("document?path=$sdk/engine/app/player.bid")["editable"] is False
         api("create", {"path": "wrong.txt"}, 403, {"Origin": "http://localhost:1234"})

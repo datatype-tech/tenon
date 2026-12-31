@@ -20,8 +20,8 @@ bool trace_secondary(V3 origin, V3 dir, V3* light, float* distance) {
     return true;
 }
 
-// Closest-hit visibility for opaque, cutout, translucent and water surfaces.
-// Partial coverage advances along this ray, never by draw or object order.
+/** Closest-hit visibility for opaque, cutout, translucent and water surfaces.
+ * Partial coverage advances along this ray, never by draw or object order. */
 PhotoRay port_camera_ray(float x, float y, float* forward) {
     V3 delta = add(scale(view.right, (x - .5f * screen.width) / view.focal),
                    scale(view.up, (.5f * screen.height - y) / view.focal));
@@ -85,8 +85,8 @@ V3 trace_pixel(float x, float y, int tap, float* depth, LightingDelta* change, V
             c = trace_quality == 2 ? port_optics(h.p, h.normal, water, shadow)
                                    : port_liquid(h.p, h.normal, eye, water);
         } else {
-            // Only the first opaque receiver contributes to the spatial
-            // guide. Deeper hits cannot overwrite the primary guide.
+            /** Only the first opaque receiver contributes to the spatial
+             * guide. Deeper hits cannot overwrite the primary guide. */
             bool guide = soft && !layer && h.opacity >= .999f;
             V3 lit = trace_lighting(h, eye, false, guide ? &sample : NULL);
             if (h.paint.transmit > 0) {

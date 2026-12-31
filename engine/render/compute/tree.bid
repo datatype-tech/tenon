@@ -1,8 +1,8 @@
 private var math=import("std.math");
 private var api=import("native.traversal");
 
-// Stackless preorder BVH. A missed box jumps to the first node beyond its subtree.
-// The input vertex buffer stays in scene order, preserving all material and motion IDs.
+/** Stackless preorder BVH. A missed box jumps to the first node beyond its subtree.
+ * The input vertex buffer stays in scene order, preserving all material and motion IDs. */
 private var split(boxes,order,first,last,axis,pivot) => {
     var mid=first;
     for (var j=first;j<last;j++) {
@@ -13,7 +13,7 @@ private var split(boxes,order,first,last,axis,pivot) => {
         order.set(mid,triangle);
         mid++;
     }
-    // Bound depth for identical centroids or a single very distant primitive.
+    /** Bound depth for identical centroids or a single very distant primitive. */
     const margin=math.max(1,(last-first)/8);
     return mid<first+margin || mid>last-margin ? (first+last)/2 : mid;
 }
@@ -56,7 +56,7 @@ var build(frame,boxes,order) => {
             const d=api.position(frame,3*i+2,k);
             const lower=math.min(a,math.min(b,d));
             const upper=math.max(a,math.max(b,d));
-            // Conservative expansion admits rays on coplanar edges and flat boxes.
+            /** Conservative expansion admits rays on coplanar edges and flat boxes. */
             const pad=math.max(1.0,math.max(math.abs(lower),math.abs(upper)))*0.00000075;
             boxes.push(lower-pad);
             high[k]=upper+pad;

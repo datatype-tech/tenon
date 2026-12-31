@@ -1,0 +1,48 @@
+private var counter=import("engine.ui.counter");
+private var json=import("std.json");
+
+/** Keep the current run and the best valid attempt separate. Format at the
+ * finish event so a static results panel needs no new strings each frame.
+ */
+var Result() => {
+    private var best=import("engine.gameplay.saves").Best();
+    private var timed=false;
+    private var value="";
+    private var record="";
+
+    /** @param clock Use 60 Hz elapsed ticks for timed games, counts otherwise. */
+    var open(directory,game,clock) => {
+        timed=clock;
+        best.load(directory,game,true);
+        value="";
+        record="";
+    }
+
+    private var label(n) => timed ? counter.race_time(n) : json.from_integer(n).encode();
+    var submit(n) => {
+        best.submit(n);
+        value=this.label(n);
+        record=best.value>0 ? this.label(best.value) : "";
+    }
+
+    /** Use separate fonts for Han captions and numbers with SI units. */
+    private var field(c,fonts,zh,x,y,width,name,text,color) => {
+        const header=zh ? 18.0 : (timed ? 23.0 : 28.0);
+        c.fit(zh ? fonts.han : fonts.latin,name,x+header*0.5,y,zh ? 8.1 : 7.0,header,1,color,227);
+        c.fit(fonts.latin,text,x+header+3.5,y,7.3,width-header-4.0,0,color,255);
+    }
+
+    var draw(c,fonts,zh,x,y,ink,color) => {
+        if (value=="") return;
+        const unit=timed ? (zh ? 55.0 : 60.0) : (zh ? 38.0 : 46.0);
+        const width=record=="" ? unit : 2.0*unit;
+        const left=x-width*0.5;
+        const caption=timed ? (zh ? "用时" : "TIME") : (zh ? "步数" : "MOVES");
+        c.rounded(left-4.0,y-10.0,width+8.0,14.0,2.0,ink,204);
+        this.field(c,fonts,zh,left+2.0,y,unit-4.0,caption,value,color);
+        if (record!="") {
+            c.rect(x-1.5,y-6.2,0.5,6.6,color,116);
+            this.field(c,fonts,zh,x+4.0,y,unit-4.0,zh ? "最佳" : "BEST",record,color);
+        }
+    }
+}

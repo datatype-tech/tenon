@@ -28,6 +28,38 @@ private var snapshots() => {
         const invalid=moved.put("beacons",json.parse(pair));
         check.assert(next.decode(invalid,signal,6) && !next.objective(invalid,signal),"invalid or lost result");
     }
+    var delayed=profiles.Snapshot();
+    const trial=moved.put("beacons",json.parse("[3,-1]")).put("rollback",json.parse("[6,29,26]"));
+    check.assert(delayed.decode(trial,a,6) && delayed.rollback(trial,a) && delayed.applied==29 &&
+        delayed.confirmed==26 && delayed.linked== -1,"provisional overlap");
+    const later=trial.put("tick",json.from_integer(37)).put("rollback",json.parse("[6,34,30]"));
+    var committed=profiles.Snapshot();
+    const confirmed=later.put("beacons",json.parse("[1,28]"));
+    check.assert(committed.decode(confirmed,delayed,6) && committed.rollback(confirmed,delayed) &&
+        committed.linked==28,"commit previously unseen overlap");
+    for (pair in ["[7,34,30]","[6,30,30]","[6,38,30]","[6,37,31]","[6,37]"]) {
+        var next=profiles.Snapshot();
+        const invalid=confirmed.put("rollback",json.parse(pair));
+        check.assert(next.decode(invalid,delayed,6) && !next.rollback(invalid,delayed),"invalid rewind range");
+    }
+    var settled=profiles.Snapshot();
+    const valid=confirmed.put("tag",json.parse("{\"scores\":[1,0],\"issued\":[6,28],\"result\":[6,28,2]}"));
+    check.assert(settled.decode(valid,empty,6) && settled.rollback(valid,empty) &&
+        settled.tags(valid,empty) && settled.score(1)==1 && settled.score(2)==0 &&
+        settled.score(3)== -1 && settled.tagged==2 && settled.result_at==28,"committed tag");
+    const tags=valid.get("tag");
+    for (pair in ["[6,28,1]","[6,28,3]","[6,31,2]","[6,29,2]","[7,28,2]","[]","[6,28,true]"]) {
+        var next=profiles.Snapshot();
+        const invalid=valid.put("tag",tags.put("result",json.parse(pair)));
+        check.assert(next.decode(invalid,settled,6) && next.rollback(invalid,settled) &&
+            !next.tags(invalid,settled),"reject substituted or invalid tag results");
+    }
+    for (points in ["[0,0]","[0,-1]","[1,true]","[1,1]","[1]","[2,0]"]) {
+        var next=profiles.Snapshot();
+        const invalid=valid.put("tag",tags.put("scores",json.parse(points)));
+        check.assert(next.decode(invalid,settled,6) && next.rollback(invalid,settled) &&
+            !next.tags(invalid,settled),"reject stale or impossible scores");
+    }
     var rows=json.array();
     for (i in 1..9) {
         rows=rows.append(json.array().append(json.from_integer(i)).append(json.from_integer(7))
@@ -86,5 +118,46 @@ var main() => {
     check.assert(a.state=="playing" && a.beacons()==0 && a.linked_at()== -1 &&
         a.rendered(a.local())[0]==a.target(a.local())[0],"new authoritative room");
     a.close();
+    check.assert(a.connect_rollback(url,"rewind"),"request bounded rewind");
+    for (i in 0..42) {
+        ok=ok && a.update(0.01,1.0,0.0,0);
+        time.sleep(0.01);
+    }
+    check.assert(ok && a.state=="playing" && a.acknowledged()>=3 && a.applied_at()<=a.tick() &&
+        a.applied_at()>a.committed() && a.committed()==a.tick()-7 && a.target(a.local())[0]> -3.0,
+        "live server applied a stamped move");
+    check.assert(!a.tag(0.5,0.25),"tags require a tag room");
+    a.close();
+    check.assert(a.connect_tag(url,"race") && b.connect_tag(url,"race"),"request tag mode");
+    for (i in 0..50) {
+        ok=ok && a.update(0.01,0.0,0.0,0) && b.update(0.01,0.0,0.0,0);
+        time.sleep(0.01);
+    }
+    const now=a.tick();
+    const dx=a.target(b.local())[0]>a.target(a.local())[0] ? 1.0 : -1.0;
+    check.assert(ok && a.count()==2 && b.count()==2 && !a.tag(0.00001,0.0) && !a.tag(1.01,0.5) &&
+        a.tag(dx,0.0) && !a.tag(dx,0.0) && a.tag_issued()==0,"one queued observed tag");
+    for (i in 0..80) {
+        ok=ok && a.update(0.01,0.0,0.0,0) && b.update(0.01,0.0,0.0,0);
+        time.sleep(0.01);
+    }
+    check.assert(ok && a.tag_issued()>0 && a.tag_seq()==a.tag_issued() && a.tagged()==b.local() &&
+        a.tag_at()==now && a.committed()>=now && a.score(a.local())==1 && b.score(a.local())==1 &&
+        b.score(b.local())==0 && b.tag_seq()==0,"server resolves the correct observation once");
+    a.close();
+    b.close();
+    check.assert(!a.connect_match(url,"yard","tag",9) && !b.connect_match(url,"yard","unknown",2),
+        "reject invalid queues before opening a socket");
+    check.assert(a.connect_match(url,"east","tag",2) && b.connect_match(url,"east","tag",2),
+        "request an automatically assigned room");
+    for (i in 0..64) {
+        ok=ok && a.update(0.01,0.0,0.0,0) && b.update(0.01,0.0,0.0,0);
+        time.sleep(0.01);
+    }
+    check.assert(ok && a.count()==2 && b.count()==2 && a.acknowledged()>1 && b.acknowledged()>1 &&
+        a.room_name()==b.room_name() && a.room_name()!="" && a.room_name()!="east",
+        "confirmed peers continue in their assigned room");
+    a.close();
+    b.close();
     return check.report();
 }

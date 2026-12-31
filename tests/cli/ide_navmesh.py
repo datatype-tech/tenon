@@ -19,6 +19,7 @@ def check():
         assets = root / "assets"
         stairs = assets / "Mezzanine.tnav"
         shutil.copy(ROOT / "samples/levels/Mezzanine.tnav", stairs)
+        shutil.copy(ROOT / "samples/levels/Terraces.tnm", assets)
         with live("editor", root) as request:
             endpoint = "/editor/api/navigation"
             base = (assets / "Stage.tnm").read_text()
@@ -36,6 +37,7 @@ def check():
             subprocess.run([node, ROOT / "tests/portable/ide_navmesh.mjs", request.url],
                            check=True, env=env, timeout=140)
         assert stairs.read_bytes() == (ROOT / "samples/levels/Mezzanine.tnav").read_bytes()
+        assert json.loads((assets / "Terraces.tnav").read_bytes())["version"] == 2
         saved = assets / "Walk.tnav"
         assert json.loads(saved.read_bytes())["links"][0]["name"] == "Express"
         subprocess.run([EXE, "navmesh", saved, "--check"], check=True, timeout=15)

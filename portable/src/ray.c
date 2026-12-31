@@ -1,4 +1,4 @@
-#include "body.h"
+#include "ground_query.h"
 
 static double box(const double* p, const double* d, const double* half) {
     double lo = 0, hi = 1;
@@ -50,15 +50,21 @@ typedef struct {
     const Body* hit;
 } Probe;
 
-static inline void test_one(Body* b, Probe* q) {
+static inline double ray_shape(Body* b, Probe* q) {
+    if (b->ground)
+        return ground_ray(b->ground, point(q->origin), point(q->delta), q->best);
     double p[3] = {0}, d[3] = {0};
     for (int a = 0; a < 3; ++a)
         for (int k = 0; k < 3; ++k) {
             p[a] += (q->origin[k] - b->p[k]) * b->rotation[k][a];
             d[a] += q->delta[k] * b->rotation[k][a];
         }
-    double t = b->shape ? capsule(p, d, b->half[1] - b->half[0], b->half[0]) : box(p, d, b->half);
-    // Preserve the original slot-order tie break even when spatial order differs.
+    return b->shape ? capsule(p, d, b->half[1] - b->half[0], b->half[0]) : box(p, d, b->half);
+}
+
+static inline void test_one(Body* b, Probe* q) {
+    double t = ray_shape(b, q);
+    /** Preserve the original slot-order tie break even when spatial order differs. */
     if (t >= 0 && t <= 1 && (!q->hit || t < q->best || (t == q->best && b < q->hit))) {
         q->hit = b;
         q->best = t;

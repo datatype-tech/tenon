@@ -1,0 +1,55 @@
+private var t=import("std.test");
+private var zero=[0.0,0.0,0.0];
+private var one=[1.0,1.0,1.0];
+private var film(tracks,props) =>
+    "{\"version\":1,\"duration\":3,\"variants\":["+tracks+"],\"properties\":["+props+"]}";
+
+var main() => {
+    var s=import("engine.render.scene").Scene();
+    const brass=s.material(one,0.8,0.4);
+    const clay=s.material(one,0.0,0.75);
+    const base=s.material(one,0.0,0.98);
+    const plate=s.world.spawn("Brass",0);
+    const dish=s.world.spawn("Clay",0);
+    t.assert(plate>0 && dish>0 && s.world.finishes.put("Clay",clay) && s.world.finishes.put("Brass",brass),"names");
+    const pot=s.add("Pot",0,"box",base,zero,zero,one);
+    const bowl=s.add("Bowl",0,"sphere",brass,one,zero,one);
+    const other=s.add("Other",0,"sphere",brass,one,zero,one);
+    t.assert(pot>0 && bowl>0 && other>0,"objects");
+    var movie=import("engine.cinematic.film").Film();
+    const a="[\"Pot\",[[0,\"\"],[0.5,\"Clay\"],[1,\"Brass\"],[1.5,\"Brass\"],[2,\"\"],[3,\"Clay\"]]]";
+    const b="[\"Bowl\",[[0,\"Clay\"],[1,\"\"],[2,\"Brass\"]]]";
+    const m="[\"Clay\",\"roughness\",[[0,1,\"linear\"],[2,0,\"smooth\"]]]";
+    for (key in [a+","+a,b.replace("Bowl","Brass"),b.replace("Clay","Absent"),a.replace("0.5","0"),
+            a.replace("[0,","[0.2,"),a.replace("[3,","[4,"),a.replace("Pot","Blank"),
+            b.replace("\"Clay\"","0"),a.replace("[1.5,","[0.9,"),"[\"Pot\",[]]"])
+        t.assert(!movie.read(s,film(key,""),true),"invalid switch "+key);
+    t.assert(!movie.read(s,film(a,m.replace("Clay","Pot")),true),"direct parameter conflict");
+    const ok=movie.read(s,film(a+","+b,m),true);
+    t.assert(ok && movie.variants.count()==2,movie.error);
+    if (ok) {
+        var moves=movie.variants;
+        t.assert(moves.apply(s.world,0.0) && moves.cut && s.world.material(pot)==base &&
+            s.world.material(bowl)==clay,"authored and overridden");
+        const first=s.world.version();
+        t.assert(moves.apply(s.world,0.499) && !moves.cut && s.world.version()==first,"hold before key");
+        t.assert(moves.apply(s.world,0.5) && moves.cut && s.world.material(pot)==clay,"boundary");
+        t.assert(moves.apply(s.world,1.0) && moves.cut && s.world.material(pot)==brass &&
+            s.world.material(bowl)==brass,"reset to named parent");
+        t.assert(movie.properties.apply(s,1.0) &&
+            import("engine.render.parameters").get(s,"Clay","roughness",0.0)==0.5,"animate by declaration");
+        const second=s.world.version();
+        t.assert(moves.apply(s.world,1.5) && !moves.cut && s.world.version()==second,"redundant switch");
+        t.assert(moves.apply(s.world,2.25) && s.world.material(pot)==base,"restore a local material");
+        t.assert(moves.apply(s.world,3.0) && s.world.material(pot)==clay,"end");
+        t.assert(moves.apply(s.world,0.0) && s.world.material(pot)==base && s.world.material(bowl)==clay,"rewind");
+        t.assert(s.world.material(other)==brass,"unmodified sibling");
+        t.assert(moves.apply(s.world,1.0) && s.world.destroy(dish),"release alternate");
+        const again=s.world.spawn("Clay",0);
+        t.assert(again!=dish && s.world.finishes.put("Clay",clay),"recycle");
+        t.assert(!moves.apply(s.world,0.0) && s.world.material(pot)==brass,"no partial updates for a stale source");
+        t.assert(s.world.destroy(pot) && !moves.apply(s.world,2.0),"stale receiver");
+    }
+    s.release();
+    return t.report();
+}

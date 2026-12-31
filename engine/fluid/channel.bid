@@ -4,8 +4,8 @@ private var s=import("engine.render.cpu.sampling");
 private var m=import("engine.core.math3");
 private var water=import("engine.fluid.water");
 
-// Longitudinal coordinate is world z. The artist supplies the centre, water
-// level, half-width and flow velocity at each control section.
+/** Longitudinal coordinate is world z. The artist supplies the centre, water
+ * level, half-width and flow velocity at each control section. */
 var Channel() => {
     private var sections=c.doubles();
     var count() => sections.length()/5;
@@ -52,7 +52,7 @@ var River() => {
     var blend=1.0;
     var history() => previous;
 
-    // Recycle two grids with identical bathymetry for bounded timeline seeks.
+    /** Recycle two grids with identical bathymetry for bounded timeline seeks. */
     var swap() => {
         const scratch=previous;
         previous=basin;

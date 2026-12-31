@@ -1,4 +1,4 @@
-// Render the Editor's built-in PBR swatches from the actual studio levels.
+/** Render the Editor's built-in PBR swatches from the actual studio levels. */
 import {mkdtempSync,rmSync,writeFileSync,readFileSync,copyFileSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 import {fileURLToPath} from 'node:url'

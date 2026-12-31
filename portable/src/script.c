@@ -1,8 +1,9 @@
 #include "../../native/portable.h"
 #ifdef __wasm__
-__attribute__((import_module("tenon"), import_name("script")))
-extern int browser_script(int query, int remaining, const char* message);
-int32_t tenon_port_script(int32_t query, int32_t remaining, const char* message, const char* brief) {
+__attribute__((import_module("tenon"), import_name("script"))) extern int
+browser_script(int query, int remaining, const char* message);
+int32_t tenon_port_script(int32_t query, int32_t remaining, const char* message,
+                          const char* brief) {
     (void)brief;
     return browser_script(query, remaining, message);
 }
@@ -24,9 +25,10 @@ bool port_script_option(const char* key, const char* arg) {
     return true;
 }
 
-// Read the launch rule once. A subsequent message is consumed synchronously
-// so no references to the script's temporary arena survive the tick.
-int32_t tenon_port_script(int32_t query, int32_t remaining, const char* message, const char* brief) {
+/** Read the launch rule once. A subsequent message is consumed synchronously
+ * so no references to the script's temporary arena survive the tick. */
+int32_t tenon_port_script(int32_t query, int32_t remaining, const char* message,
+                          const char* brief) {
     if (query == -1)
         return mode;
     if (!mode)

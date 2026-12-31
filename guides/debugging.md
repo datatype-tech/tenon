@@ -2,6 +2,8 @@
 
 [脚本检查点](script-debug.md)支持按变量值暂停、查看快照和单步执行。网页版显示最近至多 30 个帧间隔的完成速度。WebGPU 按队列完成回调统计，曲线和 CPU 指标仍对应主机提交时间。帧完成不代表屏幕刷新率，冻结和结束时显示相应状态。
 
+Linux 进程异常退出时，可预先保留[私有符号并捕获崩溃位置](crashes.md)，再离线汇总调用栈。
+
 ## 窗口
 
 用 F3 开关统计，F6 冻结或继续，F7 前进一步并保持冻结。游戏的暂停菜单和录制文件不会收到这些操作。冻结后仍可关闭窗口。重新开始时，暂停期间的时间不会进入物理模拟。
@@ -39,7 +41,54 @@ Windows 的 `game.exe` 和 Linux 的 `game-live` 可在全屏模式使用 F3。�
 
 F3 的 `Buffers` 和 `Write` 分别表示当前存储缓冲容量与本帧写入量。`trace` 事件的 `args.buffers` 提供场景、纹理和画面分项。即使没有 GPU 时间戳也可统计这些数字。字段含义与网页一致，详见[占用和上传量](live-rays.md#诊断显存占用和数据上传)。
 
+### 查看完整版的 GPU 瓶颈
+
+Linux 完整版在 `--trace` 下为 KHR 光追或 Compute 录制 [Vulkan 时间戳](https://docs.vulkan.org/samples/latest/samples/api/timestamp_queries/README.html)。同一帧的所有渲染块合并计时。收完队列已有的完成信号后才读取查询结果，日常运行和只开 `--profile` 时不开启这项采集。
+
+```sh
+tenon render --backend vulkan --headless --scene studio --width 960 --height 540 \
+  --frames 60 --denoise --trace trace-rt.json -o frame-rt.png
+tenon render --backend compute --headless --scene studio --width 960 --height 540 \
+  --frames 60 --denoise --trace trace-cs.json -o frame-cs.png
+tenon frames trace-rt.json trace-cs.json --metric gpuTrace -o compare.html
+```
+
+| 指标 | 对应工作 |
+| --- | --- |
+| `gpuTrace`、`gpuTiles` | 总光追时间、分块数。分块边缘可能重复采样。 |
+| `gpuBuild`、`gpuTexture` | 设备加速结构构建和贴图迁移。CPU 构建的结构没有这项设备耗时。 |
+| `gpuFilter`、`gpuGuides` | 降噪、从渲染块收集 HDR、运动和材质引导图。 |
+| `gpuComputeThreads`、`gpuFilterThreads` | 设备报告的计算光追和空间降噪着色器调用次数，来自 `args.gpuInvocations`。 |
+| `gpuBatches` | 每帧光追分块的队列提交次数，排除场景上传、重建和呈现。 |
+| `gpuFilmRead`、`gpuInputUpload` | CPU 读取的有效分块与 CPU 重新上传的重建输入，按 MiB 显示。原始字段为 `filmReadBytes` 和 `inputUploadBytes`。 |
+| `gpuInput`、`gpuSR`、`gpuRR`、`gpuDownload` | 重建输入准备、超分或 DLAA、光线重建、重建结果回读。 |
+| `gpuGeneration`、`gpuEvaluations` | 帧生成耗时和求值次数。重置历史的求值也占设备时间。 |
+| `gpuBlit`、`gpuBlits` | 输出到 Vulkan 交换链的复制耗时和次数。排除仅重绘原帧的请求。 |
+| `nvInput`、`nvGpu`、`nvSim`、`nvSubmit` | 驱动报告的输入采样至 GPU 结束、GPU 执行、模拟和提交区间。详见 [DLSS 与低延迟](dlss.md#采集证据)。 |
+| `nvDriver`、`nvQueue`、`nvPresentTime` | 可选的驱动、系统渲染队列和呈现区间。 |
+
+`trace` 和 `resolve` 事件的 `args.gpuUs` 使用微秒。窗口显示晚于阶段记录，在下一帧的 `pose` 参数或文件末尾以 `displayGpu` 写入原始帧号和设备计时。低延迟记录通过 `nvPresent` 和 `nvTiming[].id` 匹配。查看器将时间转为毫秒。区间可能重叠，不应与主机耗时相加。只有有效样本参与统计，某帧没有记录时该项留空。
+
+开启 `--trace` 且设备支持 `pipelineStatisticsQuery` 时，使用 [Vulkan 管线统计查询](https://docs.vulkan.org/spec/latest/chapters/queries.html) 逐次记录计算着色器调用。工作组边缘填充、降噪边界重复采样和驱动实现都会影响计数。KHR 光追本身不会写入计算光追计数。没有执行该阶段、设备不支持或读取失败时，指标留空。
+
+### 检查真实帧和生成帧的显示节奏
+
+```sh
+tenon render --window --backend compute --present vulkan --frames 90 --width 480 --height 270 --spp 1 --trace run.json -o end.png
+tenon frames run.json --metric queueGap -o pacing.html
+```
+
+在 Vulkan 窗口启用 `--trace`，完整引擎和 Linux、Windows 桌面导出都能记录每次呈现。打开报告，选择“最长提交间隔”定位峰值。下方的“导出提交明细”按原始帧和提交编号导出 CSV。跳过开头若干帧后，间隔统计排除跨过该边界的样本。
+
+- `sentReal`、`sentGenerated` 和 `sentRedraw` 统计成功提交的真实帧、生成帧与窗口重绘，`sentMiss` 记录跳过和失败。选定的帧生成倍数和提交成功的图像数可分别核对。
+- `queueBlock` 累加该帧的呈现调用耗时，`queueGap` 为连续调用开始时间的最大间隔。两者都排除窗口重绘。
+- 驱动支持 [VK_GOOGLE_display_timing](https://docs.vulkan.org/refpages/latest/refpages/source/VK_GOOGLE_display_timing.html) 时，`seenImages` 统计收到实际显示时间的图像，`screenGap` 记录最长显示间隔。查询异步返回，尾帧可能还没有回报。无回报时留空。
+- 对每个交换链内连续成功提交的图像，报告分别计算提交与显示的间隔分布，单位为毫秒。切换交换链、跳过、重绘和丢失样本都会中断间隔。两套时间戳使用独立时钟，不可直接相减来估算输入延迟。
+- 原始数据放在 `trace` 事件参数和文件顶层的 `pacing` 字段里，单位为微秒。通过 `swap` 和 `id` 配对异步回报。每批最多保留 64 次提交，长时间暂停时先淘汰最旧记录，并显示丢失数。
+
 ## 离线比较两次运行
+
+Vulkan 第一次光追的 `trace` 事件可含 `pipelines`。帧分析显示启动时创建的管线数、驱动返回有效反馈的条数、读入的字节、应用缓存命中数和已测创建时间。仅统计有效反馈里的命中和耗时。驱动支持的反馈可能覆盖部分管线，读入缓存也可能没有命中。参见[本机管线缓存](build-cache.md)。
 
 在[发布工作台](studio.md)点“帧分析”，或直接打开 SDK 的 `share/tenon/editor/frames/index.html`。把一份或两份帧记录拖到页面上。网页版按 F3 再点“导出”获取 `tenon-frames.json`。桌面用 `--trace run.json` 录制。网页最多保留最近 240 帧。单个输入限 64 MiB，文件在本机解析。
 

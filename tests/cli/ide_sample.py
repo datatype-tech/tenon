@@ -16,6 +16,22 @@ import threading
 from common import EXE, ROOT
 
 
+def paged(node, driver, url, tmp, env):
+    """Check the actual archive produced by the offline worker against the native encoder."""
+    folder = Path(tmp) / "Paged"
+    folder.mkdir()
+    subprocess.run([node, driver.with_name("ide_page_bake.mjs"), url, folder], check=True, timeout=210, env=env)
+    archives = list(folder.glob("*.zip"))
+    assert len(archives) == 1
+    source = ROOT / "samples/meridian/assets/marble_bust_01/marble_bust_01.gltf"
+    native = folder / "Study.tvg"
+    subprocess.run([EXE, "cluster", source, "--part", "0", "-o", native], check=True, timeout=60)
+    with zipfile.ZipFile(archives[0]) as bundle:
+        assert bundle.testzip() is None
+        assert bundle.read("assets/Study.tvg") == native.read_bytes()
+        assert b'Study.tvg' in bundle.read("assets/Atrium.tnm")
+
+
 def check_movie(root):
     tool = os.environ.get("TENON_FFMPEG") or shutil.which("ffmpeg")
     if not tool:
@@ -50,14 +66,21 @@ class Tour(SimpleHTTPRequestHandler):
 
 
 def check():
-    node, chrome = sys.argv[2:]
+    """Use the exact packaged assets when a fourth argument supplies a desktop distribution."""
+    node, chrome = sys.argv[2:4]
     with tempfile.TemporaryDirectory(prefix="tenon-static-ide-") as tmp:
-        root = Path(tmp) / "Tour"
-        subprocess.run([sys.executable, "-B", ROOT / "tools/editor/sample.py", EXE, root], check=True, timeout=320)
-        if platform.machine() == "x86_64" and shutil.which("x86_64-linux-gnu-gcc"):
-            from ide_desktop import build
-            build(root, "linux")
+        if len(sys.argv) == 5:
+            root = Path(sys.argv[4]).resolve(strict=True)
+        else:
+            root = Path(tmp) / "Tour"
+            subprocess.run([sys.executable, "-B", ROOT / "tools/editor/sample.py", EXE, root], check=True, timeout=650)
+            if platform.machine() == "x86_64" and shutil.which("x86_64-linux-gnu-gcc"):
+                from ide_desktop import build
+                build(root, "linux")
         driver = ROOT / "tests/portable/ide_sample.mjs"
+        for solver in ("effects_wasm.mjs", "physics_wasm.mjs", "balance_wasm.mjs", "match_wasm.mjs", "paged_wasm.mjs"):
+            subprocess.run([node, driver.with_name(solver), EXE, root / "game"],
+                           check=True, timeout=60)
         with ThreadingHTTPServer(("127.0.0.1", 0), partial(Tour, directory=str(root))) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
@@ -65,10 +88,18 @@ def check():
                 url = f"http://127.0.0.1:{server.server_port}/"
                 env = os.environ.copy()
                 env.setdefault("CHROME", chrome)
+                layout = "paged" if (root / "resources").is_dir() else "compact"
+                subprocess.run([node, driver.with_name("ide_storage.mjs"), url], check=True, timeout=90, env=env)
+                subprocess.run([node, driver.with_name("ide_pages.mjs"), url, layout], check=True, timeout=140, env=env)
                 subprocess.run([node, driver, url], check=True, timeout=360, env=env)
-                subprocess.run([node, driver.with_name("ide_projects.mjs"), url, tmp], check=True, timeout=180, env=env)
+                subprocess.run([node, driver.with_name("ide_fx_sample.mjs"), url], check=True, timeout=150, env=env)
+                subprocess.run([node, driver.with_name("ide_lantern.mjs"), url, "tour"], check=True, timeout=180, env=env)
+                subprocess.run([node, driver.with_name("ide_templates.mjs"), url, "", "crossing,starter"],
+                               check=True, timeout=300, env=env)
+                subprocess.run([node, driver.with_name("ide_projects.mjs"), url, tmp], check=True, timeout=360, env=env)
                 subprocess.run([node, driver.with_name("ide_sound.mjs"), url, "tour"], check=True, timeout=160, env=env)
                 subprocess.run([node, driver.with_name("ide_navmesh.mjs"), url, "tour"], check=True, timeout=150, env=env)
+                paged(node, driver, url, tmp, env)
                 check_movie(tmp)
                 reopened = Path(tmp) / "reopened"
                 with zipfile.ZipFile(Path(tmp) / "Gallery.zip") as archive:

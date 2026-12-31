@@ -1,5 +1,5 @@
-// Linear sampling of the traced framebuffer. All lens and display operations
-// finish before any text or touch controls are drawn.
+/** Linear sampling of the traced framebuffer. All lens and display operations
+ * finish before any text or touch controls are drawn. */
 fn filmAt(p:vec2i) -> vec4f {
     let s=screen();
     let xy=vec2u(clamp(p,vec2i(0),vec2i(s)-1));
@@ -39,7 +39,7 @@ fn defocus(p:vec2f,c:vec3f,z:f32) -> vec3f {
     var sum=c*c;
     var amount=1.;
     var dir=vec2f(1,0);
-    // Match the CPU lens disk and omit taps outside the image.
+    /** Match the CPU lens disk and omit taps outside the image. */
     for (var i=0;i<20;i++) {
         let r=sqrt((f32(i)+0.5)/20.)*radius;
         let at=vec2u(vec2i(floor(p+dir*r+.5)));
@@ -141,9 +141,9 @@ fn resolve(@builtin(global_invocation_id) id:vec3u) {
         if (f[161].w>0.) { c=grade(p,ndc,c); }
     }
     c=look(c,ndc,style,gain);
-    // Half-integer debug samples (e.g. a flat albedo of 0.49) must
-    // follow the same round-half-up rule as CPU image export. Normalized
-    // packing alone can round those ties to even on some Vulkan drivers.
+    /** Half-integer debug samples (e.g. a flat albedo of 0.49) must
+     * follow the same round-half-up rule as CPU image export. Normalized
+     * packing alone can round those ties to even on some Vulkan drivers. */
     if (f[9].y!=0.) { c=floor(saturate(c)*255.+.50001)/255.; }
     let rgb=select(c.zyx,c,f[11].w>0.);
     outputPixels[id.y*u32(f[9].w)+id.x]=pack4x8unorm(vec4f(rgb,1));

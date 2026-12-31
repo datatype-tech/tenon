@@ -1,4 +1,4 @@
-// The emitter behind the camera is only visible in the metal's reflection.
+/** The emitter behind the camera is only visible in the metal's reflection. */
 private const zero=[0.0,0.0,0.0];
 private const white=[1.0,1.0,1.0];
 

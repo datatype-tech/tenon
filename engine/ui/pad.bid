@@ -14,8 +14,8 @@ private var text(s,limit) => {
     return true;
 }
 
-// UI labels are data, never markup. Keep the bank in shared collections
-// so a game's begin() can describe its host controls through a copied config.
+/** UI labels are data, never markup. Keep the bank in shared collections
+ * so a game's begin() can describe its host controls through a copied config. */
 var Pad() => {
     private var kinds=c.numbers();
     private var actions=c.numbers();
@@ -23,7 +23,7 @@ var Pad() => {
     private var labels=c.strings();
     private var mode=c.numbers();
     private var source=c.numbers();
-    // Host and game share the collections even when Settings is copied.
+    /** Host and game share the collections even when Settings is copied. */
     var orbit() => { if (mode.length()==0) mode.push(1); }
     var dual_stick() => {
         if (mode.length()==0) mode.push(2);
@@ -43,8 +43,8 @@ var Pad() => {
         if (n==4) return "gamepad";
         return "keyboard";
     }
-    // Queue feedback only on live gamepad input. Several simulation ticks
-    // can share a frame. The last request wins, including an explicit stop.
+    /** Queue feedback only on live gamepad input. Several simulation ticks
+     * can share a frame. The last request wins, including an explicit stop. */
     private var pulse=c.numbers();
     var controller() => source.length()>0 && source.get(0)>=3 && source.get(0)<=4;
     var rumble(low,high,milliseconds) => {

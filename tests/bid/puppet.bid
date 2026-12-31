@@ -1,0 +1,130 @@
+private var test=import("std.test");
+private var args=import("std.process");
+private var m=import("engine.core.math3");
+private var q=import("engine.animation.quaternion");
+private var fk=import("engine.animation.motion");
+private var b=import("engine.physics.body_set");
+private var math=import("std.math");
+private var near(x,y) => math.abs(x-y)<0.00008;
+private var same(a,c) => near(m.dot(m.sub(a,c),m.sub(a,c)),0.0);
+private var point(r,n) => b.center(fk.joint(r,r.skeleton.bone(n)));
+
+private var model(path,source,mode) => {
+    var imported=import("engine.assets.gltf").Import(path);
+    const r=imported.scene.rig;
+    var sim=import("engine.physics.assembly").Trial();
+    var link=import("engine.physics.puppet").Puppet();
+    test.assert(imported.error=="" && sim.open(source,mode),"load model and assembly");
+    test.assert(link.bind(sim.space,sim.asset,r) && link.count()==15,link.error);
+    test.assert(r.morph("Smile",0.64),"set a face channel");
+    const original=point(r,"Head");
+    const pelvis=sim.asset.bodies.body("Hips");
+    test.assert(link.apply(sim.space,1.0) && same(original,point(r,"Head")),"rest offsets preserved");
+    test.assert(sim.space.impulse(pelvis,[7.0,4.0,18.0]) && sim.advance(47),"tumble");
+    test.assert(link.apply(sim.space,0.0) && same(original,point(r,"Head")),"pure animation");
+    test.assert(link.apply(sim.space,1.0) && !same(original,point(r,"Head")),"dynamic body drives skeleton");
+    test.assert(r.commit(imported.scene),"publish deformed vertices");
+    const expected=sim.space.position(pelvis);
+    test.assert(link.align(sim.space) && same(sim.space.position(pelvis),expected),"round trip through skeleton");
+    var smile=false;
+    for (i in 0..r.skeleton.targets.length()) {
+        if (r.skeleton.targets.get(i)=="Smile") smile=near(r.pose.get(10*r.skeleton.count()+i),0.64);
+    }
+    test.assert(smile,"retain morph targets while solving the body");
+    test.assert(sim.advance(211) && link.apply(sim.space,1.0) && r.commit(imported.scene),"settle and skin");
+    const hips=point(r,"Hips");
+    test.assert(hips[1]> -0.03 && hips[1]<0.8,"ground supports pelvis");
+    test.assert(!link.apply(sim.space,1.01) && !link.follow(sim.space,-0.1),"reject invalid blend and time");
+    test.assert(sim.space.remove(pelvis) && !link.apply(sim.space,1.0) && same(hips,point(r,"Hips")),
+        "removing a collider never publishes a partial pose");
+    sim.close();
+    imported.scene.release();
+}
+
+private var rig() => {
+    var r=import("engine.animation.rig").Rig();
+    const s=r.skeleton;
+    for (name in ["Child","Parent","Anchor"]) {
+        s.names.push(name);
+        s.fixed.push(false);
+        s.parents.push(name=="Child" ? 1 : -1);
+        const x=name=="Child" ? 1.0 : (name=="Parent" ? 0.0 : 5.0);
+        const scale=name=="Parent" ? 2.0 : 1.0;
+        for (v in [x,0.0,0.0,0.0,0.0,0.0,1.0,scale,scale,scale]) {
+            s.rest.push(v); r.pose.push(v);
+        }
+    }
+    return r;
+}
+
+private var knockdown(mode) => {
+    var r=rig();
+    var fall=import("engine.physics.ragdoll").Ragdoll();
+    const text="{\"version\":1,\"bodies\":[{\"id\":\"root\",\"bone\":\"Parent\"}]}";
+    r.pose.set(11,2.0);
+    test.assert(fall.start(r,text,mode,"root",[1.0,0.0,0.0]),fall.error);
+    test.assert(near(r.pose.get(11),2.0) && near(r.skeleton.rest.get(11),0.0),"bind without resetting live pose");
+    r.reset();
+    test.assert(fall.advance(0.0) && near(r.pose.get(11),2.0),"align to mid-clip pose");
+    test.assert(fall.advance(0.004) && fall.tick()==0 && fall.advance(0.013) && fall.tick()==2,
+        "carry a fractional solver step");
+    test.assert(!fall.start(r,text,mode,"unknown",[1.0,0.0,0.0]) && fall.active(),"retain prior simulation");
+    test.assert(fall.advance(0.1) && r.pose.get(10)>0.1 && r.pose.get(11)<1.96,"gravity and impulse");
+    r.reset();
+    test.assert(fall.recover(0.2) && fall.advance(0.1) && near(fall.weight,0.5) &&
+        r.pose.get(11)>0.5 && r.pose.get(11)<1.0,"ease back into animation");
+    r.reset();
+    test.assert(fall.advance(0.1) && !fall.active() && r.pose.get(11)==0.0,"release after fade");
+    fall.stop();
+}
+private var small(mode) => {
+    var r=rig();
+    var sim=import("engine.physics.assembly").Trial();
+    var link=import("engine.physics.puppet").Puppet();
+    const source="{\"version\":1,\"gravity\":[0,0,0],\"bodies\":["+
+        "{\"id\":\"A\",\"bone\":\"Child\",\"position\":[2.3,0,0]},"+
+        "{\"id\":\"B\",\"bone\":\"Parent\"},"+
+        "{\"id\":\"C\",\"bone\":\"Anchor\",\"mode\":\"kinematic\",\"position\":[5,0,0]}]}";
+    test.assert(sim.open(source,mode) && link.bind(sim.space,sim.asset,r),"out-of-order bones and uniform parent scale");
+    const a=sim.asset.bodies.body("A");
+    const c=sim.asset.bodies.body("C");
+    const turn=q.axis_angle([0.0,0.0,1.0],math.pi*0.5);
+    test.assert(sim.space.place(a,[0.0,3.3,0.0],turn) && link.apply(sim.space,1),
+        "child orientation and offset");
+    test.assert(same(point(r,"Child"),[0.0,3.0,0.0]) && near(r.pose.get(1),1.5),"local scaled offset");
+    r.reset();
+    test.assert(link.apply(sim.space,0.5) && same(point(r,"Child"),[1.0,1.5,0.0]),"partial physical blend");
+    r.reset();
+    const parent=sim.asset.bodies.body("B");
+    test.assert(sim.space.place(parent,[0.0,1.0,0.0],turn) && link.apply(sim.space,0.5) &&
+        near(r.pose.get(0),1.0) && near(r.pose.get(1),0.0) &&
+        same(point(r,"Child"),[math.sqrt(2.0),0.5+math.sqrt(2.0),0.0]),
+        "blend local joints without shrinking the chain twice");
+    r.reset();
+    r.pose.set(21,0.25);
+    q.write(r.pose,23,q.axis_angle([0.0,0.0,1.0],0.05));
+    test.assert(link.follow(sim.space,0.1) && near(sim.space.speed(c)[1],2.5) &&
+        near(sim.space.angular(c)[2],0.5) && sim.advance(12),"animation velocities drive kinematics");
+    test.assert(same(sim.space.position(c),[5.0,0.25,0.0]),"kinematic target reached");
+    const t=m.transform([0.0,3.0,1.0],[0.0,0.0,90.0],[1.0,1.0,1.0]);
+    test.assert(link.root(t) && link.align(sim.space) &&
+        same(sim.space.position(a),[0.0,5.3,1.0]),"change model root and align");
+    var bad=rig();
+    bad.skeleton.parents.set(1,0);
+    test.assert(!link.bind(sim.space,sim.asset,bad) && link.apply(sim.space,1.0),"reject cycles, keep old mapping");
+    bad=rig(); bad.skeleton.names.set(2,"Child");
+    test.assert(!link.bind(sim.space,sim.asset,bad),"ambiguous bone name");
+    bad=rig(); bad.pose.set(17,1.0);
+    test.assert(!link.bind(sim.space,sim.asset,bad),"non-uniform parent rejected");
+    sim.close();
+    test.assert(!link.follow(sim.space,0.0),"closed world");
+}
+var main() => {
+    const source=import("std.fs").read(args.arg(2));
+    for (mode in [1,2]) {
+        knockdown(mode);
+        small(mode);
+        model(args.arg(1),source,mode);
+    }
+    return test.report();
+}

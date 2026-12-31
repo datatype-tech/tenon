@@ -45,7 +45,7 @@ bool digest(const wchar_t* path, char hex[65]) {
     return ok;
 }
 
-// Ask Windows to decode the complete PNG, not just its header.
+/** Ask Windows to decode the complete PNG, not just its header. */
 bool screenshot(const wchar_t* name, char hex[65]) {
     IWICImagingFactory* factory = NULL;
     IWICBitmapDecoder* decoder = NULL;
@@ -59,13 +59,14 @@ bool screenshot(const wchar_t* name, char hex[65]) {
                   factory, name, &GUID_VendorMicrosoft, GENERIC_READ, WICDecodeMetadataCacheOnLoad,
                   &decoder)) &&
               SUCCEEDED(IWICBitmapDecoder_GetFrame(decoder, 0, &frame)) &&
-              SUCCEEDED(IWICBitmapFrameDecode_GetSize(frame, &w, &h)) &&
-              w == CHECK_WIDTH && h == CHECK_HEIGHT &&
+              SUCCEEDED(IWICBitmapFrameDecode_GetSize(frame, &w, &h)) && w == CHECK_WIDTH &&
+              h == CHECK_HEIGHT &&
               SUCCEEDED(IWICImagingFactory_CreateFormatConverter(factory, &convert)) &&
               SUCCEEDED(IWICFormatConverter_Initialize(
                   convert, (IWICBitmapSource*)frame, &GUID_WICPixelFormat32bppRGBA,
                   WICBitmapDitherTypeNone, NULL, 0, WICBitmapPaletteTypeCustom)) &&
-              SUCCEEDED(IWICFormatConverter_CopyPixels(convert, NULL, CHECK_WIDTH * 4, sizeof(pixels), pixels));
+              SUCCEEDED(IWICFormatConverter_CopyPixels(convert, NULL, CHECK_WIDTH * 4,
+                                                       sizeof(pixels), pixels));
     if (convert)
         IWICFormatConverter_Release(convert);
     if (frame)
@@ -84,11 +85,11 @@ bool sound(int* frames) {
     if (!f)
         return false;
     unsigned char header[44];
-    bool ok = fread(header, 1, sizeof(header), f) == sizeof(header) &&
-              !memcmp(header, "RIFF", 4) && !memcmp(header + 8, "WAVEfmt ", 8) &&
+    bool ok = fread(header, 1, sizeof(header), f) == sizeof(header) && !memcmp(header, "RIFF", 4) &&
+              !memcmp(header + 8, "WAVEfmt ", 8) &&
               !memcmp(header + 20, "\x01\0\x02\0\x80\xbb\0\0", 8) &&
-              !memcmp(header + 32, "\x04\0\x10\0data\0\x2c\x01\0", 12) &&
-              !fseek(f, 0, SEEK_END) && ftell(f) == 44 + 19200 * 4;
+              !memcmp(header + 32, "\x04\0\x10\0data\0\x2c\x01\0", 12) && !fseek(f, 0, SEEK_END) &&
+              ftell(f) == 44 + 19200 * 4;
     fclose(f);
     if (ok)
         *frames = 19200;
@@ -117,9 +118,10 @@ int count_frames(const wchar_t* path, bool gpu) {
         if (!strstr(line, "\"ph\":\"X\",\"cat\":\"tenon\",\"name\":\"trace\""))
             continue;
         char expected[128];
-        snprintf(expected, sizeof(expected), "\"args\":{\"frame\":%d,\"stepBudget\":6,"
-                 "\"backend\":\"%s\",\"width\":%d,\"height\":%d,", frames, gpu ? "compute" : "cpu",
-                 CHECK_WIDTH, CHECK_HEIGHT);
+        snprintf(expected, sizeof(expected),
+                 "\"args\":{\"frame\":%d,\"stepBudget\":6,"
+                 "\"backend\":\"%s\",\"width\":%d,\"height\":%d,",
+                 frames, gpu ? "compute" : "cpu", CHECK_WIDTH, CHECK_HEIGHT);
         if (!strstr(line, expected) || !strstr(line, "\"view\":\"beauty\"," CHECK_RAYS) ||
             !strstr(line, CHECK_EFFECTS)) {
             frames = -1;

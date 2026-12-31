@@ -1,0 +1,19 @@
+/** The dependency points from a scene to its own terrain samplers. Headless
+ * worlds need no rendering or disk access to bind collision fixtures. */
+@interface
+var Source() => {
+    var span(id);
+    var resolution(id);
+    var sample(id,x,z);
+}
+
+var Empty() => {
+    var span(id) => 0.0;
+    var resolution(id) => 0;
+    var sample(id,x,z) => [0.0,0.0,0.0,0.0];
+}
+
+var attach(world,terrain) => {
+    world.elevation=Source(terrain);
+    return world;
+}

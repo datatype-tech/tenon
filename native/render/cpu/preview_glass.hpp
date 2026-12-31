@@ -5,12 +5,14 @@
 #include "../irradiance.h"
 
 namespace tenon::glass {
-// The reference path remains in Bid for coverage layers, local volumes
-// and procedural patterns which do not have a native implementation.
+/** The reference path remains in Bid for coverage layers, local volumes
+ * and procedural patterns which do not have a native implementation. */
 inline bool supported(const Frame& f) {
     if (!(f.scene.options & 32u) || f.blended || f.scene.volume_count)
         return false;
     for (unsigned i = 0; i < f.material_count; ++i) {
+        if (!f.used[i])
+            continue;
         const float pattern = f.scene.materials[i].surface.z;
         if (pattern > 0 && pattern < 4)
             return false;
@@ -54,8 +56,8 @@ inline V indirect(const Lighting& l, const Hit& h, V d, const Surface& a, V f0, 
     return result * a.occlusion;
 }
 
-// A smooth normal can send a refracted ray back across its own face.
-// Retry at the face normal. Total internal reflection retains absorption.
+/** A smooth normal can send a refracted ray back across its own face.
+ * Retry at the face normal. Total internal reflection retains absorption. */
 inline V outgoing(V d, V n, V ng, double eta) {
     for (int pass = 0; pass <= 1; ++pass) {
         const double c = dot(n, d), k = 1 - eta * eta * (1 - c * c);
@@ -67,8 +69,8 @@ inline V outgoing(V d, V n, V ng, double eta) {
     return {};
 }
 
-// Fade the single-direction mirror lobe into filtered sky as it broadens.
-// This is the same cut-off as engine/render/cpu/integrator.bid and liveMirror.
+/** Fade the single-direction mirror lobe into filtered sky as it broadens.
+ * This is the same cut-off as engine/render/cpu/integrator.bid and liveMirror. */
 inline V mirror_weight(const Surface& a, V d, V n, V ng, V& ray) {
     if (a.rough >= .345)
         return {};
@@ -138,5 +140,5 @@ inline V preview(const Lighting& l, Hit h, Surface a, V d, uint32_t pixel) {
     }
     return limit(sum, 64);
 }
-} // namespace tenon::glass
+} /** namespace tenon::glass */
 #endif

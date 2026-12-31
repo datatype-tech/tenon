@@ -3,8 +3,8 @@ private var json=import("std.json");
 private var delimiter(c) => c=='{' || c=='}' || c=='=' || c==';' || c==',' ||
                             c=='[' || c==']' || c=='"' || c=='#';
 
-// Byte offsets drive lookahead. Bid's slice uses Unicode code points, so
-// count leading UTF-8 bytes separately for token ranges and source edits.
+/** Byte offsets drive lookahead. Bid's slice uses Unicode code points, so
+ * count leading UTF-8 bytes separately for token ranges and source edits. */
 var Scanner() => {
     var source="";
     var token="";
@@ -32,8 +32,8 @@ var Scanner() => {
         this.next();
     }
 
-    // Both slice and byte_at rescan their input. Amortize large UTF-8
-    // offsets across a page, then keep token lookahead in a tiny block.
+    /** Both slice and byte_at rescan their input. Amortize large UTF-8
+     * offsets across a page, then keep token lookahead in a tiny block. */
     private var refill() => {
         base=position;
         if (base==after) {

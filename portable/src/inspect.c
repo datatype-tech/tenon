@@ -41,18 +41,18 @@ EXPOSE("tenon_leaf_size") int port_leaf_size(void) {
 }
 #endif
 
-// Between frames the CPU owns the same triangles and BVH sent to the GPU.
-// Trace the centre of a requested output pixel, with no jitter and no GPU
-// readback. All callers get a value copy before the next simulation step.
+/** Between frames the CPU owns the same triangles and BVH sent to the GPU.
+ * Trace the centre of a requested output pixel, with no jitter and no GPU
+ * readback. All callers get a value copy before the next simulation step. */
 EXPOSE("tenon_probe") const float* port_probe(int x, int y) {
     static float out[PROBE_VALUES];
     if ((unsigned)x >= (unsigned)screen.width || (unsigned)y >= (unsigned)screen.height)
         return NULL;
-    // A game can unload an atlas while simulation advances without drawing.
+    /** A game can unload an atlas while simulation advances without drawing. */
     const Atlas* atlas = get_atlas(view.atlas);
-    if (view.atlas && (!atlas || atlas->pending || atlas_pixels(atlas) != view.texels ||
-                       atlas_size(atlas) != (uint32_t)view.texel_count ||
-                       atlas->revision != view.texel_revision))
+    if (view.atlas &&
+        (!atlas || atlas->pending || atlas_pixels(atlas) != view.texels ||
+         atlas_size(atlas) != (uint32_t)view.texel_count || atlas->revision != view.texel_revision))
         return NULL;
     memset(out, 0, sizeof(out));
     out[0] = out[1] = -1;
@@ -86,7 +86,7 @@ EXPOSE("tenon_probe") const float* port_probe(int x, int y) {
     out[11] = h.paint.base.z;
     out[12] = h.paint.rough;
     out[13] = h.paint.metal;
-    // Preserve the original sixteen values for existing Wasm consumers.
+    /** Preserve the original sixteen values for existing Wasm consumers. */
     out[16] = world.points[world.faces[hit.id].a].tag & 0xffffffu;
     out[17] = h.opacity;
     V3 uv = port_uv(hit, false), uv1 = port_uv(hit, true);
@@ -136,12 +136,12 @@ bool port_view_option(const char* key, const char* value) {
 bool port_probe_valid(int width, int height) {
     return px < width && py < height;
 }
-// The game may release its scene and textures before the window closes.
+/** The game may release its scene and textures before the window closes. */
 static float last_probe[PROBE_VALUES];
 static bool sampled;
 void port_sample_probe(void) {
-    // Store a copy. The interactive pointer can issue more queries between
-    // this frame and exit, reusing the Wasm-compatible return buffer.
+    /** Store a copy. The interactive pointer can issue more queries between
+     * this frame and exit, reusing the Wasm-compatible return buffer. */
     const float* p = px >= 0 ? port_probe(px, py) : NULL;
     sampled = p != NULL;
     if (sampled)

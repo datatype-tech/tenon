@@ -1,9 +1,10 @@
-// The portable SDK uses the same manifest, project creator and packaging commands.
+/** The portable SDK uses the same manifest, project creator and packaging commands. */
 var main() => {
     const proc=import("std.process");
     const project=import("engine.project.commands");
     const cmd=proc.argc()>1 ? proc.arg(1) : "--help";
     if (project.handles(cmd)) return project.execute(cmd);
+    if (cmd=="patch") return import("engine.project.edit").patch();
     if (cmd=="ship") return import("engine.project.edit").ship();
     if (cmd=="room") return import("engine.project.edit").room();
     if (cmd=="frames") return import("engine.project.edit").frames();

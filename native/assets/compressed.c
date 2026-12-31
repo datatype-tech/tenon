@@ -3,8 +3,8 @@
 
 enum { EXPANSION_LIMIT = 256 * 1024 * 1024 };
 
-// An omitted fallback buffer can describe the decoded layout. Every actual
-// payload (including the compressed stream itself) still needs backing bytes.
+/** An omitted fallback buffer can describe the decoded layout. Every actual
+ * payload (including the compressed stream itself) still needs backing bytes. */
 bool gltf_payload(const cgltf_data* d, const cgltf_buffer* b) {
     return b && (b->uri || (d->buffers == b && d->bin && b->size <= d->bin_size));
 }
@@ -91,8 +91,8 @@ bool gltf_expand(Document* doc) {
         cgltf_buffer_view* view = d->buffer_views + i;
         if (!view->has_meshopt_compression)
             continue;
-        // cgltf owns view->data even on partial failure. A separate buffer
-        // descriptor makes its index validator read decoded bytes as well.
+        /** cgltf owns view->data even on partial failure. A separate buffer
+         * descriptor makes its index validator read decoded bytes as well. */
         view->data = d->memory.alloc_func(d->memory.user_data, view->size);
         if (!view->data || !decode(view->data, &view->meshopt_compression))
             return false;

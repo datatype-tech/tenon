@@ -17,8 +17,8 @@ bool port_timing_options(void) {
     return true;
 }
 
-// A headless bot must poll its transport on every simulation step. Stride
-// controls only the image interval. Rebase after a stall, never issue a burst.
+/** A headless bot must poll its transport on every simulation step. Stride
+ * controls only the image interval. Rebase after a stall, never issue a burst. */
 int port_pace_tick(int tick, int stride, int limit) {
     static double deadline;
     const double step = 1.0 / 60;

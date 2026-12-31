@@ -1,0 +1,60 @@
+private var list=import("std.collections");
+private var valid=import("engine.abilities.schema");
+
+/** A shot keeps one successful cast alive across ticks. Use one instance per in-flight cast.
+ * Stable positive recipient IDs prevent repeated contact with multiple colliders on a character.
+ * The shared lists also keep the same hit history across Bid value copies of the handle.
+ */
+var Impact() => {
+    private var names=list.strings();
+    private var data=list.numbers();
+
+    var armed() => names.length()==2;
+    var skill() => this.armed() ? names.get(1) : "";
+    var owner() => this.armed() ? data.get(0) : 0;
+    var tick() => this.armed() ? data.get(1) : 0;
+    var count() => this.armed() ? data.length()-3 : 0;
+    var remaining() => this.armed() ? data.get(2)-this.count() : 0;
+    var clear() => { names.clear(); data.clear(); }
+
+    /** Only a real commit on the current tick may start a shot. A failed arm keeps the prior one. */
+    var arm(caster,key,id) => {
+        if (!valid.integer(double(id),1,2147483647) || !caster.fired(key)) return false;
+        var recorded=false;
+        for (i in 0..caster.events.length())
+            if (caster.events.phases.get(i)=="commit" && caster.events.keys.get(i)==key) recorded=true;
+        if (!recorded) return false;
+        const a=caster.book.actions;
+        const slot=a.names.get(key);
+        if (a.impacts.first.get(slot)==a.impacts.last.get(slot)) return false;
+        if (this.owner()==id && this.skill()==key && this.tick()==caster.ticks) return false;
+        this.clear();
+        names.push(caster.book.signature);
+        names.push(a.names.keys.get(slot));
+        data.push(num(id));
+        data.push(caster.ticks);
+        data.push(a.limits.get(slot));
+        return true;
+    }
+
+    var hit(id) => {
+        if (!this.armed()) return false;
+        for (i in 3..data.length()) if (data.get(i)==id) return true;
+        return false;
+    }
+
+    /** Gate the actual receiver at impact time. A blocked contact consumes no target slot. */
+    var reason(id,target) => {
+        if (!this.armed()) return "unarmed";
+        if (!target.ready() || target.book.signature!=names.get(0)) return "definition";
+        if (!valid.integer(double(id),1,2147483647) || id==this.owner()) return "target";
+        if (this.hit(id)) return "repeat";
+        if (this.remaining()==0) return "limit";
+        return target.impact_reason(this.skill());
+    }
+    var send(id,target) => {
+        if (this.reason(id,target)!="" || !target.receive(this.skill())) return false;
+        data.push(num(id));
+        return true;
+    }
+}

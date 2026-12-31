@@ -1,4 +1,5 @@
 private var canvas=import("native.screen");
+private var platform=import("native.platform");
 private var r=import("native.rays");
 private var math=import("std.math");
 
@@ -36,8 +37,8 @@ private var rgb(id,i,pass,gain,tone) => {
     return channel(v)*65793;
 }
 
-// Staging is cached per completed frame, AOV and display transform. UI is applied once
-// to these bytes, never to linear film, temporal history, model textures or PFM exports.
+/** Display state is cached per completed frame, AOV and display transform. UI affects
+ * the display alone. Both GPU and host paths preserve linear film and temporal history. */
 var prepare(id,width,height,pass,exposure,tone) => {
     const state=canvas.begin(id,width,height,pass,exposure,tone);
     if (state!=1) return state==2;
@@ -48,4 +49,25 @@ var prepare(id,width,height,pass,exposure,tone) => {
         if (canvas.put(id,i,rgb(id,i,pass,gain,mode))==0) return false;
     }
     return canvas.finish(id)==1;
+}
+
+/** Save the linear film and the full display transform before any HUD pass. */
+var record(capture,frame,grade) => {
+    const kernel=capture.denoise ? (capture.atrous ? 2 : 1) : 0;
+    if (import("native.film").write(frame,capture.film,capture.tone,capture.exposure,kernel,
+        grade.exposure,grade.contrast,grade.saturation,grade.temperature,grade.vignette,
+        grade.bloom,capture.shutter,capture.fxaa ? 1 : 0,capture.display_filter,
+        capture.display_strength)==1) return true;
+    import("std.io").write_error("Tenon: cannot save raw film to "+capture.film+"\n");
+    return false;
+}
+
+/** Vulkan can present the scene and its recorded HUD directly from device memory. */
+var present(capture,frame,channel,verify) => {
+    if (capture.stage.ngx && channel==0 && !verify) {
+        const shown=platform.present_device(frame,capture.exposure,capture.tone);
+        if (shown!=2) return shown==1;
+    }
+    return capture.display(frame,channel) &&
+        platform.present(frame,channel,capture.exposure,capture.tone,verify ? 1 : 0)==1;
 }

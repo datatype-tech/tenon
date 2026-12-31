@@ -1,5 +1,5 @@
-// Replay the incremental writes against an in-memory copy of all three
-// buffers. Compare every node against a complete bottom-up refit.
+/** Replay the incremental writes against an in-memory copy of all three
+ * buffers. Compare every node against a complete bottom-up refit. */
 #include "scene_delta.h"
 #include "retained.h"
 #include <stdio.h>
@@ -60,7 +60,7 @@ int main(void) {
     for (int step = 1; step <= 128; step++) {
         int start = 0;
         kept = 0;
-        // Fragmented updates deliberately exceed the write list limit.
+        /** Fragmented updates deliberately exceed the write list limit. */
         for (int i = (step * 31) % 29; i < N; i += step % 7 == 0 ? 30 : N) {
             preserve(start, i);
             points[i * 3].data.position.z = (float)step * .001f;
@@ -72,7 +72,7 @@ int main(void) {
         }
         preserve(start, N);
         if (step % 13 == 0)
-            kept = 0; // Untracked geometry takes the full refit path.
+            kept = 0; /** Untracked geometry takes the full refit path. */
         CHECK(!motion_same(points, N * 3, faces, N));
         bool rebuild = false;
         CHECK(motion_refit(&mesh, step, &rebuild) && !rebuild);
@@ -87,8 +87,8 @@ int main(void) {
                   d.buffer[1].count == 0 && d.buffer[2].count > 0);
         CHECK(motion_same(points, N * 3, faces, N));
     }
-    // A local change should not force periodic rebuilds. A bad spatial
-    // permutation, however, must request a new split after a cost check.
+    /** A local change should not force periodic rebuilds. A bad spatial
+     * permutation, however, must request a new split after a cost check. */
     bool degraded = false;
     kept = 0;
     for (int i = 0; i < 16; i++) {

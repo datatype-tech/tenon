@@ -59,8 +59,8 @@ static PortWork action;
 static void* context;
 static bool started, closing;
 
-// The frame owner is the only producer. Assign one region at a time and
-// leave the lock before touching pixels. No callback dispatches another job.
+/** The frame owner is the only producer. Assign one region at a time and
+ * leave the lock before touching pixels. No callback dispatches another job. */
 static void consume(void) {
     while (cursor < end) {
         int i = cursor++;
@@ -143,8 +143,8 @@ void port_workers_close(void) {
 #else
 #include <stdlib.h>
 #include <stdint.h>
-// Called on the owner instance before play. Each sibling gets a separate
-// downward-growing C stack. The arena and all allocations remain on the owner.
+/** Called on the owner instance before play. Each sibling gets a separate
+ * downward-growing C stack. The arena and all allocations remain on the owner. */
 __attribute__((export_name("tenon_worker_stack"))) uint32_t worker_stack(void) {
     const uint32_t bytes = 512 * 1024;
     void* data = malloc(bytes + 16);

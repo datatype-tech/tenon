@@ -1,5 +1,9 @@
 #ifndef __wasm__
 #include "monitor.h"
+#include "neural.h"
+#ifdef TENON_COMPUTE
+#include "../vk/display.h"
+#endif
 #include "draw.h"
 #include "retained.h"
 #include <inttypes.h>
@@ -29,8 +33,8 @@ static bool started;
 static int frame;
 static char temp[4140];
 
-// Stream complete events to a sibling file, then publish without replacing
-// any existing report. A failure cannot leave partial JSON at the final path.
+/** Stream complete events to a sibling file, then publish without replacing
+ * any existing report. A failure cannot leave partial JSON at the final path. */
 static void discard(void) {
     if (out)
         fclose(out);
@@ -76,6 +80,10 @@ bool port_times_open(void) {
 
 static void metadata(void) {
     TraceGrid grid = trace_grid();
+    if (neural.active && !port_channel) {
+        grid = (TraceGrid){screen.width, screen.height, neural.width, neural.height, 1};
+        port_neural_report(out);
+    }
     fprintf(
         out,
         ",\"backend\":\"%s\",\"width\":%d,\"height\":%d,\"triangles\":%d,\"retainedTriangles\":%d,"
@@ -87,14 +95,18 @@ static void metadata(void) {
         port_reused_faces(), world.nodes_used, world.depth, world.leaf, view.materials, view.lights,
         port_channels[port_channel], grid.columns, grid.rows, grid.width, grid.height, metrics.pass,
         metrics.passes, metrics.cached ? "true" : "false", metrics.tracking ? "true" : "false",
-        port_aa[config[ANTIALIAS]], config[EFFECTS], config[ANISOTROPY],
-        port_looks[config[FILTER]]);
+        port_aa_label(), config[EFFECTS], config[ANISOTROPY], port_looks[config[FILTER]]);
     const char* motion = !metrics.tracking     ? "none"
                          : !velocity_ready()   ? "camera"
                          : previous_view.fixed ? "surface"
                                                : "mixed";
     fprintf(out, ",\"motion\":\"%s\"", motion);
     stream_report(out, view.atlas);
+#ifdef TENON_COMPUTE
+    display_report(out);
+    if (screen.hardware)
+        pipeline_trace(&vk.cache, out);
+#endif
     const BufferMetrics b = metrics.buffers;
     if (screen.hardware && b.total)
         fprintf(out,
@@ -160,7 +172,11 @@ void port_times_write(void) {
 bool port_times_close(bool commit) {
     if (!out)
         return true;
-    bool ok = commit && started && fputs("\n]}\n", out) >= 0 && !ferror(out);
+    fputs("\n]", out);
+#ifdef TENON_COMPUTE
+    display_report(out);
+#endif
+    bool ok = commit && started && fputs("}\n", out) >= 0 && !ferror(out);
     if (fclose(out))
         ok = false;
     out = NULL;

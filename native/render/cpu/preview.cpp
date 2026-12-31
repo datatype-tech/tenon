@@ -2,8 +2,8 @@
 
 using namespace tenon;
 
-// Match the center ray used by the offline renderer and the Vulkan AOVs.
-// For a deforming mesh interpolate the previous pose with this hit's barycentrics.
+/** Match the center ray used by the offline renderer and the Vulkan AOVs.
+ * For a deforming mesh interpolate the previous pose with this hit's barycentrics. */
 static Vec4 velocity(const Scene& s, const Hit& h, uint32_t x, uint32_t y) {
     if (!s.history)
         return {0, 0, h.id, 0};
@@ -23,8 +23,8 @@ static Vec4 velocity(const Scene& s, const Hit& h, uint32_t x, uint32_t y) {
             float((0.5 - w * 0.5) * s.height - (y + 0.5)), h.id, float(z)};
 }
 
-// Single-sample preview with alpha compositing. The scene, camera, choreography and
-// particles are owned by Bid. Path tracing with full texture filtering stays in Bid.
+/** Single-sample preview with alpha compositing. The scene, camera, choreography and
+ * particles are owned by Bid. Path tracing with full texture filtering stays in Bid. */
 extern "C" int32_t tenon_rays_preview(int64_t id) {
     Frame* f = rt_frame(id);
     if (!f || f->gpu || f->completed || !f->pixels || !f->triangles || !cpu_scene(f->bvh))
@@ -60,7 +60,7 @@ extern "C" int32_t tenon_rays_preview(int64_t id) {
             V light = dielectric ? glass::preview(lighting, h, m, d, y * scene.width + x)
                                  : opaque(lighting, h, d, m);
             if (f->blended) {
-                // The first visible layer owns depth, normals and object ID.
+                /** The first visible layer owns depth, normals and object ID. */
                 float a = lighting.alpha(h);
                 double transmission = 1 - a;
                 light = light * a;
@@ -86,7 +86,7 @@ extern "C" int32_t tenon_rays_preview(int64_t id) {
     });
 }
 
-// HDR preview only. Offline shots sample the physical aperture per path.
+/** HDR preview only. Offline shots sample the physical aperture per path. */
 extern "C" int run_lens(Frame* f, double power, double inverse) {
     const int w = int(f->scene.width), h = int(f->scene.height);
     const double cap = std::min(14.0, h * 0.022);

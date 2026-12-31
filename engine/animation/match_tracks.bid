@@ -1,0 +1,44 @@
+/** Assign a stable database row range to every local or retargeted clip. */
+private var bake=import("engine.animation.match_bake");
+
+private var record(plan,rig,k,id,length) => {
+    if (!(length>=0.001 && length<=3600.0)) return "invalid motion clip length";
+    const count=bake.samples(length,plan.rate);
+    const total=plan.rows()+count;
+    if (total>65536 || total*plan.columns()>2000000 || double(total)*double(rig.skeleton.count())>32000000.0)
+        return "motion matching database exceeds the sample budget";
+    const span=length/plan.speeds.get(k);
+    plan.lengths.push(length);
+    plan.ids.push(id); plan.starts.push(total);
+    plan.spans.push(span); plan.periods.push(span/double(count));
+    return "";
+}
+
+/** Positive and zero IDs use the live actor. Negative IDs encode an independent baked clip. */
+var bind(plan,rig,sources) => {
+    const links=plan.libraries;
+    if (sources.length()!=links.models.length()) return "expected a source model for each retargeted library";
+    plan.starts.push(0);
+    var index=0;
+    for (i in 0..links.first.length()) {
+        const start=links.first.get(i);
+        const last=i+1<links.first.length() ? links.first.get(i+1) : plan.sources.length();
+        const foreign=i>0 && links.transfers.get(i-1)!="";
+        const first=plan.bank.count();
+        if (foreign) {
+            if (!plan.bank.add(rig,plan,i-1,sources.get(index),last))
+                return links.names.get(i)+": "+plan.bank.error;
+            index++;
+        }
+        for (k in start..last) {
+            const name=plan.sources.get(k);
+            const slot=first+k-start;
+            const id=foreign ? -1-slot : bake.locate(rig.clips,name);
+            if (!foreign && id<0) return (id== -2 ? "ambiguous" : "missing")+" motion clip "+name;
+            const length=foreign ? plan.bank.length(slot) : rig.clips.duration.get(id);
+            const error=record(plan,rig,k,id,length);
+            if (error!="") return error;
+        }
+    }
+    return "";
+}

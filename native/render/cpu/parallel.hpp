@@ -8,8 +8,8 @@
 namespace tenon {
 template <class F> bool rows(uint32_t count, F render) noexcept {
 #ifdef TENON_TBB_ROWS
-    // Embree already owns a TBB worker pool. Synchronous ranges never outlive
-    // the frame or call Bid on a worker. Keep tiny images on the calling thread.
+    /** Embree already owns a TBB worker pool. Synchronous ranges never outlive
+     * the frame or call Bid on a worker. Keep tiny images on the calling thread. */
     try {
         if (count >= 32) {
             oneapi::tbb::parallel_for(oneapi::tbb::blocked_range<uint32_t>(0, count, 4),
@@ -27,5 +27,5 @@ template <class F> bool rows(uint32_t count, F render) noexcept {
         render(y);
     return true;
 }
-} // namespace tenon
+} /** namespace tenon */
 #endif

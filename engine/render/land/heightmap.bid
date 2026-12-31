@@ -1,0 +1,114 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var std=import("std");
+
+private var nibble(x) => {
+    if (x>='0' && x<='9') return x-'0';
+    if (x>='a' && x<='f') return x-'a'+10;
+    if (x>='A' && x<='F') return x-'A'+10;
+    return -1;
+}
+
+/** Each row runs from local -X to +X. Row zero is the -Z edge. */
+var decode(data,width,digits,out) => {
+    if (data.kind()!="array" || data.length()!=width) return false;
+    for (z in 0..width) {
+        const value=std.result(data.at(z).string());
+        if (!value.ok || value.value.bytes()!=width*digits) return false;
+        const text=value.value;
+        for (x in 0..width) {
+            var sample=0;
+            for (k in 0..digits) {
+                const digit=nibble(text.byte_at(x*digits+k));
+                if (digit<0) return false;
+                sample=16*sample+digit;
+            }
+            out.push(sample);
+        }
+    }
+    return true;
+}
+
+/** A decoded grid doubles as a paged terrain sampler and a surface query for gameplay. */
+var HeightMap() => {
+    var cells=0;
+    var span=0.0;
+    var base=0.0;
+    var relief=0.0;
+    var heights=c.doubles();
+    var density=c.numbers();
+    var paint=c.numbers();
+    var paths=c.doubles();
+    var low=0.0;
+    var high=0.0;
+
+    var read(f) => {
+        const n=f.number("cells",64.0);
+        span=f.number("span",32.0);
+        base=f.number("base",0.0);
+        relief=f.number("relief",8.0);
+        if (f.error!="" || !(span>=0.1 && span<=10000.0 && relief>=0.001 && relief<=10000.0 &&
+            base>=-10000.0 && base<=10000.0)) return false;
+        cells=8;
+        while (cells<256 && cells<n) cells*=2;
+        if (double(cells)!=n) return false;
+        var raw=c.numbers();
+        heights.clear();
+        density.clear();
+        paint.clear();
+        paths.clear();
+        if (f.has("paint") && (!f.has("surface") || !decode(f.raw("paint"),cells+1,2,paint))) return false;
+        if (f.has("heights") && !decode(f.raw("heights"),cells+1,4,raw)) return false;
+        if (f.has("density") && !decode(f.raw("density"),cells+1,2,density)) return false;
+        const count=(cells+1)*(cells+1);
+        const constant=density.length()==0;
+        const bare=paint.length()==0;
+        for (i in 0..count) {
+            heights.push(raw.length()==0 ? base : base+(raw.get(i)-32768)*relief/32768.0);
+            if (constant) density.push(255);
+            if (bare) paint.push(0);
+            paths.push(0.0);
+        }
+        return true;
+    }
+
+    var bounds() => {
+        low=heights.get(0);
+        high=low;
+        for (i in 1..heights.length()) {
+            low=math.min(low,heights.get(i));
+            high=math.max(high,heights.get(i));
+        }
+    }
+    var at(x,z) => heights.get(z*(cells+1)+x);
+    private var coord(v) => math.max(0.0,math.min(double(cells),(v/span+0.5)*cells));
+    /** @return Index of the nearest vertex in every mask plane. */
+    var pixel(x,z) => num(this.coord(z)+0.5)*(cells+1)+num(this.coord(x)+0.5);
+    var mask(x,z) => density.get(this.pixel(x,z));
+
+    /** Use centered differences inside the patch and one-sided tangents at its edges. */
+    private var gradient(x,z) => {
+        const a=x==0 ? 0 : x-1;
+        const b=x==cells ? cells : x+1;
+        const p=z==0 ? 0 : z-1;
+        const q=z==cells ? cells : z+1;
+        return [(this.at(a,z)-this.at(b,z))*cells/(span*(b-a)),1.0,
+                (this.at(x,p)-this.at(x,q))*cells/(span*(q-p))];
+    }
+
+    /** Match the diagonal used by the two finest terrain triangles. */
+    var sample(x,z) => {
+        const u=this.coord(x);
+        const v=this.coord(z);
+        const i=num(u)==cells ? cells-1 : num(u);
+        const j=num(v)==cells ? cells-1 : num(v);
+        const a=u-i;
+        const b=v-j;
+        const start=this.at(i,j);
+        const end=this.at(i+1,j+1);
+        const value=a>b ? start*(1.0-a)+(a-b)*this.at(i+1,j)+b*end :
+            start*(1.0-b)+(b-a)*this.at(i,j+1)+a*end;
+        const normal=import("engine.core.math3").unit(this.gradient(num(u+0.5),num(v+0.5)));
+        return [value,normal[0],normal[1],normal[2]];
+    }
+}

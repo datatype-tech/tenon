@@ -45,7 +45,7 @@ export function controls(canvas, enableAudio, enabled = true) {
             event.preventDefault();
             beforePress();
             source = 0;
-            put(event.code, mask);
+            put(event.code, event.code === 'Tab' && event.shiftKey ? mask | (1 << 28) : mask);
         }
     });
     canvas.addEventListener('focus', () => {
@@ -119,8 +119,8 @@ export function controls(canvas, enableAudio, enabled = true) {
     }
     canvas.addEventListener('pointerleave', () => {
         if (pointer !== null) return;
-        // Touch sends pointerleave immediately after pointerup. Keep the
-        // release coordinates for one poll so taps reach the game and menu.
+        /** Touch sends pointerleave immediately after pointerup. Keep the
+         * release coordinates for one poll so taps reach the game and menu. */
         if (edge & 65536) leave = true;
         else x = y = -1;
     });
@@ -148,7 +148,7 @@ export function controls(canvas, enableAudio, enabled = true) {
     const poll = () => {
         let list;
         if (document.hasFocus() && !document.hidden && !document.querySelector('#tenon-input:not([hidden])')) {
-            try { list = navigator.getGamepads?.(); } catch { /* Embedded with Gamepad disabled. */ }
+            try { list = navigator.getGamepads?.(); } catch { /** Embedded with Gamepad disabled. */ }
         }
         const pad = pads(list, orbit());
         if (pad.active) source = pad.device;
@@ -168,8 +168,8 @@ export function controls(canvas, enableAudio, enabled = true) {
         if (queue.length===64) queue.shift();
         queue.push(read());
     }
-    // A complete tap has its own coordinates. Preserve it before another
-    // press can overwrite the position between consecutive input polls.
+    /** A complete tap has its own coordinates. Preserve it before another
+     * press can overwrite the position between consecutive input polls. */
     function beforePress() {
         if (!held || (edge & 65536)) store();
     }

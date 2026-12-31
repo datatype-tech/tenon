@@ -12,8 +12,8 @@ private var paint(frame,capture,index,font,data,paused) => {
     const mode=import("native.render").device_info(frame,0);
     const backend=mode==0 ? "CPU" : (mode==1 ? "VULKAN RT" : "COMPUTE");
     const count=import("native.mesh").metric(frame,8);
-    const title=backend+"    "+digits(capture.internal(capture.width))+" x "+
-        digits(capture.internal(capture.height))+"    #"+digits(index)+(paused ? "    HOLD" : "");
+    const title=backend+"    "+digits(capture.trace_width())+" x "+
+        digits(capture.trace_height())+"    #"+digits(index)+(paused ? "    HOLD" : "");
     const pages=import("native.pages").total(0);
     const extra=import("engine.debug.script").brief();
     const y=pages>0 ? 81 : 67;
@@ -35,7 +35,7 @@ private var paint(frame,capture,index,font,data,paused) => {
 }
 
 var draw(frame,capture,index,font,data,paused) => {
-    // Keep temporary UI strings out of the long-lived gameplay arena.
+    /** Keep temporary UI strings out of the long-lived gameplay arena. */
     var scratch=import("engine.core.domain").Domain();
     if (!scratch.begin()) return false;
     paint(frame,capture,index,font,data,paused);

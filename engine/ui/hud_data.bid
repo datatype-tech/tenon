@@ -1,5 +1,5 @@
-// Shared project HUD format. Validate once and keep typed columns, so the
-// renderer and pointer hit tests read the same layout without parsing JSON.
+/** Shared project HUD format. Validate once and keep typed columns, so the
+ * renderer and pointer hit tests read the same layout without parsing JSON. */
 private var std=import("std");
 private var c=import("std.collections");
 private var fields=import("engine.tml.fields");
@@ -76,6 +76,7 @@ var Design() => {
     var align=c.numbers();
     var progress=c.doubles();
     var action=c.strings();
+    var tabs=c.numbers();
     var images=c.strings();
     var contain=c.bools();
     var latin="";
@@ -99,7 +100,7 @@ var Design() => {
         if (kind=="box" || kind=="meter" || kind=="button") allowed+="radius|";
         if (kind=="text" || kind=="button") allowed+="text|en|size|align|";
         if (kind=="meter") allowed+="value|track|";
-        if (kind=="button") allowed+="action|track|";
+        if (kind=="button") allowed+="action|track|tab|";
         if (kind=="image") allowed+="src|fit|";
         if (!keys(obj,allowed)) return this.fail("unknown or repeated field in "+id);
         const anchor=index(anchors,f.text("anchor","tl"));
@@ -113,6 +114,7 @@ var Design() => {
         const button=f.text("action","jump"); const img=f.text("src","");
         const fit=f.text("fit","contain");
         const hidden=f.flag("hidden",false);
+        const tab=f.number("tab",0.0);
         f.flag("locked",false);
         if (f.error!="") return this.fail(id+" "+f.error);
         if (anchor<0 || !range(left,-4096.0,4096.0) || !range(top,-4096.0,4096.0) ||
@@ -124,6 +126,9 @@ var Design() => {
         if (kind=="image" && (!path(img,false) || (fit!="contain" && fit!="stretch")))
             return this.fail("invalid image for "+id);
         if (kind=="button" && index(buttons,button)<0) return this.fail("invalid button action for "+id);
+        if (!(tab>=-1.0 && tab<=64.0 && double(num(tab))==tab))
+            return this.fail("invalid tab order for "+id);
+        tabs.push(num(tab));
         ids.push(id); kinds.push(kind); visible.push(!hidden);
         anchors_at.push(anchor); x.push(left); y.push(top); w.push(width); h.push(height);
         radius.push(r); alpha.push(a); colors.push(color); tracks.push(track);

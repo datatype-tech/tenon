@@ -14,7 +14,7 @@ MapCone projectedCone(vec3 ab,vec3 ac,vec3 dir,vec4 du,vec4 dv,float width) {
     float area=max(abs(dot(cross(ab,ac),dir)),1e-16);
     vec2 dets=du.xz*dv.yw-du.yw*dv.xz;
     vec3 metric=vec3(0);
-    if ((s.options>>8)>1u) {
+    if (((s.options>>8)&255u)>1u) {
         vec3 e=ab-dir*dot(ab,dir), f=ac-dir*dot(ac,dir);
         float k=width/area;
         metric=vec3(dot(f,f),-dot(e,f),dot(e,e))*(k*k);
@@ -22,8 +22,8 @@ MapCone projectedCone(vec3 ab,vec3 ac,vec3 dir,vec4 du,vec4 dv,float width) {
     return MapCone(width*sqrt(abs(dets)/area),du,dv,metric);
 }
 
-// Diagonalize the transformed texture footprint, then cover its major
-// axis with trilinear samples. The minor axis sets the mip level.
+/** Diagonalize the transformed texture footprint, then cover its major
+ * axis with trilinear samples. The minor axis sets the mip level. */
 FilterPath texturePath(int index,int slot,uvec4 image,MapCone cone) {
     bool second=(image.w&MAP_UV1)!=0u;
     vec2 dims=vec2(image.yz);
@@ -38,7 +38,7 @@ FilterPath texturePath(int index,int slot,uvec4 image,MapCone cone) {
     }
     float span=(second?cone.span.y:cone.span.x)*sqrt(area);
     FilterPath one=FilterPath(span,vec2(0),1);
-    uint limit=s.options>>8;
+    uint limit=(s.options>>8)&255u;
     if (limit<=1u) return one;
     a*=dims;
     b*=dims;

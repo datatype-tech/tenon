@@ -1,0 +1,35 @@
+private var proc=import("std.process");
+private var std=import("std");
+private var cli=import("engine.project.sdk");
+
+var help() => print("       tenon effects FILE.tnfx [--time SEC] [--frames 1..181] [--fire NAME] [--json]\n");
+
+var execute() => {
+    if (proc.argc()==3 && proc.arg(2)=="--help") { help(); return 0; }
+    if (proc.argc()<3) return cli.error("expected an effect file");
+    const seen=import("std.collections").set();
+    var seconds= -1.0;
+    var count=1;
+    var fire="";
+    for (var i=3;i<proc.argc();i++) {
+        const key=proc.arg(i);
+        if (seen.has(key)) return cli.error("repeated option "+key);
+        seen.add(key);
+        if (key=="--json") continue;
+        if (i+1>=proc.argc()) return cli.error("missing value for "+key);
+        i++;
+        if (key=="--fire" && proc.arg(i)!="") { fire=proc.arg(i); continue; }
+        const arg=std.result(import("std.json").parse(proc.arg(i)));
+        if (!arg.ok) return cli.error("expected a number for "+key);
+        const v=std.result(arg.value.number());
+        if (!v.ok) return cli.error("expected a number for "+key);
+        const x=v.value;
+        if (key=="--time" && x>=0.0 && x<=60.0) seconds=x;
+        else if (key=="--frames" && x>=1.0 && x<=181.0 && import("std.math").floor(x)==x) count=num(x);
+        else return cli.error("invalid effect option "+key);
+    }
+    const file=std.result(import("std.fs").read(proc.arg(2)));
+    if (!file.ok) return cli.error("cannot read effect file");
+    const error=import("engine.debug.effect_samples").sample(file.value,seconds,count,fire,seen.has("--json"));
+    return error=="" ? 0 : cli.error(error);
+}

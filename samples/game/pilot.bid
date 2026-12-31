@@ -1,8 +1,8 @@
 private var math=import("std.math");
 private var route=import("samples.game.route");
 
-// Uses precisely the same commands as the controller. No teleport, damage override or
-// simulated clock changes. Can be recorded and played back without the pilot.
+/** Uses precisely the same commands as the controller. No teleport, damage override or
+ * simulated clock changes. Can be recorded and played back without the pilot. */
 var command(game) => {
     var cmd=import("engine.gameplay.command").Command();
     if (game.phase=="title") { cmd.start=game.clock>=44; return cmd; }

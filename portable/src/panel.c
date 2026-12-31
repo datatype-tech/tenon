@@ -1,5 +1,6 @@
 #ifndef __wasm__
 #include "panel.h"
+#include "neural.h"
 #include "inspect.h"
 #include "screen.h"
 #include "render.h"
@@ -15,11 +16,17 @@ static void read_current(GraphicsPanel* p) {
     p->value[LOOK] = config[FILTER];
     p->value[AMOUNT] = config[FILTER_GAIN];
     p->value[CHANNEL] = port_channel;
+    panel_tuning(p);
 }
 
-static void apply(const GraphicsPanel* p) {
+static int apply(GraphicsPanel* p) {
+    bool active = neural.active;
+    int ready = panel_reconfigure(p);
+    tenon_rt_reset_history(1);
+    if (ready <= 0)
+        return ready;
     int width = p->value[RESOLUTION];
-    if (width != port_ray_setting()) {
+    if (width != port_ray_setting() || active != neural.active) {
         config[RAY_WIDTH] = width;
         port_video_defaults();
     }
@@ -30,11 +37,11 @@ static void apply(const GraphicsPanel* p) {
     config[FILTER_GAIN] = p->value[AMOUNT];
     port_set_channel(p->value[CHANNEL]);
     panel_save(p);
-    tenon_rt_reset_history(1);
+    return 1;
 }
 
 static int width_step(int old, int step, int width) {
-    // Retain custom CLI sizes until the user actually changes this row.
+    /** Retain custom CLI sizes until the user actually changes this row. */
     static const int sizes[] = {0,   96,  160,  240,  320,  480,  640,
                                 800, 960, 1280, 1600, 1920, 2560, 3200};
     int lower = -1, upper = -1;
@@ -51,6 +58,13 @@ static int width_step(int old, int step, int width) {
 }
 
 static void edit(GraphicsPanel* p, int step) {
+    if (panel_locked(p, p->row))
+        return;
+    p->rejected = false;
+    if (p->advanced) {
+        panel_change(p, step);
+        return;
+    }
     int* v = p->value + p->row;
     const int counts[ROWS] = {0, 5, 0, 3, 8, 0, VIEW_COUNT};
     if (p->row == RESOLUTION)
@@ -70,6 +84,10 @@ static int handle(GraphicsPanel* p) {
         return -1;
     if (keys & (PICTURE_KEY | ACCEPT | JUMP))
         return 1;
+    if (p->has_ngx && (keys & (NEXT_KEY | PAUSE_KEY))) {
+        panel_tab(p);
+        return 0;
+    }
     if (keys & (DOWN_KEY | AIM_DOWN | NEXT_KEY))
         p->row = (p->row + 1) % ROWS;
     if (keys & (UP_KEY | AIM_UP))
@@ -83,7 +101,9 @@ static int handle(GraphicsPanel* p) {
         int y = (int)floorf(((keys & PRESS ? input.origin_y : input.y) - p->y) / p->scale);
         if (x < 0 || x >= PANEL_W)
             return 0;
-        if (y >= FIRST_ROW && y < FIRST_ROW + ROW_H * ROWS) {
+        if (p->has_ngx && (keys & PRESS) && y > 12 && y < 62 && x >= 240)
+            panel_tab(p);
+        else if (y >= FIRST_ROW && y < FIRST_ROW + ROW_H * ROWS) {
             p->row = (y - FIRST_ROW) / ROW_H;
             if (input.wheel)
                 edit(p, input.wheel > 0 ? 1 : -1);
@@ -105,7 +125,7 @@ static bool modal(GraphicsPanel* p, const uint32_t* original, size_t bytes) {
     double update = 0;
     bool opening = (input.controller & PICTURE_KEY) != 0;
     for (;;) {
-        // No simulation, camera motion or temporal samples during the menu.
+        /** No simulation, camera motion or temporal samples during the menu. */
         if (redraw || last != input.device || port_seconds() >= update) {
             memcpy(screen.pixels, original, bytes);
             panel_draw(p);
@@ -119,24 +139,28 @@ static bool modal(GraphicsPanel* p, const uint32_t* original, size_t bytes) {
         port_poll();
         if (!input.running)
             return false;
-        // Releasing L1 before Options changes the same held button into
-        // Accept. Ignore that transition until the opening chord ends.
+        /** Releasing L1 before Options changes the same held button into
+         * Accept. Ignore that transition until the opening chord ends. */
         if (opening) {
             opening = (input.controller & (ACCEPT | PICTURE_KEY)) != 0;
             input.edge &= ~(ACCEPT | PICTURE_KEY);
         }
         int action = handle(p);
         if (action) {
-            if (action > 0)
-                apply(p);
-            // A click, Escape or gamepad confirm belongs to the panel only.
+            int accepted = action > 0 ? apply(p) : 1;
+            if (accepted < 0)
+                return false;
+            /** A click, Escape or gamepad confirm belongs to the panel only. */
             while (input.running && (((input.held | input.controller) &
                                       (ACCEPT | JUMP | BACK_KEY | EXIT_KEY | PICTURE_KEY)) ||
                                      (input.mouse & FIRE))) {
                 port_idle();
                 port_poll();
             }
-            return input.running;
+            if (accepted)
+                return input.running;
+            redraw = true;
+            continue;
         }
         redraw = input.edge || input.wheel;
     }

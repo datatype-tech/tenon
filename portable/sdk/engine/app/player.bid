@@ -1,18 +1,24 @@
-// Linked in place of the desktop SDK launcher. The project's main.bid and
-// its Game object are compiled from the original source on every target.
-var launch_configured(entry,title,initial) => {
+/** Linked in place of the desktop SDK launcher. The project's main.bid and
+ * its Game object are compiled from the original source on every target. */
+var launch_configured(entry,title,initial) =>
+    configure(import("engine.gameplay.loop").Game(entry),title,initial);
+
+private var configure(game,title,initial) => {
     var profile=import("engine.app.display_file").Profile();
     const graphics=profile.read(initial);
     if (profile.error!="" || !graphics.valid()) return 2;
     if (import("native.portable").resolution(graphics.width,graphics.rays)!=1) return 2;
     if (import("native.portable").texture_filter(graphics.anisotropy)!=1) return 2;
+    const policy=!graphics.allow_dlss ? 0 : (graphics.dlss ? 3 : (graphics.prefer_dlss ? 2 : 1));
+    const mode=import("engine.app.reconstruction").mode(graphics.dlss_mode);
+    if (import("native.portable").dlss(policy,mode,graphics.dlss_target,
+        graphics.ray_reconstruction ? 1 : 0,graphics.dlss_model,graphics.rr_model)!=1) return 2;
+    if (import("native.portable").presentation(graphics.frame_generation,graphics.frame_target,
+        graphics.reflex)!=1) return 2;
     var aa=graphics.aa_id();
-    if (graphics.dlss) {
-        import("std.io").write_error("Tenon: DLSS requires the full NGX client. Using portable ray tracing.\n");
-        if (aa<0) aa=2;
-    }
+    if (graphics.dlss && aa<0) aa=2;
     if (import("native.portable").graphics(aa,graphics.style(),graphics.strength,graphics.detail)!=1) return 2;
-    return import("engine.portable.loop").start(entry,title,graphics.filmic);
+    return import("engine.portable.loop").play(game,title,graphics.filmic);
 }
 var launch(entry,title) => launch_configured(entry,title,import("engine.app.graphics").Graphics());
 var launch_filmic(entry,title) => {

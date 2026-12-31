@@ -1,0 +1,139 @@
+/** One-frame input for planted shoes. A shape only opts a rig into receiving
+ * probes. Existing flat ground and support planes keep their original behaviour.
+ */
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var fit=import("engine.animation.foot_fit");
+private var q=import("engine.animation.quaternion");
+private var rotate=import("engine.animation.ik").rotate;
+private var path=import("engine.animation.match_path");
+private var up=import("engine.animation.foot_surface").up;
+const gap=fit.gap;
+private const shift_at=12+import("engine.animation.foot_outline").limit;
+private const flag_at=shift_at+4;
+private const stride=flag_at+1;
+private const stationary=2000000001;
+
+var Soles() => {
+    var enabled=false;
+    var shape=fit.Fit();
+    var toes=import("engine.animation.foot_toes").Bindings();
+    private var scene=c.numbers();
+    private var origin=c.doubles();
+    private var pending=c.numbers();
+    private var values=c.doubles();
+
+    var read(doc) => {
+        enabled=shape.read(doc);
+        return enabled;
+    }
+    var add(rest) => {
+        if (!enabled) return true;
+        const axis=[rest[0],rest[4],rest[8]];
+        const det=m.dot(axis,m.cross([rest[1],rest[5],rest[9]],[rest[2],rest[6],rest[10]]));
+        if (!(math.abs(det)>1e-15)) return false;
+        pending.push(0);
+        for (v in m.inverse(rest)) values.push(v);
+        for (i in 12..stride) values.push(0.0);
+        return true;
+    }
+    var clear() => {
+        scene.clear(); origin.clear();
+        for (i in 0..pending.length()) pending.set(i,0);
+    }
+    var reset() => {
+        this.clear();
+        for (i in 0..pending.length()) {
+            values.set(i*stride+flag_at,0.0);
+            toes.clear(i);
+        }
+    }
+
+    /** @param space Live physics space, kept open until the next matcher tick.
+     * @param position Actor's floor origin in world metres.
+     * @param yaw Actor's heading in degrees, positive towards world +X.
+     * @return False for disabled sampling or an invalid frame.
+     */
+    var cast(space,position,yaw) => {
+        if (!enabled || space.handle()==0 || position.length()!=3 || !math.finite(yaw)) return false;
+        for (v in position) if (!(math.abs(v)<=1e7)) return false;
+        const a=m.radians(yaw);
+        scene.clear(); origin.clear();
+        scene.push(space.handle());
+        for (v in position) origin.push(v);
+        origin.push(math.sin(a)); origin.push(math.cos(a));
+        return true;
+    }
+
+    /** Submit explicit heights in metres above the actor floor for one foot.
+     * @param levels Outline order, or ankle, toe left/right, heel left/right. Use gap for misses.
+     * @param shift Planar platform motion, as for Planes.hit.
+     */
+    var samples(i,key,levels,shift) => {
+        return this.buffer(i,key,levels,levels.length(),shift);
+    }
+
+    /** The debug reader reuses a fixed-size buffer for variable-length outlines.
+     * @param n Number of initialized heights. Must match the bound shoe.
+     */
+    var buffer(i,key,levels,n,shift) => {
+        if (i<0 || i>=pending.length() || key<=0 || key==stationary ||
+            n!=shape.count || n>levels.length() || shift.length()!=4) return false;
+        for (j in 0..n) if (levels[j]!=gap && !(math.abs(levels[j])<=0.5)) return false;
+        if (!(math.abs(shift[0])<=10000.0 && math.abs(shift[1])<=10000.0 &&
+            math.abs(shift[2]*shift[2]+shift[3]*shift[3]-1.0)<1e-6)) return false;
+        pending.set(i,key);
+        const k=i*stride;
+        for (j in 0..shape.count) values.set(k+12+j,levels[j]);
+        for (j in 0..4) values.set(k+shift_at+j,shift[j]);
+        return true;
+    }
+    var active(i) => enabled && values.get(i*stride+flag_at)>0.0;
+    var height(i,j) => values.get(i*stride+12+j);
+    var transform(i,foot) => {
+        var basis=m.identity();
+        for (j in 0..12) basis[j]=values.get(i*stride+j);
+        return m.compose(foot,basis);
+    }
+    var axis(t) => m.unit([t[1],t[5],t[9]]);
+    var source(i,foot) => this.active(i) ? this.axis(this.transform(i,foot)) : up;
+
+    /** Cast at the transported lock, not a moving animation sample. Explicit
+     * heights override the stationary world, e.g. for an elevator under one foot.
+     */
+    var resolve(i,foot,base,fixed,locked,actorMove,planes) => {
+        if (!enabled) return true;
+        const k=i*stride;
+        values.set(k+flag_at,0.0);
+        toes.clear(i);
+        const id=pending.get(i);
+        if (id==0 && scene.length()==0) return true;
+        const t=this.transform(i,foot);
+        const flat=q.between(this.axis(t),up);
+        const f=rotate(flat,[t[2],t[6],t[10]]);
+        const forward=m.unit([f[0],0.0,f[2]]);
+        if (m.dot(forward,forward)<0.99) return planes.miss(i);
+        const shift=id==0 ? path.origin :
+            [values.get(k+shift_at),values.get(k+shift_at+1),values.get(k+shift_at+2),values.get(k+shift_at+3)];
+        const key=id==0 ? stationary : id;
+        const keep=locked && planes.id(i)==key;
+        const a=keep ? path.relative(path.relative(shift,actorMove),fixed) : [foot[3],foot[11],0.0,1.0];
+        const anchor=[a[0],base,a[1]];
+        shape.hinge=toes.hinge(i);
+        if (id==0) {
+            const actor=[origin.get(0),origin.get(1),origin.get(2),origin.get(3),origin.get(4)];
+            if (!shape.trace(scene.get(0),actor,anchor,forward)) return planes.miss(i);
+            for (j in 0..shape.count) values.set(k+12+j,shape.height(j));
+        } else {
+            for (j in 0..shape.count) shape.set(j,this.height(i,j));
+            if (!shape.fit()) return planes.miss(i);
+        }
+        const point=[a[0],shape.lift(base)-base,a[1]];
+        if (!(math.abs(point[1])<=0.5)) return planes.miss(i);
+        if (!planes.hit(i,key,point,shape.normal(forward),shift)) return false;
+        toes.commit(i,shape);
+        values.set(k+flag_at,1.0);
+        return true;
+    }
+}

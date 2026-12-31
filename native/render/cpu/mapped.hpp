@@ -31,7 +31,7 @@ struct Plane {
     }
 };
 
-// Preserve tangent handedness on mirrored UVs and the back of two-sided geometry.
+/** Preserve tangent handedness on mirrored UVs and the back of two-sided geometry. */
 inline V detail_normal(V a, V b, V n, V incoming, const Plane& plane, V sample, Texture map,
                        double projection, float& rough) {
     const double det = plane.det();
@@ -52,11 +52,12 @@ inline V detail_normal(V a, V b, V n, V incoming, const Plane& plane, V sample, 
                       float(2 * sample.x - 1), float(2 * sample.y - 1), float(2 * sample.z - 1));
     return dot(incoming, mapped) > 0 ? mapped * (-1) : mapped;
 }
-} // namespace detail
+} /** namespace detail */
 
-// Choose the mip from the projected pixel footprint. Both UV sets use the same
-// projected area but have independent Jacobians and per-map transformations.
-inline float apply_maps(Material& m, Hit& h, const Scene& s, const uint32_t* pixels, V incoming) {
+/** Choose the mip from the projected pixel footprint. Both UV sets use the same
+ * projected area but have independent Jacobians and per-map transformations. */
+inline float apply_maps(Material& m, Hit& h, const Scene& s, const uint32_t* pixels, V incoming,
+                        PageFeedback* feedback) {
     const Vertex* v = h.triangle;
     const Vec4 uv = map_barycentric(v, h.u, h.v);
     const Vec4 p = v[0].coordinate, q = v[1].coordinate, r = v[2].coordinate;
@@ -72,7 +73,7 @@ inline float apply_maps(Material& m, Hit& h, const Scene& s, const uint32_t* pix
     const float span0 = float(first.width(projection));
     const float span1 = m.maps[0].flags & MAP_SECONDARY ? float(second.width(projection)) : 0;
     MapCone cone = {};
-    if ((s.options >> 8) > 1) {
+    if (film_anisotropy(s.options) > 1) {
         const V e = a - incoming * dot(a, incoming), f = b - incoming * dot(b, incoming);
         const double k = projection * projection / area;
         cone.du = {q.x - p.x, q.y - p.y, q.z - p.z, q.w - p.w};
@@ -80,11 +81,11 @@ inline float apply_maps(Material& m, Hit& h, const Scene& s, const uint32_t* pix
         cone.aa = float(dot(f, f) * k);
         cone.ab = float(-dot(e, f) * k);
         cone.bb = float(dot(e, e) * k);
-        cone.limit = int(s.options >> 8);
+        cone.limit = int(film_anisotropy(s.options));
     }
     const Mapping* ops = s.mapping[h.material];
     auto fetch = [&](int slot) {
-        return xyz(map_sample(pixels, m.maps, ops, slot, uv, span0, span1, &cone));
+        return xyz(map_sample(pixels, m.maps, ops, slot, uv, span0, span1, &cone, feedback));
     };
     if (m.maps[0].width)
         m.color = (xyz(m.color) * fetch(0)).vec(m.color.w);
@@ -108,5 +109,5 @@ inline float apply_maps(Material& m, Hit& h, const Scene& s, const uint32_t* pix
     }
     return m.maps[4].width ? 1 - map_amount(m.maps[4]) * (1 - float(fetch(4).x)) : 1;
 }
-} // namespace tenon
+} /** namespace tenon */
 #endif

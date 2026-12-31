@@ -7,7 +7,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 
-// The exact size and all offsets must agree before allocating the frame.
+/** The exact size and all offsets must agree before allocating the frame. */
 static bool offsets(Scanlines s, uint32_t width, uint32_t height) {
     off_t start = ftello(s.file);
     uint64_t next = (uint64_t)start + 8u * height;

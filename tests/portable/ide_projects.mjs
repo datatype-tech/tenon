@@ -12,10 +12,10 @@ import {hud} from './ide_hud.mjs'
 import {controls} from './ide_controls.mjs'
 import {materials} from './ide_materials.mjs'
 import {links} from './ide_links.mjs'
-import {browser} from './chrome.mjs'
+import {browser,navigate,contextChanged} from './chrome.mjs'
 
 const [url,directory]=process.argv.slice(2)
-await browser(false,async({call,script,errors})=>{
+await browser(false,async({call,script,errors,newPage})=>{
     for(const name of ['Page','Runtime','Log'])await call(name+'.enable')
     await call('Page.setDownloadBehavior',{behavior:'allow',downloadPath:directory})
     const evaluate=body=>script('(async()=>{'+body+'})()')
@@ -23,15 +23,16 @@ await browser(false,async({call,script,errors})=>{
     async function until(test,max=450){
         for(let i=0;i<max;i++){
             assert.deepEqual(errors,[])
-            try{if(await script(test))return}catch(e){if(!String(e).includes('context'))throw e}
+            try{if(await script(test))return}catch(e){if(!contextChanged(e))throw e}
             await wait(100)
         }
         throw Error('Waiting for '+test+'\n'+(await script('document.body.innerText')).slice(-950))
     }
     const ready=async title=>{
         await until('document.body?.dataset.ready==="true" && document.querySelector("#title")?.textContent==='+JSON.stringify(title))
-        await evaluate("const core=await import('./core.js');window.app=core.state;window.api=core.act")
+        await evaluate("window.core=await import('./core.js');window.app=core.state;window.api=core.act")
         await until('!!app.scene')
+        console.log('Project ready',title)
     }
     const library=async()=>{
         await click('#project')
@@ -43,11 +44,10 @@ await browser(false,async({call,script,errors})=>{
     const name=async text=>{
         await until('!!document.querySelector("#modal[open] input")')
         await call('Input.insertText',{text})
-        await click('#modal [data-answer=yes]')
-        await wait(400)
+        await navigate(call,()=>click('#modal [data-answer=yes]'))
         await ready(text)
     }
-    await call('Page.navigate',{url})
+    await navigate(call,()=>call('Page.navigate',{url}))
     await ready('Meridian')
     await links({click,script,evaluate,until},false)
     await materials({script,evaluate,click,until})
@@ -90,12 +90,11 @@ await browser(false,async({call,script,errors})=>{
     await until('!!document.querySelector("#modal [data-answer=yes]")')
     await click('#modal [data-answer=yes]')
     await until('document.querySelectorAll(".project-row").length===2')
-    await click('#modal [data-project=""] button')
-    await wait(400)
+    await navigate(call,()=>click('#modal [data-project=""] button'))
     await ready('Meridian')
     assert(!await script('app.scene.byName.has("Opal")'))
 
-    // Run an edited graph and export it for the native SDK.
+    /** Run an edited graph and export it for the native SDK. */
     await call('Emulation.setDeviceMetricsOverride',{width:1280,height:880,mobile:false,deviceScaleFactor:1})
     await library()
     await click('[data-new=motion]')
@@ -108,7 +107,7 @@ await browser(false,async({call,script,errors})=>{
     await graphics({click,evaluate,until,script,call})
     await evaluate('app.settings.output="auto";app.settings.preview=320;await api.open("assets/Courier.tnam","visual")')
     await until('app.tab.machine?.mesh?.clips.length===13')
-    await relocate({script,evaluate,click,until})
+    await relocate({script,evaluate,click,until,newPage})
     await click('[data-node="3"]')
     await click('[aria-label="设为入口状态"]')
     await until('app.tab.machine.data.entry==="Jump"')
@@ -125,7 +124,8 @@ await browser(false,async({call,script,errors})=>{
     assert(await script(player+'.querySelector(".hints").textContent.includes("U跳跃")'))
     const hit=await script('app.samples.at(-1)')
     assert.deepEqual([hit.file,hit.line,hit.point,hit.tick,hit.values.state,hit.values.weight],
-        ['game.bid',66,'animation',3,'Jump',1])
+        ['game.bid',fs.readFileSync(new URL('../../templates/motion/game.bid',import.meta.url),'utf8')
+            .split('\n').findIndex(s=>s.includes('trace.mark("animation"'))+1,'animation',3,'Jump',1])
     await click('#step')
     await until('app.samples.at(-1)?.tick===4')
     await click('#stop')

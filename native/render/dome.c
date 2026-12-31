@@ -7,8 +7,8 @@ static const double pi = 3.141592653589793;
 
 void tenon_rays_dome_probes(int64_t id) {
     Frame* f = rt_frame(id);
-    // Even a scene with no sky or bake receives diffuse light from probes.
-    // Tell the live kernel to suppress its fallback ambient term.
+    /** Even a scene with no sky or bake receives diffuse light from probes.
+     * Tell the live kernel to suppress its fallback ambient term. */
     if (f)
         f->scene.options |= 8u;
 }
@@ -23,15 +23,17 @@ double tenon_rays_dome(int64_t id, int32_t field) {
     return field == 0 ? f->scene.dome.image.width : (field == 1 ? q.x : field == 2 ? q.y : q.z);
 }
 
-double tenon_rays_irradiance(int64_t id, double x, double y, double z, double nx, double ny, double nz) {
+double tenon_rays_irradiance(int64_t id, double x, double y, double z, double nx, double ny,
+                             double nz) {
     Frame* f = rt_frame(id);
-    if (!f || !isfinite(x+y+z+nx+ny+nz))
+    if (!f || !isfinite(x + y + z + nx + ny + nz))
         return NAN;
-    f->dome_value = probe_light(&f->scene.baked, f->texels, (Vec4){x, y, z, 0}, (Vec4){nx, ny, nz, 0});
+    f->dome_value =
+        probe_light(&f->scene.baked, f->texels, (Vec4){x, y, z, 0}, (Vec4){nx, ny, nz, 0});
     return f->dome_value.w;
 }
 
-// Each worker has a private frame view for this result and its Embree hit.
+/** Each worker has a private frame view for this result and its Embree hit. */
 double tenon_rays_dome_color(int64_t id, double x, double y, double z, double roughness) {
     Frame* f = rt_frame(id);
     if (!f || !f->scene.dome.image.width || !(roughness >= -1 && roughness <= 1) || !isfinite(x) ||
@@ -63,9 +65,9 @@ static double mass(const uint32_t* cdf, int i) {
     return (cdf[i] - (i ? cdf[i - 1] : 0)) / (double)ONE;
 }
 
-// u,v >= 0 selects a direction by inverting the discrete CDFs. The position
-// inside the selected intervals is uniform, so no extra random pair is needed.
-// u < 0 queries the same solid-angle density for a cosine-sampled direction.
+/** u,v >= 0 selects a direction by inverting the discrete CDFs. The position
+ * inside the selected intervals is uniform, so no extra random pair is needed.
+ * u < 0 queries the same solid-angle density for a cosine-sampled direction. */
 double tenon_rays_dome_pdf(int64_t id, double x, double y, double z, double u, double v) {
     Frame* f = rt_frame(id);
     if (!f || !f->scene.dome.image.flags || !isfinite(u) || !isfinite(v) ||

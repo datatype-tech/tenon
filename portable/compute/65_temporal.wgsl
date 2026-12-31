@@ -1,20 +1,20 @@
-// raygen only reads these words. resolve replaces them after all primary
-// workgroups complete. The host only displays the first pitch*height words.
+/** raygen only reads these words. resolve replaces them after all primary
+ * workgroups complete. The host only displays the first pitch*height words. */
 fn historyIndex(p:vec2u) -> u32 {
     return u32(f[9].w)*screen().y+2u*(p.y*screen().x+p.x);
 }
 fn storeHistory(p:vec2u,c:vec4f) {
     let i=historyIndex(p);
-    // The display prefix is scratch between raygen and this invocation.
-    // Alpha in the *private history*, unused by reprojection, records a
-    // stable direct sample. The actual presented color stays opaque.
+    /** The display prefix is scratch between raygen and this invocation.
+     * Alpha in the *private history*, unused by reprojection, records a
+     * stable direct sample. The actual presented color stays opaque. */
     let valid=f[185].y!=0. && fx()<2u && outputPixels[p.y*u32(f[9].w)+p.x]==1u;
     outputPixels[i]=pack4x8unorm(vec4f(c.xyz,select(0.,1.,valid)));
     outputPixels[i+1u]=bitcast<u32>(c.w);
 }
 
-// If a measured sample already rounded to the same history and depth,
-// identical direct illumination will repeat the same blend indefinitely.
+/** If a measured sample already rounded to the same history and depth,
+ * identical direct illumination will repeat the same blend indefinitely. */
 fn converged(p:vec2u,c:vec4f) -> bool {
     let i=historyIndex(p);
     return (outputPixels[i]&0xffffffu)==pack4x8unorm(vec4f(c.xyz,0.)) &&
@@ -47,7 +47,7 @@ fn held(p:vec2u) -> bool {
     return true;
 }
 
-// Vertex addresses here already reflect the device's geometry page slots.
+/** Vertex addresses here already reflect the device's geometry page slots. */
 fn displacement(id:u32,base:u32) -> vec3f {
     let group=id/32u;
     let offset=u32(f[base+group/4u][group%4u]);
@@ -62,9 +62,9 @@ fn movedSurface(hit:Hit) -> vec3f {
     return a+((b-a)*hit.uv.x+(c-a)*hit.uv.y);
 }
 
-// Project an unjittered camera ray into the last frame. Using inverse
-// depth also handles the sky (no parallax). Reject disoccluded surfaces,
-// off-screen history and large color changes such as a moving highlight.
+/** Project an unjittered camera ray into the last frame. Using inverse
+ * depth also handles the sky (no parallax). Reject disoccluded surfaces,
+ * off-screen history and large color changes such as a moving highlight. */
 fn reproject(p:vec2u,c:vec4f,weight:f32,motion:vec3f) -> vec4f {
     var trustScale=weight;
     if (f[185].y!=0.) {

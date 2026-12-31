@@ -1,0 +1,88 @@
+private var test=import("std.test");
+private var rt=import("native.render");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+
+private var Waves() => {
+    var scale=1.0;
+    var center=0.0;
+    var sample(x,z) => {
+        const u=6.283185307179586*x;
+        const v=6.283185307179586*(z*scale+center);
+        return [0.27*(math.sin(u)+math.sin(v)),-1.69646*math.cos(u),1.0,-1.69646*scale*math.cos(v)];
+    }
+}
+
+private var holes(f) => {
+    var count=0;
+    for (y in 0..96) for (x in 0..144)
+        if (rt.sample(f,x,y,7,0)==0.0) count++;
+    return count;
+}
+
+/** One eight-metre side spans a pair of four-metre fields with separate LOD budgets. */
+var inspect(f) => {
+    var s=import("engine.render.scene").Scene();
+    s.camera.eye=[-4.0,5.0,0.0];
+    s.camera.target=zero;
+    s.camera.ortho_height=3.2;
+    const mat=s.material([0.02,0.7,0.1],0.0,0.8);
+    const a=s.add("West",0,"terrain",mat,[-4.0,0.0,0.0],zero,one);
+    const b=s.add("NE",0,"terrain",mat,[2.0,0.0,-2.0],zero,one);
+    const d=s.add("SE",0,"terrain",mat,[2.0,0.0,2.0],zero,one);
+    var c=import("engine.render.capture").Capture();
+    c.width=144; c.height=96; c.spp=1; c.bounces=0; c.denoise=false;
+    test.assert(s.terrain.attach(a,Waves(),8.0,8,-1.0,1.0,1,0.05) &&
+        s.terrain.attach(b,Waves(),4.0,16,-1.0,1.0,4,0.05) &&
+        s.terrain.attach(d,Waves(),4.0,32,-1.0,1.0,16,0.05),"attach three fields");
+    test.assert(c.render(f,s),"render independently");
+    const before=holes(f);
+    test.assert(before>40,"negative control");
+    test.assert(!s.terrain.connect_span(a,b,"x",0.0,0.3125,0.0,1.0) &&
+        !s.terrain.connect_span(a,b,"x",0.0,0.2,0.0,1.0) &&
+        !s.terrain.connect_span(a,b,"x",0.5,0.5,0.0,1.0) &&
+        !s.terrain.connect_span(a,b,"x",0.0,0.5,-1.0,0.0),"reject unsupported spans");
+    test.assert(s.terrain.connect_span(a,b,"x",0.0,0.5,0.0,1.0) &&
+        !s.terrain.connect_span(a,d,"x",0.25,0.75,0.0,1.0) &&
+        s.terrain.connect_span(a,d,"x",0.5,1.0,0.0,1.0) &&
+        s.terrain.connect(b,d,"z"),"disjoint ranges along the long edge");
+    test.assert(c.render(f,s),"weld a T junction");
+    const after=holes(f);
+    const added=s.terrain.metric(f,a,8);
+    print("Terrain spans | holes {num} -> {num} | inserted {num}\n",before,after,added);
+    test.assert(after==0 && added==40 && s.terrain.metric(f,a,9)==2 &&
+        s.terrain.metric(f,b,9)==2 && s.terrain.metric(f,d,9)==2,"no cracks across different cuts");
+    test.assert(s.terrain.budget(3) && c.render(f,s) && holes(f)==0 &&
+        s.terrain.metric(f,a,8)==8,"minimum budget still conforms");
+    test.assert(s.world.show(d,false) && c.render(f,s) && s.terrain.metric(f,a,9)==1 &&
+        s.terrain.metric(f,b,9)==1 && s.world.show(d,true) && c.render(f,s) &&
+        holes(f)==0,"hide part of a seam and restore it");
+    test.assert(s.terrain.disconnect(a,b) && s.terrain.budget(21) && c.render(f,s) &&
+        holes(f)>0 && s.terrain.metric(f,a,9)==1,"removing one span keeps the other");
+    test.assert(s.terrain.connect_span(a,b,"x",0.0,0.5,1.0,0.0) && !c.render(f,s) &&
+        s.terrain.disconnect(a,b) && s.terrain.connect_span(a,b,"x",0.5,0.0,1.0,0.0) &&
+        c.render(f,s) && holes(f)==0,"detect mismatched endpoints and recover");
+    /** Split the long edge into three and five metres. Neither fine grid
+     * contains the coarse interior samples, so both sides must insert them. */
+    const m=import("engine.core.math3");
+    const north=Waves(); north.scale=0.75; north.center= -2.5;
+    const south=Waves(); south.scale=1.25; south.center=1.5;
+    test.assert(s.terrain.detach(b) && s.terrain.detach(d) &&
+        s.world.set_local(b,m.transform([2.0,0.0,-2.5],zero,[1.0,1.0,0.75])) &&
+        s.world.set_local(d,m.transform([2.0,0.0,1.5],zero,[1.0,1.0,1.25])) &&
+        s.terrain.attach(b,north,4.0,16,-1.0,1.0,4,0.05) &&
+        s.terrain.attach(d,south,4.0,32,-1.0,1.0,16,0.05),"unequal terrain widths");
+    test.assert(c.render(f,s) && holes(f)>40,"gaps before uneven join");
+    test.assert(s.terrain.connect_span(a,b,"x",0.0,0.375,0.0,1.0) &&
+        !s.terrain.connect_span(a,d,"x",0.25,1.0,0.0,1.0) &&
+        s.terrain.connect_span(a,d,"x",1.0,0.375,1.0,0.0) &&
+        s.terrain.connect(b,d,"z") && c.render(f,s),"unequal terrain join");
+    print("Uneven spans | holes {num} | added {num}, {num}, {num}\n",holes(f),
+          s.terrain.metric(f,a,8),s.terrain.metric(f,b,8),s.terrain.metric(f,d,8));
+    test.assert(holes(f)==0 && s.terrain.metric(f,a,8)==46 && s.terrain.metric(f,b,8)==18 &&
+        s.terrain.metric(f,d,8)==4,"exact 3:8 and 5:8 boundary coverage");
+    test.assert(s.terrain.budget(3) && c.render(f,s) && holes(f)==0 &&
+        s.terrain.metric(f,a,8)==14,"unequal spans at minimum budget");
+    s.release();
+}

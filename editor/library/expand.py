@@ -3,7 +3,7 @@ import json
 import os
 from pathlib import Path
 
-from .document import Document, FILES, identifier, local, splice
+from .document import Document, FILES, MATERIALS, identifier, local, splice
 from .store import entity
 
 
@@ -11,7 +11,7 @@ def reference(field, value, names):
     if isinstance(value, list):
         return [reference(field, v, names) for v in value]
     if isinstance(value, str):
-        if field == "material" and value in names:
+        if field in MATERIALS and value in names:
             return names[value]
         if value.startswith("$") and value[1:] in names:
             return "$" + names[value[1:]]
@@ -37,7 +37,7 @@ def expand(store, key, version, name, data):
                 if origin != store.level.parent:
                     mapped = os.path.relpath(resource, store.level.parent).replace(os.sep, "/")
             if mapped != value:
-                token = mapped if field == "material" and isinstance(mapped, str) and mapped in names.values() else (
+                token = mapped if field in MATERIALS and isinstance(mapped, str) and mapped in names.values() else (
                     json.dumps(mapped, ensure_ascii=False, allow_nan=False))
                 edits.append((*n["spans"][field], token))
     start = root["start"]

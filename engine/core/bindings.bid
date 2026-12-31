@@ -1,0 +1,68 @@
+private var lists=import("std.collections");
+
+const history_size=64;
+
+/** Keep a bounded log shared by all copies of the world. Only variant changes enter the log.
+ * @return A journal that lets each renderer catch up without consuming other cameras' entries.
+ */
+var Changes() => {
+    private var entries=lists.numbers();
+
+    var record(version,id) => {
+        const index=2*(version%history_size);
+        while (entries.length()<=index+1) entries.push(-1);
+        entries.set(index,version);
+        entries.set(index+1,id);
+    }
+
+    /** @return The full entity handle, or -1 for an expired entry or a geometry edit. */
+    var entity(version) => {
+        const index=2*(version%history_size);
+        if (index>=entries.length() || entries.get(index)!=version) return -1;
+        return entries.get(index+1);
+    }
+}
+
+/** Retain the authored slot only for the lifetime of a material override.
+ * Static scenes keep one integer per entity. A variant never copies textures or PBR constants.
+ */
+var Bindings() => {
+    private var current=lists.numbers();
+    private var saved=lists.numbers();
+
+    var get(slot) => current.get(slot);
+
+    /** A spawn or explicit geometry assignment starts a fresh binding even if the slot was recycled.
+     * @return Whether the effective material changed.
+     */
+    var set(slot,material) => {
+        if (slot==current.length()) current.push(-1);
+        if (slot<saved.length()) saved.set(slot,-1);
+        if (current.get(slot)==material) return false;
+        current.set(slot,material);
+        return true;
+    }
+
+    /** @param name Shared declaration in the active scene, or an empty string to restore.
+     * @return -1 for an unknown binding, 0 when unchanged and 1 after a visible switch.
+     */
+    var select(slot,finishes,name) => {
+        const before=current.get(slot);
+        if (before<0) return -1;
+        const parent=slot<saved.length() ? saved.get(slot) : -1;
+        if (name=="") {
+            if (parent<0) return 0;
+            return this.set(slot,parent) ? 1 : 0;
+        }
+        const material=finishes.get(name);
+        if (material<0) return -1;
+        if (material==before) return 0;
+        if (material==parent) return this.set(slot,parent) ? 1 : 0;
+        if (parent<0) {
+            while (saved.length()<=slot) saved.push(-1);
+            saved.set(slot,before);
+        }
+        current.set(slot,material);
+        return 1;
+    }
+}

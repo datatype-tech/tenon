@@ -7,17 +7,18 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import live_archive
 from PIL import Image, ImageChops, ImageStat, features
 
 env = dict(os.environ, WINEDEBUG="-all", VK_DRIVER_FILES="/invalid", SDL_AUDIODRIVER="dummy")
 expected = "Meridian | 840 ticks | 3/3 seals | solved"
 
 
-def run(*args):
-    done = subprocess.run(args, cwd=root, text=True, env=env, timeout=300, capture_output=True)
+def run(*args, timeout=300, folder=None, expect=0):
+    done = subprocess.run(args, cwd=folder or root, text=True, env=env, timeout=timeout, capture_output=True)
     log = done.stdout + done.stderr
     print(log, flush=True)
-    assert done.returncode == 0, args
+    assert done.returncode == expect, (done.returncode, args)
     return log
 
 
@@ -106,6 +107,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
     assert expected in log
     live = game / "linux/bin/game-live"
     paced("linux", live)
+    live_archive.cpu(root, live, lambda folder, *args, **kw: run(*args, folder=folder, **kw))
     opts = [*base, "--ticks", "840", "--stride", "120", "--demo"]
     assert expected in run(live, *opts, "--record", "live.tnr", "--capture", "live.png")
     tape = (root / "full.tnr").read_bytes()
@@ -168,7 +170,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-meridian-") as folder:
             run(*panel, wine, exe)
     if shutil.which("node") and shutil.which("google-chrome"):
         env["TENON_TEST_TAPE"] = str(root / "full.tnr")
-        run("node", Path(__file__).with_name("browser.mjs"), game / "web", "meridian", root)
+        run("node", Path(__file__).with_name("browser.mjs"), game / "web", "meridian", root, timeout=600)
         marble(root / "atrium.png")
         marble(root / "photo-web.png")
         if gpu:

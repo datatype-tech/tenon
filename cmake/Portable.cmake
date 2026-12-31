@@ -5,12 +5,15 @@ if(TENON_BID_RUNTIME)
 else()
     message(STATUS "Set TENON_BID_RUNTIME to install portable game support with the SDK")
 endif()
-# Only the platform-neutral declarations are needed by dynamically loaded
-# Vulkan. Keep them available to MinGW even without a system graphics SDK.
+# Keep the core API and Windows surface declarations available to the export toolchain.
+install(FILES tools/ngx_windows.py tools/ngx_linux.py DESTINATION share/tenon/tools)
+install(FILES native/render/ngx/live.c native/render/ngx/generation.cpp native/render/ngx/camera.hpp
+    DESTINATION share/tenon/native/render/ngx)
+install(FILES native/render/vulkan/timing.c native/render/vulkan/pacing.c DESTINATION share/tenon/native/render/vulkan)
 set(player_vk "")
 if(TENON_VULKAN)
     set(player_vk "${vulkan_headers_src}/include")
-    install(FILES "${player_vk}/vulkan/vulkan_core.h" "${player_vk}/vulkan/vk_platform.h"
+    install(FILES "${player_vk}/vulkan/vulkan.h" "${player_vk}/vulkan/vulkan_win32.h" "${player_vk}/vulkan/vulkan_core.h" "${player_vk}/vulkan/vk_platform.h"
         DESTINATION share/tenon/portable/include/vulkan)
     install(DIRECTORY "${player_vk}/vk_video" DESTINATION share/tenon/portable/include)
 endif()
@@ -20,10 +23,11 @@ install(FILES ${mesh_codec} "${meshoptimizer_src}/src/meshoptimizer.h" DESTINATI
 install(FILES cmake/ExportTargets.cmake DESTINATION share/tenon/cmake)
 install(DIRECTORY portable DESTINATION share/tenon PATTERN "__pycache__" EXCLUDE)
 install(FILES native/audio/wave.c native/audio/clip.c native/audio/clip_stream.c
-    native/audio/source.c native/audio/pcm.c DESTINATION share/tenon/native/audio)
-install(DIRECTORY native/assets DESTINATION share/tenon/native)
+    native/audio/source.c native/audio/pcm.c native/audio/program.c native/audio/process.c native/audio/bus.c
+    DESTINATION share/tenon/native/audio)
+install(DIRECTORY native/assets native/diagnostics DESTINATION share/tenon/native)
 install(DIRECTORY native/ DESTINATION share/tenon/native FILES_MATCHING
-    PATTERN "*.h" PATTERN "assets" EXCLUDE PATTERN "compat" EXCLUDE)
+    PATTERN "*.h" PATTERN "assets" EXCLUDE PATTERN "diagnostics" EXCLUDE PATTERN "compat" EXCLUDE)
 install(FILES "${stb_src}/stb_image.h" "${stb_src}/stb_image_write.h"
     "${stb_src}/stb_truetype.h" "${stb_src}/stb_vorbis.c" "${cgltf_src}/cgltf.h" DESTINATION share/tenon/portable/include)
 

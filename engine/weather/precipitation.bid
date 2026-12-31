@@ -58,8 +58,8 @@ private var bolt(ctx,w) => {
 
 private var wrap(x) => x-32.0*math.floor(x/32.0+0.5);
 
-// Advect a repeating volume in world space, then project with the actual lens.
-// The depth test keeps drops behind the foreground out of the final image.
+/** Advect a repeating volume in world space, then project with the actual lens.
+ * The depth test keeps drops behind the foreground out of the final image. */
 var draw(ctx,w) => {
     if (w.wet<=0.0 && !w.snow) return true;
     if (!bolt(ctx,w)) return false;

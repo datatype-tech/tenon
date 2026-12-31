@@ -1,0 +1,12 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+
+layout(local_size_x=1,local_size_y=1) in;
+layout(set=0,binding=0) uniform texture2D hint;
+layout(set=0,binding=1,rgba32f) writeonly uniform image2D result;
+
+/** Read the actual sampled image. The hint itself never requires host access. */
+void main() {
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    imageStore(result,p,vec4(texelFetch(hint,p,0).x));
+}

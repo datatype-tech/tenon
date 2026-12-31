@@ -58,6 +58,21 @@ def resume(root):
     subset = sorted((root / "partial").glob("*.png"))
     assert len(subset) == 3
     assert all(p.read_bytes() == (root / "all" / p.name).read_bytes() for p in subset)
+    for start, stride, expected in ((0, 4, [0, 4, 6]), (2, 3, [2, 5, 6]), (6, 1000000, [6])):
+        folder = root / f"sparse-{start}"
+        run(*args, "--sequence", folder, "--from-frame", start, "--sequence-stride", stride,
+            "-o", root / "sparse.png")
+        files = sorted(folder.glob("*.png"))
+        assert [p.name for p in files] == [f"frame_{index:06}.png" for index in expected]
+        assert all(p.read_bytes() == (root / "all" / p.name).read_bytes() for p in files)
+        assert files[-1].read_bytes() == (root / "final.png").read_bytes()
+    for invalid in (0, -1, 1.5, 1000001):
+        run(*args, "--sequence", root, "--sequence-stride", invalid, expect=2)
+    run(*args, "--sequence-stride", 1, expect=2)
+    for invalid in ("on", "auto", 1, "yes"):
+        run(*args, "--sequence", root, "--sequence-generated", invalid, expect=2)
+    run(*args, "--sequence", root / "off", "--sequence-generated", "off", "-o", root / "off.png")
+    assert len(list((root / "off").glob("*.png"))) == 7
     run(*args, "--from-frame", 4, expect=2)
     run(*args, "--from-frame", 7, "--sequence", root, expect=2)
 

@@ -27,7 +27,7 @@ void audio_clip_clear(Clip* clip) {
 }
 
 #ifndef TENON_PORTABLE
-// Retain SDL's native support for additional short WAV formats.
+/** Retain SDL's native support for additional short WAV formats. */
 static bool other_wave(Clip* c, const char* path) {
     SDL_PathInfo info;
     const char* ext = SDL_strrchr(path, '.');

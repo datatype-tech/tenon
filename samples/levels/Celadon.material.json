@@ -1,0 +1,24 @@
+{
+    "version": 1,
+    "normal_scale": 0.67,
+    "surface_graph": {
+        "size": 256,
+        "nodes": [
+            {"id": "UV", "op": "uv", "x": 0, "y": 160},
+            {"id": "Glaze", "op": "color", "value": [0.045, 0.294, 0.251], "x": 230, "y": 0},
+            {"id": "Gold", "op": "color", "value": [0.93, 0.554, 0.185], "x": 230, "y": 128},
+            {"id": "Flutes", "op": "wave", "a": "UV", "value": 18, "x": 230, "y": 256},
+            {"id": "Dust", "op": "noise", "a": "UV", "value": 16, "x": 230, "y": 384},
+            {"id": "Inset", "op": "power", "a": "Flutes", "value": 23, "x": 460, "y": 256},
+            {"id": "Rough", "op": "value", "value": 0.4, "x": 460, "y": 524},
+            {"id": "Tint", "op": "mix", "a": "Glaze", "b": "Gold", "c": "Inset", "x": 690, "y": 0},
+            {"id": "Frost", "op": "multiply", "a": "Rough", "b": "Dust", "x": 690, "y": 390}
+        ],
+        "outputs": {
+            "color": "Tint",
+            "metallic": "Inset",
+            "roughness": "Frost",
+            "height": "Flutes"
+        }
+    }
+}

@@ -6,7 +6,7 @@ fn diffuse(h:Surface,spec:vec3f) -> vec3f {
     return (1.-spec)*h.base*((1.-h.metal)*(1.-h.transmit));
 }
 
-// Disk and rectangular offsets match trace_emitter in lights.c.
+/** Disk and rectangular offsets match trace_emitter in lights.c. */
 fn emitterSample(q:vec2u,tap:u32) -> vec4f {
     if (tap>=8u || fx()!=2u) { return vec4f(0); }
     let a=(q.x*47375u+q.y*38237u)&65535u;
@@ -108,8 +108,8 @@ fn diffuseRay(n:vec3f,idx:u32) -> vec3f {
     return safe(side*select(-1.,1.,(idx&1u)==0u)+n*0.65);
 }
 
-// Use a shorter segment and a smaller correction when baked GI already
-// includes low-frequency occlusion. No screen coordinates enter the query.
+/** Use a shorter segment and a smaller correction when baked GI already
+ * includes low-frequency occlusion. No screen coordinates enter the query. */
 fn contactSegment(h:Surface,disk:vec2f) -> Ray {
     let n=h.geometric;
     let x=safe(cross(select(vec3f(1,0,0),vec3f(0,1,0),abs(n.y)<.99),n));

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Run against both the local SDK and the packaged browser workspace.
+/** Run against both the local SDK and the packaged browser workspace. */
 export async function materials({script,evaluate,click,until}){
     const before=await script('app.scene.text')
     const setting=await script('app.settings.preview')

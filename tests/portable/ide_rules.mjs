@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+
+/** Validate preview, invalid wiring, single-step history and layer renames in the real editor. */
+export async function ruleEditor({script,click,button,until,value,shot,item,resize}){
+    const active='document.querySelector("#modal.land-rules[open] [data-answer=apply]:enabled")'
+    const open=async()=>{
+        await click('[aria-label="编辑散布规则"]')
+        await until('!!'+active)
+    }
+    const preset=async(kind,node)=>{
+        await click('#modal [data-preset="'+kind+'"]')
+        await until('!!'+active+'&&!!document.querySelector("[data-rule='+node+']")')
+    }
+    const press=label=>click('#modal [aria-label="'+label+'"]')
+    const apply=()=>click('#modal [data-answer=apply]')
+    const select=key=>click('#modal [data-rule="'+key+'"]')
+    const count=()=>script('parseInt(document.querySelector(".rule-count").textContent,10)')
+    const inspect='document.querySelector("#modal .rule-fields input")'
+    const before=await script('v.source')
+    await item('scatter-0')
+    await until('v.group==="scatter"')
+    await open()
+    await preset('forest','Pines')
+    assert.equal(await script('document.querySelectorAll(".rule-board path").length'),4)
+    const target=await count()
+    assert(target>0&&target<=54)
+    await until('document.getElementById("toast").hidden')
+    await shot('rules')
+    await select('Site')
+    await until(inspect+'.value==="Site"')
+    await value('输入 A','Pines')
+    await until('document.querySelector(".rule-status.bad")?.textContent.includes("循环")')
+    assert(await script('!'+active))
+    await value('输入 A','Height')
+    await until('!!'+active)
+    await value('预览范围','selected')
+    await until('!!'+active)
+    assert.equal(await count(),target)
+    await apply()
+    await until('v.data.scatter[0].filter?.output==="Pines"&&v.totals[0]==='+target)
+    await button('撤销地形修改')
+    await until('!v.data.scatter[0].filter')
+    assert.equal(await script('v.source'),before)
+    await button('重做地形修改')
+    await until('v.data.scatter[0].filter?.nodes.length===5')
+    await open()
+    await preset('rock','Rock')
+    await value('添加节点类型','inverse')
+    await press('添加规则节点')
+    await until('!!'+active+'&&'+inspect+'.value==="Node1"')
+    await press('设为输出')
+    await until('!!'+active+'&&document.querySelector(".rule-output select").value==="Node1"')
+    await resize(390,844)
+    await until('document.getElementById("modal").clientWidth<390')
+    assert(await script('document.getElementById("modal").scrollWidth<=390'))
+    await until('!!document.querySelector(".rule-board.portrait")&&!!'+active)
+    await shot('rules-mobile')
+    await resize(1512,948)
+    await click('#modal [data-answer=""]')
+    await until('!document.getElementById("modal").open')
+    assert.equal(await script('v.data.scatter[0].filter.output'),'Pines')
+    await open()
+    await preset('coat','Coat')
+    await script('(()=>{const field=document.querySelector("#modal .rule-fields select[aria-label=散布材质层]");'+
+        'field.value="岩脉";field.dispatchEvent(new Event("change"))})()')
+    await until('!!'+active)
+    await apply()
+    await until('v.data.scatter[0].filter.output==="Coat"')
+    assert.equal(await script('v.data.scatter[0].filter.nodes[0].name'),'岩脉')
+    await script('v.material("岩脉")')
+    await until('!!document.querySelector("[aria-label=材质层名称]")')
+    assert(await script('document.querySelector("button[aria-label=删除材质层]").disabled'))
+    await value('材质层名称','斑岩')
+    await until('v.data.scatter[0].filter.nodes[0].name==="斑岩"')
+    for(let i=0;i<3;i++){
+        await button('撤销地形修改')
+        await until(['v.data.scatter[0].filter.nodes[0].name==="岩脉"',
+            'v.data.scatter[0].filter.output==="Pines"','!v.data.scatter[0].filter'][i])
+    }
+    assert.equal(await script('v.source'),before)
+    await script('v.material("岩脉")')
+}

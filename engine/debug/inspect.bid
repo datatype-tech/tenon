@@ -14,8 +14,8 @@ private var channel(frame,x,y,k) => vector([rt.sample(frame,x,y,k,0),rt.sample(f
 
 private var pixel(frame,world,x,y) => {
     const key=num(rt.sample(frame,x,y,7,0));
-    // The ID attachment stores the generation modulo 256. Check against the
-    // currently rendered tree. A terrain or background hit can have no entity.
+    /** The ID attachment stores the generation modulo 256. Check against the
+     * currently rendered tree. A terrain or background hit can have no entity. */
     const slot=key>1 ? 1+(key-2)%65535 : -1;
     const item=world.handle(slot);
     const id=item>0 && mesh.object_id(item)==key ? item : -1;
@@ -65,7 +65,7 @@ private var materials(scene) => {
     return table;
 }
 
-// Use the clips and rig accepted by the engine, including encoded GLBs.
+/** Use the clips and rig accepted by the engine, including encoded GLBs. */
 var mesh_info(scene) => {
     const rig=scene.rig;
     var used=import("std.collections").bools();

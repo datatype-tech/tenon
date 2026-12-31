@@ -103,8 +103,8 @@ export async function links({click,script,evaluate,until},local){
     await evaluate('await api.open("assets/Atrium.tnm","visual")')
     await until('app.scene?.path==="assets/Atrium.tnm"')
     if(local){
-        // Cancel a folder move. References from within the folder itself
-        // should not be presented as external dependents.
+        /** Cancel a folder move. References from within the folder itself
+         * should not be presented as external dependents. */
         await script('void api.remove(app.files.get("assets/marble_bust_01"))')
         await until('document.querySelector("#modal[open] .dialog-text")?.textContent.includes("Atrium.tnm")')
         assert(!await script('document.querySelector("#modal .dialog-text").textContent.includes(".gltf")'))
@@ -113,3 +113,26 @@ export async function links({click,script,evaluate,until},local){
         assert(await script('app.files.has('+JSON.stringify(model)+')'))
     }
 }
+
+const {preflight}=await import('../../editor/ide/web/preflight.js')
+const aiPath='assets/tenon.behavior.json',logicPath='assets/tenon.logic.json'
+const group=new Map([file(aiPath),file(logicPath)])
+data[aiPath]=JSON.stringify({version:1,root:'Wait',blackboard:{score:0},inputs:{score:'logic.total'},
+    nodes:[{id:'Wait',op:'wait',ticks:1}]},null,2)
+set.set(aiPath,file(aiPath)[1])
+assert.deepEqual(referencesTo(update(),logicPath),[aiPath])
+const precheck=()=>preflight(group,key=>data[key])
+assert.deepEqual(precheck(),[])
+group.delete(logicPath)
+assert.equal(precheck()[0].line,8)
+group.set(logicPath,file(logicPath)[1])
+data[logicPath]=JSON.stringify({version:1,nodes:[{id:'Start',op:'event',key:'tick'},
+    {id:'NoSlot',op:'command',key:'fire',value:1}]})
+assert(precheck()[0].message.includes("logic.total"))
+data[logicPath]=data[logicPath].replace('"value":1','"source":"total"')
+assert.deepEqual(precheck(),[])
+data[logicPath]='invalid'
+assert.equal(precheck().length,1)
+assert.equal(precheck()[0].source,'游戏逻辑')
+data[aiPath]='{}'
+assert.equal(precheck().length,2)

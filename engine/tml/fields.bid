@@ -1,13 +1,15 @@
 private var std=import("std");
 private var json=import("std.json");
 
-// Optional values use defaults only when the key is absent. Type errors
-// propagate to the level loader even when a fallback value is returned.
+/** Optional values use defaults only when the key is absent. Type errors
+ * propagate to the level loader even when a fallback value is returned. */
 var Fields() => {
     private var values=json.object();
     var error="";
 
     var init(properties) => { values=properties; }
+    /** Return a structured field after the caller has confirmed its presence. */
+    var raw(key) => values.get(key);
     var has(key) => {
         const field=std.result(values.get(key));
         return field.ok;

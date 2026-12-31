@@ -1,4 +1,4 @@
-import {act,state as S,el,span,btn,icon,modified,within,setting,toast} from './core.js'
+import {tr,act,state as S,el,span,btn,icon,modified,within,setting,toast} from './core.js'
 import {panel} from './dialogs.js'
 import {scanLevels,relocationIndex} from './levels.js'
 import {index} from './symbols.js'
@@ -20,10 +20,10 @@ function review(change){
     const list=el('div','move-files scroller')
     const box=el('div','stack fill')
     const title=el('div','row'),compare=el('div','scroller fill')
-    title.append(span('移动前','fill'),span('移动后','fill'))
+    title.append(span(tr('移动前','Before'),'fill'),span(tr('移动后','After'),'fill'))
     box.append(title,compare)
     detail.append(list,box)
-    body.append(names,span(moves.size+' 项移动，'+patches.size+' 个文件需要修改。动态拼接的路径需手动核对。','sub'),detail)
+    body.append(names,span(moves.size+tr(' 项移动，',' moves, ')+patches.size+tr(' 个文件需要修改。动态拼接的路径需手动核对。',' files to edit. Check dynamically built paths manually.'),'sub'),detail)
     if(warnings.size)body.append(span([...warnings].join('\n'),'move-manual scroller'))
     let merge
     function select(row,path){
@@ -35,8 +35,8 @@ function review(change){
         if(!patch?.text||patch.text.length>262144){
             const group=el('div','move-label stack')
             group.append(span(path),icon('ArrowRight'),span(moves.get(path)||path,'bright'))
-            if(patch?.data)group.append(span('GLB 外部资源路径将更新，保留二进制数据块。','sub'))
-            else if(patch)group.append(span('文件较大，省略文本对比。','sub'))
+            if(patch?.data)group.append(span(tr('GLB 外部资源路径将更新，保留二进制数据块。','Updates GLB references and keeps binary data intact.'),'sub'))
+            else if(patch)group.append(span(tr('文件较大，省略文本对比。','File too large to preview text.'),'sub'))
             compare.append(group)
             return
         }
@@ -55,12 +55,12 @@ function review(change){
         list.append(row)
         first??={path,row}
     }
-    const done=panel('预览引用更新',body,[['','取消'],['move','移动并更新','primary','FolderOpen']],'diff move-review')
+    const done=panel(tr('预览引用更新','Preview reference updates'),body,[['',tr('取消','Cancel')],['move',tr('移动并更新','Move and update'),'primary','FolderOpen']],'diff move-review')
     select(first.row,first.path)
     return done.finally(()=>merge?.destroy())
 }
 function clean(){
-    if(modified().length||S.tabs.some(t=>t.conflict))throw Error('草稿已更改，请先保存或解决冲突')
+    if(modified().length||S.tabs.some(t=>t.conflict))throw Error(tr('草稿已更改，请先保存或解决冲突','Draft changed. Save or resolve conflicts first'))
 }
 export async function relocate(from,to){
     clean()
@@ -78,6 +78,6 @@ export async function relocate(from,to){
         S.layout.folder=to+S.layout.folder.slice(from.length)
         setting('folder',S.layout.folder)
     }
-    toast('已移动 '+change.moves.size+' 项，更新 '+change.patches.size+' 个文件')
+    toast(tr('已移动 ','Moved ')+change.moves.size+tr(' 项，更新 ',' items, updated ')+change.patches.size+tr(' 个文件',' files'))
     return true
 }

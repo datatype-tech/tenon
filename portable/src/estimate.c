@@ -4,9 +4,9 @@
 #include "temporal.h"
 #include "workers.h"
 
-// Reconstruct only the holes. The read and write sets are disjoint: a
-// worker may read its own seed, and otherwise only real ray hits. Never
-// promote an estimate to a new sample, even across partial edge tiles.
+/** Reconstruct only the holes. The read and write sets are disjoint: a
+ * worker may read its own seed, and otherwise only real ray hits. Never
+ * promote an estimate to a new sample, even across partial edge tiles. */
 typedef struct {
     int offset, size, left, right;
     float weight;
@@ -68,9 +68,9 @@ static inline void include(const Estimate* f, int at, float weight, float z, Gat
     g->mass += weight;
 }
 
-// After two passes, offsets (1,1) and (3,3) of a 4x4 tile form a
-// square grid rotated by 45 degrees. Interpolate in that basis. Reading
-// only the immediate 3x3 neighborhood would leave isolated bright dots.
+/** After two passes, offsets (1,1) and (3,3) of a 4x4 tile form a
+ * square grid rotated by 45 degrees. Interpolate in that basis. Reading
+ * only the immediate 3x3 neighborhood would leave isolated bright dots. */
 static void diagonal(const Estimate* f, int x, int y, float z, Gather* g) {
     int u = (x + y + 2) & 3, v = (x - y) & 3;
     int left = x - (u + v) / 2, top = y - (u - v) / 2;
@@ -95,12 +95,12 @@ static void row(void* data, int y) {
         float z = f->depth[at];
         Gather g = {0};
         if (!f->pass) {
-            // First hits form a rectilinear lattice, including at fractional
-            // scales. Use their actual centers rather than nominal spacing.
+            /** First hits form a rectilinear lattice, including at fractional
+             * scales. Use their actual centers rather than nominal spacing. */
             const Axis* u = f->x + x;
-            // Uniform opaque neighborhoods are common in distant scenery.
-            // If all four colors agree the depth weights cannot change the
-            // rounded color. A moving sample may still need reprojection.
+            /** Uniform opaque neighborhoods are common in distant scenery.
+             * If all four colors agree the depth weights cannot change the
+             * rounded color. A moving sample may still need reprojection. */
             if (!f->guide && (!f->age || (previous_view.fixed && !f->pixels[at]))) {
                 uint32_t c = f->pixels[v->left * w + u->left];
                 if ((!f->age || c == screen.pixels[at]) && c == f->pixels[v->left * w + u->right] &&
@@ -118,8 +118,8 @@ static void row(void* data, int y) {
         } else if (f->diamond) {
             diagonal(f, x, y, z, &g);
         } else {
-            // Sparse mixed-size tiles can have holes with no real sample
-            // one pixel away. Widen the kernel only for those early passes.
+            /** Sparse mixed-size tiles can have holes with no real sample
+             * one pixel away. Widen the kernel only for those early passes. */
             int r = f->radius;
             for (int j = high(0, y - r); j <= low(f->height - 1, y + r); j++)
                 for (int i = high(0, x - r); i <= low(w - 1, x + r); i++) {

@@ -2,8 +2,8 @@ private var math=import("std.math");
 private var audio=import("native.audio");
 private var c=import("std.collections");
 
-// Short-time speech features, evaluated once at import. Mix 48 kHz stereo
-// down to 12 kHz. Subtract the DC offset before measuring the envelope.
+/** Short-time speech features, evaluated once at import. Mix 48 kHz stereo
+ * down to 12 kHz. Subtract the DC offset before measuring the envelope. */
 private const size=240;
 private const hz=[310.0,490.0,740.0,960.0,1270.0,1670.0,2070.0,2480.0,3050.0,4120.0];
 var Spectrum() => {
@@ -12,7 +12,7 @@ var Spectrum() => {
     private var energy=c.doubles();
     var init() => {
         for (i in 0..size) samples.push(0.0);
-        // Constant-peak biquads with wider bands at higher frequencies.
+        /** Constant-peak biquads with wider bands at higher frequencies. */
         for (f in hz) {
             const a=2.0*math.pi*f/12000.0;
             const alpha=math.sin(a)*(0.12+57.0/f);
@@ -58,8 +58,8 @@ var Spectrum() => {
             energy.set(i,math.sqrt(sum));
         }
     }
-    // Map the lower resonance to jaw opening and upper resonance to lip
-    // spread. This is a continuous motion estimate, not a phoneme decoder.
+    /** Map the lower resonance to jaw opening and upper resonance to lip
+     * spread. This is a continuous motion estimate, not a phoneme decoder. */
     var window(device,clip,offset,count) => {
         const n=(count+3)/4;
         const level=this.envelope(device,clip,offset,n);

@@ -5,8 +5,8 @@ private var api=import("native.rays");
 private var math=import("std.math");
 private const zero=[0.0,0.0,0.0];
 
-// All directions are in world space. A miss samples the environment and a hit
-// uses the same direct-light model as the live renderer, even outside the view.
+/** All directions are in world space. A miss samples the environment and a hit
+ * uses the same direct-light model as the live renderer, even outside the view. */
 var trace(ctx,p,d) => {
     const t=s.cast(ctx.frame,p,d,0.0002,ctx.camera.far,1);
     if (t<0.0) {
@@ -27,7 +27,7 @@ var trace(ctx,p,d) => {
     return [math.min(rgb[0],32.0),math.min(rgb[1],32.0),math.min(rgb[2],32.0)];
 }
 
-// A cosine-weighted Fibonacci hemisphere avoids a random phase on every frame.
+/** A cosine-weighted Fibonacci hemisphere avoids a random phase on every frame. */
 var gather(ctx,p,n,size,count) => {
     const axis=math.abs(n[1])>0.95 ? [1.0,0.0,0.0] : [0.0,1.0,0.0];
     const u=m.unit(m.cross(axis,n));

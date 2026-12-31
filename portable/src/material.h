@@ -41,7 +41,7 @@ static MaterialFace face_basis(const Paint* paint, const Varying* a, const Varyi
 }
 static Vec4 fetch(const Paint* m, const MaterialFace* face, int slot, Vec4 coord) {
     return map_sample(view.texels, m->texture, m->mapping, slot, coord, face->primary,
-                      face->secondary, &face->cone);
+                      face->secondary, &face->cone, view.feedback);
 }
 static V3 modulate(V3 value, Vec4 amount) {
     return vec(value.x * amount.x, value.y * amount.y, value.z * amount.z);

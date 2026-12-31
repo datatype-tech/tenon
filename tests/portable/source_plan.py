@@ -15,7 +15,7 @@ files = [[name, digest, positions]]
 stops = [[2, False, 2, [["x", "string"]]]]
 
 
-def check(selection=files, points=stops, ok=False):
+def check(selection=files, points=stops, ok=False, condition=None):
     with TemporaryDirectory(prefix="tenon-bid-probe-") as folder:
         root = Path(folder).resolve()
         (root / ".tenon/sdk/engine/debug").mkdir(parents=True)
@@ -28,15 +28,44 @@ def check(selection=files, points=stops, ok=False):
                 raise
             return
         assert ok, (selection, points)
-        assert result == [[2, False, 2]]
+        editing = len(points[0][3][0]) == 3 and points[0][3][0][2]
+        expected = [2, False, 2]
+        if condition is not None or editing:
+            expected.append(condition)
+        if editing:
+            expected.append([["x", "string"]])
+        assert result == [expected]
         generated = path.read_bytes()
         assert generated.count(b"\n") == source.count(b"\n")
         assert generated.count(b".stop(") == 3
         assert b'.text("x",x);' in generated.splitlines()[2]
-        assert b'.stop(2);}print(x);' in generated
+        if editing:
+            assert b'.stop(2)==2)' in generated and b'.pending(0)' in generated
+            assert b'x=import("tenon.engine.debug.source_probe").string_value(0);' in generated
+        else:
+            assert b'.stop(2);}print(x);' in generated
 
 
 check(ok=True)
+check(points=[[*stops[0], None]], ok=True)
+for access in (False, True):
+    variables = [["x", "string", access]]
+    check(points=[[2, False, 2, variables]], ok=True)
+    target = ["x", "string", "==", "🌿"]
+    check(points=[[2, False, 2, variables, target]], ok=True, condition=target)
+for access in (None, [], 1, 0, "true", "x()"):
+    check(points=[[2, False, 2, [["x", "string", access]]]])
+check(points=[[2, False, 2, [["x", "string", True], ["x", "string"]]]])
+check(points=[[2, False, 2, [["x", "string", True, False]]]])
+for condition in (["x", "string", "==", "🌿"], ["x", "string", "!=", ""]):
+    check(points=[[*stops[0], condition]], ok=True, condition=condition)
+for bad in ([], ["y", "string", "==", ""], ["x", "string", ">=", "a"],
+            ["x", "integer", "==", "0"], ["x", "string", "==", "x" * 257]):
+    check(points=[[*stops[0], bad]])
+for kind, literal in (("integer", 0), ("integer", "9223372036854775808"),
+                      ("integer", "-9223372036854775809"), ("bool", 1),
+                      ("number", float("nan")), ("number", 10**400)):
+    check(points=[[2, False, 2, [["x", kind]], ["x", kind, "==", literal]]])
 check([[name, "stale", positions]])
 check([["../main.bid", digest, positions]])
 check([[".tenon/sdk/engine/debug/source_probe.bid", digest, positions]])

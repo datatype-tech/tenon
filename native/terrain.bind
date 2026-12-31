@@ -1,6 +1,7 @@
 batch   tenon_terrain_batch  i32(i64,i32)
 capacity tenon_terrain_capacity i32(i64)
 link    tenon_terrain_link   i32(i64,i32,i32,i32)
+span    tenon_terrain_span   i32(i64,i32,i32,i32,i32,i32,i32,i32)
 finish  tenon_terrain_finish i32(i64,i32,i32,i32)
 select  tenon_terrain_select i32(i64,i32)
 info    tenon_terrain_info   i64(i64,i32,i32)

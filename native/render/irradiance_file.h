@@ -5,16 +5,16 @@
 #include <stdint.h>
 
 enum { LIGHT_GRID_LIMIT = 262144, LIGHT_GRID_VERSION = 1 };
-// Targets are little endian. The volume is sampled at the two end points
-// of each axis. X varies fastest, then Y and Z.
+/** Targets are little endian. The volume is sampled at the two end points
+ * of each axis. X varies fastest, then Y and Z. */
 typedef struct {
     uint8_t magic[4];
     uint32_t version, width, height, depth, samples;
     float low[3], high[3];
 } IrradianceHeader;
 typedef struct {
-    uint32_t rgb[6];   // linear RGBE lobes in +X, -X, +Y, -Y, +Z, -Z order
-    uint32_t reach[2]; // axis hit distance in cells, positive and negative
+    uint32_t rgb[6];   /** linear RGBE lobes in +X, -X, +Y, -Y, +Z, -Z order */
+    uint32_t reach[2]; /** axis hit distance in cells, positive and negative */
 } IrradianceCell;
 
 static inline bool valid_irradiance(const IrradianceHeader* h) {

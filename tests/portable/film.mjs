@@ -37,7 +37,7 @@ try {
             throw Error('Timeout waiting for '+test);
         }
         await until('document.getElementById("extra")?.childElementCount === 22');
-        // Probes read exact float values, including the last partial band.
+        /** Probes read exact float values, including the last partial band. */
         await script('point(69,39,true)');
         await until('document.getElementById("position").textContent === "69, 39" && request > 0');
         const read = await script('(async()=>{await probe(69,39);return Array.from(document.querySelectorAll("#rgb output"), x=>Number(x.title))})()');

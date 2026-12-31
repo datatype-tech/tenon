@@ -9,7 +9,7 @@ int config[OPTIONS] = {
     0, 0, 0, -1, 0, 0, -1, -1, 2, [EFFECTS] = 1, [ANTIALIAS] = -1, [FILTER_GAIN] = 75};
 int limit, stride;
 
-// Desktop windows have no host page or on-screen touch controls.
+/** Desktop windows have no host page or on-screen touch controls. */
 int32_t tenon_port_pad(int32_t kind, int32_t mask, const char* mark, const char* label) {
     if (kind == -2) {
         input.orbit = mask != 0;
@@ -34,8 +34,7 @@ int32_t tenon_port_progress(int32_t completed, int32_t total) {
 }
 int32_t tenon_port_input(int32_t index) {
     int state[] = {(input.held | input.controller | port_mouse_mask(&input.bindings, input.mouse)) &
-                       ~(PICTURE_KEY | DEBUG_INFO | DEBUG_HOLD | DEBUG_STEP | PHOTO_KEY | AA_KEY |
-                         FILTER_KEY | VIEW_KEY),
+                       ~(PICTURE_KEY | PHOTO_KEY),
                    input.edge,
                    input.x,
                    input.y,

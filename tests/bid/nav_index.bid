@@ -40,5 +40,17 @@ var main() => {
     var path=nav.Route();
     test.assert(path.find3(map,[0.5,3.5,0.5],[7.5,10.5,0.5],0.1,0.0) && path.length()==2,
         "coplanar ramp has no redundant corners");
+    var body=import("engine.navigation.obstacle").Obstacle();
+    var checks=0;
+    var correct=true;
+    for (i in 0..144) {
+        const p=map.surface.center3(i);
+        if (!body.cylinder(p,0.15,0.4,0.1,0.3) || !map.move_obstacle(7,body) ||
+            map.affected(7)!=1 || !map.obstructed(i) || map.obstructed(i-1)) correct=false;
+        checks+=map.tested_cells();
+    }
+    test.assert(correct && !map.obstructed(144) && map.remove_obstacle(7) && !map.obstructed(143),
+        "a moving obstacle stays on one ramp and releases prior cells");
+    test.assert(checks>=144 && checks<144*72,"obstacle query prunes distant ramps");
     return test.report();
 }

@@ -15,7 +15,7 @@ from toolchain import Compiler  # noqa: E402
 import manifest  # noqa: E402
 
 
-def build(engine, project, output, game=None):
+def build(engine, project, output, game=None, projects=None):
     project.mkdir(parents=True, exist_ok=True)
     manifest_file = f"package viewport 0.1.0\nrequire tenon {manifest.current(ROOT)} .tenon/sdk\n"
     (project / "bid.mod").write_text(manifest_file)
@@ -29,16 +29,17 @@ def build(engine, project, output, game=None):
         work = Path(folder)
         code = stage(work, ROOT, game or project)
         if game:
+            from templates import compile_templates
+            compile_templates(code, projects)
             shutil.copyfile(HERE / "play.bid", code / "main.bid")
             shutil.copyfile(ROOT / "templates/scene/game.bid", code / "gallery.bid")
             shutil.copyfile(ROOT / "templates/motion/game.bid", code / "rehearsal.bid")
         symbols = compiler.game(work, code, True)
-        # The project model data comes from the editor. Ship only shared SDK fonts and sounds.
+        # Browser projects supply their own assets. The fixed player also needs the SDK's
+        # shared level, model and sound resources. The scene worker needs none of them.
         shared = work / "shared"
         shared.mkdir()
-        if game:
-            shutil.copyfile(game / "tenon.assets", shared / "tenon.assets")
-        else:
+        if not game:
             (shared / "tenon.assets").touch()
         fonts = pack(work, "web", ROOT, shared, symbols)
         with (work / "index.c").open("a", encoding="utf-8") as stream:

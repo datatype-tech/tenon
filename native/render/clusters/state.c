@@ -2,8 +2,8 @@
 #include "../scene.h"
 #include <string.h>
 
-// The frame carries the camera and the latest selection counters for both
-// backends. No geometry decisions or vertex processing take place here.
+/** The frame carries the camera and the latest selection counters for both
+ * backends. No geometry decisions or vertex processing take place here. */
 int32_t tenon_mesh_accelerated(void) {
 #ifdef TENON_NATIVE_PREVIEW
     return 1;

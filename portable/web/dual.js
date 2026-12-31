@@ -1,5 +1,5 @@
-// The movement contact is independent from the existing HUD/camera
-// pointer and action buttons. Only games that opt in reserve the left half.
+/** The movement contact is independent from the existing HUD/camera
+ * pointer and action buttons. Only games that opt in reserve the left half. */
 export function dualControls(canvas, profile) {
     const enabled = () => canvas.dataset.orbit==='2';
     const lock = () => enabled() && document.pointerLockElement===canvas;
@@ -84,7 +84,7 @@ export function dualControls(canvas, profile) {
     canvas.addEventListener('dblclick',async event=>{
         if (!enabled() || reserved() || event.button || event.pointerType==='touch' || lock() ||
             event.sourceCapabilities?.firesTouchEvents) return;
-        // Keep click-and-drag available in embedded pages without pointer lock.
+        /** Keep click-and-drag available in embedded pages without pointer lock. */
         try { await canvas.requestPointerLock?.(); } catch {}
     });
     document.addEventListener('pointerlockchange',()=>{

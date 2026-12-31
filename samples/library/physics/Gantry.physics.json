@@ -1,0 +1,22 @@
+{
+    "version": 1,
+    "duration": 6,
+    "gravity": [0, -9.81, 0],
+    "bodies": [
+        {"id": "Floor", "mode": "static", "size": [8, 0.2, 3], "position": [0, -0.1, 0]},
+        {"id": "Rail", "mode": "static", "position": [0, 4.1, 0], "size": [5.4, 0.2, 0.36]},
+        {"id": "Car", "position": [-1.8, 3.8, 0], "size": [0.66, 0.38, 0.54], "mass": 10},
+        {"id": "Arm", "shape": "capsule", "radius": 0.09, "length": 1.25, "mass": 1.3, "position": [-1.8, 2.99, 0]},
+        {"id": "Load", "shape": "sphere", "radius": 0.44, "mass": 4, "position": [-1.8, 1.95, 0]},
+        {"id": "Box", "position": [2.04, 0.64, 0], "size": [0.76, 1.27, 0.78]},
+        {"id": "Case", "position": [2.05, 1.67, 0], "size": [0.76, 0.76, 0.78]},
+        {"id": "Stop", "mode": "static", "position": [3.84, 1.18, 0], "size": [0.24, 2.36, 2.8]}
+    ],
+    "joints": [
+        {"id": "Traverse", "type": "slider", "a": "Rail", "b": "Car", "pivot": [-1.8, 3.8, 0], "axis": [1, 0, 0],
+         "min": 0, "max": 3.65, "drive": {"mode": "velocity", "target": 2.4, "limit": 80}},
+        {"id": "Pivot", "type": "hinge", "a": "Car", "b": "Arm", "pivot": [-1.8, 3.6, 0], "axis": [0, 0, 1],
+         "min": -62, "max": 62},
+        {"id": "Hook", "type": "ball", "a": "Arm", "b": "Load", "pivot": [-1.8, 2.36, 0]}
+    ]
+}

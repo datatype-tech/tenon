@@ -2,8 +2,8 @@ private var c=import("std.collections");
 private var math=import("std.math");
 private var input=import("native.platform");
 
-// Look up names once during setup. Each action can combine several keys,
-// buttons and signed axes without allocating strings in the frame loop.
+/** Look up names once during setup. Each action can combine several keys,
+ * buttons and signed axes without allocating strings in the frame loop. */
 var Actions() => {
     private var names=c.strings();
     private var values=c.doubles();

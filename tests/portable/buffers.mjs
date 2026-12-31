@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
-// A large scene can leave a high water mark after a jump in page detail
-// or resolution. Exercise the actual host dispatch with a recording device.
+/** A large scene can leave a high water mark after a jump in page detail
+ * or resolution. Exercise the actual host dispatch with a recording device. */
 export async function storageBudget(packet,frame,stats,params,geometry) {
     const large = 8*1024*1024;
     await frame(params);
@@ -24,14 +24,14 @@ export async function storageBudget(packet,frame,stats,params,geometry) {
     for (let i=1;i<59;i++) await frame(params,true,3);
     assert.equal(stats().total,high.total);
     assert.equal(stats().written,params[0][1]);
-    // Reclaim geometry and texture capacity, even if the source revision
-    // is unchanged. The data must be uploaded into the new buffers.
+    /** Reclaim geometry and texture capacity, even if the source revision
+     * is unchanged. The data must be uploaded into the new buffers. */
     await frame([...params,geometry[0],[20000,4100]],true,3);
     assert.equal(stats().texture,compact.texture);
     assert.equal(stats().scene,compact.scene);
     assert.equal(stats().film,high.film);
     verify();
-    // Reprojection still needs the previous image, even at phase zero.
+    /** Reprojection still needs the previous image, even at phase zero. */
     await frame(params,false,0,0,1);
     assert.equal(stats().film,high.film);
     await frame(params);
@@ -49,10 +49,10 @@ export function qualityBudget(adaptive) {
     for(let i=0;i<110;i++) quality.sample(9,true);
     assert.equal(quality.current,1280);
     const emulated = adaptive(1920,'fallback',false);
-    emulated.sample(600,false);
-    assert.equal(emulated.slow,false);
-    emulated.sample(550,false);
-    assert.equal(emulated.slow,true);
+    assert.equal(emulated.current,160);
+    for(let i=0;i<16;i++) emulated.sample(600,true);
+    assert.equal(emulated.current,128);
+    assert.equal(adaptive(1920,'wasm',false).current,192);
 }
 
 export function textureDeltas(changes) {
@@ -93,7 +93,7 @@ export async function motionBudget(memory,ptr,packet,frame,params,geometry,stats
     packet[17]++;
     await frame([...params,[4144,48],[12304,16]]);
     assert.equal(stats().written,params[0][1]+64);
-    // A different base revision requires the complete scene.
+    /** A different base revision requires the complete scene. */
     packet[17]++;
     await frame([...params,...geometry]);
     edits.fill(0);

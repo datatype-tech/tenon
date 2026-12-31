@@ -65,8 +65,8 @@ static void span(uint32_t at, uint32_t points) {
         arena.writes[arena.plan.count++] = (PageSpan){first, bytes};
 }
 
-// TVG vertices occupy stable slots. Append compact ordinary vertices, and
-// translate face indices only. BVH nodes, face IDs and CPU picking stay valid.
+/** TVG vertices occupy stable slots. Append compact ordinary vertices, and
+ * translate face indices only. BVH nodes, face IDs and CPU picking stay valid. */
 static bool pack(const Point* input, uint32_t vertices, const Face* faces, uint32_t count) {
     if (paged > vertices ||
         !port_size_slots(&arena, used, limit, vertices, vertices - paged, count))
@@ -117,8 +117,8 @@ const uint32_t* port_remap(void) {
 
 bool port_schedule_pages(PortPacket* p, uint64_t binding) {
     p->pool = (PagePlan){0};
-    // A mixed packet also contains ordinary vertices. Clamp unused cache
-    // slots before growing, even if that tail changed during this upload.
+    /** A mixed packet also contains ordinary vertices. Clamp unused cache
+     * slots before growing, even if that tail changed during this upload. */
     if (used && binding) {
         uint64_t reserved = (uint64_t)paged * sizeof(Point);
         if (p->bytes[1] < reserved || p->bytes[1] - reserved > binding)
@@ -131,8 +131,8 @@ bool port_schedule_pages(PortPacket* p, uint64_t binding) {
     }
     bool changed = !valid || p->geometry != last_revision || limit != arena.plan.budget ||
                    used != arena.plan.active || paged != last_paged;
-    // The CPU tree and packed vertex pool have independent revision
-    // counters. Never patch over a remapped buffer or a missed upload.
+    /** The CPU tree and packed vertex pool have independent revision
+     * counters. Never patch over a remapped buffer or a missed upload. */
     bool patch = valid && !used && !last_paged && p->motion.previous &&
                  p->motion.previous == last_revision && p->geometry == last_revision + 1;
     p->motion.previous = patch ? serial : 0;

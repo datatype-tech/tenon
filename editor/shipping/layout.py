@@ -8,6 +8,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "portable"))
 import chunks
+import ngx_module
 
 
 def run(*args, cwd=None, **kwargs):
@@ -78,8 +79,10 @@ def paths(root, target, private):
                 src.suffix.lower() in (".key", ".p12", ".pfx", ".pem", ".bid", ".asc", ".kdbx") \
                 or any(path and path.samefile(src) for path in private):
             raise ValueError(f"unexpected file in release at {rel}")
+        if str(rel) == ("tenon_ngx.dll" if windows else "libtenon_ngx.so"):
+            ngx_module.read(src, "windows" if windows else "linux")
         if windows:
-            if not (str(rel) == "game.exe" or
+            if not (str(rel) in ("game.exe", "tenon_ngx.dll") or
                     (rel.parts[0] == "licenses" and src.suffix == ".txt") or
                     str(rel) == "pages/index.txt" or
                     (rel.parts[0] == "pages" and re.fullmatch("[0-9a-f]{64}[.]tpg", src.name))):
@@ -91,7 +94,7 @@ def paths(root, target, private):
             if key in seen:
                 raise ValueError(f"ambiguous Windows path {rel}")
             seen.add(key)
-        elif rel.parts[0] not in ("bin", "lib", "licenses", "share", "assets", "game", "pages"):
+        elif rel.parts[0] not in ("bin", "lib", "licenses", "share", "assets", "game", "pages", "libtenon_ngx.so"):
             raise ValueError(f"unexpected Linux release file {rel}")
         yield src, rel
 

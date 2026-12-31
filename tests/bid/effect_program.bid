@@ -1,0 +1,99 @@
+/** Seek, collision dispatch, independent streams, attachment transforms and capacity. */
+private var test=import("std.test");
+private var fx=import("engine.effects.stage");
+private var pools=import("engine.effects.particles");
+private var world=import("engine.core.world");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+private var doc(rows) => "{\"version\":1,\"floor\":0,\"loop\":false,\"emitters\":["+rows+"]}";
+private var near(a,b) => math.abs(a-b)<1e-7;
+private var tag(pool,i) => pool.contacts.tags.get(i);
+private var count(pool,k) => {
+    var n=0;
+    for (i in 0..pool.active()) if (tag(pool,i)==k) n++;
+    return n;
+}
+
+private var invalid() => {
+    var empty=import("engine.effects.program").Program();
+    test.assert(!empty.append(doc("{\"name\":\"   \"}"),-1),"empty emitter name");
+    for (item in ["\"extent\":[-1,0,0]","\"velocity\":[0,1]","\"shape\":\"belt\"","\"end\":0",
+        "\"color\":[1,1,10001]","\"radius\":0","\"type\":\"ash\"","\"burst\":2.5",
+        "\"trigger\":\"impact\",\"source\":\"A\",\"burst\":2","\"source\":\"bad\"",
+        "\"trigger\":\"manual\",\"burst\":1,\"rate\":2","\"keys\":[{\"time\":1}]",
+        "\"keys\":[{\"time\":0},{\"time\":0}]","\"keys\":[{\"time\":0,\"rate\":-1}]",
+        "\"unknown\":true","\"enabled\":1","\"name\":\"B\"","\"spread\":\"none\""]) {
+        var p=import("engine.effects.program").Program();
+        test.assert(!p.append(doc("{\"name\":\"A\","+item+"}"),-1) && p.error!="","reject "+item);
+    }
+}
+
+private var events() => {
+    const root="{\"name\":\"Drop\",\"burst\":1,\"offset\":[0,0.05,0],\"velocity\":[0,-2,0],"+
+        "\"gravity\":-4,\"bounce\":0.38,\"spread\":0,\"drag\":0,\"lifetime\":0.4,\"turbulence\":0}";
+    const bounce="{\"name\":\"Hit\",\"trigger\":\"impact\",\"source\":\"Drop\",\"burst\":3}";
+    const end="{\"name\":\"End\",\"trigger\":\"death\",\"source\":\"Drop\",\"burst\":2}";
+    const tap="{\"name\":\"Tap\",\"trigger\":\"manual\",\"burst\":1,\"offset\":[0,0.1,0]}";
+    var scene=world.World(); var p=pools.Particles(); var s=fx.Stage();
+    test.assert(s.plan.append(doc(root+","+bounce+","+end+","+tap),-1) && s.reset(scene,p),"burst and listeners");
+    test.assert(p.active()==1 && s.advance(scene,p,0.04) && count(p,1)==3,"first floor impact");
+    test.assert(s.advance(scene,p,0.5) && count(p,0)==0 && count(p,1)==3 && count(p,2)==2,
+        "one impact and one death through compaction");
+    test.assert(!s.fire(scene,p,1,zero) && s.fire(scene,p,3,[1.0,0.8,2.0]) &&
+        tag(p,5)==3 && near(p.sample(5,1),0.9),"manual offset");
+    test.assert(s.reset(scene,p) && s.ticks()==0 && p.active()==1 && p.contacts.rows.length()==0,"restart");
+}
+
+private var placement() => {
+    const shape=doc("{\"name\":\"Arc\",\"shape\":\"sphere\",\"extent\":[1,1,1],\"burst\":8}");
+    var scene=world.World(); var p=pools.Particles(); var s=fx.Stage();
+    const a=scene.spawn("First",0);
+    const b=scene.spawn("Another",0);
+    test.assert(scene.set_local(b,m.transform([3.0,1.0,0.0],zero,[1.0,1.0,1.0])) &&
+        s.plan.append(shape,a) && s.plan.append(shape,b) && s.reset(scene,p),"instances");
+    var same=p.active()==16;
+    for (i in 0..8) {
+        const q=[p.sample(i,0),p.sample(i,1),p.sample(i,2)];
+        same=same && m.dot(q,q)<=1.0 && near(q[0]+3.0,p.sample(i+8,0)) &&
+            near(q[1]+1.0,p.sample(i+8,1)) && near(q[2],p.sample(i+8,2));
+    }
+    test.assert(same,"same seed in two transformed spaces");
+    scene.show(a,false);
+    test.assert(s.reset(scene,p) && p.active()==8 && tag(p,0)==1,"suppress hidden emitter");
+    var cap=fx.Stage();
+    test.assert(cap.plan.append(doc("{\"name\":\"Full\",\"burst\":512,\"rate\":120}"),-1) &&
+        cap.reset(scene,p) && cap.advance(scene,p,0.5) && p.active()==512 && cap.dropped()==60,"capacity");
+}
+
+private var compare(a,b) => {
+    if (a.active()!=b.active() || a.active()==0) return false;
+    for (i in 0..a.active()) {
+        if (tag(a,i)!=tag(b,i)) return false;
+        for (k in 0..24) if (a.sample(i,k)!=b.sample(i,k)) return false;
+    }
+    return true;
+}
+
+private var timeline(path) => {
+    var scene=world.World();
+    var p=pools.Particles(); var q=pools.Particles();
+    var s=fx.Stage(); var r=fx.Stage();
+    test.assert(s.open(path,-1)=="" && r.open(path,-1)=="" && s.count()==4,"authored system");
+    test.assert(s.reset(scene,p) && p.active()==26,"initial burst");
+    for (i in 0..97) if (!s.advance(scene,p,1.0/60.0)) return false;
+    test.assert(r.seek(scene,q,97.0/60.0) && compare(p,q) && count(q,1)>0,"incremental equals scrub");
+    test.assert(r.sample(scene,q,3.4) && r.sample(scene,q,97.0/60.0) && compare(p,q),"backward seek");
+    for (i in 0..170) if (!s.advance(scene,p,0.01)) return false;
+    test.assert(r.seek(scene,q,97.0/60.0+1.7) && compare(p,q),"fractional step across loop");
+    test.assert(!r.advance(scene,q,-0.3) && !r.seek(scene,q,61.0) && !r.sample(scene,q,90.0),"limits");
+    return true;
+}
+
+var main() => {
+    invalid();
+    events();
+    placement();
+    test.assert(timeline(import("std.process").arg(1)),"playback");
+    return test.report();
+}

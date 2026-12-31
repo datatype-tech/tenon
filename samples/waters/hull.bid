@@ -4,8 +4,8 @@ private var stone=import("samples.waters.stone");
 private const zero=[0.0,0.0,0.0];
 private const one=[1.0,1.0,1.0];
 
-// Waterlines taper towards a flared bow. Each rail shares the exact edge
-// curve of the adjoining plank, with separate normals at the rim.
+/** Waterlines taper towards a flared bow. Each rail shares the exact edge
+ * curve of the adjoining plank, with separate normals at the rim. */
 private var at(angle,h) => {
     const a=math.cos(angle); const b=math.sin(angle);
     const flare=0.68+0.32*math.sqrt(math.max(0.0,h));

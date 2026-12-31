@@ -16,6 +16,14 @@
 .mat-file-tools .mono{max-width:32%;font-size:12px;color:var(--fg)}
 .mat-file-tools>.icon,.mat-archive .icon{color:var(--accent)}
 .mat-file-tools button{padding-inline:6px;gap:4px}
+.mat-lineage{gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);min-width:0}
+.mat-lineage button{min-width:0;font-size:12px}
+.mat-lineage button svg{flex:none}
+.mat-lineage .mat-up{display:flex;gap:8px;align-items:center;width:100%;justify-content:flex-start;padding:6px}
+.mat-lineage .mat-up .icon{color:var(--accent)}
+.mat-ancestors{color:var(--sub);font-size:12px;min-width:0}
+.mat-ancestors summary{cursor:pointer}
+.mat-ancestors summary:hover{color:var(--fg)}
 .mat-file-inspector{container:material-props / inline-size}
 .mat-file-inspector .mat-section>.stack{gap:6px;padding:9px}
 .mat-file-inspector .mat-field label{width:57px}
@@ -26,7 +34,7 @@
 }
 @container mat-tab (max-width:472px){
   .mat-file-tools button{font-size:11px;padding-inline:4px}
-  .mat-file-tools .solid svg{display:none}
+  .mat-file-tools .solid svg,.mat-file-tools .mat-file-graph span{display:none}
   .mat-file-tools .square{display:none}
   .mat-file .mat-bar .mat-quality span{display:none}
   .mat-file .mat-shelf{padding:6px}

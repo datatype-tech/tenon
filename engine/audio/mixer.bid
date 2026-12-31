@@ -66,8 +66,8 @@ var Mixer() => {
     var stop(key,seconds) => bank.ramp(key,0.0,seconds,true);
     var pitch(key,value) => bank.playing(key) && value>=0.125 && value<=4.0 &&
         bank.data.set(key%voices.limit*voices.stride+8,value);
-    // Reposition an active voice at the next mix block. Clear spatial
-    // filter history so a jump does not leak samples from the previous cut.
+    /** Reposition an active voice at the next mix block. Clear spatial
+     * filter history so a jump does not leak samples from the previous cut. */
     var seek(key,seconds) => {
         if (!bank.playing(key) || !(seconds>=0.0)) return false;
         const i=key%voices.limit;
@@ -82,6 +82,39 @@ var Mixer() => {
     }
     var bus(index,gain) => index>=0 && index<5 && gain>=0.0 && gain<=4.0 && bank.buses.set(index,gain);
     var room(wet,decay) => mix.room(wet,decay);
+
+    /** Replace the insert graphs only when the document changes. Preserve tails between frames. */
+    var process(program,hold) => {
+        if (id<=0) return false;
+        if (mix.graph!=program.key) {
+            if (!program.install(id)) return false;
+            mix.routes=program.routes;
+            mix.graph=program.key;
+            mix.insert_gain=1.0;
+        }
+        mix.suspended=hold;
+        return true;
+    }
+
+    var insert_gain(value) => {
+        if (!(value>=0.0 && value<=1.0)) return false;
+        mix.insert_gain=value;
+        return true;
+    }
+
+    /** @param key Only detach the graph owned by the stopping film. */
+    var remove_effects(key) => {
+        if (key!="" && key==mix.graph && api.graph(id,0)==1) {
+            for (bus in 1..5) api.bus_graph(id,bus,0);
+            mix.routes=[false,false,false,false,false];
+            mix.graph="";
+            mix.suspended=false;
+        }
+    }
+    var flush_effects() => {
+        for (bus in 0..5) if (api.bus_graph(id,bus,6)!=1) return false;
+        return true;
+    }
     var level(channel) => channel>=0 && channel<channels ? mix.peak.get(channel) : -1.0;
     var record(path) => !online && api.record(id,path)==1;
     var finish() => api.finish(id)==1;
@@ -96,7 +129,7 @@ var Mixer() => {
             }
             const n=math.min(left,voices.block-offset);
             if (!import("engine.gameplay.seek").active() && api.send(id,offset,n)!=1) return false;
-            mix.meter(channels,offset,n);
+            mix.meter(id,channels,offset,n);
             offset+=n;
             left-=n;
             frames+=n;

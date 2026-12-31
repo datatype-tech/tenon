@@ -3,8 +3,8 @@ private var math=import("std.math");
 private var c=import("std.collections");
 private var s=import("engine.render.cpu.sampling");
 
-// World-space ship disturbances. A wake belongs to just one water surface,
-// so it cannot leak onto a nearby pool or a waterfall above the vessel.
+/** World-space ship disturbances. A wake belongs to just one water surface,
+ * so it cannot leak onto a nearby pool or a waterfall above the vessel. */
 var Trails() => {
     private var data=c.doubles();
     var count() => data.length()/7;
@@ -29,8 +29,8 @@ var Trails() => {
         return true;
     }
 
-    // Return the two slopes in x/z and the local concentration of entrained
-    // air in y. The outer cusp has the deep-water Kelvin half-angle.
+    /** Return the two slopes in x/z and the local concentration of entrained
+     * air in y. The outer cusp has the deep-water Kelvin half-angle. */
     var sample(object,p,t) => {
         const a=data;
         var slope=[0.0,0.0,0.0];

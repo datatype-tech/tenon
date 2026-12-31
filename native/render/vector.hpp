@@ -45,5 +45,5 @@ inline V limit(V a, double hi) {
     return {std::min(hi, a.x), std::min(hi, a.y), std::min(hi, a.z)};
 }
 
-} // namespace tenon
+} /** namespace tenon */
 #endif

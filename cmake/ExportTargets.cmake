@@ -38,6 +38,18 @@ function(notices root dest)
     endforeach()
 endfunction()
 
+function(ngx_module target dest license_dir)
+    if((target STREQUAL "windows" AND NOT "$ENV{TENON_LIVE_NGX_WINDOWS}" STREQUAL "") OR
+       (target STREQUAL "linux-live" AND NOT "$ENV{TENON_LIVE_NGX_LINUX}" STREQUAL ""))
+        execute_process(COMMAND python3 -B "${TENON_SDK}/portable/ngx_module.py" "${target}"
+            "${TENON_PROJECT}/build/${target}" "${dest}" "${license_dir}" RESULT_VARIABLE rc)
+        if(NOT rc EQUAL 0)
+            file(REMOVE_RECURSE "${stage}")
+            message(FATAL_ERROR "Live adapter packaging failed for ${target}")
+        endif()
+    endif()
+endfunction()
+
 function(portable target dest)
     set(root "${TENON_PROJECT}/build/${target}")
     if(target STREQUAL "windows")
@@ -64,6 +76,7 @@ function(portable target dest)
         file(COPY_FILE "${credits}" "${dest}/licenses/Project.txt")
     endif()
     notices("${root}" "${dest}")
+    ngx_module("${target}" "${dest}" "${dest}/licenses")
 endfunction()
 
 string(RANDOM LENGTH 14 suffix)
@@ -71,7 +84,7 @@ set(stage "${TENON_OUTPUT}.tmp-${suffix}")
 file(MAKE_DIRECTORY "${stage}")
 if(TENON_TARGET STREQUAL "all")
     execute_process(COMMAND "${CMAKE_COMMAND}" "-DTENON_PROJECT=${TENON_PROJECT}"
-        "-DTENON_OUTPUT=${stage}/linux" "-DTENON_SDK=${TENON_SDK}" "-DTENON_LIB=${TENON_LIB}"
+        "-DTENON_COMBINED=ON" "-DTENON_OUTPUT=${stage}/linux" "-DTENON_SDK=${TENON_SDK}" "-DTENON_LIB=${TENON_LIB}"
         "-DTENON_BID=${TENON_BID}" -P "${TENON_SDK}/cmake/Bundle.cmake" RESULT_VARIABLE rc)
     if(NOT rc EQUAL 0)
         file(REMOVE_RECURSE "${stage}")
@@ -84,6 +97,7 @@ if(TENON_TARGET STREQUAL "all")
     file(COPY_FILE "${player}" "${stage}/linux/bin/game-live")
     notices("${TENON_PROJECT}/build/linux-live" "${stage}/linux")
     stream_data(linux-live "${stage}/linux/bin")
+    ngx_module(linux-live "${stage}/linux/bin" "${stage}/linux/licenses")
     portable(web "${stage}/web")
     portable(windows "${stage}/windows")
 else()

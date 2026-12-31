@@ -1,0 +1,89 @@
+private var math=import("std.math");
+private var body=import("engine.physics.body_set");
+private var assembly=import("engine.physics.assembly");
+private var puppet=import("engine.physics.puppet");
+
+/** A standalone knockdown with a fixed 120 Hz step and an optional blend back to animation.
+ * For characters that must collide in a shared Space, attach an Assembly and Puppet directly. */
+var Ragdoll() => {
+    private var sim=assembly.Trial();
+    private var link=puppet.Puppet();
+    private var remaining=0.0;
+    private var elapsed=0.0;
+    private var length=0.0;
+    var weight=0.0;
+    var error="";
+    var active() => weight>0.0;
+    var tick() => sim.tick;
+    private var fail(message) => { error=message; return false; }
+    var stop() => {
+        if (sim.space.handle()>0) sim.close();
+        weight=0.0;
+        elapsed=0.0;
+        remaining=0.0;
+        length=0.0;
+    }
+
+    /** Start from an arbitrary animation frame. A rejected request leaves any active
+     * simulation untouched. The rest pose defines the bone-to-shape offsets.
+     * @param text Contents of a .physics.json asset.
+     * @param backend 1 selects the shared solver and 2 selects Jolt.
+     * @param target Dynamic body to receive the initial impulse, or an empty name.
+     * @param impulse World-space impulse in newton seconds.
+     */
+    var start(rig,text,backend,target,impulse) => {
+        if (!body.valid(impulse,1e4)) return this.fail("invalid knockdown impulse");
+        var trial=assembly.Trial();
+        var control=puppet.Puppet();
+        if (!trial.open(text,backend)) return this.fail(trial.asset.error);
+        if (!control.bind_rest(trial.space,trial.asset,rig) || !control.align(trial.space)) {
+            trial.close();
+            return this.fail(control.error);
+        }
+        if (target!="" && !trial.space.impulse(trial.asset.bodies.body(target),impulse)) {
+            trial.close();
+            return this.fail("knockdown requires a dynamic body");
+        }
+        this.stop();
+        sim=trial;
+        link=control;
+        weight=1.0;
+        error="";
+        return true;
+    }
+
+    /** @param seconds Duration of the return to animation. Zero stops immediately. */
+    var recover(seconds) => {
+        if (!(seconds>=0.0 && seconds<=30.0)) return this.fail("invalid recovery time");
+        if (seconds==0.0) this.stop();
+        else if (length==0.0 && this.active()) length=seconds;
+        return true;
+    }
+
+    /** Call after sampling the animation and before committing the rig to its scene.
+     * @param dt Frame interval, in seconds, with a maximum of one second per call.
+     */
+    var advance(dt) => {
+        if (!(dt>=0.0 && dt<=1.0)) return this.fail("invalid ragdoll frame interval");
+        if (!this.active()) return true;
+        const seconds=double(dt);
+        remaining+=120.0*seconds;
+        const steps=num(math.floor(remaining+1e-9));
+        remaining-=double(steps);
+        if (steps>0) {
+            if (!link.follow(sim.space,double(steps)/120.0)) return this.fail(link.error);
+            for (i in 0..steps) {
+                if (!sim.space.advance(1.0/120.0,1)) return this.fail("ragdoll update failed");
+                sim.tick++;
+                if (!sim.asset.sample(sim.space,sim.tick)) return this.fail("invalid ragdoll joint");
+            }
+        }
+        if (length>0.0) {
+            elapsed+=seconds;
+            if (elapsed+1e-9>=length) { this.stop(); return true; }
+            const t=elapsed/length;
+            weight=1.0-t*t*(3.0-2.0*t);
+        }
+        return link.apply(sim.space,weight) || this.fail(link.error);
+    }
+}

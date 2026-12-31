@@ -29,10 +29,12 @@ double tenon_gltf_material(int64_t id, int32_t index, int32_t field) {
     if (field < 13)
         return m->volume.attenuation_color[field - 10];
     if (field == 13) {
-        if (!m->has_volume || m->volume.thickness_factor == 0 || m->volume.attenuation_distance == FLT_MAX)
+        if (!m->has_volume || m->volume.thickness_factor == 0 ||
+            m->volume.attenuation_distance == FLT_MAX)
             return 0;
         return m->volume.thickness_factor > 0 && m->volume.attenuation_distance > 0
-                   ? m->volume.attenuation_distance : NAN;
+                   ? m->volume.attenuation_distance
+                   : NAN;
     }
     return NAN;
 }

@@ -1,0 +1,80 @@
+/** Parse each collision proxy once, even when several walkable floors share a scene. */
+private var m=import("engine.core.math3");
+private var c=import("std.collections");
+private var math=import("std.math");
+private var props=import("engine.tml.fields");
+private var zero=[0.0,0.0,0.0];
+private var one=[1.0,1.0,1.0];
+
+private var automatic(kind) => {
+    if (kind=="box" || kind=="cube" || kind=="bevel") return "box";
+    if (kind=="sphere" || kind=="cylinder") return kind;
+    return "none";
+}
+private var bounded(t) => {
+    for (a in t) if (!(math.abs(a)<=1e9)) return false;
+    return true;
+}
+
+var Proxies() => {
+    private var kinds=c.strings();
+    private var decks=c.numbers();
+    private var transforms=c.doubles();
+    private var marked=c.bools();
+    private var planes=c.bools();
+    private var fields=c.numbers();
+    var terrain() => fields.length()==0 ? -1 : fields.get(0);
+    var count() => kinds.length();
+    var kind(i) => kinds.get(i);
+    var deck(i) => decks.get(i);
+    var plane(i) => planes.get(i);
+    var first(i) => {
+        if (marked.get(i)) return false;
+        marked.set(i,true);
+        return true;
+    }
+    var matrix(i) => {
+        var t=m.identity();
+        for (k in 0..12) t[k]=transforms.get(12*i+k);
+        return t;
+    }
+    private var push(t,shape,index) => {
+        kinds.push(shape); decks.push(index); marked.push(false);
+        for (v in t) transforms.push(v);
+    }
+    /** TML positions were loaded by the parser. Rotation and scale are applied
+     * in declaration order so parent transforms are available immediately. */
+    var read(world,id,index) => {
+        var f=props.Fields(world.properties(id));
+        const p=m.point(world.local(id),zero);
+        const rot=f.vec("rot",zero);
+        const size=f.vec("size",one);
+        const model=f.text("mesh",f.text("type","group"));
+        if (f.error!="") return f.error;
+        for (s in size) if (s==0.0) return "zero scale";
+        if (!world.set_local(id,m.transform(p,rot,size)) || !bounded(world.transform(id)))
+            return "invalid transform";
+        if (index>=0) {
+            if (model=="terrain") { fields.push(id); return ""; }
+            if (model!="plane" && model!="box" && model!="cube") return "choose a plane or box as floor";
+            while (planes.length()<=index) planes.push(false);
+            planes.set(index,model=="plane");
+            var top=world.transform(id);
+            if (model=="plane") { top[1]=0.0; top[5]=0.0; top[9]=0.0; }
+            this.push(top,"box",index);
+            return "";
+        }
+        const shape=f.text("collider",automatic(model));
+        const offset=f.vec("collider_offset",zero);
+        const dimensions=f.vec("collider_size",one);
+        if (f.error!="") return f.error;
+        if (shape=="none" || (shape=="terrain" && model=="terrain")) return "";
+        if (shape!="box" && shape!="sphere" && shape!="cylinder" && shape!="capsule")
+            return "invalid collider";
+        for (side in dimensions) if (!(side>0.0)) return "invalid collider_size";
+        const t=m.compose(world.transform(id),m.transform(offset,zero,dimensions));
+        if (!bounded(t)) return "invalid collider transform";
+        this.push(t,shape,-1);
+        return "";
+    }
+}

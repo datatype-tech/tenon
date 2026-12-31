@@ -1,5 +1,5 @@
-// Speeds are in m/s. Use the same reference wind for cloud advection, the
-// surface spectrum and secondary motion. Cloth load is bounded at high speeds.
+/** Speeds are in m/s. Use the same reference wind for cloud advection, the
+ * surface spectrum and secondary motion. Cloth load is bounded at high speeds. */
 var speed(style,override) => {
     if (override>=0.0) return override;
     if (style=="storm") return 14.0;

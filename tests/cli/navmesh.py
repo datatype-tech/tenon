@@ -64,7 +64,36 @@ def bake(root):
     src = ROOT / "samples/levels/Courtyard.tnav"
     assert query(start=[1,3],end=[5,3])["points"] == [[1,0,3],[2,0,2],[4,0,2],[5,0,3]]
 
+    movable(query, request, run)
     obstacles(root, execute)
+
+
+def movable(query, request, run):
+    """Exercise both shapes, overlapping closures and malformed temporary queries."""
+    def route(*rows, code=0):
+        return query(start=[1,3], end=[5,3], obstacles=rows, code=code)
+
+    box = dict(shape="box", center=[3,0.5,1], size=[0.6,1,0.4], yaw=-15, padding=0.1, standing=1.7)
+    cylinder = dict(shape="cylinder", center=[3,0.5,5], radius=0.3, height=1)
+    result = route(box)
+    assert result["tested"] == 8 and result["obstructed"] == [1] and result["cells"] == [3,5,6,7,4]
+    assert route(cylinder)["cells"] == [3,0,1,2,4]
+    both = route(box, cylinder, box)
+    assert both["status"] == "blocked" and both["obstructed"] == [1,6] and both["tested"] == 24
+    assert route(dict(box, center=[1,1,3]))["source"] == -1
+    assert route(dict(cylinder, center=[3,2.3,5]))["obstructed"] == []
+    assert route(dict(cylinder, center=[3,2.299999,5]))["obstructed"] == [6]
+    assert route()["tested"] == 0 and route(*[box]*64)["obstructed"] == [1]
+    assert "obstructed" not in query(start=[1,3], end=[5,3])
+    for bad in (None, {}, [], dict(box, yaw="15"), dict(box, radius=1), dict(box, center=[0,0]),
+                dict(box, shape="wall"), dict(box, size=[1,-1,1]), dict(box, padding=-0.3),
+                dict(cylinder, yaw=0), dict(cylinder, radius=0), dict(cylinder, height=None),
+                dict(cylinder, standing=0), dict(cylinder, center=[1e7,0,0])):
+        assert "invalid obstacle" in route(box, bad, code=2)
+    assert "invalid obstacle" in route(*[box]*65, code=2)
+    assert "invalid obstacle" in query(start=[1,3], end=[5,3], obstacles={}, code=2)
+    request.write_text(json.dumps(dict(start=[1,3], end=[5,3], obstacles=[box])).replace('"yaw":', '"yaw":1,"yaw":'))
+    assert "invalid obstacle" in run("--query", request, code=2)
 
 
 def obstacles(root, run):

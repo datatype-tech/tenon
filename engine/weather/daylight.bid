@@ -2,8 +2,8 @@ private var math=import("std.math");
 private var m=import("engine.core.math3");
 private var s=import("engine.render.cpu.sampling");
 
-// Local solar time, with +X east and -Z north before rotation about +Y.
-// Derive every frame from absolute time so scrubbing and replay cannot drift.
+/** Local solar time, with +X east and -Z north before rotation about +Y.
+ * Derive every frame from absolute time so scrubbing and replay cannot drift. */
 var Clock() => {
     var hour= -1.0;
     var period=0.0;
@@ -58,8 +58,8 @@ var Clock() => {
         amber=s.smooth(0.025,0.49,elevation);
         fill=(0.036+0.964*daylight)*(0.75+0.25*cloud);
         stars=(1.0-s.smooth(-0.21,-0.085,elevation))*cloud;
-        // Use an opposite full moon. Both key lights reach zero before
-        // swapping the shadow direction in civil twilight.
+        /** Use an opposite full moon. Both key lights reach zero before
+         * swapping the shadow direction in civil twilight. */
         if (elevation< -0.064) {
             direction=m.mul(axis,-1.0);
             const k=s.smooth(0.064,0.21,-elevation);
@@ -77,7 +77,7 @@ var Clock() => {
     var tint(night,dawn,noon) => s.mix(night,s.mix(dawn,noon,amber),daylight);
 }
 
-// Stereographic coordinates keep stars fixed to view rays across a full turn.
+/** Stereographic coordinates keep stars fixed to view rays across a full turn. */
 var starlight(d,amount) => {
     if (amount<=0.0 || d[1]<=0.0) return 0.0;
     const scale=354.0/(1.0+d[1]);
@@ -86,7 +86,7 @@ var starlight(d,amount) => {
     const x=math.floor(u);
     const y=math.floor(v);
     const i=num(x)+num(y)*32749;
-    // Decorrelate adjacent sky cells before the density threshold.
+    /** Decorrelate adjacent sky cells before the density threshold. */
     const brightness=s.uniform(i+num(s.uniform(i+71239)*16777216.0));
     if (brightness<=0.976) return 0.0;
     const dx=u-x-0.21-0.58*s.uniform(i+5391);

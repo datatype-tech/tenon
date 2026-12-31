@@ -64,6 +64,27 @@ def eviction(asset, entries):
     assert total(0) == 0
 
 
+def priority(tmp, asset, show):
+    """Both roots and one child pair fit. Reversing insertion order must keep the near split."""
+    other = tmp / "Near.tvg"
+    other.write_bytes(asset.read_bytes())
+    parts = {"Near": (other.name, "-0.08,0,0"), "Far": (asset.name, "0.48,0,-2.1")}
+    path = tmp / "Budget.tnm"
+    start = lens.replace("level Marble", "level Budget")
+    for order, want in ((("Far", "Near"), ["1", "3"]), (("Near", "Far"), ["3", "1"])):
+        for hidden in (False, True):
+            entities = []
+            for name in order:
+                src, position = parts[name]
+                if hidden and name == "Far":
+                    position = "0,0,2"
+                entities.append(f'entity {name} {{ type=paged; src="{src}"; pos={position}; '
+                                'cache_kib=4096; load_pages=65535; gpu_kib=876; error_px=0.0001; }\n')
+            path.write_text(start+"".join(entities)+"}\n")
+            log = show(path)
+            assert re.findall(r"pages (\d+)/525", log) == want and "geometry slots 146/146" in log, log
+
+
 def test(tmp, backend):
     path = tmp / "Marble.tnm"
     target = tmp / "image.png"
@@ -114,6 +135,7 @@ def test(tmp, backend):
     assert 2196 < counts(asset)[0] <= 17456
     if backend != "cpu":
         return
+    priority(tmp, asset, show)
     assert "gpu_kib cannot fit" in show(scene(gpu=827, copies=2), expect=1)
     for invalid in [0, 8.4, 16777217]:
         show(scene(shared=invalid), expect=2)

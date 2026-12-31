@@ -1,20 +1,20 @@
-// Conservative intersection of a transformed collider with each horizontal
-// cell occupied by an upright agent. Every exclusion plane is a real support
-// plane. Using a finite set of directions can only close extra cells.
+/** Conservative intersection of a transformed collider with each horizontal
+ * cell occupied by an upright agent. Every exclusion plane is a real support
+ * plane. Using a finite set of directions can only close extra cells. */
 private var m=import("engine.core.math3");
 private var math=import("std.math");
 private var c=import("std.collections");
 private var abs(x) => x<0.0 ? -x : x;
 
-private var support(t,shape,n) => {
+var support(t,shape,n) => {
     const x=t[0]*n[0]+t[4]*n[1]+t[8]*n[2];
     const y=t[1]*n[0]+t[5]*n[1]+t[9]*n[2];
     const z=t[2]*n[0]+t[6]*n[1]+t[10]*n[2];
     if (shape=="box") return 0.5*(abs(x)+abs(y)+abs(z));
     if (shape=="cylinder") return 0.5*(math.sqrt(x*x+z*z)+abs(y));
     if (shape=="sphere") return 0.5*math.sqrt(x*x+y*y+z*z);
-    // Unit capsule is [-.25,+.25] on Y with radius .25, scaled to
-    // unit full width and depth. Nonuniform scale transforms its caps.
+    /** Unit capsule is [-.25,+.25] on Y with radius .25, scaled to
+     * unit full width and depth. Nonuniform scale transforms its caps. */
     return 0.25*abs(y)+0.5*math.sqrt(x*x+0.25*y*y+z*z);
 }
 
@@ -37,7 +37,8 @@ var Volume() => {
     var mark(g,t,shape) => {
         const half=support(t,shape,[0.0,1.0,0.0]);
         const foot=g.origin[1];
-        if (t[7]+half<=foot || t[7]-half>=foot+g.height) return false;
+        const relief=g.lower.length()!=0;
+        if (!relief && (t[7]+half<=foot || t[7]-half>=foot+g.height)) return false;
         const offset=m.sub([t[3],t[7],t[11]],g.origin);
         const x=m.dot(offset,g.u)+g.width*0.5;
         const z=m.dot(offset,g.v)+g.depth*0.5;
@@ -53,7 +54,7 @@ var Volume() => {
             const edge=[t[i],t[i+4],t[i+8]];
             this.make(t,shape,g,m.dot(edge,g.v),-m.dot(edge,g.u));
         }
-        // Twelve strips give rounded agent corners even at rotated walls.
+        /** Twelve strips give rounded agent corners even at rotated walls. */
         for (i in 0..12) {
             const angle=double(i)*math.pi/12.0;
             this.make(t,shape,g,math.cos(angle),math.sin(angle));
@@ -61,6 +62,7 @@ var Volume() => {
         var changed=false;
         for (var j=top;j<bottom;j++) for (var i=first;i<last;i++) {
             const k=j*g.cols+i;
+            if (relief && (t[7]+half<=g.lower.get(k) || t[7]-half>=g.upper.get(k)+g.height)) continue;
             if (g.walkable.get(k) && this.inside((i+0.5)*g.dx-x,(j+0.5)*g.dz-z)) {
                 g.walkable.set(k,false);
                 changed=true;

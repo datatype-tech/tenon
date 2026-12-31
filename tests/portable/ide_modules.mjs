@@ -1,5 +1,5 @@
-// Resolve only imported module values and keep unrelated receivers unchanged.
-// Run the same little program before and after renaming across module boundaries.
+/** Resolve only imported module values and keep unrelated receivers unchanged.
+ * Run the same little program before and after renaming across module boundaries. */
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'

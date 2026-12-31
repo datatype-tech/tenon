@@ -1,5 +1,5 @@
-// Optional per-project input overrides. Only gameplay sources can be rebound,
-// so the keyboard always retains a way out of menus and the debugger.
+/** Optional per-project input overrides. Only gameplay sources can be rebound,
+ * so the keyboard always retains a way out of menus and the debugger. */
 private var c=import("std.collections");
 private var std=import("std");
 private var fs=import("std.fs");

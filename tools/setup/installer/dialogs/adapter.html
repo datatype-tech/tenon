@@ -1,0 +1,54 @@
+  <dialog id="adapterDialog" aria-labelledby="adapterHeading" aria-describedby="adapterTrust">
+    <div class="adapter-top">
+      <div>
+        <div class="adapter-tag"><i data-icon="chip"></i> TENON / NGX</div>
+        <h2 id="adapterHeading"></h2>
+      </div>
+      <button id="adapterClose" class="icon" autofocus><i data-icon="close"></i></button>
+    </div>
+    <p id="adapterTrust"></p>
+    <section id="adapterTools" hidden>
+      <button id="adapterBuild"></button><span id="adapterNeeds"></span>
+      <p id="adapterLaunch" role="status"></p>
+    </section>
+    <div class="adapter-current">
+      <section aria-labelledby="moduleLabel">
+        <div class="adapter-row">
+          <div class="adapter-summary">
+            <strong id="moduleLabel"></strong>
+            <span id="adapterSource"></span>
+            <bdi id="adapterFile"></bdi>
+          </div>
+          <div class="adapter-select">
+            <button id="adapterPick"><i data-icon="folder"></i><span></span></button>
+            <button id="adapterReset" hidden></button>
+          </div>
+        </div>
+        <details id="adapterDetails" hidden>
+          <summary>SHA-256</summary>
+          <code id="adapterDigest"></code>
+        </details>
+      </section>
+      <section aria-labelledby="runtimeLabel">
+        <div class="adapter-row">
+          <div class="adapter-summary">
+            <strong id="runtimeLabel"></strong>
+            <span id="runtimeSource"></span>
+            <div id="runtimeHint"></div>
+          </div>
+          <div class="adapter-select">
+            <button id="runtimePick" aria-describedby="runtimeHint"><i data-icon="folder"></i><span></span></button>
+            <button id="runtimeReset" hidden></button>
+          </div>
+        </div>
+        <details id="runtimeDetails" hidden>
+          <summary id="runtimeCount"></summary>
+          <div id="runtimeFiles"></div>
+        </details>
+      </section>
+    </div>
+    <div class="adapter-actions">
+      <div id="adapterNote" role="status"></div>
+      <button id="adapterNext" class="primary" hidden></button>
+    </div>
+  </dialog>

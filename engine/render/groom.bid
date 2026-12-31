@@ -4,8 +4,8 @@ private var json=import("std.json");
 private var math=import("std.math");
 private const zero=[0.0,0.0,0.0];
 
-// Tapered elliptical strips around each guide. Parallel transport along a
-// strand prevents adjacent rings from flipping when a guide curls.
+/** Tapered elliptical strips around each guide. Parallel transport along a
+ * strand prevents adjacent rings from flipping when a guide curls. */
 var Groom() => {
     var hair=import("engine.physics.strands").Strands();
     private var base=c.numbers();

@@ -18,8 +18,8 @@ bool trace_spread(int mode) {
     return false;
 }
 
-// Jitter the primary ray before visibility so silhouettes, highlights
-// and masked foliage all participate in the selected AA mode.
+/** Jitter the primary ray before visibility so silhouettes, highlights
+ * and masked foliage all participate in the selected AA mode. */
 V3 trace_integrate(int x, int y, int frame, int tracking, int mode, float* depth, uint32_t* guide,
                    V3* offset) {
     static const float taps[8][2] = {{.375f, .125f}, {.625f, .875f}, {.125f, .625f}, {.875f, .375f},
@@ -70,8 +70,8 @@ V3 trace_integrate(int x, int y, int frame, int tracking, int mode, float* depth
     return vec(sqrtf(sum.x / n), sqrtf(sum.y / n), sqrtf(sum.z / n));
 }
 
-// Static silhouettes straddle different depths. Integrate the subpixel
-// light as for SSAA. Only moving reprojection rejects depth jumps.
+/** Static silhouettes straddle different depths. Integrate the subpixel
+ * light as for SSAA. Only moving reprojection rejects depth jumps. */
 V3 trace_accumulate(uint32_t pixel, float z, int frame, V3 sample, float* depth) {
     float a = fmaxf(.125f, 1.f / (frame + 1));
     V3 old = rgb(pixel);

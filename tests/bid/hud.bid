@@ -47,6 +47,49 @@ private var inputs(hud) => {
     test.assert(hud.show("dash",false) && hud.hit(355,239,410,270)<0,"hidden is not clickable");
 }
 
+private var navigation(fonts,frame) => {
+    const first="{\"type\":\"button\",\"id\":\"Left\",\"x\":20,\"y\":80,\"w\":90,\"h\":25,\"tab\":2,\"action\":\"dash\"}";
+    const second="{\"type\":\"button\",\"id\":\"Right\",\"x\":180,\"y\":80,\"w\":90,\"h\":25,\"tab\":1,\"action\":\"mute\"}";
+    const third="{\"type\":\"button\",\"id\":\"Below\",\"x\":180,\"y\":146,\"w\":90,\"h\":25}";
+    const other="{\"type\":\"button\",\"id\":\"Off\",\"x\":520,\"w\":80,\"h\":25}";
+    const ignored="{\"type\":\"button\",\"id\":\"Touch\",\"x\":90,\"w\":80,\"h\":25,\"tab\":-1}";
+    const src="{\"version\":1,\"widgets\":["+first+","+second+","+third+","+other+","+ignored+"]}";
+    for (v in ["-2","65","1.5","null"]) {
+        var bad=import("engine.ui.hud_data").Design();
+        test.assert(!bad.parse(src.replace("\"tab\":2","\"tab\":"+v)),"reject invalid HUD tab index");
+    }
+    var h=ui.Overlay();
+    test.assert(h.load(src,"",fonts),"load focus fixture");
+    var copy=h;
+    var g=import("engine.ui.hud_input").Gesture();
+    var cmd=import("engine.gameplay.command").Command();
+    cmd.fire=true; cmd.guard=true; cmd.jump=true; cmd.move=1.0; cmd.turn=0.5;
+    test.assert(!g.navigate(h,false,410,270,4) && h.focused()==-1,"move freely first");
+    test.assert(g.navigate(h,false,410,270,8192) && copy.focused()==1,"explicit first");
+    test.assert(copy.draw(frame,410,270,false) && px(frame,200,78)==0xffdb89,"visible focus ring");
+    const quiet=g.apply(cmd);
+    test.assert(!quiet.fire && !quiet.guard && !quiet.jump && quiet.turn==0.0 && quiet.move==0.0,"capture gameplay");
+    test.assert(g.navigate(h,false,410,270,8192) && h.focused()==0,"tab order");
+    test.assert(g.navigate(h,false,410,270,2) && h.focused()==1,"right");
+    test.assert(g.navigate(h,false,410,270,8) && h.focused()==2,"down");
+    test.assert(g.navigate(h,false,410,270,8192) && h.focused()==1,"cycle and skip");
+    test.assert(g.navigate(h,false,410,270,268443648) && h.focused()==2,"reverse tab");
+    test.assert(h.show("Below",false) && g.navigate(h,false,410,270,256) && !g.apply(cmd).jump &&
+        h.focused()==-1,"hidden before accept");
+    test.assert(g.navigate(h,false,410,270,16384) && h.focused()==1,"pad view enters");
+    test.assert(g.navigate(h,false,410,270,16) && g.apply(cmd).mute && !g.apply(cmd).mute,"pad confirm once");
+    test.assert(g.navigate(h,false,410,270,536871424) && g.apply(cmd).mute && g.navigating(),"remapped pause confirms");
+    test.assert(g.navigate(h,false,410,270,536870913) && g.apply(cmd).mute && copy.focused()==1,"remapped left confirms");
+    test.assert(g.navigate(h,false,410,270,4096) && !g.apply(cmd).guard && !g.apply(cmd).guard &&
+        h.focused()==-1,"cancel without leaking guard");
+    cmd.guard=false;
+    test.assert(g.apply(cmd).fire && g.navigate(h,false,410,270,268443648) && h.focused()==0,"reverse initial");
+    test.assert(!g.navigate(h,true,410,270,256) && !g.navigating() && h.focused()==-1,"modal priority");
+    test.assert(g.navigate(h,false,410,270,8192) && !g.navigate(h,false,410,270,32768) &&
+        h.focused()==-1 && h.hit(100,10,410,270)==4,"touch-only button still clickable");
+    h.close();
+}
+
 var main() => {
     invalid();
     var hud=ui.Overlay();
@@ -71,6 +114,7 @@ var main() => {
     test.assert(hud.draw(frame,410,270,false) && px(frame,123,46)==0xff0000 && px(frame,124,46)==0x526376,
         "shared model and progress");
     inputs(hud);
+    navigation(fonts,frame);
     hud.close();
     test.assert(hud.hit(355,239,410,270)<0 && !hud.show("dash",true),"closed");
     test.assert(!alias.show("bg",true) && !alias.value("power",1.0),"shared handles were closed");

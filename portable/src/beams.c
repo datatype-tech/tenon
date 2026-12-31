@@ -7,8 +7,7 @@ int32_t tenon_environment_scatter(int64_t id, int32_t slot, double gain) {
     if (id != 1 || slot < 0 || slot >= view.lights || !(gain >= 0 && gain <= 64))
         return 0;
     Lamp* lamp = view.light + slot;
-    if (lamp->kind != 1 &&
-        !(lamp->kind == 2 && lamp->outer > 0 && lamp->inner > lamp->outer))
+    if (lamp->kind != 1 && !(lamp->kind == 2 && lamp->outer > 0 && lamp->inner > lamp->outer))
         return 0;
     if (lamp->scatter == 0 && gain > 0)
         view.beams++;
@@ -61,8 +60,8 @@ static void row(void* data, int y) {
         if (sum.x + sum.y + sum.z <= 0)
             continue;
         V3 c = rgb(screen.pixels[p]);
-        screen.pixels[p] = color(vec(add_light(c.x, sum.x), add_light(c.y, sum.y),
-                                     add_light(c.z, sum.z)));
+        screen.pixels[p] =
+            color(vec(add_light(c.x, sum.x), add_light(c.y, sum.y), add_light(c.z, sum.z)));
     }
 }
 

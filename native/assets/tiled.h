@@ -2,9 +2,9 @@
 #define TENON_TILED_TEXTURE_H
 #include "mipstream.h"
 
-// TVT2 uses one independently checked stream per 64x64 tile. The small
-// mip tail remains contiguous and participates in the ordinary mip filter.
-enum { TVT_TILED = 0x32545654, TVT_BOOK = 0x32535454, TVT_EDGE = 64, TVT_PAGES = 262144 };
+/** TVT2 uses one independently checked stream per 64x64 tile. The small
+ * mip tail remains contiguous and participates in the ordinary mip filter. */
+enum { TVT_TILED = 0x32545654, TVT_BOOK = 0x32535454, TVT_EDGE = 64, TVT_PAGES = TVT_MAX_PAGES };
 
 typedef struct {
     TvtEntry entry;
@@ -29,7 +29,8 @@ typedef struct TvtTiles {
     TvtPage* pages;
     TvtRequest* order;
     uint32_t count, requests, kept, next, finest, start, resume;
-    uint32_t material, slot;
+    uint32_t material, slot, base, image;
+    bool feedback;
     TvtWindow window[TVT_LEVELS - 7];
 } TvtTiles;
 
@@ -47,7 +48,7 @@ bool tvt_tail(TvtImage* img, uint32_t bytes, uint32_t keys);
 bool tvt_tile_index(TvtImage* img);
 void tvt_tile_close(TvtTiles* t);
 void tvt_require(TvtWindow* t, TvtArea area);
-void tvt_tile_plan(TvtImage* img);
+void tvt_tile_plan(TexPool* pool, TvtImage* img);
 void tvt_tile_drop(TexPool* pool, TvtImage* img);
 uint32_t tvt_tile_score(TvtTiles* t);
 bool tvt_tile_load(TexPool* pool, TvtImage* img);

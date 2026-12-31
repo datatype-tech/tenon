@@ -26,8 +26,8 @@ private var Point() => {
     }
 }
 
-// Ten doubles per probe. The capture keeps capacity across frames, but never
-// reuses irradiance after lights, materials, geometry or the camera change.
+/** Ten doubles per probe. The capture keeps capacity across frames, but never
+ * reuses irradiance after lights, materials, geometry or the camera change. */
 var Grid() => {
     private var data=import("std.collections").doubles();
     private var width=0;
@@ -72,7 +72,7 @@ var Grid() => {
             total+=w;
         }
         if (total>0.06) return m.mul(sum,1.0/total);
-        // Silhouettes and narrow gaps must not borrow light from a different plane.
+        /** Silhouettes and narrow gaps must not borrow light from a different plane. */
         return light.gather(ctx,hit.p,hit.n,hit.size,math.min(6,rays));
     }
 
@@ -81,7 +81,7 @@ var Grid() => {
         const i=y*ctx.width+x;
         const object=num(api.read(f,i,14,0));
         if (object<=1) return true;
-        // mesh.object_id packs each non-root slot and the low generation bits.
+        /** mesh.object_id packs each non-root slot and the low generation bits. */
         const slot=(object-2)%(import("engine.core.hierarchy").stride-1)+1;
         const id=world.handle(slot);
         if (id<0 || import("engine.render.mesh").object_id(id)!=object) return false;

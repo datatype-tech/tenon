@@ -6,7 +6,7 @@ private var math=import("std.math");
 var main() => {
     const file=import("std.process").arg(1);
     const text=import("std.fs").read(file);
-    // A failed second model must release the first model's atlas and decoder.
+    /** A failed second model must release the first model's atlas and decoder. */
     const bad=text.replace("entity Lantern {","entity Lantern { src=7;");
     const missing=text.replace("entity Lantern {","entity Lantern { entity Broken { type=model; src=\"missing.glb\"; }");
     var cleaned=true;

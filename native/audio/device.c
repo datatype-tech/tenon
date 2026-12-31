@@ -31,6 +31,9 @@ void tenon_audio_close(int64_t id) {
     if (m->online)
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
     record_abort(&m->wav);
+    dsp_close(&m->effects);
+    for (int i = 0; i < DSP_BUSES; ++i)
+        dsp_close(&m->buses[i]);
     for (int i = 0; i < CLIPS; i++)
         audio_clip_clear(m->clips + i);
     for (int i = 0; i < VOICES; i++)
@@ -68,7 +71,7 @@ int64_t tenon_audio_open(int32_t layout, int32_t realtime) {
         m->online = SDL_InitSubSystem(SDL_INIT_AUDIO);
         if (!m->online)
             goto fail;
-        SDL_AudioSpec spec = {.freq=RATE, .channels=m->channels, .format=SDL_AUDIO_F32};
+        SDL_AudioSpec spec = {.freq = RATE, .channels = m->channels, .format = SDL_AUDIO_F32};
         m->device = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, NULL, NULL);
         if (!m->device || !SDL_ResumeAudioStreamDevice(m->device))
             goto fail;
@@ -87,13 +90,17 @@ int32_t tenon_audio_queued(int64_t id) {
     return result;
 }
 
-// Only the calling Bid thread writes these arrays. SDL reads its own stream copy.
+/** Only the calling Bid thread writes these arrays. SDL reads its own stream copy. */
 int32_t tenon_audio_put(int64_t id, int32_t sample, double a, double b, double c, double d,
                         double e, double f, double g, double h) {
     Mixer* m = id > 0 ? table[id % SLOTS] : NULL;
     if (!m || m->id != id || (unsigned)sample >= BLOCK)
         return 0;
-    const float row[] = {a,b,c,d,e,f,g,h};
+    if (m->effects.live && !m->effects.paused) {
+        const double input[] = {a, b, c, d, e, f, g, h};
+        return dsp_sample(m->effects.live, m->channels, input, m->out + sample * m->channels);
+    }
+    const float row[] = {a, b, c, d, e, f, g, h};
     for (int i = 0; i < m->channels; ++i) {
         if (!(fabsf(row[i]) <= 1))
             return 0;
@@ -104,10 +111,10 @@ int32_t tenon_audio_put(int64_t id, int32_t sample, double a, double b, double c
 
 int32_t tenon_audio_send(int64_t id, int32_t start, int32_t count) {
     Mixer* m = id > 0 ? table[id % SLOTS] : NULL;
-    if (!m || m->id != id || start < 0 || count < 0 || start > BLOCK-count)
+    if (!m || m->id != id || start < 0 || count < 0 || start > BLOCK - count)
         return 0;
-    const float* data = m->out + start*m->channels;
+    const float* data = m->out + start * m->channels;
     if (m->device)
-        return SDL_PutAudioStreamData(m->device, data, count*m->channels*(int)sizeof(float));
-    return !m->wav.file || record_samples(&m->wav, data, count*m->channels);
+        return SDL_PutAudioStreamData(m->device, data, count * m->channels * (int)sizeof(float));
+    return !m->wav.file || record_samples(&m->wav, data, count * m->channels);
 }

@@ -1,0 +1,74 @@
+/** Preserve large convex cells. Only a cell that needs a partial edge seam
+ * becomes a triangle fan. This keeps every TNAV face strictly convex. */
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var sheet=import("engine.navigation.sheet");
+private var json=import("std.json");
+private var number(n) => json.from_number(n).encode();
+private var index(n) => json.from_integer(n).encode();
+
+var WalkMesh() => {
+    private var v=import("engine.navigation.weld").Vertices();
+    private var cells=c.numbers();
+    private var remap=c.numbers();
+    private var points=c.strings();
+    private var faces=c.strings();
+
+    var append(g) => {
+        const xs=g.cuts(true); const zs=g.cuts(false);
+        const cols=xs.length(); const rows=zs.length();
+        const base=v.count();
+        for (z in zs) for (x in xs) v.push(g.point(x,z));
+        v.side(base,1,cols);
+        v.side(base+cols-1,cols,rows);
+        v.side(base+cols*rows-1,-1,cols);
+        v.side(base+cols*(rows-1),-cols,rows);
+        for (z in 0..(rows-1)) for (x in 0..(cols-1)) {
+            if (!g.open(xs.get(x),zs.get(z))) continue;
+            const a=base+z*cols+x;
+            cells.push(a); cells.push(a+1); cells.push(a+cols+1); cells.push(a+cols);
+        }
+    }
+    private var vertex(i) => {
+        const key=v.root(i);
+        if (remap.get(key)<0) {
+            const p=v.point(key);
+            remap.set(key,points.length());
+            const start=points.length()==0 ? "[" : ",[";
+            points.push(start+number(p[0])+","+number(p[1])+","+number(p[2])+"]");
+        }
+        return index(remap.get(key));
+    }
+    private var start() => faces.length()==0 ? "[" : ",[";
+    private var triangle(a,b,center) => {
+        faces.push(this.start()+this.vertex(a)+","+this.vertex(b)+","+center+"]");
+    }
+    private var face(k) => {
+        var split=false;
+        for (i in 0..4) if (v.first(cells.get(k+i),i)>=0) split=true;
+        if (!split) {
+            faces.push(this.start()+this.vertex(cells.get(k))+","+this.vertex(cells.get(k+1))+","+
+                this.vertex(cells.get(k+2))+","+this.vertex(cells.get(k+3))+"]");
+            return;
+        }
+        const p=m.mul(m.add(v.point(cells.get(k)),v.point(cells.get(k+2))),0.5);
+        remap.push(-1);
+        const middle=this.vertex(v.push(p));
+        for (i in 0..4) {
+            var a=cells.get(k+i);
+            for (var j=v.first(a,i);j>=0;j=v.next(j)) {
+                this.triangle(a,v.extra(j),middle);
+                a=v.extra(j);
+            }
+            this.triangle(a,cells.get(k+(i+1)%4),middle);
+        }
+    }
+    var encode(seams) => {
+        if (cells.length()==0) return "";
+        v.stitch(seams);
+        for (i in 0..v.count()) remap.push(-1);
+        for (var k=0;k<cells.length();k+=4) this.face(k);
+        return "{\"version\":2,\"points\":["+sheet.combine(points)+"],\"faces\":["+
+            sheet.combine(faces)+"]}\n";
+    }
+}

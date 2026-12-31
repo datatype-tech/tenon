@@ -1,5 +1,6 @@
 """Serve a local release panel for a single project selected on the command line."""
 import argparse
+from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
@@ -23,7 +24,7 @@ FILES = {"/": WEB / "index.html", "/studio.css": WEB / "studio.css", "/tasks.css
          "/mark.svg": WEB.parents[1] / "portable/web/mark.svg",
          "/packs.js": WEB / "packs.js", "/packs.css": WEB / "packs.css",
          "/move.js": WEB / "move.js", "/studio.js": WEB / "studio.js", "/results.js": WEB / "results.js"}
-for name in ("index.html", "frames.css", "trace.js", "timeline.js", "tiles.js", "details.js", "viewer.js"):
+for name in ("index.html", "frames.css", "timing.js", "pacing.js", "trace.js", "timeline.js", "tile-users.js", "tiles.js", "details.js", "pacing-view.js", "viewer.js"):
     FILES["/frames/" + name] = WEB.parent / "frames" / name
 
 
@@ -42,11 +43,12 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, content, mime="application/json", status=200):
         if not isinstance(content, bytes):
             content = json.dumps(content, ensure_ascii=False).encode("utf8")
-        self.send_response(status)
-        self.send_header("Content-Type", mime)
-        self.send_header("Content-Length", str(len(content)))
-        self.end_headers()
-        self.wfile.write(content)
+        with suppress(BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            self.send_response(status)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(content)))
+            self.end_headers()
+            self.wfile.write(content)
 
     def transfer(self, file, preview):
         size = file.stat().st_size
@@ -124,7 +126,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         uploading = self.path in ("/packs/preview", "/packs/import")
         mime = "application/zip" if uploading else "application/json"
-        if urlsplit(self.path).path in ("/editor/api/upload", "/editor/api/folder"):
+        if urlsplit(self.path).path in ("/editor/api/upload", "/editor/api/folder", "/editor/api/team-inbox"):
             mime = "application/octet-stream"
         if (self.headers.get("Host") != self.server.host or
                 self.headers.get("Origin") != "http://" + self.server.host or
@@ -172,7 +174,6 @@ def main():
         parser.error("expected port 0..65535")
     run(args)
 
-
 def run(args, editor=False):
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         server.host = "127.0.0.1:" + str(server.server_port)
@@ -180,7 +181,10 @@ def run(args, editor=False):
         signal.signal(signal.SIGTERM, signal.default_int_handler)
         try:
             label = "Tenon editor" if editor else "Tenon studio"
-            print(label + "   http://" + server.host + ("/editor/" if editor else "/"), flush=True)
+            page = "/editor/" if editor else "/"
+            if editor and getattr(args, "lang", "zh") == "en":
+                page += "?lang=en"
+            print(label + "   http://" + server.host + page, flush=True)
             server.serve_forever()
         finally:
             preview.close(server)

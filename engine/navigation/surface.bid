@@ -16,8 +16,8 @@ var distance3(a,b) => {
 var xz(p) => [p[0],p[2]];
 var point_ok(p) => math.abs(p[0])<=1000000.0 && math.abs(p[1])<=1000000.0;
 
-// Convex cells use CCW winding in XZ. A shared edge must be referenced by
-// the same two vertex indices in opposite order. Corner contact never links.
+/** Convex cells use CCW winding in XZ. A shared edge must be referenced by
+ * the same two vertex indices in opposite order. Corner contact never links. */
 var Surface() => {
     private var x=c.doubles();
     private var y=c.doubles();
@@ -39,7 +39,13 @@ var Surface() => {
     var count() => weights.length();
     var first(cell) => ranges.get(cell);
     var limit(cell) => ranges.get(cell+1);
-    var cost(cell) => cell>=0 && cell<this.count() ? weights.get(cell) : 0;
+    private var closures=import("engine.navigation.closures").Layer();
+    var cost(cell) => cell>=0 && cell<this.count() && !closures.covered(cell) ? weights.get(cell) : 0;
+    var obstructed(cell) => cell>=0 && cell<this.count() && closures.covered(cell);
+    var move_obstacle(id,body) => closures.move(id,body,this,index,weights);
+    var remove_obstacle(id) => closures.erase(id,weights);
+    var affected(id) => closures.count(id);
+    var tested_cells() => closures.tested();
     var set_cost(cell,weight) => cell>=0 && cell<this.count() && weight>=0 && weight<=255 &&
         weights.set(cell,weight);
     var center(cell) => [centers.get(cell*2),centers.get(cell*2+1)];
@@ -59,17 +65,17 @@ var Surface() => {
         return true;
     }
     var locate(p) => !layered && point_ok(p) ? index.locate(this,[p[0],0.0,p[1]],0.0) : -1;
-    // Never choose a floor just by mesh order if the caller only knows XZ.
+    /** Never choose a floor just by mesh order if the caller only knows XZ. */
     var locate3(p,snap) => {
         if (!(snap>=0.0 && snap<=2000000.0 && math.abs(p[1])<=1000000.0 && point_ok(xz(p)))) return -1;
         return index.locate(this,p,snap);
     }
 
-    // Walk a line segment across shared portals. Reject a corner crossing
-    // when there is no unambiguous walkable neighbor along the segment.
+    /** Walk a line segment across shared portals. Reject a corner crossing
+     * when there is no unambiguous walkable neighbor along the segment. */
     var traverse(cell,origin,end) => num(this.sweep(cell,origin,end,false)[0]);
-    // The extrema of a piecewise planar walk are at the endpoints and
-    // portal crossings. A high intermediate crest matters even on a descent.
+    /** The extrema of a piecewise planar walk are at the endpoints and
+     * portal crossings. A high intermediate crest matters even on a descent. */
     var sweep(cell,origin,end,vertical) => {
         if (this.cost(cell)==0 || !this.inside(cell,origin) || !point_ok(end)) return [-1.0,0.0,0.0];
         var low_y=vertical ? this.height(cell,origin) : 0.0;

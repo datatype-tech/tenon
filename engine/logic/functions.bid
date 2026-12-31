@@ -1,0 +1,143 @@
+private var list=import("std.collections");
+private var index=import("engine.core.name_index");
+
+/** Resolve pin names once. Main variables come first. Each non-recursive function
+ * owns a contiguous, private register range which can be reused on every invocation.
+ */
+var Layout() => {
+    private var scopes=list.strings();
+    private var writes=list.strings();
+    private var reads=list.strings();
+    var pins=import("engine.logic.parameters").Parameters();
+    var values=import("engine.logic.values").Values();
+    var arguments=list.strings();
+    var results=list.strings();
+    var entries=list.numbers();
+    var owners=list.numbers();
+    var callees=list.numbers();
+    var first=list.numbers();
+    var limit=list.numbers();
+    var labels=list.strings();
+    var globals=0;
+    var error="";
+
+    var declare(n) => {
+        const op=n.op;
+        if (op=="function") entries.push(scopes.length());
+        scopes.push(op=="function" ? n.id : n.scope);
+        reads.push(n.source);
+        if (op=="call") writes.push(n.field);
+        else if (op=="read" || op=="set" || op=="add" || op=="multiply" ||
+                 op=="branch" || op=="function") writes.push(n.key);
+        else writes.push("");
+        arguments.push(n.argument);
+        results.push(n.result);
+        first.push(0);
+        limit.push(0);
+    }
+
+    private var resolve(name,slots) => {
+        if (name=="") return -1;
+        if (!slots.has(name)) {
+            slots.put(name,labels.length());
+            labels.push(name);
+        }
+        return slots.get(name);
+    }
+
+    private var assign(owner,targets,sources) => {
+        var slots=index.Index();
+        for (i in 0..owners.length()) {
+            if (owners.get(i)!=owner) continue;
+            if (writes.get(i)!="") targets.set(i,this.resolve(writes.get(i),slots));
+            sources.set(i,this.resolve(reads.get(i),slots));
+            if (pins.count(i)>0) pins.assign(i,slots,labels);
+            values.assign(i,slots,labels);
+        }
+    }
+
+    private var fail(reason) => { error=reason; return false; }
+    var bind(ids,names,ops,keys,targets,sources) => {
+        for (i in 0..ops.length()) {
+            const scope=scopes.get(i);
+            const owner=scope=="" ? -1 : ids.get(scope);
+            if (scope!="" && (owner<0 || ops.get(owner)!="function"))
+                return this.fail(names.get(i)+": unknown function scope");
+            owners.push(owner);
+            const call=ops.get(i)=="call";
+            const callee=call ? ids.get(keys.get(i)) : -1;
+            if (call && (callee<0 || ops.get(callee)!="function"))
+                return this.fail(names.get(i)+": missing function");
+            if (call && callee==owner) return this.fail(names.get(i)+": recursive call");
+            callees.push(callee);
+        }
+        if (!this.acyclic()) return this.fail("recursive function dependency");
+        this.assign(-1,targets,sources);
+        globals=labels.length();
+        for (entry in entries) {
+            first.set(entry,labels.length());
+            this.assign(entry,targets,sources);
+            limit.set(entry,labels.length());
+        }
+        error=pins.bind(names,entries,callees,labels.length());
+        if (error=="") error=values.bind(ids,names,ops,keys,sources,this);
+        return error=="";
+    }
+
+    /** Check the whole call graph, including calls not yet connected on the canvas. */
+    private var acyclic() => {
+        if (entries.length()==0) return true;
+        var pending=list.numbers();
+        var ready=list.numbers();
+        for (i in 0..owners.length()) pending.push(0);
+        for (i in 0..owners.length()) {
+            const owner=owners.get(i);
+            if (owner>=0 && callees.get(i)>=0) pending.set(owner,pending.get(owner)+1);
+        }
+        for (entry in entries) if (pending.get(entry)==0) ready.push(entry);
+        var head=0;
+        while (head<ready.length()) {
+            const target=ready.get(head);
+            head++;
+            for (i in 0..owners.length()) {
+                const owner=owners.get(i);
+                if (owner<0 || callees.get(i)!=target) continue;
+                pending.set(owner,pending.get(owner)-1);
+                if (pending.get(owner)==0) ready.push(owner);
+            }
+        }
+        return head==entries.length();
+    }
+
+    /** Branches only follow one successor. Calls pay for their callee and continuation,
+     * including local resets. A wait always yields until a later tick.
+     */
+    var bounded(names,ops,yes,no) => {
+        var work=list.numbers();
+        for (i in 0..ops.length()) work.push(ops.get(i)=="wait" ? 1 : 0);
+        for (pass in 0..ops.length()) {
+            var left=0;
+            var progress=false;
+            for (i in 0..ops.length()) {
+                if (work.get(i)!=0) continue;
+                const a=yes.get(i);
+                const b=no.get(i);
+                const c=callees.get(i);
+                if ((a>=0 && work.get(a)==0) || (b>=0 && work.get(b)==0) || (c>=0 && work.get(c)==0)) {
+                    left++;
+                    continue;
+                }
+                var count=a>=0 ? work.get(a) : 0;
+                if (b>=0 && work.get(b)>count) count=work.get(b);
+                if (c>=0) count+=work.get(c)+pins.count(i);
+                count+=1+limit.get(i)-first.get(i)+values.plan.cost(i);
+                if (count>1024) return this.fail(names.get(i)+": function work exceeds 1024");
+                work.set(i,count);
+                progress=true;
+            }
+            if (left==0) return true;
+            if (!progress) return this.fail("a cycle requires a wait node, functions cannot recurse");
+        }
+        return ops.length()==0;
+    }
+}

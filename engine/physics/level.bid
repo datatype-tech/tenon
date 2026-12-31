@@ -1,5 +1,5 @@
-// Attach static gameplay collision to resolved TML transforms. Explicit
-// proxies work even on a group with no visible geometry or a complex GLB.
+/** Attach static gameplay collision to resolved TML transforms. Explicit
+ * proxies work even on a group with no visible geometry or a complex GLB. */
 private var m=import("engine.core.math3");
 private var q=import("engine.animation.quaternion");
 private var p=import("engine.physics.world");
@@ -10,13 +10,11 @@ private const one=[1.0,1.0,1.0];
 
 private var automatic(kind) => {
     if (kind=="box" || kind=="cube" || kind=="bevel") return "box";
-    if (kind=="sphere" || kind=="cylinder" || kind=="plane") return kind;
+    if (kind=="sphere" || kind=="cylinder" || kind=="plane" || kind=="terrain") return kind;
     return "none";
 }
-private var size(n,x,y,z) => math.abs(m.dot(x,n))+math.abs(m.dot(y,n))+math.abs(m.dot(z,n));
-// Maximum absolute row sum of A^T A bounds the squared stretch, including
-// parent shear. Orthogonal columns give the exact longest semiaxis.
-private var stretch(x,y,z) => math.sqrt(math.max(size(x,x,y,z),math.max(size(y,x,y,z),size(z,x,y,z))));
+private var size=import("engine.core.bounds").extent;
+private var stretch=import("engine.core.bounds").stretch;
 
 private var create(space,shape,t) => {
     const a=[t[0],t[4],t[8]];
@@ -34,7 +32,7 @@ private var create(space,shape,t) => {
         const r=stretch(a,m.mul(b,0.5),c)*0.5;
         id=space.capsule(p.fixed,center,r,0.5*math.sqrt(m.dot(b,b)),1.0);
     } else if (shape=="box" || shape=="cylinder") {
-        // Cylinders use an enclosing oriented box on both solvers.
+        /** Cylinders use an enclosing oriented box on both solvers. */
         const extent=[size(x,a,b,c),size(y,a,b,c),size(z,a,b,c)];
         id=space.box(p.fixed,center,extent,1.0);
     } else if (shape=="plane") {
@@ -87,7 +85,8 @@ var Fixtures() => {
             if (id<=0) continue;
             var row=import("engine.tml.fields").Fields(world.properties(id));
             if (!infer && !row.has("collider")) continue;
-            const model=row.text("mesh",row.text("type","group"));
+            const fallback=world.elevation.resolution(id)>0 ? "terrain" : "group";
+            const model=row.text("mesh",row.text("type",fallback));
             const shape=row.text("collider",infer ? automatic(model) : "none");
             if (row.error!="") return this.fail(space,world.name(id),row.error);
             if (shape=="none") continue;
@@ -96,7 +95,7 @@ var Fixtures() => {
             if (row.error!="") return this.fail(space,world.name(id),row.error);
             for (v in scale) if (!(v>0.0)) return this.fail(space,world.name(id),"invalid collider size");
             const frame=m.compose(world.transform(id),m.transform(offset,zero,scale));
-            const key=create(space,shape,frame);
+            const key=shape=="terrain" ? space.terrain(world.elevation,id,frame) : create(space,shape,frame);
             if (key<=0) return this.fail(space,world.name(id),"cannot attach "+shape);
             entities.push(id); bodies.push(key);
         }

@@ -1,11 +1,55 @@
-// A HUD tap enters the same command stream as keys, pads and replays. Press
-// and release must refer to the same widget. Capture is exclusive with orbit.
+/** A HUD tap enters the same command stream as keys, pads and replays. Press
+ * and release must refer to the same widget. Capture is exclusive with orbit. */
+private var down(bits,mask) => bits/mask%2!=0;
+
 var Gesture() => {
+    private var focus=false;
+    private var consumed=false;
+    private var suppress_guard=false;
+    var navigating() => focus;
+
+    /** Accept the same edge bits on desktop, web and exported players. A modal always wins.
+     * Tab or View enters focus explicitly. No gameplay direction is stolen before that.
+     */
+    var navigate(hud,modal,width,height,edge) => {
+        if (modal || down(edge,32768)) {
+            if (focus) hud.blur();
+            focus=false;
+            return false;
+        }
+        if (held>=0) return false;
+        const tab=down(edge,8192);
+        const open=tab || down(edge,16384);
+        if (!focus && !open) return false;
+        const primary=down(edge,536870912);
+        if (focus && (down(edge,4096) || (!primary && down(edge,512)) || down(edge,131072))) {
+            hud.blur();
+            focus=false;
+            suppress_guard=true;
+            consumed=true;
+            pending="";
+            return true;
+        }
+        const step=tab ? (down(edge,268435456) ? -1 : 1) : (!focus ? 1 : 0);
+        const x=primary ? 0 : (down(edge,2) ? 1 : 0)-(down(edge,1) ? 1 : 0);
+        const y=primary ? 0 : (down(edge,8) ? 1 : 0)-(down(edge,4) ? 1 : 0);
+        const current=hud.focus(width,height,step,x,y);
+        const before=focus;
+        focus=current>=0;
+        if (!focus && !before) return false;
+        consumed=true;
+        if (focus && before && step==0 && x==0 && y==0 && (primary || down(edge,256) || down(edge,16)))
+            pending=hud.action(current);
+        return true;
+    }
     private var held= -1;
     private var pending="";
     private var captured=false;
     var sample(hud,modal,width,height,press,release,x0,y0,x,y) => {
-        if (modal) { held= -1; pending=""; captured=false; return false; }
+        if (modal) {
+            held= -1; pending=""; captured=false; consumed=false; suppress_guard=false;
+            return false;
+        }
         if (press) held=hud.hit(x0,y0,width,height);
         const owns=held>=0;
         if (owns) captured=true;
@@ -17,6 +61,12 @@ var Gesture() => {
     }
     var apply(command) => {
         var cmd=command;
+        if (suppress_guard) {
+            suppress_guard=command.guard;
+            cmd.guard=false;
+        }
+        if (focus || consumed) cmd=import("engine.gameplay.command").Command();
+        consumed=false;
         if (captured) cmd.fire=false;
         if (pending=="jump") cmd.jump=true;
         if (pending=="fire") cmd.fire=true;

@@ -18,6 +18,7 @@ def test(key, result, detail, **metrics):
 
 def run(command, folder, extra=None):
     env = dict(os.environ, **(extra or {}))
+    env.pop("TENON_TEST_GUIDES", None)
     try:
         p = subprocess.run(command, cwd=folder, env=env, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, timeout=240)
@@ -27,31 +28,49 @@ def run(command, folder, extra=None):
 
 
 def capture(path, size):
-    data = path.read_bytes()
-    if not data.startswith(b"\x89PNG\r\n\x1a\n") or len(data) < 45:
-        raise ValueError("Missing PNG header")
+    """Accept only bounded regular screenshots at the negotiated output size."""
+    limit = size[0] * size[1] * 5 + 65536
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > limit:
+        raise ValueError("Invalid or oversized screenshot")
+    with path.open("rb") as source:
+        return png_digest(source.read(limit + 1), size)
+
+
+def png_digest(data, size, *, require_signal=True):
+    """Check a Tenon RGB/RGBA8 PNG, including scanline boundaries and the exact compressed stream."""
+    if not data.startswith(b"\x89PNG\r\n\x1a\n") or not 57 <= len(data) <= size[0] * size[1] * 5 + 65536:
+        raise ValueError("Missing or oversized PNG")
     pos, parts, done = 8, [], False
     while pos + 12 <= len(data):
         length, key = struct.unpack_from(">I4s", data, pos)
         end = pos + 8 + length
-        if (end+4 > len(data) or
-                zlib.crc32(data[pos+4:end]) != int.from_bytes(data[end:end+4], "big")):
+        if (end + 4 > len(data) or
+                zlib.crc32(memoryview(data)[pos+4:end]) != int.from_bytes(data[end:end+4], "big")):
             raise ValueError("Invalid PNG chunk")
-        if pos == 8 and (key != b"IHDR" or length != 13 or struct.unpack_from(">II", data, pos+8) != size):
-            raise ValueError("Unexpected image size")
-        if key == b"IDAT":
-            parts.append(data[pos+8:end])
-        pos = end + 4
-        if key == b"IEND":
+        if pos == 8:
+            if (key != b"IHDR" or length != 13 or struct.unpack_from(">II", data, pos+8) != size
+                    or data[24] != 8 or data[25] not in (2, 6) or any(data[26:29])):
+                raise ValueError("Unexpected PNG dimensions or encoding")
+        elif key == b"IDAT":
+            parts.append(memoryview(data)[pos+8:end])
+        elif key == b"IEND" and length == 0:
             done = True
+        else:
+            raise ValueError("Unexpected PNG chunk")
+        pos = end + 4
+        if done:
             break
-    pixels = zlib.decompress(b"".join(parts))
-    if not done or pos != len(data) or len(pixels) < 3*size[0]*size[1] or not any(pixels):
+    stride = 1 + (3 if data[25] == 2 else 4) * size[0]
+    decoder = zlib.decompressobj()
+    pixels = decoder.decompress(b"".join(parts), stride * size[1] + 1)
+    if (not done or pos != len(data) or not decoder.eof or decoder.unused_data or
+            len(pixels) != stride * size[1] or max(pixels[::stride]) > 4 or
+            (require_signal and not any(any(pixels[i+1:i+stride]) for i in range(0, len(pixels), stride)))):
         raise ValueError("Incomplete image")
     return sha256(data).hexdigest()
 
 
-def full(engine, device, evidence=None):
+def full(engine, device, evidence=None, requested=(), frame_evidence=False):
     with TemporaryDirectory(prefix="tenon-gpu-") as folder:
         code, info = run([engine, "--list-devices"], folder)
         if code:
@@ -70,34 +89,14 @@ def full(engine, device, evidence=None):
             results.append(test("rtx", "fail", log[-480:]))
         else:
             results.append(test("rtx", "pass", log[log.index("Tenon verify |"):]))
-        if "NGX compiled" not in info:
-            results.append(test("dlss", "blocked", "No NVIDIA NGX provider in this build"))
+        from ngx_checks import collect
+        reason = ""
+        if "NGX compiled" not in info and "NGX module detected" not in info:
+            reason = "No linked or local NVIDIA NGX provider"
         elif results[-1]["status"] != "pass":
-            results.append(test("dlss", "blocked", "NVIDIA KHR hardware probe did not pass"))
-        else:
-            results.append(dlss(engine, args, folder))
-            if evidence and results[-1]["status"] == "pass":
-                evidence(Path(folder), "dlss.png")
+            reason = "NVIDIA KHR hardware probe did not pass"
+        results.extend(collect(engine, args, folder, requested, reason, evidence, frame_evidence))
         return results
-
-
-def dlss(engine, args, folder):
-    output = Path(folder) / "dlss.png"
-    code, log = run([engine, *args, "--upscaler", "dlss", "--scene", "gallery",
-                     "--width", "1920", "--height", "1080", "--frames", "3", "--fps", "30",
-                     "--spp", "1", "--bounces", "1", "--orbit", "9", "-o", output],
-                    folder, {"TENON_NGX_TRACE": "1"})
-    if code == 77:
-        return test("dlss", "blocked", log[-480:])
-    phases = re.findall(r"Tenon NGX: evaluated 1280x720 -> 1920x1080 reset=(\d+)", log)
-    if code or phases != ["1", "0", "0"]:
-        return test("dlss", "fail", "Expected a reset and two accumulated frames. " + log[-390:])
-    try:
-        digest = capture(output, (1920, 1080))
-    except (OSError, ValueError, zlib.error) as error:
-        return test("dlss", "fail", str(error))
-    return test("dlss", "pass", "NGX Super Resolution 1280×720 → 1920×1080",
-                evaluations=3, resets=1, sha256=digest)
 
 
 def physical_windows():
@@ -107,7 +106,7 @@ def physical_windows():
     return not hasattr(ctypes.windll.ntdll, "wine_get_version")
 
 
-def desktop(path, wine=None, evidence=None, hd=False):
+def desktop(path, wine=None, evidence=None, hd=False, neutral=False):
     windows = path.suffix.lower() == ".exe"
     native = physical_windows() if windows else sys.platform == "linux"
     if wine:
@@ -119,6 +118,8 @@ def desktop(path, wine=None, evidence=None, hd=False):
         command = [*([wine] if wine else []), path, "--headless", "--width", str(size[0]), "--height", str(size[1]),
                    "--ticks", "24", "--stride", "6", "--fx", "2" if hd else "1", "--rays", "native" if hd else "160",
                    "--aa", "taa" if hd else "off", "--filter", "off", "--view", "beauty", "--anisotropy", "4"]
+        if neutral:
+            command.extend(["--dlss", "off", "--frame-generation", "off", "--reflex", "off"])
         if hd:
             command.extend(["--lod", "2"])
         record = [*command, "--renderer", "software", "--demo", "--record", "game.tnr",

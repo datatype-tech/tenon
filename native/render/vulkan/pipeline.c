@@ -33,16 +33,19 @@ static bool binding_table(Gpu* g) {
 }
 
 static bool create_pipelines(Gpu* g, VkPipelineShaderStageCreateInfo stages[5]) {
+    const void* trace_info = pipeline_observe(&g->cache, 0);
+    const void* filter_info = pipeline_observe(&g->cache, 1);
+    VkPipelineCache cache = g->cache.handle;
     if (g->d.compute) {
         VkComputePipelineCreateInfo info = {.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
                                             .layout = g->pipeline_layout,
+                                            .pNext = trace_info,
                                             .stage = stages[0]};
-        if (!VK_OK(vkCreateComputePipelines(g->d.device, VK_NULL_HANDLE, 1, &info, NULL,
-                                            &g->pipeline)))
+        if (!VK_OK(vkCreateComputePipelines(g->d.device, cache, 1, &info, NULL, &g->pipeline)))
             return false;
         info.stage = stages[4];
-        return VK_OK(
-            vkCreateComputePipelines(g->d.device, VK_NULL_HANDLE, 1, &info, NULL, &g->filter));
+        info.pNext = filter_info;
+        return VK_OK(vkCreateComputePipelines(g->d.device, cache, 1, &info, NULL, &g->filter));
     }
     VkRayTracingShaderGroupCreateInfoKHR groups[3];
     for (uint32_t i = 0; i < 3; ++i) {
@@ -55,9 +58,10 @@ static bool create_pipelines(Gpu* g, VkPipelineShaderStageCreateInfo stages[5]) 
             .anyHitShader = i == 2 ? 3 : VK_SHADER_UNUSED_KHR,
             .intersectionShader = VK_SHADER_UNUSED_KHR};
     }
-    // The path loop is in raygen. Hit and miss programs never trace recursively.
+    /** The path loop is in raygen. Hit and miss programs never trace recursively. */
     VkRayTracingPipelineCreateInfoKHR pipeline = {
         .sType = VK_STRUCTURE_TYPE_RAY_TRACING_PIPELINE_CREATE_INFO_KHR,
+        .pNext = trace_info,
         .stageCount = 4,
         .pStages = stages,
         .groupCount = 3,
@@ -66,11 +70,11 @@ static bool create_pipelines(Gpu* g, VkPipelineShaderStageCreateInfo stages[5]) 
         .maxPipelineRayRecursionDepth = 1};
     VkComputePipelineCreateInfo filter = {.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
                                           .layout = g->pipeline_layout,
+                                          .pNext = filter_info,
                                           .stage = stages[4]};
-    return VK_OK(g->d.vkCreateRayTracingPipelinesKHR(g->d.device, VK_NULL_HANDLE, VK_NULL_HANDLE, 1,
+    return VK_OK(g->d.vkCreateRayTracingPipelinesKHR(g->d.device, VK_NULL_HANDLE, cache, 1,
                                                      &pipeline, NULL, &g->pipeline)) &&
-           VK_OK(
-               vkCreateComputePipelines(g->d.device, VK_NULL_HANDLE, 1, &filter, NULL, &g->filter));
+           VK_OK(vkCreateComputePipelines(g->d.device, cache, 1, &filter, NULL, &g->filter));
 }
 
 bool pipeline_create(Gpu* g) {
@@ -90,10 +94,13 @@ bool pipeline_create(Gpu* g) {
         sizes[0] = tenon_spv_path_comp_size;
     }
     VkPipelineShaderStageCreateInfo stages[5] = {0};
+    uint64_t digest = pipeline_digest(0, tenon_spv_display_comp, tenon_spv_display_comp_size);
+    digest = pipeline_digest(digest, tenon_spv_layers_comp, tenon_spv_layers_comp_size);
     bool ok = false;
     for (int i = 0; i < 5; ++i) {
         if (g->d.compute && (i >= 1 && i <= 3))
             continue;
+        digest = pipeline_digest(digest, codes[i], sizes[i]);
         VkShaderModuleCreateInfo shader = {.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
                                            .pCode = codes[i],
                                            .codeSize = sizes[i]};
@@ -104,7 +111,12 @@ bool pipeline_create(Gpu* g) {
         if (!VK_OK(vkCreateShaderModule(g->d.device, &shader, NULL, &stages[i].module)))
             goto done;
     }
+    PipelineApi api = {vkCreatePipelineCache, vkDestroyPipelineCache, vkGetPipelineCacheData};
+    pipeline_cache_open(&g->cache, api, g->d.device, &g->d.properties,
+                        g->d.compute ? "compute" : "ray", g->d.creation_feedback, digest);
     ok = create_pipelines(g, stages) && (g->d.compute || binding_table(g));
+    if (ok)
+        pipeline_record(&g->cache, 0, 2);
 done:
     for (int i = 0; i < 5; ++i)
         vkDestroyShaderModule(g->d.device, stages[i].module, NULL);
@@ -118,5 +130,6 @@ void pipeline_destroy(Gpu* g) {
     vkDestroyPipeline(d, g->pipeline, NULL);
     vkDestroyDescriptorPool(d, g->descriptors, NULL);
     vkDestroyPipelineLayout(d, g->pipeline_layout, NULL);
+    pipeline_cache_close(&g->cache);
     vkDestroyDescriptorSetLayout(d, g->layout, NULL);
 }

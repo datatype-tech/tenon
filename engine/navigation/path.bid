@@ -2,8 +2,8 @@ private var c=import("std.collections");
 private var math=import("std.math");
 private var abs(x) => x<0 ? -x : x;
 
-// Budgeted A* over an eight-connected weighted grid. The octile estimate
-// assumes unit terrain cost, so each node is settled at most once.
+/** Budgeted A* over an eight-connected weighted grid. The octile estimate
+ * assumes unit terrain cost, so each node is settled at most once. */
 var Search() => {
     private var grid=import("engine.navigation.grid").Grid();
     private var open=import("engine.navigation.heap").Queue();
@@ -87,8 +87,8 @@ var Search() => {
         return state;
     }
 
-    // Keep the optimal grid path intact. The caller can steer to the
-    // farthest visible waypoint without cutting through a costly patch.
+    /** Keep the optimal grid path intact. The caller can steer to the
+     * farthest visible waypoint without cutting through a costly patch. */
     var waypoint(index,lookahead) => {
         const start=this.node(index);
         if (start<0 || lookahead<1) return -1;

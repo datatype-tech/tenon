@@ -24,7 +24,15 @@ def frames(root):
     web.write_text(json.dumps({"version": 1, "game": title, "samples": [{"frame": 1, "ms": 2, "cpu": 1}]}))
     output = root / "帧 记录" / "report.html"
     viewer(web, native, "-o", output, "--metric", "gpuTrace")
-    for key in ("textureSent", "treeDepth", "regionSaved", "regionTime"):
+    for key in ("rays", "filmPixels", "textureSent", "gpuBuild", "gpuRR", "gpuBatches", "gpuFilmRead", "gpuInputUpload",
+                "rtInstances", "rtBuilt", "rtReused", "rtBuiltFaces", "rtReusedFaces", "rtEvicted",
+                "rtInactive", "rtTop", "rtGrouped", "rtRefit", "gpuTone", "gpuOutputRead", "gpuHud", "gpuHudUpload",
+                "sentReal", "sentGenerated", "sentMiss", "sentRedraw", "queueGap", "screenGap", "queueBlock",
+                "seenImages", "frameTarget", "generationMs", "frameMultiplier", "dlssTarget", "dlssFrame",
+                "pipelineCount", "pipelineValid", "pipelineBytes", "pipelineHits", "pipelineTime",
+                "tileSampled", "tilePrioritized", "tileFeedback",
+                "gpuComputeThreads", "gpuFilterThreads", "nvInput", "gpuBlits", "treeDepth", "regionSaved", "regionTime",
+                "streamSources", "streamRequests", "streamResident", "streamErrors"):
         viewer(web, native, "-o", root / f"{key}.html", "--metric", key)
     page = output.read_text()
     assert title not in page and '<script src=' not in page and 'src="viewer.js"' not in page

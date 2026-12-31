@@ -2,8 +2,8 @@ private var c=import("std.collections");
 private var m=import("engine.core.math3");
 private var math=import("std.math");
 
-// Guide points are authored in bone space and simulated in the parent model.
-// The root and the first tangent follow the attachment exactly.
+/** Guide points are authored in bone space and simulated in the parent model.
+ * The root and the first tangent follow the attachment exactly. */
 var Strands() => {
     var solver=import("engine.physics.cloth").Cloth();
     private var starts=c.numbers();
@@ -20,7 +20,7 @@ var Strands() => {
         const line=m.sub(tip,root);
         if (!(radius>0.0 && radius<=1.0 && segments>=3 && segments<=64 && m.dot(line,line)>1e-10 &&
             math.finite(m.dot(root,root)+m.dot(tip,tip)+m.dot(bow,bow)))) return false;
-        // Disallow a folded or zero-length guide before changing solver storage.
+        /** Disallow a folded or zero-length guide before changing solver storage. */
         var prev=root;
         for (j in 1..=segments) {
             const u=double(j)/segments;

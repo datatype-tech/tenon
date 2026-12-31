@@ -1,4 +1,4 @@
-// Editor-only scene loader. No project scripts are loaded or evaluated.
+/** Editor-only scene loader. No project scripts are loaded or evaluated. */
 private var std=import("std");
 private var j=import("std.json");
 private var fs=import("std.fs");
@@ -7,6 +7,7 @@ private var tml=import("tenon.engine.tml.level");
 private var outline=import("tenon.engine.tml.outline");
 private var inspect=import("tenon.engine.debug.inspect");
 private var edit=import("tenon.engine.tml.change");
+private var info=import("tenon.engine.debug.mesh_parts");
 
 private var fail(message) => {
     import("std.io").write_error(message+"\n");
@@ -31,6 +32,7 @@ private var draw(scene,job) => {
             return fail("无法应用场景动作");
         if (!film.pose(scene,1)) return fail("无法应用时间轴");
         scene.camera=film.timeline.camera(scene.camera);
+        if (!scene.fx.sample(scene.world,scene.effects,film.timeline.time)) return fail("无法应用粒子系统");
     }
     var capture=import("tenon.engine.portable.frame").Capture();
     capture.width=api.option(0);
@@ -64,7 +66,15 @@ private var model(path,job) => {
     const pose=job.get("motion").string();
     if (pose!="") {
         var probe=import("tenon.engine.debug.animation_pose").Probe();
-        if (!probe.run(scene,pose)) return fail(probe.error);
+        const models=job.get("matchSources");
+        if (models.kind()!="array" || models.length()>15) return fail("invalid input model list");
+        const sources=import("std.collections").strings();
+        for (i in 0..models.length()) {
+            if (models.at(i).kind()!="string") return fail("invalid motion model");
+            sources.push(models.at(i).string());
+        }
+        if (!probe.inputs(scene,pose,job.get("poseSource").string(),sources)) return fail(probe.error);
+        scene.camera=probe.view;
         print("G{str}\n",probe.result);
     } else if (label!="") {
         const id=scene.rig.clips.find(label);
@@ -85,9 +95,35 @@ private var model(path,job) => {
     return draw(scene,job);
 }
 
+/** Inspect or bake exactly one saved static part in the disposable worker. */
+private var cluster(path,part) => {
+    const asset=import("tenon.engine.assets.gltf").Import(path);
+    if (asset.error!="") return fail(asset.error);
+    if (part== -1) {
+        print("{str}\n",info.describe(asset.scene));
+        return 0;
+    }
+    if (!info.can_bake(asset.scene)) return fail("This model has animation, skinning or morphs");
+    const error=asset.scene.geometry.bake_pages(part,"draft.tvg");
+    return error=="" ? 0 : fail(error);
+}
+
 var main() => {
     const job=j.parse(fs.read("editor.json"));
     const path=job.get("path").string();
+    if (job.get("mode").string()=="cluster") return cluster(path,job.get("part").integer());
+    if (job.get("mode").string()=="physics") {
+        const v=job.get("impulse");
+        const push=[v.at(0).number(),v.at(1).number(),v.at(2).number()];
+        const message=import("tenon.engine.debug.physics_samples").sample(fs.read("draft.tnm"),1,-1.0,
+            job.get("frames").integer(),job.get("body").string(),push,true);
+        return message=="" ? 0 : fail(message);
+    }
+    if (job.get("mode").string()=="effect") {
+        const message=import("tenon.engine.debug.effect_samples").sample(fs.read("draft.tnm"),-1.0,
+            job.get("frames").integer(),job.get("fire").string(),true);
+        return message=="" ? 0 : fail(message);
+    }
     if (job.get("mode").string()=="model") return model(path,job);
     var source=fs.read("draft.tnm");
     const edits=job.get("changes");
@@ -115,5 +151,7 @@ var main() => {
     }
     const level=import("tenon.engine.assets.level").LevelScene(source,path);
     if (level.error!="") return fail(level.error);
+    if (job.get("fxPhoto").boolean() && !level.scene.fx.sample(level.scene.world,level.scene.effects,
+        job.get("time").number())) return fail("无法采样粒子系统");
     return draw(level.scene,job);
 }

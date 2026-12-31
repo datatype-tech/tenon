@@ -1,9 +1,9 @@
 private var host=import("native.arena");
 
-// One self-contained BID lifetime on the main thread. Values in this domain
-// remain valid between enter/leave pairs. Release native handles, stop users
-// and discard all references before close. Keep parent mutations outside it.
-// A compiler-only Linux developer build may still use the stock thread arena.
+/** One self-contained BID lifetime on the main thread. Values in this domain
+ * remain valid between enter/leave pairs. Release native handles, stop users
+ * and discard all references before close. Keep parent mutations outside it.
+ * A compiler-only Linux developer build may still use the stock thread arena. */
 var Domain() => {
     private var token=0;
     private var inside=false;

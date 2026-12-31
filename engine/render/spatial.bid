@@ -3,8 +3,8 @@ private var math=import("std.math");
 private var mix(a,b,t) => m.add(m.mul(a,1.0-t),m.mul(b,t));
 private var luma(q) => m.dot(q,[0.2126,0.7152,0.0722]);
 
-// A non-temporal, vendor-independent spatial provider. Bilinear weights on flat
-// patches, with gradients steering the reconstruction along diagonal edges.
+/** A non-temporal, vendor-independent spatial provider. Bilinear weights on flat
+ * patches, with gradients steering the reconstruction along diagonal edges. */
 var Spatial() => {
     var supported() => true;
     var release() => {}
@@ -41,8 +41,8 @@ var Spatial() => {
     }
 }
 
-// Integrate the entire internal HDR image, including water, sky, shafts,
-// lens effects and the look. The HUD is then drawn at its final size.
+/** Integrate the entire internal HDR image, including water, sky, shafts,
+ * lens effects and the look. The HUD is then drawn at its final size. */
 var reduce(frame) => {
     if (frame.output_width<1 || frame.output_height<1) return false;
     const n=frame.source_width/frame.output_width;

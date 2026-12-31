@@ -4,8 +4,8 @@
 #include "document.h"
 #include "regions.h"
 
-// A single importer borrows one parsed document at a time. All live leases
-// have fresh ids, including a document taken out of the regional cache.
+/** A single importer borrows one parsed document at a time. All live leases
+ * have fresh ids, including a document taken out of the regional cache. */
 typedef struct {
     const RegionFile* file;
     uint64_t serial;

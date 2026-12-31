@@ -1,0 +1,83 @@
+/** Orbit a procedural glaze. One absolute time drives both the shell and its brass inlay. */
+private var math=import("std.math");
+
+var Study() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    private var lens=import("tenon.engine.render.camera").Camera();
+    private var film=import("tenon.engine.cinematic.film").Film();
+    private var clock=0;
+    private var duration=1;
+    private var ticks=0;
+    private var yaw=0.0;
+    private var running=true;
+    private var path="";
+
+    var init(file) => { path=file; }
+
+    /** Load the edited level, resolve the material tracks and expose the same controls on touch. */
+    var begin(options) => {
+        const stage=import("tenon.engine.assets.level").LevelScene(import("std.fs").read(path),path);
+        if (stage.error!="") { import("std.io").write_error(stage.error+"\n"); return false; }
+        scene=stage.scene;
+        lens=scene.camera;
+        if (!lens.follow(scene.world)) return false;
+        lens.entity= -1;
+        const assets=import("tenon.engine.assets.library").project();
+        if (!film.load(scene,assets+"/Stage.film.json",true)) {
+            import("std.io").write_error(film.error+"\n");
+            return false;
+        }
+        duration=num(film.timeline.duration*60.0+0.5);
+        if (duration<1) duration=1;
+        const pad=options.game.pad;
+        const zh=options.game.chinese;
+        pad.orbit();
+        return pad.hint("A D",zh ? "环绕" : "Orbit") && pad.hint("W S",zh ? "前后取样" : "Scrub") &&
+            pad.hint("Space",zh ? "播放 / 暂停" : "Play / pause") && pad.hint("R",zh ? "归零" : "Reset") &&
+            pad.button("left","left","‹",zh ? "向左" : "Left") &&
+            pad.button("left","right","›",zh ? "向右" : "Right") &&
+            pad.button("right","aim-up","＋",zh ? "向后看" : "Later") &&
+            pad.button("right","aim-down","−",zh ? "向前看" : "Earlier") &&
+            pad.button("primary","jump","Ⅱ",zh ? "播放 / 暂停" : "Play / pause");
+    }
+
+    var step(c) => {
+        ticks++;
+        if (c.reset) { yaw=0.0; clock=0; running=false; return true; }
+        yaw+=c.move*0.7;
+        if (yaw>180.0) yaw-=360.0;
+        if (yaw< -180.0) yaw+=360.0;
+        if (c.jump || c.start || c.pause) running=!running;
+        if (math.abs(c.aim)>0.08) {
+            running=false;
+            clock+=c.aim>0.0 ? 2 : -2;
+        } else if (running) clock++;
+        clock=(clock%duration+duration)%duration;
+        return true;
+    }
+
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+
+    /** Seeking evaluates only the requested frame and leaves the authored assets intact. */
+    var draw(frame,capture) => {
+        const time=double(clock)/60.0;
+        if (!film.timeline.seek(time) || !film.objects.apply(scene.world,time) ||
+            !film.variants.apply(scene.world,time) || !film.properties.apply(scene,time) ||
+            !film.timeline.tracking.resolve(scene.world,time)) return false;
+        var view=film.timeline.camera(lens);
+        view.orbit(yaw,1.0);
+        scene.camera=view;
+        return capture.render(frame,scene);
+    }
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var stats() => print("Celadon | {num} ticks | sample {num}\n",ticks,clock);
+    var end(ok) => { scene.release(); return true; }
+}
+
+var start(path) => {
+    var image=import("tenon.engine.app.graphics").Graphics();
+    image.filmic=true;
+    image.anisotropy=4;
+    return import("tenon.engine.app.player").launch_configured(Study(path),"Celadon",image);
+}

@@ -2,9 +2,9 @@
 #include "workers.h"
 #include "sampling.h"
 
-// Resolve indirect and shadow changes outside the raw temporal history.
-// Depth and the estimated light without occlusion protect material edges.
-// A zero word excludes water, sky and mixed translucent samples.
+/** Resolve indirect and shadow changes outside the raw temporal history.
+ * Depth and the estimated light without occlusion protect material edges.
+ * A zero word excludes water, sky and mixed translucent samples. */
 typedef struct {
     const uint32_t *color, *guide;
     ShadowKernel kernel;

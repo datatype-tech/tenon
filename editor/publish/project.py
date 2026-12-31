@@ -31,6 +31,8 @@ class Project:
         self.tapes = files(self.root / "takes", ".tnr")
         self.jobs = Jobs(self.app, self.root, self.tapes)
         self.editors = {}
+        self.renders = {}
+        self.renderer = None
         self.lock = threading.Lock()
 
     def about(self):
@@ -118,10 +120,14 @@ class Project:
         if current:
             current.join()
         with self.lock:
+            for event in self.renders.values():
+                event.set()
             for proc, _ in self.editors.values():
                 proc.terminate()
                 proc.wait()
                 proc.stdout.close()
+        if self.renderer:
+            self.renderer.close()
 
     def product(self, key, name):
         jobs = self.jobs

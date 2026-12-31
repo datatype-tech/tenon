@@ -42,6 +42,9 @@ void tenon_audio_close(int64_t id) {
         connected = false;
     }
     record_abort(&m->wav);
+    dsp_close(&m->effects);
+    for (int i = 0; i < DSP_BUSES; ++i)
+        dsp_close(&m->buses[i]);
     for (int i = 0; i < CLIPS; i++)
         audio_clip_clear(m->clips + i);
     devices[id % 4] = NULL;
@@ -58,6 +61,10 @@ int32_t tenon_audio_put(int64_t id, int32_t i, double a, double b, double c, dou
     Mixer* m = port_audio(id);
     if (!m || (unsigned)i >= BLOCK)
         return 0;
+    if (m->effects.live && !m->effects.paused) {
+        const double input[] = {a, b, c, d, e, f, g, h};
+        return dsp_sample(m->effects.live, m->channels, input, m->out + i * m->channels);
+    }
     const float v[] = {a, b, c, d, e, f, g, h};
     for (int k = 0; k < m->channels; ++k) {
         if (!(fabsf(v[k]) <= 1))

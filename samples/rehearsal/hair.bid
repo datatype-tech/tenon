@@ -17,8 +17,8 @@ var Hair() => {
         const rim=scene.material([0.148,0.054,0.027],0.12,0.46);
         const n=lod==0 ? 7 : (lod==1 ? 5 : 3);
         const segments=lod==0 ? 8 : 5;
-        // The side locks part around the eyes. The tips move independently
-        // against a head collider even when the braid roots rotate together.
+        /** The side locks part around the eyes. The tips move independently
+         * against a head collider even when the braid roots rotate together. */
         for (sign in [-1.0,1.0]) {
             for (i in 0..n) {
                 const u=double(i)/n;
@@ -60,8 +60,8 @@ var Hair() => {
         return this.colliders(pose) && group.hair.tick(pose,wind,dt,time);
     }
 
-    // Seekable takes use a short fixed warm-up window at the sampled pose.
-    // The result is independent of previous captures and --from-frame.
+    /** Seekable takes use a short fixed warm-up window at the sampled pose.
+     * The result is independent of previous captures and --from-frame. */
     var sample(scene,t) => {
         const pose=motion.joint(scene.rig,head);
         if (!group.hair.reset(pose) || !this.colliders(pose)) return false;

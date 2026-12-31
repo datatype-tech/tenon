@@ -1,0 +1,65 @@
+/** Insert motion matching between the graph's base layer and its masked overlays.
+ * The matcher reads its own previous pose, so salute, IK and physics never affect the query.
+ */
+private var c=import("std.collections");
+private var m=import("std.math");
+
+private var copy(src,dst) => {
+    if (src.length()!=dst.length()) {
+        dst.clear();
+        for (value in src) dst.push(value);
+    } else for (i in 0..src.length()) dst.set(i,src.get(i));
+}
+
+var Ground() => {
+    var player=import("engine.animation.matching").Matcher();
+    var active=false;
+    var error="";
+    private var base=c.doubles();
+    private var previous=c.doubles();
+    private var source=c.doubles();
+    private var age=0.0;
+    private var fail(text) => { error=text; return false; }
+    var reset() => {
+        player.reset();
+        active=false; age=0.0; error="";
+        base.clear(); previous.clear(); source.clear();
+    }
+    var open(rig,file) => {
+        if (!player.open(rig,file)) return this.fail(player.error);
+        this.reset();
+        return true;
+    }
+    var weight() => {
+        if (player.plan.fade<=0.0 || source.length()==0) return 1.0;
+        const t=m.min(1.0,age/player.plan.fade);
+        return t*t*(3.0-2.0*t);
+    }
+
+    /** @param enabled False while the graph owns the whole body, for example during jumps.
+     * @return False when the input pose or matching asset is incompatible.
+     */
+    var apply(rig,dt,enabled,right,forward,turn) => {
+        if (!(dt>=0.0 && dt<=10.0) || !player.plan.accepts(rig))
+            return this.fail("invalid ground motion step");
+        error="";
+        const switch_mode=active!=enabled;
+        if (switch_mode) {
+            copy(previous,source);
+            age=0.0;
+            player.reset();
+        }
+        if (enabled) {
+            if (base.length()>0 && !switch_mode) copy(base,rig.pose);
+            else if (previous.length()>0) copy(previous,rig.pose);
+            if (!player.advance(rig,dt,right,forward,turn)) return this.fail(player.error);
+            copy(rig.pose,base);
+        }
+        active=enabled;
+        age+=dt;
+        const t=this.weight();
+        if (t<1.0 && !rig.fade_from(source,0,1.0-t)) return this.fail("invalid ground pose fade");
+        copy(rig.pose,previous);
+        return true;
+    }
+}

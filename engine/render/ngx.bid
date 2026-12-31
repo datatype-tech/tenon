@@ -1,8 +1,8 @@
 private var api=import("native.dlss");
 private var math=import("std.math");
 
-// Halton (2,3) in render pixels. A complete phase covers approximately
-// eight samples per output pixel, including non-integral render scales.
+/** Halton (2,3) in render pixels. A complete phase covers approximately
+ * eight samples per output pixel, including non-integral render scales. */
 private var radical(i,base) => {
     var result=0.0;
     var weight=1.0;
@@ -15,15 +15,41 @@ private var radical(i,base) => {
     return result;
 }
 
+var phases(scale) => math.max(8,num(math.round(8.0/(scale*scale))));
+
 var offset(index,scale) => {
-    const phases=math.max(8,num(math.round(8.0/(scale*scale))));
-    const k=index%phases+1;
+    const k=index%phases(scale)+1;
     return [radical(k,2)-0.5,radical(k,3)-0.5];
 }
+
+/** Negotiate a complete configuration before replacing the project's fallback settings. */
+var open(options,backend,index) => {
+    const g=options.graphics;
+    const c=options.capture;
+    const manual=options.reconstruction.manual;
+    const mode=manual ? 0 : import("engine.app.reconstruction").mode(g.dlss_mode);
+    const fg=options.window || options.reconstruction.probe ? g.frame_generation : 0;
+    const rr=g.ray_reconstruction ? 1 : 0;
+    const w=manual ? c.internal(c.width) : 0;
+    const h=manual ? c.internal(c.height) : 0;
+    const hint=rr==1 ? g.rr_model : g.dlss_model;
+    const model=hint=="default" ? 0 : hint.byte_at(0);
+    const target=fg== -1 ? g.frame_target : 0;
+    if (g.dlss_target>0)
+        return api.dynamic(backend,index,mode,rr,fg,target,model,c.width,c.height,g.dlss_target);
+    return api.profile(backend,index,mode,rr,fg,target,model,c.width,c.height,w,h);
+}
+
+/** Only opt in when the user will consume the reconstructed color alone. The monitor
+ * can be switched on between frames, so inspect the current state on every dispatch. */
+var device_only(capture,scene,view,sky,recording) =>
+    capture.stage.output_only && !recording && !capture.monitor.visible &&
+    !capture.probes && !(capture.denoise && capture.atrous) && capture.shutter==0.0 &&
+    !sky.active && !scene.water.enabled() && !scene.atmosphere.enabled && !view.grade.active();
 
 var DLSS() => {
     var supported() => api.compiled()==1;
     var evaluate(packet) => api.evaluate(packet.handle,packet.seconds,packet.reset ? 1 : 0)==1;
-    // The NGX handle lives with the frame's Vulkan device, including partial startups.
+    /** The NGX handle lives with the frame's Vulkan device, including partial startups. */
     var release() => {}
 }

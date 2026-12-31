@@ -16,8 +16,8 @@ int32_t tenon_audio_input(int64_t id, int32_t sample, double value) {
     return 1;
 }
 
-// Equal-power panning in listener space. Headphones also get a fractional
-// interaural delay and a low-pass filter on the far ear.
+/** Equal-power panning in listener space. Headphones also get a fractional
+ * interaural delay and a low-pass filter on the far ear. */
 static void gains(int channels, float x, float z, float* g) {
     if (channels == 2) {
         float pan = fmaxf(-1, fminf(1, x));
@@ -25,7 +25,7 @@ static void gains(int channels, float x, float z, float* g) {
         g[1] = sqrtf(0.5f + 0.5f * pan);
         return;
     }
-    // WAVE channel order FL FR FC LFE BL BR SL SR.
+    /** WAVE channel order FL FR FC LFE BL BR SL SR. */
     static const float sx[] = {-0.5f, 0.5f, 0, 0, -0.57f, 0.57f, -1, 1};
     static const float sz[] = {-0.866f, -0.866f, -1, 0, 0.822f, 0.822f, 0, 0};
     float floor = fmaxf(0, 1 - x * x - z * z) * 0.27f;

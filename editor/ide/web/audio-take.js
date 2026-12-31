@@ -1,4 +1,4 @@
-// The output remains silent. Send mono PCM to the recorder at most once per 4096 frames.
+/** The output remains silent. Send mono PCM to the recorder at most once per 4096 frames. */
 class TenonCapture extends AudioWorkletProcessor {
     constructor(){
         super()

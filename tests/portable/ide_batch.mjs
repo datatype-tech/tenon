@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
-// Shared by the native scene editor and browser-only Stage. Use ray hits to
-// position the marquee rather than assuming the scene fits a particular screen.
+/** Shared by the native scene editor and browser-only Stage. Use ray hits to
+ * position the marquee rather than assuming the scene fits a particular screen. */
 export async function multiple({call,script,evaluate,click,until}){
     const viewport=(width,height,mobile=false)=>call('Emulation.setDeviceMetricsOverride',{width,height,mobile,deviceScaleFactor:1})
     const key=async(key,code,modifiers=0)=>{

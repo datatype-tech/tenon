@@ -1,0 +1,58 @@
+private var actor=import("engine.abilities.actor");
+private var command=import("engine.gameplay.command");
+private var list=import("std.collections");
+
+/** Input-only prediction for one actor. Acknowledgements must arrive in sequence.
+ * Hold external events until confirmation. Only the confirmed track supplies authoritative cues.
+ * @see engine.gameplay.command.Command
+ */
+var Prediction() => {
+    private var sent=list.numbers();
+    private var view=actor.Actor();
+    private var confirmed=actor.Actor();
+    var changes=0;
+    var replayed=0;
+
+    var start(book,window) => {
+        if (sent.length()!=0 || window<1 || window>240 || !book.ready) return false;
+        if (!view.start(book) || !confirmed.start(book)) return false;
+        for (i in 0..window) sent.push(0);
+        return true;
+    }
+
+    var pending() => view.ticks-confirmed.ticks;
+    var tick() => view.ticks;
+    var ack() => confirmed.ticks;
+    var read(kind,key) => view.read(kind,key);
+    var accepted(kind,key) => confirmed.read(kind,key);
+    var events() => confirmed.events;
+
+    /** Return the filtered command or -1 if the caller should wait for the server. */
+    var predict(word) => {
+        if (this.pending()>=sent.length()) return -1;
+        var cmd=command.Command();
+        if (!cmd.decode(word)) return -1;
+        sent.set(view.ticks%sent.length(),word);
+        const out=view.step(cmd);
+        return out.encode();
+    }
+
+    /** Correct the first pending input and replay the bounded suffix without publishing stale cues. */
+    var accept(sequence,word) => {
+        if (sequence!=confirmed.ticks+1 || sequence>view.ticks) return false;
+        var cmd=command.Command();
+        if (!cmd.decode(word)) return false;
+        const expected=sent.get(confirmed.ticks%sent.length());
+        confirmed.step(cmd);
+        if (expected==word) return true;
+        const end=view.ticks;
+        if (!view.reconcile(confirmed)) return false;
+        changes++;
+        while (view.ticks<end) {
+            cmd.decode(sent.get(view.ticks%sent.length()));
+            view.step(cmd);
+            replayed++;
+        }
+        return true;
+    }
+}

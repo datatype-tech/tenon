@@ -1,0 +1,21 @@
+{
+    "version": 1,
+    "duration": 6,
+    "collections": [
+        ["Metals", ["Bronze", "Ink"]]
+    ],
+    "properties": [
+        ["@Metals", "color", [
+            [0, [0.86, 0.4, 0.11], "smooth"],
+            [2, [0.038, 0.57, 0.43], "bezier", [0.28, 0.05, 0.55, 1]],
+            [4, [0.052, 0.08, 0.34], "smooth"],
+            [6, [0.86, 0.4, 0.11], "smooth"]
+        ]],
+        ["@Metals", "roughness", [
+            [0, 0.16, "linear"],
+            [2, 0.7, "smooth"],
+            [4, 0.46, "smooth"],
+            [6, 0.16, "smooth"]
+        ]]
+    ]
+}

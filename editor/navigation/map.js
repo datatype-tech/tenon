@@ -40,8 +40,8 @@ function grid() {
         context.fillRect(x,y,1.4,1.4);
     }
 }
-// A diagonal sliver can span the viewport without room for even one
-// digit. Require the whole label rectangle to be inside this convex face.
+/** A diagonal sliver can span the viewport without room for even one
+ * digit. Require the whole label rectangle to be inside this convex face. */
 function fits(p,polygon,text) {
     const w=4*text.length+4, h=9;
     let a=screen[polygon.at(-1)];
@@ -52,7 +52,7 @@ function fits(p,polygon,text) {
     }
     return true;
 }
-function cell(id,onPath) {
+function cell(id,onPath,obstructed) {
     const polygon=faces[id];
     const cost=weight(id), closed=cost===0, focus=id===hover;
     context.beginPath();
@@ -65,10 +65,10 @@ function cell(id,onPath) {
     }
     if (maxX<0 || minX>width || maxY<0 || minY>height) return;
     context.closePath();
-    context.fillStyle=closed ? "#653b41" : onPath ? "#215054" : cost>1 ? "#49413c" : "#293d54";
+    context.fillStyle=obstructed ? "#664537" : closed ? "#653b41" : onPath ? "#215054" : cost>1 ? "#49413c" : "#293d54";
     context.fill();
     if (focus) { context.fillStyle="#ffffff21"; context.fill(); }
-    context.strokeStyle=focus ? "#f2f9ff" : closed ? coral : onPath ? "#5ac8b3" : "#63819d";
+    context.strokeStyle=focus ? "#f2f9ff" : obstructed ? "#edaa71" : closed ? coral : onPath ? "#5ac8b3" : "#63819d";
     context.lineWidth=focus ? 2 : 1;
     context.stroke();
     if ((maxX-minX)>47 && (maxY-minY)>25) {
@@ -96,7 +96,8 @@ function draw() {
     context.lineJoin=context.lineCap="round";
     grid();
     const visited=new Set(result?.cells), actions=new Set(result?.links);
-    for (const id of ordered) cell(id,visited.has(id));
+    const covered=new Set(result?.obstructed);
+    for (const id of ordered) cell(id,visited.has(id),covered.has(id));
     links().forEach((link,i)=>drawLink(link,i,actions.has(i)));
     const path=(result?.points || []).map(toScreen);
     for (let i=1; i<path.length; i++) {
@@ -105,6 +106,7 @@ function draw() {
         stroke(path[i-1],path[i],ordinary ? teal : amber,3.3,ordinary?[]:[7,6]);
     }
     for (let i=1; i<path.length-1; i++) dot(path[i],4,"#162932",teal,2);
+    drawVolumes();
     const a=path[0] || toScreen(query.start), b=path.at(-1) || toScreen(query.end);
     if (Math.hypot(b[0]-a[0],b[1]-a[1])<20) {
         flag([a[0]-11,a[1]],"A",teal);
@@ -113,7 +115,8 @@ function draw() {
         flag(a,"A",teal);
         flag(b,"B",amber);
     }
-    $("hint").textContent=hover<0 ? "拖曳平移  ·  滚轮缩放" :
-        "面 " + hover + "   ·   高度 " + tag(nodes[hover][1]) + "   ·   代价 " + weight(hover);
+    $("hint").textContent=hover<0 ? navText("拖曳平移  ·  滚轮缩放", "Drag to pan  ·  Scroll to zoom") :
+        navText("面 ", "Face ") + hover + navText("   ·   高度 ", "   ·   Height ") + tag(nodes[hover][1]) + navText("   ·   代价 ", "   ·   Cost ") + weight(hover) +
+        (covered.has(hover) ? navText("  ·  临时封闭","  ·  Obstructed") : "");
 }
 function paint() { if (!frame) frame=requestAnimationFrame(draw); }

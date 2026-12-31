@@ -1,5 +1,5 @@
-// Hold one decoded candidate. The active scene owns all its imports and no
-// longer pins encoded files, even when two neighbouring cells exceed the cache.
+/** Hold one decoded candidate. The active scene owns all its imports and no
+ * longer pins encoded files, even when two neighbouring cells exceed the cache. */
 private var io=import("native.regions");
 private var assets=import("engine.assets.level");
 private var std=import("std");
@@ -11,6 +11,8 @@ var Stage() => {
     private var owner=memory.Domain();
     private var candidate=memory.Domain();
     private var scoped=false;
+    var active_domain() => owner;
+    var next_domain() => candidate;
     var supported() => owner.available();
     var manage() => {
         scoped=this.supported();
@@ -33,14 +35,14 @@ var Stage() => {
     private var events=0;
     private var spent=0;
 
-    // Only commit swaps the writable slot. A retry can discard a half-built
-    // candidate without modifying the active scene or its shared arrays.
+    /** Only commit swaps the writable slot. A retry can discard a half-built
+     * candidate without modifying the active scene or its shared arrays. */
     private var writable=import("engine.render.geometry").Storage();
     private var live=import("engine.render.geometry").Storage();
     private var commit() => {
         if (scoped) {
-            // World has already retired the old native resources and
-            // detached the donor before it transfers the new scene.
+            /** World has already retired the old native resources and
+             * detached the donor before it transfers the new scene. */
             if (owner.ready()) owner.close();
             owner=candidate;
             candidate=memory.Domain();
@@ -51,7 +53,7 @@ var Stage() => {
         writable=old;
     }
 
-    // A take transfers the scene and its native handles to World.
+    /** A take transfers the scene and its native handles to World. */
     var clear(take) => {
         if (started && !take && !failed) work.scene.release();
         work=idle;
@@ -92,7 +94,7 @@ var Stage() => {
         }
         const status=this.decode(handle,file,until,catalog,active);
         if (!candidate.leave()) return -1;
-        // Error reports belong to the caller even after cancellation.
+        /** Error reports belong to the caller even after cancellation. */
         if (status<0) error=error.repeat(1);
         return status;
     }
@@ -102,8 +104,8 @@ var Stage() => {
             if (!source.ok) return this.fail("cannot read "+file);
             work=assets.Preparation();
             work.begin(source.value,file,true);
-            // In scoped mode even the numeric storage belongs to this
-            // candidate. A root collection must never grow in a child.
+            /** In scoped mode even the numeric storage belongs to this
+             * candidate. A root collection must never grow in a child. */
             if (scoped) work.scene.geometry.borrow(active);
             else work.scene.geometry.stage(writable,active);
             work.layers.plan(catalog,region);

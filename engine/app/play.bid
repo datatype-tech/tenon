@@ -20,6 +20,7 @@ var Settings() => {
     var live_audio=true;
     var quality="auto";
     var audio="";
+    var wave_requested=false;
     var save_dir="";
     var record="";
     var replay="";
@@ -64,7 +65,7 @@ var Settings() => {
             }
             return resume_tick>0 && resume_tick<=21600000;
         }
-        if (key=="--audio-out") { audio=text; return text.ends_with(".wav"); }
+        if (key=="--audio-out") { audio=text; wave_requested=true; return text.ends_with(".wav"); }
         if (key=="--lang") { language_set=true; chinese=text=="zh"; return chinese || text=="en"; }
         if (key=="--layout") {
             if (text=="headphones") layout=0;

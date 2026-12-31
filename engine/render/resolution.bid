@@ -1,4 +1,4 @@
-// Width and height presets for 16:9 delivery. DCI is listed separately.
+/** Width and height presets for 16:9 delivery. DCI is listed separately. */
 var width(name) => {
     const key=name.lower();
     if (key=="1k") return 1024;
@@ -22,8 +22,8 @@ var height(name) => {
 }
 
 var plan(c,frames,backend) => {
-    const w=c.internal(c.width);
-    const h=c.internal(c.height);
+    const w=c.trace_width();
+    const h=c.trace_height();
     const pixels=w*h;
     const temporal=c.stage.temporal && !c.stage.ngx;
     const target=temporal ? c.width*c.height*(frames>1 ? 32 : 16) :
@@ -34,6 +34,7 @@ var plan(c,frames,backend) => {
     const mib=double(pixels*(64+history+filter)+target)/1048576.0;
     print("Tenon | plan | {num}x{num} | {num} samples/pixel | {num} frame(s)\n",
         c.width,c.height,samples*c.supersample*c.supersample,frames);
+    if (c.stage.ngx) print("DLSS planning estimate. The driver negotiates final dimensions on startup.\n");
     if (target!=0) print("Render and AOV dimensions: {num}x{num}\n",w,h);
     print("Camera samples/frame: {num} | Host film buffers: {double} MiB\n",pixels*samples,mib);
     print("Excludes scene, device buffers, display and export. No frames rendered.\n");

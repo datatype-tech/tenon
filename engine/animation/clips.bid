@@ -12,7 +12,7 @@ var Clips() => {
     var names=c.strings();
     var duration=c.doubles();
     private var ranges=c.numbers();
-    // Track: node, pose offset, path, interpolation, dimensions, key count, time and data offsets.
+    /** Track: node, pose offset, path, interpolation, dimensions, key count, time and data offsets. */
     private var tracks=c.numbers();
     private var times=c.doubles();
     private var data=c.doubles();
@@ -69,7 +69,7 @@ var Clips() => {
         return true;
     }
 
-    // Pack clips from another document. Pose offsets include that actor's morph weights.
+    /** Pack clips from another document. Pose offsets include that actor's morph weights. */
     var copy_to(destination,node,offset) => destination.append(node,offset,names,duration,
         ranges,tracks,times,data);
     var append(node,offset,labels,lengths,limits,channels,keys,values) => {

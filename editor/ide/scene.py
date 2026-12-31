@@ -1,7 +1,6 @@
 """Ray-traced editing. Export only the engine's snapshot, colour image and pick IDs."""
 import base64
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -40,7 +39,7 @@ def picture(report):
             "cols": width, "rows": height}
 
 
-def draft(project, data):
+def draft(project, data, *, native=False):
     level = locate(project.root, data.get("path"))
     if data.get("swatch") is True and level.name.endswith(".material.json"):
         level = level.with_name("TenonFinish.tnm")
@@ -48,10 +47,22 @@ def draft(project, data):
         raise ValueError("请选择 TML 场景")
     width = data.get("width", 1280)
     if type(width) is not int or (width not in (640, 960, 1280, 1600, 1920) and
-                                  not (width == 320 and "film" in data) and
+                                  not (width == 320 and ("film" in data or native)) and
                                   not (width == 224 and data.get("swatch") is True)):
         raise ValueError("不支持的视口尺寸")
     return Draft(project.app, level, width, width * 9 // 16), encode(data.get("text"))
+
+
+def adjust_camera(view, source, data, doc):
+    if "camera" in data:
+        camera = data["camera"]
+        if not isinstance(camera, dict) or set(camera) - {"pos", "target", "fov", "aperture", "focus"}:
+            raise ValueError("相机参数不正确")
+        lens = next((n for n in doc.nodes.values() if n["values"].get("type") == "camera"), None)
+        if not lens:
+            raise ValueError("当前场景没有可调整的相机")
+        source = view.apply(source, [{"op": "set", "entity": lens["name"], "fields": camera}])
+    return source
 
 
 def scene(project, data):
@@ -62,14 +73,7 @@ def scene(project, data):
     doc = Document(project.app, view.level, text)
     if data.get("outline") is True:
         return {"text": text, "nodes": list(doc.nodes.values())}
-    if "camera" in data:
-        camera = data["camera"]
-        if not isinstance(camera, dict) or set(camera) - {"pos", "target", "fov", "aperture", "focus"}:
-            raise ValueError("相机参数不正确")
-        lens = next((n for n in doc.nodes.values() if n["values"].get("type") == "camera"), None)
-        if not lens:
-            raise ValueError("当前场景没有可调整的相机")
-        source = view.apply(source, [{"op": "set", "entity": lens["name"], "fields": camera}])
+    source = adjust_camera(view, source, data, doc)
     if data.get("swatch") is True:
         image = view.preview(source, data.get("photo") is True, image_only=True)
         return {"image": base64.b64encode(image).decode("ascii"), "model": {"backend": "CPU"}}
@@ -93,63 +97,8 @@ def publish(project, data):
 
 
 def model(project, data):
-    path = locate(project.root, data.get("path"))
-    if path.suffix.lower() not in (".glb", ".gltf"):
-        raise ValueError("请选择 glTF 2.0 模型")
-    width, clip, time = data.get("width", 960), data.get("clip", ""), data.get("time", 0)
-    if type(width) is not int or width not in (320, 640, 960, 1280, 1600, 1920):
-        raise ValueError("不支持的模型预览尺寸")
-    shape = data.get("shape", "wide")
-    if shape not in ("wide", "square", "portrait"):
-        raise ValueError("不支持的模型画幅")
-    height = width * 9 // 16 if shape == "wide" else width if shape == "portrait" else width * 3 // 4
-    if shape != "wide":
-        width = width * 3 // 4
-    if not isinstance(clip, str) or len(clip) > 256 or "\0" in clip or clip.startswith("-"):
-        raise ValueError("无效的动画片段")
-    if type(time) not in (float, int) or not 0 <= time <= 86400:
-        raise ValueError("无效的动画时间")
-    with tempfile.TemporaryDirectory(prefix="tenon-model-") as folder:
-        out = Path(folder)
-        args = ["--clip", clip or "bind", "--time", str(time), "--once"]
-        motion = data.get("motion")
-        if motion is not None:
-            if not isinstance(motion, str) or len(motion.encode("utf-8")) > 2*1024*1024 or clip or time:
-                raise ValueError("动画图输入无效")
-            probe = out / "pose.json"
-            probe.write_text(motion, encoding="utf-8")
-            args = ["--motion-pose", probe]
-        camera = data.get("camera")
-        if camera is not None:
-            def vector(v):
-                return isinstance(v, list) and len(v) == 3 and all(
-                    type(x) in (float, int) and -1e8 <= x <= 1e8 for x in v)
-            if not isinstance(camera, dict) or not all(vector(camera.get(k)) for k in ("pos", "target")):
-                raise ValueError("无效的模型相机位置")
-            fov = camera.get("fov")
-            if type(fov) not in (float, int) or not 1 <= fov <= 175:
-                raise ValueError("无效的模型相机视角")
-            duration = max(1, math.ceil(time))
-            key = [camera["pos"], camera["target"], fov, 1, 0, True]
-            lens = dict(version=1, duration=duration, fade=0, bars=False,
-                        camera=[[0, *key], [duration, *key]])
-            target = out / "lens.json"
-            target.write_text(json.dumps(lens))
-            args += ["--timeline", target]
-        report = out / "frame.html"
-        output = engine(project.app, "render", "--scene", path, "--headless", "--backend", "cpu", "--quality", "live",
-                        "--tone", "filmic", "--width", str(width), "--height", str(height),
-                        *args, "--inspect", report, "-o", out / "frame.png")
-        state = {}
-        if motion is not None:
-            prefix = b"Tenon pose | "
-            raw = next((line[len(prefix):] for line in output.splitlines() if line.startswith(prefix)), None)
-            if not raw:
-                raise ValueError("引擎未输出动画状态")
-            state["motion"] = json.loads(raw)
-        result = report.read_bytes()
-        return {**state, "model": json.loads(block(result, b"snapshot")[1]),
-                "image": block(result, b"beauty")[1].decode("ascii")}
+    from . import model_view
+    return model_view.model(project, data, block)
 
 
 def thumbnail(project, name, full=False):

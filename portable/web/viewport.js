@@ -1,5 +1,5 @@
-// Retain the long edge on phones which start in portrait. Wait for
-// browser chrome and fullscreen animations to settle before reallocating.
+/** Retain the long edge on phones which start in portrait. Wait for
+ * browser chrome and fullscreen animations to settle before reallocating. */
 export function viewport(canvas, query, limit, number, instance, display, remap) {
     let automatic = !limit && !query.has('width') && !query.has('height');
     function pixels() {
@@ -31,8 +31,8 @@ export function viewport(canvas, query, limit, number, instance, display, remap)
         }
         return wanted!==canvas.width && now-changed>=140;
     }
-    // The frame scheduler drains any queued GPU work before entering here.
-    // Only switch sizes when the game has obtained a new pixel buffer.
+    /** The frame scheduler drains any queued GPU work before entering here.
+     * Only switch sizes when the game has obtained a new pixel buffer. */
     function apply(now) {
         const height = wanted * 9 / 16;
         if (!instance().tenon_resize(wanted,height)) {

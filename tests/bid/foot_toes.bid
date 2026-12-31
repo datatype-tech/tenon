@@ -1,0 +1,105 @@
+/** Validate joint placement, bounded clearance and missing contact on a skinned character. */
+private var test=import("std.test");
+private var process=import("std.process");
+private var json=import("std.json");
+private var math=import("std.math");
+private var fk=import("engine.animation.motion");
+private var m=import("engine.core.math3");
+private var path=import("engine.animation.match_path");
+private var p=import("engine.physics.world");
+private var matcher=import("engine.animation.matching");
+private var bend=import("engine.animation.foot_bend");
+private const left="{\"foot\":\"FootL\",\"joint\":\"ToeL\",\"limit\":35}";
+private const right="{\"foot\":\"FootR\",\"joint\":\"ToeR\",\"limit\":10}";
+private var near(a,b) => math.abs(a-b)<1e-5;
+
+private var document(text,toes) => json.parse(text.replace("\"feet\":",
+    "\"sole\":{},\"toes\":"+toes+",\"feet\":"));
+
+/** A fresh round trip through the solved toe bone, independent of the fit equations. */
+private var points(rig,a,i) => {
+    const ankle=a.ends.get(i);
+    const joint=a.sole.toes.joint(i);
+    const rest=fk.chain(rig.skeleton,rig.skeleton.rest,ankle);
+    const sole=a.sole.transform(i,fk.joint(rig,ankle));
+    const toe=m.compose(fk.joint(rig,joint),m.inverse(fk.chain(rig.skeleton,rig.skeleton.rest,joint)));
+    const back=m.point(sole,[rest[3],0.0,rest[11]-0.07]);
+    const front=m.point(toe,[rest[3],0.0,rest[11]+0.16]);
+    return [back[1],front[1],front[0],front[2]];
+}
+
+private var contact(rig,doc,hz) => {
+    rig.reset();
+    var player=matcher.Matcher();
+    if (!player.load(rig,doc)) { print("load {str}\n",player.error); return false; }
+    const a=player.plan.support;
+    const dt=1.0/double(hz);
+    for (k in 0..hz) {
+        for (i in 0..2) if (!a.sole.samples(i,15,[0.0,0.02,0.02,0.0,0.0],path.origin)) return false;
+        if (!player.advance(rig,dt,0.0,0.0,0.0)) return false;
+    }
+    const l=points(rig,a,0); const r=points(rig,a,1);
+    const angle=a.sole.toes.angle(0)/m.radians(1.0);
+    print("toes | {num} Hz | left {double} degrees | heel {double} | tip {double} | right {double} {double}\n",
+        hz,angle,l[0],l[1],r[0],r[1]);
+    if (!a.locked(0) || !a.locked(1) || angle<=10.0 || angle>=35.0 ||
+        !near(a.sole.toes.angle(1),m.radians(10.0))) return false;
+    for (i in 0..2) if (!near(a.sole.toes.angle(i),a.sole.toes.measured(rig,i))) return false;
+    if (!near(l[0],0.0) || !near(l[1],0.02) || r[0]<=0.01 || !near(r[1],0.02)) return false;
+    for (i in 0..2) if (!a.sole.samples(i,15,[0.0,-2.0,-2.0,0.0,0.0],path.origin)) return false;
+    if (!player.advance(rig,dt,0.0,0.0,0.0) || a.sole.toes.engaged(0) ||
+        !near(a.sole.toes.angle(0),0.0)) return false;
+    return player.advance(rig,dt,0.0,0.0,0.0) && !a.sole.active(1);
+}
+
+private var scene(rig,doc,mode) => {
+    rig.reset();
+    var player=matcher.Matcher();
+    if (!player.load(rig,doc)) return false;
+    const a=player.plan.support;
+    var world=p.Space();
+    if (!world.open_with([0.0,0.0,0.0],mode)) return false;
+    const ground=world.box(p.fixed,[0.0,-0.3,0.0],[4.0,0.6,4.0],0.0);
+    const edge=world.box(p.fixed,[0.0,0.01,0.63],[1.0,0.02,1.0],0.0);
+    if (ground<=0 || edge<=0) return false;
+    for (k in 0..35) {
+        if (!a.sole.cast(world,[0.0,0.0,0.0],0.0) || !player.advance(rig,1.0/60.0,0.0,0.0,0.0))
+            return false;
+    }
+    const l=points(rig,a,0);
+    const hit=world.cast([l[2],0.5,l[3]],[0.0,-1.0,0.0],0);
+    world.close();
+    return a.locked(0) && near(l[0],0.0) && near(l[1],0.02) && near(l[1],0.5-hit);
+}
+
+private var constraints() => {
+    var h=bend.Hinge();
+    h.pivot=0.12; h.height=0.056; h.limit=m.radians(60.0);
+    for (pitch in [-0.75,-0.2,0.0,0.2,0.75]) {
+        const up=math.sqrt(1.0-pitch*pitch);
+        for (v in [0.15,0.18,0.23]) for (angle in [0.2,0.4,0.6]) {
+            h.set(angle);
+            const target=h.rise(v)*up+(h.forward(v)-v)*pitch;
+            if (target>1e-6 && !near(h.minimum(v,target,pitch,up),angle)) return false;
+        }
+    }
+    return true;
+}
+
+var main() => {
+    var model=import("engine.assets.gltf").Import(process.arg(1));
+    const text=import("std.fs").read(process.arg(2));
+    const doc=document(text,"["+left+","+right+"]");
+    const rig=model.scene.rig;
+    test.assert(constraints(),"exact toe height at different ankle pitches");
+    for (hz in [30,60,120]) test.assert(contact(rig,doc,hz),"independent caps, lifted toe and clearance");
+    for (mode in [p.shared,p.jolt]) test.assert(scene(rig,doc,mode),"recast at the articulated toe");
+    for (bad in ["[]","["+left+","+left+"]","["+left.replace("ToeL","ToeR")+"]",
+        "["+left.replace("35","70")+"]","["+left.replace("FootL","FootZ")+"]",
+        "["+left.replace("ToeL","FootL")+"]","["+left.replace("ToeL","HandL")+"]"]) {
+        var player=matcher.Matcher();
+        test.assert(!player.load(rig,document(text,bad)),"reject invalid toe plan");
+    }
+    model.scene.release();
+    return test.report();
+}

@@ -7,7 +7,7 @@ var dimensions(t) => {
     return size;
 }
 
-// Project a face grid onto a smaller box with a constant world-space fillet.
+/** Project a face grid onto a smaller box with a constant world-space fillet. */
 private var corner(size,r,axis,side,u,v) => {
     var p=[0.0,0.0,0.0];
     var core=[0.0,0.0,0.0];

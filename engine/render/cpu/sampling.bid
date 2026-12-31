@@ -5,8 +5,8 @@ const stride=2654435769;
 const far=1000000.0;
 private const span=4294967296;
 
-// Arithmetic permutation shared with GLSL. Each dimension has a fixed
-// address so skipping a shadow ray never changes later bounce samples.
+/** Arithmetic permutation shared with GLSL. Each dimension has a fixed
+ * address so skipping a shadow ray never changes later bounce samples. */
 var hash(x) => {
     var n=(x%span+span)%span;
     n=(n*747796405+2891336453)%span;
@@ -15,8 +15,8 @@ var hash(x) => {
     return n;
 }
 var uniform(seed) => double(hash(seed)/256)/16777216.0;
-// Fixed-point rotation keeps the stratified camera samples identical to
-// the shader, including the last stratum on a long exposure.
+/** Fixed-point rotation keeps the stratified camera samples identical to
+ * the shader, including the last stratum on a long exposure. */
 var rotated(seed,i,increment) => double((hash(seed)/256+i*increment)%16777216)/16777216.0;
 var aperture(seed,i,count) => {
     const r=math.sqrt((i+uniform(seed))/count);
@@ -41,11 +41,22 @@ var cosine(n,seed) => {
 
 var read(a,i) => [a.get(i),a.get(i+1),a.get(i+2)];
 var times(a,b) => [a[0]*b[0],a[1]*b[1],a[2]*b[2]];
-var clamp(x,a,b) => math.max(a,math.min(b,x));
-var peak(v) => math.max(v[0],math.max(v[1],v[2]));
+var clamp(x,a,b) => {
+    const upper=x<b ? x : b;
+    return upper>a ? upper : a;
+}
+/** Inline the scalar comparisons on the inner light and path loops. */
+var peak(v) => {
+    const a=v[0]>v[1] ? v[0] : v[1];
+    return a>v[2] ? a : v[2];
+}
 var mix(a,b,t) => m.add(m.mul(a,1.0-t),m.mul(b,t));
 var reflect(d,n) => m.sub(d,m.mul(n,2.0*m.dot(d,n)));
-var offset(p) => math.max(0.00015,peak([math.abs(p[0]),math.abs(p[1]),math.abs(p[2])])*0.000002);
+private var magnitude(x) => x<0.0 ? -x : x;
+var offset(p) => {
+    const size=peak([magnitude(p[0]),magnitude(p[1]),magnitude(p[2])])*0.000002;
+    return size>0.00015 ? size : 0.00015;
+}
 var smooth(a,b,t) => {
     const f=clamp((t-a)/(b-a),0.0,1.0);
     return f*f*(3.0-2.0*f);

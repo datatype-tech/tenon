@@ -1,0 +1,151 @@
+private var stateful=import("engine.abilities.state");
+private var resolve=import("engine.abilities.resolution");
+
+/** A local checkpoint holds no engine handles, listeners, audiovisual events or project files.
+ * Only a checkpoint from the same definition may be restored, never deserialize one from a peer.
+ */
+private var Checkpoint() => {
+    var data=stateful.State();
+    var signature="";
+    var ticks=0;
+}
+
+/** Fixed-step ability component. Actors may share a compiled book, never their cooldowns or resources. */
+var Actor() => {
+    var book=import("engine.abilities.book").Book();
+    var events=stateful.Events();
+    var ticks=0;
+    private var state=stateful.State();
+    private var started=false;
+
+    var start(compiled) => {
+        if (started || !compiled.ready) return false;
+        book=compiled;
+        state.initialize(book);
+        started=true;
+        return true;
+    }
+    var parse(text) => {
+        if (started) return false;
+        book=import("engine.abilities.book").Book();
+        return book.parse(text) && this.start(book);
+    }
+    var ready() => started;
+    /** Reset the fixed clock and all mutable state while keeping the compiled definition. */
+    var reset() => {
+        if (!started) return false;
+        state.reset(book);
+        ticks=0;
+        events.clear();
+        return true;
+    }
+    /** Clear only transient outputs. Timers and queued inputs are frozen while a game is paused. */
+    var suspend() => {
+        events.clear();
+        for (i in 0..state.committed.length()) {
+            state.committed.set(i,false);
+            state.reasons.set(i,"");
+        }
+    }
+    var read(kind,key) => started ? state.read(book.stats,kind,book.slot(kind,key)) : 0;
+    var value(key) => this.read("attribute",key);
+    var tagged(key) => this.read("tag",key)!=0;
+    var fired(key) => this.read("fired",key)!=0;
+    var base(key) => {
+        const slot=book.stats.names.get(key);
+        return !started || slot<0 ? 0 : state.values.get(slot);
+    }
+    var add(key,amount) => {
+        const slot=book.stats.names.get(key);
+        if (!started || slot<0 || !import("engine.abilities.schema").integer(double(amount),-1000000,1000000)) return false;
+        state.add(book.stats,slot,num(amount));
+        return true;
+    }
+    var flag(key,on) => {
+        const slot=book.tags.get(key);
+        if (!started || slot<0) return false;
+        state.flags.set(slot,on);
+        return true;
+    }
+
+    /** Returns an empty string if an action could start now. */
+    var reason(key) => {
+        const i=book.actions.names.get(key);
+        if (!started || i<0) return "unknown";
+        if (state.casting.get(i)>0) return "casting";
+        return resolve.reason(state,book,i);
+    }
+    var rejected(key) => {
+        const i=book.actions.names.get(key);
+        return !started || i<0 ? "unknown" : state.reasons.get(i);
+    }
+    /** Queue one attempt. Conditions and resources are checked during the next fixed step. */
+    var request(key) => {
+        const i=book.actions.names.get(key);
+        if (!started || i<0 || state.casting.get(i)>0 || state.requested.get(i)) return false;
+        state.requested.set(i,true);
+        return true;
+    }
+    var interrupt(key) => {
+        const i=book.actions.names.get(key);
+        if (!started || i<0 || state.casting.get(i)==0 || state.cancelled.get(i)) return false;
+        state.cancelled.set(i,true);
+        return true;
+    }
+
+    /** Test a target at contact time, including any immunity acquired during travel. */
+    var impact_reason(key) => started ? resolve.impact_reason(state,book,book.actions.names.get(key)) : "unknown";
+    var receive(key) => {
+        const slot=book.actions.names.get(key);
+        if (!started || resolve.impact_reason(state,book,slot)!="") return false;
+        resolve.deliver(state,events,book,slot);
+        return true;
+    }
+
+    var step(cmd) => {
+        if (!started) return cmd;
+        ticks++;
+        return resolve.step(state,events,book,cmd,ticks);
+    }
+
+    var apply(world) => {
+        if (!started) return false;
+        const b=book.bindings;
+        for (i in 0..b.slots.length()) {
+            const v=state.read(book.stats,b.kinds.get(i),b.slots.get(i));
+            const x=b.offsets.get(i)+double(v)*b.scales.get(i);
+            const y=x>1000000.0 ? 1000000.0 : (x< -1000000.0 ? -1000000.0 : x);
+            if (!import("engine.logic.output").apply(world,b.objects.get(i),b.fields.get(i),y)) return false;
+        }
+        return true;
+    }
+
+    /** Copy an actor with the same definition directly into this actor's preallocated state.
+     * Reconciliation must not grow the heap per rejected frame or publish predicted cues again.
+     */
+    var reconcile(other) => {
+        if (!started || !other.ready() || other.book.signature!=book.signature) return false;
+        state.copy_from(other.state);
+        ticks=other.ticks;
+        events.clear();
+        return true;
+    }
+
+    var snapshot() => {
+        var out=Checkpoint();
+        if (started) {
+            out.signature=book.signature;
+            out.ticks=ticks;
+            out.data.initialize(book);
+            out.data.copy_from(state);
+        }
+        return out;
+    }
+    var restore(snapshot) => {
+        if (!started || snapshot.signature!=book.signature) return false;
+        state.copy_from(snapshot.data);
+        ticks=snapshot.ticks;
+        events.clear();
+        return true;
+    }
+}

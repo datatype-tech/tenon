@@ -1,0 +1,53 @@
+/** Validate and index the circular bounds and dependencies of one world. */
+private var std=import("std");
+private var math=import("std.math");
+private var path=import("std.path");
+private var io=import("native.regions");
+private var fields=import("engine.tml.fields");
+private var c=import("std.collections");
+
+private var layers=import("engine.assets.layers");
+private var payload(name) => {
+    for (suffix in [".glb",".gltf",".bin",".jpg",".jpeg",".png",".hdr",".tgi"])
+        if (name.ends_with(suffix)) return layers.local(name);
+    return false;
+}
+
+var Manifest() => {
+    var groups=layers.Catalog();
+    var layer_count(index) => groups.size(index);
+    private var names=c.strings();
+    var levels=c.strings();
+    var count() => names.length();
+    var name(index) => index>=0 && index<names.length() ? names.get(index) : "";
+    var clear() => {
+        groups.clear(); names.clear(); levels.clear();
+    }
+    var record(handle,folder,item,size) => {
+        if (item.kind()!="object") return "expected a region";
+        var values=fields.Fields(item);
+        const title=values.text("name","");
+        const file=values.text("level","");
+        const x=values.number("x",0.0);
+        const z=values.number("z",0.0);
+        const radius=values.number("radius",0.0);
+        const files=std.result(item.get("files"));
+        if (values.error!="" || title=="" || !file.ends_with(".tnm") || !layers.local(file) ||
+            !math.finite(x) || !math.finite(z) || !(radius>0.0 && radius<=1e9) ||
+            !files.ok || files.value.kind()!="array" || files.value.length()>8192)
+            return "invalid region "+title;
+        if (!groups.record(folder,item)) return "invalid layers in "+title;
+        for (other in names) if (other==title) return "duplicate region "+title;
+        for (i in 0..files.value.length()) {
+            const asset=std.result(files.value.at(i).string());
+            if (!asset.ok || !payload(asset.value)) return "invalid region file in "+title;
+            const result=io.add(handle,names.length(),path.join(folder,asset.value));
+            if (result<0) return "region exceeds budget_kib: "+title;
+            if (result==0) return "cannot stream "+asset.value;
+        }
+        if (io.bounds(handle,names.length(),size,x,z,radius)!=1) return "cannot index region "+title;
+        names.push(title);
+        levels.push(path.join(folder,file));
+        return "";
+    }
+}

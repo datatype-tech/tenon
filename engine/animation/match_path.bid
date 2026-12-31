@@ -1,0 +1,96 @@
+/** XZ translation followed by heading sine and cosine. Positive turns point towards +X. */
+private var math=import("std.math");
+private var trig=import("native.trig");
+private var m=import("engine.core.math3");
+const origin=[0.0,0.0,0.0,1.0];
+
+var frame(t) => {
+    const n=math.sqrt(t[2]*t[2]+t[10]*t[10]);
+    if (!(n>1e-10 && math.finite(n))) return [0.0,0.0,0.0,0.0];
+    return [t[3],t[11],t[2]/n,t[10]/n];
+}
+var compose(a,b) => [
+    a[0]+a[3]*b[0]+a[2]*b[1],a[1]-a[2]*b[0]+a[3]*b[1],
+    a[2]*b[3]+a[3]*b[2],a[3]*b[3]-a[2]*b[2]
+];
+var relative(a,b) => [
+    a[3]*(b[0]-a[0])-a[2]*(b[1]-a[1]),a[2]*(b[0]-a[0])+a[3]*(b[1]-a[1]),
+    a[3]*b[2]-a[2]*b[3],a[3]*b[3]+a[2]*b[2]
+];
+
+/** Integrate constant local velocity along an arc, including the straight-line limit. */
+var steer(x,z,turn,t) => {
+    const w=m.radians(turn);
+    const a=w*t;
+    const s=math.sin(a);
+    const c=math.cos(a);
+    const forward=math.abs(a)<1e-5 ? t*(1.0-a*a/6.0) : s/w;
+    const side=math.abs(a)<1e-5 ? t*a*0.5 : (1.0-c)/w;
+    return [x*forward+z*side,z*forward-x*side,s,c];
+}
+
+/** Repeating a turning cycle rotates its next displacement too. */
+var repeat_pose(cycle,n) => {
+    var result=origin;
+    var step=cycle;
+    var count=n;
+    while (count>0) {
+        if (count%2==1) result=compose(result,step);
+        step=compose(step,step);
+        count=count/2;
+    }
+    return result;
+}
+private var interpolate(a,b,f) => {
+    const v=relative(a,b);
+    const yaw=trig.atan2(v[2],v[3])*f;
+    return compose(a,[v[0]*f,v[1]*f,math.sin(yaw),math.cos(yaw)]);
+}
+
+var Track() => {
+    private var keys=import("std.collections").doubles();
+    private var start=0;
+    private var count=0;
+    private var basis=origin;
+    private var pose(i) => {
+        const j=(start+i)*4;
+        return [keys.get(j),keys.get(j+1),keys.get(j+2),keys.get(j+3)];
+    }
+    var begin() => { start=keys.length()/4; count=0; }
+    var record(value) => {
+        if (!(value[2]*value[2]+value[3]*value[3]>0.99)) return false;
+        if (keys.length()==start*4) basis=value;
+        else count++;
+        for (v in relative(basis,value)) {
+            if (!math.finite(v)) return false;
+            keys.push(v);
+        }
+        return true;
+    }
+
+    /** Include the end sample for accurate displacement at the seam. Times are in sample units. */
+    private var at(t,loop) => {
+        const end=this.pose(count);
+        if (!loop && t>=double(count)) return end;
+        const laps=num(math.floor(t/double(count)));
+        const u=math.max(0.0,t-double(count*laps));
+        const left=num(math.min(double(count-1),math.floor(u)));
+        const local=interpolate(this.pose(left),this.pose(left+1),u-double(left));
+        return laps==0 ? local : compose(repeat_pose(end,laps),local);
+    }
+    var forecast(row,offset,loop) => relative(this.pose(row),this.at(double(row)+offset,loop));
+
+    /** Each clip contributes one extra endpoint before the next clip's basis. */
+    var delta(plan,id,from,to) => {
+        const base=id*3;
+        if (plan.driven.get(id)) {
+            const dt=plan.loops.get(id) ? to-from : math.min(plan.spans.get(id),to)-from;
+            return steer(plan.travel.get(base),plan.travel.get(base+1),plan.travel.get(base+2),dt);
+        }
+        start=plan.starts.get(id)+id;
+        count=plan.starts.get(id+1)-plan.starts.get(id);
+        const period=plan.periods.get(id);
+        const a=this.at(from/period,plan.loops.get(id));
+        return relative(a,this.at(to/period,plan.loops.get(id)));
+    }
+}

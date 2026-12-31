@@ -36,10 +36,18 @@ def reference(checkout):
              "箭头左边是参数类型，右边是返回类型。Bid 调用时只写值。列表包含重载、常量及编译器提供的特殊调用。",
              "", f"由 [Bid 0.5.0 标准库函数签名表]({url}) 整理。平台相关接口以 Linux 运行时为准。",
              "各导出目标的可用能力还取决于运行库和宿主。", ""]
+    common = lines[1:]
+    lines.extend(["[数学、文件、线程、网络和原生接口](bid-platform.md)", ""])
+    second = ["# Bid 数学和系统接口", *common, "[基础类型、字符串、JSON 和集合](bid-api.md)", ""]
+    pages = {GUIDE: lines, GUIDE.with_name("bid-platform.md"): second}
+    page = lines
     for mod, (title, entries) in sections.items():
-        lines.extend([f"## {mod} · {title}", "", "```text", *entries, "```", ""])
-    lines.extend(["## 文档许可", "", "```text", license_text, "```", ""])
-    return "\n".join(lines)
+        if mod == "std.math":
+            page = second
+        page.extend([f"## {mod} · {title}", "", "```text", *entries, "```", ""])
+    for page in pages.values():
+        page.extend(["## 文档许可", "", "```text", license_text, "```", ""])
+    return {path: "\n".join(content) for path, content in pages.items()}
 
 
 if __name__ == "__main__":
@@ -47,9 +55,9 @@ if __name__ == "__main__":
     parser.add_argument("bid", type=Path)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    text = reference(args.bid)
-    if args.check:
-        if GUIDE.read_text("utf-8") != text:
-            raise SystemExit("Bid 速查表需要更新")
-    else:
-        GUIDE.write_text(text, encoding="utf-8")
+    for path, text in reference(args.bid).items():
+        if args.check:
+            if path.read_text("utf-8") != text:
+                raise SystemExit(f"Bid 速查表需要更新 {path.name}")
+        else:
+            path.write_text(text, encoding="utf-8")

@@ -1,5 +1,7 @@
 """Local preview of the built files only, never a project directory."""
 import argparse
+import os
+import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -31,10 +33,21 @@ class Preview(SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+def stop_at_eof(server):
+    """Exit with a preview host that owns stdin, including after an interrupted run."""
+    try:
+        while os.read(0, 4096):
+            pass
+    except OSError:
+        pass
+    server.shutdown()
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("directory", type=Path)
     p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--exit-on-eof", action="store_true", help="stop when the host closes stdin")
     a = p.parse_args()
     if not 0 <= a.port <= 65535:
         p.error("port must be in [0,65535]")
@@ -44,7 +57,9 @@ if __name__ == "__main__":
         with ThreadingHTTPServer(("127.0.0.1", a.port),
              lambda *args: Preview(*args, directory=str(root))) as server:
             print(f"Tenon  http://127.0.0.1:{server.server_port}/", flush=True)
-            server.serve_forever()
+            if a.exit_on_eof:
+                threading.Thread(target=stop_at_eof, args=(server,), daemon=True).start()
+            server.serve_forever(0.1 if a.exit_on_eof else 0.5)
     except KeyboardInterrupt:
         pass
     except (OSError, ValueError) as error:

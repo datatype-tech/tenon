@@ -1,14 +1,15 @@
-import {$,act,file,dir,base,join,el,span,btn,icon,blank,ext,input,state as S,on,guard,dirty,tabFor,fileIcon,setting,
+import {tr,$,act,file,dir,base,join,el,span,btn,icon,blank,ext,input,state as S,on,guard,dirty,tabFor,fileIcon,setting,
     emit,phone,within,toast,debounce} from './core.js'
 import {draggable,drop} from './operations.js'
+import {hierarchyView} from './hierarchy-views.js'
 import {togglePick} from './selection.js'
 import {menu} from './dialogs.js'
 const expanded=new Set(['','game','assets','prefabs','$sdk','$sdk/engine'])
 const folded=new Set()
 const filters={}
-const sections={files:'工程文件',hierarchy:'场景层级',library:'引擎与文档',debug:'运行和调试',search:'全局搜索'}
+const sections={files:tr('工程文件','Project files'),hierarchy:tr('场景层级','Scene hierarchy'),library:tr('引擎与文档','Engine and guides'),debug:tr('运行和调试','Run and debug'),search:tr('全局搜索','Search in project')}
 export const entities={group:'Folder',camera:'Camera',sky:'Cloud',sun:'Sun',point:'Lightbulb',light:'Lightbulb',spot:'Lightbulb',
-    rect:'Lightbulb',model:'Cuboid',material:'SwatchBook',plane:'Layers',cylinder:'Cylinder',ring:'Circle',sphere:'CircleDot',level:'Box'}
+    rect:'Lightbulb',terrain:'Map',effect:'Sparkles',model:'Cuboid',material:'SwatchBook',plane:'Layers',cylinder:'Cylinder',ring:'Circle',sphere:'CircleDot',level:'Box'}
 function treeRow(name,depth,branch,open,marker,selected,id) {
     const row=el('div','tree-row row'+(selected?' current':''))
     row.dataset.id=id;row.tabIndex=0;row.style.setProperty('--level',depth)
@@ -80,7 +81,7 @@ function filesTree(list,filter,library) {
         }
     }
     append('',0)
-    if(!results.length)list.append(blank(key?'Search':'Folder',key?'没有匹配的文件':'正在读取模块…'))
+    if(!results.length)list.append(blank(key?'Search':'Folder',key?tr('没有匹配的文件','No matching files'):tr('正在读取模块…','Reading modules…')))
     else list.append(...results)
     if(!library)drop(list,'')
 }
@@ -89,7 +90,9 @@ function refreshTree() {
     if(!list)return
     const y=list.scrollTop
     list.replaceChildren()
-    if(side==='hierarchy')act.hierarchy(list,filters[side]||'',treeRow,folded)
+    const view=hierarchyView(side)
+    if(view)view.tree(list,filters[view.key]||'',treeRow,entities)
+    else if(side==='hierarchy')act.hierarchy(list,filters[side]||'',treeRow,folded)
     else filesTree(list,filters[side]||'',side==='library')
     list.scrollTop=y
 }
@@ -118,29 +121,36 @@ function drawSide(){
     if(name==='debug'||name==='search')return act[name+'Pane'](body,actions)
     const add=(key,title,fn)=>actions.append(btn(key,title,fn,'','tiny',15))
     if(name==='files'){
-        add('FilePlus','新建文件',e=>act.newMenu(e.target.closest('button'),dir(S.tab?.path)))
-        add('FolderPlus','新建文件夹',()=>act.newFile('dir',''))
-        add('RefreshCw','刷新',()=>act.refresh(true))
+        add('FilePlus',tr('新建文件','New file'),e=>act.newMenu(e.target.closest('button'),dir(S.tab?.path)))
+        add('FolderPlus',tr('新建文件夹','New folder'),()=>act.newFile('dir',''))
+        add('RefreshCw',tr('刷新','Refresh'),()=>act.refresh(true))
     }
-    if(name==='hierarchy'){
-        const multi=btn('CheckCheck','多选实体 · Ctrl 单击增减，Shift 单击连续选择',()=>togglePick(),'','tiny',15)
+    const hierarchy=name==='hierarchy',view=hierarchyView(name),plain=!view
+    if(view){
+        if(view.title)head.querySelector('h2').textContent=view.title
+        view.header(body,add)
+    }
+    else if(name==='hierarchy'){
+        const multi=btn('CheckCheck',tr('多选实体 · Ctrl 单击增减，Shift 单击连续选择','Ctrl-click to toggle an entity, Shift-click to select a range'),()=>togglePick(),'','tiny',15)
         multi.id='multi-pick'
         multi.setAttribute('aria-pressed',!!S.multiPick)
         actions.append(multi)
-        add('Plus','添加实体',e=>act.entityMenu(e.target.closest('button')))
+        add('Plus',tr('添加实体','Add entity'),e=>act.entityMenu(e.target.closest('button')))
         const scene=S.scene?.path
-        const title=btn('Box',scene||'选择场景',e=>act.sceneMenu(e.target.closest('button')),scene?base(scene):'选择场景','level-title',16)
+        const title=btn('Box',scene||tr('选择场景','Select scene'),e=>act.sceneMenu(e.target.closest('button')),scene?base(scene):tr('选择场景','Select scene'),'level-title',16)
         title.append(icon('ChevronDown',13));body.append(title)
     }
-    add('ChevronsDownUp','折叠全部',()=>{
+    if(plain)add('ChevronsDownUp',tr('折叠全部','Collapse all'),()=>{
         if(name==='hierarchy')S.scene?.nodes.slice(1).forEach(n=>folded.add(n.name))
         else expanded.clear()
         refreshTree()
     })
-    const bar=filterBar(name==='hierarchy'?'筛选实体':'筛选文件',filters[name],value=>{filters[name]=value;refreshTree()})
+    const key=view?.key||name
+    const hint=view?.hint||(hierarchy?tr('筛选实体','Filter entities'):tr('筛选文件','Filter files'))
+    const bar=filterBar(hint,filters[key],value=>{filters[key]=value;refreshTree()})
     const list=el('div','tree fill scroller')
     list.id='side-tree';list.setAttribute('role','tree')
-    if(name==='hierarchy')list.setAttribute('aria-multiselectable','true')
+    if(hierarchy&&plain)list.setAttribute('aria-multiselectable','true')
     body.append(bar,list)
     refreshTree()
 }
@@ -168,7 +178,8 @@ export function explorer(){
         }
     })
     on('select',()=>{
-        if(S.layout.side!=='hierarchy')return
+        /** Specialized views own their selection and use different row identifiers. */
+        if(S.layout.side!=='hierarchy'||hierarchyView(S.layout.side)||!S.scene)return
         for(const r of $('side-tree')?.children||[]){
             const active=S.scene.selection.has(r.dataset.id)
             r.setAttribute('aria-selected',active)

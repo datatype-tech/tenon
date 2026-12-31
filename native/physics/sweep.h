@@ -5,8 +5,8 @@
 extern "C" {
 #endif
 
-// Queries see a snapshot of the world. Both backends feed the same double
-// precision distance test so edge, tangent and initial-overlap rules agree.
+/** Queries see a snapshot of the world. Both backends feed the same double
+ * precision distance test so edge, tangent and initial-overlap rules agree. */
 typedef struct {
     double center[3], delta[3], half[3], low[3], high[3];
     int32_t layer;

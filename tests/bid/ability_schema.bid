@@ -1,0 +1,25 @@
+private var t=import("std.test");
+private var lib=import("engine.abilities.book");
+
+private var reject(text) => {
+    var book=lib.Book();
+    t.assert(!book.parse(text) && !book.ready && book.error!="","reject "+text);
+    t.assert(!book.parse(text),"no reuse after errors");
+}
+
+var main() => {
+    const text=import("std.fs").read(import("std.process").arg(1));
+    var book=lib.Book();
+    const ok=book.parse(text);
+    t.assert(ok,"compile: "+book.error);
+    if (!ok) return t.report();
+    t.assert(book.stats.names.length()==3 && book.effects.names.length()==6 && book.actions.names.length()==7,"names");
+    t.assert(book.slot("attribute","Health")==1 && book.slot("tag","Moving")==0,"lookups");
+    t.assert(book.slot("stacks","Mend")==1 && book.slot("cooldown","Heal")==1,"references");
+    t.assert(book.slot("casting","Focus")==6 && book.slot("fired","missing")== -1,"action names");
+    t.assert(!book.parse("") && book.ready,"immutable book");
+    reject("{");
+    reject("{}");
+    reject("{\"version\":1,\"version\":1}");
+    return t.report();
+}

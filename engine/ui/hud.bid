@@ -1,9 +1,9 @@
-// Authored HUDs draw in the same final-resolution Canvas as scripted UI.
-// Motion, temporal reconstruction and scene filters never touch the glyphs.
+/** Authored HUDs draw in the same final-resolution Canvas as scripted UI.
+ * Motion, temporal reconstruction and scene filters never touch the glyphs. */
 private var std=import("std");
 private var fs=import("std.fs");
 private var math=import("std.math");
-private var layout=import("engine.ui.layout");
+private var navigation=import("engine.ui.hud_navigation");
 private var design=import("engine.ui.hud_data");
 private var fb=import("native.screen");
 private var locations=import("engine.assets.locations");
@@ -11,12 +11,13 @@ private var canvas=import("engine.ui.canvas");
 
 var Overlay() => {
     private var data=design.Design();
+    private var cursor=navigation.Cursor();
     private var fonts=import("engine.ui.fonts").Fonts();
     private var run=import("engine.ui.paragraph").Paragraph();
     private var sheets=import("std.collections").numbers();
     private var handles=import("std.collections").numbers();
     private var enabled=false;
-    // Copies held by project code share the lists but have their own scalars.
+    /** Copies held by project code share the lists but have their own scalars. */
     private var ready() => enabled && handles.length()==data.ids.length();
     var error="";
     private var fail(reason) => { error=reason; return false; }
@@ -54,6 +55,7 @@ var Overlay() => {
             if (handle>0) sheets.push(handle);
             handles.push(source==i ? handle : handles.get(source));
         }
+        cursor.clear();
         enabled=true;
         return true;
     }
@@ -69,8 +71,8 @@ var Overlay() => {
         return false;
     }
 
-    // Widget columns are shared by the game settings and the frame loop.
-    // Calls on a project without a HUD, missing IDs or wrong types return false.
+    /** Widget columns are shared by the game settings and the frame loop.
+     * Calls on a project without a HUD, missing IDs or wrong types return false. */
     var show(id,visible) => {
         const i=data.find(id);
         return this.ready() && i>=0 && data.visible.set(i,visible);
@@ -89,12 +91,15 @@ var Overlay() => {
         return this.ready() && i>=0 && (data.kinds.get(i)=="text" || data.kinds.get(i)=="button") &&
             design.caption(text) && design.caption(en) && data.labels.set(i,text) && data.english.set(i,en);
     }
-    private var bounds(c,i) => {
-        const anchor=data.anchors_at.get(i);
-        var box=layout.viewport(c).anchor((anchor%3)*0.5,(anchor/3)*0.5,data.w.get(i),data.h.get(i));
-        box.x+=data.x.get(i); box.y+=data.y.get(i);
-        return box;
+    private var bounds(c,i) => navigation.bounds(data,c,i);
+
+    /** Advance by tab order or choose a spatial neighbour. Zero direction just rechecks visibility. */
+    var focus(width,height,step,x,y) => {
+        if (!this.ready() || !data.clickable || width<1 || height<1) return -1;
+        return cursor.move(data,width,height,step,x,y);
     }
+    var focused() => this.ready() ? cursor.selected() : -1;
+    var blur() => { if (this.focused()>=0) cursor.clear(); }
     private var active(i) => data.visible.get(i) && data.alpha.get(i)>0.0;
     var hit(px,py,width,height) => {
         if (!this.ready() || !data.clickable || px<0 || py<0 || px>=width || py>=height) return -1;
@@ -143,14 +148,15 @@ var Overlay() => {
         if (kind=="text" || kind=="button") return this.label(c,b,i,zh);
         return true;
     }
-    // A game with no custom UI may only have produced an HDR buffer.
-    // Resolve display color once before compositing authored elements.
+    /** A game with no custom UI may only have produced an HDR buffer.
+     * Resolve display color once before compositing authored elements. */
     var composite(frame,capture,zh) =>
         !this.ready() || (capture.display(frame,0) && this.draw(frame,capture.width,capture.height,zh));
     var draw(frame,width,height,zh) => {
         if (!this.ready()) return true;
         const c=canvas.Canvas(frame,width,height);
         for (i in 0..data.ids.length()) if (this.active(i) && !this.paint(c,i,zh)) return false;
+        cursor.draw(data,c);
         return true;
     }
 }

@@ -1,5 +1,6 @@
 #ifndef __wasm__
 #include "monitor.h"
+#include "neural.h"
 #include <math.h>
 #include <stdio.h>
 
@@ -38,7 +39,8 @@ void port_metrics_grid(int pass, int passes, bool cached, bool tracking) {
 }
 
 void port_metrics_pause(void) {
-    // A pause, modal menu or F8 photo does not represent a slow game frame.
+    /** A pause, modal menu or F8 photo does not represent a slow game frame. */
+    neural.interrupted = true;
     baseline = metrics.fps = 0;
     passed = 0;
 }
@@ -69,8 +71,8 @@ static void history(double now, bool hold) {
     metrics.work[size - 1] = 1000 * (now - metrics.stamp[FRAME_BEGIN]);
 }
 
-// Keep the last frames for F3 while frozen, but pay for sorting only
-// when statistics are actually on screen.
+/** Keep the last frames for F3 while frozen, but pay for sorting only
+ * when statistics are actually on screen. */
 double port_metrics_p95(void) {
     int size = metrics.samples;
     if (!size)
@@ -84,11 +86,10 @@ double port_metrics_p95(void) {
 void port_metrics_end(int frame, int budget, bool hold) {
     if (!active)
         return;
-    port_mark(HUD_END);
     metrics.frame = frame;
     metrics.budget = budget;
-    // UI-only games may skip the 3D pass. Account for the entire frame as UI
-    // instead of reporting stale render times from the previous scene.
+    /** UI-only games may skip the 3D pass. Account for the entire frame as UI
+     * instead of reporting stale render times from the previous scene. */
     for (int i = 0; i < STAGES; ++i) {
         double start = metrics.stamp[i], end = fmax(start, metrics.stamp[i + 1]);
         metrics.stamp[i + 1] = end;

@@ -1,0 +1,10 @@
+/** Apply an absolute local property, looking up the current entity after streaming changes. */
+var apply(world,name,channel,value) => {
+    const id=world.find(name);
+    if (id<=0) return true;
+    if (channel=="visible") return world.show(id,value!=0.0);
+    var pose=world.local(id);
+    const axis=channel=="x" ? 3 : (channel=="y" ? 7 : 11);
+    pose[axis]=value;
+    return world.set_local(id,pose);
+}

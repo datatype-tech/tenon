@@ -1,7 +1,7 @@
 private var c=import("std.collections");
 
-// Min-heap with a tie break by original index. No dependence on a
-// platform's iteration order or allocation addresses.
+/** Min-heap with a tie break by original index. No dependence on a
+ * platform's iteration order or allocation addresses. */
 var Queue() => {
     private var scores=c.doubles();
     private var starts=c.numbers();

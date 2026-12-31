@@ -71,7 +71,7 @@ def compare(args, item):
     sources = item.get("sources")
     expected = None
     if sources:
-        hd = sources[0]["channel"] == "dlss" or sources[0].get("profile") == "full-hd"
+        hd = sources[0]["channel"] not in ("cpu", "gpu") or sources[0].get("profile") == "full-hd"
         expected = (1920, 1080) if hd else (320, 180)
     (w, h), baseline = image(reference, expected)
     _, current = image(path, (w, h))

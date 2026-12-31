@@ -51,7 +51,7 @@ int main(void) {
     CHECK(tenon_platform_pointer(2) == 5 && tenon_platform_pointer(3) == 8);
     CHECK(tenon_platform_device() == 2);
     CHECK(tenon_platform_resize(160, 64));
-    // X11 sends the configuration and synthesized mouse motion asynchronously.
+    /** X11 sends the configuration and synthesized mouse motion asynchronously. */
     SDL_Rect size;
     SDL_Window* window = text_viewport(&size);
     CHECK(window && SDL_SyncWindow(window));

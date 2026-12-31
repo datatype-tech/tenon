@@ -10,8 +10,8 @@ const cancel=15;
 const previous=16;
 const next=17;
 
-// A single-line edit session owns the platform input only between focus()
-// and stop(). Composition is a preview. It never goes into the undo history.
+/** A single-line edit session owns the platform input only between focus()
+ * and stop(). Composition is a preview. It never goes into the undo history. */
 var Session() => {
     var line=editor.Line();
     var preedit="";

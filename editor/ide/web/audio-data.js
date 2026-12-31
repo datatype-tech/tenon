@@ -1,29 +1,30 @@
-// Sample offsets are integral. The exclusive end also makes one-frame cuts exact.
+import {tr} from './project-language.js'
+/** Sample offsets are integral. The exclusive end also makes one-frame cuts exact. */
 export const hz=48000,limit=300*hz
 export const db=x=>x>0?20*Math.log10(x):-Infinity
 export const gain=d=>10**(d/20)
 export const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 export function selection(channels){
     const end=channels[0]?.length
-    if(!end||end>limit||channels.length>2||channels.some(c=>c.length!==end))throw Error('需要 5 分钟内的单声道或立体声音频')
+    if(!end||end>limit||channels.length>2||channels.some(c=>c.length!==end))throw Error(tr('需要 5 分钟内的单声道或立体声音频','Choose mono or stereo audio up to 5 minutes'))
     return {start:0,end,db:0,rise:0,fall:0,mono:false}
 }
 export function bounds(cut,total) {
     const {start,end,db,rise,fall}=cut
     if(![start,end,rise,fall].every(Number.isSafeInteger)||start<0||end>total||end<=start||
         fall<0||rise<0||fall>end-start||rise>end-start||!Number.isFinite(db)||db<-60||db>48)
-        throw Error('请检查选段、增益和淡变长度')
+        throw Error(tr('请检查选段、增益和淡变长度','Check the selection, gain and fade length'))
     return end-start
 }
 export function trim(channels,{start,end},floor=-48){
     const quiet=gain(floor)
     while(start<end&&channels.every(data=>Math.abs(data[start])<quiet))start++
     while(end>start&&channels.every(data=>Math.abs(data[end-1])<quiet))end--
-    if(start===end)throw Error('选段低于 '+floor+' dBFS，未裁剪')
+    if(start===end)throw Error(tr('选段低于 ','Selection below ')+floor+tr(' dBFS，未裁剪',' dBFS. No trim applied.'))
     return {start,end}
 }
-// Reduce a whole clip only once. The zoomed viewer reads cached extrema for full
-// blocks and scans the two partial blocks without losing a one-sample transient.
+/** Reduce a whole clip only once. The zoomed viewer reads cached extrema for full
+ * blocks and scans the two partial blocks without losing a one-sample transient. */
 export function envelope(data,other){
     const read=i=>other?(data[i]+other[i])*.5:data[i]
     const n=128,count=Math.ceil(data.length/n)
@@ -33,7 +34,7 @@ export function envelope(data,other){
         let low=Infinity,high=-Infinity
         for(let j=i*n;j<end;j++){
             const value=read(j)
-            if(!Number.isFinite(value))throw Error('音频包含无效采样')
+            if(!Number.isFinite(value))throw Error(tr('音频包含无效采样','Audio contains invalid samples'))
             low=Math.min(low,value);high=Math.max(high,value)
         }
         a[i]=low;b[i]=high
@@ -52,7 +53,7 @@ export function fade(cut,i){
     const outGain=fall?Math.min(1,(end-1-i)/fall):1
     return inGain*outGain
 }
-// A single conversion for audition, browser download, native and Wasm players.
+/** A single conversion for audition, browser download, native and Wasm players. */
 export function mix(channels,cut,peakOnly=false){
     const length=bounds(cut,channels[0].length),level=gain(cut.db)
     const result=[]
@@ -82,7 +83,7 @@ export function wave(channels){
     for(let c=0;c<channels.length;c++){
         const src=channels[c]
         for(let i=0,p=44+2*c;i<end;i++,p+=align){
-            if(!Number.isFinite(src[i]))throw Error('音频包含无效采样')
+            if(!Number.isFinite(src[i]))throw Error(tr('音频包含无效采样','Audio contains invalid samples'))
             view.setInt16(p,clamp(Math.round(src[i]*32768),-32768,32767),true)
         }
     }

@@ -7,6 +7,11 @@ import {users,targets,modelSlots,channels,materials,alphaValue,surfaceSource,fre
 import {toHex,fromHex,finishes} from '../../editor/ide/web/surface-library.js'
 import {readAsset,rebase,encodeAsset,linkedSource} from '../../editor/ide/web/surface-asset.js'
 import {studio} from '../../editor/ide/web/surface-studio.js'
+import {layerFiles} from './surface_layers.mjs'
+import {instances} from './surface_params.mjs'
+import {variants} from './surface_variants.mjs'
+import {textureLinks} from './surface_links.mjs'
+import {paint} from './paint.mjs'
 
 const folder=mkdtempSync(join(tmpdir(),'tenon-surface-'))
 const path=join(folder,'Stage.tnm')
@@ -17,6 +22,10 @@ function read(text){
 }
 const value=(view,key)=>view.entries.get(key).values
 try{
+    layerFiles()
+    paint(read)
+    variants(read)
+    textureLinks(read)
     const view=read('level Stage { # 🎨 雪景\r\n'+
         '    entity Snow { type=material; color=1,1,1; roughness = 0.76 ; weather="clear"; }\n'+
         '    entity North { type=bevel; pos=3,0,0; material=Snow; }\n'+
@@ -40,6 +49,7 @@ try{
     const painted=linkedSource(view,file,['Statue'])
     const linked=read(painted.text)
     linked.path=view.path
+    instances(read,linked,file)
     assert.equal(value(linked,'Statue').material,'Stone')
     assert.equal(value(linked,'Stone').material_file,'../finishes/Stone.material.json')
     const reused=read(linkedSource(linked,file,['North']).text)

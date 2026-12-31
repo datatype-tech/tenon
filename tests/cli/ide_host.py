@@ -14,8 +14,8 @@ from common import EXE
 def client(url):
     peer = urlsplit(url)
 
-    def request(path, data=None, status=200, headers=None, raw=False):
-        with closing(http.client.HTTPConnection(peer.netloc, timeout=60)) as conn:
+    def request(path, data=None, status=200, headers=None, raw=False, timeout=60):
+        with closing(http.client.HTTPConnection(peer.netloc, timeout=timeout)) as conn:
             options = {"Origin": "http://" + peer.netloc, "Content-Type": "application/json", **(headers or {})}
             if data is None:
                 conn.request("GET", path, headers=options)

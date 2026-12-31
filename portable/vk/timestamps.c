@@ -2,8 +2,8 @@
 #include "context.h"
 #include "monitor.h"
 
-// Device timing is optional, including on a compute-only queue. Missing
-// support or a query allocation failure must not disable the renderer.
+/** Device timing is optional, including on a compute-only queue. Missing
+ * support or a query allocation failure must not disable the renderer. */
 static bool prepare(void) {
     if (vk.timer)
         return true;
@@ -40,8 +40,8 @@ void compute_clock_begin(void) {
 void compute_clock_stamp(unsigned stage, bool end) {
     if (!vk.timing)
         return;
-    // Pair timestamps only for dispatched kernels. A cached frame may
-    // run only the post passes, with no primary or fill pass.
+    /** Pair timestamps only for dispatched kernels. A cached frame may
+     * run only the post passes, with no primary or fill pass. */
     unsigned id = vk.measured * 2 + end;
     vk.CmdWriteTimestamp(
         vk.cmd, end ? VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT : VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
@@ -50,8 +50,8 @@ void compute_clock_stamp(unsigned stage, bool end) {
         vk.labels[vk.measured++] = stage;
 }
 
-// The normal presentation fence already completed. Do not add a host
-// wait, or read slots for dispatches omitted on this frame.
+/** The normal presentation fence already completed. Do not add a host
+ * wait, or read slots for dispatches omitted on this frame. */
 void compute_clock_read(void) {
     if (!vk.measured)
         return;

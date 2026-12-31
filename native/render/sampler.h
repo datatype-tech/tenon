@@ -3,7 +3,7 @@
 #include "cutout.h"
 #include "footprint.h"
 
-// RGB values are linearized before filtering. Alpha and data maps stay linear.
+/** RGB values are linearized before filtering. Alpha and data maps stay linear. */
 static inline Vec4 map_decode(uint32_t rgba, bool srgb) {
     static const float linear[] = {
         0.000000000e+00f, 3.035269835e-04f, 6.070539671e-04f, 9.105809506e-04f, 1.214107934e-03f,
@@ -64,9 +64,9 @@ static inline Vec4 map_decode(uint32_t rgba, bool srgb) {
         Vec4 c = {linear[r], linear[g], linear[b], (rgba >> 24) * unit};
         return c;
     }
-#if defined(__GNUC__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ && \
+#if defined(__GNUC__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ &&                              \
     (defined(__SSE2__) || defined(__ARM_NEON) || defined(__wasm_simd128__))
-    // Expand the four linear data channels in one vector operation.
+    /** Expand the four linear data channels in one vector operation. */
     typedef unsigned char Bytes __attribute__((vector_size(4)));
     typedef float Float4 __attribute__((vector_size(16)));
     Bytes bytes;
@@ -86,17 +86,17 @@ static inline Vec4 map_lerp(Vec4 a, Vec4 b, float t) {
     return result;
 }
 
-static inline Vec4 map_level(const uint32_t* pixels, const Texture* t, float u, float v,
-                             bool srgb) {
+static inline Vec4 map_filter_level(const uint32_t* pixels, const Texture* t, float u, float v,
+                                    bool srgb, PageFeedback* feedback) {
     float x = map_repeat(u, t->flags);
     float y = map_repeat(v, t->flags >> 2);
-    Texture level = map_resident(pixels, *t, x, y);
+    Texture level = map_observe(pixels, *t, x, y, feedback);
     t = &level;
     x *= t->width;
     y *= t->height;
     if (t->flags & 16)
         return map_decode(map_pixel(pixels, t, (int)x, (int)y), srgb);
-    // Wrapped coordinates are non-negative. Only the first half texel floors to -1.
+    /** Wrapped coordinates are non-negative. Only the first half texel floors to -1. */
     int i = (int)(x - .5f) - (x < .5f), j = (int)(y - .5f) - (y < .5f);
     x -= i + .5f;
     y -= j + .5f;
@@ -107,13 +107,18 @@ static inline Vec4 map_level(const uint32_t* pixels, const Texture* t, float u, 
     return map_lerp(a, b, y);
 }
 
+static inline Vec4 map_level(const uint32_t* pixels, const Texture* t, float u, float v,
+                             bool srgb) {
+    return map_filter_level(pixels, t, u, v, srgb, NULL);
+}
+
 static inline float map_amount(Texture t) {
     return (t.flags & 32u) ? ((t.flags >> 8) & 65535u) / 1024.0f : 1.0f;
 }
 
-// A linear normal mip stores a mean direction. Its squared length
-// estimates how much slope variation went unresolved. Do not apply this
-// to a magnified surface or nearest sampling. Leave room for UNORM8 noise.
+/** A linear normal mip stores a mean direction. Its squared length
+ * estimates how much slope variation went unresolved. Do not apply this
+ * to a magnified surface or nearest sampling. Leave room for UNORM8 noise. */
 static inline float map_roughness(float rough, Texture t, float span2, float x, float y, float z) {
     if ((t.flags & 16u) || (t.width == 1 && t.height == 1))
         return rough;
@@ -121,8 +126,8 @@ static inline float map_roughness(float rough, Texture t, float span2, float x, 
     float lost = .984375f - (x * x + y * y + z * z);
     if (area <= 1 || lost <= 0 || z <= 0 || rough >= 1)
         return rough;
-    // Add a bounded approximation in squared GGX alpha, before any
-    // lighting, importance sampling or secondary ray is evaluated.
+    /** Add a bounded approximation in squared GGX alpha, before any
+     * lighting, importance sampling or secondary ray is evaluated. */
     float amount = map_amount(t);
     float v = fminf(1, area - 1) * fminf(.125f, .25f * lost * amount * amount);
     float a = rough * rough;
@@ -130,7 +135,8 @@ static inline float map_roughness(float rough, Texture t, float span2, float x, 
 }
 
 static inline Vec4 map_sample(const uint32_t* pixels, const Texture* maps, const Mapping* ops,
-                              int slot, Vec4 coord, float span0, float span1, const MapCone* cone) {
+                              int slot, Vec4 coord, float span0, float span1, const MapCone* cone,
+                              PageFeedback* feedback) {
     Texture t = maps[slot];
     float u, v;
     map_coord(&t, &ops[slot], coord, &u, &v);
@@ -139,11 +145,11 @@ static inline Vec4 map_sample(const uint32_t* pixels, const Texture* maps, const
     float scale = t.flags & MAP_TRANSFORM ? fabsf(ops[slot].uv.z * ops[slot].uv.w) : 1;
     span *= sqrtf(scale * t.width * t.height);
     if (t.flags & 16)
-        return map_level(pixels, &t, u, v, srgb);
+        return map_filter_level(pixels, &t, u, v, srgb, feedback);
     float dx = 0, dy = 0;
     const int count = cone->limit > 1 ? map_kernel(cone, &t, &ops[slot], &span, &dx, &dy) : 1;
     if (span <= 1 && count == 1)
-        return map_level(pixels, &t, u, v, srgb);
+        return map_filter_level(pixels, &t, u, v, srgb, feedback);
     while (span >= 2 && (t.width > 1 || t.height > 1)) {
         span *= .5f;
         map_coarser(&t);
@@ -156,9 +162,9 @@ static inline Vec4 map_sample(const uint32_t* pixels, const Texture* maps, const
     for (int i = 0; i < count; i++) {
         float offset = i + .5f - .5f * count;
         float x = u + offset * dx, y = v + offset * dy;
-        Vec4 sample = map_level(pixels, &t, x, y, srgb);
+        Vec4 sample = map_filter_level(pixels, &t, x, y, srgb, feedback);
         if (blend > 0)
-            sample = map_lerp(sample, map_level(pixels, &next, x, y, srgb), blend);
+            sample = map_lerp(sample, map_filter_level(pixels, &next, x, y, srgb, feedback), blend);
         result = i ? map_lerp(result, sample, 1.f / (i + 1)) : sample;
     }
     return result;

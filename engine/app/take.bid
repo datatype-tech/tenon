@@ -1,13 +1,13 @@
 private var animation=import("engine.animation.director");
 
-// Share clip selection, procedural performance, cloth poses and lens overrides
-// between a rendered sequence and a baked glTF snapshot.
+/** Share clip selection, procedural performance, cloth poses and lens overrides
+ * between a rendered sequence and a baked glTF snapshot. */
 var Take() => {
     var custom=import("engine.cinematic.film").Film();
     var film=import("samples.rehearsal.prologue").Prologue();
     var view=import("engine.render.camera").Camera();
-    // A director receives an unanimated lens on every sample, including seeks.
-    // Feeding last frame's camera back into relative shots makes them drift.
+    /** A director receives an unanimated lens on every sample, including seeks.
+     * Feeding last frame's camera back into relative shots makes them drift. */
     private var lens=import("engine.render.camera").Camera();
     var animated=false;
     private var cinematic=false;
@@ -77,6 +77,10 @@ var Take() => {
         if (options.aperture>=0.0) view.aperture=options.aperture;
         if (options.focus>0.0) view.focus=options.focus;
         view=options.look.apply(view);
+        if (!scene.fx.sample(scene.world,scene.effects,t)) {
+            import("std.io").write_error("Tenon: particle sampling failed, check transforms and seek within 60 seconds\n");
+            return false;
+        }
         return true;
     }
 }

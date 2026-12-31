@@ -1,5 +1,5 @@
-// Bid keeps formatted strings in the current thread's arena. Reuse the label while
-// a paused screen, score or timer shows the same value.
+/** Bid keeps formatted strings in the current thread's arena. Reuse the label while
+ * a paused screen, score or timer shows the same value. */
 var Counter() => {
     private var left="";
     private var right="";
@@ -19,8 +19,8 @@ var Counter() => {
     }
 }
 
-// Format time once when a best score changes. Rounding is done on the
-// integral 60 Hz clock, so the hundredths roll into the next second.
+/** Format time once when a best score changes. Rounding is done on the
+ * integral 60 Hz clock, so the hundredths roll into the next second. */
 var race_time(ticks) => {
     const value=(ticks*100+30)/60;
     const whole=import("std.json").from_integer(value/100).encode();

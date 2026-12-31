@@ -4,8 +4,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-// Display-referred filtering, before any UI compositing. Portable players
-// use packed BGRA, the film/export pipeline uses RGB24.
+/** Display-referred filtering, before any UI compositing. Portable players
+ * use packed BGRA, the film/export pipeline uses RGB24. */
 typedef struct {
     const uint8_t* src;
     uint8_t* dst;

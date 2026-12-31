@@ -1,0 +1,191 @@
+/** Stabilize low, stationary contacts in the moving character's coordinate system.
+ * Each point has an independent latch and fade. A teleport drops all support.
+ */
+private var c=import("std.collections");
+private var math=import("std.math");
+private var fk=import("engine.animation.motion");
+private var placement=import("engine.animation.foot_pose");
+private var path=import("engine.animation.match_path");
+private var keys=import("engine.animation.state_graph").keys;
+private var fields=import("engine.tml.fields");
+private var unique=import("engine.animation.body_plan").unique;
+private var square(x) => x*x;
+private var distance(a,b) => math.sqrt(square(a[0]-b[0])+square(a[1]-b[1]));
+private const stride=17;
+
+var Support() => {
+    var names=c.strings();
+    var ends=c.numbers();
+    var surfaces=import("engine.animation.foot_surface").Planes();
+    var sole=import("engine.animation.foot_sole").Soles();
+    private var ground=c.doubles();
+    private var state=c.doubles();
+    private var history=false;
+    var touch=0.008;
+    var lift=0.028;
+    var reach=0.10;
+    var speed=0.55;
+    var fade=0.045;
+    var pelvis=0.06;
+    var shift=0.0;
+    private var requested=0.0;
+    private var hip= -1;
+    var samples=0;
+    var raw=0.0;
+    var slip=0.0;
+
+    var read(doc) => {
+        if (!keys(doc,"|feet|touch|lift|reach|speed|fade|pelvis|sole|toes|")) return false;
+        var f=fields.Fields(doc);
+        if (!f.has("feet") || (f.has("sole") && !sole.read(f.raw("sole")))) return false;
+        const feet=f.raw("feet");
+        touch=f.number("touch",touch); lift=f.number("lift",lift);
+        reach=f.number("reach",reach); speed=f.number("speed",speed); fade=f.number("fade",fade);
+        pelvis=f.number("pelvis",pelvis);
+        if (f.error!="" || !(pelvis>=0.0 && pelvis<=0.5) || feet.kind()!="array" || feet.length()<1 || feet.length()>8 ||
+            !(touch>=0.0 && lift>touch && lift<=1.0 && reach>=0.001 && reach<=2.0 &&
+            speed>=0.0 && speed<=20.0 && fade>=0.0 && fade<=1.0)) return false;
+        var seen=c.set();
+        for (i in 0..feet.length()) {
+            if (feet.at(i).kind()!="string") return false;
+            const name=feet.at(i).string();
+            if (name=="" || name.bytes()>256 || seen.has(name)) return false;
+            seen.add(name);
+            names.push(name);
+        }
+        return !f.has("toes") || (sole.enabled && sole.toes.read(f.raw("toes"),names));
+    }
+
+    /** Require disjoint two-link chains so solving one contact cannot move another. */
+    var bind(s,root) => {
+        for (name in names) {
+            const tip=unique(s,name);
+            if (tip<0 || !s.inside(tip,root)) return false;
+            const mid=s.parents.get(tip);
+            if (mid<0) return false;
+            const top=s.parents.get(mid);
+            if (top<0 || top==root || !s.inside(top,root) || s.fixed.get(tip) ||
+                s.fixed.get(mid) || s.fixed.get(top)) return false;
+            for (other in ends) {
+                const prior=s.parents.get(s.parents.get(other));
+                if (prior==top || s.inside(top,prior) || s.inside(prior,top)) return false;
+            }
+            if (ends.length()==0) hip=s.parents.get(top);
+            while (hip>=0 && !s.inside(top,hip)) hip=s.parents.get(hip);
+            ends.push(tip);
+            surfaces.add();
+            const rest=fk.chain(s,s.rest,tip);
+            if (!sole.add(rest) || !sole.toes.add(s,tip,rest,sole.shape)) return false;
+            ground.push(rest[7]);
+            for (k in 0..stride) state.push(0.0);
+        }
+        return true;
+    }
+
+    var reset() => {
+        surfaces.reset(); sole.reset();
+        history=false; shift=0.0; samples=0; raw=0.0; slip=0.0;
+        for (i in 0..state.length()) state.set(i,0.0);
+    }
+    var locked(i) => state.get(i*stride+5)>0.0;
+    var weight(i) => state.get(i*stride+6);
+
+    private var project(offset,move) =>
+        path.relative(move,[state.get(offset),state.get(offset+1),0.0,1.0]);
+    private var store(offset,p) => { state.set(offset,p[0]); state.set(offset+1,p[1]); }
+
+    private var update(rig,i,dt,actor) => {
+        const tip=ends.get(i);
+        const frame=fk.joint(rig,tip);
+        const k=i*stride;
+        if (sole.enabled && !sole.resolve(i,frame,ground.get(i),[state.get(k+3),state.get(k+4),0.0,1.0],
+            this.locked(i),actor,surfaces)) return false;
+        const move=surfaces.begin(i,actor);
+        const foot=placement.position(frame);
+        const current=[foot[0],foot[2],0.0,1.0];
+        const h=foot[1]-ground.get(i);
+        for (axis in 0..4) state.set(k+13+axis,move[axis]);
+        const height=surfaces.height(i,foot[0],foot[2]);
+        const floor=surfaces.steady(i) && math.abs(height)<=0.5 &&
+            distance(move,path.origin)<=0.75 && move[3]>=0.5;
+        if (!floor) {
+            state.set(k+5,0.0);
+            state.set(k+6,0.0);
+        }
+        const last=this.project(k,move);
+        const delta=distance(current,last);
+        const active=this.locked(i);
+        const before=this.weight(i);
+        var fixed=this.project(k+3,move);
+        var latch=active;
+        if (latch && (h>lift || distance(fixed,current)>reach)) latch=false;
+        else if (!latch && before==0.0 && history && floor && h<=touch && delta<=speed*dt &&
+                 h-state.get(k+2)<=0.15*dt) {
+            latch=true;
+            fixed=current;
+        }
+        const step=fade>0.0 ? dt/fade : 1.0;
+        const weight=latch ? math.min(1.0,before+step) : math.max(0.0,before-step);
+        if (weight>0.0) {
+            const shift=distance(fixed,current);
+            const ratio=shift>reach ? reach/shift : 1.0;
+            const x=foot[0]+ratio*(fixed[0]-foot[0]);
+            const z=foot[2]+ratio*(fixed[1]-foot[2]);
+            const elevation=surfaces.height(i,x,z);
+            const target=[x,ground.get(i)+math.max(-0.5,math.min(0.5,elevation)),z];
+            for (axis in 0..3) state.set(k+9+axis,target[axis]);
+            if (pelvis>0.0) requested=math.max(requested,weight*placement.descent(rig,tip,target));
+        }
+        state.set(k+12,active && latch && before>=1.0 && weight>=1.0 ? delta : -1.0);
+        this.store(k,current); state.set(k+2,h); this.store(k+3,fixed);
+        state.set(k+5,latch ? 1.0 : 0.0); state.set(k+6,weight);
+        return true;
+    }
+
+    private var solve(rig,i) => {
+        const k=i*stride;
+        const w=this.weight(i);
+        if (w<=0.0) return true;
+        const target=[state.get(k+9),state.get(k+10),state.get(k+11)];
+        const tip=ends.get(i);
+        const amount=w*w*(3.0-2.0*w);
+        if (sole.active(i)) {
+            const up=sole.source(i,fk.joint(rig,tip));
+            if (!placement.orient(rig,tip,target,amount,surfaces.normal(i),up)) return false;
+            sole.toes.apply(rig,i,amount);
+        } else if (!placement.align(rig,tip,target,amount,surfaces.normal(i))) return false;
+        const pose=placement.position(fk.joint(rig,tip));
+        const point=[pose[0],pose[2],0.0,1.0];
+        if (state.get(k+12)>=0.0) {
+            raw+=state.get(k+12);
+            const move=[state.get(k+13),state.get(k+14),state.get(k+15),state.get(k+16)];
+            slip+=distance(this.project(k+7,move),point);
+            samples++;
+        }
+        this.store(k+7,point);
+        return true;
+    }
+
+    /** @param move Local XZ displacement and heading sine and cosine since the previous tick. */
+    var apply(rig,dt,move) => {
+        if (ends.length()==0) return true;
+        if (dt<=0.0 || dt>0.16 || distance(move,path.origin)>0.75 || move[3]<0.5)
+            this.reset();
+        requested=0.0;
+        for (i in 0..ends.length()) {
+            if (rig.skeleton.names.get(ends.get(i))!=names.get(i) ||
+                !this.update(rig,i,dt,move)) {
+                sole.clear();
+                return false;
+            }
+        }
+        if (sole.enabled) sole.clear();
+        if (hip>=0 && !rig.skeleton.fixed.get(hip)) {
+            shift=math.min(pelvis,math.max(requested,shift-dt*0.7));
+            if (!placement.lower(rig,hip,shift)) return false;
+        }
+        for (i in 0..ends.length()) if (!this.solve(rig,i)) return false;
+        history=true;
+        return true;
+    }
+}

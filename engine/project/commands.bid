@@ -4,23 +4,25 @@ private var path=import("std.path");
 private var targets=import("engine.project.targets");
 private var cli=import("engine.project.sdk");
 
-var handles(cmd) => cmd=="doctor" || cmd=="--version" || cmd=="init" || cmd=="upgrade" || cmd=="check" || cmd=="build" || cmd=="run" || cmd=="package";
+var handles(cmd) => cmd=="doctor" || cmd=="preflight" || cmd=="--version" || cmd=="init" || cmd=="upgrade" || cmd=="check" || cmd=="build" || cmd=="run" || cmd=="package";
 
-private var templates() => print("       tenon init [DIR] [--template starter|scene|motion|coop|crossing|voyage|showcase|meridian|optics|cloister]\n");
+private var templates() => print("       tenon init [DIR] [--template starter|scene|beacon|motion|coop|duet|crossing|voyage|showcase|meridian|optics|cloister|counterform|relay|flux|lantern|celadon]\n");
 
 var portable_help() => {
     print("       tenon upgrade [DIR] [--dry-run]   Check and update a managed Tenon requirement\n");
     templates();
+    print("       tenon preflight [DIR] [--json]   Validate project settings, HUD and visual rules\n");
     print("       tenon doctor [--json]   |   tenon --version\n");
     print("       tenon check|build|run|package [DIR] [--target linux-live|linux-arm64|windows|web]\n");
     print("       tenon package DIR -o DEST   |   tenon run DIR -- [GAME OPTIONS]\n");
-    print("       tenon ship|frames|room --help\n");
+    print("       tenon ship|patch|frames|room|cache --help\n");
 }
 
 var help() => {
     print("       tenon doctor [--target linux|linux-live|linux-arm64|windows|web|all|video] [--json]   |   tenon --version\n");
     print("       tenon upgrade [DIR] [--dry-run]   Check and update a managed Tenon requirement\n");
     templates();
+    print("       tenon preflight [DIR] [--json]   Validate project settings, HUD and visual rules\n");
     print("       tenon check [DIR] [--target linux|linux-live|linux-arm64|windows|web|all]\n");
     print("       tenon build [DIR] [--release] [--target linux|linux-live|linux-arm64|windows|web|all]\n");
     print("       tenon package [DIR] [-o DEST] [--target linux|linux-live|linux-arm64|windows|web|all]\n");
@@ -46,7 +48,7 @@ private var build(sdk,dir,cmd,release) => {
     if (!check) {
         const out=dir+"/build";
         if (!fs.is_dir(out) && !fs.mkdir(out)) return cli.error("cannot create "+out);
-        // Bundle.cmake links the local copy and the relocatable game together.
+        /** Bundle.cmake links the local copy and the relocatable game together. */
         if (cmd=="package") return 0;
         args.push(release ? "-O2" : "-O0");
         args.push("--link"); args.push(sdk.library);
@@ -72,9 +74,9 @@ var execute(cmd) => {
         }
         if (arg=="--help" || arg=="-h") { help(); return 0; }
         if (cmd=="upgrade" && arg=="--dry-run" && !preview) { preview=true; continue; }
-        if (arg=="--json" && cmd=="doctor" && !json) { json=true; continue; }
+        if (arg=="--json" && (cmd=="doctor" || cmd=="preflight") && !json) { json=true; continue; }
         if (arg=="--release" && (cmd=="build" || cmd=="run")) { release=true; continue; }
-        if (arg=="--target" && cmd!="init" && cmd!="upgrade" && cmd!="--version" && i+1<proc.argc() && target=="") {
+        if (arg=="--target" && cmd!="preflight" && cmd!="init" && cmd!="upgrade" && cmd!="--version" && i+1<proc.argc() && target=="") {
             i++;
             target=proc.arg(i);
             if ((cmd=="doctor" || cmd=="package") && target=="video") continue;
@@ -92,13 +94,16 @@ var execute(cmd) => {
             i++;
             template=proc.arg(i);
             if (template!="motion" && template!="scene" && template!="crossing" && template!="voyage" && template!="showcase" &&
-                template!="meridian" && template!="coop" && template!="optics" && template!="cloister" && template!="starter") return cli.error("unknown template "+template);
+                template!="beacon" && template!="meridian" && template!="coop" && template!="duet" && template!="optics" && template!="cloister" &&
+                template!="counterform" && template!="relay" && template!="flux" && template!="lantern" &&
+                template!="celadon" && template!="starter") return cli.error("unknown template "+template);
             continue;
         }
         if (arg=="" || arg.starts_with("-") || dir!="" || cmd=="doctor" || cmd=="--version") return cli.error("unexpected argument "+arg);
         dir=arg;
     }
     dir=path.join(fs.cwd(),dir=="" ? "." : dir);
+    if (cmd=="preflight") return import("engine.project.preflight").check(dir,json,true);
     var sdk=cli.SDK();
     if (!sdk.locate()) return cli.error("cannot find the Tenon SDK beside the executable");
     if (cmd=="--version") {
@@ -128,12 +133,13 @@ var execute(cmd) => {
         for (arg in ["-B",sdk.root+"/editor/imports.py",engine,dir,mode]) prepare.push(arg);
         if (cli.call("python3",prepare)!=0) return 2;
     }
+    if (import("engine.project.preflight").check(dir,false,false)!=0) return 2;
     if (target=="video") {
         const status=build(sdk,dir,"build",true);
         if (status!=0) return status;
         return import("engine.project.video").export_game(dir,dest,pass);
     }
-    // Cross-compilation is opt-in. Existing all bundles keep their platform layout.
+    /** Cross-compilation is opt-in. Existing all bundles keep their platform layout. */
     for (platform in ["linux","linux-live","windows","web","linux-arm64"]) {
         if (platform=="linux-arm64" && target=="all") continue;
         if (target!=platform && target!="all") continue;

@@ -1,4 +1,4 @@
-// Drive the same frame scheduler as the exported player.
+/** Drive the same frame scheduler as the exported player. */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const file = new URL('../../portable/web/clock.js', import.meta.url);
@@ -41,7 +41,7 @@ assert.deepEqual(live(67,2,false),{steps:3,skip:true});
 assert.equal(kept,0);
 flight = 1;
 assert.deepEqual(live(84,5,false),{steps:1,skip:false});
-// Avoid runaway catch-up on sleep, photo mode, a hidden tab or pause.
+/** Avoid runaway catch-up on sleep, photo mode, a hidden tab or pause. */
 assert.deepEqual(live(1000,6,false),{steps:8,skip:false});
 document.hidden = true;
 visibility();
@@ -79,7 +79,7 @@ assert.equal(kept,1);
 flight = 0;
 assert.deepEqual(fixed(3000,19,false),{steps:0,skip:false});
 
-// Reallocation must wait for both presentation slots, without freezing input.
+/** Reallocation must wait for both presentation slots, without freezing input. */
 const resize = setup();
 flight = 1;
 assert.deepEqual(resize(0,0,false,true),{steps:1,skip:true});

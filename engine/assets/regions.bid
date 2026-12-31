@@ -1,23 +1,16 @@
-// Encoded files stream first. A world can also stage decoded declarations over multiple ticks.
-// The previously decoded scene stays drawable through misses and I/O failures.
+/** Encoded files stream first. A world can also stage decoded declarations over multiple ticks.
+ * The previously decoded scene stays drawable through misses and I/O failures. */
 private var std=import("std");
 private var math=import("std.math");
 private var path=import("std.path");
 private var io=import("native.regions");
 private var fields=import("engine.tml.fields");
 private var render=import("engine.render.scene");
-private var c=import("std.collections");
-
-private var layers=import("engine.assets.layers");
 private var natural(n,min,max) => n>=min && n<=max && double(num(n))==n;
-private var payload(name) => {
-    for (suffix in [".glb",".gltf",".bin",".jpg",".jpeg",".png",".hdr",".tgi"])
-        if (name.ends_with(suffix)) return layers.local(name);
-    return false;
-}
 
 var World() => {
     var scene=render.Scene();
+    var carry=import("engine.assets.carry").State();
     var error="";
     var current= -1;
     var requested= -1;
@@ -30,16 +23,24 @@ var World() => {
     var prepared() => stage.ready;
     var preparation_error() => stage.error;
     var retry() => stage.clear(false);
-    private var groups=layers.Catalog();
-    var layer_count(index) => groups.size(index);
-    private var names=c.strings();
-    private var levels=c.strings();
-    private var bounds=c.doubles();
+    private var catalog=import("engine.assets.region_catalog").Manifest();
+    private var sources=0;
+    var layer_count(index) => catalog.layer_count(index);
     private var horizon=2.0;
-    var count() => names.length();
-    var name(index) => index>=0 && index<names.length() ? names.get(index) : "";
+    var count() => catalog.count();
+    var name(index) => catalog.name(index);
     var metric(key) => io.metric(handle,key);
     var ready() => current>=0;
+    /** Carry a root primitive across regions. Each target resolves material by name.
+     * @return The current entity handle or -1 if creation failed.
+     */
+    var spawn(name,kind,material,pose,segments,physics) => current<0 ? -1 :
+        carry.spawn(stage.active_domain(),scene.world,name,kind,material,pose,segments,physics);
+    var despawn(name) => current>=0 && carry.despawn(scene.world,name);
+    /** Rebind the new solver handle once changed is true. */
+    var bind_body(name,space,body) => current>=0 && carry.bind_body(scene.world,name,space,body);
+    var unbind_body(name) => current>=0 && carry.unbind_body(name);
+    var sync_body(name) => current>=0 && carry.sync_body(scene.world,name);
     var close() => {
         stage.clear(false);
         if (handle>0) io.close(handle);
@@ -52,39 +53,12 @@ var World() => {
         predicted= -1;
         changed=false;
         warmed=false;
-        groups.clear(); names.clear(); levels.clear(); bounds.clear();
+        catalog.clear(); carry.clear(); sources=0;
     }
     private var fail(reason) => {
         this.close();
         error=reason;
         return false;
-    }
-    private var region(folder,item) => {
-        if (item.kind()!="object") return "expected a region";
-        var values=fields.Fields(item);
-        const title=values.text("name","");
-        const file=values.text("level","");
-        const x=values.number("x",0.0);
-        const z=values.number("z",0.0);
-        const radius=values.number("radius",0.0);
-        const files=std.result(item.get("files"));
-        if (values.error!="" || title=="" || !file.ends_with(".tnm") || !layers.local(file) ||
-            !math.finite(x) || !math.finite(z) || !(radius>0.0 && radius<=1e9) ||
-            !files.ok || files.value.kind()!="array" || files.value.length()>8192)
-            return "invalid region "+title;
-        if (!groups.record(folder,item)) return "invalid layers in "+title;
-        for (other in names) if (other==title) return "duplicate region "+title;
-        for (i in 0..files.value.length()) {
-            const asset=std.result(files.value.at(i).string());
-            if (!asset.ok || !payload(asset.value)) return "invalid region file in "+title;
-            const result=io.add(handle,names.length(),path.join(folder,asset.value));
-            if (result<0) return "region exceeds budget_kib: "+title;
-            if (result==0) return "cannot stream "+asset.value;
-        }
-        names.push(title);
-        levels.push(path.join(folder,file));
-        for (n in [x,z,radius]) bounds.push(n);
-        return "";
     }
     var open(filename) => {
         this.close();
@@ -107,19 +81,20 @@ var World() => {
             (prepare==0.0 && stage.milliseconds!=0.0) ||
             !(horizon>=0.0 && horizon<=60.0) || !parts.ok || parts.value.kind()!="array" ||
             parts.value.length()<1 || parts.value.length()>1024) return this.fail("invalid world settings");
+        if (!carry.read(doc.value)) return this.fail("invalid world carry settings");
         stage.limit=num(prepare);
         handle=io.open(num(budget),num(rate));
         if (handle<=0 || io.models(handle,num(cache))!=1) return this.fail("cannot allocate region stream");
         const folder=path.dirname(filename);
         for (i in 0..parts.value.length()) {
-            const reason=this.region(folder,parts.value.at(i));
+            const reason=catalog.record(handle,folder,parts.value.at(i),parts.value.length());
             if (reason!="") return this.fail(reason);
         }
         return true;
     }
 
-    // Borrow scene data only until changed or close. Use open for a
-    // game that retains scene collections across activation boundaries.
+    /** Borrow scene data only until changed or close. Use open for a
+     * game that retains scene collections across activation boundaries. */
     var open_scoped(filename) => {
         if (!this.open(filename)) return false;
         if (!stage.manage()) return this.fail("scoped Bid runtime unavailable");
@@ -128,27 +103,12 @@ var World() => {
     var supports_scopes() => stage.supported();
     var owned_blocks() => stage.blocks();
 
-    // Stable declaration order for ties. Prefer the current region in a
-    // narrow overlap so sub-pixel input cannot oscillate between two cells.
-    var locate(x,z,prior) => {
-        var best= -1;
-        var score=1e300;
-        for (i in 0..names.length()) {
-            const dx=x-bounds.get(i*3);
-            const dz=z-bounds.get(i*3+1);
-            const radius=bounds.get(i*3+2);
-            const d=dx*dx+dz*dz;
-            if (d>radius*radius) continue;
-            const value=i==prior ? d*0.9 : d;
-            if (value<score) { best=i; score=value; }
-        }
-        return best;
-    }
+    var locate(x,z,prior) => io.locate(handle,x,z,prior);
 
     private var staged(target,next) => {
         const activate=target>=0 && target!=current;
         const index=activate ? target : (next==current ? -1 : next);
-        const status=stage.run(handle,index,index<0 ? "" : levels.get(index),activate,groups,scene.geometry);
+        const status=stage.run(handle,index,index<0 ? "" : catalog.levels.get(index),activate,catalog.groups,scene.geometry);
         warmed=!activate && stage.buffered;
         if (!activate) return target<0 ? 0 : 1;
         if (status<0) error=stage.error;
@@ -156,6 +116,7 @@ var World() => {
         return this.activate(target);
     }
     private var activate(target) => {
+        if (current>=0 && carry.count()>0) carry.migrate(scene.world,stage.work.scene.world,stage.next_domain());
         if (current>=0) scene.retire(stage.work.scene.image_id());
         scene=stage.work.scene;
         stage.clear(true);
@@ -164,9 +125,10 @@ var World() => {
         return 1;
     }
 
-    // A tick returns 1 when the target is active, 0 while pending or outside,
-    // and -1 on a recoverable failure. Check ready() before drawing.
+    /** A tick returns 1 when the target is active, 0 while pending or outside,
+     * and -1 on a recoverable failure. Check ready() before drawing. */
     var advance(target,next) => {
+        if (sources!=0) this.cancel_sources();
         changed=false; warmed=false; error="";
         requested=target;
         predicted=next;
@@ -181,11 +143,50 @@ var World() => {
         warmed=state==3 || (target<0 && state==1);
         if (target<0 || state==0) return 0;
         if (target==current) return 1;
-        const result=stage.immediate(handle,target,levels.get(target),groups,scene.geometry);
+        const result=stage.immediate(handle,target,catalog.levels.get(target),catalog.groups,scene.geometry);
         if (result==1) return this.activate(target);
         error=stage.error;
         stage.clear(false);
         return -1;
+    }
+
+    /** Add one observer for the next stream() call. Only the highest-priority active
+     * observer inside a region can replace the scene. Others request prefetch only.
+     * @param priority Integer from 0 to 255. Ties retain submission order.
+     * @param activate Permit a scene change at the source's present position.
+     * @return False invalidates the whole batch, including earlier observers.
+     */
+    var source(x,z,vx,vz,priority,activate) => {
+        if (sources>=0 && handle>0 && math.finite(x) && math.finite(z) && math.finite(vx) &&
+            math.finite(vz) && priority>=0 && priority<=255 && num(priority)==priority) {
+            const at=this.locate(x,z,current);
+            const ahead=this.locate(x+horizon*vx,z+horizon*vz,-1);
+            if (io.source(handle,at,ahead,num(priority),activate ? 1 : 0)==1) {
+                sources++;
+                return true;
+            }
+        }
+        sources= -1;
+        return false;
+    }
+    var cancel_sources() => {
+        io.cancel(handle);
+        sources=0;
+    }
+    /** Check encoded dependencies only. The decoded scene may have a separate lifetime. */
+    var resident(index) => index>=0 && index<this.count() && io.resident(handle,index)==1;
+
+    /** Consume one batch, respecting the same block and preparation limits as tick(). */
+    var stream() => {
+        if (sources<=0) {
+            this.advance(-2,-1);
+            error="invalid region sources";
+            return -1;
+        }
+        const target=io.focus(handle);
+        const next=io.lead(handle,target<0 ? current : target);
+        sources=0;
+        return this.advance(target,next);
     }
 
     var tick(x,z,vx,vz) => {

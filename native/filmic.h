@@ -2,7 +2,7 @@
 #define TENON_FILMIC_H
 #include <math.h>
 
-// Keep in sync with engine/render/filmic.bid. Inputs include exposure.
+/** Keep in sync with engine/render/filmic.bid. Inputs include exposure. */
 static inline void tenon_filmic(double* red, double* green, double* blue) {
     const double r = fmax(*red, 0.0);
     const double g = fmax(*green, 0.0);

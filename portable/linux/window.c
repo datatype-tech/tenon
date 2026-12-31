@@ -1,6 +1,7 @@
 #include "text_sdl.h"
 #include "desktop.h"
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_vulkan.h>
 
 static SDL_Window* window;
 static SDL_Surface* image;
@@ -41,15 +42,26 @@ bool port_open_window(const char* title) {
         return false;
     SDL_InitSubSystem(SDL_INIT_GAMEPAD);
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    if (port_vulkan_window)
+        flags |= SDL_WINDOW_VULKAN;
     if (input.fullscreen)
         flags |= SDL_WINDOW_FULLSCREEN;
     SDL_Rect work = {0};
     SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &work);
     Box2 opening = port_window_size(work.w, work.h);
     window = SDL_CreateWindow(title, opening.w, opening.h, flags);
-    return window && bind_screen();
+    if (window && (port_vulkan_window || bind_screen()))
+        return true;
+    port_close_window();
+    return false;
 }
-bool port_present(void) {
+const char* const* port_window_extensions(unsigned* count) {
+    return SDL_Vulkan_GetInstanceExtensions(count);
+}
+bool port_window_surface(void* instance, void* surface) {
+    return SDL_Vulkan_CreateSurface(window, (VkInstance)instance, NULL, (VkSurfaceKHR*)surface);
+}
+bool port_surface_show(void) {
     if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED)
         return true;
     Box2 b = port_bounds();
@@ -58,6 +70,12 @@ bool port_present(void) {
     return dest && bind_screen() && SDL_FillSurfaceRect(dest, NULL, 0) &&
            SDL_BlitSurfaceScaled(image, NULL, dest, &rect, SDL_SCALEMODE_LINEAR) &&
            SDL_UpdateWindowSurface(window);
+}
+unsigned port_display_rate(void) {
+    const SDL_DisplayMode* mode =
+        window ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window)) : NULL;
+    float hz = mode ? mode->refresh_rate : 0;
+    return hz >= 30 && hz <= 1000 ? (unsigned)(hz + .5f) : 60;
 }
 void port_close_pad(void);
 void port_caption(const char* title) {
@@ -68,6 +86,8 @@ void port_close_window(void) {
     port_close_pad();
     SDL_DestroySurface(image);
     SDL_DestroyWindow(window);
+    image = NULL;
+    window = NULL;
     SDL_Quit();
 }
 double port_seconds(void) {

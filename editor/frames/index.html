@@ -8,10 +8,14 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
   <title>帧分析 · Tenon</title>
   <link rel="stylesheet" href="frames.css">
+  <script defer src="timing.js"></script>
+  <script defer src="pacing.js"></script>
   <script defer src="trace.js"></script>
   <script defer src="timeline.js"></script>
+  <script defer src="tile-users.js"></script>
   <script defer src="tiles.js"></script>
   <script defer src="details.js"></script>
+  <script defer src="pacing-view.js"></script>
   <script defer src="viewer.js"></script>
 </head>
 <body>
@@ -73,6 +77,23 @@
         <button class="plain" id="last" aria-label="末帧">›|</button>
       </footer>
     </div>
+    <article id="pacing" hidden>
+      <div class="tools">
+        <h3>Vulkan 呈现 <small id="pace-frame"></small></h3>
+        <button id="pace-csv">导出提交明细</button>
+      </div>
+      <div id="pace-stats"></div>
+      <p id="pace-source"></p>
+      <div id="pace-table" tabindex="0" role="region" aria-label="当前帧提交明细，耗时单位为毫秒">
+        <table>
+          <thead><tr><th>交换链 / 编号</th><th>图像</th><th>结果</th>
+            <th>调用耗时 ms</th><th>提交间隔 ms</th><th>显示间隔 ms</th><th>显示余量 ms</th>
+          </tr></thead>
+          <tbody id="pace-events"></tbody>
+        </table>
+        <p id="pace-empty" hidden>这帧没有提交记录</p>
+      </div>
+    </article>
     <article id="tiles" hidden>
       <div class="tools">
         <h3>虚拟贴图 <small id="tile-frame"></small></h3>
@@ -92,6 +113,16 @@
           <small>点按方格或用方向键选择瓦片</small>
         </div>
       </div>
+      <section id="tile-requests" aria-labelledby="tile-request-title" hidden>
+        <div class="tools">
+          <h3 id="tile-request-title"></h3>
+          <div id="tile-tracking" hidden>
+            <span id="tile-tracked" role="status"></span>
+            <button id="tile-unpin" class="plain">停止跟随</button>
+          </div>
+        </div>
+        <div id="tile-request-list"></div>
+      </section>
       <small id="tile-note"></small>
     </article>
     <div id="details"></div>

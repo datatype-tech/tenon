@@ -15,7 +15,9 @@ typedef SOCKET Socket;
 #define NONE INVALID_SOCKET
 #define close_socket closesocket
 #define equal_name _strnicmp
-static inline uint64_t seconds(void) { return GetTickCount64() / 1000; }
+static inline uint64_t seconds(void) {
+    return GetTickCount64() / 1000;
+}
 static inline bool configure(Socket s) {
     u_long mode = 1;
     return !ioctlsocket(s, FIONBIO, &mode);
@@ -43,19 +45,29 @@ static inline uint64_t seconds(void) {
     return (uint64_t)t.tv_sec;
 }
 static inline bool configure(Socket s) {
-    return s < FD_SETSIZE && fcntl(s, F_SETFD, FD_CLOEXEC) == 0 && fcntl(s, F_SETFL, O_NONBLOCK) == 0;
+    return s < FD_SETSIZE && fcntl(s, F_SETFD, FD_CLOEXEC) == 0 &&
+           fcntl(s, F_SETFL, O_NONBLOCK) == 0;
 }
 static inline bool later(void) {
     return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR;
 }
 #endif
 
+/** A continuous byte range in the shared, read-only resource archive. */
+typedef struct {
+    unsigned offset;
+    int bytes;
+} Slice;
+
+extern const unsigned char tenon_archive[];
+
 typedef struct {
     Socket socket;
     uint64_t deadline;
     char request[8192], header[1536];
     int bytes, sent, header_size, size;
-    const char* content;
+    const Slice* slice;
+    int within;
 } Client;
 
 bool respond(Client* c, const char* address);

@@ -13,8 +13,8 @@ private var field(x,y) => {
     return mix(mix(s.uniform(k),s.uniform(k+1),u),mix(s.uniform(k+17401),s.uniform(k+17402),u),v);
 }
 
-// Camera film effect evaluated identically for Vulkan and Embree. Distances are
-// linear eye depths. The moon and clouds use a slowly translating sky plane.
+/** Camera film effect evaluated identically for Vulkan and Embree. Distances are
+ * linear eye depths. The moon and clouds use a slowly translating sky plane. */
 var Atmosphere() => {
     var enabled=false;
     var parallel=true;
@@ -29,7 +29,7 @@ var Atmosphere() => {
     var wind=0.0;
     var parallax=0.002;
     var bloom=0.0;
-    // Keep the two separable blur buffers across draws and Bid value copies.
+    /** Keep the two separable blur buffers across draws and Bid value copies. */
     private var highlights=import("std.collections").doubles();
     private var scratch=import("std.collections").doubles();
 

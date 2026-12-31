@@ -3,8 +3,8 @@ private var math=import("std.math");
 private var m=import("engine.core.math3");
 private var s=import("engine.render.cpu.sampling");
 
-// Sparse compact-support density samples. A lattice node stores the field,
-// its outward gradient and velocity weighted by the same kernel.
+/** Sparse compact-support density samples. A lattice node stores the field,
+ * its outward gradient and velocity weighted by the same kernel. */
 var Field() => {
     private var keys=c.numbers();
     private var entries=c.numbers();
@@ -12,7 +12,7 @@ var Field() => {
     var vertices=c.numbers();
     var cells=c.numbers();
     var corner=c.numbers();
-    // Crossing edge endpoints for each 8-bit cell occupancy, relative to the cell.
+    /** Crossing edge endpoints for each 8-bit cell occupancy, relative to the cell. */
     var first=c.numbers();
     var edges=c.numbers();
     var size=0.0;
@@ -61,7 +61,7 @@ var Field() => {
         for (k in 0..7) values.push(0.0);
     }
     var point(index) => m.add(origin,[size*(index%nx),size*((index/nx)%ny),size*(index/plane)]);
-    // Slot zero is a shared all-zero sample outside the compact support.
+    /** Slot zero is a shared all-zero sample outside the compact support. */
     var slot(index) => keys.get(index);
     var density(k) => values.get(k);
     var read(k) => s.read(values,k);
@@ -96,8 +96,8 @@ var Field() => {
         const wide=1.0/math.sqrt(flat);
         const r=radius*wide/size;
         const y_radius=flat*radius/size;
-        // Entire kernel falls outside the padded domain. Reject before
-        // converting large floating-point coordinates to lattice indices.
+        /** Entire kernel falls outside the padded domain. Reject before
+         * converting large floating-point coordinates to lattice indices. */
         if (q[0]+r<2.0 || q[0]-r>nx-3 || q[2]+r<2.0 || q[2]-r>nz-3 ||
             q[1]+y_radius<2.0 || q[1]-y_radius>ny-3) return true;
         const sx=1.0/(r*r); const sy=1.0/(y_radius*y_radius);
@@ -123,8 +123,8 @@ var Field() => {
     var boundary(iso) => {
         for (i in cells) vertices.set(i,-1);
         cells.clear();
-        // Each sample contributes one distinct bit to each incident cell.
-        // Negative values encode -1-mask until replaced by a vertex index.
+        /** Each sample contributes one distinct bit to each incident cell.
+         * Negative values encode -1-mask until replaced by a vertex index. */
         for (i in entries) if (this.value(i)>=iso) {
             var bit=1;
             for (d in corner) {

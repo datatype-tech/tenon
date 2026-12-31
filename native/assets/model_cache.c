@@ -2,8 +2,8 @@
 #include <stddef.h>
 #include <string.h>
 
-// Charge allocations made by cgltf, including the file copies and decoded
-// meshopt views. Keep cgltf's usual alignment on Wasm and desktop targets.
+/** Charge allocations made by cgltf, including the file copies and decoded
+ * meshopt views. Keep cgltf's usual alignment on Wasm and desktop targets. */
 typedef union {
     size_t bytes;
     max_align_t alignment;
@@ -26,8 +26,8 @@ static void release(void* opaque, void* data) {
     }
 }
 
-// Recording the main file alone would miss an independently evicted .bin.
-// RegionFile addresses are stable once the first block has been loaded.
+/** Recording the main file alone would miss an independently evicted .bin.
+ * RegionFile addresses are stable once the first block has been loaded. */
 void model_dependency(Model* m, const RegionFile* part) {
     if (!m || m->transient)
         return;

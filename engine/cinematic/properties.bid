@@ -1,81 +1,134 @@
 private var c=import("std.collections");
 private var fmt=import("engine.cinematic.format");
-private const color=0;
-private const emission=7;
+private var surfaces=import("engine.render.parameters");
+private var groups=import("engine.cinematic.collections");
 private const opacity=16;
 private const lamp=17;
+private const input=18;
 
 private var channel(name) => {
-    if (name=="color") return color;
-    if (name=="emission") return emission;
-    if (name=="roughness") return 4;
-    if (name=="metallic") return 3;
-    if (name=="transmission") return 5;
+    if (name=="color" || name=="emission" || name=="tint") return surfaces.channel(name+".r");
+    if (name.starts_with("node.")) return input;
     if (name=="opacity") return opacity;
     if (name=="light") return lamp;
-    return -1;
+    return surfaces.channel(name);
 }
-private var triplet(k) => k==color || k==emission || k==lamp;
+private var width(name) => name=="color" || name=="emission" || name=="tint" || name=="light" ? 3 : 1;
+private var valid(k,x) => {
+    if (k==lamp) return x>=0.0 && x<=1e6;
+    if (k==opacity) return x>=0.0 && x<=1.0;
+    return surfaces.limit(k,x)==x;
+}
 
-// Resolve tracks once against the scene's own material and light tables.
-// Reject two entities driving the same property of a shared material.
+/** Resolve tracks once against the scene's own material and light tables.
+ * Reject two entities driving the same property of a shared material. */
 var Properties() => {
     private var ids=c.numbers();
+    private var owners=c.numbers();
     private var indices=c.numbers();
     private var channels=c.numbers();
+    private var widths=c.numbers();
+    private var taken=c.bools();
+    private var inputs=import("engine.cinematic.material_inputs").Tracks();
+    /** The three light axes follow opacity. Reserve scalar lanes separately from RGB triplets. */
+    private var claim(index,k,n) => {
+        const start=index*20+k;
+        while (taken.length()<start+n) taken.push(false);
+        for (i in 0..n) if (taken.get(start+i)) return false;
+        for (i in 0..n) taken.set(start+i,true);
+        return true;
+    }
     private var curves=import("engine.animation.curves").Curves();
     var cut=false;
-    var count() => ids.length();
-    private var track(scene,item,duration) => {
+    var count() => curves.count();
+    var bindings() => ids.length();
+    /** Parameter tracks stay bound to the material that was resolved when the film opened. */
+    var drives(id) => {
+        for (i in 0..ids.length()) if (ids.get(i)==id && channels.get(i)!=lamp) return true;
+        return false;
+    }
+    /** Keep one curve per authored track even when it fans out to several materials. */
+    private var bind(scene,id,k,name) => {
+        if (id<=0 || ids.length()>=4096) return 0;
+        const index=k==lamp ? scene.lights.find(id) : groups.target(scene.world,id);
+        if (index<0 || (k!=lamp && index>=scene.material_count())) return 0;
+        const n=k==input ? inputs.claim(scene,index,name,this.count()) : width(name);
+        if (n==0 || (k!=input && !this.claim(index,k,n))) return 0;
+        ids.push(id); indices.push(index); channels.push(k); widths.push(n);
+        owners.push(this.count());
+        return n;
+    }
+    private var track(scene,item,duration,sets) => {
         if (!fmt.array(item,3) || !fmt.text(item.at(0)) || !fmt.text(item.at(1)) ||
             !fmt.list(item.at(2)) || item.at(2).length()==0) return false;
-        const id=scene.world.find(item.at(0).string());
-        const k=channel(item.at(1).string());
-        if (id<=0 || k<0) return false;
-        const index=k==lamp ? scene.lights.find(id) : scene.world.material(id);
-        if (index<0 || (k!=lamp && index>=scene.material_count())) return false;
-        for (j in 0..this.count())
-            if (channels.get(j)==k && indices.get(j)==index) return false;
-        if (!curves.track()) return false;
+        const who=item.at(0).string();
+        const name=item.at(1).string();
+        const k=channel(name);
+        if (k<0) return false;
+        var n=0;
+        if (who.starts_with("@")) {
+            const group=sets.find(who);
+            if (group<0 || k==lamp) return false;
+            for (j in 0..sets.count(group)) {
+                const dim=this.bind(scene,sets.entity(group,j),k,name);
+                if (dim==0 || (j>0 && dim!=n)) return false;
+                n=dim;
+            }
+        } else n=this.bind(scene,scene.world.find(who),k,name);
+        if (n==0 || !curves.track()) return false;
         const keys=item.at(2);
-        const limit=k==lamp ? 1e6 : (k==emission ? 1e4 : 1.0);
         for (i in 0..keys.length()) {
             const key=keys.at(i);
             if (!fmt.easing(key,duration)) return false;
             const x=key.at(1);
-            if (triplet(k) ? !fmt.vector(x) : !fmt.scalar(x)) return false;
-            const v=triplet(k) ? fmt.vec(x) : [x.number(),0.0,0.0];
-            for (p in v) if (p<0.0 || p>limit) return false;
+            if (n==3 ? !fmt.vector(x) : !fmt.scalar(x)) return false;
+            const v=n==3 ? fmt.vec(x) : [x.number(),0.0,0.0];
+            for (j in 0..n) {
+                if (k==input ? surfaces.limit(16,v[j])!=v[j] : !valid(k==lamp ? lamp : k+j,v[j])) return false;
+            }
             if (!fmt.point(curves,key,v)) return false;
         }
-        ids.push(id); indices.push(index); channels.push(k);
         return true;
     }
-    var load(scene,tracks,duration) => {
+    var load(scene,tracks,duration,collections) => {
+        var sets=groups.Collections();
+        const issue=sets.load(scene,collections);
+        if (issue!="") return issue;
         for (i in 0..tracks.length()) {
-            if (!this.track(scene,tracks.at(i),duration))
+            if (!this.track(scene,tracks.at(i),duration,sets))
                 return "properties["+import("std.json").from_integer(i).encode()+"]";
         }
         return "";
     }
     var apply(scene,t) => {
         cut=false;
-        for (i in 0..this.count()) {
+        /** Refuse stale members before updating any material in the set. */
+        for (i in 0..ids.length()) {
             const id=ids.get(i);
-            const index=indices.get(i);
+            if (!scene.world.valid(id) ||
+                (channels.get(i)!=lamp && groups.target(scene.world,id)!=indices.get(i))) return false;
+        }
+        var sampled= -1;
+        var v=[0.0,0.0,0.0];
+        for (i in 0..ids.length()) {
             const k=channels.get(i);
-            if (!scene.world.valid(id) || (k!=lamp && scene.world.material(id)!=index)) return false;
-            const v=curves.value(i,t);
-            cut=cut || curves.cut;
+            if (k==input) continue;
+            const index=indices.get(i);
+            if (owners.get(i)!=sampled) {
+                sampled=owners.get(i);
+                v=curves.value(sampled,t);
+                cut=cut || curves.cut;
+            }
             if (k==lamp) {
                 if (!scene.lights.energy(index,v)) return false;
             } else if (k==opacity) {
                 if (!scene.alpha(index,"blend",v[0],0.0)) return false;
             } else {
-                const width=triplet(k) ? 3 : 1;
-                for (j in 0..width) if (!scene.materials.set(16*index+k+j,v[j])) return false;
+                for (j in 0..widths.get(i)) if (!surfaces.assign(scene.materials,index,k+j,v[j])) return false;
             }
         }
+        if (!inputs.sample(scene,curves,t)) return false;
+        cut=cut || inputs.cut;
         return true;
     }
 }

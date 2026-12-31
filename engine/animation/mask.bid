@@ -1,8 +1,8 @@
 private var c=import("std.collections");
 private var math=import("std.math");
 
-// Weights are independent of the current pose. A branch can fade in over
-// several descendants, and a later branch can exclude an accessory or limb.
+/** Weights are independent of the current pose. A branch can fade in over
+ * several descendants, and a later branch can exclude an accessory or limb. */
 var Mask() => {
     private var values=c.doubles();
     var count() => values.length();

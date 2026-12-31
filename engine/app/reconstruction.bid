@@ -1,0 +1,153 @@
+/** Desktop presets in the public Tenon order. NGX enum values are private to the adapter. */
+private const names=["quality","balanced","performance","ultra-performance","dlaa"];
+private const estimates=[2.0/3.0,0.58,0.5,1.0/3.0,1.0];
+
+var mode(name) => {
+    for (i in 0..names.length()) if (name==names[i]) return i+1;
+    return 0;
+}
+
+/** Planning uses an estimate. At startup NGX supplies both dimensions independently. */
+var estimate(name) => estimates[mode(name)-1];
+
+var multiplier(text) => {
+    if (text=="off") return 0;
+    if (text=="auto") return -1;
+    const options=["2x","3x","4x","5x","6x"];
+    for (i in 0..options.length()) if (text==options[i]) return i+2;
+    return -2;
+}
+
+var valid_model(text,ray) => text=="default" || (ray ? text=="D" || text=="E" || text=="F" :
+    text=="J" || text=="K" || text=="L" || text=="M");
+
+var valid_latency(mode) => mode=="auto" || mode=="off" || mode=="on" || mode=="boost";
+var valid_multiplier(n) => n== -1 || n==0 || (n>=2 && n<=6);
+var valid_target(n) => n==0 || (n>=30 && n<=1000);
+
+var Settings() => {
+    var upscaler="off";
+    var manual=false;
+    var probe=false;
+    var presentation="auto";
+    var reflex="";
+
+    var explicit_window() => presentation=="vulkan" || reflex=="on" || reflex=="boost";
+    var generating(o) => o.upscaler=="dlss" && o.graphics.frame_generation!=0;
+    var direct(o) => o.window && (this.explicit_window() ||
+        (presentation=="auto" && (this.generating(o) || this.latency(o)>0)));
+    var latency(o) => {
+        const selected=reflex!="" ? reflex : (o.upscaler=="dlss" ? o.graphics.reflex : "auto");
+        if (selected=="boost") return 2;
+        if (selected=="on") return 1;
+        return selected=="auto" && this.generating(o) ? 3 : 0;
+    }
+
+    var inspect() => {
+        probe=true;
+        upscaler="dlss";
+        return upscaler;
+    }
+    private var preset="";
+    private var reconstruction="";
+    private var sr_hint="";
+    private var rr_hint="";
+    private var generation= -2;
+    var archive=false;
+    private var target= -1;
+    private var goal= -1;
+
+    var option(key,text) => {
+        if (key=="--present") {
+            presentation=text;
+            return text=="surface" || text=="vulkan" || text=="auto";
+        }
+        if (key=="--reflex") {
+            reflex=text;
+            return valid_latency(text);
+        }
+        if (key=="--upscaler") {
+            upscaler=text;
+            preset="";
+            return text=="off" || text=="dlss" || text=="spatial" || text=="temporal";
+        }
+        if (key=="--dlss") {
+            if (text!="on" && text!="off" && mode(text)==0) return false;
+            upscaler=text=="off" ? "off" : "dlss";
+            preset=mode(text)>0 ? text : "";
+            return true;
+        }
+        if (key=="--dlss-model" || key=="--rr-model") {
+            if (!valid_model(text,key=="--rr-model")) return false;
+            if (key=="--rr-model") rr_hint=text;
+            else sr_hint=text;
+            return true;
+        }
+        if (key=="--dlss-rr") {
+            if (text!="on" && text!="off") return false;
+            reconstruction=text;
+            return true;
+        }
+        if (key=="--sequence-generated") {
+            archive=text=="on";
+            return archive || text=="off";
+        }
+        if (key=="--frame-generation") {
+            generation=multiplier(text);
+            return generation>= -1;
+        }
+        if (key=="--frame-target" || key=="--dlss-target") {
+            const value=import("std").result(import("std.json").parse(text));
+            if (!value.ok) return false;
+            const integer=import("std").result(value.value.integer());
+            if (!integer.ok || !valid_target(integer.value)) return false;
+            if (key=="--frame-target") target=integer.value;
+            else goal=integer.value;
+            return true;
+        }
+        return false;
+    }
+
+    var apply(g) => {
+        var out=g;
+        if (preset!="") out.dlss_mode=preset;
+        if (sr_hint!="") out.dlss_model=sr_hint;
+        if (rr_hint!="") out.rr_model=rr_hint;
+        if (reconstruction!="") out.ray_reconstruction=reconstruction=="on";
+        if (generation>= -1) out.frame_generation=generation;
+        if (target>=0) out.frame_target=target;
+        if (goal>=0) out.dlss_target=goal;
+        else if (out.dlss_mode=="dlaa" || manual) out.dlss_target=0;
+        return out;
+    }
+
+    var check(o) => {
+        if (this.explicit_window() && (!o.window || o.backend==0))
+            return "Vulkan presentation and Reflex require --window and a Vulkan backend";
+        if ((reflex=="on" || reflex=="boost") && (presentation=="surface" || o.vendor=="amd"))
+            return "Reflex requires Vulkan presentation and an NVIDIA device";
+        if (target>=0 && o.graphics.frame_generation!= -1)
+            return "--frame-target requires --frame-generation auto";
+        if (archive && (!this.generating(o) || !o.window || probe || o.sequence=="" || o.output.ends_with(".pfm")))
+            return "--sequence-generated requires a window, DLSS frame generation and a PNG sequence";
+        if (archive && o.bounded && o.frames<2) return "frame generation capture requires at least two frames";
+        const requested=generation== -1 || generation>0 || target>=0;
+        if (o.upscaler!="dlss") {
+            if (probe || goal>0 || reconstruction=="on" || requested || sr_hint!="" || rr_hint!="")
+                return "DLSS options require --dlss on or a DLSS preset";
+            return "";
+        }
+        if (rr_hint!="" && !o.graphics.ray_reconstruction)
+            return "--rr-model requires --dlss-rr on";
+        if (sr_hint!="" && o.graphics.ray_reconstruction)
+            return "use --rr-model with ray reconstruction";
+        if (!o.graphics.allow_dlss) return "DLSS disabled by the game developer";
+        if (goal>0 && (manual || o.graphics.dlss_mode=="dlaa"))
+            return "--dlss-target requires a scalable DLSS preset";
+        if (manual && preset!="") return "choose a DLSS preset or --dlss on with --render-scale";
+        if (o.capture.width<32 || o.capture.height<32 || o.capture.scale<0.333)
+            return "DLSS requires at least 32x32 output and render scale 0.333 to 1.0";
+        if (requested && !o.window && !probe) return "--frame-generation requires a window";
+        return "";
+    }
+}

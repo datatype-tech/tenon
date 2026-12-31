@@ -10,8 +10,8 @@ private var orientation(v) => {
     return q.unit(q.multiply(z,q.multiply(y,x)));
 }
 
-// Absolute local transforms. Each track starts at time zero. A stepped
-// key holds its predecessor until the new shot, then resets the history.
+/** Absolute local transforms. Each track starts at time zero. A stepped
+ * key holds its predecessor until the new shot, then resets the history. */
 var Objects() => {
     private var ids=c.numbers();
     private var starts=c.numbers();

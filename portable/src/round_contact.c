@@ -1,6 +1,6 @@
 #include "contact.h"
 
-// Closest points on two finite segments. A zero span represents a sphere.
+/** Closest points on two finite segments. A zero span represents a sphere. */
 void port_segments(PVec a, PVec u, PVec b, PVec v, PVec* x, PVec* y) {
     PVec p = minus(a, b);
     double aa = dot3(u, u), ab = dot3(u, v), bb = dot3(v, v), ap = dot3(u, p), bp = dot3(v, p);
@@ -53,8 +53,8 @@ static PVec clamp_box(PVec p, const double* h) {
     return p;
 }
 
-// Distance to the box is piecewise quadratic along a capsule axis.
-// Split at the six face planes and minimize the quadratic in each interval.
+/** Distance to the box is piecewise quadratic along a capsule axis.
+ * Split at the six face planes and minimize the quadratic in each interval. */
 static double closest(PVec p, PVec d, const double* h, PVec* x, PVec* y) {
     double edge[8] = {0, 1};
     int n = 2;
@@ -94,8 +94,8 @@ static double closest(PVec p, PVec d, const double* h, PVec* x, PVec* y) {
     return sqrt(best);
 }
 
-// Distance between the two convex shapes at a trial relative position.
-// The rounded shape must be first. Its core is a segment or a point.
+/** Distance between the two convex shapes at a trial relative position.
+ * The rounded shape must be first. Its core is a segment or a point. */
 double port_round_gap(const Body* a, const Body* b, PVec delta, PVec* normal) {
     PVec u = span(a), x = delta, y = pv(0, 0, 0);
     double radius = a->half[0];
@@ -114,8 +114,8 @@ double port_round_gap(const Body* a, const Body* b, PVec delta, PVec* normal) {
     return distance - radius;
 }
 
-// If the segment enters the box, its closest-point normal is undefined.
-// The Minkowski sum's face axes are the box axes and their crosses with d.
+/** If the segment enters the box, its closest-point normal is undefined.
+ * The Minkowski sum's face axes are the box axes and their crosses with d. */
 static PVec interior(PVec center, PVec d, Body* box, double* depth) {
     PVec result = pv(0, 0, 0);
     *depth = 1e100;

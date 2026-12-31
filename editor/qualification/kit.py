@@ -56,8 +56,11 @@ def native_client(client, build, work, hd):
 def bundle(args, html):
     with TemporaryDirectory(dir=args.output.parent, prefix=".tenon-check-") as tmp:
         work = Path(tmp)
-        files = [(HERE/name, name) for name in ("qualify.py", "probes.py", "kit.py", "rules.py", "evidence.py",
-                                                "matrix.css", "matrix.html", "matrix.js", "README.md")]
+        files = [(HERE/name, name) for name in ("qualify.py", "probes.py", "kit.py", "rules.py", "evidence.py", "ngx_checks.py",
+                                                "profiles.py", "ngx_status.py", "pacing.py", "live_checks.py", "live_samples.py",
+                                                "frame_archive.py", "frame_contract.py",
+                                                "matrix.css", "matrix.html", "matrix.js", "ngx_matrix.js", "ngx_notes.js",
+                                                "README.md")]
         if args.client:
             files.extend(native_client(args.client, args.build if args.build is not None else "local", work, args.full_hd))
         elif args.build is not None:

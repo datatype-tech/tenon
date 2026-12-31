@@ -1,5 +1,5 @@
-// While a saved command is being reconstructed, game logic and audio voices
-// still advance. Device output, file samples and persistent writes are muted.
+/** While a saved command is being reconstructed, game logic and audio voices
+ * still advance. Device output, file samples and persistent writes are muted. */
 private var restoring=false;
 var active() => restoring;
 

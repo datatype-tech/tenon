@@ -1,6 +1,6 @@
-// An ellipse in texture space is determined by the ray cone, projected
-// triangle edges and the transformed UV gradients. Keep all taps in the
-// existing atlas binding, including reflected rays and orthographic views.
+/** An ellipse in texture space is determined by the ray cone, projected
+ * triangle edges and the transformed UV gradients. Keep all taps in the
+ * existing atlas binding, including reflected rays and orthographic views. */
 struct FilterPath {
     span: f32,
     delta: vec2f,

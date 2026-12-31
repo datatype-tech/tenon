@@ -5,9 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Both Vulkan loaders request at least 1.1. Physical-device queries need
-// advertised support, but no extension commands on the logical device.
-static inline bool tv_has_budget(VkPhysicalDevice gpu, PFN_vkEnumerateDeviceExtensionProperties list) {
+/** Both Vulkan loaders request at least 1.1. Physical-device queries need
+ * advertised support, but no extension commands on the logical device. */
+static inline bool tv_has_budget(VkPhysicalDevice gpu,
+                                 PFN_vkEnumerateDeviceExtensionProperties list) {
     uint32_t n = 0;
     if (!list || list(gpu, NULL, &n, NULL) != VK_SUCCESS || !n)
         return false;
@@ -31,8 +32,8 @@ static inline void tv_query(TvPressure* p, VkPhysicalDevice gpu, uint32_t heap,
     VkPhysicalDeviceMemoryProperties2 props = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2, .pNext = &budget};
     read(gpu, &props);
-    // Before allocating vertices, start with the largest device-local heap.
-    // Subsequent samples use the heap selected for the actual vertex buffer.
+    /** Before allocating vertices, start with the largest device-local heap.
+     * Subsequent samples use the heap selected for the actual vertex buffer. */
     if (heap >= props.memoryProperties.memoryHeapCount) {
         uint64_t largest = 0;
         for (uint32_t i = 0; i < props.memoryProperties.memoryHeapCount; ++i) {

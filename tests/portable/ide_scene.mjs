@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {materials} from './ide_materials.mjs'
 
-// Use Chrome's drop handler, not a synthetic call to a button callback. In
-// particular DataTransfer contents are only available until drop returns.
+/** Use Chrome's drop handler, not a synthetic call to a button callback. In
+ * particular DataTransfer contents are only available until drop returns. */
 export async function authoring({call,script,evaluate,click,until}){
     const key=async code=>{
         for(const type of ['keyDown','keyUp'])await call('Input.dispatchKeyEvent',{type,key:code,code})

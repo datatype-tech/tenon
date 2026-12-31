@@ -2,8 +2,8 @@ private var c=import("std.collections");
 private var geo=import("engine.navigation.surface");
 private var same(a,b) => geo.distance(a,b)<1e-9;
 
-// String pulling across an ordered sequence of oriented portals. A change
-// of apex restarts scanning immediately after the corner that was chosen.
+/** String pulling across an ordered sequence of oriented portals. A change
+ * of apex restarts scanning immediately after the corner that was chosen. */
 var Funnel() => {
     private var coords=c.doubles();
     private var points=c.doubles();

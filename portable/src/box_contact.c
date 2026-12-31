@@ -17,7 +17,7 @@ static PVec support(const Body* b, PVec n, int exclude) {
     return center;
 }
 
-// Clip a convex incident face to one of the reference face's side planes.
+/** Clip a convex incident face to one of the reference face's side planes. */
 static int clip(PVec* out, const PVec* in, int n, PVec axis, double limit) {
     if (!n)
         return 0;
@@ -90,8 +90,8 @@ bool port_box_contact(Contact* c) {
     PVec delta = minus(point(a->p), point(b->p));
     int winner = 0;
     c->depth = 1e100;
-    // Six face normals and nine edge crosses. Prefer a planar contact
-    // patch when two features have almost equal separating distances.
+    /** Six face normals and nine edge crosses. Prefer a planar contact
+     * patch when two features have almost equal separating distances. */
     for (int i = 0; i < 15; i++) {
         PVec n = port_box_axis(a, b, i);
         if (dot3(n, n) < 0.5)

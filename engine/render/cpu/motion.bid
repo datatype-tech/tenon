@@ -2,8 +2,8 @@ private var api=import("native.rays");
 private var m=import("engine.core.math3");
 private var math=import("std.math");
 
-// Return pixel displacement to the previous pose and the old forward depth.
-// Read hit attributes before lighting or transparency traversal replaces them.
+/** Return pixel displacement to the previous pose and the old forward depth.
+ * Read hit attributes before lighting or transparency traversal replaces them. */
 var project(ctx,point,x,y) => {
     if (ctx.history==0) return [0.0,0.0,0.0];
     const id=ctx.frame;

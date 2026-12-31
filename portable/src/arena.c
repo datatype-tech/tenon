@@ -1,8 +1,8 @@
 #include "arena.h"
 
 #ifdef TENON_NO_BID_SOURCE
-// A compiler-only, native Linux installation may lack the runtime sources.
-// In that case the compiler links its own stock allocator.
+/** A compiler-only, native Linux installation may lack the runtime sources.
+ * In that case the compiler links its own stock allocator. */
 int32_t tenon_arena_supported(void) {
     return 0;
 }
@@ -22,14 +22,14 @@ int32_t tenon_arena_blocks(int32_t id) {
     return -1;
 }
 #else
-// Compile the selected BID runtime's core exactly once. LibraryScope and the
-// TLS variables are private implementation details, never ABI copies. If the
-// compiler changes them this translation unit must be reviewed at build time.
-// See BID runtime/core.c at e3975ce, bid_library_enter / bid_library_leave.
+/** Compile the selected BID runtime's core exactly once. LibraryScope and the
+ * TLS variables are private implementation details, never ABI copies. If the
+ * compiler changes them this translation unit must be reviewed at build time.
+ * See BID runtime/core.c at e3975ce, bid_library_enter / bid_library_leave. */
 #include <core.c>
 
-// Keep the checked operations and the error slot in one translation unit so
-// the compiler can inline the per-access clear, including for WebAssembly.
+/** Keep the checked operations and the error slot in one translation unit so
+ * the compiler can inline the per-access clear, including for WebAssembly. */
 #ifdef TENON_BID_BATCH
 #include <collections.c>
 #include <math.c>

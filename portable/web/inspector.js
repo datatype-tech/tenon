@@ -2,8 +2,8 @@ import {residency,tileCoverage,regionStats} from './stream.js';
 import {probe} from './probe.js';
 import {cadence} from './clock.js';
 
-// CPU time includes submission. When available, query the device timeline
-// separately and match each asynchronous result to its own submission.
+/** CPU time includes submission. When available, query the device timeline
+ * separately and match each asynchronous result to its own submission. */
 export function inspect(canvas, engine, english, visible, streaming) {
     const el = id => document.getElementById(id);
     const panel = el('inspector');
@@ -48,7 +48,7 @@ export function inspect(canvas, engine, english, visible, streaming) {
         canvas.dataset.scriptTick=sample.tick;
         console.log('TENON_SCRIPT '+text);
         if (key!==-3) return 0;
-        // An embedded Editor already shows samples and has its own controls.
+        /** An embedded Editor already shows samples and has its own controls. */
         if(window.parent===window||query.get('editor')!=='1')toggle(true);
         freeze(true);
         return 1;
@@ -124,7 +124,8 @@ export function inspect(canvas, engine, english, visible, streaming) {
             el('counters').textContent += ' · Mips '+Math.ceil(m.bytes/1024)+' / '+
                 Math.ceil(m.budget/1024)+' KiB · '+m.pending+' pending'+(m.failed?' · '+m.failed+' failed':'');
             if (m.tableBytes) el('counters').textContent += ' · Tiles '+m.tiles+
-                ' / '+m.tilePending+' pending / '+m.tileLimited+' limited';
+                ' / '+m.tilePending+' pending / '+m.tileLimited+' limited'+
+                (m.feedbackBytes?' / '+m.sampled+' sampled / '+m.prioritized+' prioritized':'');
         }
         if (point.pages) {
             const p = point.pages;

@@ -1,0 +1,37 @@
+/** One outstanding action per agent. Only a new blocking action consumes the tick as a token.
+ * @return The cancelled request is exposed for one tick after preemption.
+ */
+var Task() => {
+    var node= -1;
+    var token=0;
+    var cancelled=0;
+    private var answer=2;
+    private var kept=false;
+
+    var begin() => { kept=false; cancelled=0; }
+
+    var finish() => {
+        if (kept || node<0) return;
+        cancelled=token;
+        node= -1;
+        token=0;
+    }
+
+    var visit(i,tick) => {
+        if (node!=i) {
+            this.finish();
+            node=i;
+            token=tick;
+            answer=2;
+        }
+        if (answer==2) kept=true;
+        else { node= -1; token=0; }
+        return answer;
+    }
+
+    var reply(id,ok) => {
+        if (id<=0 || id!=token || answer!=2) return false;
+        answer=ok ? 1 : 0;
+        return true;
+    }
+}

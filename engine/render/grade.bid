@@ -12,8 +12,8 @@ var channel(name) => {
 }
 var bounded(i,value) => i>=0 && i<fields.length() && value>=low[i] && value<=high[i];
 
-// Stored on a camera by value. Changing lenses or jumping between shots
-// never overwrites the constant look on the original scene camera.
+/** Stored on a camera by value. Changing lenses or jumping between shots
+ * never overwrites the constant look on the original scene camera. */
 var Grade() => {
     var exposure=0.0;
     var contrast=1.0;
@@ -42,6 +42,18 @@ var Grade() => {
         if (k==7) fog=x;
         return true;
     }
+    /** Load authored controls without replacing the look on a different camera. */
+    var read(f) => {
+        if (f.error!="") return f.error;
+        for (i in 0..fields.length()) {
+            const key=fields[i];
+            if (!f.has(key)) continue;
+            const value=f.number(key,0.0);
+            if (f.error!="") return f.error;
+            if (!this.set(i,value)) return "invalid camera "+key;
+        }
+        return "";
+    }
     var climate(w,style,lights) => {
         if (!this.valid()) { w.style=""; return w; }
         if (w.day.hour<0.0 && hour>=0.0 && w.style!="off")
@@ -51,8 +63,8 @@ var Grade() => {
         return w;
     }
 
-    // Grade linear light about middle grey. The tint adjusts red/blue
-    // independently of the luminance used by the saturation control.
+    /** Grade linear light about middle grey. The tint adjusts red/blue
+     * independently of the luminance used by the saturation control. */
     var apply(id,width,height,highlights,scratch) => {
         if (!this.active()) return true;
         const mode=parallel ? import("native.environment").grade(id,exposure,contrast,

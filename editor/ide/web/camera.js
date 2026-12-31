@@ -1,5 +1,6 @@
+import {pickWalk} from './walk.js'
 import {createFilm} from './timeline-files.js'
-import {$,state as S,act,guard,clamp,debounce,toast,demo,base,download,stem,setting,icon} from './core.js'
+import {tr,$,state as S,act,guard,clamp,debounce,toast,demo,base,download,stem,setting,icon} from './core.js'
 import {menu} from './dialogs.js'
 import {selected} from './selection.js'
 import {average,origin} from './affine.js'
@@ -42,22 +43,23 @@ async function useCamera() {
     if(lens&&S.scene.camera)await act.patch([{op:'set',entity:lens.name,fields:S.scene.camera}],lens.name)
 }
 function cameraMenu() {
-    menu($('cam'),[['Camera','还原场景相机',()=>render(null)],['Scan','定位所选实体',focus,'F'],
-        ['Check','将当前视角写入相机',S.scene?.camera?useCamera:null],null,
-        ['Film','从当前机位创建时间轴',()=>createFilm('')],null,
-        ['ZoomIn','向前推进',()=>render(move(S.scene.model.camera,0,0,.75))],
-        ['ZoomOut','向后拉远',()=>render(move(S.scene.model.camera,0,0,1.33))]])
+    menu($('cam'),[['Camera',tr('还原场景相机','Restore scene camera'),()=>render(null)],['Scan',tr('定位所选实体','Frame selection'),focus,'F'],
+        ['Check',tr('将当前视角写入相机','Use current view as camera'),S.scene?.camera?useCamera:null],null,
+        ['Crosshair',tr('点选落点后试玩','Click a start point to play'),pickWalk],
+        ['Film',tr('从当前机位创建时间轴','Create timeline from this view'),()=>createFilm('')],null,
+        ['ZoomIn',tr('向前推进','Dolly in'),()=>render(move(S.scene.model.camera,0,0,.75))],
+        ['ZoomOut',tr('向后拉远','Dolly out'),()=>render(move(S.scene.model.camera,0,0,1.33))]])
 }
 function renderMenu() {
     const view=S.scene
-    const downloadFrame=()=>download(view.photo,stem(view.path)+'-view.png')
-    menu($('render'),['光追视口',...[640,960,1280,1600,1920].map(w=>[
+    const downloadFrame=()=>download(view.downloadPNG||view.photo,stem(view.path)+'-view.png')
+    menu($('render'),[tr('光追视口','Ray-traced viewport'),...[640,960,1280,1600,1920].map(w=>[
         S.settings.preview===w?'Check':'Monitor',w+' × '+w*9/16,()=>{
             S.settings.preview=w;setting('settings',S.settings);return render(view?.camera)
-        }]),null,['Aperture','静帧光追 · 4 采样',()=>render(view?.camera,{photo:true})],
-        ['SwatchBook','材质编辑器',act.openSurfaces],
-        ['ZoomIn','查看原始像素',view?()=>inspectImage($('photo'),stem(view.path)+'-view.png'):null],
-        ['Download','下载当前渲染图',view?downloadFrame:null]])
+        }]),null,['Aperture',tr('静帧光追 · 4 采样','Ray-traced still · 4 samples'),()=>render(view?.camera,{photo:true})],
+        ['SwatchBook',tr('材质编辑器','Material editor'),act.openSurfaces],
+        ['ZoomIn',tr('查看原始像素','View original pixels'),view?()=>inspectImage($('photo'),stem(view.path)+'-view.png'):null],
+        ['Download',tr('下载当前渲染图','Download render'),view?downloadFrame:null]])
 }
 export function setupCamera(tool) {
     const frame=$('frame')
@@ -90,7 +92,7 @@ export function setupCamera(tool) {
         if(!skip&&Math.abs(dx)+Math.abs(dy)<3)return
         skip=true
         dragging.change=move(dragging.camera,dx,dy,1,dragging.pan)
-        $('coords').textContent='相机   '+dragging.change.pos.map(n=>n.toFixed(2)).join('   ')+'   ·   松开以更新'
+        $('coords').textContent=tr('相机   ','Camera   ')+dragging.change.pos.map(n=>n.toFixed(2)).join('   ')+tr('   ·   松开以更新','   ·   Release to update')
     }
     frame.onpointerup=e=>{
         if(e.pointerId!==dragging?.id)return

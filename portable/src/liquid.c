@@ -1,8 +1,8 @@
 #include "optics.h"
 #include "panorama.h"
 
-// The displaced position and analytic normal come from the same Bid spectrum
-// that the buoyancy solver samples. Add hull foam and the sun reflection here.
+/** The displaced position and analytic normal come from the same Bid spectrum
+ * that the buoyancy solver samples. Add hull foam and the sun reflection here. */
 V3 port_liquid(V3 p, V3 n, V3 eye, int object) {
     const Liquid* water = view.water + object - 1;
     float x = p.x, z = p.z - view.time * water->flow;
@@ -10,7 +10,8 @@ V3 port_liquid(V3 p, V3 n, V3 eye, int object) {
         float elapsed = sqrtf(fmaxf(0, water->level - p.y) * 0.20387f) - view.time;
         float pulse =
             0.46f + 0.23f * sinf(x * 24 + elapsed * 18) + 0.18f * sinf(x * 9 - elapsed * 7);
-        return scale(mix(scale(water->tint, 295), vec(197, 229, 239), sat(pulse + 0.19f)), view.daylight);
+        return scale(mix(scale(water->tint, 295), vec(197, 229, 239), sat(pulse + 0.19f)),
+                     view.daylight);
     }
     float foam = water_wake(p, water);
     float slope = 0.042f * sinf(5 * x + 3.7f * z + view.time * 2.3f);
@@ -33,7 +34,8 @@ V3 port_liquid(V3 p, V3 n, V3 eye, int object) {
         mirror = panorama_sky(r, 0.12f);
     float glint = 1 / (1 + 245 * (1 - sat(dot(r, view.sun))));
     V3 light = view.mode == 2 ? vec(255, 143, 57) : vec(213, 242, 255);
-    if (view.stars >= 0) light = view.solar;
+    if (view.stars >= 0)
+        light = view.solar;
     V3 result = mix(scale(base, view.daylight), mirror, fresnel);
     result =
         add(result, scale(light, (0.42f * glint + 2.2f * glint * glint) * (1 - view.overcast)));

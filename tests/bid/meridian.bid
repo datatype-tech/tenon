@@ -29,7 +29,7 @@ var main() => {
     c.reset=true;
     puzzle.step(c);
     test.assert(puzzle.ticks==0 && puzzle.locks==0 && puzzle.guide()==1,"reset");
-    // Solve without relying on the camera operator or floating point equality.
+    /** Solve without relying on the camera operator or floating point equality. */
     for (i in 0..800) {
         var key=input.Command();
         const guide=puzzle.guide();

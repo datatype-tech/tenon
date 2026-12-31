@@ -1,0 +1,51 @@
+private var lists=import("std.collections");
+private const keys=["albedo_source","metal_rough_source","emissive_source","normal_source","occlusion_source"];
+
+/** Remap named local image sources when a layer is imported into another scene. */
+var source_key(key) => {
+    for (name in keys) if (key==name) return true;
+    return false;
+}
+
+/** Resolve initial texture connections after all declarations have loaded.
+ * The final descriptors always sample authored images, including for reciprocal pairs.
+ */
+var Connections() => {
+    private var targets=lists.numbers();
+    private var slots=lists.numbers();
+    private var names=lists.strings();
+
+    /** @param id Handle of the declaration in the assembled world. */
+    var read(id,f,kind,shape) => {
+        if (f.has("material_file") && kind!="material") return "material_file requires type=material";
+        if (f.has("material_params") && !f.has("material_file")) return "material_params requires material_file";
+        if (f.has("material_slot") && kind!="model" && shape!="model") return "material_slot requires a model";
+        for (i in 0..keys.length()) {
+            const key=keys[i];
+            if (!f.has(key)) continue;
+            if (kind!="material") return key+" requires type=material";
+            const donor=f.text(key,"");
+            if (f.error!="") return f.error;
+            if (!import("engine.core.world").valid_name(donor)) return "expected a material name for "+key;
+            targets.push(id);
+            slots.push(i);
+            names.push(donor);
+        }
+        return "";
+    }
+
+    /** @return An actionable error for a missing map or invalid source. */
+    var connect(scene) => {
+        for (i in 0..slots.length()) {
+            const target=scene.world.name(targets.get(i));
+            const source=names.get(i);
+            const a=scene.world.finishes.get(target);
+            const b=scene.world.finishes.get(source);
+            const slot=slots.get(i);
+            if (a<0 || b<0 || a==b || import("native.texture").initial(scene.image_id(),a,slot,b)!=1)
+                return target+"."+keys[slot]+" needs a different material with an original map: "+source;
+            scene.textures.changed(a);
+        }
+        return "";
+    }
+}

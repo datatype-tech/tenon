@@ -17,7 +17,7 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
     let end=((id.xy+1u)*dims)/grid;
     let tile=end-first;
     let tracking=u32(f[176].w);
-    // The host packs the current ray slot above the coverage mask.
+    /** The host packs the current ray slot above the coverage mask. */
     let slot=u32(f[179u+tile.y][tile.x-1u])>>16u;
     let xy=first+vec2u(slot%tile.x,slot/tile.x);
     let n=xy.x+dims.x*xy.y;
@@ -25,7 +25,7 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
     let sweep=u32(f[13].w);
     let frame=passIndex/sweep;
     let mode=u32(f[11].x);
-    // Keep fractional edge tiles on the same AA phase as full tiles.
+    /** Keep fractional edge tiles on the same AA phase as full tiles. */
     if (mode==2u && passIndex%sweep>=tile.x*tile.y) { return; }
     let same=held(xy);
     var directOnly=false;
@@ -37,14 +37,15 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
         let tap=select(i,(frame+tracking)%8u,mode==2u);
         let delta=select(vec2f(0.5),taps[tap],mode>=2u && f[185].y==0.);
         var hidden=vec4f(0);
-        let s=evaluate(pos+delta,select(8u,tap,shadowGuide()),&hidden,&motion,&directOnly);
+        var unused:PrimaryGuide;
+        let s=evaluate(pos+delta,select(8u,tap,shadowGuide()),&hidden,&motion,&directOnly,false,&unused);
         let reference=s.xyz+hidden.xyz;
         guide+=vec4f(reference*reference,hidden.w)/f32(count);
         c+=vec4f(s.xyz*s.xyz,s.w)/f32(count);
     }
-    // A static silhouette straddles different depths. Integrate *all*
-    // subpixel hits in the same light space as SSAA. Depth rejection
-    // belongs to motion reprojection, which starts a fresh sweep.
+    /** A static silhouette straddles different depths. Integrate *all*
+     * subpixel hits in the same light space as SSAA. Depth rejection
+     * belongs to motion reprojection, which starts a fresh sweep. */
     if (mode==2u && frame>0u) {
         let old=film[n];
         let a=max(0.125,1./f32(frame+1u));
@@ -71,8 +72,8 @@ fn raygen(@builtin(global_invocation_id) id:vec3u) {
     if (passIndex==0u && any(tile>vec2u(1))) {
         for (var y=first.y;y<end.y;y++) {
             for (var x=first.x;x<end.x;x++) {
-                // Only the traced seed is read as color. Each hole carries
-                // that surface's velocity until the estimate pass.
+                /** Only the traced seed is read as color. Each hole carries
+                 * that surface's velocity until the estimate pass. */
                 let k=x+dims.x*y;
                 film[k]=select(c,vec4f(motion,c.w),f[185].x>0. && k!=n);
                 if (shadowGuide()) { saveGuide(x+dims.x*y,guide); }

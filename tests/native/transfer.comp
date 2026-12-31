@@ -5,10 +5,17 @@ layout(set=0,binding=0) uniform texture2D film;
 layout(set=0,binding=1) uniform texture2D depth;
 layout(set=0,binding=2) uniform texture2D velocity;
 layout(set=0,binding=3,rgba32f) writeonly uniform image2D result;
+layout(set=0,binding=4) uniform texture2D diffuse;
+layout(set=0,binding=5) uniform texture2D specular;
+layout(set=0,binding=6) uniform texture2D normals;
+layout(set=0,binding=7) uniform texture2D distanceMap;
+
+/** Interleave HDR and guide checks across adjacent output pixels. */
 void main() {
-    // Diagnostic packing only. Pass all three sampled surfaces through the exact GPU path.
     ivec2 q = ivec2(gl_GlobalInvocationID.xy);
     ivec2 p = q / 2;
-    imageStore(result,q,vec4(texelFetch(film,p,0).x,texelFetch(depth,p,0).x,
-                             texelFetch(velocity,p,0).xy));
+    vec4 a = vec4(texelFetch(film,p,0).x,texelFetch(depth,p,0).x,texelFetch(velocity,p,0).xy);
+    vec4 b = vec4(texelFetch(diffuse,p,0).y,texelFetch(specular,p,0).z,
+                  texelFetch(normals,p,0).w,texelFetch(distanceMap,p,0).x);
+    imageStore(result,q,(q.x&1) == 0 ? a : b);
 }

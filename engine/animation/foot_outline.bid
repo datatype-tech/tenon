@@ -1,0 +1,45 @@
+/** Independent contact locations around the ankle. The point order determines
+ * the editor outline and the order of optional per-frame support heights.
+ */
+private var std=import("std");
+private var math=import("std.math");
+private var c=import("std.collections");
+const limit=16;
+
+var Outline() => {
+    private var points=c.doubles();
+    var size() => points.length()/3;
+    var x(i) => points.get(3*i);
+    var z(i) => points.get(3*i+1);
+    var height(i) => points.get(3*i+2);
+    var set(i,h) => points.set(3*i+2,h);
+
+    /** Require distinct XZ samples separated by a millimetre and at least one
+     * triangle with non-negligible area. Partial hits may become collinear.
+     * @param data Ordered [right, forward] pairs in metres relative to the ankle.
+     * @return True after replacing the complete outline.
+     */
+    var read(data) => {
+        if (data.kind()!="array" || data.length()<3 || data.length()>limit) return false;
+        var coords=c.doubles();
+        var area=0.0;
+        for (i in 0..data.length()) {
+            const row=data.at(i);
+            if (row.kind()!="array" || row.length()!=2) return false;
+            const u=std.result(row.at(0).number());
+            const v=std.result(row.at(1).number());
+            if (!u.ok || !v.ok || !(math.abs(u.value)<=0.5 && math.abs(v.value)<=0.5)) return false;
+            for (j in 0..i) {
+                const dx=u.value-coords.get(3*j);
+                const dz=v.value-coords.get(3*j+1);
+                if (dx*dx+dz*dz<1e-6) return false;
+                const cross=dx*(v.value-coords.get(1))-dz*(u.value-coords.get(0));
+                area=math.max(area,math.abs(cross));
+            }
+            coords.push(u.value); coords.push(v.value); coords.push(-2.0);
+        }
+        if (area<1e-6) return false;
+        points=coords;
+        return true;
+    }
+}

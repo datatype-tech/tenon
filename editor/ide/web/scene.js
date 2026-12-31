@@ -1,10 +1,11 @@
-import {state as S,act,$,api,demo,file,base,dir,ext,el,btn,span,icon,emit,guard,toast,log,on,debounce,
+import {tr,state as S,act,$,api,demo,file,base,dir,ext,el,btn,span,icon,emit,guard,toast,log,on,debounce,
     textOf,clamp,tabFor,phone,blob,download} from './core.js'
 import {tmlError} from './levels.js'
 import {replaceScene} from './editor.js'
 import {axes} from './axes.js'
 import {setupCamera} from './camera.js'
 import {normalize,remember,pick,highlights,marquee} from './selection.js'
+import {refine} from './scene-resolution.js'
 import {sceneActions} from './changes.js'
 
 let revision=0,tool,resizeObserver,applying=false
@@ -24,14 +25,16 @@ async function prepare(view) {
     }
     view.handles=handles;view.owners=owners
     if(view.blob){
-        if(view.pixels?.length!==cols*rows)throw Error('拾取图大小不匹配')
+        if(view.pixels?.length!==cols*rows)throw Error(tr('拾取图大小不匹配','Picking buffer size mismatch'))
         return
     }
     const raw=Uint8Array.from(atob(view.ids),c=>c.charCodeAt(0))
     const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate'))
     view.pixels=new Uint32Array(await new Response(stream).arrayBuffer())
-    if(view.pixels.length!==cols*rows)throw Error('拾取图大小不匹配')
-    view.photo='data:image/png;base64,'+view.image
+    if(view.pixels.length!==cols*rows)throw Error(tr('拾取图大小不匹配','Picking buffer size mismatch'))
+    const compact=view.snapshot&&/^[0-9a-f]{64}$/.test(view.originalPNG)
+    view.photo=(compact?'data:image/webp;base64,':'data:image/png;base64,')+view.image
+    if(compact)view.downloadPNG='resources/'+view.originalPNG+'.png'
     delete view.ids;delete view.image
 }
 function paint(view) {
@@ -94,7 +97,7 @@ function show(view,t,selected) {
         .find(k=>view.byName.has(k))
     select(picks.length?picks:name)
     emit('scene',view)
-    $('coords').textContent=view.snapshot?'原始光追快照  ·  修改后重新渲染':'单击或拖框选择  ·  Alt 拖动环绕'
+    $('coords').textContent=view.snapshot?tr('原始光追快照  ·  修改后重新渲染','Original ray-traced snapshot · Edit to render again'):tr('单击或拖框选择  ·  Alt 拖动环绕','Click or drag to select  ·  Alt-drag to orbit')
     act.metrics()
 }
 function progress(text,error=false) {
@@ -110,18 +113,23 @@ export async function ensureScene(tab,request={},selected) {
     if(!background)refresh.cancel()
     const text=textOf(tab),id=background?0:++revision
     const match=S.scene?.path===tab.path
+    const improve=view=>refine(view,tab,{path:tab.path,text},()=>id===revision,prepare,paint)
     if(match&&!S.scene.stale&&S.scene.input===text&&!Object.keys(request).length){
-        progress('');show(S.scene,tab,selected);return true
+        progress('');show(S.scene,tab,selected)
+        if(S.scene.pendingDetail)improve(S.scene)
+        return true
     }
     if(!background&&!match){$('frame').hidden=true;tool?.reset()}
     const camera=Object.hasOwn(request,'camera')?request.camera:match?S.scene.camera:null
     const data={path:tab.path,text,width:S.settings.preview,...request}
+    const quick=!demo&&!background&&!match&&data.width>640&&!Object.keys(request).length
+    if(quick)data.width=640
     const proposing=typeof request.candidate==='string'
     if(proposing){data.text=request.candidate;delete data.candidate}
     if(demo&&Object.keys(request).length)data.force=true
     if(camera)data.camera=camera;else delete data.camera
     if(background)data.outline=true
-    else progress(request.photo?'正在光追采样…':'正在更新光追预览…')
+    else progress(request.photo?tr('正在光追采样…','Ray tracing…'):tr('正在更新光追预览…','Updating ray-traced preview…'))
     try {
         const view=await api('scene',data)
         if(textOf(tab)!==text||!S.tabs.includes(tab))return false
@@ -140,16 +148,18 @@ export async function ensureScene(tab,request={},selected) {
         if(id!==revision||S.tab!==tab)return true
         view.camera=camera;view.input=textOf(tab)
         if(match)view.selected=S.selected
+        view.pendingDetail=quick
         progress('');act.issues(tab.path,[]);show(view,tab,selected)
+        if(quick)improve(view)
         return true
     }catch(error){
         if(!S.tabs.includes(tab)||textOf(tab)!==text||(!request.changes&&id!==revision))return false
         if(proposing){
-            progress('');log(error.message,'error','TML');toast('未应用 · '+error.message,'error')
+            progress('');log(error.message,'error','TML');toast(tr('未应用 · ','Pending · ')+error.message,'error')
             act.drawInspector()
             return false
         }
-        if(!background&&S.tab===tab)progress('预览未更新 · 查看问题',true)
+        if(!background&&S.tab===tab)progress(tr('预览未更新 · 查看问题','Preview out of date · See Problems'),true)
         act.issues(tab.path,[tmlError(tab.path,error)])
         log(error.message,'error','TML')
         if(request.changes)toast(error.message,'error')

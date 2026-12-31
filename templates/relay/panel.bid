@@ -1,0 +1,67 @@
+private const ink=0x0b151d;
+private const paper=0xfff6e9;
+private const cyan=0x76f7e3;
+private const amber=0xffae4d;
+private const coral=0xff7559;
+private const symbols=["0","1","2","3","4","5","6","7","8","9"];
+
+var controls(pad,zh) => {
+    pad.orbit();
+    return pad.hint("A D",zh ? "换道" : "Switch lanes") && pad.hint("W S",zh ? "加速或减速" : "Pace") &&
+        pad.hint("Space",zh ? "开始或跳跃" : "Start or jump") && pad.hint("R",zh ? "重置" : "Restart") &&
+        pad.hint("P",zh ? "暂停" : "Pause") &&
+        pad.button("left","left","‹",zh ? "左移" : "Left") && pad.button("left","right","›",zh ? "右移" : "Right") &&
+        pad.button("right","aim-up","＋",zh ? "加速" : "Faster") &&
+        pad.button("right","aim-down","−",zh ? "减速" : "Slower") &&
+        pad.button("primary","jump","↑",zh ? "开始或跳跃" : "Start or jump");
+}
+
+private var hint(r,zh) => {
+    if (r.paused) return zh ? "已暂停    按暂停键继续" : "Paused    /    Resume to continue";
+    if (r.finished) {
+        if (r.score==9) return zh ? "九环全中    按跳跃键重来" : "Perfect    /    Jump to restart";
+        return zh ? "跑完全程    按跳跃键再试一次" : "Course complete    /    Jump to retry";
+    }
+    if (!r.running) return zh ? "按跳跃键出发    左右换道，金环跳起" : "Jump to start    /    Change lanes and jump for gold";
+    if (r.checked==9) return zh ? "冲过终点" : "Finish straight";
+    if (r.jump_hint()) return zh ? "现在跳" : "Jump now";
+    if (r.cue<0) return zh ? "错过了    继续下一个" : "Missed    /    Next hoop";
+    if (r.course.lane(r.checked)<r.lane) return zh ? "向左换道" : "Move left";
+    if (r.course.lane(r.checked)>r.lane) return zh ? "向右换道" : "Move right";
+    if (r.course.high(r.checked)) {
+        if (!r.course.grounded()) return zh ? "穿过金环" : "Through the gold";
+        return zh ? "到橙线时跳起" : "Jump at the orange line";
+    }
+    return zh ? "保持车道" : "Stay in lane";
+}
+
+/** Keep direction cues between the virtual controls and below the rolling ball. */
+var draw(c,f,r,zh,finish) => {
+    const w=2.0*c.center;
+    const face=zh ? f.han : f.latin;
+    c.fade(0.0,7.0,146.0,24.0,ink,231,0);
+    c.text(f.latin,"A R C    /    RELAY",13.0,22.1,7.85,0,paper,255);
+    c.text(f.latin,"0",108.0,22.1,8.0,0,cyan,204);
+    c.text(f.latin,symbols[1+r.course.map.current],114.0,22.1,8.0,0,cyan,255);
+    c.rounded(w-90.0,9.0,78.0,19.5,3.0,ink,217);
+    c.text(f.latin,symbols[r.score],w-77.0,22.0,10.2,1,cyan,255);
+    c.text(f.latin,"/  9",w-65.0,22.0,7.9,1,paper,230);
+    for (i in 0..9) c.rect(w-53.0+i*4.1,15.2,2.5,7.0,i<r.score ? cyan : paper,i<r.score ? 255 : 79);
+    const y=c.bottom-18.0;
+    const active=r.running && !r.paused && r.checked<9;
+    const jump=active && r.jump_hint();
+    const tint=jump ? amber : (active && r.cue<0 ? coral : paper);
+    const size=active ? 126.0 : 241.0;
+    c.rounded(c.center-size*0.5,y-10.0,size,20.0,3.0,ink,231);
+    if (active) {
+        for (i in 0..3) {
+            const x=c.center-51.0+i*9.0;
+            const target=r.course.lane(r.checked)==i-1;
+            const hue=r.course.high(r.checked) ? amber : cyan;
+            c.rect(x-3.0,y+3.4,6.0,1.4,i-1==r.lane ? paper : ink,224);
+            c.diamond(x,y-1.68,target ? 3.6 : 2.1,target ? hue : paper,target ? 255 : 92);
+        }
+    }
+    c.fit(face,hint(r,zh),c.center+(active ? 15.5 : 0.0),y+3.3,9.6,size-(active ? 42.0 : 16.0),1,tint,255);
+    if (r.finished && r.score==9) finish.draw(c,f,zh,c.center,y-15.0,ink,cyan);
+}

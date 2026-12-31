@@ -7,8 +7,8 @@ export function requests(memory) {
         finish(){ finish();blocks.finish(); }};
 }
 
-// Copy both strings at dispatch. No view into the Wasm heap may outlive
-// the import that created it, including when a caller closes and reconnects.
+/** Copy both strings at dispatch. No view into the Wasm heap may outlive
+ * the import that created it, including when a caller closes and reconnects. */
 export function network(memory) {
     const tasks = new Map();
     const utf8 = new TextDecoder();

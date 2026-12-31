@@ -1,11 +1,11 @@
-// ImageData cannot alias a SharedArrayBuffer. Copy only for shared players.
-// Never keep a typed array across a Wasm memory growth or a canvas resize.
+/** ImageData cannot alias a SharedArrayBuffer. Copy only for shared players.
+ * Never keep a typed array across a Wasm memory growth or a canvas resize. */
 const views = new WeakMap();
 export function pixels(ctx,buffer,ptr,w,h) {
     const data = new Uint8ClampedArray(buffer,ptr,w*h*4);
     const copy = !(buffer instanceof ArrayBuffer);
-    // The final page still owns each canvas context. Key the cache by
-    // memory instead so an ended session can collect even the last ImageData.
+    /** The final page still owns each canvas context. Key the cache by
+     * memory instead so an ended session can collect even the last ImageData. */
     let contexts = views.get(buffer);
     if (!contexts) views.set(buffer,contexts=new WeakMap());
     let view = contexts.get(ctx);

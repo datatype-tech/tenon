@@ -1,0 +1,76 @@
+private var t=import("std.test");
+private var actors=import("engine.abilities.actor");
+private var commands=import("engine.gameplay.command");
+
+private var debits(book) => {
+    var a=actors.Actor();
+    var b=actors.Actor();
+    t.assert(a.start(book) && b.start(book) && !b.start(book),"sharing immutable definitions");
+    var cmd=commands.Command();
+    cmd.move=0.25;
+    cmd.turn= -0.5;
+    cmd.jump=true;
+    cmd.dash=true;
+    const out=a.step(cmd);
+    t.assert(out.dash && out.jump && out.turn== -0.5 && out.move==0.25,"other buttons and axes");
+    t.assert(a.fired("Dash") && a.value("Energy")==60 && a.tagged("Moving"),"commit");
+    t.assert(a.reason("Dash")=="cooldown" && a.read("remaining","Boost")==5,"cooldown");
+    t.assert(a.events.length()==2 && a.events.phases.get(0)=="commit" && a.events.cues.get(1)=="Trail","events");
+    t.assert(!a.step(cmd).dash && a.events.length()==0,"filter held press");
+    t.assert(!a.step(cmd).dash && a.reason("Dash")=="","do not repeat on hold");
+    t.assert(a.request("Dash") && !a.request("Dash") && a.step(cmd).dash,"explicit request");
+    t.assert(a.read("stacks","Boost")==2 && a.value("Speed")==12 && a.base("Speed")==6,"clamped bonus");
+    t.assert(a.add("Speed",-4) && a.value("Speed")==10,"base and bonus are separate");
+    t.assert(b.value("Speed")==6 && !b.tagged("Moving") && b.value("Energy")==80,"independent actor");
+    for (i in 0..5) a.step(cmd);
+    t.assert(!a.tagged("Moving") && a.value("Speed")==2 && a.events.phases.get(0)=="expire","expiry");
+    t.assert(a.step(cmd).jump && a.value("Energy")==41,"passive regeneration");
+}
+
+private var durations(book) => {
+    var a=actors.Actor();
+    a.start(book);
+    var cmd=commands.Command();
+    cmd.guard=true;
+    t.assert(!a.step(cmd).guard && a.read("casting","Heal")==2,"windup");
+    t.assert(a.interrupt("Heal") && !a.interrupt("Heal"),"single interrupt");
+    t.assert(!a.step(cmd).guard && a.value("Energy")==80 && a.rejected("Heal")=="cancel","no debit on cancel");
+    t.assert(a.request("Heal") && !a.step(cmd).guard && a.flag("Stunned",true),"begin new cast");
+    t.assert(!a.step(cmd).guard && a.rejected("Heal")=="block","recheck before commitment");
+    t.assert(a.flag("Stunned",false) && a.request("Heal") && !a.step(cmd).guard,"cast again");
+    t.assert(!a.step(cmd).guard && a.step(cmd).guard && a.value("Energy")==70,"delayed commit");
+    t.assert(a.read("remaining","Mend")==6 && a.value("Health")==50,"no instant heal");
+    a.step(cmd);
+    t.assert(a.step(cmd).jump==false && a.value("Health")==53,"first pulse");
+    for (i in 0..4) a.step(cmd);
+    t.assert(a.value("Health")==59 && a.read("stacks","Mend")==0,"final pulse and expiry");
+    t.assert(a.events.length()==2 && a.events.phases.get(0)=="pulse" && a.events.phases.get(1)=="expire","pulse order");
+}
+
+private var guards(book) => {
+    var a=actors.Actor();
+    a.start(book);
+    var cmd=commands.Command();
+    cmd.fire=true;
+    t.assert(!a.step(cmd).fire && a.rejected("Break")=="require","required tag");
+    t.assert(a.request("Run") && !a.step(cmd).fire,"declaration order");
+    t.assert(a.step(cmd).fire && a.value("Health")==35,"repeat held action");
+    t.assert(a.request("Zap") && !a.step(cmd).fire && a.tagged("Stunned"),"stack one");
+    t.assert(a.request("Zap") && !a.step(cmd).fire && a.rejected("Zap")=="stacks","full deny stack");
+    t.assert(a.value("Energy")==75 && a.value("Health")==20,"no debit or partial instant effect");
+    t.assert(a.request("Shield") && !a.step(cmd).fire && a.value("Energy")==100,"temporary shield");
+    t.assert(a.reason("Focus")=="cost","no spending temporary bonus");
+    t.assert(a.flag("Moving",true) && a.step(cmd).fire && a.tagged("Moving"),"external flag");
+    t.assert(a.flag("Stunned",true) && !a.step(cmd).fire && a.tagged("Stunned"),"grant expires but flag stays");
+    t.assert(a.flag("Stunned",false) && !a.tagged("Stunned"),"drop flag");
+}
+
+var main() => {
+    const text=import("std.fs").read(import("std.process").arg(1));
+    var book=import("engine.abilities.book").Book();
+    if (!book.parse(text)) { t.assert(false,book.error); return t.report(); }
+    debits(book);
+    durations(book);
+    guards(book);
+    return t.report();
+}

@@ -5,8 +5,8 @@ private var api=import("native.terrain");
 private const zero=[0.0,0.0,0.0];
 private const one=[1.0,1.0,1.0];
 
-// All 9 samples on a root edge lie at the same height. A finer cut
-// resolves the waves between them. The angled camera sees the resulting gaps.
+/** All 9 samples on a root edge lie at the same height. A finer cut
+ * resolves the waves between them. The angled camera sees the resulting gaps. */
 private var Waves() => {
     var sample(x,z) => {
         const u=6.283185307179586*x;

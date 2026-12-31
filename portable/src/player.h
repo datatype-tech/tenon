@@ -30,7 +30,9 @@ enum {
     AIM_DOWN = 1048576,
     UP_JUMP = 2097152,
     SLIDE_LEFT = 4194304,
-    SLIDE_RIGHT = 8388608
+    SLIDE_RIGHT = 8388608,
+    REVERSE_TAB = 1 << 28,
+    HUD_ACCEPT = 1 << 29
 };
 enum {
     WIDTH,

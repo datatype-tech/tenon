@@ -1,7 +1,7 @@
-// Keep all closest-hit paths in one loop. GPU drivers inline functions,
-// so material decoding and BVH traversal must not be cloned per bounce.
+/** Keep all closest-hit paths in one loop. GPU drivers inline functions,
+ * so material decoding and BVH traversal must not be cloned per bounce. */
 fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>,motion:ptr<function,vec3f>,
-            directOnly:ptr<function,bool>) -> vec4f {
+            directOnly:ptr<function,bool>,hdr:bool,guide:ptr<function,PrimaryGuide>) -> vec4f {
     let emitter=emitterSample(vec2u(q),tap);
     var r=camera(q);
     var result=vec3f(0);
@@ -23,8 +23,8 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>,motion:ptr<function,vec3f>,
         var glass:GlassRay;
         var throughput=vec3f(0);
         var count=1u;
-        // The optional last segment shares this closest-hit loop. This
-        // avoids another inlined BVH traversal on WebGPU and Vulkan.
+        /** The optional last segment shares this closest-hit loop. This
+         * avoids another inlined BVH traversal on WebGPU and Vulkan. */
         for (var j=0u;j<count || (j==count && top(fill)>.003);j++) {
             let secondary=j>0u;
             let travel=j>=2u && primary.water==0u && !scatter;
@@ -129,17 +129,22 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>,motion:ptr<function,vec3f>,
             }
         }
         if (first.id==MISS) {
-            result+=weight*(sky(r.dir)+vec3f(0.2,0.30,0.44)*f[6].w);
+            if (hdr) { result+=weight*primarySky(r.dir); }
+            else { result+=weight*(sky(r.dir)+vec3f(0.2,0.30,0.44)*f[6].w); }
             break;
         }
         let z=first.t*dot(r.dir,f[1].xyz);
         if (i==0u) {
             depth=z;
+            if (hdr) { *guide=primaryGuide(primary,-r.dir,reflected.w); }
             *directOnly=count==1u && first.alpha==1. && primary.water==0u;
             if (f[185].x>0.) { *motion=movedSurface(first); }
         }
         var c=vec3f(0);
-        if (primary.water!=0u) { c=liquid(primary,-r.dir,reflected,bed); }
+        if (primary.water!=0u) {
+            c=liquid(primary,-r.dir,reflected,bed);
+            if (hdr) { c=displayLight(c); }
+        }
         else {
             if (scatter) { lit+=incoming*spec; }
             else if (reflected.w>0.) {
@@ -151,19 +156,23 @@ fn evaluate(q:vec2f,tap:u32,loss:ptr<function,vec4f>,motion:ptr<function,vec3f>,
                 lit+=spec*v*v;
             }
             if (!primary.entering && primary.transmit>0.) { lit*=exp(-primary.absorption*first.t); }
-            c=tone(lit);
+            if (hdr) { c=max(vec3f(0),lit); }
+            else { c=tone(lit); }
         }
         let fog=1.-exp(-f[5].w*max(0.,z-f[185].z));
-        if (i==0u && primary.water==0u && first.alpha>=.999) {
+        if (!hdr && i==0u && primary.water==0u && first.alpha>=.999) {
             let group=select(0.,select(1.,2.,primary.rough>=.2),glossy);
             let delta=select(vec3f(0),tone(lit+blocked*lightTint())-c,any(blocked!=vec3f(0)));
             *loss=vec4f(delta*(1.-fog),1.+group/128.);
         }
-        result+=mix(c,f[5].xyz,fog)*(first.alpha*weight);
+        var mist=f[5].xyz;
+        if (hdr) { mist=displayLight(mist); }
+        result+=mix(c,mist,fog)*(first.alpha*weight);
         weight*=1.-first.alpha;
         if (weight<0.001) { break; }
         r.near=first.t+max(1e-5,first.t*0.000002);
     }
-    let v=atmosphere(r,q,depth,result);
+    let v=atmosphere(r,q,depth,result,hdr,guide);
+    if (hdr) { return vec4f(clamp(v,vec3f(0),vec3f(65504)),depth); }
     return vec4f(saturate(v),1./(depth+f[0].w));
 }

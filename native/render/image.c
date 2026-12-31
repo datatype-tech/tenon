@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "../render.h"
 #include "scene.h"
+#include "vulkan/generation.h"
 #include "../export/snapshot.h"
 #include "../export/inspector.h"
 #include <math.h>
@@ -13,13 +14,14 @@
 #include <zlib.h>
 #include <limits.h>
 
-// Keep stb's PNG filtering and chunk layout. Use the system compressor for
-// frame sequences, where the generic built-in encoder dominates export time.
+/** Keep stb's PNG filtering and chunk layout. Use the system compressor for
+ * frame sequences, where the generic built-in encoder dominates export time. */
 static unsigned char* deflate_frame(unsigned char* src, int size, int* written, int quality) {
     (void)quality;
     uLongf capacity = compressBound((uLong)size);
     unsigned char* output = malloc(capacity);
-    if (!output || compress2(output, &capacity, src, (uLong)size, 3) != Z_OK || capacity > INT_MAX) {
+    if (!output || compress2(output, &capacity, src, (uLong)size, 3) != Z_OK ||
+        capacity > INT_MAX) {
         free(output);
         return NULL;
     }
@@ -60,12 +62,16 @@ static Vec4 channel_value(const Pixel* p, int channel) {
 
 double tenon_rt_sample(int64_t id, int32_t x, int32_t y, int32_t channel, int32_t component) {
     Frame* f = rt_frame(id);
-    if (!f || !f->completed || component < 0 || component >= channels(channel) ||
-        (uint32_t)x >= image_width(f, channel) || (uint32_t)y >= image_height(f, channel))
+    if (!f || !f->completed || (!f->pixels && channel) || component < 0 ||
+        component >= channels(channel) || (uint32_t)x >= image_width(f, channel) ||
+        (uint32_t)y >= image_height(f, channel))
         return NAN;
     size_t offset = y * image_width(f, channel) + x;
-    Vec4 v = channel == 0 && f->resolved_width ? f->resolved[offset]
-                                               : channel_value(f->pixels + offset, channel);
+    const bool resolved = channel == 0 && f->resolved_width;
+    const Vec4* linear = resolved ? rt_resolved(f) : NULL;
+    if (resolved && !linear)
+        return NAN;
+    Vec4 v = resolved ? linear[offset] : channel_value(f->pixels + offset, channel);
     return component == 0 ? v.x : component == 1 ? v.y : v.z;
 }
 
@@ -78,8 +84,10 @@ bool snapshot_png(FILE* output, int w, int h, const uint32_t* pixels) {
 }
 
 unsigned char* inspector_png(const Frame* f, int* size) {
+    if (!screen_host(f))
+        return NULL;
     int w = (int)image_width(f, 0);
-    return stbi_write_png_to_mem(f->display, w*3, w, (int)image_height(f, 0), 3, size);
+    return stbi_write_png_to_mem(f->display, w * 3, w, (int)image_height(f, 0), 3, size);
 }
 
 static bool write_png(FILE* stream, const Frame* f) {
@@ -89,9 +97,12 @@ static bool write_png(FILE* stream, const Frame* f) {
     return ok && !ferror(stream);
 }
 
-// PFM uses bottom-up, little-endian floats. Motion occupies R,G of an RGB file.
+/** PFM uses bottom-up, little-endian floats. Motion occupies R,G of an RGB file. */
 static bool write_pfm(FILE* stream, const Frame* f, int pass) {
     int w = (int)image_width(f, pass), h = (int)image_height(f, pass);
+    const Vec4* linear = pass == 0 && f->resolved_width ? rt_resolved(f) : NULL;
+    if (!pass && f->resolved_width && !linear)
+        return false;
     int n = channels(pass) == 1 ? 1 : 3;
     if (fprintf(stream, "%s\n%d %d\n-1.0\n", n == 1 ? "Pf" : "PF", w, h) < 0)
         return false;
@@ -101,8 +112,7 @@ static bool write_pfm(FILE* stream, const Frame* f, int pass) {
     bool ok = true;
     for (int y = h - 1; y >= 0 && ok; --y) {
         for (int x = 0; x < w; ++x) {
-            Vec4 v = pass == 0 && f->resolved_width ? f->resolved[y * w + x]
-                                                    : channel_value(&f->pixels[y * w + x], pass);
+            Vec4 v = linear ? linear[y * w + x] : channel_value(&f->pixels[y * w + x], pass);
             row[n * x] = v.x;
             if (n == 3) {
                 row[n * x + 1] = v.y;
@@ -115,12 +125,8 @@ static bool write_pfm(FILE* stream, const Frame* f, int pass) {
     return ok;
 }
 
-bool image_write(const Frame* f, const char* path, int channel, double exposure, int tone) {
-    const char* suffix = strrchr(path, '.');
-    if (!suffix || (strcmp(suffix, ".pfm") && strcmp(suffix, ".png")))
-        return false;
-    if (!strcmp(suffix, ".png") && !screen_ready(f, channel, exposure, tone))
-        return false;
+static bool publish(const char* path, const Frame* f, int channel, const uint8_t* rgb, int width,
+                    int height) {
     struct stat st;
     if (lstat(path, &st) == 0 && !S_ISREG(st.st_mode))
         return false;
@@ -137,7 +143,13 @@ bool image_write(const Frame* f, const char* path, int channel, double exposure,
     FILE* stream = fdopen(fd, "wb");
     bool ok = false;
     if (stream) {
-        ok = strcmp(suffix, ".pfm") == 0 ? write_pfm(stream, f, channel) : write_png(stream, f);
+        if (rgb)
+            ok = stbi_write_png_to_func(write_bytes, stream, width, height, 3, rgb, width * 3) &&
+                 !ferror(stream);
+        else if (strcmp(strrchr(path, '.'), ".pfm") == 0)
+            ok = write_pfm(stream, f, channel);
+        else
+            ok = write_png(stream, f);
         if (fclose(stream) != 0)
             ok = false;
     } else
@@ -148,6 +160,33 @@ bool image_write(const Frame* f, const char* path, int channel, double exposure,
         unlink(temp);
     free(temp);
     return ok;
+}
+
+bool image_write(const Frame* f, const char* path, int channel, double exposure, int tone) {
+    if (!f->pixels && (channel || !f->resolved_width))
+        return false;
+    const char* suffix = strrchr(path, '.');
+    if (!suffix || (strcmp(suffix, ".pfm") && strcmp(suffix, ".png")))
+        return false;
+    if (!strcmp(suffix, ".png") && !screen_ready(f, channel, exposure, tone))
+        return false;
+    return publish(path, f, channel, NULL, 0, 0);
+}
+
+bool generation_png(const char* path, const uint8_t* rgb, int width, int height) {
+    return path && rgb && width > 0 && width <= 8192 && height > 0 && height <= 8192 &&
+           publish(path, NULL, 0, rgb, width, height);
+}
+
+int32_t tenon_rt_save_generated(int64_t id, const char* path) {
+#ifdef TENON_NGX
+    Frame* frame = rt_frame(id);
+    return frame && frame->completed && generation_request(frame, path);
+#else
+    (void)id;
+    (void)path;
+    return 0;
+#endif
 }
 
 int32_t tenon_rt_save(int64_t id, const char* path, int32_t channel, double exposure,

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#191a1c">
+  <title>Tenon · DLSS</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <div class="frame">
+    <header>
+      <div class="brand"><img src="mark.svg" alt="" width="31" height="31">TENON</div>
+      <span class="category" data-text="category"></span>
+      <label class="locale">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/>
+          <ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+        <select aria-label="Language" id="language">
+          <option value="zh">简体中文</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <button type="button" id="close" data-title="close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+      </button>
+    </header>
+    <main>
+      <aside>
+        <div class="plate">
+          <img src="badge.png" alt="" width="1024" height="1024">
+          <i></i><i></i><i></i><i></i>
+        </div>
+        <div class="identity">
+          <h2>Tenon Engine</h2>
+          <div class="meta"><span id="version"></span><span id="system"></span></div>
+        </div>
+      </aside>
+      <section>
+        <h1 data-text="title"></h1>
+        <p class="lede" data-text="intro"></p>
+        <form autocomplete="off" id="builder">
+          <div class="field">
+            <label for="sdk">NVIDIA DLSS SDK</label>
+            <div class="row">
+              <input id="sdk" spellcheck="false" required data-placeholder="sdkHint">
+              <button type="button" class="pick" data-target="sdk">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6c0-1.1.9-2 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/></svg>
+                <span data-text="browse"></span>
+              </button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="project" data-text="id"></label>
+            <input id="project" maxlength="36" spellcheck="false" required placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+          </div>
+          <div class="field">
+            <label for="folder" data-text="output"></label>
+            <div class="row">
+              <input id="folder" spellcheck="false" required>
+              <button type="button" class="pick" data-target="folder">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6c0-1.1.9-2 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/></svg>
+                <span data-text="browse"></span>
+              </button>
+            </div>
+          </div>
+          <div class="tool"><span data-text="tool"></span><strong id="compiler"></strong></div>
+        </form>
+        <div id="message" role="status" aria-live="polite" hidden>
+          <strong id="status"></strong>
+          <pre id="detail" hidden></pre>
+        </div>
+        <div id="success" hidden>
+          <p data-text="next"></p>
+          <label for="module" data-text="module"></label>
+          <input readonly id="module">
+          <label for="digest">SHA-256</label>
+          <output id="digest"></output>
+        </div>
+        <footer>
+          <span id="file"></span>
+          <button type="submit" id="generate" form="builder"><span data-text="build"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+          </button>
+          <button id="again" type="button" data-text="again" hidden></button>
+        </footer>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

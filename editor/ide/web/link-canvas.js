@@ -1,4 +1,4 @@
-import {btn,el,span,base,bytes,typeOf,names,clamp,fileIcon,icon} from './core.js'
+import {tr,btn,el,span,base,bytes,typeOf,names,clamp,fileIcon,icon} from './core.js'
 import {width,height,arrangeLinks,routes} from './link-index.js'
 
 function svg(tag,attrs={}){
@@ -7,10 +7,10 @@ function svg(tag,attrs={}){
     return node
 }
 export const glyph=n=>n.missing?icon('CircleAlert',16):n.file?fileIcon(n.file):icon('Package',16)
-export const kind=n=>n.missing?'缺失':names[typeOf(n.file)]||n.kind?.toUpperCase()||'SDK'
-export const weight=n=>n.missing?'':n.size==null?'大小未知':bytes(n.size)
-// In portrait, fold each side into a list. Draw the wires outside the
-// cards so that even deeply shared dependencies keep their arrowheads.
+export const kind=n=>n.missing?tr('缺失','Missing'):names[typeOf(n.file)]||n.kind?.toUpperCase()||'SDK'
+export const weight=n=>n.missing?'':n.size==null?tr('大小未知','Unknown size'):bytes(n.size)
+/** In portrait, fold each side into a list. Draw the wires outside the
+ * cards so that even deeply shared dependencies keep their arrowheads. */
 function stackLinks(positions){
     for(const side of [-1,1]){
         const rows=[...positions.values()].filter(p=>Math.sign(p.col)===side)
@@ -124,8 +124,8 @@ export function network(v,host,scaleLabel,notice){
             }
             world.append(b);cards.set(key,b)
         }
-        notice.textContent=positions.size+' 文件 · '+layout.wires.length+' 连线'+
-            (layout.omitted||layout.hidden?' · 另有 '+layout.omitted+' 文件、'+layout.hidden+' 连线未展开':'')
+        notice.textContent=positions.size+tr(' 文件 · ',' files · ')+layout.wires.length+tr(' 连线',' link')+
+            (layout.omitted||layout.hidden?tr(' · 另有 ',' · Plus ')+layout.omitted+tr(' 文件、',' files and ')+layout.hidden+tr(' 连线未展开',' hidden links'):'')
         select();fit()
     }
     host.onwheel=e=>{

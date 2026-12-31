@@ -1,0 +1,76 @@
+private var list=import("std.collections");
+private var json=import("std.json");
+
+/** Record the first visit of a specific node, before later nodes can change its registers.
+ * A rule key takes priority over the other registers in a bounded 4 KiB debug message. */
+var Probe() => {
+    var node= -1;
+    var hits=0;
+    private var slots=list.numbers();
+    private var names=list.strings();
+    private var values=list.doubles();
+    private var result=0.0;
+    private var next= -1;
+
+    private var total=0;
+    private var include_slot(labels,i) => {
+        slots.push(i);
+        names.push("var."+labels.get(i));
+        values.push(0.0);
+    }
+
+    /** A function breakpoint shows the active local scope. Variables with identical
+     * spelling in the caller do not leak into the captured frame.
+     */
+    private var observe(labels,begin,end,field) => {
+        slots.clear();
+        names.clear();
+        values.clear();
+        total=end-begin;
+        var chosen= -1;
+        if (field.starts_with("var.")) {
+            const key=field.slice(4,field.length());
+            for (i in begin..end) if (labels.get(i)==key) chosen=i;
+        }
+        if (chosen>=0) this.include_slot(labels,chosen);
+        for (i in begin..end) {
+            if (slots.length()>=20) break;
+            if (i!=chosen) this.include_slot(labels,i);
+        }
+    }
+
+    var arm(graph,point,field) => {
+        this.select(graph,point,field,"logic.");
+        if (node<0) return;
+        const owner=graph.layout.owners.get(node);
+        if (owner>=0) this.observe(graph.layout.labels,graph.layout.first.get(owner),graph.layout.limit.get(owner),field);
+    }
+
+    var select(graph,point,field,prefix) => {
+        node= -1;
+        if (!point.starts_with(prefix)) return;
+        const name=point.slice(prefix.length(),point.length());
+        for (i in 0..graph.names.length()) if (graph.names.get(i)==name) node=i;
+        if (node>=0) this.observe(graph.labels,0,graph.labels.length(),field);
+    }
+
+    var visit(registers,value,edge) => {
+        hits++;
+        if (hits>1) return;
+        result=value;
+        next=edge;
+        for (i in 0..slots.length()) values.set(i,registers.get(slots.get(i)));
+    }
+
+    var snapshot(graph) => {
+        const other=next<0 ? "" : graph.names.get(next);
+        var data=json.object().put("node",json.from_string(graph.names.get(node)))
+            .put("op",json.from_string(graph.ops.get(node)))
+            .put("key",json.from_string(graph.keys.get(node))).put("value",json.from_number(result))
+            .put("next",json.from_string(other)).put("hits",json.from_integer(hits));
+        for (i in 0..slots.length()) data=data.put(names.get(i),json.from_number(values.get(i)));
+        if (slots.length()<total)
+            data=data.put("remaining",json.from_integer(total-slots.length()));
+        return data;
+    }
+}

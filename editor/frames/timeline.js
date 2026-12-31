@@ -19,8 +19,8 @@ function tenonTimeline(canvas, select) {
         context.fillStyle = '#a9aab4';
         context.fillText(text, px, py);
     }
-    // Reduce long recordings by the maximum in each pixel column, retaining
-    // short spikes. Missing device timestamps break the line.
+    /** Reduce long recordings by the maximum in each pixel column, retaining
+     * short spikes. Missing device timestamps break the line. */
     function reduce(source) {
         const columns = new Map();
         let gap = true;

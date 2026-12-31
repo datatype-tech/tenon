@@ -1,6 +1,6 @@
-// Store an ordered set of independent roots. Selecting a parent and a child
-// must never apply a gizmo delta twice to the same geometry.
-import {$,act,state as S,tabFor,toast,phone,el,clamp,on} from './core.js'
+/** Store an ordered set of independent roots. Selecting a parent and a child
+ * must never apply a gizmo delta twice to the same geometry. */
+import {tr,$,act,state as S,tabFor,toast,phone,el,clamp,on} from './core.js'
 
 export const selected=(view=S.scene)=>Array.from(view?.selection||[])
 export const many=()=>S.scene?.selection?.size>1
@@ -43,7 +43,7 @@ export function pick(name,e={},inspect=false,tree=false){
     else if(range)names=normalize(view,[...(toggle?names:[]),...range])
     else if(toggle||e.shiftKey)names=names.includes(name)?names.filter(n=>n!==name):normalize(view,[...names,name])
     else names=[name]
-    if(names.length>limit)return toast('一次最多编辑 '+limit+' 个实体，请缩小范围','error')
+    if(names.length>limit)return toast(tr('一次最多编辑 ','Edit up to ')+limit+tr(' 个实体，请缩小范围',' entities at once. Narrow the selection'),'error')
     const anchor=range?view.anchor||S.selected:name
     act.select(names.length?names:['Game'],inspect)
     view.anchor=anchor
@@ -57,14 +57,14 @@ export function remember(view,names){
 export function togglePick(on=!S.multiPick){
     S.multiPick=on
     $('multi-pick')?.setAttribute('aria-pressed',on)
-    if(on)toast('点选增减实体，再点双勾按钮完成')
+    if(on)toast(tr('点选增减实体，再点双勾按钮完成','Tap to toggle entities. Tap the double check to finish'))
     else if(phone())act.hideDrawers()
 }
 export function clearPick(){
     if(S.multiPick)togglePick(false)
     if(many())act.select(S.selected)
 }
-// Includes all renderable descendants of an empty group or prefab root.
+/** Includes all renderable descendants of an empty group or prefab root. */
 export function highlights(view) {
     const names=new Set()
     for(const n of view.nodes){
@@ -74,8 +74,8 @@ export function highlights(view) {
     return new Set([...view.owners].filter(([,n])=>names.has(n.name)).map(([id])=>id))
 }
 
-// A leftward drag crosses visible samples. A rightward drag contains them.
-// Test actual ray hits, so occluded entities and empty mesh bounds never match.
+/** A leftward drag crosses visible samples. A rightward drag contains them.
+ * Test actual ray hits, so occluded entities and empty mesh bounds never match. */
 export function rectangle(view,x0,y0,x1,y1){
     const {pixels,cols,rows,owners}=view
     const included=new Set(),outside=new Set(),cross=x1<x0
@@ -125,7 +125,7 @@ export function marquee(){
         box.hidden=false
         box.classList.toggle('crossing',x<x0)
         Object.assign(box.style,{left:Math.min(x0,x)+'px',top:Math.min(y0,y)+'px',width:width+'px',height:height+'px'})
-        box.textContent=x<x0?'相交选择':'框内选择'
+        box.textContent=x<x0?tr('相交选择','Intersect'):tr('框内选择','Contain')
         return {x,y}
     }
     frame.addEventListener('pointermove',update)
@@ -137,9 +137,9 @@ export function marquee(){
         cancel()
         const sx=S.scene.cols/rect.width,sy=S.scene.rows/rect.height
         const hits=rectangle(S.scene,x0*sx,y0*sy,end.x*sx,end.y*sy)
-        if(hits.length>limit)return toast('一次最多编辑 '+limit+' 个实体，请缩小选框','error')
+        if(hits.length>limit)return toast(tr('一次最多编辑 ','Edit up to ')+limit+tr(' 个实体，请缩小选框',' entities. Reduce the selection box'),'error')
         const items=normalize(S.scene,[...(add?selected():[]),...hits])
-        if(items.length>limit)return toast('请减少多选的实体数量','error')
+        if(items.length>limit)return toast(tr('请减少多选的实体数量','Select fewer entities'),'error')
         act.select(items.length?items:'Game')
     })
     for(const event of ['lostpointercapture','pointercancel'])frame.addEventListener(event,e=>{

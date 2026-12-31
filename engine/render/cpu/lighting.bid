@@ -20,6 +20,9 @@ private var visibility(ctx,p,d,limit) => {
         const t=s.cast(ctx.frame,p,d,start,limit,1);
         if (t<0.0) return power;
         const a=ctx.blended ? api.hit(ctx.frame,19) : 1.0;
+        /** An opaque blocker transmits no light, regardless of its texture or surface normal. */
+        if (a==1.0 && (!ctx.transmissive || ctx.materials.get(num(api.hit(ctx.frame,3))*16+5)==0.0))
+            return black();
         const h=surfaces.Contact(ctx,p,d,t);
         const r=(h.ior-1.0)/(h.ior+1.0);
         const cosine=m.dot(d,h.geometric);
@@ -39,36 +42,40 @@ private var visibility(ctx,p,d,limit) => {
 
 var direct(ctx,p,n,view,h,f0,seed,rough) => {
     var result=black();
-    const a=ctx.lights;
-    for (var i=0;i<a.length();i+=14) {
-        const kind=num(a.get(i));
+    const length=ctx.lights.length();
+    for (var i=0;i<length;i+=14) {
+        const a=ctx.emitter(i);
+        const kind=num(a[0]);
         const key=seed+(i/14)*2*s.stride;
-        const axis=s.read(a,i+4);
+        const axis=[a[4],a[5],a[6]];
         var l=m.mul(axis,-1.0);
-        var energy=s.read(a,i+7);
+        var energy=[a[7],a[8],a[9]];
         var limit=s.far;
-        var spread=a.get(i+11);
+        var spread=a[11];
         if (kind!=0) {
-            l=m.sub(s.read(a,i+1),p);
+            l=m.sub([a[1],a[2],a[3]],p);
             if (kind==3) {
-                const x=(s.uniform(key)-0.5)*a.get(i+12);
-                const y=(s.uniform(key+s.stride)-0.5)*a.get(i+13);
+                const x=(s.uniform(key)-0.5)*a[12];
+                const y=(s.uniform(key+s.stride)-0.5)*a[13];
                 l=m.add(l,s.local(axis,x,y,0.0));
             }
             limit=math.sqrt(m.dot(l,l));
-            if (limit<0.001 || limit>a.get(i+10)) continue;
+            if (limit<0.001 || limit>a[10]) continue;
             l=m.mul(l,1.0/limit);
             spread/=limit;
-            energy=m.mul(energy,1.0/math.max(0.01,limit*limit));
+            const distance2=limit*limit;
+            energy=m.mul(energy,1.0/(distance2>0.01 ? distance2 : 0.01));
             const cosine=-m.dot(axis,l);
             if (kind==3) energy=m.mul(energy,math.max(0.0,cosine));
-            if (kind==2) energy=m.mul(energy,s.smooth(a.get(i+13),a.get(i+12),cosine));
+            if (kind==2) energy=m.mul(energy,s.smooth(a[13],a[12],cosine));
         }
+        /** Do not sample a disk outside a spotlight cone. The dimension key stays fixed. */
+        if (s.peak(energy)<=0.0) continue;
         if (spread>0.0) {
             const xy=s.disk(key);
             l=m.unit(s.local(l,xy[0]*spread,xy[1]*spread,1.0));
         }
-        if (m.dot(n,l)<=0.0 || s.peak(energy)<=0.0) continue;
+        if (m.dot(n,l)<=0.0) continue;
         const power=visibility(ctx,p,l,limit-0.0002);
         if (s.peak(power)<=0.0) continue;
         if (ctx.has_smoke) {

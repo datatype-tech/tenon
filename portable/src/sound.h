@@ -10,6 +10,7 @@
 
 enum { RATE = 48000, BLOCK = 256, CHANNELS = 8, CLIPS = 128, VOICES = 48 };
 #include "audio/clip_stream.h"
+#include "audio/dsp.h"
 
 typedef struct {
     float delay[64], filter[2], gain[CHANNELS], lag[2];
@@ -37,9 +38,12 @@ typedef struct {
     Panner pan[VOICES];
     float signal[CHANNELS][BLOCK], dry[BLOCK], out[BLOCK * CHANNELS];
     Recording wav;
+    AudioEffects effects, buses[DSP_BUSES];
+    DspInputs inputs[BLOCK];
+    double sum[CHANNELS];
 } Mixer;
 
-// A single-threaded BID mixer sends a private copy to the platform queue.
+/** A single-threaded BID mixer sends a private copy to the platform queue. */
 Mixer* port_audio(int64_t id);
 bool port_sound_start(void);
 int port_sound_queued(void);

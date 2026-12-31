@@ -15,8 +15,8 @@ private var subset(instance,indices) => {
     }
     return true;
 }
-// A cache hit keeps the exact triangles last emitted by mesh.detailed,
-// including their order, normals and projected coordinates.
+/** A cache hit keeps the exact triangles last emitted by mesh.detailed,
+ * including their order, normals and projected coordinates. */
 private var solid(b,kind,n) => {
     const shapes=["box","bevel","sphere","torus","cylinder","ring","plane","triangle"];
     var code=kind=="cube" ? 1 : 0;
@@ -30,6 +30,7 @@ private var solid(b,kind,n) => {
 var Capture() => {
     var detail=0.0;
     var live=true;
+    var interpolate=true;
     var filmic=false;
     var width=0;
     var height=0;
@@ -77,6 +78,9 @@ var Capture() => {
         return scene.water.upload(1);
     }
     var render(frame,scene) => {
+        if (import("native.render").interpolation(frame,interpolate ? 1 : 0)!=1) return false;
+        if (!import("engine.gameplay.rules").prepare(scene)) return false;
+        import("engine.portable.inspection").snapshot(scene.world);
         if (!this.environment(scene) || import("native.mesh").view(frame,width,height,detail)<1)
             return false;
         const g=scene.geometry;

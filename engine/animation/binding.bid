@@ -3,7 +3,7 @@ private var c=import("std.collections");
 private var math=import("std.math");
 private var m=import("engine.core.math3");
 
-// Data is stored per actor, independent of cgltf and the source file.
+/** Data is stored per actor, independent of cgltf and the source file. */
 var Binding() => {
     var joints=c.numbers();
     var meshes=c.numbers();
@@ -103,7 +103,7 @@ var Binding() => {
         return true;
     }
 
-    // Bind one more actor to this palette. Geometry indices already belong to the scene.
+    /** Bind one more actor to this palette. Geometry indices already belong to the scene. */
     var append(b,node,offset) => {
         const bone=joints.length();
         const vertex=bind.length();

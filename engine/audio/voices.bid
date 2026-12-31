@@ -11,9 +11,9 @@ var vec(a,i) => [a.get(i),a.get(i+1),a.get(i+2)];
 var valid(v) => math.abs(v[0])<=1e6 && math.abs(v[1])<=1e6 && math.abs(v[2])<=1e6;
 
 var Voices() => {
-    // Per voice: clip, bus, loop, spatial, gain, target, fade samples, stop,
-    // pitch, cursor, length, position, velocity, near, occlusion, lowpass,
-    // previous gain, filter tail, reserved.
+    /** Per voice: clip, bus, loop, spatial, gain, target, fade samples, stop,
+     * pitch, cursor, length, position, velocity, near, occlusion, lowpass,
+     * previous gain, filter tail, reserved. */
     var data=c.doubles();
     var keys=c.numbers();
     var listener=c.doubles();

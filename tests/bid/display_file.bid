@@ -12,6 +12,12 @@ var main() => {
     t.assert(out.filmic && out.width==960 && out.rays==512 && out.aa=="taa" && out.anisotropy==8,"defaults");
     t.assert(out.filter=="convex" && out.strength==23 && out.detail==1.5,"presentation");
     t.assert(out.allow_dlss && out.prefer_dlss && !out.dlss,"optional NGX");
+    for (name in ["default","J","K","L","M"]) {
+        for (ray in ["default","D","E","F"]) {
+            var hint=profile.parse(src,"{\"version\":1,\"dlss_model\":\""+name+"\",\"rr_model\":\""+ray+"\"}");
+            t.assert(profile.error=="" && hint.dlss_model==name && hint.rr_model==ray,"model hints");
+        }
+    }
     t.assert(!src.filmic && src.aa=="auto" && src.width==0,"source unchanged");
     out.reconcile("dlss");
     t.assert(out.aa=="auto","DLSS supersedes default TAA");
@@ -20,6 +26,16 @@ var main() => {
     t.assert(out.aa=="taa","explicit conflict is preserved for validation");
     out=profile.parse(src,"{\"version\":1,\"dlss\":\"disabled\"}");
     t.assert(profile.error=="" && !out.prefer_dlss && !out.allow_dlss,"forbidden");
+    out=profile.parse(src,"{\"version\":1,\"dlss_mode\":\"dlaa\",\"ray_reconstruction\":true,\"frame_generation\":4}");
+    t.assert(profile.error=="" && out.dlss_mode=="dlaa" && out.ray_reconstruction &&
+        out.frame_generation==4,"DLSS quality and optional features");
+    out=profile.parse(src,"{\"version\":1,\"reflex\":\"boost\"}");
+    t.assert(profile.error=="" && out.reflex=="boost","project latency");
+    out=profile.parse(src,"{\"version\":1,\"frame_generation\":\"auto\",\"frame_target\":144,\"dlss_target\":72}");
+    t.assert(profile.error=="" && out.valid() && out.frame_generation== -1 && out.frame_target==144 && out.dlss_target==72,
+        "engine-selected multiplier");
+    out=profile.parse(out,"{\"version\":1}");
+    t.assert(profile.error=="" && out.frame_generation== -1 && out.frame_target==144 && out.dlss_target==72,"inherit automatic rate");
     src.allow_dlss=false;
     out=profile.parse(src,values);
     t.assert(!out.allow_dlss && !out.prefer_dlss,"script denial cannot be bypassed");
@@ -30,6 +46,11 @@ var main() => {
     for (field in ["\"version\":1","\"filmic\":1","\"anisotropy\":3","\"anisotropy\":4.1","\"width\":371",
         "\"width\":4096","\"rays\":95","\"rays\":0.1","\"rays\":-2","\"rays\":3800.2","\"detail\":66",
         "\"aa\":\"bloom\"","\"aa\":true","\"filter\":\"ultra\"","\"strength\":100.01","\"strength\":\"90\"",
+        "\"dlss_model\":\"F\"","\"rr_model\":\"K\"","\"dlss_model\":11","\"rr_model\":\"\"",
+        "\"reflex\":false","\"reflex\":\"enabled\"","\"dlss_mode\":\"auto\"","\"ray_reconstruction\":1","\"frame_generation\":7",
+        "\"dlss_target\":-1","\"dlss_target\":29","\"dlss_target\":1001","\"dlss_target\":60.1","\"dlss_target\":true",
+        "\"frame_target\":29","\"frame_target\":1001","\"frame_target\":1.5","\"frame_generation\":-1",
+        "\"frame_generation\":1","\"frame_generation\":2.5","\"frame_generation\":\"4x\"",
         "\"dlss\":true","\"dlss\":\"always\"","\"vendor\":0","\"rays|dlss\":0","\"rays\":96,\"rays\":192"]) {
         out=profile.parse(src,"{\"version\":1,"+field+"}");
         t.assert(profile.error!="" && out.aa==src.aa && out.rays==src.rays,"reject "+field);

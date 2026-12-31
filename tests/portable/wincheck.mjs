@@ -10,7 +10,7 @@ await browser(false, async ({call,script}) => {
     assert.equal(await script('document.querySelector("#release").value'), version);
     assert.equal(await script('records.length'),1);
     assert.equal(await script('records[0].tests.length'),2);
-    // Offline file imports must impose the same gate as qualify report.
+    /** Offline file imports must impose the same gate as qualify report. */
     const accepted = await script(String.raw`(async()=>{
         const attempt = async r => {
             const before = records.length;

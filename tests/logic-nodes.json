@@ -1,0 +1,26 @@
+{
+    "accept": [
+        {"version":1,"nodes":[
+            {"id":"Start","op":"event","key":"begin","next":"Red"},
+            {"id":"Red","op":"surface","key":"Paint","field":"node.Hue.r","value":0,"next":"Blue"},
+            {"id":"Blue","op":"surface","key":"Panel","field":"node.Hue.b","value":1,"next":"Level"},
+            {"id":"Level","op":"surface","key":"Paint","field":"node.Gain","value":0.75,"next":"Missing"},
+            {"id":"Missing","op":"surface","key":"Paint","field":"node.Missing","value":0.9,"next":"Type"},
+            {"id":"Type","op":"surface","key":"Panel","field":"node.Gain.r","value":0.25,"next":"Low"},
+            {"id":"Low","op":"surface","key":"Gone","field":"node.Low","value":-8000,"next":"High"},
+            {"id":"High","op":"surface","key":"Gone","field":"node.High.r","value":5000}
+        ]}
+    ],
+    "reject": [
+        {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Red"},{"id":"Red","op":"surface","field":"node.","key":"Paint","value":1}]},
+        {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Red"},{"id":"Red","op":"surface","field":"node..r","key":"Paint","value":1}]},
+        {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Red"},{"id":"Red","op":"surface","field":"node.x.a","key":"Paint","value":1}]},
+        {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Red"},{"id":"Red","op":"surface","field":"node.r.g.x","key":"Paint","value":1}]},
+        {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Red"},{"id":"Red","op":"surface","field":"node.12","key":"Paint","value":1}]},
+        {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Red"},{"id":"Red","op":"surface","field":"node.x.","key":"Paint","value":1}]},
+        {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Red"},{"id":"Red","op":"surface","field":"node.r.R","key":"Paint","value":1}]},
+        {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Red"},{"id":"Red","op":"surface","field":"node.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","key":"Paint","value":1}]},
+        {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Red"},{"id":"Red","op":"surface","field":"nodes.X","key":"Paint","value":1}]},
+        {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Red"},{"id":"Red","op":"surface","field":"node.a b","key":"Paint","value":1}]}
+    ]
+}

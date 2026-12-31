@@ -4,8 +4,8 @@ private var field=import("samples.ridge.field");
 private var json=import("std.json");
 private const zero=[0.0,0.0,0.0];
 
-// Each tier has its own rim and apex. Jagged overhangs keep a narrow
-// silhouette and a dark underside when lit by the low sun.
+/** Each tier has its own rim and apex. Jagged overhangs keep a narrow
+ * silhouette and a dark underside when lit by the low sun. */
 private var tier(g,level) => {
     const tip=g.vertices();
     const top=0.61+0.135*level;

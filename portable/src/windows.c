@@ -24,12 +24,6 @@ void port_reset_keys(void);
 void port_press(int key, bool down);
 #include "display_win.h"
 #include "relative_win.h"
-static int paint(HDC dc) {
-    info.bmiHeader.biWidth = screen.width;
-    info.bmiHeader.biHeight = -screen.height;
-    return StretchDIBits(dc, bounds.x, bounds.y, bounds.w, bounds.h, 0, 0, screen.width,
-                         screen.height, screen.pixels, &info, DIB_RGB_COLORS, SRCCOPY);
-}
 static LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM k, LPARAM l) {
     if (view_message(w, &msg, k))
         return TRUE;
@@ -54,7 +48,8 @@ static LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM k, LPARAM l) {
     case WM_PAINT: {
         PAINTSTRUCT ps;
         HDC dc = BeginPaint(w, &ps);
-        paint(dc);
+        if (!port_vulkan_window)
+            paint(dc);
         EndPaint(w, &ps);
         return 0;
     }
@@ -72,6 +67,8 @@ static LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM k, LPARAM l) {
         return 0;
     case WM_KEYDOWN:
     case WM_KEYUP:
+        if (k >= VK_F1 && k <= VK_F12 && msg == WM_KEYDOWN && !(l & (1 << 30)))
+            input.shortcuts |= port_shortcut((unsigned)(k - VK_F1 + 1));
         if (k == VK_F11 && msg == WM_KEYDOWN && !(l & (1 << 30)))
             resize_window(!input.fullscreen);
         port_press((int)k, msg == WM_KEYDOWN);
@@ -170,23 +167,11 @@ bool port_open_window(const char* title) {
         resize_window(true);
     return true;
 }
-bool port_present(void) {
-    if (IsIconic(window))
-        return true;
-    HDC dc = GetDC(window);
-    int lines = paint(dc);
-    ReleaseDC(window, dc);
-    return lines != 0 && lines != -1;
-}
-void port_caption(const char* title) {
-    WCHAR caption[512];
-    if (MultiByteToWideChar(CP_UTF8, 0, title, -1, caption, 512))
-        SetWindowTextW(window, caption);
-}
 void port_close_window(void) {
     port_reset_keys();
     tenon_platform_writing(0, 0, 0, 0);
     DestroyWindow(window);
+    window = NULL;
 }
 double port_seconds(void) {
     LARGE_INTEGER now;

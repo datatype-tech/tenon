@@ -9,8 +9,8 @@ var label(name) => {
     return true;
 }
 
-// One explicit field and one JSON scalar. No script evaluation, assignments
-// or object traversal is available from a launch argument.
+/** One explicit field and one JSON scalar. No script evaluation, assignments
+ * or object traversal is available from a launch argument. */
 var Rule() => {
     var name="";
     var key="";

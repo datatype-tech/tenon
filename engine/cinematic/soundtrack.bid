@@ -1,66 +1,160 @@
-// Offline speech uses the exact decoded stereo samples. Segments do not
-// overlap. Quantize each absolute start once, independent of the video FPS
-// and the real-time mixer's lookahead block.
+/** Offline rendering on a 48 kHz absolute sample clock. Mix first and clamp once at the output. */
 private var api=import("native.audio");
 private var math=import("std.math");
 private var format=import("engine.audio.voices");
 private var rate=48000.0;
 private var limit(x) => math.max(-1.0,math.min(1.0,x));
+private var sample(t) => num(math.round(t*rate));
 
-private var Output() => {
-    var id=0;
-    var written=0;
-    private var decoded= -1;
-    private var active= -1;
+/** Retain a decoder only while a cue spans blocks. Windows are half-open and never overlap
+ * within one lane. Source offset applies to the first pass, then the entire clip repeats. */
+private var Reader() => {
+    private var index=0;
+    private var clip= -1;
 
-    private var send(clip,offset,gain,end) => {
-        var cursor=offset;
-        while (written<end) {
-            const size=math.min(format.block,end-written);
-            for (i in 0..size) {
-                const a=clip>0 ? limit(api.pcm(id,clip,cursor+i,0)*gain) : 0.0;
-                const b=clip>0 ? limit(api.pcm(id,clip,cursor+i,1)*gain) : 0.0;
-                if (api.put(id,i,a,b,0.0,0.0,0.0,0.0,0.0,0.0)!=1) return false;
+    private var release(id) => {
+        if (clip>0 && api.unload(id,clip)!=1) return false;
+        clip= -1;
+        return true;
+    }
+    var rewind(id) => {
+        index=0;
+        return this.release(id);
+    }
+
+    private var dry=import("std.collections").doubles();
+
+    /** Render through silence so a delay or filter tail survives the end of a cue.
+     * @param bus Stable bus number, including when a sidechain refers to an empty lane.
+     */
+    var add(id,bus,lane,sound,base,start,end,samples) => {
+        if (!sound.processors.routes[bus])
+            return this.decode(id,lane,sound.automation,base,start,end,samples);
+        if (dry.length()==0) for (i in 0..(format.block*2)) dry.push(0.0);
+        for (i in 0..((end-start)*2)) dry.set(i,0.0);
+        if (!this.decode(id,lane,sound.automation,base,start,end,dry)) return false;
+        for (var k=0;k<(end-start)*2;k+=2) {
+            if (sound.processors.sidechains!=0) {
+                if (api.bus_store(id,bus,num(k/2),dry.get(k),dry.get(k+1),0.0,0.0,0.0,0.0,0.0,0.0)!=1)
+                    return false;
+                continue;
             }
-            if (api.send(id,0,size)!=1) return false;
-            written+=size;
-            cursor+=size;
+            if (api.bus_step(id,bus,dry.get(k),dry.get(k+1),0.0,0.0,0.0,0.0,0.0,0.0)!=1) return false;
+            samples.set(k,samples.get(k)+api.bus_read(id,bus,0));
+            samples.set(k+1,samples.get(k+1)+api.bus_read(id,bus,1));
         }
         return true;
     }
-    var render(speech,start,seconds,loop,count) => {
-        var base=(loop ? math.floor(start/seconds)*seconds : 0.0)-start;
-        while (base*rate<double(count)) {
-            for (i in 0..speech.count()) {
-                const first=math.round((base+speech.begin_time(i))*rate);
-                if (first>=double(count)) break;
-                const end=first+math.round(speech.length(i)*rate);
-                if (end<=double(written) || speech.gain(i)==0.0) continue;
-                if (!this.send(0,0,0.0,num(first))) return false;
-                if (active!=i) {
-                    if (decoded>0 && api.unload(id,decoded)!=1) return false;
-                    active=i;
-                    decoded=api.load(id,speech.path_at(i));
-                    if (decoded<=0 || math.abs(api.duration(id,decoded)-speech.length(i))>1e-8) return false;
+
+    private var decode(id,lane,automation,base,start,end,samples) => {
+        if (index>=lane.count()) return true;
+        const envelope=automation.enabled(lane.bus);
+        while (index<lane.count()) {
+            const first=sample(base+lane.times.get(index));
+            if (first>=end) break;
+            const offset=sample(lane.offsets.get(index));
+            const length=sample(lane.lengths.get(index));
+            const loop=lane.loops.get(index);
+            var stop=sample(base+lane.stops.get(index));
+            if (!loop) stop=math.min(stop,first+length-offset);
+            if (start<stop && lane.levels.get(index)>0.0) {
+                if (clip<=0) {
+                    clip=api.load(id,lane.files.get(index));
+                    if (clip<=0 || sample(api.duration(id,clip))!=length) return false;
                 }
-                if (!this.send(decoded,written-num(first),speech.gain(i),num(math.min(double(count),end)))) return false;
+                const until=math.min(stop,end);
+                const fixed=lane.levels.get(index);
+                const fades=lane.attacks.get(index)>0.0 || lane.releases.get(index)>0.0;
+                for (var j=math.max(first,start);j<until;j++) {
+                    const t=double(j)/rate-base;
+                    var gain=fades ? lane.gain(index,t) : fixed;
+                    if (envelope) gain*=automation.level(lane.bus,t);
+                    const frame=(j-first+offset)%length;
+                    const k=(j-start)*2;
+                    samples.set(k,samples.get(k)+api.pcm(id,clip,frame,0)*gain);
+                    samples.set(k+1,samples.get(k+1)+api.pcm(id,clip,frame,1)*gain);
+                }
             }
-            if (!loop || written>=count) break;
-            base+=seconds;
+            if (stop>end) break;
+            if (!this.release(id)) return false;
+            index++;
         }
-        return this.send(0,0,0.0,count);
+        return true;
     }
 }
 
-var export_wave(film,output,start,frames,fps) => {
-    if (output=="" || film.speech.count()==0) return true;
+private var Output() => {
+    var id=0;
+    private var written=0;
+    private var speech=Reader();
+    private var music=Reader();
+    private var effects=Reader();
+    private var ambience=Reader();
+    private var samples=import("std.collections").doubles();
+
+    private var send(film,base,stop) => {
+        const sound=film.sound;
+        const mix=sound.automation;
+        const master=mix.enabled(0);
+        const shape=sound.processors.routes[0];
+        while (written<stop) {
+            const size=math.min(format.block,stop-written);
+            const end=written+size;
+            for (i in 0..(size*2)) samples.set(i,0.0);
+            if (!speech.add(id,4,film.speech.track,sound,base,written,end,samples) ||
+                !music.add(id,1,sound.music,sound,base,written,end,samples) ||
+                !effects.add(id,2,sound.effects,sound,base,written,end,samples) ||
+                !ambience.add(id,3,sound.ambience,sound,base,written,end,samples)) return false;
+            for (i in 0..size) {
+                const mask=sound.processors.sidechains;
+                if (mask!=0) {
+                    if (api.bus_mix(id,i,mask,1.0,samples.get(2*i),samples.get(2*i+1),
+                        0.0,0.0,0.0,0.0,0.0,0.0)!=1) return false;
+                    samples.set(2*i,api.bus_value(id,0));
+                    samples.set(2*i+1,api.bus_value(id,1));
+                }
+                const gain=master ? mix.level(0,double(written+i)/rate-base) : 1.0;
+                const left=samples.get(2*i)*gain;
+                const right=samples.get(2*i+1)*gain;
+                const a=shape ? left : limit(left);
+                const b=shape ? right : limit(right);
+                if (api.put(id,i,a,b,0.0,0.0,0.0,0.0,0.0,0.0)!=1) return false;
+            }
+            if (api.send(id,0,size)!=1) return false;
+            written=end;
+        }
+        return true;
+    }
+
+    var render(film,start,count) => {
+        if (!film.sound.processors.install(id)) return false;
+        for (i in 0..(format.block*2)) samples.push(0.0);
+        if (!film.timeline.loop) return this.send(film,-start,count);
+        const seconds=film.timeline.duration;
+        if (seconds*rate<1.0) return false;
+        var pass=math.floor(start/seconds);
+        while (written<count) {
+            const base=pass*seconds-start;
+            const end=math.min(count,sample((pass+1.0)*seconds-start));
+            if (end<written || !this.send(film,base,end)) return false;
+            if (!speech.rewind(id) || !music.rewind(id) || !effects.rewind(id) ||
+                !ambience.rewind(id)) return false;
+            pass+=1.0;
+        }
+        return true;
+    }
+}
+
+var export_wave(film,output,start,frames,fps) => write_wave(film,output,start,frames,fps,false);
+
+var write_wave(film,output,start,frames,fps,include_silence) => {
+    if (output=="" || (!include_silence && film.speech.count()==0 && film.sound.count()==0)) return true;
     const count=math.round(double(frames)*rate/fps);
     if (count<1.0 || count>1073741800.0) return false;
     var stream=Output();
     stream.id=api.open(2,0);
     if (stream.id<=0) return false;
-    const ok=api.record(stream.id,output)==1 &&
-        stream.render(film.speech,start,film.timeline.duration,film.timeline.loop,num(count)) &&
+    const ok=api.record(stream.id,output)==1 && stream.render(film,start,num(count)) &&
         api.finish(stream.id)==1;
     api.close(stream.id);
     return ok;

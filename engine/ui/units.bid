@@ -1,7 +1,7 @@
 private var c=import("std.collections");
 
-// Keep common combining marks, variation selectors and joined emoji together.
-// Use indices into the original string, never allocate a visible prefix per tick.
+/** Keep common combining marks, variation selectors and joined emoji together.
+ * Use indices into the original string, never allocate a visible prefix per tick. */
 private var extend(x) => (x>=0x300 && x<=0x36f) || (x>=0x1ab0 && x<=0x1aff) ||
     (x>=0x1dc0 && x<=0x1dff) || (x>=0x20d0 && x<=0x20ff) ||
     (x>=0xfe00 && x<=0xfe0f) || (x>=0xfe20 && x<=0xfe2f) ||

@@ -14,8 +14,8 @@ env = dict(os.environ, WINEDEBUG="-all", LIBGL_ALWAYS_SOFTWARE="1",
 gpu = env.get("TENON_TEST_RENDERER") == "gpu"
 
 
-def run(*args):
-    proc = subprocess.run(args, cwd=root, env=env, capture_output=True, text=True, timeout=240)
+def run(*args, timeout=240):
+    proc = subprocess.run(args, cwd=root, env=env, capture_output=True, text=True, timeout=timeout)
     print(proc.stdout, flush=True)
     assert proc.returncode == 0, (args, proc.stdout, proc.stderr)
     return proc.stdout
@@ -76,4 +76,5 @@ with tempfile.TemporaryDirectory(prefix="tenon-showcase-") as tmp:
         env["TENON_TEST_TAPE"] = str(tape)
         for renderer in (["gpu", "software"] if gpu else ["software"]):
             env["TENON_TEST_RENDERER"] = renderer
-            run("node", here / "browser.mjs", project / "build/web", "showcase")
+            # A single process runs multiple pages. Each page still has a 75 s no-progress limit.
+            run("node", here / "browser.mjs", project / "build/web", "showcase", timeout=480)

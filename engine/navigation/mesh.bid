@@ -2,8 +2,8 @@ private var c=import("std.collections");
 private var std=import("std");
 private var geo=import("engine.navigation.surface");
 
-// Vertices represent the permitted region for an agent's center. Clearances
-// against static walls belong in the authored (or baked) navigation mesh.
+/** Vertices represent the permitted region for an agent's center. Clearances
+ * against static walls belong in the authored (or baked) navigation mesh. */
 var Mesh() => {
     var surface=geo.Surface();
     var links=import("engine.navigation.links").Links();
@@ -25,12 +25,23 @@ var Mesh() => {
         return true;
     }
     var cost(id) => surface.cost(id);
+    /** @return Whether a runtime blocker covers this cell, even if its base cost is zero. */
+    var obstructed(id) => surface.obstructed(id);
     var set(id,weight) => {
         const previous=surface.cost(id);
         if (!surface.set_cost(id,weight)) return false;
-        if (previous!=weight) this.change();
+        if (previous!=surface.cost(id)) this.change();
         return true;
     }
+    /** Only actual passability changes invalidate scheduled searches and existing routes. */
+    private var applied(result) => {
+        if (result>0) this.change();
+        return result>=0;
+    }
+    var move_obstacle(id,body) => this.applied(surface.move_obstacle(id,body));
+    var remove_obstacle(id) => this.applied(surface.remove_obstacle(id));
+    var affected(id) => surface.affected(id);
+    var tested_cells() => surface.tested_cells();
     var load(doc) => {
         var next=geo.Surface();
         if (!next.decode(doc)) { error=next.error; return false; }
@@ -53,9 +64,9 @@ var Mesh() => {
     }
 }
 
-// Budgeted A* over convex cells with one decrease-key per queued cell.
-// The metric is center distance multiplied by destination cost. Minimum
-// travel cost is one, making straight-line center distance admissible.
+/** Budgeted A* over convex cells with one decrease-key per queued cell.
+ * The metric is center distance multiplied by destination cost. Minimum
+ * travel cost is one, making straight-line center distance admissible. */
 var Route() => {
     private var mesh=Mesh();
     private var queue=import("engine.navigation.heap").Queue();
@@ -85,7 +96,7 @@ var Route() => {
         return [p[0],0.0,p[1]];
     }
     var point(i) => geo.xz(this.position(i));
-    // Link used to arrive at waypoint i. Ordinary walking returns -1.
+    /** Link used to arrive at waypoint i. Ordinary walking returns -1. */
     var link(i) => mesh.surface.layered && i>=0 && i<this.length() ? trail.action(i) : -1;
     var cells() => this.status()=="found" ? corridor.length() : 0;
     var cell(i) => i>=0 && i<this.cells() ? corridor.get(corridor.length()-1-i) : -1;

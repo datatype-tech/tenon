@@ -13,7 +13,7 @@ UPLOAD_LIMIT = 128 << 20
 CONFIG = {"bid.mod", "tenon.assets", "tenon.imports", "tenon.stream", "tenon.workers", "tenon.web"}
 TYPES = {
     "script": "bid", "scene": "tnm", "prefab": "tnpf", "motion": "tnam", "nav": "tnav",
-    "json": "json gltf tnw", "code": "html js mjs css wgsl glsl vert frag comp", "text": "txt md tml csv toml",
+    "json": "json gltf tnw tnfx", "code": "html js mjs css wgsl glsl vert frag comp", "text": "txt md tml csv toml",
     "image": "png jpg jpeg webp gif bmp avif", "texture": "hdr exr tga dds ktx2 tvt", "model": "glb obj",
     "audio": "wav ogg mp3 m4a flac", "video": "mp4 webm", "font": "ttf otf woff woff2",
     "data": "bin tgi tvg tnr tns",
@@ -24,8 +24,10 @@ INLINE = {"image", "audio", "video", "font"}
 DENY = re.compile(r'[\x00-\x1f\x7f<>:"\\|?*]|[\ud800-\udfff]')
 
 
-def valid(part):
-    return (bool(part) and not part.startswith((".", " ", "build-")) and not part.endswith((" ", "."))
+def valid(part, *, sdk_file=False):
+    """SDK documentation may have a build- prefix. Keep generated directories excluded."""
+    return (bool(part) and not part.startswith((".", " ")) and not part.endswith((" ", "."))
+            and (sdk_file or not part.startswith("build-"))
             and part not in SKIP and part not in {"$sdk", "target"} and not DENY.search(part)
             and len(part.encode()) <= 240)
 
@@ -39,7 +41,10 @@ def kind(path):
 def locate(root, name, *, folder=False, new=False, sdk=False):
     if not isinstance(name, str) or not 1 <= len(name) <= 1024:
         raise ValueError("需要工程相对路径")
-    if sdk and name.startswith("$sdk/"):
+    sdk_file = sdk and name.startswith("$sdk/")
+    if sdk_file:
+        if folder or new:
+            raise ValueError("SDK 文档只可读取")
         root, name = SDK, name[5:]
         if not name.startswith(("engine/", "native/", "guides/", "samples/")):
             raise ValueError("未知的 SDK 路径")
@@ -47,7 +52,8 @@ def locate(root, name, *, folder=False, new=False, sdk=False):
             raise ValueError("仅可查看 SDK 脚本和文档")
     path = root
     parts = name.split("/")
-    if len(parts) > 48 or not all(valid(part) for part in parts):
+    if (len(parts) > 48 or not all(valid(part) for part in parts[:-1])
+            or not valid(parts[-1], sdk_file=sdk_file)):
         raise ValueError("路径包含受保护目录或非法字符")
     for part in parts:
         path /= part

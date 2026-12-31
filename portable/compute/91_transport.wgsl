@@ -6,8 +6,8 @@ struct Continuation {
     glass:bool,
 }
 
-// Exactly one new ray per hit. Pick the lobe in proportion to throughput
-// and divide its contribution by the probability of selecting it.
+/** Exactly one new ray per hit. Pick the lobe in proportion to throughput
+ * and divide its contribution by the probability of selecting it. */
 fn continuation(h:Surface,eye:vec3f,s:Sequence,baked:f32) -> Continuation {
     let n=h.normal;
     let nv=max(.0001,dot(n,eye));
@@ -68,6 +68,7 @@ struct Measurement {
 
 fn photograph(primary:Ray,sequence:Sequence) -> Measurement {
     var ray=primary;
+    var start=ray.near;
     var s=sequence;
     var result:Measurement;
     var sum=vec3f(0);
@@ -80,16 +81,21 @@ fn photograph(primary:Ray,sequence:Sequence) -> Measurement {
     var skips=0u;
     for (var k=0u;k<32u;k++) {
         let hit=trace(ray,false,false);
-        if (hit.id==MISS) {
-            sum+=weight*photoSky(ray.dir,rough);
-            break;
-        }
-        // Coverage is evaluated per ray. An uncovered layer does not
-        // consume a bounce or double-count the distance inside a medium.
+        /** Coverage is evaluated per ray. An uncovered layer does not
+         * consume a bounce or double-count the distance inside a medium. */
         if (hit.alpha<1. && randomAxis(s,128u+skips)>=hit.alpha && skips<16u) {
             ray.near=hit.t+max(.00001,hit.t*.000002);
             skips++;
             continue;
+        }
+        if (f[13].x>0.) {
+            let medium=photoMedium(Ray(ray.org,ray.dir,start,hit.t),false);
+            sum+=weight*medium.xyz;
+            weight*=medium.w;
+        }
+        if (hit.id==MISS) {
+            sum+=weight*photoSky(ray.dir,rough);
+            break;
         }
         cone=select(cone+hit.t/photoFocal(),1./photoFocal(),f[0].w>.5);
         var h=unpackCone(ray,hit,cone);
@@ -103,8 +109,8 @@ fn photograph(primary:Ray,sequence:Sequence) -> Measurement {
             if (h.transmit>0. && !h.entering) { sigma=h.absorption; }
         }
         weight*=exp(-sigma*hit.t);
-        // A baked field replaces its fraction of the diffuse lobe only.
-        // Reflections and refractions still travel to the next surface.
+        /** A baked field replaces its fraction of the diffuse lobe only.
+         * Reflections and refractions still travel to the next surface. */
         let field=probeField(h.pos,h.normal);
         let kd=diffuse(h,fresnel(h,dot(h.normal,eye)));
         let irradiance=field.xyz*(h.ao*field.w);
@@ -129,6 +135,7 @@ fn photograph(primary:Ray,sequence:Sequence) -> Measurement {
         }
         s.seed=hash(s.seed+0xb095f3cdu+k);
         ray=step.ray;
+        start=ray.near;
         sigma=step.sigma;
         rough=max(rough,step.rough);
     }
@@ -163,8 +170,8 @@ fn expose(@builtin(global_invocation_id) id:vec3u) {
         let variance=max(0.,m2)/(f32(s.index)*f32(s.index+1u));
         let uncertainty=saturate(sqrt(variance)/(.012+luma(mean)));
         let i=PHOTO_BASE+3u*n+index;
-        // Coverage changes are not Monte Carlo noise. Mark subpixel
-        // silhouettes so the filter does not re-sharpen an antialiased edge.
+        /** Coverage changes are not Monte Carlo noise. Mark subpixel
+         * silhouettes so the filter does not re-sharpen an antialiased edge. */
         let j=PHOTO_BASE+2u*n+index;
         let normal=outputPixels[j];
         let first=unpack4x8snorm(normal).xyz;

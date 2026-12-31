@@ -29,6 +29,7 @@ await browser(true,async({call,script,errors})=>{
     await evaluate('const select=document.querySelector("#debug-pane select");select.value="break";select.onchange();'+
         'const input=document.querySelector("#debug-pane input[type=text]");input.value="step:tick==3";input.oninput()')
     async function play(){
+        await evaluate('app.settings.output="webgpu"')
         await click('#run')
         await until('!!document.querySelector("#game iframe")&&app.stats?.renderer==="webgpu"&&app.stats.paused&&+app.stats.completed>0',1200)
         assert.equal(await script('app.samples.at(-1).tick'),3)
@@ -56,9 +57,9 @@ await browser(true,async({call,script,errors})=>{
     assert.equal(await script('app.scene.model.triangles'),edited)
     assert(await evaluate('return api.ensureScene(app.tab,{photo:true,width:320})'))
     assert(await script('app.scene.pixels.some(i=>app.scene.owners.get(i)?.name==="Statue")'))
-    // The game script builds extra geometry. Only compare the delta at the same tick.
+    /** The game script builds extra geometry. Only compare the delta at the same tick. */
     assert.equal((await play())-baseline,edited-initial)
-    // Reopen with a real user preference, including on GPU-less machines.
+    /** Reopen with a real user preference, including on GPU-less machines. */
     await evaluate("const {setting}=await import('./core.js');setting('settings',{viewport:'wasm',preview:640})")
     await reload(call,{ignoreCache:true})
     await ready()

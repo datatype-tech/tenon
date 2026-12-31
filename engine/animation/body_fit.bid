@@ -1,0 +1,80 @@
+/** Submit only bones between the selected root and active goals. Parent transforms
+ * outside the solve can include non-uniform scale if they remain invertible. */
+private var api=import("native.motion");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var sk=import("engine.animation.skeleton");
+private var fk=import("engine.animation.motion");
+
+private var limb(rig,body,i) => {
+    const pose=rig.pose;
+    const j=body.joints.get(i)*10;
+    const parent=body.parents.get(i);
+    const scale=parent<0 ? 1.0 : body.scales.get(parent);
+    const local=pose.get(j+7);
+    if (!(local>1e-7 && scale*local<=1e7 && math.abs(local-pose.get(j+8))<1e-7 &&
+        math.abs(local-pose.get(j+9))<1e-7)) return false;
+    body.scales.set(i,scale*local);
+    if (api.limb(parent,scale*pose.get(j),scale*pose.get(j+1),scale*pose.get(j+2),
+        pose.get(j+3),pose.get(j+4),pose.get(j+5),pose.get(j+6),body.stiffness.get(i),body.limits.get(i))!=1)
+        return false;
+    const k=body.range_index.get(i);
+    const r=body.ranges;
+    return k<0 || api.axes(i,r.get(k),r.get(k+1),r.get(k+2),r.get(k+3),r.get(k+4),r.get(k+5))==1;
+}
+
+private var pin(plan,space,k,time) => {
+    const body=plan.body;
+    const id=body.pins.get(k);
+    const point=m.point(space,plan.target(id,time));
+    const pole=m.point(space,sk.vec(plan.poles,3*id));
+    return api.pin(body.ends.get(k),point[0],point[1],point[2],plan.weight(id,time),
+        body.bends.get(k) ? 1 : 0,pole[0],pole[1],pole[2],body.locks.get(k) ? 1 : 0)==1;
+}
+
+var Solver() => {
+    var passes=0;
+    var shift=0.0;
+    var peak=0.0;
+
+    /** Solve all pins together after the ordinary control stack.
+     * @param t Time in seconds for evaluating targets and weights.
+     * @return True for a valid pose, including a closest pose for an unreachable target.
+     */
+    var solve(rig,plan,t) => {
+        const body=plan.body;
+        passes=0; shift=0.0; peak=0.0;
+        var distance=0.0;
+        var worst=0.0;
+        var active=0;
+        for (i in 0..body.pins.length()) if (plan.weight(body.pins.get(i),t)>0.0) active++;
+        if (active==0) return true;
+        const anchor=body.joints.get(0);
+        const transform=fk.joint(rig,rig.skeleton.parents.get(anchor));
+        const x=[transform[0],transform[4],transform[8]];
+        const y=[transform[1],transform[5],transform[9]];
+        const z=[transform[2],transform[6],transform[10]];
+        if (!(math.abs(m.dot(x,m.cross(y,z)))>=1e-16)) return false;
+        const space=m.inverse(transform);
+        if (api.start(body.iterations,body.travel,body.pull,body.tolerance)!=1) return false;
+        for (i in 0..body.joints.length()) if (!limb(rig,body,i)) return false;
+        for (i in 0..body.pins.length()) if (!pin(plan,space,i,t)) return false;
+        const n=api.fit();
+        if (n<0) return false;
+        for (i in 0..body.joints.length()) {
+            const dst=10*body.joints.get(i);
+            for (var k=(i==0 ? 0 : 3);k<7;k++) {
+                const value=api.result(i,k);
+                if (!math.finite(value)) return false;
+                if (k<3) {
+                    const d=value-rig.pose.get(dst+k);
+                    distance+=d*d;
+                }
+                rig.pose.set(dst+k,value);
+            }
+        }
+        for (i in 0..active) worst=math.max(worst,api.gap(i));
+        passes=n; shift=math.sqrt(distance); peak=worst;
+        return true;
+    }
+}

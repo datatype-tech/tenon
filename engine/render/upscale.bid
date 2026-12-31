@@ -1,6 +1,6 @@
 private var api=import("native.rays");
-// Provider boundary lives after HDR resolve and before tone mapping, UI and export.
-// A provider may map the frame handle to a vendor resource bridge. No SDK is bundled.
+/** Provider boundary lives after HDR resolve and before tone mapping, UI and export.
+ * A provider may map the frame handle to a vendor resource bridge. No SDK is bundled. */
 @interface
 var Provider() => {
     var supported();
@@ -29,12 +29,12 @@ var Frame() => {
     var normal(x,y) => import("engine.render.filter").sample3(handle,y*source_width+x,4,0);
     var roughness(x,y) => api.read(handle,y*source_width+x,7,0);
     var specular_distance(x,y) => api.read(handle,y*source_width+x,11,0);
-    // Separate from input film and temporal history, linear HDR, row-major RGB.
+    /** Separate from input film and temporal history, linear HDR, row-major RGB. */
     var prior(x,y) => import("engine.render.filter").sample3(handle,y*output_width+x,0,3);
     var begin_output() => api.target(handle,output_width,output_height)==1;
     var put(x,y,rgb) => x>=0 && x<output_width && y>=0 && y<output_height &&
         api.output(handle,y*output_width+x,rgb[0],rgb[1],rgb[2])==1;
-    // Current to previous in pixels. Depth is positive linear camera depth.
+    /** Current to previous in pixels. Depth is positive linear camera depth. */
     var color(x,y) => import("engine.render.filter").sample3(handle,y*source_width+x,0,0);
     var depth(x,y) => import("native.rays").read(handle,y*source_width+x,3,0);
     var motion(x,y) => {
@@ -55,27 +55,32 @@ var DLSS() => import("engine.render.ngx").DLSS();
 
 var Stage() => {
     var provider=Provider(Passthrough());
-    // Render callbacks receive Capture by value. Keep the session cursor shared across copies.
+    /** Render callbacks receive Capture by value. Keep the session cursor shared across copies. */
     private var state=import("std.collections").numbers();
     private var illumination=import("std.collections").doubles();
     var seconds=1.0/60.0;
     var index() => state.length()>0 ? state.get(0) : 0;
     var temporal=false;
     var ngx=false;
+    var output_only=false;
     private var scale=1.0;
+    private var phase=0;
     private var static_scene=false;
+    var display_tone=1;
     var target_width=0;
     var target_height=0;
     var jitter=[0.0,0.0];
     var configure(options) => {
         if (options.upscaler=="dlss") {
             if (options.backend==0 || options.vendor=="amd" || !this.attach(DLSS())) {
-                import("std.io").write_error("Tenon: DLSS provider unavailable. Requires a Vulkan NVIDIA device and an NGX build.\n");
+                import("std.io").write_error("Tenon: DLSS provider unavailable. Requires a Vulkan NVIDIA device and a linked or local NGX provider.\n");
                 return 77;
             }
             scale=options.capture.scale;
             temporal=true;
             ngx=true;
+            const debugger=options.capture.monitor;
+            output_only=options.aov_dir=="" && debugger.inspect=="" && !debugger.picked;
         }
         if (options.upscaler=="temporal") {
             var method=import("engine.render.temporal").Temporal();
@@ -87,6 +92,7 @@ var Stage() => {
             !this.attach(import("engine.render.spatial").Spatial())) return 1;
         return 0;
     }
+    var set_scale(value) => { scale=value; }
     var attach(candidate) => {
         var next=Provider(candidate);
         if (!next.supported()) return false;
@@ -94,13 +100,14 @@ var Stage() => {
         provider=next;
         temporal=false;
         ngx=false;
+        output_only=false;
         jitter=[0.0,0.0];
         state.clear();
         illumination.clear();
         return true;
     }
-    // Dynamic lights and sky updates do not necessarily invalidate the geometry.
-    // Require two consecutive clean frames before using the stationary estimator.
+    /** Dynamic lights and sky updates do not necessarily invalidate the geometry.
+     * Require two consecutive clean frames before using the stationary estimator. */
     var observe(scene) => {
         const lights=scene.lights.resolved;
         const clean=!scene.atmosphere.enabled && !scene.camera.grade.active() && scene.effects.active()==0;
@@ -124,7 +131,10 @@ var Stage() => {
         state.get(2)!=w || state.get(3)!=h || api.mode(id)==0;
     var prepare(id) => {
         if (temporal) {
-            const phase=this.reset_needed(id,target_width,target_height) ? 0 : this.index();
+            /** Keep the provider index monotonic across cuts. Restart the sampling cycle
+             * at the first point on a cut or when a smaller cycle no longer fits. */
+            phase=this.reset_needed(id,target_width,target_height) ? 0 : state.get(5);
+            if (ngx && phase>=import("engine.render.ngx").phases(scale)) phase=0;
             jitter=ngx ? import("engine.render.ngx").offset(phase,scale) :
                 import("engine.render.temporal").offset(phase);
         }
@@ -152,18 +162,23 @@ var Stage() => {
         packet.index=this.index();
         packet.reset=this.reset_needed(id,packet.output_width,packet.output_height);
         if (temporal && !ngx && !packet.reset && this.still_view(id)) packet.still=state.get(4)+1;
-        if (temporal || w!=packet.output_width || h!=packet.output_height) {
+        if (ngx) {
+            if (api.device_target(id,packet.output_width,packet.output_height,exposure,display_tone)!=1)
+                return false;
+        } else if (temporal || w!=packet.output_width || h!=packet.output_height) {
             if (!packet.begin_output()) return false;
         }
         if (!provider.evaluate(packet)) return false;
         state.clear();
-        for (n in [packet.index+1,id,packet.output_width,packet.output_height,packet.still]) state.push(n);
+        for (n in [packet.index+1,id,packet.output_width,packet.output_height,packet.still,phase+1])
+            state.push(n);
         return true;
     }
     var close() => {
         provider.release();
         temporal=false;
         ngx=false;
+        output_only=false;
         jitter=[0.0,0.0];
         provider=Provider(Passthrough());
         state.clear();

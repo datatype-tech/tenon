@@ -1,0 +1,43 @@
+/** Sorted absolute frames for independent headless renders in a single device session. */
+var Selection() => {
+    private var indices=import("std.collections").numbers();
+    var count() => indices.length();
+    var at(index) => indices.get(index);
+
+    /** Accept decimal IDs once only. The count and per-ID limits bound parsing and memory. */
+    var parse(text) => {
+        const size=text.bytes();
+        if (indices.length()!=0 || size==0 || size>28671) return false;
+        var last= -1;
+        var n=0;
+        var digits=0;
+        for (var i=0;i<=size;i++) {
+            if (i==size || text.byte_at(i)==',') {
+                if (digits==0 || n<=last || indices.length()>=4096) return false;
+                indices.push(n);
+                last=n; n=0; digits=0;
+            } else {
+                const d=text.byte_at(i)-'0';
+                if (d<0 || d>9 || digits>=6) return false;
+                n=n*10+d;
+                digits++;
+            }
+        }
+        return true;
+    }
+}
+
+/** History, motion vectors and soundtrack output depend on contiguous frames. */
+var check(o) => {
+    const count=o.selection.count();
+    if (count==0) return "";
+    if (o.play || o.window || o.movie() || o.sequence=="" || o.first!=0 || o.stride>0)
+        return "--frame-set needs headless render --sequence without a start offset, video or stride";
+    if (o.selection.at(count-1)+1!=o.frames)
+        return "--frame-set must end at --frames minus one";
+    const c=o.capture;
+    if (c.history!=0.0 || c.shutter!=0.0 || c.radiance || o.upscaler!="off" ||
+        c.film!="" || o.aov_dir!="" || o.game.wave_requested || c.monitor.interactive())
+        return "--frame-set needs independent frames without temporal effects, AOVs, film, audio or debugging";
+    return "";
+}

@@ -1,0 +1,18 @@
+dialog.adapter-export{width:min(575px,calc(100vw - 24px))}
+.adapter-body{min-height:0;overflow:auto}
+.adapter-body>.row select{flex:1;min-width:80px}
+.adapter-body>.row>button{flex:none}
+.adapter-list{background:var(--pane);border:1px solid var(--line);border-radius:6px}
+.adapter-row{display:flex;gap:12px;align-items:center;padding:14px}
+.adapter-row+.adapter-row{border-top:1px solid var(--line)}
+.adapter-row:has(input:enabled){cursor:pointer}
+.adapter-row:has(input:enabled):hover{background:#ffffff08}
+.adapter-row:has(input:checked){background:#f4704310}
+.adapter-meta{display:grid;gap:6px;flex:1;min-width:0}
+.adapter-meta .mono{font-size:11px;overflow-wrap:anywhere}
+.adapter-hash{font-size:10px;color:var(--muted);user-select:text;overflow-wrap:anywhere}
+.adapter-mark{color:var(--sub);font-size:11px;flex:none}
+.adapter-mark.ready{color:#7dcfb2}
+.adapter-mark.invalid,.adapter-note.danger{color:#ffa58b}
+.adapter-summary{color:var(--white);font-size:13px;margin-top:2px}
+.adapter-note{margin:0;color:var(--sub);font-size:12px;line-height:1.6}

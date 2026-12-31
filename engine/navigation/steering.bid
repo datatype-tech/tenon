@@ -26,8 +26,8 @@ var Steering() => {
         var best=1e20;
         var ux=angles; var uz=angles;
         var worst=angles; var scores=angles;
-        // Rate one group of directions per neighbor. Keep the per-direction
-        // inner loop in local value arrays, without collection handle calls.
+        /** Rate one group of directions per neighbor. Keep the per-direction
+         * inner loop in local value arrays, without collection handle calls. */
         for (mode in 0..4) {
             const scale=mode<=1 ? 1.0 : (mode==2 ? 0.5 : 0.0);
             const first=mode==1 ? 1 : 0;
@@ -38,8 +38,8 @@ var Steering() => {
                 const v=scale*(target_x*sine[k]+target_z*cosine[k]);
                 const cost=sq(u-target_x)+sq(v-target_z)+0.08*(sq(u-old_x)+sq(v-old_z));
                 ux[k]=u; uz[k]=v;
-                // Every trial includes t=0. No direction can improve the
-                // initial proximity penalty, even before it starts moving.
+                /** Every trial includes t=0. No direction can improve the
+                 * initial proximity penalty, even before it starts moving. */
                 worst[k]=nearby.risk;
                 scores[k]=cost;
                 if (cost+factor*nearby.risk<best) active++;

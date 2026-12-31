@@ -1,0 +1,157 @@
+private var list=import("std.collections");
+private var m=import("engine.core.math3");
+private var q=import("engine.animation.quaternion");
+private var math=import("std.math");
+private var p=import("native.physics");
+private const one=[1.0,1.0,1.0];
+
+/** Preserve the visual origin and scale independently of the solver's centre of mass.
+ * A singular parent cannot express every world transform. Leave its child untouched.
+ */
+var place(world,id,pose) => {
+    const parent=world.transform(world.parent(id));
+    const det=m.dot([parent[0],parent[4],parent[8]],m.cross([parent[1],parent[5],parent[9]],
+        [parent[2],parent[6],parent[10]]));
+    if (!math.finite(det) || math.abs(det)<1e-16) return false;
+    return world.set_local(id,m.compose(m.inverse(parent),pose));
+}
+
+private var vector(data,k) => [data.get(k),data.get(k+1),data.get(k+2)];
+
+/** Only plain numbers survive activation. World and body handles are valid until the
+ * outgoing scene is replaced. Solver instances and their lifetime remain game-owned.
+ */
+var Bodies() => {
+    private var slots=list.numbers();
+    private var spaces=list.numbers();
+    private var bodies=list.numbers();
+    private var subjects=list.numbers();
+    private var known=list.bools();
+    private var values=list.doubles();
+    private var offsets=list.doubles();
+
+    var clear() => {
+        slots.clear(); spaces.clear(); bodies.clear(); subjects.clear();
+        known.clear(); values.clear(); offsets.clear();
+    }
+    var add(active) => {
+        slots.push(active ? spaces.length() : -1);
+        if (!active) return;
+        spaces.push(0);
+        bodies.push(0);
+        subjects.push(0);
+        known.push(false);
+        for (i in 0..13) values.push(0.0);
+        for (i in 0..12) offsets.push(0.0);
+    }
+    var tracked(i) => i>=0 && slots.get(i)>=0;
+    var saved(i) => this.tracked(i) && known.get(slots.get(i));
+    var bound(i) => this.tracked(i) && spaces.get(slots.get(i))>0;
+
+    /** The handle includes the entity generation. A respawn must never inherit a
+     * previous binding, even between activation and the first simulation step.
+     */
+    var expect(i,entity) => {
+        if (this.tracked(i)) subjects.set(slots.get(i),entity);
+    }
+    private var forget(k) => {
+        spaces.set(k,0);
+        bodies.set(k,0);
+        subjects.set(k,0);
+    }
+    var detach(i) => {
+        if (!this.tracked(i)) return false;
+        const k=slots.get(i);
+        this.forget(k);
+        known.set(k,false);
+        return true;
+    }
+
+    /** Reattach to a new body after activation. Validate every input before changing it.
+     * A failed velocity update restores the destination pose.
+     */
+    private var restore(k,space,id) => {
+        const j=k*13;
+        const before=space.position(id);
+        const rotation=space.rotation(id);
+        if (!space.place(id,vector(values,j),q.unit(q.read(values,j+3)))) return false;
+        if (space.velocity(id,vector(values,j+7),vector(values,j+10))) return true;
+        space.place(id,before,rotation);
+        return false;
+    }
+
+    var bind(i,world,entity,space,id) => {
+        if (!this.tracked(i) || entity<=0 || space.motion(id)<=0) return false;
+        const handle=space.handle();
+        const k=slots.get(i);
+        const prior=subjects.get(k);
+        if (this.bound(i) && entity==prior && p.read(spaces.get(k),bodies.get(k),13)>0.0) return false;
+        for (j in 0..spaces.length()) {
+            if (j!=k && handle==spaces.get(j) && id==bodies.get(j) && world.valid(subjects.get(j))) return false;
+        }
+        if (known.get(k) && !this.bound(i) && (prior<=0 || prior==entity)) {
+            if (!this.restore(k,space,id)) return false;
+        } else {
+            const t=m.compose(m.inverse(space.transform(id,one)),world.transform(entity));
+            for (v in t) if (!math.finite(v)) return false;
+            for (j in 0..12) offsets.set(k*12+j,t[j]);
+            known.set(k,false);
+        }
+        subjects.set(k,entity);
+        spaces.set(k,handle);
+        bodies.set(k,id);
+        return true;
+    }
+
+    private var visual(k,t) => {
+        var offset=m.identity();
+        for (j in 0..12) offset[j]=offsets.get(k*12+j);
+        return m.compose(t,offset);
+    }
+
+    /** Update a bound actor while the solver is live. No transition sample is changed. */
+    var sync(i,world,id) => {
+        if (id<=0 || !this.bound(i)) return false;
+        const k=slots.get(i);
+        const handle=spaces.get(k);
+        if (subjects.get(k)!=id) return false;
+        const body=bodies.get(k);
+        var row=[0.0,0.0,0.0,0.0,0.0,0.0,0.0];
+        for (j in 0..7) {
+            row[j]=p.read(handle,body,j);
+            if (!math.finite(row[j])) return false;
+        }
+        const pose=q.matrix([row[0],row[1],row[2]],q.unit([row[3],row[4],row[5],row[6]]),one);
+        return place(world,id,this.visual(k,pose));
+    }
+
+    /** An absent region keeps the last complete sample. A present, unbound actor takes
+     * its pose from the scene and drops stale simulation state.
+     */
+    var capture(i,entity) => {
+        if (!this.tracked(i)) return;
+        const k=slots.get(i);
+        const handle=spaces.get(k);
+        const id=bodies.get(k);
+        const prior=subjects.get(k);
+        this.forget(k);
+        if (entity<=0 && prior<=0) return;
+        known.set(k,false);
+        if (handle<=0 || entity!=prior) return;
+        const start=k*13;
+        for (j in 0..13) {
+            const n=p.read(handle,id,j);
+            if (!math.finite(n)) return;
+            values.set(start+j,n);
+        }
+        const rotation=q.read(values,start+3);
+        if (q.dot(rotation,rotation)>1e-10) known.set(k,true);
+    }
+
+    var pose(i) => {
+        const k=slots.get(i);
+        const j=k*13;
+        const t=q.matrix(vector(values,j),q.unit(q.read(values,j+3)),one);
+        return this.visual(k,t);
+    }
+}

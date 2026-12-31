@@ -1,0 +1,46 @@
+/** A hinge parallel to the bind-pose right axis. Positive angles raise the
+ * toe. All lengths use model metres, all internal angles use radians.
+ */
+private var math=import("std.math");
+private var trig=import("native.trig");
+
+var Hinge() => {
+    var pivot=0.0;
+    var height=0.0;
+    var limit=0.0;
+    var angle=0.0;
+    private var sine=0.0;
+    private var cosine=1.0;
+
+    var front(z) => limit>0.0 && z>pivot;
+    var reset() => { angle=0.0; sine=0.0; cosine=1.0; }
+    var forward(z) => this.front(z) ? pivot+(z-pivot)*cosine+height*sine : z;
+    var rise(z) => this.front(z) ? (z-pivot)*sine+height*(1.0-cosine) : 0.0;
+
+    /** Solve a vertical clearance constraint using the half-angle tangent.
+     * Rotating a point with lever arm d changes its elevation on the fitted
+     * plane by A (1 - cos t) + B sin t. Choose the first feasible angle.
+     * @param z Forward offset of one probe.
+     * @param needed Penetration of the unbent point in metres.
+     * @param pitch Vertical component of the shoe's forward direction.
+     * @param up Vertical component of its up direction.
+     * @return Angle in radians. Any residual rise is handled by ankle placement.
+     */
+    var minimum(z,needed,pitch,up) => {
+        if (needed<=1e-8 || !this.front(z)) return 0.0;
+        const d=z-pivot;
+        const a=up*height-pitch*d;
+        const b=up*d+pitch*height;
+        const top=a<0.0 ? math.min(limit,trig.atan2(b,-a)) : limit;
+        if (a*(1.0-math.cos(top))+b*math.sin(top)<=needed) return top;
+        const k=2.0*a-needed;
+        const disc=math.sqrt(math.max(0.0,b*b+needed*k));
+        const t=b>=0.0 ? needed/(disc+b) : (disc-b)/k;
+        return math.min(top,2.0*trig.atan2(t,1.0));
+    }
+    var set(radians) => {
+        angle=math.max(0.0,math.min(limit,radians));
+        sine=math.sin(angle);
+        cosine=math.cos(angle);
+    }
+}

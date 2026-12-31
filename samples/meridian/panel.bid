@@ -11,8 +11,10 @@ var Panel() => {
     private var zh=true;
     private var visible=true;
     private var face=0;
+    private var finish=import("engine.ui.result").Result();
     private var controls=import("engine.ui.pad").Pad();
     var open(cfg) => {
+        finish.open(cfg.game.save_dir,"meridian",true);
         zh=cfg.game.chinese;
         visible=cfg.game.hud;
         const pad=cfg.game.pad;
@@ -34,6 +36,8 @@ var Panel() => {
 
     private var aligned=false;
     var feedback(state,command) => {
+        /** The seal signal lasts one tick. Time stops before the closing camera move. */
+        if (state.signal==3) finish.submit(state.ticks);
         if (!controls.controller()) { aligned=false; return; }
         if (state.paused || state.ticks==0) {
             if (command.pause || state.ticks==0) controls.silence();
@@ -104,6 +108,7 @@ var Panel() => {
         const han=zh && (key=="轻点" || key=="拖动");
         bar.text(han ? fonts.han : fonts.latin,key,21.25,14.1,7.0,1,ink,255);
         bar.fit(face,label,40.0+(w-42.0)*0.5,14.6,zh ? 9.0 : 7.9,w-49.0,1,paper,255);
+        if (done && !pause) finish.draw(bar,fonts,zh,101.0,-7.0,ink,mint);
         if (!done && !pause) {
             const fill=math.max(0.04,math.min(1.0,1.0-(state.gap()-0.044)/0.43));
             bar.rect(2.0,22.0,w-4.0,1.0,paper,56);

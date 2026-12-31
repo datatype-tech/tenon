@@ -9,36 +9,55 @@ private var bit(slot) => {
 
 private var live(mask,i) => mask/bit(i)%2!=0;
 
-// Store slot indices only while both handles remain attached. One edge
-// can have one peer. Adjacent fields need not use the same page budget.
+private var eighth(x) => {
+    if (!(x>=0.0 && x<=1.0)) return -1;
+    const k=num(x*8.0);
+    return k*0.125==x ? k : -1;
+}
+
+private var valid(a,b) => a>=0 && b>=0 && a!=b;
+
+private var overlap(a,b,c,d) => {
+    const lo=a<b ? a : b;
+    const hi=a>b ? a : b;
+    return (c<d ? c : d)<hi && (c>d ? c : d)>lo;
+}
+
+/** Store both slot indices, axis and four local endpoints per connection.
+ * Disjoint spans may meet at one endpoint, including a T junction. */
 var Joins() => {
     private var edges=import("std.collections").numbers();
     private var selected=0;
 
-    var connect(a,b,direction) => {
+    var connect(a,b,direction) => this.span(a,b,direction,0.0,1.0,0.0,1.0);
+    var span(a,b,direction,from_a,to_a,from_b,to_b) => {
+        const a0=eighth(from_a);
+        const a1=eighth(to_a);
+        const b0=eighth(from_b);
+        const b1=eighth(to_b);
+        if (!valid(a0,a1) || !valid(b0,b1)) return false;
         if (a<0 || b<0 || a==b || (direction!="x" && direction!="z")) return false;
         const axis=direction=="x" ? 0 : 1;
         var empty= -1;
-        for (var i=0;i<edges.length();i+=3) {
+        for (var i=0;i<edges.length();i+=7) {
             const left=edges.get(i);
             const right=edges.get(i+1);
             if (left<0) { empty=i; continue; }
             if ((a==left && b==right) || (a==right && b==left)) return false;
-            if (edges.get(i+2)==axis && (a==left || b==right)) return false;
+            if (edges.get(i+2)!=axis) continue;
+            if (a==left && overlap(a0,a1,edges.get(i+3),edges.get(i+4))) return false;
+            if (b==right && overlap(b0,b1,edges.get(i+5),edges.get(i+6))) return false;
         }
-        if (empty<0) {
-            for (n in [a,b,axis]) edges.push(n);
-        } else {
-            edges.set(empty,a);
-            edges.set(empty+1,b);
-            edges.set(empty+2,axis);
+        for (n in [a,b,axis,a0,a1,b0,b1]) {
+            if (empty<0) edges.push(n);
+            else { edges.set(empty,n); empty++; }
         }
         return true;
     }
     var remove(a,b) => {
         if (a<0) return false;
         var found=false;
-        for (var i=0;i<edges.length();i+=3) {
+        for (var i=0;i<edges.length();i+=7) {
             const left=edges.get(i);
             const right=edges.get(i+1);
             if (left>=0 && ((a==left && (b<0 || b==right)) || (a==right && (b<0 || b==left)))) {
@@ -50,7 +69,7 @@ var Joins() => {
     }
     var begin(mask) => {
         selected=0;
-        for (var i=0;i<edges.length();i+=3) {
+        for (var i=0;i<edges.length();i+=7) {
             const a=edges.get(i);
             const b=edges.get(i+1);
             if (a<0 || !live(mask,a) || !live(mask,b)) continue;
@@ -62,11 +81,12 @@ var Joins() => {
     var active(i) => selected>0 && live(selected,i);
     var draw(frame,world,slots) => {
         if (selected==0) return true;
-        for (var i=0;i<edges.length();i+=3) {
+        for (var i=0;i<edges.length();i+=7) {
             const a=edges.get(i);
             const b=edges.get(i+1);
             if (a<0 || !live(selected,a) || !live(selected,b)) continue;
-            if (api.link(frame,a,b,edges.get(i+2))!=1) {
+            if (api.span(frame,a,b,edges.get(i+2),edges.get(i+3),edges.get(i+4),
+                         edges.get(i+5),edges.get(i+6))!=1) {
                 print("Tenon | terrain boundary mismatch between {num} and {num}\n",slots.get(a*5),slots.get(b*5));
                 return false;
             }

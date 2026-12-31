@@ -37,6 +37,7 @@ var Meridian() => {
     var audio(samples) => sound.advance(samples);
     var live(seconds) => sound.pump(seconds);
     var draw(frame,capture) => {
+        capture.interpolate=!state.paused;
         scene.camera=state.camera(scene.camera);
         return device.update(scene,state) && capture.render(frame,scene) && panel.draw(frame,capture,state);
     }

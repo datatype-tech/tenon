@@ -3,8 +3,8 @@ private var math=import("std.math");
 private var smooth(x) => { const t=math.max(0.0,math.min(1.0,x)); return t*t*(3.0-2.0*t); }
 private const vowels=["A","E","I","O","U"];
 
-// Timed blend shapes with independent anticipation and release. Evaluate
-// after the body pose. Overlapping vowels share one mouth opening budget.
+/** Timed blend shapes with independent anticipation and release. Evaluate
+ * after the body pose. Overlapping vowels share one mouth opening budget. */
 var FaceTrack() => {
     private var names=c.strings();
     private var keys=c.doubles();

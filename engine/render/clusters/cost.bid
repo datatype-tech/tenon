@@ -7,8 +7,8 @@ var read(data,i) => [data.get(i),data.get(i+1),data.get(i+2)];
 private var area(data,a,b,c) => (data.get(b+6)-data.get(a+6))*(data.get(c+7)-data.get(a+7))-
     (data.get(b+7)-data.get(a+7))*(data.get(c+6)-data.get(a+6));
 
-// Vertices are byte-independent offsets into the ten-component Bid vertex list.
-// Keep the exact endpoint, UV seam and normal of the surviving vertex.
+/** Vertices are byte-independent offsets into the ten-component Bid vertex list.
+ * Keep the exact endpoint, UV seam and normal of the surviving vertex. */
 var loss(data,ring,from,to) => {
     const a=read(data,from);
     const b=read(data,to);

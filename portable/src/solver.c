@@ -1,14 +1,15 @@
 #include "body.h"
 #include "physics/solver.h"
 
-// Bind a solver to each live world. Generation-checked public handles prevent
-// a late call to a released world reaching a different backend in the same slot.
+/** Bind a solver to each live world. Generation-checked public handles prevent
+ * a late call to a released world reaching a different backend in the same slot. */
 typedef struct {
     const TenonWorldAPI* api;
     int64_t id, world;
     int mode;
     bool cast;
     TenonSweep sweep;
+    TenonGround* draft;
 } Binding;
 static Binding table[WORLD_CAPACITY];
 static int64_t next_id = WORLD_CAPACITY;
@@ -52,14 +53,33 @@ int64_t tenon_physics_open(double x, double y, double z) {
     return tenon_physics_open_backend(0, x, y, z);
 }
 
+const TenonJointAPI* tenon_joints(int64_t id, int64_t* world) {
+    Binding* b = binding(id);
+    if (!b)
+        return NULL;
+    *world = b->world;
+    return b->api->joints;
+}
+
 int32_t tenon_physics_backend(int64_t id) {
     Binding* b = binding(id);
     return b ? b->mode : 0;
 }
 
+TenonGround** tenon_ground_slot(int64_t id) {
+    Binding* b = binding(id);
+    return b ? &b->draft : NULL;
+}
+
+int64_t tenon_ground_attach(int64_t id, TenonGround* grid) {
+    Binding* b = binding(id);
+    return b ? b->api->ground(b->world, grid) : 0;
+}
+
 void tenon_physics_close(int64_t id) {
     Binding* b = binding(id);
     if (b) {
+        free(b->draft);
         b->api->close(b->world);
         *b = (Binding){0};
     }

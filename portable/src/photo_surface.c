@@ -26,7 +26,7 @@ PhotoSurface photo_surface(const PhotoMesh* mesh, PhotoRay ray, PhotoHit hit, fl
     }
     if (paint.texture) {
         Varying x = surface_point(a), y = surface_point(b), z = surface_point(c);
-        // Convert the camera ray cone at the hit to a UV mip footprint.
+        /** Convert the camera ray cone at the hit to a UV mip footprint. */
         float pixels =
             area * fmaxf(.04f, fabsf(dot(ray.dir, ng))) / fmaxf(1e-14f, footprint * footprint);
         MaterialFace basis = face_basis(&paint, &x, &y, &z, fmaxf(pixels, 1e-10f));

@@ -1,5 +1,5 @@
-// Ripple normals, Schlick Fresnel and absorption along the actual
-// underwater ray. The exit and reflected rays do not depend on screen UV.
+/** Ripple normals, Schlick Fresnel and absorption along the actual
+ * underwater ray. The exit and reflected rays do not depend on screen UV. */
 fn ripple(h:Surface,eye:vec3f) -> vec3f {
     let time=f[8].x;
     let wind=f[8].y;

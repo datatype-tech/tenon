@@ -1,0 +1,25 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+
+layout(local_size_x=1,local_size_y=1) in;
+layout(set=0,binding=0) uniform texture2D colorMap;
+layout(set=0,binding=1) uniform texture2D depthMap;
+layout(set=0,binding=2) uniform texture2D motionMap;
+layout(set=0,binding=6) uniform texture2D normalMap;
+layout(set=0,binding=7) uniform texture2D distanceMap;
+layout(set=0,binding=3,rgba32f) writeonly uniform image2D result;
+layout(set=0,binding=4) uniform texture2D diffuse;
+layout(set=0,binding=5) uniform texture2D specular;
+
+/** A sampled read checks the transition and both tiles without inspecting host staging. */
+void main() {
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    vec4 a=texelFetch(diffuse,p,0);
+    vec4 b=texelFetch(specular,p,0);
+    vec4 value=vec4(a.xyz,b.a==1.0 ? b.x : -1.0);
+    if ((p.y&1)==1)
+        value=vec4(texelFetch(normalMap,p,0).zw,texelFetch(distanceMap,p,0).x,texelFetch(depthMap,p,0).x);
+    else if ((p.x&1)==1)
+        value=vec4(texelFetch(motionMap,p,0).xy,texelFetch(colorMap,p,0).xw);
+    imageStore(result,p,value);
+}

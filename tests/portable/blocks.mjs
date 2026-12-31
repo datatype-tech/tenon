@@ -3,8 +3,8 @@ import {createHash} from 'node:crypto';
 import {setTimeout as wait} from 'node:timers/promises';
 import {meshStream} from '../../portable/web/stream.js';
 
-// Drive the same synchronous host import used from Wasm. It must re-read
-// the memory buffer after a grow, including when a fetch is in flight.
+/** Drive the same synchronous host import used from Wasm. It must re-read
+ * the memory buffer after a grow, including when a fetch is in flight. */
 const mem = new WebAssembly.Memory({initial:1});
 const inline = new Map(), store = new Map();
 globalThis.document = {getElementById:key=>inline.get(key)};
@@ -27,8 +27,8 @@ const read = id => {
     return stream.meshBlock(0,11,500,32);
 };
 async function drain() {
-    // Digest verification finishes on a worker. An arbitrary number of
-    // setImmediate turns can finish first on a busy build machine.
+    /** Digest verification finishes on a worker. An arbitrary number of
+     * setImmediate turns can finish first on a busy build machine. */
     const deadline = performance.now() + 5000;
     while (stream.busy() && performance.now() < deadline) await wait(1);
     assert.ok(!stream.busy(), 'Pending mesh blocks: ' + JSON.stringify(stream.stats()));
@@ -79,8 +79,8 @@ assert.equal(new Uint8Array(mem.buffer)[512],102);
 assert.equal(fetches,before);
 console.log(stream.stats());
 
-// A region can fill the next window in one tick, even if the Wasm heap
-// moves before the first request completes. Non-prefetch misses stay bounded.
+/** A region can fill the next window in one tick, even if the Wasm heap
+ * moves before the first request completes. Non-prefetch misses stay bounded. */
 deliver = name => new Response(store.get(name));
 const hint = id => {
     address(id);
@@ -103,7 +103,7 @@ for(let i=110;i<126;i++) {
     assert.equal(new Uint8Array(mem.buffer)[512],i);
 }
 
-// A late response cannot repopulate the cache after the game has ended.
+/** A late response cannot repopulate the cache after the game has ended. */
 const pending=[];
 globalThis.fetch = (_,opts) => new Promise(resolve=>pending.push({resolve,signal:opts.signal}));
 for(let i=150;i<160;i++) assert.equal(hint(i),0);

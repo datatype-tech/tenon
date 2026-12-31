@@ -1,0 +1,76 @@
+private var make=import("tenon.engine.abilities.actor");
+private var power=import("tenon.engine.abilities.runtime");
+private var neutral=import("tenon.engine.gameplay.command").Command();
+private var west=make.Actor();
+private var axis=make.Actor();
+private var east=make.Actor();
+private var pulse=import("tenon.engine.abilities.impact").Impact();
+private var blast=import("tenon.engine.abilities.impact").Impact();
+private var lance=import("tenon.engine.abilities.impact").Impact();
+private var query=import("tenon.engine.abilities.targets").Targets();
+
+/** Actors share the project's effect definitions. Their clocks and status remain independent. */
+var open() => {
+    if (!power.has("attribute","Hull") || !power.has("attribute","Flux") || !power.has("tag","Shielded") ||
+        !power.has("fired","Pulse") || !power.has("fired","Nova") || !power.has("fired","Lance")) return false;
+    west=power.actor();
+    axis=power.actor();
+    east=power.actor();
+    return west.ready() && axis.ready() && east.ready();
+}
+
+private var enter(actor,wave) => actor.flag("Drone",true) && actor.add("Hull",wave-3);
+var reset(wave) => {
+    pulse.clear();
+    blast.clear();
+    lance.clear();
+    return west.reset() && axis.reset() && east.reset() && enter(west,wave) && enter(axis,wave) && enter(east,wave);
+}
+
+var health(i) => i==0 ? west.value("Hull") : (i==1 ? axis.value("Hull") : east.value("Hull"));
+var flashing(i) => i==0 ? west.tagged("Stagger") : (i==1 ? axis.tagged("Stagger") : east.tagged("Stagger"));
+var left() => (health(0)>0 ? 1 : 0)+(health(1)>0 ? 1 : 0)+(health(2)>0 ? 1 : 0);
+var x(i) => double(i-1)*3.2;
+
+var advance() => {
+    west.step(neutral);
+    axis.step(neutral);
+    east.step(neutral);
+}
+
+/** A contact is evaluated once even if two parts of the drone meet the same projectile. */
+private var hit(shot,i) => {
+    if (i<0 || i>2 || health(i)<=0) return false;
+    if (i==0) return shot.send(10,west);
+    if (i==1) return shot.send(11,axis);
+    return shot.send(12,east);
+}
+var launch() => power.launch(pulse,"Pulse",1);
+var contact(origin) => {
+    query.sphere([origin,0.0,0.0],1.04,1);
+    for (i in 0..3) if (health(i)>0) query.consider(i+10,[x(i),0.0,0.0]);
+    return query.count()>0 && hit(pulse,query.id(0)-10);
+}
+
+var nova(origin) => {
+    if (!power.launch(blast,"Nova",1)) return 0;
+    query.sphere([origin,0.0,0.0],4.0,3);
+    for (i in 0..3) if (health(i)>0) query.consider(i+10,[x(i),0.0,0.0]);
+    for (i in 0..query.count()) hit(blast,query.id(i)-10);
+    return blast.count();
+}
+
+var warn(i) => {
+    if (i==0) return west.request("Lance");
+    if (i==1) return axis.request("Lance");
+    return east.request("Lance");
+}
+var winding(i) => i==0 ? west.read("casting","Lance") :
+    (i==1 ? axis.read("casting","Lance") : east.read("casting","Lance"));
+
+var release(i) => {
+    if (i==0) return lance.arm(west,"Lance",10);
+    if (i==1) return lance.arm(axis,"Lance",11);
+    return lance.arm(east,"Lance",12);
+}
+var strike() => power.receive(lance,1);

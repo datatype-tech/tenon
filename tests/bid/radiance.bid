@@ -15,8 +15,8 @@ private var second(id,c) => {
     const red=room.surface(zero,0.0,1.0,0.0,1.5,[3.0,0.0,0.0],0,1.0,zero,0.0);
     room.add("Screen",0,"box",matte,zero,zero,[3.0,8.0,0.04]);
     const bounce=room.add("Reflector",0,"box",matte,[0.0,0.0,1.8],zero,[12.0,8.0,0.04]);
-    // Coplanar emitter on the right. Its photons can only reach the screen
-    // by way of the diffuse reflector behind the camera.
+    /** Coplanar emitter on the right. Its photons can only reach the screen
+     * by way of the diffuse reflector behind the camera. */
     room.add("Side",0,"box",red,[3.5,0.0,-0.03],zero,[4.0,8.0,0.04]);
     test.assert(c.gi("probes") && c.render(id,room) && rt.sample(id,28,22,0,0)<0.0001,"one bounce");
     test.assert(c.gi("radiance") && c.render(id,room),"second transport");

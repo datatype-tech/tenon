@@ -4,8 +4,8 @@ private var math=import("std.math");
 private var api=import("native.rays");
 private var vapor=import("engine.render.cpu.medium");
 
-// Bound projected ellipsoids before tracing them, so a small spark costs only
-// a few pixels. Depth clips the density integral in front of opaque geometry.
+/** Bound projected ellipsoids before tracing them, so a small spark costs only
+ * a few pixels. Depth clips the density integral in front of opaque geometry. */
 var apply(ctx) => {
     const a=ctx.volumes;
     const lens=ctx.camera;

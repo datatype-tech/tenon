@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "model": "Courier.glb",
+  "root": "Root",
+  "bones": ["Hips", "FootL", "FootR", "HandL", "HandR"],
+  "samples": [0.2, 0.5, 0.85],
+  "rate": 24,
+  "interval": 0.1,
+  "fade": 0.14,
+  "penalty": 0.08,
+  "plant": {"feet": ["FootL", "FootR"]},
+  "weights": {"trajectory": 3.0, "facing": 0.5, "pose": 1, "velocity": 0.05},
+  "clips": [
+    {"clip": "Idle", "velocity": [0, 0]},
+    {"clip": "Walk", "playRate": 2.0, "velocity": [0, 1.6]},
+    {"clip": "Run", "playRate": 1.44, "velocity": [0, 4.2]}
+  ]
+}

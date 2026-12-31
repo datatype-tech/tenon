@@ -1,7 +1,7 @@
 private var names=import("engine.core.world");
 
-// Block names are unique across a world. Validate both generation and
-// name before using a cached slot, including when switching worlds.
+/** Block names are unique across a world. Validate both generation and
+ * name before using a cached slot, including when switching worlds. */
 var NodePath() => {
     private var name="";
     private var cached=-1;

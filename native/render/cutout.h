@@ -11,7 +11,7 @@ static inline Vec4 map_barycentric(const Vertex* p, float b, float c) {
     return uv;
 }
 
-// UV order follows KHR_texture_transform (scale, rotation, offset).
+/** UV order follows KHR_texture_transform (scale, rotation, offset). */
 static inline void map_coord(const Texture* tex, const Mapping* op, Vec4 uv, float* x, float* y) {
     float u = (tex->flags & MAP_UV1) ? uv.z : uv.x;
     float v = (tex->flags & MAP_UV1) ? uv.w : uv.y;
@@ -46,24 +46,37 @@ static inline int map_edge(int k, int size, unsigned mode) {
 static inline bool map_tiled(const Texture* t) {
     return (t->flags & MAP_TILED) && (t->width > 64 || t->height > 64);
 }
+/** Enabled levels start with the immutable base of a logical page range. */
+static inline uint32_t map_header(const Texture* t) {
+    return (t->flags & MAP_FEEDBACK) != 0;
+}
 static inline void map_coarser(Texture* t) {
-    t->offset += map_tiled(t) ? ((t->width + 63) / 64) * ((t->height + 63) / 64)
-                              : t->width * t->height;
+    t->offset +=
+        map_tiled(t) ? map_header(t) + ((t->width + 63) / 64) * ((t->height + 63) / 64)
+                     : t->width * t->height;
     t->width = (t->width + 1) / 2;
     t->height = (t->height + 1) / 2;
 }
 
-// Filter in the resident mip's coordinate system. Dividing each original
-// tap independently would turn missing high-resolution tiles into point samples.
-static inline Texture map_resident(const uint32_t* pixels, Texture t, float u, float v) {
+/** Filter in the resident mip's coordinate system. Dividing each original
+ * tap independently would turn missing high-resolution tiles into point samples. */
+static inline Texture map_observe(const uint32_t* pixels, Texture t, float u, float v,
+                                  PageFeedback* feedback) {
     if (map_tiled(&t)) {
         uint32_t x = map_edge((int)(u * t.width), t.width, t.flags);
         uint32_t y = map_edge((int)(v * t.height), t.height, t.flags >> 2);
-        uint32_t page = pixels[t.offset + x / 64 + ((t.width + 63) / 64) * (y / 64)];
+        uint32_t k = x / 64 + ((t.width + 63) / 64) * (y / 64);
+        if (map_header(&t) && feedback)
+            page_sample(feedback, pixels[t.offset] + k);
+        uint32_t page = pixels[t.offset + map_header(&t) + k];
         for (uint32_t i = 0; i < (page >> 28); ++i)
             map_coarser(&t);
     }
     return t;
+}
+
+static inline Texture map_resident(const uint32_t* pixels, Texture t, float u, float v) {
+    return map_observe(pixels, t, u, v, NULL);
 }
 
 static inline uint32_t map_pixel(const uint32_t* pixels, const Texture* t, int x, int y) {
@@ -71,7 +84,7 @@ static inline uint32_t map_pixel(const uint32_t* pixels, const Texture* t, int x
     uint32_t v = map_edge(y, t->height, t->flags >> 2);
     if (!map_tiled(t))
         return pixels[t->offset + u + t->width * v];
-    uint32_t page = pixels[t->offset + u / 64 + ((t->width + 63) / 64) * (v / 64)];
+    uint32_t page = pixels[t->offset + map_header(t) + u / 64 + ((t->width + 63) / 64) * (v / 64)];
     uint32_t scale = 1u << (page >> 28);
     u /= scale;
     v /= scale;
@@ -79,8 +92,8 @@ static inline uint32_t map_pixel(const uint32_t* pixels, const Texture* t, int x
     unsigned stride = remaining < 64 ? remaining : 64;
     return pixels[(page & 0x0fffffffu) + u % 64 + stride * (v % 64)];
 }
-// Address four neighbours as a group. Resident tiles may straddle pages
-// (and even different fallback mip levels), so preserve independent taps.
+/** Address four neighbours as a group. Resident tiles may straddle pages
+ * (and even different fallback mip levels), so preserve independent taps. */
 static inline void map_quad(const uint32_t* pixels, const Texture* t, int x, int y,
                             uint32_t rgba[4]) {
     if (map_tiled(t)) {
@@ -116,7 +129,7 @@ static inline float coverage(const uint32_t* pixels, const Texture* t, const Map
     y *= t->height;
     if (t->flags & 16)
         return map_alpha(pixels, t, (int)x, (int)y);
-    // Wrapped coordinates are non-negative. Only the first half texel floors to -1.
+    /** Wrapped coordinates are non-negative. Only the first half texel floors to -1. */
     int i = (int)(x - .5f) - (x < .5f), j = (int)(y - .5f) - (y < .5f);
     x -= i + .5f;
     y -= j + .5f;

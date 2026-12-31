@@ -1,0 +1,150 @@
+/** Compile at most eight pins into a parent-first union of their paths.
+ * The host preflight validates the document without opening a target model. */
+private var c=import("std.collections");
+private var math=import("std.math");
+private var fields=import("engine.tml.fields");
+private var keys=import("engine.animation.state_graph").keys;
+private var m=import("engine.core.math3");
+
+var unique(s,name) => {
+    if (name=="") return -1;
+    const id=s.bone(name);
+    if (id<0) return -1;
+    for (var i=id+1;i<s.count();i++) if (s.names.get(i)==name) return -1;
+    return id;
+}
+
+var Plan() => {
+    var joints=c.numbers();
+    var parents=c.numbers();
+    var scales=c.doubles();
+    var limits=c.doubles();
+    var stiffness=c.doubles();
+    var range_index=c.numbers();
+    var ranges=c.doubles();
+    var pins=c.numbers();
+    var ends=c.numbers();
+    var locks=c.bools();
+    var bends=c.bools();
+    var iterations=24;
+    var travel=0.0;
+    var pull=0.2;
+    var tolerance=0.0005;
+    var error="";
+    private var fail(reason) => { error=reason; return false; }
+    private var index(bone) => {
+        for (i in 0..joints.length()) if (joints.get(i)==bone) return i;
+        return -1;
+    }
+    private var add(id,parent) => {
+        joints.push(id); parents.push(parent);
+        range_index.push(-1);
+        stiffness.push(0.0); limits.push(math.pi); scales.push(1.0);
+        return joints.length()-1;
+    }
+    private var path(s,id) => {
+        var tail=c.numbers();
+        var joint=id;
+        while (joint>=0 && this.index(joint)<0) {
+            if (s.fixed.get(joint) || tail.length()>=31) return -1;
+            tail.push(joint);
+            joint=s.parents.get(joint);
+        }
+        if (joint<0 || joints.length()+tail.length()>96) return -1;
+        var entry=this.index(joint);
+        for (var i=tail.length()-1;i>=0;i--) entry=this.add(tail.get(i),entry);
+        return entry;
+    }
+    private var restrict(s,list,bind) => {
+        if (list.kind()!="array" || list.length()>96) return false;
+        var seen=c.set();
+        for (i in 0..list.length()) {
+            const node=list.at(i);
+            if (!keys(node,"|bone|stiffness|angle|min|max|")) return false;
+            var row=fields.Fields(node);
+            const name=row.text("bone","");
+            const strength=row.number("stiffness",0.0);
+            const angle=row.number("angle",180.0);
+            const bounded=row.has("min");
+            if (bounded!=row.has("max")) return false;
+            const lo=row.vec("min",[0.0,0.0,0.0]);
+            const hi=row.vec("max",[0.0,0.0,0.0]);
+            if (bounded) for (k in 0..3)
+                if (!(lo[k]>=-180.0 && lo[k]<=0.0 && hi[k]>=0.0 && hi[k]<=180.0)) return false;
+            if (row.error!="" || name=="" || name.bytes()>128 || seen.has(name) ||
+                !(angle>=0.0 && angle<=180.0 && strength>=0.0 && strength<=1.0)) return false;
+            seen.add(name);
+            if (bind) {
+                const at=this.index(unique(s,name));
+                if (at<0) return false;
+                limits.set(at,m.radians(angle));
+                stiffness.set(at,strength);
+                if (bounded) {
+                    range_index.set(at,ranges.length());
+                    for (v in lo) ranges.push(m.radians(v));
+                    for (v in hi) ranges.push(m.radians(v));
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Persist joint indexes for playback. Animation evaluation only writes
+     * pose data, target coordinates and weights into the native scratch space. */
+    var read(s,doc,bind) => {
+        var options=fields.Fields(doc);
+        const list=options.raw("controls");
+        for (i in 0..list.length()) {
+            var row=fields.Fields(list.at(i));
+            if (row.text("type","")=="pin") pins.push(i);
+        }
+        if (pins.length()==0) return !options.has("body") || this.fail("body requires pins");
+        if (pins.length()>8 || !options.has("body")) return this.fail("expected body and up to eight pins");
+        const settings=options.raw("body");
+        if (!keys(settings,"|root|iterations|travel|pull|tolerance|limits|")) return this.fail("invalid body settings");
+        var cfg=fields.Fields(settings);
+        const name=cfg.text("root","");
+        const passes=cfg.number("iterations",24.0);
+        pull=cfg.number("pull",0.2);
+        travel=cfg.number("travel",0.0);
+        tolerance=cfg.number("tolerance",0.0005);
+        if (cfg.error!="" || name=="" || name.bytes()>128 ||
+            !(passes>=1.0 && passes<=64.0 && passes==math.floor(passes)) ||
+            !(pull>=0.0 && pull<=1.0 && travel>=0.0 && travel<=1e6) ||
+            !(tolerance>=1e-7 && tolerance<=1.0)) return this.fail("invalid body solver settings");
+        iterations=num(passes);
+        const root=bind ? unique(s,name) : 0;
+        if (bind && (root<0 || s.fixed.get(root))) return this.fail("missing, ambiguous or fixed body root");
+        this.add(root,-1);
+        var seen=c.set();
+        for (i in 0..pins.length()) {
+            var row=fields.Fields(list.at(pins.get(i)));
+            const label=row.text("bone","");
+            const locked=row.flag("lock",false);
+            if (row.error!="" || label==name || seen.has(label) || label.bytes()>128)
+                return this.fail("pin requires a unique descendant");
+            seen.add(label);
+            bends.push(row.has("pole"));
+            locks.push(locked);
+            if (bind) {
+                const id=unique(s,label);
+                if (import("engine.animation.fabrik").count(s,root,id)<1)
+                    return this.fail("invalid body chain to "+label);
+                const entry=this.path(s,id);
+                if (entry<0) return this.fail("body exceeds 96 joints");
+                ends.push(entry);
+            }
+        }
+        if (bind) for (i in 0..pins.length()) {
+            var parent=parents.get(ends.get(i));
+            while (parent>=0) {
+                for (j in 0..pins.length()) if (ends.get(j)==parent && locks.get(j))
+                    return this.fail("only terminal pins can lock rotation");
+                parent=parents.get(parent);
+            }
+        }
+        if (cfg.has("limits") && !this.restrict(s,cfg.raw("limits"),bind))
+            return this.fail("invalid or unused joint limits");
+        return true;
+    }
+}

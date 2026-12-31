@@ -14,7 +14,8 @@ def run(folder, *cmd):
     env = dict(os.environ, WINEDEBUG="-all", SDL_AUDIODRIVER="dummy")
     env.setdefault("WINEPREFIX", str(folder / "wine"))
     env.pop("LD_LIBRARY_PATH", None)
-    done = subprocess.run(cmd, cwd=folder, env=env, text=True, capture_output=True, timeout=240)
+    timeout = 380 if "package" in cmd else 140
+    done = subprocess.run(cmd, cwd=folder, env=env, text=True, capture_output=True, timeout=timeout)
     log = done.stdout + done.stderr
     print(log, flush=True)
     assert done.returncode == 0, cmd
@@ -39,16 +40,32 @@ def check(root, release):
         assert len(marks) == 1 and marks[0]["tick"] == 120 and marks[0]["point"] == "animation"
         values = marks[0]["values"]
         assert values["state"] == "Run" and values["raise"] == 1 and values["weight"] == 1
+        assert values["matching"] and values["chosen"] == "Run" and values["queries"] == 20
+        assert 0 <= values["sample"] < 111 and 0 < values["tested"] <= 111
         with Image.open(root / (tag + ".png")) as image:
             assert image.size == (640, 360) and min(ImageStat.Stat(image.convert("RGB")).stddev) > 10
             return image.convert("RGB")
 
+    def fall(tag, *cmd):
+        text = run(root, *cmd, *base, "--ticks", "260", "--stride", "65", "--rays", "native",
+                   "--aa", "off", "--fx", "2", "--renderer", "software", "--capture", tag + ".png",
+                   "--watch", "animation:tick==260")
+        shot = next(json.loads(line.split("TENON_SCRIPT ", 1)[1])
+                    for line in text.splitlines() if "TENON_SCRIPT " in line)
+        assert shot["tick"] == 260 and shot["values"]["physics"] == 1
+        with Image.open(root / (tag + ".png")) as image:
+            return image.convert("RGB")
+
     linux = play("linux", release / "linux/bin/game-live")
+    down = fall("linux-fall", release / "linux/bin/game-live")
+    assert max(ImageStat.Stat(ImageChops.difference(down, linux)).mean) > 1
     wine = shutil.which("wine") or "/usr/lib/wine/wine64"
     if Path(wine).is_file() and shutil.which("xvfb-run"):
         windows = play("windows", "xvfb-run", "-a", wine, release / "windows/game.exe")
-        means = ImageStat.Stat(ImageChops.difference(linux, windows)).mean
-        assert max(means) < 1, means
+        fallen = fall("windows-fall", "xvfb-run", "-a", wine, release / "windows/game.exe")
+        for a, b in ((linux, windows), (down, fallen)):
+            means = ImageStat.Stat(ImageChops.difference(a, b)).mean
+            assert max(means) < 1, means
     if shutil.which("node") and shutil.which(os.getenv("CHROME", "google-chrome")):
         run(root, "node", Path(__file__).resolve().with_suffix(".mjs"), release / "web")
 

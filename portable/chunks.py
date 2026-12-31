@@ -135,7 +135,8 @@ def finish(work, out, previous):
     if not pages.exists() and not (previous / "pages/index.txt").exists():
         return
     pages.mkdir(exist_ok=True)
-    (pages / "index.txt").write_text("".join(p.name + "\n" for p in sorted(pages.glob("*.tpg"))))
+    entries = sorted([*pages.glob("*.tpg"), *pages.glob("*.tnb")])
+    (pages / "index.txt").write_text("".join(p.name + "\n" for p in entries))
     pages.rename(out / "pages")
 
 
@@ -149,10 +150,13 @@ def files(root):
     if index.is_symlink() or not index.is_file() or index.stat().st_size > 16 * 1024 * 1024:
         raise ValueError(f"Invalid page manifest at {index}")
     for name in index.read_text(encoding="ascii").splitlines():
-        if not re.fullmatch(r"[0-9a-f]{64}\.tpg", name):
+        if not re.fullmatch(r"[0-9a-f]{64}\.(?:tpg|tnb)", name):
             raise ValueError(f"Invalid page block name in {index}")
         p = folder / name
-        if p.is_symlink() or not p.is_file() or not 0 < p.stat().st_size <= BLOCK:
+        if p.suffix == ".tnb" and not (root / "game.wasm").is_file():
+            raise ValueError(f"Web asset in non-Web release at {p}")
+        limit = 4 * 1024 * 1024 if p.suffix == ".tnb" else BLOCK
+        if p.is_symlink() or not p.is_file() or not 0 < p.stat().st_size <= limit:
             raise ValueError(f"Missing or invalid page block at {p}")
         yield p
 

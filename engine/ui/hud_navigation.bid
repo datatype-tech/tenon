@@ -1,0 +1,93 @@
+/** Authored button focus is separate from the game's modal menu. Focus lives in a shared
+ * list so the presentation copy of an overlay sees input from the simulation copy.
+ */
+private var math=import("std.math");
+private var layout=import("engine.ui.layout");
+private var canvas=import("engine.ui.canvas");
+
+var bounds(data,c,i) => {
+    const anchor=data.anchors_at.get(i);
+    var box=layout.viewport(c).anchor((anchor%3)*0.5,(anchor/3)*0.5,data.w.get(i),data.h.get(i));
+    box.x+=data.x.get(i); box.y+=data.y.get(i);
+    return box;
+}
+
+private var selectable(data,c,i) => {
+    if (i<0 || i>=data.ids.length() || data.kinds.get(i)!="button" ||
+        data.tabs.get(i)<0 || !data.visible.get(i) || data.alpha.get(i)<=0.0) return false;
+    const b=bounds(data,c,i);
+    return b.x<2.0*c.center && b.x+b.w>0.0 && b.y<c.bottom && b.y+b.h>0.0;
+}
+private var rank(data,i) => {
+    const order=data.tabs.get(i);
+    return i+64*(order==0 ? 64 : order-1);
+}
+
+/** Explicit tab stops precede automatic ones. File order breaks ties deterministically. */
+private var cycle(data,c,current,step) => {
+    const start=current<0 ? -1 : rank(data,current);
+    var best= -1;
+    var cost=4161;
+    for (i in 0..data.ids.length()) {
+        if (!selectable(data,c,i)) continue;
+        var gap=step*(rank(data,i)-start);
+        if (current<0 && step<0) gap=4160-rank(data,i);
+        else if (gap<=0) gap+=4160;
+        if (gap<cost) { best=i; cost=gap; }
+    }
+    return best;
+}
+
+/** Prefer the closest button in the requested half-plane with a penalty for lateral jumps. */
+private var arrow(data,c,current,x,y) => {
+    const src=bounds(data,c,current);
+    var best=current;
+    var cost=1e30;
+    for (i in 0..data.ids.length()) {
+        if (i==current || !selectable(data,c,i)) continue;
+        const dst=bounds(data,c,i);
+        const dx=dst.x-src.x+0.5*(dst.w-src.w);
+        const dy=dst.y-src.y+0.5*(dst.h-src.h);
+        const ahead=x*dx+y*dy;
+        if (ahead<=0.0) continue;
+        const side=x*dy-y*dx;
+        const score=ahead*ahead+4.0*side*side;
+        if (score<cost || (score==cost && rank(data,i)<rank(data,best))) {
+            cost=score; best=i;
+        }
+    }
+    return best;
+}
+
+private var frame(c,b,p,width,color) => {
+    const w=b.w+2.0*p; const h=b.h+2.0*p;
+    const x=b.x-p; const y=b.y-p;
+    c.rect(x,y,w,width,color,255);
+    c.rect(x,y+h-width,w,width,color,255);
+    c.rect(x,y,width,h,color,255);
+    c.rect(x+w-width,y,width,h,color,255);
+}
+
+var Cursor() => {
+    private var state=import("std.collections").numbers();
+    var selected() => state.length()==0 ? -1 : state.get(0);
+    var clear() => { if (state.length()==0) state.push(-1); else state.set(0,-1); }
+    var move(data,width,height,step,x,y) => {
+        const c=canvas.Canvas(0,width,height);
+        var index=this.selected();
+        if (!selectable(data,c,index)) index= -1;
+        if (step!=0) index=cycle(data,c,index,step<0 ? -1 : 1);
+        else if (index>=0 && (x!=0 || y!=0)) index=arrow(data,c,index,x,y);
+        if (state.length()==0) state.push(index);
+        else state.set(0,index);
+        return index;
+    }
+    var draw(data,c) => {
+        const i=this.selected();
+        if (!selectable(data,c,i)) return;
+        const b=bounds(data,c,i);
+        const line=math.max(1.0,1.2/c.scale);
+        frame(c,b,line*2.5,line*2.3,0x171820);
+        frame(c,b,line*1.9,line,0xffdb89);
+    }
+}

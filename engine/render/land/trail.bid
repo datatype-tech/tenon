@@ -1,0 +1,115 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var std=import("std");
+private var keys=import("engine.animation.state_graph").keys;
+
+/** Uniform Catmull-Rom centerlines with clamped open endpoints. A crossing takes the
+ * nearest segment of each stroke. Different strokes apply in the order they were drawn. */
+var Trails() => {
+    private var control=c.doubles();
+    private var nearest=c.doubles();
+    private var targets=c.doubles();
+    private var closed=false;
+    private var length=0;
+    private var remaining=4000000;
+    private var radius=0.0;
+    private var edge=0.0;
+
+    private var get(i,k) => {
+        if (i<0) return control.get((closed ? length-1 : 0)*3+k);
+        if (i>=length) i=closed ? i%length : length-1;
+        return control.get(i*3+k);
+    }
+    private var point(i,t) => {
+        var out=[0.0,0.0,0.0];
+        for (k in 0..3) {
+            const a=this.get(i-1,k);
+            const b=this.get(i,k);
+            const c=this.get(i+1,k);
+            const d=this.get(i+2,k);
+            out[k]=b+0.5*t*((c-a)+t*((2.0*a-5.0*b+4.0*c-d)+t*(3.0*(b-c)-a+d)));
+        }
+        return out;
+    }
+    private var segment(grid,a,b) => {
+        const n=grid.cells;
+        const scale=n/grid.span;
+        const half=0.5*grid.span;
+        const x0=num(math.max(0.0,(math.min(a[0],b[0])-edge+half)*scale));
+        const x1=num(math.min(double(n),(math.max(a[0],b[0])+edge+half)*scale+1.0));
+        const z0=num(math.max(0.0,(math.min(a[2],b[2])-edge+half)*scale));
+        const z1=num(math.min(double(n),(math.max(a[2],b[2])+edge+half)*scale+1.0));
+        if (x0>x1 || z0>z1) return true;
+        remaining-=(x1-x0+1)*(z1-z0+1);
+        if (remaining<0) return false;
+        const dx=b[0]-a[0];
+        const dz=b[2]-a[2];
+        const norm=math.max(1e-16,dx*dx+dz*dz);
+        for (z in z0..=z1) for (x in x0..=x1) {
+            const u=x/scale-half-a[0];
+            const v=z/scale-half-a[2];
+            const t=math.max(0.0,math.min(1.0,(dx*u+dz*v)/norm));
+            const p=u-t*dx;
+            const q=v-t*dz;
+            const d=p*p+q*q;
+            const j=z*(n+1)+x;
+            if (d>=nearest.get(j)) continue;
+            nearest.set(j,d);
+            targets.set(j,a[1]+(b[1]-a[1])*t);
+        }
+        return true;
+    }
+    private var row(grid,doc) => {
+        if (!keys(doc,"|width|feather|closed|points|mode|")) return false;
+        var f=import("engine.tml.fields").Fields(doc);
+        const width=f.number("width",1.0);
+        const feather=f.number("feather",0.5);
+        const mode=f.text("mode","grade");
+        closed=f.flag("closed",false);
+        if (!f.has("points") || f.error!="" || (mode!="grade" && mode!="clear") ||
+            !(width>0.0 && width<=grid.span && feather>=0.0 && feather<=grid.span)) return false;
+        const points=f.raw("points");
+        if (points.kind()!="array" || points.length()<(closed ? 3 : 2) || points.length()>32)
+            return false;
+        length=points.length();
+        control.clear();
+        for (i in 0..length) {
+            const p=points.at(i);
+            if (p.kind()!="array" || p.length()!=3) return false;
+            for (k in 0..3) {
+                const x=std.result(p.at(k).number());
+                if (!x.ok || (k==1 ? math.abs(x.value-grid.base)>grid.relief :
+                    math.abs(x.value)>grid.span*0.5)) return false;
+                control.push(x.value);
+            }
+        }
+        radius=width*0.5;
+        edge=radius+feather;
+        nearest.clear(); targets.clear();
+        for (i in 0..grid.heights.length()) { nearest.push(edge*edge+1.0); targets.push(0.0); }
+        var start=this.point(0,0.0);
+        for (i in 0..(closed ? length : length-1)) for (j in 1..=8) {
+            const next=this.point(i,j/8.0);
+            if (!this.segment(grid,start,next)) return false;
+            start=next;
+        }
+        for (i in 0..nearest.length()) {
+            const d=math.sqrt(nearest.get(i));
+            if (d>edge) continue;
+            const u=d<=radius ? 1.0 : (edge-d)/feather;
+            const blend=u*u*(3.0-2.0*u);
+            const h=math.max(grid.base-grid.relief,math.min(grid.base+grid.relief,targets.get(i)));
+            if (mode=="grade") {
+                grid.heights.set(i,grid.heights.get(i)*(1.0-blend)+h*blend);
+                grid.paths.set(i,grid.paths.get(i)*(1.0-blend)+blend);
+            }
+            grid.density.set(i,num(grid.density.get(i)*(1.0-blend)+0.5));
+        }
+        return true;
+    }
+    var apply(grid,rows) => {
+        if (rows.kind()!="array" || rows.length()>8) return false;
+        for (i in 0..rows.length()) if (!this.row(grid,rows.at(i))) return false;
+        return true;
+    }
+}

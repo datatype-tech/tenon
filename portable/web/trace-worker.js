@@ -1,5 +1,5 @@
-// Each instance shares only linear memory. No worker owns I/O, the allocator,
-// or Bid's event loop. An unexpected host import fails the job immediately.
+/** Each instance shares only linear memory. No worker owns I/O, the allocator,
+ * or Bid's event loop. An unexpected host import fails the job immediately. */
 let instance, id, stride;
 onmessage = async ({data}) => {
     try {

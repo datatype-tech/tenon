@@ -1,6 +1,6 @@
-// TML uses parent * translation * Rz * Ry * Rx * scale, in degrees.
-// A rotation handle varies one Euler component. Its plane therefore uses
-// only the rotations to its left. A scale handle uses all three rotations.
+/** TML uses parent * translation * Rz * Ry * Rx * scale, in degrees.
+ * A rotation handle varies one Euler component. Its plane therefore uses
+ * only the rotations to its left. A scale handle uses all three rotations. */
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 const unit=a=>{const n=Math.hypot(...a);return a.map(x=>x/n)}
 const cross=(a,b)=>a.map((_,i)=>a[(i+1)%3]*b[(i+2)%3]-a[(i+2)%3]*b[(i+1)%3])
@@ -24,8 +24,8 @@ function line({x,y,k}) {
 }
 
 function ring(a,b,i,zoom) {
-    // Scale to a constant major radius in the image, and keep rings
-    // edge-on to the view wide enough to drag with a finger.
+    /** Scale to a constant major radius in the image, and keep rings
+     * edge-on to the view wide enough to drag with a finger. */
     const aa=a.x*a.x+a.y*a.y,bb=b.x*b.x+b.y*b.y,ab=a.x*b.x+a.y*b.y
     const length=Math.sqrt((aa+bb+Math.hypot(aa-bb,2*ab))/2)
     if(!(length>1e-6))return
@@ -47,7 +47,7 @@ function ring(a,b,i,zoom) {
         angle,points}
 }
 
-// Keep each letter clear of the other two rings, even at grazing angles.
+/** Keep each letter clear of the other two rings, even at grazing angles. */
 function labels(dirs) {
     const used=[]
     dirs.forEach((dir,i)=>{
@@ -77,7 +77,7 @@ export function projection(camera,box,parent,position,rotation,mode) {
     const scale=box.height/(flat?camera.orthoHeight:2*depth*Math.tan(camera.fov*Math.PI/360))
     const x=dot(p,r)*scale,y=-dot(p,u)*scale
     if(!Number.isFinite(x+y))return
-    // Offsets project to (x*t,y*t)/(1+k*t), including the change in depth.
+    /** Offsets project to (x*t,y*t)/(1+k*t), including the change in depth. */
     const delta=local=>{
         const v=vector(local),k=flat?0:dot(v,f)/depth
         return {x:scale*dot(v,r)-x*k,y:-scale*dot(v,u)-y*k,k}

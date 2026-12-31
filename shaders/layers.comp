@@ -1,0 +1,49 @@
+#version 460
+
+/** Four neighboring pixels share one 16-pixel tile and write one aligned mask word.
+ * Keep RGB and coverage in bytes to match the CPU compositor at every layer. */
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0, rgba8) readonly uniform image2D background;
+layout(binding = 1, rgba8) writeonly uniform image2D painted;
+layout(std430, binding = 2) readonly buffer Commands { uint d[]; };
+layout(std430, binding = 3) writeonly buffer Coverage { uint mask[]; };
+layout(push_constant) uniform Settings { uint columns; uint alpha; };
+
+uvec2 point(uint xy) { return uvec2(xy & 65535u, xy >> 16); }
+
+uvec4 over(uvec4 dst, uvec2 p, uint cmd) {
+    uvec2 lo = point(d[cmd]), hi = point(d[cmd + 1]);
+    if (any(lessThan(p, lo)) || any(greaterThanEqual(p, hi)))
+        return dst;
+    uint pixel = (p.y - lo.y) * (hi.x - lo.x) + p.x - lo.x;
+    uint kind = d[cmd + 3];
+    uint color = kind == 2 ? d[cmd + 5 + pixel] : d[cmd + 2];
+    uint a = color >> 24;
+    if (kind == 1)
+        a = (d[cmd + 5 + pixel / 4] >> (8 * (pixel & 3))) & 255;
+    uvec3 rgb = uvec3(color >> 16, color >> 8, color) & 255u;
+    return (uvec4(rgb, 255) * a + dst * (255 - a) + 127) / 255;
+}
+
+void main() {
+    uvec2 size = imageSize(background);
+    uvec2 p = gl_GlobalInvocationID.xy * uvec2(4, 1);
+    if (any(greaterThanEqual(p, size)))
+        return;
+    uint first = d[(p.y / 16) * columns + p.x / 16];
+    uint word = 0;
+    for (uint lane = 0; lane < 4 && p.x < size.x; ++lane, ++p.x) {
+        vec4 src = imageLoad(background, ivec2(p));
+        if (first == 0) {
+            imageStore(painted, ivec2(p), src);
+            continue;
+        }
+        uvec4 dst = uvec4(round(src.rgb * 255.0), 0);
+        for (uint link = first; link != 0; link = d[link + 1])
+            dst = over(dst, p, d[link]);
+        imageStore(painted, ivec2(p), vec4(vec3(dst.rgb) / 255.0, 1.0));
+        word |= dst.a << (8 * lane);
+    }
+    if (alpha != 0)
+        mask[p.y * ((size.x + 3) / 4) + gl_GlobalInvocationID.x] = word;
+}

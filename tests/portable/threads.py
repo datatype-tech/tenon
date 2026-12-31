@@ -64,15 +64,20 @@ with tempfile.TemporaryDirectory(prefix="tenon-worker-") as temp:
     setup.write_text("9\n")
     command(app, "build", game, "--target", "web", fail=True)
     setup.write_text("4\n")
+    env["TENON_WEB_BUNDLES"] = "1"
     export = [app, "package", game, "--target", "web", "-o"]
     folder, offline = tmp / "Web release", tmp / "Offline game.html"
     command(*export, folder)
     command(*export, offline)
     assert (folder / "game.parallel.wasm").read_bytes()[:4] == b"\0asm"
     assert "tenon-workers" in (folder / "index.html").read_text()
+    slots = (folder / "pages/index.txt").read_text().splitlines()
+    assert slots and all(p.endswith(".tnb") and (folder / "pages" / p).is_file() for p in slots)
+    env.pop("TENON_WEB_BUNDLES")
     setup.write_text("1\n")
     command(app, "build", game, "--target", "web", "--release")
     assert not (game / "build/web/game.parallel.wasm").exists()
     assert "tenon-workers" not in (game / "build/web/index.html").read_text()
+    assert not (game / "build/web/pages/index.txt").read_text()
     shutil.rmtree(game)
     browser(folder, offline)

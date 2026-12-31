@@ -69,7 +69,7 @@ var Level() => {
         return attributes.put(world,id,key,value);
     }
 
-    // Script and package directives do not instantiate entities.
+    /** Script and package directives do not instantiate entities. */
     private var directive() => {
         scan.next();
         while (scan.token!="" && scan.token!=";" && scan.token!="{" && scan.token!="}") scan.next();
@@ -83,7 +83,7 @@ var Level() => {
         }
         return scan.expect("}");
     }
-    // Four offsets per key. Fields store the value span then the full assignment (through the semicolon).
+    /** Four offsets per key. Fields store the value span then the full assignment (through the semicolon). */
     var offset(key,i) => ranges.has(key) && i>=0 && i<4 ? offsets.get(ranges.get(key)+i) : -1;
     private var opened(id,start,identifier) => {
         ranges.put(world.name(id),offsets.length());
@@ -190,7 +190,7 @@ var Level() => {
         return this.inserted(world.name(world.parent(id)),name,body=="" ? " " : body);
     }
 
-    // Replace one value in the original source without reformatting unrelated text.
+    /** Replace one value in the original source without reformatting unrelated text. */
     var edited(block,key,value) => {
         const index=block+"."+key;
         if (error!="" || !ranges.has(index) || value.kind()=="object") return "";

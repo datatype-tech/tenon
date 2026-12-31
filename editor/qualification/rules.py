@@ -3,8 +3,12 @@ from datetime import datetime
 import json
 import re
 
+from frame_contract import validate_archive
+from profiles import (ADAPTIVE, DYNAMIC, LIVE, LOW_LATENCY, NGX, RR, adaptive_counts,
+                      check_dimensions, check_hud, check_profile, check_timings, evaluations, fixed_factor)
+
 FORMAT = "tenon.hardware/1"
-CHECKS = ("devices", "cpu", "rtx", "dlss", "linux", "linux-gpu", "windows", "windows-gpu",
+CHECKS = ("devices", "cpu", "rtx", *NGX, *LIVE, "linux", "linux-gpu", "windows", "windows-gpu",
           "emulated", "emulated-gpu", "webgpu", "android", "touch", "playstation", "audio")
 
 
@@ -28,13 +32,40 @@ def validate(record):
         if (row.get("status") not in ("pass", "fail", "blocked") or
                 not isinstance(row.get("detail"), str) or not isinstance(row.get("metrics"), dict)):
             raise ValueError("Invalid check data")
+        if "frameEvidence" in row["metrics"]:
+            if row["status"] != "pass":
+                raise ValueError("Unexpected archive for an unsuccessful probe")
+            validate_archive(row["id"], row["metrics"]["frameEvidence"])
         if row["status"] == "pass":
             check_pass(row["id"], row["metrics"], row["detail"])
     passed = {t["id"] for t in rows if t["status"] == "pass"}
-    for key, required in (("dlss", "rtx"), ("linux-gpu", "linux"), ("windows-gpu", "windows")):
+    if passed.intersection(NGX) and "rtx" not in passed:
+        raise ValueError("NGX probes require matching NVIDIA hardware")
+    for key, required in (("linux-gpu", "linux"), ("windows-gpu", "windows")):
         if key in passed and required not in passed:
             raise ValueError(key + " requires a matching " + required + " test")
+    for row in rows:
+        if row["id"] in LIVE and row["status"] == "pass":
+            check_live(row["metrics"], passed, record.get("sha256"))
     return record
+
+
+def check_live(metrics, passed, hashes):
+    """Tie a Live result to the native player checks and measured binaries in this run."""
+    platform = metrics.get("platform")
+    if platform not in ("linux", "windows") or platform + "-gpu" not in passed:
+        raise ValueError("Live requires a native desktop replay on hardware")
+    adapter = metrics.get("adapter")
+    if (not isinstance(adapter, str) or "NVIDIA" not in adapter or "RTX" not in adapter
+            or metrics.get("vendor") != 4318 or type(metrics.get("deviceType")) is not int
+            or metrics["deviceType"] not in (1, 2)):
+        raise ValueError("Live requires an NVIDIA RTX adapter")
+    for key in ("client", "liveModule", "trace"):
+        value = metrics.get(key + "Sha256")
+        if not isinstance(value, str) or not re.fullmatch("[a-f0-9]{64}", value):
+            raise ValueError("Missing Live digest for " + key)
+        if key != "trace" and (not isinstance(hashes, dict) or hashes.get(key) != value):
+            raise ValueError("Live binary mismatch for " + key)
 
 
 def check_pass(key, metrics, detail):
@@ -57,9 +88,8 @@ def check_pass(key, metrics, detail):
                 or metrics.get("computeVerified") is not True or metrics.get("frames") != 4
                 or not digest("sha256")):
             raise ValueError("Expected four frames on a hardware adapter")
-    if key == "dlss" and (metrics.get("evaluations") != 3 or type(metrics.get("resets")) is not int
-                          or metrics["resets"] != 1 or not digest("sha256")):
-        raise ValueError("Incomplete NGX evaluation")
+    if key in NGX or key in LIVE:
+        check_profile(LIVE.get(key, key), metrics, key in LIVE)
     if key in ("android", "touch", "playstation", "audio", "webgpu"):
         if metrics.get("confirmed") is not True or metrics.get("automated") is not False:
             raise ValueError("Device confirmation is missing")

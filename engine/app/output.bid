@@ -37,16 +37,18 @@ var folder(dir) => {
 
 var prepare(options) => {
     const monitor=options.capture.monitor;
-    for (file in [monitor.trace,monitor.inspect,options.capture.film])
+    for (file in [monitor.trace,monitor.inspect,options.capture.film,options.game.audio])
         if (file!="" && !folder(path.dirname(file))) return false;
     if (options.play) {
         if (!folder(options.game.save_dir)) return false;
-        for (extra in [options.game.audio,options.game.record])
-            if (extra!="" && !folder(path.dirname(extra))) return false;
+        if (options.game.record!="" && !folder(path.dirname(options.game.record))) return false;
     }
     if (!folder(path.dirname(options.output)) || !folder(options.sequence)) return false;
     if (options.sequence!="" && absolute(path.dirname(options.output))==absolute(options.sequence)) {
         const file=path.basename(options.output);
+        if (options.reconstruction.archive && file.starts_with("frame_") &&
+            file.length()==19 && file.contains(".g") && file.ends_with(".png"))
+            return fail("the final output would overwrite a generated sequence frame");
         if (file.starts_with("frame_") && file.length()==16) {
             var n=0;
             for (i in 6..12) {
@@ -67,12 +69,16 @@ var prepare(options) => {
     return folder(dir);
 }
 
-var frame(id,options,index) => {
+/** Sample after rendering so skipped files never change temporal history. */
+var frame(id,options,index,final) => {
+    if (options.stride>1 && !final && (index-options.first)%options.stride!=0) return true;
     const text=import("std.json").from_integer(index).encode();
     const suffix=options.output.ends_with(".pfm") ? ".pfm" : ".png";
     const name="frame_"+"0".repeat(6-text.length())+text+suffix;
     const file=path.join(options.sequence,name);
     if (!options.capture.save(id,file,0)) return fail("cannot write "+file);
+    if (options.reconstruction.archive && import("native.render").save_generated(id,file)!=1)
+        return fail("cannot arm generated frame capture for "+file);
     return true;
 }
 

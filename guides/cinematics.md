@@ -1,6 +1,6 @@
 # 镜头、角色表演和过场动画
 
-在[工程编辑器](ide.md#过场时间轴)中打开 `assets/*.film.json` 可以编辑、预览、检查和导出影片。原有的版本 1 JSON 时间轴放到工程的 `assets/` 目录后也能自动识别。
+在[工程编辑器](ide-cinema.md#过场时间轴)中打开 `assets/*.film.json` 可以编辑、预览、检查和导出影片。原有的版本 1 JSON 时间轴放到工程的 `assets/` 目录后也能自动识别。
 
 ## 从一个镜头开始
 
@@ -47,9 +47,12 @@ $T render --headless --scene samples/levels/MoonGate.tnm --backend cpu --quality
 | `shake` | `[开始, 结束, 频率 Hz, 平移幅度, 摆动角度, 首尾渐变时长]`。最多 128 段，可叠加。 |
 | `objects` | `[场景节点名, 关键帧数组]`。每帧为 `[时间, 位移, XYZ 欧拉角, 缩放, 显示, 跳变]`。局部变换使用绝对值，首帧为零，缩放必须为正。旋转在内部转换成四元数。 |
 | `look` | `[通道名, 关键帧数组]`。按相机控制太阳时、雾密度和调色。 |
-| `properties` | `[节点名, 通道, 关键帧数组]`。可控制灯光、表面颜色、自发光及透明度。 |
+| `variants` | `[网格名, [[时刻, 材质名], …]]`。[切换整个网格使用的共享材质](ide-cinema.md#按关键帧切换材质)，空名称恢复原材质。 |
+| `properties` | `[节点名, 通道, 关键帧数组]`。可控制灯光、表面颜色、自发光、透明度和材质图节点。 |
 | `clips` | `[动作名, 占用时长, 播放倍率, 淡入时长, 片内循环]`。按顺序排列，时长总和等于整段时长。动作必须存在于当前骨骼。 |
 | `face` | `[形态名, 开始, 峰值, 结束, 强度]`。三个时间严格递增，强度范围为 0 到 1。用模型的实际变形目标名。`A E I O U` 重叠时会限制总口型权重。 |
+| `music`、`effects`、`ambience` | [音乐、音效和环境声](soundtrack.md)。每条允许独立设置片段、源偏移、淡入淡出和循环。 |
+| `mix` | [五条混音总线的自动化曲线](soundtrack.md#文件格式)。 |
 | `speech` | `[开始, 文件, 口型强度, 音量]`。相对时间线文件的 WAV 或 Ogg Vorbis 路径。强度 0 到 1，音量 0 到 4。 |
 | `captions` | `[开始, 结束, 英文, 中文]`。使用 `--lang zh` 或 `--lang en`。 |
 | `markers` | `[时间, 名称]`。按时间排序，位于片尾之前。事件由游戏解释，《逐潮》将 `bell` 绑定到已有钟声素材。 |
@@ -88,7 +91,10 @@ $T render --headless --scene samples/levels/MoonGate.tnm --backend cpu --quality
 
 - `light` 使用节点绑定的光源，RGB 值是乘过强度的线性能量，各分量取 0 到 1000000。`color` 和 `emission` 使用材质的线性 RGB，各分量上限分别为 1 和 10000。
 - `roughness`、`metallic`、`transmission` 和 `opacity` 使用 0 至 1 的标量。透明度轨道自动启用混合。各后端对透射和多层透明的支持范围见[场景指南](scenes.md)。
-- 共享材质的所有实例同时受影响。两个节点不能重复控制同一材质上的同一通道。独立调色时请分配独立材质。轨道最多 1024 条，关键帧总数最多 65536 个。
+- `tint` 为线性 RGB。`color`、`tint`、`emission` 可以改用 `.r`、`.g`、`.b` 分量。例如 `["Light","emission.b",[[0,0.2,"linear"],[1,4,"smooth"]]]` 只改变蓝色发光。
+- `ior` 范围为 1 到 4，`scale` 为 0.000001 到 10000，`amount` 为 0 到 1。
+- [图节点](material-inputs.md#用时间线改变釉色)支持数值 `node.Rough`、线性 RGB `node.Glaze.rgb` 及单个分量 `node.Glaze.r`、`.g` 或 `.b`。键值范围为 −1024 到 1024。影片载入时检查类型和连通性。
+- 可以绑定普通几何体或材质声明。同一材质的所有引用者会一起变化。同一分量只能被一条轨道写入，整组颜色与对应分量不能并存。需要独立变化时可[建立关联实例](surfaces.md#在关卡中创建材质实例)。轨道最多 1024 条，关键帧总数最多 65536 个。
 
 ### 贝塞尔缓动
 
@@ -119,7 +125,7 @@ $T render --headless --scene samples/levels/MoonGate.tnm --backend cpu --quality
 - 强度大于零时模型需有至少一个 `A E I O U` 形态。无角色的《逐潮》可以把强度设为 0 做画外音。音量 0 仍可驱动口型。
 - 每段按起始时间排列，不能重叠。最多 256 段，时长合计最多 300 秒。路径使用正斜线和相对子目录，不能包含父目录或盘符。用 `Film.load` 从文件加载。`Film.read` 读取没有资源目录的字符串，拒绝外部对白引用。
 - `render --timeline` 可检查嘴形和字幕。录制实际游戏音轨可用 `tenon run 项目 -- --headless --intro --backend cpu --frames 144 --fps 24 --audio-out intro.wav -o intro.png`。模板默认不带配音。修改资源后需重新打包。
-- 自定义游戏每步使用 `film.speech.sync(mixer,t,paused)`，其中 `t` 是本步混音开始时的时间线秒数。进入新对白、暂停后恢复或大幅跳转时会定位声部，结束和跳过时用 `film.speech.stop(mixer)` 释放。传递普通 Bid 对象会复制播放状态，请在持有时间线的对象上直接调用。[交互展厅](showcase.md) 使用 `film.speech.sync_rate(mixer,t,paused,speed)` 播放变速语音。倍率范围 0.125 到 4，音高随速度改变。对白经 `audio.dialogue` 总线输出，设备缓冲和混音块大小会影响听到的时刻。
+- 自定义游戏每步使用 `film.sync_audio(mixer,t,paused,speed)`，其中 `t` 是本步混音开始时的时间线秒数。进入新对白、暂停后恢复或大幅跳转时会定位声部，结束和跳过时用 `film.stop_audio(mixer)` 释放。传递普通 Bid 对象会复制播放状态，请在持有时间线的对象上直接调用。[交互展厅](showcase.md) 使用 同一接口变速播放全部音轨。倍率范围 0.125 到 4，音高随速度改变。对白经 `audio.dialogue` 总线输出，设备缓冲和混音块大小会影响听到的时刻。
 
 ## 在 Bid 游戏中调用
 

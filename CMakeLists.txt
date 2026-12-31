@@ -62,6 +62,7 @@ set(generated "${CMAKE_BINARY_DIR}/generated")
 add_custom_target(tenon_source_limits
     COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/SourceLimits.cmake"
     COMMENT "Checking the 200-line limit on project sources" VERBATIM)
+include(cmake/SharedPhysics.cmake)
 if(TENON_PORTABLE_ONLY)
     include(cmake/PortableOnly.cmake)
     return()
@@ -77,33 +78,37 @@ pkg_check_modules(CURL REQUIRED IMPORTED_TARGET libcurl)
 pkg_check_modules(HARFBUZZ REQUIRED IMPORTED_TARGET harfbuzz)
 include(cmake/Sources.cmake)
 include(cmake/Dependencies.cmake)
-set(tenon_shared_physics portable/src/capsule.c portable/src/probe_tree.c portable/src/shape_cast.c portable/src/sweep.c
-    portable/src/body.c portable/src/solver.c portable/src/ray.c
-    portable/src/step.c portable/src/box_contact.c portable/src/round_contact.c portable/src/impulse.c)
 set_source_files_properties(${tenon_shared_physics} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 add_library(tenon_native SHARED ${tenon_shared_physics}
     native/libraries.c native/font.c native/platform/glyph.c native/render/screen.c native/jolt.cpp native/physics/world.cpp native/physics/body.cpp native/physics/sweep.cpp
-    native/platform/window.c native/platform/input.c portable/src/arena.c portable/src/text_events.c portable/linux/text_sdl.c
+    native/physics/joints.cpp native/physics/constraints.cpp native/physics/ground.cpp
+    native/platform/entries.c native/platform/window.c native/platform/window_blit.c native/platform/input.c portable/src/arena.c portable/src/text_events.c portable/linux/text_sdl.c
     portable/net/client.c portable/net/worker.c portable/net/http_linux.c
     native/audio/device.c native/audio/clip.c native/audio/clip_stream.c
-    native/audio/source.c native/audio/pcm.c
+    native/audio/source.c native/audio/pcm.c native/audio/program.c native/audio/process.c native/audio/bus.c
     native/audio/spatial.c native/audio/wave.c
-    native/export/compare.c
+    native/export/compare.c native/export/frame_score.c
     native/export/meshpack.c native/export/report.c native/export/movie.c native/export/encoder.c native/export/snapshot.c native/export/stage.c native/export/materials.c
     native/render/environment.c native/render/volumes.c native/render/film.c
     native/render/terrain/join.cpp native/render/terrain/emit.cpp
     native/render/terrain/fields.cpp native/render/terrain/pages.cpp native/render/terrain/buffer.cpp
     native/render/clusters/state.c
-    native/render/frame.c native/render/dome.c native/render/dlss.c native/render/mesh.cpp native/render/submit.c native/render/material.c native/render/image.c
-    native/render/embree.c native/render/cutout.cpp native/render/attachments.c native/render/traversal.c)
+    native/render/frame.c native/render/preview.c native/render/dome.c native/render/dlss.c native/render/mesh.cpp native/render/submit.c
+    native/render/material.c native/render/rebind.c native/render/image.c
+    native/render/embree.c native/render/cutout.cpp native/render/attachments.c
+    native/render/resolve.c native/render/traversal.c)
 include(cmake/Assets.cmake)
+include(cmake/Diagnostics.cmake)
 if(TENON_VULKAN)
     find_library(VULKAN_LOADER vulkan REQUIRED)
     target_link_libraries(tenon_native PRIVATE "${VULKAN_LOADER}")
     target_sources(tenon_native PRIVATE native/vulkan.c
     native/render/vulkan/acceleration.c native/render/vulkan/buffer.c native/render/vulkan/texels.c
+    native/render/vulkan/geometry_cache.c native/render/vulkan/geometry_device.c
     native/render/vulkan/descriptors.c native/render/vulkan/device.c
-    native/render/vulkan/gpu.c native/render/vulkan/pipeline.c)
+    native/render/vulkan/gpu.c native/render/vulkan/tiles.c native/render/vulkan/pipeline.c
+    native/render/vulkan/profile.c native/render/vulkan/counters.c
+    portable/vk/pipeline_cache.c portable/vk/pipeline_file.c)
 else()
     target_sources(tenon_native PRIVATE native/render/no_gpu.c)
 endif()

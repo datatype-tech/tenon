@@ -1,0 +1,41 @@
+private var c=import("std.collections");
+/** Track the originating emitter during in-place compaction. Ordinary scripted
+ * particles skip event allocation and use the pool's existing wind and floor. */
+var Contacts() => {
+    var fields=c.doubles();
+    var tags=c.numbers();
+    private var touched=c.bools();
+    private var subscribed=c.bools();
+    var rows=c.numbers();
+    var hit=c.bools();
+    var points=c.doubles();
+
+    var bind(wind,floor,listen) => {
+        for (x in wind) fields.push(x);
+        fields.push(floor);
+        subscribed.push(listen);
+    }
+    var clear() => { rows.clear(); hit.clear(); points.clear(); }
+    var reset() => {
+        tags.clear(); touched.clear();
+        subscribed.clear(); fields.clear();
+        this.clear();
+    }
+    var tag(start,count,slot) => {
+        if (fields.length()==0) return;
+        while (tags.length()<start+count) { tags.push(-1); touched.push(false); }
+        for (i in start..start+count) { tags.set(i,slot); touched.set(i,false); }
+    }
+    var move(i,k) => {
+        tags.set(k,tags.get(i));
+        touched.set(k,touched.get(i));
+    }
+    /** Emit the first floor impact and the death of each subscribed particle at most once. */
+    var record(i,channel,impact,x,y,z) => {
+        if (channel<0 || !subscribed.get(channel) || (impact && touched.get(i))) return;
+        if (impact) touched.set(i,true);
+        if (rows.length()>=512) return;
+        rows.push(channel); hit.push(impact);
+        points.push(x); points.push(y); points.push(z);
+    }
+}

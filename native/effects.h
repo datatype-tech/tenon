@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-/* Copies Bid-computed volume records to the ray-tracing backend. */
+/** Copies Bid-computed volume records to the ray-tracing backend. */
 int32_t tenon_effects_begin(int64_t frame);
 int32_t tenon_effects_put(int64_t frame, double x, double y, double z, double radius, double ax,
                           double ay, double az, double stretch, double r, double g, double b,

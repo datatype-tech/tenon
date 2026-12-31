@@ -2,8 +2,8 @@ private var data=import("std.collections");
 private var decimal(i) => import("std.json").from_integer(i).encode();
 private var two(n) => (n<10 ? "0" : "")+decimal(n);
 
-// A repeating shot should not allocate the same counter label on every draw.
-// Limit the table for custom films. The common case spans 6 to 9 seconds.
+/** A repeating shot should not allocate the same counter label on every draw.
+ * Limit the table for custom films. The common case spans 6 to 9 seconds. */
 var Labels() => {
     private var solar=data.strings();
     private var position=data.strings();

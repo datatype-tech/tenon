@@ -1,0 +1,83 @@
+/** Local practice partner for Signal Yard. All positions are in metres on the XZ plane. */
+private var math=import("std.math");
+private var clamp(v,limit) => math.min(limit,math.max(-limit,v));
+private var distance(x,z) => math.sqrt(x*x+z*z);
+private var signal(x,z) => distance(math.abs(x)-4.0,z-1.5)<=1.8 ? (x<0.0 ? 1 : 2) : 0;
+
+/** The same input and snapshot interface as a two-player yard, with no transport. */
+var Partner() => {
+    var state="closed";
+    var error=0;
+    private var frame=0;
+    private var x= -3.0;
+    private var z= -1.2;
+    private var px=1.0;
+    private var pz= -1.2;
+    private var goal=4.0;
+    private var armed=0;
+    private var lit=0;
+    private var first= -1;
+    private var hits=0;
+    private var contact=0;
+    private var last= -24;
+
+    var count() => state=="playing" ? 2 : 0;
+    var local() => 8;
+    var id(i) => 8+i;
+    var target(key) => key==8 ? [x,z] : [px,pz];
+    var rendered(key) => this.target(key);
+    var buttons(key) => key==8 ? armed : (distance(goal-px,1.5-pz)<0.3 ? 1 : 0);
+    var beacons() => lit;
+    var linked_at() => first;
+    var tick() => frame/2;
+    var acknowledged() => frame;
+    var applied_at() => this.tick();
+    var committed() => this.tick();
+    var correction() => 0.0;
+    var tagged() => contact;
+    var score(key) => key==8 ? hits : 0;
+    var close() => { state="closed"; }
+
+    /** Reset both lanterns together when the practice circuit starts. */
+    var connect_tag(url,name) => {
+        state="playing";
+        frame=0; x= -3.0; z= -1.2; px=1.0; pz= -1.2; goal=4.0;
+        first= -1; armed=0; lit=0; hits=0; contact=0; last= -24;
+        return true;
+    }
+    var connect_match(url,name,mode,seats) => mode=="tag" && seats==2 && this.connect_tag(url,name);
+
+    /** Score a pulse aimed at the companion. Repeated presses have a short cooldown. */
+    var tag(dx,dz) => {
+        if (state!="playing" || frame-last<24) return false;
+        last=frame;
+        const length=distance(dx,dz);
+        const along=(px-x)*dx+(pz-z)*dz;
+        const across=(px-x)*dz-(pz-z)*dx;
+        if (length>0.0 && along>0.0 && along<=10.0*length && math.abs(across)<=0.72*length) {
+            contact=9;
+            hits++;
+        } else contact=0;
+        return true;
+    }
+
+    /** Approach the other pad. A dead zone keeps the partner steady near the middle. */
+    var update(dt,dx,dz,buttons) => {
+        if (state!="playing" || dt<=0.0) return false;
+        frame++;
+        const speed=4.2*math.min(dt,0.1)/math.max(1.0,distance(dx,dz));
+        x=clamp(x+dx*speed,12.0);
+        z=clamp(z+dz*speed,12.0);
+        armed=buttons%2;
+        if (math.abs(x)>0.8) goal=x>0.0 ? -4.0 : 4.0;
+        const length=distance(goal-px,1.5-pz);
+        const step=math.min(1.0,3.4*math.min(dt,0.1)/math.max(0.001,length));
+        px+=(goal-px)*step;
+        pz+=(1.5-pz)*step;
+        lit=armed==1 ? signal(x,z) : 0;
+        const other=this.buttons(9)==1 ? signal(px,pz) : 0;
+        if (other!=lit) lit+=other;
+        if (first<0 && lit==3) first=this.tick();
+        return true;
+    }
+}

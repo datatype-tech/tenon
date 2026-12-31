@@ -1,11 +1,12 @@
-#include "contact.h"
+#include "joints.h"
+#include "ground_query.h"
 
 static double margin(const Body* b) {
     return fmin(b->half[0], fmin(b->half[1], b->half[2]));
 }
 
-// Clip the time interval on each separating axis. Allow a small penetration
-// so the ordinary manifold solver can resolve impact at the selected time.
+/** Clip the time interval on each separating axis. Allow a small penetration
+ * so the ordinary manifold solver can resolve impact at the selected time. */
 static double boxes(const Body* a, const Body* b, PVec d, PVec v, double skin, double limit) {
     double enter = 0, exit = limit;
     for (int i = 0; i < 15; i++) {
@@ -28,8 +29,8 @@ static double boxes(const Body* a, const Body* b, PVec d, PVec v, double skin, d
     return enter > 0 ? enter : limit;
 }
 
-// Conservative advancement. The distance to the current supporting plane
-// bounds the earliest possible contact for linear relative motion.
+/** Conservative advancement. The distance to the current supporting plane
+ * bounds the earliest possible contact for linear relative motion. */
 static double rounded(const Body* a, const Body* b, PVec d, PVec v, double skin, double limit) {
     double t = 0;
     for (int i = 0; i < 24; i++) {
@@ -48,6 +49,8 @@ static double rounded(const Body* a, const Body* b, PVec d, PVec v, double skin,
 }
 
 static double sweep(const Body* a, const Body* b, double limit) {
+    if (b->ground)
+        return ground_toi(a, b->ground, limit);
     if (!a->shape && b->shape)
         return sweep(b, a, limit);
     PVec d = minus(point(a->p), point(b->p));
@@ -63,8 +66,8 @@ static double sweep(const Body* a, const Body* b, double limit) {
 
 double port_sweep(Space* w, double limit) {
     double best = limit;
-    // Only fast bodies pay for casts. Ordinary pairs use the existing sorted
-    // broad phase and discrete manifold generation.
+    /** Only fast bodies pay for casts. Ordinary pairs use the existing sorted
+     * broad phase and discrete manifold generation. */
     for (int i = 0; i < w->count; i++) {
         Body* a = w->list + i;
         if (!a->motion || length2(a->v) * best * best <= margin(a) * margin(a))
@@ -75,7 +78,8 @@ double port_sweep(Space* w, double limit) {
                 continue;
             if (j < i && length2(b->v) * best * best > margin(b) * margin(b))
                 continue;
-            best = sweep(a, b, best);
+            if (!w->joints || !port_joint_skip(w, a, b))
+                best = sweep(a, b, best);
         }
     }
     return best;

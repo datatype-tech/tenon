@@ -1,17 +1,18 @@
 #include "../render.h"
 #include "../rays.h"
 #include "../assets/atlas.h"
+#include "projection.h"
 #include <string.h>
 
-// Only the automatic zero-bounce preview continues through glass and off polished surfaces. Explicit
-// bounce counts are kept intact. begin() rebuilds scene.options every frame.
+/** Only the automatic zero-bounce preview continues through glass and off polished surfaces. Explicit
+ * bounce counts are kept intact. begin() rebuilds scene.options every frame. */
 void tenon_rays_live_glass(int64_t id) {
     Frame* f = rt_frame(id);
     if (f && !f->scene.bounces)
         f->scene.options |= 32u;
 }
 
-// The per-frame value is packed into Scene.options for all Vulkan paths.
+/** The per-frame value is packed into Scene.options for all Vulkan paths. */
 int32_t tenon_rt_texture_filter(int64_t id, int32_t taps) {
     Frame* f = rt_frame(id);
     if (!f || taps < 1 || taps > 16 || (taps & (taps - 1)))
@@ -28,7 +29,7 @@ static bool vec_ok(Vec4 v, float lo, float hi) {
 }
 
 int32_t tenon_rt_absorption(int64_t id, int32_t slot, double r, double g, double b,
-                             double distance) {
+                            double distance) {
     Frame* f = rt_frame(id);
     Vec4 next = {r, g, b, distance};
     if (!f || (uint32_t)slot >= f->material_count || !vec_ok(next, 0, 1e20f) ||
@@ -47,12 +48,8 @@ static int32_t paint(int64_t id, int64_t atlas, int32_t slot, double r, double g
                      double eg, double eb, int32_t pattern, double scale, double pr, double pg,
                      double pb, double amount) {
     Frame* f = rt_frame(id);
-    Material m = {{r, g, b, metal},
-                  {er, eg, eb, rough},
-                  {transmission, ior, pattern, scale},
-                  {pr, pg, pb, amount},
-                  {{0, 0, 0, 0}},
-                  {0, 0, 0, 0}};
+    Material m = {{r, g, b, metal},     {er, eg, eb, rough}, {transmission, ior, pattern, scale},
+                  {pr, pg, pb, amount}, {{0, 0, 0, 0}},      {0, 0, 0, 0}};
     const Atlas* maps = atlas ? get_atlas(atlas) : NULL;
     if (!f || (atlas && !maps) ||
         (slot < 0 ? f->material_count == MAX_MATERIALS : (uint32_t)slot >= f->material_count) ||
@@ -62,36 +59,45 @@ static int32_t paint(int64_t id, int64_t atlas, int32_t slot, double r, double g
           scale <= 1e4 && amount >= 0 && amount <= 1))
         return -1;
     if (slot < 0) {
-        f->scene.transmissive += m.surface.x > 0 && m.color.w < 1;
         f->scene.materials[f->material_count] = m;
         return (int32_t)f->material_count++;
     }
-    // Reuse the acceleration structure, vertex uploads and texture pixels.
-    // Lighting caches must still observe changes to the material constants.
     Material* old = &f->scene.materials[slot];
-    f->scene.transmissive -= old->surface.x > 0 && old->color.w < 1;
-    f->scene.transmissive += m.surface.x > 0 && m.color.w < 1;
     m.absorption = old->absorption;
-    memcpy(m.maps, old->maps, sizeof(m.maps));
-    *old = m;
-    if (maps) {
-        Vec4* mask = &f->scene.mapping[slot][0].rotation_mask;
-        Vec4 alpha = maps->mapping[slot][0].rotation_mask;
-        mask->z = alpha.z;
-        mask->w = alpha.w;
-        unsigned prior = old->maps[0].flags;
-        unsigned mode = maps->maps[slot][0].flags & MAP_ALPHA;
-        if ((prior & MAP_ALPHA) != mode) {
-            old->maps[0].flags = (prior & ~MAP_ALPHA) | mode;
-            f->masked = f->blended = false;
-            for (uint32_t i = 0; i < f->material_count; ++i) {
-                unsigned flags = f->scene.materials[i].maps[0].flags;
-                f->masked |= (flags & MAP_ALPHA) != 0;
-                f->blended |= (flags & MAP_BLEND) != 0;
-            }
+    Mapping mapping[MAP_COUNT];
+    if (maps && f->atlas_id == atlas && f->texel_revision == maps->revision) {
+        atlas_views(maps, (unsigned)slot, m.maps, mapping);
+    } else {
+        memcpy(m.maps, old->maps, sizeof(m.maps));
+        memcpy(mapping, f->scene.mapping[slot], sizeof(mapping));
+        if (maps) {
+            Vec4 alpha = maps->mapping[slot][0].rotation_mask;
+            mapping[0].rotation_mask.z = alpha.z;
+            mapping[0].rotation_mask.w = alpha.w;
+            unsigned mode = maps->maps[slot][0].flags & MAP_ALPHA;
+            m.maps[0].flags = (m.maps[0].flags & ~MAP_ALPHA) | mode;
         }
     }
-    f->shading++;
+    if (f->used[slot] && !compatible_uv(old, &m))
+        return -2;
+    bool alpha = ((old->maps[0].flags ^ m.maps[0].flags) & MAP_ALPHA) != 0;
+    if (f->used[slot]) {
+        f->scene.transmissive -= old->surface.x > 0 && old->color.w < 1;
+        f->scene.transmissive += m.surface.x > 0 && m.color.w < 1;
+        f->shading++;
+    }
+    *old = m;
+    memcpy(f->scene.mapping[slot], mapping, sizeof(mapping));
+    if (alpha && f->used[slot]) {
+        f->masked = f->blended = false;
+        for (uint32_t i = 0; i < f->material_count; ++i) {
+            if (!f->used[i])
+                continue;
+            unsigned flags = f->scene.materials[i].maps[0].flags;
+            f->masked |= (flags & MAP_ALPHA) != 0;
+            f->blended |= (flags & MAP_BLEND) != 0;
+        }
+    }
     return slot;
 }
 

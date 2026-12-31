@@ -1,4 +1,4 @@
-// The Bid builder emits one record per box, with an escape index instead of a stack.
+/** The Bid builder emits one record per box, with an escape index instead of a stack. */
 struct Node { vec3 lo; uint skip; vec3 hi; uint primitive; };
 layout(std430, set=0, binding=0) readonly buffer Hierarchy { Node nodes[]; };
 
@@ -16,7 +16,7 @@ vec3 projectVertex(vec3 p, ivec3 axes, vec3 shear) {
     return vec3(v.xy-shear.xy*v.z,v.z*shear.z);
 }
 
-// Shared edges use the same two-dimensional edge functions on either triangle.
+/** Shared edges use the same two-dimensional edge functions on either triangle. */
 bool triangle(uint id, vec3 origin, ivec3 axes, vec3 shear, float lo, float hi) {
     uint base=id*3u;
     vec3 a=projectVertex(vertices[base].position.xyz-origin,axes,shear);

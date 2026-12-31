@@ -1,4 +1,4 @@
-// Lexical index for navigation and completions. Type diagnostics come from bid check.
+/** Lexical index for navigation and completions. Type diagnostics come from bid check. */
 import {state as S,source,ext} from './core.js'
 import {scopeIndex} from './bid-scope.js'
 import {modules,references} from './bid-modules.js'
@@ -7,18 +7,18 @@ const cache=new Map()
 const identifier=/[A-Za-z_]\w*/g
 const erase=text=>text.replace(/[^\n]/g,' ')
 export function mask(text) {
-    return text.replace(/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\\n])*(?:"|$)|'(?:\\.|[^'\\\n])*(?:'|$)/gm,erase)
+    return text.replace(/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S]))|"(?:\\.|[^"\\\n])*(?:"|$)|'(?:\\.|[^'\\\n])*(?:'|$)/gm,erase)
 }
 export function modulePath(path) {
     return path.replace(/^\$sdk\//,'tenon/').replace(/\.bid$/,'').replaceAll('/','.')
 }
 export function moduleFile(name,path='') {
-    if(name==='std'||name.startsWith('std.'))return apiFile
+    if(name==='std'||name.startsWith('std.'))return standard(name)?.path||apiFile
     if(name.startsWith('tenon.'))return '$sdk/'+name.slice(6).replaceAll('.','/')+'.bid'
     return (path.startsWith('$sdk/')?'$sdk/':'')+name.replaceAll('.','/')+'.bid'
 }
-// Walk the exact local import expression. Comments can surround any token,
-// and a long comment must not truncate the argument used by a file move.
+/** Walk the exact local import expression. Comments can surround any token,
+ * and a long comment must not truncate the argument used by a file move. */
 function readImport(text,path,start,line){
     const next=/\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/|[()]|"[\w.]+"/y
     next.lastIndex=start+6

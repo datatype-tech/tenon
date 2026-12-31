@@ -45,7 +45,7 @@ var Theme() => {
     }
 }
 
-// Single-font convenience API. Paragraph supports mixed-script runs and reveal.
+/** Single-font convenience API. Paragraph supports mixed-script runs and reveal. */
 var wrap(canvas,font,text,size,width) => {
     var rows=import("std.collections").strings();
     var layout=import("engine.ui.paragraph").Paragraph();

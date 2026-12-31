@@ -1,4 +1,6 @@
 #include "monitor.h"
+#include "neural.h"
+#include <stdio.h>
 #include "inspect.h"
 #include "trace.h"
 #include "temporal.h"
@@ -20,6 +22,15 @@ static Texture textures[MAX_MATERIALS][MAP_COUNT];
 static bool invalidated = true;
 static bool hardware;
 
+int32_t tenon_rt_interpolation(int64_t id, int32_t enabled) {
+    if (id != 1 || (enabled != 0 && enabled != 1))
+        return 0;
+#ifndef __wasm__
+    neural.interpolation_paused = !enabled;
+#endif
+    return 1;
+}
+
 int32_t tenon_rt_reset_history(int64_t id) {
     if (id != 1)
         return 0;
@@ -27,18 +38,24 @@ int32_t tenon_rt_reset_history(int64_t id) {
     return 1;
 }
 
-// Small continuous changes in an emissive lamp can keep sampling. An edit
-// to its base colour, a light jump or an abrupt flash invalidates all tiles.
-// Even a gentle pulse must keep tracing new rays until the scene is still.
+/** Small continuous changes in an emissive lamp can keep sampling. An edit
+ * to its base colour, a light jump or an abrupt flash invalidates all tiles.
+ * Even a gentle pulse must keep tracing new rays until the scene is still. */
 static bool compatible(bool geometry) {
     static int channel, anisotropy;
-    bool valid = channel == port_channel && (geometry || velocity_ready()) && !invalidated &&
-                 hardware == screen.hardware && trace_quality == tenon_port_option(EFFECTS);
+    /** Streaming a patch can renumber the whole mesh. Reconstruct static terrain
+     * with camera motion and per-pixel depth even when vertex history is unavailable. */
+    bool valid = channel == port_channel && (neural.active || geometry || velocity_ready()) &&
+                 !invalidated && hardware == screen.hardware &&
+                 trace_quality == tenon_port_option(EFFECTS);
     valid = valid && anisotropy == tenon_port_option(ANISOTROPY);
     anisotropy = tenon_port_option(ANISOTROPY);
     channel = port_channel;
     hardware = screen.hardware;
-    invalidated = particle_count > 0;
+    if (neural.active && getenv("TENON_NGX_TRACE"))
+        fprintf(stderr, "Tenon NGX: coherent=%d topology=%d velocity=%d cut=%d\n", valid, geometry,
+                velocity_ready(), invalidated);
+    invalidated = particle_count > 0 && !neural.active;
     valid = valid && !invalidated;
     bool moving = (view.mode && view.mode != 8 && view.wind != 0) || view.waters;
     if (!moving)
@@ -78,8 +95,8 @@ void port_forget_world(void) {
 }
 
 static bool update(const Point* p, int used, const Face* f, int count, bool retained) {
-    velocity_begin(used, !retained && !port_channel && !invalidated && !view.ortho &&
-                             tenon_port_option(ANTIALIAS) == 2);
+    velocity_begin(used, !retained && !port_channel && !invalidated &&
+                             (neural.active || (!view.ortho && tenon_port_option(ANTIALIAS) == 2)));
     bool same = (retained || motion_same(p, used, f, count)) && world.count == count;
     trace_stationary = compatible(same);
     world.points = p;
@@ -128,8 +145,8 @@ int port_resolve(const Point* points, int used, const Face* triangles, int count
 #endif
             return 1;
         }
-        // A synchronous device failure leaves the CPU cache at an older
-        // camera. The next software frame must start without any history.
+        /** A synchronous device failure leaves the CPU cache at an older
+         * camera. The next software frame must start without any history. */
         screen.hardware = trace_stationary = false;
         trace_idle = previous_view.age = 0;
         previous_view.fixed = false;

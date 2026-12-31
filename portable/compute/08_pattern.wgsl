@@ -1,5 +1,5 @@
-// Match the material sequence in shaders/surface.glsl. Hash all four
-// corners at once, without consuming a dimension of the path sampler.
+/** Match the material sequence in shaders/surface.glsl. Hash all four
+ * corners at once, without consuming a dimension of the path sampler. */
 fn grainNoise(p:vec2f) -> f32 {
     let i=vec2i(clamp(floor(p),vec2f(-2147483648.),vec2f(2147483520.)));
     let n=u32(i.x)+u32(i.y)*4099u;

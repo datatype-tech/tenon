@@ -1,0 +1,94 @@
+private var t=import("std.test");
+private var logic=import("engine.logic.machine");
+private var operation=import("engine.logic.operations");
+
+/** A common dependency runs once per consumer, even for a call with three arguments. */
+private var session(text) => {
+    var m=logic.Machine();
+    if (!m.parse(text)) { t.assert(false,m.graph.error); return; }
+    var cmd=import("engine.gameplay.command").Command();
+    cmd.move= -0.75;
+    cmd.fire=true;
+    t.assert(m.graph.layout.values.plan.cost(4)==5,"deduplicate call operands");
+    t.assert(!m.graph.variables.has("flag") && m.graph.variables.has("unassigned"),"private slots");
+    m.probe.arm(m.graph,"logic.Sum","var.level");
+    const first=m.step(cmd);
+    t.assert(first.jump && first.move==0.75 && m.value("score")==1.0,"trigger and wire into call");
+    t.assert(m.value("feedback")==1.5,"read after command changed");
+    t.assert(m.probe.hits==4,"once per consumer");
+    if (m.probe.hits>0) {
+        const frame=m.probe.snapshot(m.graph);
+        t.assert(frame.get("value").number()==0.5 && frame.get("var.level").number()==1.0,"first observation");
+        t.assert(frame.get("next").string()=="Check","observed consumer");
+    }
+    m.probe.arm(m.graph,"logic.Product","var.y");
+    cmd.move= -0.75;
+    m.step(cmd);
+    t.assert(m.probe.hits==1 && m.value("score")==9.0,"named arguments and local calculation");
+    if (m.probe.hits>0) {
+        const local=m.probe.snapshot(m.graph);
+        t.assert(local.get("var.y").number()==3.0 && local.get("value").number()==9.0,"function probe");
+    }
+    cmd.fire=false;
+    const off=m.step(cmd);
+    t.assert(m.value("score")== -1.0 && !off.jump && m.probe.hits==0,"no evaluation on unvisited path");
+    cmd.fire=true;
+    for (i in 0..600) {
+        cmd.move= -0.75;
+        m.step(cmd);
+    }
+    t.assert(m.value("score")==1000000.0 && m.value("level")==603,"bounded arithmetic across frames");
+}
+
+private var decimal(i) => import("std.json").from_integer(i).encode();
+
+/** A diamond of depth 92 has an exponential number of paths but only 92 distinct values. */
+private var chain(depth) => {
+    var text="{\"version\":1,\"nodes\":[{\"id\":\"E\",\"op\":\"event\",\"key\":\"begin\",\"next\":\"Take0\"}";
+    for (i in 0..depth) {
+        const a=i==0 ? "{\"value\":1}" : "{\"wire\":\"V"+decimal(i-1)+"\"}";
+        text+=",{\"id\":\"V"+decimal(i)+"\",\"op\":\"math\",\"key\":\"add\",\"operands\":["+a+","+a+"]}";
+    }
+    for (i in 0..11) {
+        const next=i==10 ? "" : "Take"+decimal(i+1);
+        text+=",{\"id\":\"Take"+decimal(i)+"\",\"op\":\"set\",\"key\":\"x\",\"wire\":\"V"+
+            decimal(depth-1)+"\",\"next\":\""+next+"\"}";
+    }
+    return text+"]}";
+}
+
+private var bounded() => {
+    var m=logic.Machine();
+    if (!m.parse(chain(92))) { t.assert(false,m.graph.error); return; }
+    m.probe.arm(m.graph,"logic.V0","");
+    m.step(import("engine.gameplay.command").Command());
+    t.assert(m.value("x")==1000000.0 && m.probe.hits==11,"1024 steps, shared dependencies");
+    var huge=logic.Machine();
+    t.assert(!huge.parse(chain(93)) && huge.graph.error.contains("1024"),"excess work at load time");
+}
+
+var main() => {
+    bounded();
+    const path=import("std.process").arg(1);
+    const data=import("std.json").parse(import("std.fs").read(path));
+    session(data.get("accept").at(0).encode());
+    for (mode in ["accept","reject"]) {
+        const docs=data.get(mode);
+        for (i in 0..docs.length()) {
+            var m=logic.Machine();
+            const text=docs.at(i).encode();
+            const ok=m.parse(text);
+            t.assert(ok==(mode=="accept"),mode+" "+text+" "+m.graph.error);
+        }
+    }
+    const rows=data.get("operators");
+    for (i in 0..rows.length()) {
+        const row=rows.at(i);
+        const op=operation.code(row.at(0).string());
+        const n=operation.apply(op,row.at(1).number(),row.at(2).number(),row.at(3).number());
+        t.assert(op>=0 && n==row.at(4).number(),row.encode());
+    }
+    t.assert(operation.apply(7,7,2,0)==2.0 && operation.apply(8,7,2.5,0)==7.0,"mixed min/max inputs");
+    t.assert(operation.apply(6,3,2,0)==1.5 && operation.apply(10,2,0,0)== -2.0,"integer arguments stay real");
+    return t.report();
+}

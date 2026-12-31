@@ -1,7 +1,7 @@
 private const zero=[0.0,0.0,0.0];
 
-// The vertical post hides the beam, but leaves the background on either side.
-// A second post at the source optionally blocks the ray toward the lamp.
+/** The vertical post hides the beam, but leaves the background on either side.
+ * A second post at the source optionally blocks the ray toward the lamp. */
 var Game() => {
     private var scene=import("tenon.engine.render.scene").Scene();
     var begin(cfg) => {

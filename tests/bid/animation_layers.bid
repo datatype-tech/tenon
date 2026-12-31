@@ -78,8 +78,8 @@ var main() => {
     for (i in 0..9) too_many=too_many.append(overlay.put("name",json.from_string(json.from_integer(i).encode())));
     test.assert(!player.load(rig,graph.put("layers",too_many)) && player.advance(rig,0.0) &&
         dist(rig.pose,actual)<1e-6,"bad loads do not replace active layers");
-    // A second transition interrupts a half-faded overlay. Its first pose must be
-    // continuous, including when the overlay was muted on the previous step.
+    /** A second transition interrupts a half-faded overlay. Its first pose must be
+     * continuous, including when the overlay was muted on the previous step. */
     const cancel=json.parse("{\"from\":\"Salute\",\"to\":\"Rest\",\"input\":\"cancel\",\"test\":\"event\",\"fade\":0.2}");
     const inner=overlay.get("graph");
     const quick=inner.put("transitions",inner.get("transitions").append(cancel));

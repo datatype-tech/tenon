@@ -1,0 +1,32 @@
+/** Each pose owns the camera that accompanies its report. The host must
+ * apply the resolved camera before rendering, including in the WebAssembly viewport.
+ */
+private var keys=import("engine.animation.state_graph").keys;
+private var m=import("engine.core.math3");
+private var fields=import("engine.tml.fields");
+
+var Lens() => {
+    var view=import("engine.render.camera").Camera();
+    var read(base,options) => {
+        view=base;
+        if (!options.has("camera")) return true;
+        const doc=options.raw("camera");
+        if (!keys(doc,"|pos|target|fov|")) return false;
+        var f=fields.Fields(doc);
+        const from=f.vec("pos",[0.0,0.0,0.0]);
+        const to=f.vec("target",[0.0,0.0,0.0]);
+        const fov=f.number("fov",0.0);
+        const axis=m.sub(to,from);
+        if (f.error!="" || !f.has("pos") || !f.has("target") || !(fov>=1.0 && fov<=175.0) ||
+            !(axis[0]*axis[0]+axis[2]*axis[2]>1e-10) ||
+            !import("engine.animation.control_plan").valid(from) || !import("engine.animation.control_plan").valid(to))
+            return false;
+        view.entity= -1;
+        view.ortho_height=0.0;
+        view.eye=from;
+        view.target=to;
+        view.fov=fov;
+        view.up=[0.0,1.0,0.0];
+        return true;
+    }
+}

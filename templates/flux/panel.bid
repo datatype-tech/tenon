@@ -1,0 +1,88 @@
+private var math=import("std.math");
+private var m=import("tenon.engine.core.math3");
+private var wing=import("wings");
+private var sim=import("battle");
+private const ink=0x07151f;
+private const pale=0xeff8fa;
+private const fire=0xff9364;
+private const glow=0x65f5ee;
+private const warn=0xff6255;
+private const waves=["","01","02","03"];
+private const count=["0","1","2","3","4","5","6","7","8","9"];
+
+var controls(pad,zh) => {
+    return pad.hint("A D",zh ? "左右闪避" : "Strafe") && pad.hint("J",zh ? "按住开火" : "Hold to fire") &&
+        pad.hint("Space",zh ? "释放护盾冲击" : "Shield burst") && pad.hint("P",zh ? "暂停" : "Pause") &&
+        pad.hint("R",zh ? "重新开始" : "Restart") &&
+        pad.button("left","left","‹",zh ? "向左" : "Left") && pad.button("left","right","›",zh ? "向右" : "Right") &&
+        pad.button("right","jump","◎",zh ? "护盾冲击" : "Shield burst") &&
+        pad.button("primary","fire","✦",zh ? "开火" : "Fire");
+}
+
+/** Project each segmented hull indicator from the same camera that renders the arena. */
+private var indicators(c,camera,r) => {
+    const axis=m.unit(m.sub(camera.target,camera.eye));
+    const right=m.unit(m.cross(axis,camera.up));
+    const up=m.cross(right,axis);
+    const ortho=camera.ortho_height>0.0;
+    for (i in 0..3) {
+        const hull=wing.health(i);
+        if (hull<=0) continue;
+        const delta=m.sub([wing.x(i),1.04,-3.08],camera.eye);
+        const depth=m.dot(axis,delta);
+        if (depth<=0.0) continue;
+        const scale=ortho ? c.bottom/camera.ortho_height : c.bottom/(2.0*depth*m.tangent(camera.fov*0.5));
+        const x=c.center+m.dot(right,delta)*scale;
+        const y=c.bottom*0.5-(m.dot(up,delta)+1.21)*scale;
+        const n=3+r.wave;
+        const start=x-2.1*n;
+        c.rounded(start-2.0,y-2.0,4.2*n+3.0,6.2,1.4,ink,217);
+        for (j in 0..n) c.rect(start+4.2*j,y,3.2,2.2,j<hull ? fire : pale,j<hull ? 255 : 48);
+    }
+}
+
+private var status(r,zh) => {
+    if (r.paused) return zh ? "已暂停    按暂停键继续" : "Paused    /    Resume to continue";
+    if (r.finished) {
+        if (!r.won) return zh ? "装甲耗尽    按护盾键重试" : "Hull lost    /    Burst to retry";
+        return zh ? "熔核稳定    按护盾键再次挑战" : "Core stable    /    Burst to retry";
+    }
+    if (!r.running) return zh ? "按住开火键出击    左右移动锁定目标" : "Hold fire to start    /    Strafe to lock on";
+    if (r.interlude>0) return zh ? "本波清除    准备迎击" : "Sector clear    /    Incoming";
+    if (r.beam>0 && r.blocked) return zh ? "格挡成功" : "Blocked";
+    if (r.warning()>0 && r.in_line() && !sim.shield())
+        return sim.ready() ? (zh ? "闪避或释放护盾冲击" : "Dodge or burst") : (zh ? "离开红线" : "Dodge the beam");
+    if (sim.shield()) return zh ? "护盾生效" : "Shield up";
+    if (sim.ready()) return zh ? "护盾冲击就绪" : "Burst ready";
+    return zh ? "按住开火    躲避红线" : "Hold fire    /    Evade red beams";
+}
+
+var draw(c,f,r,zh,result,camera) => {
+    const w=c.center*2.0;
+    const face=zh ? f.han : f.latin;
+    if (r.running) indicators(c,camera,r);
+    const flash=r.blink-(r.finished ? r.idle : 0);
+    if (flash>0) {
+        c.fade(0.0,0.0,47.0,c.bottom,warn,flash*21,0);
+        c.fade(w-47.0,0.0,47.0,c.bottom,warn,0,flash*21);
+    }
+    c.fade(0.0,6.0,145.0,24.0,ink,239,0);
+    c.text(f.latin,"F L U X   /   CORE",13.0,21.9,8.2,0,pale,255);
+    c.text(f.latin,waves[r.wave],102.0,21.9,8.4,0,fire,255);
+    c.rounded(w-98.0,8.0,88.0,21.0,3.5,ink,222);
+    for (i in 0..6) c.rect(w-91.0+8.0*i,15.6,6.3,6.2,glow,i<sim.hp() ? 255 : 51);
+    c.text(f.latin,count[r.kills],w-37.0,22.0,9.6,0,pale,255);
+    c.text(f.latin,"/ 9",w-28.0,22.0,8.3,0,pale,178);
+    const y=c.bottom-22.0;
+    const alert=r.warning()>0 && r.in_line() && !sim.shield();
+    const tint=alert || (r.finished && !r.won) ? warn : (sim.shield() || r.won ? glow : pale);
+    const width=r.running && !r.paused ? 154.0 : 216.0;
+    c.rounded(c.center-width*0.5,y-11.0,width,21.0,3.6,ink,235);
+    c.fit(face,status(r,zh),c.center,y+2.95,9.3,width-12.0,1,tint,255);
+    if (r.running) {
+        c.rect(c.center-62.0,y+6.0,124.0,1.12,glow,42);
+        c.rect(c.center-62.0,y+6.0,124.0*math.min(1.0,sim.flux()/100.0),1.12,sim.ready() ? glow : fire,255);
+        c.rect(c.center-0.5,y+5.0,1.0,3.12,pale,238);
+    }
+    if (r.won) result.draw(c,f,zh,c.center,y-16.0,ink,glow);
+}

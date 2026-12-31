@@ -1,8 +1,8 @@
 private var c=import("std.collections");
 private var math=import("std.math");
 
-// The transport uses absolute seconds. Seeking changes state without replaying
-// events. Advancing emits every crossed marker once, including on a loop.
+/** The transport uses absolute seconds. Seeking changes state without replaying
+ * events. Advancing emits every crossed marker once, including on a loop. */
 var Sequence() => {
     var look=import("engine.cinematic.look").Look();
     var cameras=import("engine.cinematic.camera").Track();

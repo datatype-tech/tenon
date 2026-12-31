@@ -1,5 +1,5 @@
-// Static single-file edition. Use one origin across restarts so the browser
-// keeps its IndexedDB project library. The Linux SDK has its own project API.
+/** Static single-file edition. Use one origin across restarts so the browser
+ * keeps its IndexedDB project library. The Linux SDK has its own project API. */
 #include "host.h"
 
 enum { MAX_CLIENTS = 32 };
@@ -22,11 +22,25 @@ static bool receive_request(Client* c) {
 
 static bool send_chunk(Client* c) {
     int offset = c->sent - c->header_size;
-    const char* data = offset < 0 ? c->header + c->sent : c->content + offset;
-    int count = offset < 0 ? -offset : c->size - offset;
+    const char* data;
+    int count;
+    if (offset < 0) {
+        data = c->header + c->sent;
+        count = -offset;
+    } else {
+        data = (const char*)tenon_archive + c->slice->offset + c->within;
+        count = c->slice->bytes - c->within;
+    }
     int n = send(c->socket, data, count > 65536 ? 65536 : count, 0);
     if (n < 0)
         return later();
+    if (offset >= 0) {
+        c->within += n;
+        if (c->within == c->slice->bytes) {
+            c->slice++;
+            c->within = 0;
+        }
+    }
     c->sent += n;
     c->deadline = seconds() + 30;
     return n && c->sent < c->header_size + c->size;
@@ -81,7 +95,7 @@ static int loop(Socket server) {
                 close_socket(s);
                 continue;
             }
-            clients[empty] = (Client){.socket=s, .deadline=seconds()+10};
+            clients[empty] = (Client){.socket = s, .deadline = seconds() + 10};
         }
     }
 }
@@ -101,17 +115,25 @@ static void browse(const char* url) {
 }
 
 static int usage(void) {
-    fputs("Usage: TenonEditor [--no-open] [--port 0..65535]\n", stderr);
+    fputs("Usage: TenonEditor [--no-open] [--port 0..65535] [--lang zh|en]\n", stderr);
     return 2;
 }
 
 int main(int argc, char** argv) {
     int port = 18791;
     bool open_browser = true;
+    const char* query = "";
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--no-open"))
             open_browser = false;
-        else if (!strcmp(argv[i], "--port") && ++i < argc) {
+        else if (!strcmp(argv[i], "--lang") && ++i < argc) {
+            if (!strcmp(argv[i], "en"))
+                query = "?lang=en";
+            else if (!strcmp(argv[i], "zh"))
+                query = "?lang=zh";
+            else
+                return usage();
+        } else if (!strcmp(argv[i], "--port") && ++i < argc) {
             char* end;
             long value = strtol(argv[i], &end, 10);
             if (!*argv[i] || *end || value < 0 || value > 65535)
@@ -124,7 +146,7 @@ int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleTitleA("Tenon Editor");
     WSADATA network;
-    if (WSAStartup(MAKEWORD(2,2), &network))
+    if (WSAStartup(MAKEWORD(2, 2), &network))
         return 1;
 #else
     signal(SIGPIPE, SIG_IGN);
@@ -146,16 +168,20 @@ int main(int argc, char** argv) {
     local.sin_port = htons((uint16_t)port);
     if (!configure(server) || bind(server, (struct sockaddr*)&local, len) || listen(server, 32) ||
         getsockname(server, (struct sockaddr*)&local, &len)) {
-        fprintf(stderr, "Cannot open port %d. Check for another Tenon Editor window or use --port NUMBER.\n", port);
+        fprintf(
+            stderr,
+            "Cannot open port %d. Check for another Tenon Editor window or use --port NUMBER.\n",
+            port);
         close_socket(server);
         return 1;
     }
     char url[96];
     snprintf(address, sizeof(address), "127.0.0.1:%u", (unsigned)ntohs(local.sin_port));
-    snprintf(url, sizeof(url), "http://%s/", address);
+    snprintf(url, sizeof(url), "http://%s/%s", address, query);
     printf("Tenon Editor  %s\n", url);
-    puts("Keep this window open. Press Ctrl+C to stop.\n"
-         "Projects stay in this browser profile and port. Export a ZIP before clearing data or switching devices.");
+    puts(
+        "Keep this window open. Press Ctrl+C to stop.\n"
+        "Projects stay in this browser profile and port. Export a ZIP before clearing data or switching devices.");
     fflush(stdout);
     if (open_browser)
         browse(url);

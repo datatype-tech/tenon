@@ -1,4 +1,4 @@
-// Evaluate poses through each transition, seek past it and reset at impact.
+/** Evaluate poses through each transition, seek past it and reset at impact. */
 private var test=import("std.test");
 private var math=import("std.math");
 private var m=import("engine.core.math3");

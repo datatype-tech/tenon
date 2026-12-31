@@ -1,14 +1,14 @@
-// Resolve imported glTF buffers and images without fetching URIs from the network.
-import {ext,dir,join,source} from './core.js'
+/** Resolve imported glTF buffers and images without fetching URIs from the network. */
+import {tr,ext,dir,join,source} from './core.js'
 import {get,items} from './store.js'
 
 export function resolve(parent,uri){
-    if(!uri||/[:\\\u0000]/.test(uri)||uri.startsWith('/'))throw Error('无效的相对路径')
+    if(!uri||/[:\\\u0000]/.test(uri)||uri.startsWith('/'))throw Error(tr('无效的相对路径','Invalid relative path'))
     const parts=parent?parent.split('/'):[]
     for(const part of uri.split('/')){
         if(!part||part==='.')continue
         if(part==='..'){
-            if(!parts.length)throw Error('引用超出工程范围')
+            if(!parts.length)throw Error(tr('引用超出工程范围','Reference outside project'))
             parts.pop()
         }else parts.push(part)
     }
@@ -20,7 +20,7 @@ function model(entry){
     const header=new DataView(data.buffer,data.byteOffset,data.byteLength)
     const bytes=header.getUint32(12,true)
     if(header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2||
-        header.getUint32(16,true)!==0x4e4f534a||bytes>data.length-20)throw Error('GLB 头无效')
+        header.getUint32(16,true)!==0x4e4f534a||bytes>data.length-20)throw Error(tr('GLB 头无效','Invalid GLB header'))
     return JSON.parse(new TextDecoder().decode(data.subarray(20,20+bytes)))
 }
 export function updateLinks(original){
@@ -36,7 +36,7 @@ export function updateLinks(original){
                 const to=resolve(dir(f.path),decodeURIComponent(uri))
                 const field=group==='buffers'?'buffer':'image'
                 edges.push({from:f.path,to,field,entity:'',line:0})
-                if(!get(to))problem(f.path,field+' · 未找到 '+to)
+                if(!get(to))problem(f.path,field+tr(' · 未找到 ',' · Missing ')+to)
             }
         }catch(e){problem(f.path,e.message)}
     }

@@ -1,0 +1,68 @@
+private var t=import("std.test");
+private var p=import("engine.render.parameters");
+private var logic=import("engine.logic.machine");
+private var json=import("std.json");
+private var control=import("engine.gameplay.command");
+
+private var graph(scene,slot) => {
+    var g=import("engine.assets.surface_graph").Graph();
+    const source="{\"size\":32,\"nodes\":[{\"id\":\"Hue\",\"op\":\"color\",\"value\":[1,0.25,0]},"+
+        "{\"id\":\"Gain\",\"op\":\"value\",\"value\":0.5},"+
+        "{\"id\":\"Ignore\",\"op\":\"value\",\"value\":1}],"+
+        "\"outputs\":{\"color\":\"Hue\",\"roughness\":\"Gain\"}}";
+    const a=scene.images();
+    return g.read(a,json.parse(source),true)=="" && g.bake(a,slot);
+}
+
+private var check(scene,material) => {
+    t.assert(p.node_value(scene,"Panel","Hue",1,-1.0)==0.0,"red");
+    t.assert(p.node_value(scene,"Paint","Hue",2,-1.0)==0.25,"untouched green");
+    t.assert(p.node_value(scene,"Panel","Hue",3,-1.0)==1.0,"blue");
+    t.assert(p.node_value(scene,"Paint","Gain",0,-1.0)==0.75,"scalar");
+    t.assert(p.node_value(scene,"Paint","Hue",0,-1.0)== -1.0,"not a scalar");
+    t.assert(p.node_value(scene,"Paint","Gain",1,-1.0)== -1.0,"not a color");
+    t.assert(p.node_size(scene,"Paint","Ignore")==0 && p.node_size(scene,"Panel","Hue")==3,"shape");
+    t.assert(scene.world.surface("Panel")==material,"binding");
+}
+
+var main() => {
+    const cases=json.parse(import("std.fs").read(import("std.process").arg(1)));
+    for (i in 0..cases.get("reject").length()) {
+        var bad=logic.Machine();
+        t.assert(!bad.parse(cases.get("reject").at(i).encode()),"invalid input");
+    }
+    var machine=logic.Machine();
+    t.assert(machine.parse(cases.get("accept").at(0).encode()),"load "+machine.graph.error);
+    machine.step(control.Command());
+    var scene=import("engine.render.scene").Scene();
+    const zero=[0.0,0.0,0.0];
+    const one=[1.0,1.0,1.0];
+    const a=scene.material(one,0.0,0.4);
+    const b=scene.material(one,0.0,0.5);
+    scene.world.finishes.put("Paint",a);
+    t.assert(scene.add("Panel",0,"box",a,zero,zero,one)>0,"box");
+    t.assert(machine.textures(scene),"no graph loaded yet");
+    t.assert(graph(scene,a) && graph(scene,b),"distinct inputs");
+    t.assert(machine.textures(scene) && machine.textures(scene),"idempotent surface signals");
+    check(scene,a);
+    scene.world.finishes.put("Other",b);
+    t.assert(p.node_value(scene,"Other","Hue",1,-1.0)==1.0,"isolation");
+    var change=p.Inputs();
+    change.channel("Hue",2,0.625);
+    t.assert(change.apply(scene,"Panel"),"edit one channel");
+    change.clear();
+    change.channel("Hue",0,0.3);
+    t.assert(!change.apply(scene,"Paint"),"invalid channel");
+    t.assert(machine.textures(scene) && p.node_value(scene,"Paint","Hue",2,-1.0)==0.625,"preservation");
+    scene.release();
+    var replacement=import("engine.render.scene").Scene();
+    const unused=replacement.material(one,0.0,0.5);
+    t.assert(graph(replacement,unused) && machine.textures(replacement),"target absent in replacement");
+    const next=replacement.material(one,0.0,0.8);
+    replacement.world.finishes.put("Paint",next);
+    t.assert(replacement.add("Panel",0,"box",next,zero,zero,one)>0,"new level");
+    t.assert(graph(replacement,next) && machine.textures(replacement),"remap in new atlas");
+    check(replacement,next);
+    replacement.release();
+    return t.report();
+}

@@ -1,5 +1,5 @@
-// Private library entry, called once per participating thread. The Bid
-// runtime creates and releases a fresh allocation scope on each invocation.
+/** Private library entry, called once per participating thread. The Bid
+ * runtime creates and releases a fresh allocation scope on each invocation. */
 private var queue=import("native.tiles");
 
 export var tenon_integrate_cpu(id) => {

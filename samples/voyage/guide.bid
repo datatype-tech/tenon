@@ -3,8 +3,8 @@ private var trig=import("native.trig");
 private const density=4.0;
 const count=9;
 
-// Navigation and collision use one shoreline description. R includes
-// clearance for the boat, plus a small steering margin in the chart.
+/** Navigation and collision use one shoreline description. R includes
+ * clearance for the boat, plus a small steering margin in the chart. */
 var reef(i) => i==0 ? [-7.82,-12.3,5.56] :
     [6.38+0.68*(i-1),1.32-1.33*(i-1),1.35];
 
@@ -37,7 +37,7 @@ var Guide() => {
         const row=math.min(map.height()-1,math.max(0,num(math.floor((v+24.0)*density))));
         const start=map.index(col,row);
         if (map.cost(start)>0) return start;
-        // A collision can leave the hull in the clearance band.
+        /** A collision can leave the hull in the clearance band. */
         var best= -1;
         var distance=1000.0;
         for (var j=row-5;j<=row+5;j++) for (var i=col-5;i<=col+5;i++) {

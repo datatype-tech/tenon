@@ -21,7 +21,8 @@ def bake(app, folder, mesh, params):
     if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z_]\w{0,200}\.tnm", name, flags=re.ASCII):
         raise ValueError("关卡文件名应与 level 名称一致")
     floor = params.get("floor")
-    if not isinstance(floor, str) or not re.fullmatch(r"[A-Za-z_]\w*", floor, flags=re.ASCII):
+    if (not isinstance(floor, str) or len(floor) > 16384 or
+            not re.fullmatch(r"[A-Za-z_]\w*(?:,[A-Za-z_]\w*){0,63}", floor, flags=re.ASCII)):
         raise ValueError("请选择地面实体")
     space = params.get("space", "xyz")
     if space not in ("xz", "xyz"):
@@ -29,8 +30,13 @@ def bake(app, folder, mesh, params):
     source = folder / name
     source.write_bytes(encode(mesh))
     target = folder / "surface.tnav"
-    args = []
-    for option in ("cell", "radius", "height"):
+    terrain = params.get("terrain", "")
+    if not isinstance(terrain, str) or len(terrain.encode("utf8")) > 1 << 20:
+        raise ValueError("地形草稿不得超过 1 MiB")
+    draft = folder / "input.terrain.json"
+    draft.write_text(terrain, encoding="utf8")
+    args = ["--terrain-source", draft]
+    for option in ("cell", "radius", "height", "slope"):
         if option not in params:
             continue
         n = params[option]
@@ -49,8 +55,9 @@ def solve(project, data):
         folder = Path(tmp)
         if "bake" in params:
             return bake(project.app, folder, mesh, params)
-        source = folder / "surface.tnav"
+        terrain = "heightfield" in params
+        source = folder / ("surface.terrain.json" if terrain else "surface.tnav")
         request = folder / "query.json"
-        source.write_bytes(document(mesh, 16 << 20))
+        source.write_bytes(document(mesh, (1 if terrain else 16) << 20))
         request.write_bytes(document(params, 1 << 20))
         return json.loads(engine(project.app, "navmesh", source, "--query", request))

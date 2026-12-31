@@ -6,8 +6,8 @@ static bool dual;
 static Relative view;
 static int view_width, view_height;
 
-// Enable gestures only while the game owns the mouse. Querying never starts
-// a capture, and there is no window side effect during headless simulation.
+/** Enable gestures only while the game owns the mouse. Querying never starts
+ * a capture, and there is no window side effect during headless simulation. */
 int32_t tenon_platform_look(int32_t mode) {
     if (mode == 0 || mode == 1) {
         dual = mode != 0;

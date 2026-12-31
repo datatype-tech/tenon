@@ -1,6 +1,6 @@
-// The location stack belongs to the workspace, independent of browser history
-// and CodeMirror undo. Store offsets, never documents, images or editor states.
-import {$,act,state as S,base,guard,on,file,tabFor,within,clamp,phone} from './core.js'
+/** The location stack belongs to the workspace, independent of browser history
+ * and CodeMirror undo. Store offsets, never documents, images or editor states. */
+import {tr,$,act,state as S,base,guard,on,file,tabFor,within,clamp,phone} from './core.js'
 import {change,codeView} from './editor.js'
 import {EditorView} from './vendor.js'
 import {menu} from './dialogs.js'
@@ -41,8 +41,8 @@ function controls(tag,stack,label,key){
     b.title=label+' · Alt '+key+(stack.length?'\n'+name(stack.at(-1)):'')
 }
 function update(){
-    controls('nav-back',past,'后退','←')
-    controls('nav-forward',future,'前进','→')
+    controls('nav-back',past,tr('后退','Back'),'←')
+    controls('nav-forward',future,tr('前进','Forward'),'→')
 }
 function select(){
     if(!wanted||wanted.path!==S.scene?.path||wanted.path!==S.tab?.path)return

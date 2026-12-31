@@ -1,5 +1,5 @@
-// Exercise import, sampling and scene edits against both the CPU service and
-// the standalone Wasm editor. Never use screenshots in place of engine data.
+/** Exercise import, sampling and scene edits against both the CPU service and
+ * the standalone Wasm editor. Never use screenshots in place of engine data. */
 import {machine} from './ide_motion.mjs'
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'

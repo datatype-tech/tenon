@@ -7,8 +7,8 @@ private var normal(data,offset,fallback) => {
     return m.dot(n,n)<1e-12 ? fallback : n;
 }
 
-// Output exactly the same packed triangles as procedural geometry. Collapsed
-// triangles can occur after skinning or conversion to float32 on the bridge.
+/** Output exactly the same packed triangles as procedural geometry. Collapsed
+ * triangles can occur after skinning or conversion to float32 on the bridge. */
 private var emit(mesh,data,history,indices,first,end) => {
     var written=false;
     for (var i=first;i<end;i+=3) {
@@ -32,7 +32,7 @@ private var emit(mesh,data,history,indices,first,end) => {
     return written;
 }
 
-// A result of 1 uses the original topology, 2 selects the reduced index list.
+/** A result of 1 uses the original topology, 2 selects the reduced index list. */
 var select(tree,mesh,data,indices,animated,part,first,end) => {
     const total=(end-first)/3;
     const threshold=api.budget(mesh.frame,0);

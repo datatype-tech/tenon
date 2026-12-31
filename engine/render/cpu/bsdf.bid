@@ -14,8 +14,8 @@ var refract(d,n,eta) => {
     return m.sub(m.mul(d,eta),m.mul(n,eta*c+math.sqrt(k)));
 }
 
-// An interpolated shading normal can put the ray on the wrong side of
-// the triangle. Recompute with the geometric normal in that case.
+/** An interpolated shading normal can put the ray on the wrong side of
+ * the triangle. Recompute with the geometric normal in that case. */
 var bend(d,n,ng,eta) => {
     var r=refract(d,n,eta);
     if (m.dot(r,r)<1e-6) {
@@ -26,27 +26,32 @@ var bend(d,n,ng,eta) => {
     return m.dot(r,r)<1e-6 ? s.reflect(d,ng) : m.unit(r);
 }
 
-// GGX distribution, height-correlated visibility and diffuse albedo.
+/** GGX distribution, height-correlated visibility and diffuse albedo. */
 var evaluate(n,view,light,h,f0,spread,rough) =>
     ggx(n,view,light,h.color,h.metal,h.transmission,f0,spread,rough);
 
 var ggx(n,view,light,color,metal,transmission,f0,spread,rough) => {
     const half=m.unit(m.add(light,view));
-    const nv=math.max(m.dot(n,view),0.0001);
-    const nl=math.max(m.dot(n,light),0.0);
-    const nh=math.max(m.dot(n,half),0.0);
-    const alpha=math.max(s.clamp(spread*0.35,0.003,1.0),rough*rough);
+    const cv=m.dot(n,view);
+    const cl=m.dot(n,light);
+    const ch=m.dot(n,half);
+    const nv=cv>0.0001 ? cv : 0.0001;
+    const nl=cl>0.0 ? cl : 0.0;
+    const nh=ch>0.0 ? ch : 0.0;
+    const blur=s.clamp(spread*0.35,0.003,1.0);
+    const alpha=blur>rough*rough ? blur : rough*rough;
     const a2=alpha*alpha;
     const b=nh*nh*(a2-1.0)+1.0;
     const d=a2/(math.pi*b*b);
-    const g=0.5/math.max(1e-5,nl*math.sqrt(nv*nv*(1.0-a2)+a2)+nv*math.sqrt(nl*nl*(1.0-a2)+a2));
+    const denom=nl*math.sqrt(nv*nv*(1.0-a2)+a2)+nv*math.sqrt(nl*nl*(1.0-a2)+a2);
+    const g=0.5/(denom>1e-5 ? denom : 1e-5);
     const f=fresnel(f0,m.dot(view,half));
     const diffuse=(1.0-metal)*(1.0-transmission)/math.pi;
     const kd=m.mul(s.times(m.sub(one(),f),color),diffuse);
     return m.mul(m.add(kd,m.mul(f,d*g)),nl);
 }
 
-// Sample the GGX distribution of microfacets visible from the incident ray.
+/** Sample the GGX distribution of microfacets visible from the incident ray. */
 var specular(d,n,rough,base,seed) => {
     const a=math.max(0.0001,rough*rough);
     const v=m.mul(d,-1.0);

@@ -2,8 +2,8 @@ private var m=import("engine.core.math3");
 private var math=import("std.math");
 private var s=import("engine.render.cpu.sampling");
 
-// Short coherent filaments and thinner satellite drops. A fixed launch step
-// determines the emitted count independently of the presentation frame rate.
+/** Short coherent filaments and thinner satellite drops. A fixed launch step
+ * determines the emitted count independently of the presentation frame rate. */
 var Jet() => {
     var origin=[0.0,0.34,0.0];
     var axis=[0.0,1.0,0.0];

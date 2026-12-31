@@ -1,10 +1,12 @@
 #include "monitor.h"
 #include "usage.h"
+#include "neural.h"
 #include "panel.h"
 #include "inspect.h"
 #include "desktop.h"
 #include "pace.h"
 #include "photo.h"
+#include "review.h"
 #include <runtime.h>
 #include <stdio.h>
 
@@ -20,6 +22,7 @@ static bool option(const char* key, const char* arg) {
     if (!strcmp(key, "--break") || !strcmp(key, "--watch"))
         return port_script_option(key, arg);
     panel_override(key);
+    port_neural_override(key, arg);
     if (!strcmp(key, "--record") || !strcmp(key, "--replay") || !strcmp(key, "--resume")) {
         size_t n = strlen(arg);
         int mode = !strcmp(key, "--record") ? RECORD : !strcmp(key, "--resume") ? RESUME : REPLAY;
@@ -56,13 +59,6 @@ static bool option(const char* key, const char* arg) {
     }
     if (!strcmp(key, "--filter-strength"))
         return number(arg, config + FILTER_GAIN, 0, 100);
-    if (!strcmp(key, "--dlss")) {
-        if (!strcmp(arg, "off"))
-            return true;
-        if (!strcmp(arg, "on"))
-            fputs("Tenon: DLSS requires a full NGX client. Use --aa taa here.\n", stderr);
-        return false;
-    }
     if (!strcmp(key, "--anisotropy")) {
         int taps = 0;
         if (!number(arg, &taps, 1, 16) || (taps & (taps - 1)))
@@ -140,7 +136,9 @@ static bool option(const char* key, const char* arg) {
         return number(arg, config + EFFECTS, 0, 2);
     if (!strcmp(key, "--lod"))
         return number(arg, config + LOD, 0, 2);
-    return false;
+    return !strcmp(key, "--frames-zip") || !strcmp(key, "--frame-grid")
+               ? port_review_option(key, arg)
+               : port_neural_option(key, arg);
 }
 bool port_options(void) {
     for (int i = 1; i < bid_argc; ++i) {
@@ -149,7 +147,9 @@ bool port_options(void) {
             port_usage();
             exit(0);
         }
-        if (!strcmp(arg, "--window"))
+        if (!strcmp(arg, "--dlss-info"))
+            neural.info = true;
+        else if (!strcmp(arg, "--window"))
             headless = false;
         else if (!strcmp(arg, "--headless"))
             headless = true;
@@ -180,6 +180,8 @@ bool port_options(void) {
     }
     if (!port_photo_options())
         return false;
+    if (neural.info)
+        headless = true;
     port_default_size();
     if (!port_probe_valid(config[WIDTH], config[HEIGHT]) || (photo_samples && port_channel)) {
         fputs("Tenon: probe outside output or attribute view with --photo\n", stderr);
@@ -192,7 +194,7 @@ bool port_options(void) {
     }
     if (config[REPLAY] && (config[DEMO] || config[RECORD]))
         return false;
-    if (!port_timing_options())
+    if (!port_timing_options() || !port_review_ready())
         return false;
     return !config[OPEN_SETTINGS] || (!config[DEMO] && !config[INTRO] && !config[HIDE_UI]);
 }

@@ -81,8 +81,8 @@ var Direction() => {
             pins.step(dt,m.mul([6.18+4.7*gust,2.8,-4.54],load),t) && hair.tick(rig,dt,(3.0+gust)*load,start);
     }
     var pose(scene,seconds) => {
-        // Repeat a twelve second take. Reconstruct the fixed steps on a seek,
-        // never integrate at the output frame rate or skin the intermediate poses.
+        /** Repeat a twelve second take. Reconstruct the fixed steps on a seek,
+         * never integrate at the output frame rate or skin the intermediate poses. */
         phase=hold ? math.min(seconds,12.0) : seconds-12.0*math.floor(seconds/12.0);
         const goal=num(math.floor(phase*60.0+1e-7));
         if (frame<0 || goal<frame) {

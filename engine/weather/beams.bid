@@ -3,8 +3,8 @@ private var m=import("engine.core.math3");
 private var s=import("engine.render.cpu.sampling");
 private var api=import("native.rays");
 
-// Clip to a finite range sphere and the spot cone before sampling. Moving
-// the samples toward the source resolves a narrow shaft even at long range.
+/** Clip to a finite range sphere and the spot cone before sampling. Moving
+ * the samples toward the source resolves a narrow shaft even at long range. */
 private var scatter(ctx,w,index,eye,d,near,far) => {
     const a=ctx.lights;
     const i=index*14;

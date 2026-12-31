@@ -1,5 +1,5 @@
-// A light blocker behind an orthographic camera cannot be recovered from
-// the depth buffer. The entire visible wall has one constant material.
+/** A light blocker behind an orthographic camera cannot be recovered from
+ * the depth buffer. The entire visible wall has one constant material. */
 private const zero=[0.0,0.0,0.0];
 private const white=[1.0,1.0,1.0];
 

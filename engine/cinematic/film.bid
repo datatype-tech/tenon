@@ -5,15 +5,17 @@ private var f=import("engine.cinematic.format");
 private var ui=import("engine.ui.animation");
 private var n(i) => json.from_integer(i).encode();
 
-// A reusable data-driven cutscene. Load resolves clip, morph and entity
-// names up front. Only the typed tracks are traversed during playback.
+/** A reusable data-driven cutscene. Load resolves clip, morph and entity
+ * names up front. Only the typed tracks are traversed during playback. */
 var Film() => {
     var timeline=import("engine.cinematic.sequence").Sequence();
     var objects=import("engine.cinematic.objects").Objects();
     var body=import("engine.animation.montage").Montage();
     var face=import("engine.animation.face_track").FaceTrack();
     var properties=import("engine.cinematic.properties").Properties();
+    var variants=import("engine.cinematic.variants").Variants();
     var speech=import("engine.cinematic.speech").Speech();
+    var sound=import("engine.cinematic.sound").Sound();
     var bars=true;
     var fade=0.0;
     var ready=false;
@@ -102,7 +104,9 @@ var Film() => {
         body=import("engine.animation.montage").Montage();
         face=import("engine.animation.face_track").FaceTrack();
         properties=import("engine.cinematic.properties").Properties();
+        variants=import("engine.cinematic.variants").Variants();
         speech=import("engine.cinematic.speech").Speech();
+        sound=import("engine.cinematic.sound").Sound();
         timeline.loop=!once;
         timeline.duration=doc.get("duration").number();
         bars=true; fade=0.0; ready=false;
@@ -120,16 +124,20 @@ var Film() => {
         }
         if (!this.scene_tracks(scene,doc) || !this.performance(scene,doc) || !this.titles(doc)) return false;
         if (!timeline.look.load(f.optional(doc,"look"),timeline.duration)) return this.fail("look tracks");
-        const prop=properties.load(scene,f.optional(doc,"properties"),timeline.duration);
+        const prop=properties.load(scene,f.optional(doc,"properties"),timeline.duration,f.optional(doc,"collections"));
         if (prop!="") return this.fail(prop);
+        const swaps=variants.load(scene,f.optional(doc,"variants"),timeline.duration,properties);
+        if (swaps!="") return this.fail(swaps);
         const msg=speech.load(f.optional(doc,"speech"),folder,timeline.duration,scene.rig.skeleton);
         if (msg!="") return this.fail(msg);
+        const music=sound.load(doc,folder,timeline.duration);
+        if (music!="") return this.fail(music);
         ready=true; error="";
         return true;
     }
     var read(scene,source,once) => this.parse(scene,source,once,"");
-    // Resolve speech assets relative to the author's document even when
-    // the editor supplies an unsaved buffer from a temporary directory.
+    /** Resolve speech assets relative to the author's document even when
+     * the editor supplies an unsaved buffer from a temporary directory. */
     var draft(scene,source,once,path) => {
         const dir=import("std.path").dirname(path);
         return this.parse(scene,source,once,dir=="" ? "." : dir);
@@ -140,6 +148,22 @@ var Film() => {
         return this.draft(scene,file.value,once,path);
     }
     var load(scene,path,once) => this.load_file(scene,path,once,path);
+    var stop_audio(mixer) => {
+        speech.stop(mixer);
+        sound.stop(mixer);
+    }
+
+    /** Keep voice handles on the film. A lane passed by value would start a new voice each tick. */
+    var sync_audio(mixer,t,paused,speed) => {
+        if (sound.processors.key!="") {
+            if (timeline.ended) mixer.remove_effects(sound.processors.key);
+            else if (!mixer.process(sound.processors,paused)) return false;
+        }
+        const master=sound.automation.level(0,t);
+        if (sound.processors.key!="" && !timeline.ended && !mixer.insert_gain(master)) return false;
+        return speech.track.sync(mixer,t,paused,speed,sound.gain(4,t,master)) &&
+            sound.sync(mixer,t,paused,speed,master);
+    }
     var animated() => body.count()>0 || face.count()>0 || speech.animated();
     var pose(scene,id) => {
         if (!ready) return false;
@@ -150,9 +174,9 @@ var Film() => {
             if (!speech.apply(scene.rig,t) || !face.apply(scene.rig,t,1.0) ||
                 !scene.rig.commit(scene)) return false;
         }
-        if (!objects.apply(scene.world,t) || !properties.apply(scene,t)) return false;
+        if (!objects.apply(scene.world,t) || !variants.apply(scene.world,t) || !properties.apply(scene,t)) return false;
         if (!timeline.tracking.resolve(scene.world,t)) return false;
-        if (objects.cut || properties.cut || timeline.tracking.cut) timeline.cut=true;
+        if (objects.cut || variants.cut || properties.cut || timeline.tracking.cut) timeline.cut=true;
         return timeline.prepare(id);
     }
     var overlay(id,capture,fonts,zh) => {

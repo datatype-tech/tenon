@@ -24,8 +24,8 @@ int main(void) {
     for (int set = 0; set < 32; set++) {
         int w = set == 0 ? 1 : W, h = set == 1 ? 1 : H;
         for (int i = 0; i < w * h; i++) {
-            // Include hard edges, gradients, constant regions and values
-            // very close to both branches of the FXAA contrast threshold.
+            /** Include hard edges, gradients, constant regions and values
+             * very close to both branches of the FXAA contrast threshold. */
             uint32_t level = (uint32_t)(i % w + (int)(noise() % (set + 1))) & 255;
             input[i] = (set % 5 == 0 ? noise() : (level * 0x010101u) ^ (noise() & 0x030303u)) |
                        0xff000000u;

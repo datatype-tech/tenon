@@ -1,0 +1,47 @@
+private const ink=0x071723;
+private const light=0xecf5f8;
+private const sea=0x6ce9ff;
+private const gold=0xffbd68;
+private const digits=["0","1","2","3","4","5","6","7"];
+
+/** Bind each action to a keyboard hint and supply touch targets for movement. */
+var controls(pad,zh) => {
+    return pad.hint("A D",zh ? "移动" : "Move") && pad.hint("Space",zh ? "跳跃" : "Jump") &&
+        pad.hint("R",zh ? "重置" : "Restart") && pad.hint("P",zh ? "暂停" : "Pause") &&
+        pad.button("left","left","‹",zh ? "向左" : "Left") && pad.button("left","right","›",zh ? "向右" : "Right") &&
+        pad.button("primary","jump","↑",zh ? "跳跃" : "Jump");
+}
+
+private var cue(r,zh) => {
+    if (r.paused) return zh ? "已暂停    继续后计时" : "Paused    /    Resume to continue";
+    if (r.finished()) return zh ? "七灯齐明    按跳跃键重来" : "All seven lit    /    Jump to replay";
+    const delta=r.destination()-r.x;
+    if (r.elevation()>0.0 && delta<1.06 && delta> -1.06 && r.height==0.0) {
+        return zh ? "跳起来，触碰光标" : "Jump to reach the marker";
+    }
+    if (!r.running) {
+        if (delta>0.0) return zh ? "向右移动，点亮第一盏灯" : "Move right to light the first beacon";
+        return zh ? "向左移动，点亮第一盏灯" : "Move left to light the first beacon";
+    }
+    if (delta< -0.27) return zh ? "向左移动" : "Move left";
+    if (delta>0.27) return zh ? "向右移动" : "Move right";
+    return zh ? "对准光标" : "Stay on target";
+}
+
+/** Keep the cue clear of the touch controls and provide more than a color change on success. */
+var draw(c,f,r,zh,finish) => {
+    const face=zh ? f.han : f.latin;
+    const w=c.center*2.0;
+    c.fade(0.0,7.0,155.0,24.0,ink,225,0);
+    c.text(f.latin,"N I G H T    /    QUAY",13.0,22.1,7.6,0,light,255);
+    c.rounded(w-87.0,9.0,75.0,19.5,3.0,ink,219);
+    c.text(f.latin,digits[r.score],w-74.0,22.1,10.0,1,gold,255);
+    c.text(f.latin,"/ 7",w-63.0,22.1,8.0,1,light,215);
+    for (i in 0..7) c.diamond(w-49.0+i*5.1,18.8,i<r.score ? 2.0 : 1.38,i<r.score ? gold : sea,i<r.score ? 255 : 138);
+    const y=c.bottom-18.0;
+    const wide=r.paused || r.finished() || !r.running;
+    const size=wide ? 212.0 : 157.0;
+    c.rounded(c.center-size*0.5,y-10.0,size,20.0,3.0,ink,231);
+    c.fit(face,cue(r,zh),c.center,y+3.35,9.8,size-17.0,1,r.finished() ? gold : light,255);
+    if (r.finished()) finish.draw(c,f,zh,c.center,y-15.0,ink,gold);
+}

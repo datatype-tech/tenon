@@ -7,8 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-// TVG1 is little endian on all supported targets. Directory entries are
-// postorder, so both child indices always precede their parent.
+/** TVG1 is little endian on all supported targets. Directory entries are
+ * postorder, so both child indices always precede their parent. */
 enum { TVG1 = 0x31475654, TVG_NONE = 0xffffffffu, TVG_MAX = 524288, TVG_NODES = 65535 };
 typedef struct {
     uint32_t magic, count, source, length, check;
@@ -24,7 +24,7 @@ typedef struct {
 _Static_assert(sizeof(TvHeader) == 20 && sizeof(TvEntry) == 52 && sizeof(TvVertex) == 40,
                "TVG layout");
 
-// Detect truncated or mixed-version pages without reading the rest of the file.
+/** Detect truncated or mixed-version pages without reading the rest of the file. */
 static inline uint32_t tv_check(const void* data, size_t bytes) {
     const uint8_t* p = data;
     uint32_t result = 2166136261u;

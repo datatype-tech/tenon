@@ -1,0 +1,34 @@
+private var math=import("std.math");
+
+/** Cubic edge, flat at either end. */
+private var smooth(t) => t*t*(3.0-2.0*t);
+
+/** Band with inclusive hard edges and an optional falloff outside both limits. */
+var band(value,low,high,fade) => {
+    const d=math.max(low-value,value-high);
+    if (d<=0.0) return 1.0;
+    if (d>=fade) return 0.0;
+    return smooth(1.0-d/fade);
+}
+
+/** The editor uses IEEE doubles. Every integer product stays below 2^53. */
+private var corner(x,z,seed) => {
+    const h=(seed+x*374761393+z*668265263)%2147483647;
+    const k=((h*48271)%2147483647)%65521;
+    return ((k*k*29+k*31+137)%65521)/65520.0;
+}
+
+/** Sample a separate value noise field without advancing the scatter stream.
+ * @param u Nonnegative distance from the left border, in wavelengths.
+ * @param v Nonnegative distance from the top border, in wavelengths.
+ * @param seed Positive integer field key.
+ */
+var noise(u,v,seed) => {
+    const x=num(u);
+    const z=num(v);
+    const s=smooth(u-x);
+    const t=smooth(v-z);
+    const a=corner(x,z,seed)*(1.0-s)+corner(x+1,z,seed)*s;
+    const b=corner(x,z+1,seed)*(1.0-s)+corner(x+1,z+1,seed)*s;
+    return a*(1.0-t)+b*t;
+}

@@ -1,16 +1,20 @@
-// A single, navigable document supplies signatures, overloads and F12 positions.
+/** Generated Markdown pages supply signatures, overloads and exact F12 locations. */
 import {state as S} from './core.js'
 export const apiFile='$sdk/guides/bid-api.md'
-let last
+const pages=[apiFile,'$sdk/guides/bid-platform.md']
+let last=[]
 const modules=new Map()
 function load(){
-    const guide=S.sdk[apiFile]
-    if(guide===last)return
-    last=guide;modules.clear()
+    if(pages.every((path,i)=>last[i]===S.sdk[path]))return
+    modules.clear()
+    last=pages.map(path=>S.sdk[path])
+    pages.forEach((path,i)=>indexPage(path,last[i]))
+}
+function indexPage(path,guide){
     let record
     for(const [i,row] of (guide||'').split('\n').entries()){
         const heading=row.match(/^## (std(?:\.\w+)?) · (.+)$/)
-        const site={path:apiFile,line:i+1,column:1}
+        const site={path,line:i+1,column:1}
         if(heading){
             const [,name,title]=heading
             const id=name.replace(/^std\./,'')
@@ -38,7 +42,7 @@ export function standard(name){
     return modules.get(name)
 }
 export function standardMembers(before,fields) {
-    // import("std").math.sin, std.math.sin, math.sin and directly imported functions.
+    /** import("std").math.sin, std.math.sin, math.sin and directly imported functions. */
     const chain=before.match(/(?:import\s*\(\s*"([\w.]+)"\s*\)|\b(\w+))\s*\.\s*(?:(\w+)\s*\.\s*)?$/)
     if(!chain)return
     const [,direct,alias,child]=chain

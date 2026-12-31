@@ -12,8 +12,8 @@ V3 port_uv(PhotoHit hit, bool second) {
     return vec(a->u * i + b->u * j + c->u * k, a->v * i + b->v * j + c->v * k, 0);
 }
 
-// The attribute views use the closest visible surface before applying
-// lighting, defocus, display transforms or any screen-space filters.
+/** The attribute views use the closest visible surface before applying
+ * lighting, defocus, display transforms or any screen-space filters. */
 V3 port_attribute(PhotoSurface h, PhotoHit hit, float z) {
     int face = hit.id;
     const Point* first = world.points + world.faces[face].a;

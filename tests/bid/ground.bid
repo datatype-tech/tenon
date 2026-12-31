@@ -1,0 +1,66 @@
+private var test=import("std.test");
+private var m=import("engine.core.math3");
+private var p=import("engine.physics.world");
+private var geo=import("engine.render.terrain");
+private var json=import("std.json");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+
+private var Ramp() => {
+    var sample(x,z) => [x*0.125+0.5, -0.124034734589,0.9922778767,0.0];
+}
+private var Broken() => {
+    var sample(x,z) => [0.0,0.0,0.0,0.0];
+}
+private var near(a,b) => math.abs(a-b)<0.00005;
+
+private var exercise(mode) => {
+    var s=p.Space();
+    var terrain=geo.Terrain();
+    var world=import("engine.core.elevation").attach(import("engine.core.world").World(),terrain);
+    const root=world.spawn("Root",0);
+    const id=world.spawn("Ramp",root);
+    test.assert(world.set_local(root,m.transform([3.0,2.0,5.0],[0.0,90.0,0.0],[-2.0,2.0,1.0])),
+        "mirrored and rotated owner");
+    test.assert(terrain.attach(id,Ramp(),8.0,32,0.0,1.0,1,1.0),"attach ramp sampler");
+    var f=import("engine.physics.level").Fixtures();
+    test.assert(s.open_with([0.0,-9.81,0.0],mode),"simulation");
+    test.assert(f.load(s,world,true) && f.count()==1 && f.body(id)>0,"infer from bound sampler");
+    const floor=f.body(id);
+    test.assert(near(s.cast([3.0,8.0,7.0],[0.0,-10.0,0.0],0),0.475) &&
+        s.hit()==floor && f.entity(floor)==id,"scaled local samples");
+    var actor=import("engine.physics.character").Character();
+    actor.foot=[3.12,8.0,1.0];
+    test.assert(actor.move(s,[0.0,-12.0,0.0]) && actor.floor==floor,"land on terrain");
+    test.assert(near(actor.foot[2],1.0),"fall vertically without sliding down a walkable hill");
+    for (i in 0..90) actor.move(s,[0.0,-0.002,0.0]);
+    test.assert(near(actor.foot[2],1.0),"hold still under gravity");
+    var grounded=true;
+    for (i in 0..100) {
+        if (!actor.move(s,[0.0,-0.002,0.08]) || actor.floor!=floor) grounded=false;
+    }
+    print("Walking uphill | {double} {double} {double}\n",actor.foot[0],actor.foot[1],actor.foot[2]);
+    test.assert(grounded && actor.foot[2]>8.7 && actor.foot[1]>3.45,"walk across cell seams");
+    test.assert(f.clear(s) && f.load(s,world,false) && f.count()==0 && f.clear(s),"explicit only");
+    const doc=json.object().put("type",json.from_string("terrain"));
+    test.assert(world.set_properties(id,doc.put("collider",json.from_string("none"))) &&
+        f.load(s,world,true) && f.count()==0 && f.clear(s),"decorative override");
+    test.assert(world.set_properties(id,doc.put("collider",json.from_string("terrain"))) &&
+        f.load(s,world,false) && f.count()==1,"explicit terrain");
+    test.assert(terrain.detach(id) && s.cast([3.0,8.0,7.0],[0.0,-10.0,0.0],0)>0.0 &&
+        f.clear(s) && !f.load(s,world,true),"detaching preserves previous snapshot only");
+    test.assert(terrain.attach(id,Broken(),8.0,8,0.0,1.0,1,1.0) &&
+        s.terrain(terrain,id,m.identity())==0,"invalid normal cancels upload");
+    test.assert(terrain.attach(id,Ramp(),8.0,512,0.0,1.0,1,1.0) &&
+        s.terrain(terrain,id,m.identity())==0,"oversized field requires a coarser sampler");
+    test.assert(terrain.attach(id,Ramp(),8.0,8,0.0,1.0,1,1.0) &&
+        s.terrain(terrain,id,m.transform(zero,[2.0,0.0,0.0],[1.0,1.0,1.0]))==0,"tilt rejected");
+    test.assert(f.load(s,world,true) && f.count()==1 && f.clear(s),"recover after invalid samples");
+    s.close();
+}
+
+var main() => {
+    exercise(p.shared);
+    if (import("std.process").arg(1)=="full") exercise(p.jolt);
+    return test.report();
+}

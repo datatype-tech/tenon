@@ -10,7 +10,7 @@ private var fail(message) => {
     return false;
 }
 
-// Both modes use the same camera, renderer, tone mapping and output paths.
+/** Both modes use the same camera, renderer, tone mapping and output paths. */
 var render(id,options,scene,block,clip) => {
     var take=import("engine.app.take").Take();
     if (!take.begin(scene,clip,options)) return fail("cannot start animation");
@@ -36,8 +36,10 @@ private var play(id,options,scene,block,take,fonts) => {
     if (options.window) controller.bind();
     var last=start;
     var clock=0.0;
-    var i=options.first;
-    if (i>0 && (options.aov_dir!="" || capture.film!="" || capture.shutter>0.0 || capture.monitor.interactive())) i--;
+    const selected=options.selection.count();
+    var saved=0;
+    var i=selected>0 ? options.selection.at(0) : options.first;
+    if (selected==0 && i>0 && (options.aov_dir!="" || capture.film!="" || capture.shutter>0.0 || capture.monitor.interactive())) i--;
     while (interactive || i<options.frames) {
         if (options.window) {
             const now=time.monotonic();
@@ -54,7 +56,7 @@ private var play(id,options,scene,block,take,fonts) => {
             }
             if (capture.monitor.visible) capture.profile.enabled=true;
             clock+=capture.monitor.stepping ? 1.0/options.fps : delta;
-            if (!capture.monitor.changed && !capture.monitor.visible && !capture.monitor.stepping && interactive && capture.weather.day.hour<0.0 && capture.weather.style=="auto" && scene.climate=="off" && !take.animated && !take.custom.ready && i>0 && options.orbit==0.0 && options.spin==0.0 && capture.history==0.0 && !capture.stage.temporal &&
+            if (!capture.monitor.changed && !capture.monitor.visible && !capture.monitor.stepping && interactive && capture.weather.day.hour<0.0 && capture.weather.style=="auto" && scene.climate=="off" && scene.fx.count()==0 && !take.animated && !take.custom.ready && i>0 && options.orbit==0.0 && options.spin==0.0 && capture.history==0.0 && !capture.stage.temporal &&
                 angle==controller.angle && distance==controller.distance && !scene.geometry.pages.pending()) {
                 time.sleep(0.016);
                 continue;
@@ -80,16 +82,20 @@ private var play(id,options,scene,block,take,fonts) => {
             return fail("cannot draw subtitles");
         if (!capture.monitor.draw(id,capture,i)) return false;
         if (options.movie() && !import("engine.app.movie").send(id,capture)) return false;
-        if (i>=options.first && options.sequence!="" && !output.frame(id,options,i)) return false;
+        if (i>=options.first && options.sequence!="" && !output.frame(id,options,i,i+1==options.frames)) return false;
         if (options.window && !capture.present(id,0,false))
             return fail("display failed");
         capture.monitor.presented(i+1);
-        i++;
+        saved++;
+        i=selected>0 && saved<selected ? options.selection.at(saved) : i+1;
     }
     if (i==0) return true;
-    if (options.movie() && take.custom.ready &&
-        !import("engine.cinematic.soundtrack").export_wave(take.custom,options.game.audio,options.start_time,i,options.fps))
-        return fail("cannot mix timeline speech");
+    if (options.game.audio!="" && take.custom.ready) {
+        const start=options.start_time+double(options.first)/options.fps;
+        if (!import("engine.cinematic.soundtrack").write_wave(take.custom,options.game.audio,
+            start,i-options.first,options.fps,options.game.wave_requested))
+            return fail("cannot mix timeline audio");
+    }
     if (!output.save(id,options)) return false;
     capture.profile.report();
     if (capture.profile.enabled && capture.radiance) import("engine.render.gi.grid").report(id);
@@ -99,6 +105,6 @@ private var play(id,options,scene,block,take,fonts) => {
     scene.textures.report();
     print("Tenon | {num}x{num} | {num} samples/pixel | {num} frame(s) | {double} s | {str}\n",
         capture.width,capture.height,capture.spp*capture.aa*capture.aa*capture.supersample*capture.supersample,
-        i,time.elapsed(start),options.output);
+        selected>0 ? saved : i,time.elapsed(start),options.output);
     return true;
 }

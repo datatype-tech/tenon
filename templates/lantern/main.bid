@@ -1,0 +1,1 @@
+var main() => import("tenon.engine.app.player").launch(import("game").Game(),"Night Quay");

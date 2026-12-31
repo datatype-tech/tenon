@@ -1,5 +1,5 @@
-// The diameter of the longest possible swept disc bounds all contacts by
-// the selected square of bins. Aliases fail the exact distance test.
+/** The diameter of the longest possible swept disc bounds all contacts by
+ * the selected square of bins. Aliases fail the exact distance test. */
 private var c=import("std.collections");
 private var math=import("std.math");
 private var sq(v) => v*v;
@@ -9,7 +9,7 @@ var Neighbors() => {
     private var zs=c.numbers();
     private var heads=c.numbers();
     private var next=c.numbers();
-    // Candidate data are reused for all trial velocities of the current agent.
+    /** Candidate data are reused for all trial velocities of the current agent. */
     var rx=c.doubles();
     var rz=c.doubles();
     var ux=c.doubles();
@@ -23,9 +23,9 @@ var Neighbors() => {
     private var span=0.0;
 
     private var bucket(x,z) => {
-        // The stride exceeds the largest column offset and the largest
-        // difference between two hashes in the search window is less than n.
-        // A remote bin can alias a searched bin, never two of them.
+        /** The stride exceeds the largest column offset and the largest
+         * difference between two hashes in the search window is less than n.
+         * A remote bin can alias a searched bin, never two of them. */
         const n=heads.length();
         const hash=(x+stride*(z%n))%n;
         return hash<0 ? hash+n : hash;
@@ -33,8 +33,8 @@ var Neighbors() => {
 
     var build(x,z,radius,speed,horizon) => {
         const count=x.length();
-        // A wider search over smaller bins pays for itself in crowded rows.
-        // Keep a separate exit threshold to avoid resizing around the cutoff.
+        /** A wider search over smaller bins pays for itself in crowded rows.
+         * Keep a separate exit threshold to avoid resizing around the cutoff. */
         range=count>=48 && tests>count*(range==2 ? 65 : 100) ? 2 : 1;
         tests=0;
         starts.clear(); counts.clear(); pairs.clear();
@@ -60,9 +60,9 @@ var Neighbors() => {
         }
     }
 
-    // Stopping order affects later contacts. Sort the short list that can
-    // actually touch this step, not every agent within the forecast horizon.
-    // Beyond 96 possible contacts, fall back to a bounded triangular scan.
+    /** Stopping order affects later contacts. Sort the short list that can
+     * actually touch this step, not every agent within the forecast horizon.
+     * Beyond 96 possible contacts, fall back to a bounded triangular scan. */
     var starts=c.numbers();
     var counts=c.numbers();
     var pairs=c.numbers();
@@ -75,8 +75,8 @@ var Neighbors() => {
         }
         pairs.set(p,j);
     }
-    // Can even an unconstrained direction reach this neighbor's projected
-    // disc? Minimize |p - tv|² - (r + t*speed)² on [0, horizon].
+    /** Can even an unconstrained direction reach this neighbor's projected
+     * disc? Minimize |p - tv|² - (r + t*speed)² on [0, horizon]. */
     private var possible(u,v,du,dv,gap,r,s,h) => {
         const a=du*du+dv*dv-s*s;
         const b=u*du+v*dv+r*s;

@@ -1,0 +1,50 @@
+/** Cross-library continuity and validation use the same matcher and pose stream as the game. */
+private var args=import("std.process");
+private var j=import("std.json");
+private var test=import("std.test");
+private var fs=import("std.fs");
+private var math=import("std.math");
+
+var main() => {
+    var model=import("engine.assets.gltf").Import(args.arg(1));
+    const rig=model.scene.rig;
+    const text=fs.read(args.arg(2));
+    const links="\"libraries\":[{\"name\":\"Sprint\",\"source\":\"Fast/Actions.match.json\"}],";
+    const source=text.replace("\"clips\":",links+"\"clips\":");
+    const root=j.parse(source);
+    const fast=text.replace("Courier.glb","../Courier.glb").replace("4.2","7.2").replace("24","16");
+    const others=j.array().append(j.parse(fast));
+    var actor=import("engine.animation.matching").Matcher();
+    test.assert(!actor.load(rig,root),"all linked documents are required for an in-memory load");
+    if (!actor.combine(rig,root,others)) {
+        test.assert(false,actor.error);
+        return test.report();
+    }
+    test.assert(actor.plan.ids.length()==6 && actor.index.count()==222 && actor.plan.columns()==42,
+        "index both libraries with the primary channel layout and sample rate");
+    test.assert(actor.advance(rig,0.0,0.0,0.0,0.0) && actor.library()=="" && actor.label=="Idle",
+        "identical costs prefer the first library");
+    test.assert(actor.advance(rig,0.0,0.0,7.2,0.0) && actor.library()=="Sprint" && actor.label=="Run" &&
+        actor.sample>=111 && actor.changes==1 && actor.weight()==0.0,"global search selects another library");
+    const query=actor.queries;
+    test.assert(actor.select("") && actor.advance(rig,0.01,0.0,7.2,0.0) && actor.library()=="" &&
+        actor.label=="Run" && actor.sample<111 && actor.queries==query+1,"scope changes interrupt a fade immediately");
+    test.assert(math.abs(actor.delta[1]-0.042)<1e-6 && actor.index.skipped>=111 &&
+        actor.index.tests+actor.index.skipped==222,"origin, displacement and skipped candidates");
+    test.assert(!actor.select("unknown") && actor.advance(rig,0.01,0.0,7.2,0.0) && actor.queries==query+1,
+        "an unknown library cannot alter the active scope");
+    test.assert(actor.select("Sprint") && actor.advance(rig,0.0,0.0,0.0,0.0) && actor.library()=="Sprint" &&
+        actor.label=="Idle" && actor.index.skipped>=111,"scope overrides the local tie break");
+    test.assert(actor.select("*") && actor.advance(rig,0.0,0.0,4.2,0.0) && actor.library()=="" &&
+        actor.label=="Run","release the filter without replacing the index");
+    const row=actor.sample;
+    test.assert(!actor.combine(rig,root,j.array().append(j.parse(text))) && actor.sample==row &&
+        actor.index.count()==222,"reject another relative model while preserving the last good search");
+    test.assert(!actor.combine(rig,root,j.array().append(j.parse(fast.replace("\"clips\":",links+"\"clips\":")))),
+        "a linked database cannot have its own links");
+    test.assert(!actor.combine(rig,j.parse(source.replace("Actions.match.json","../bad.txt")),others) &&
+        !actor.combine(rig,j.parse(source.replace("Sprint","*")),others) &&
+        !actor.combine(rig,j.parse(source.replace(links,links+links)),others),"reject malformed references");
+    model.scene.release();
+    return test.report();
+}

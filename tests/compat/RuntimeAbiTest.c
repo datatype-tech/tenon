@@ -37,7 +37,7 @@ static void* loader_symbol(const char* name) {
 #endif
 }
 
-/* A lifecycle flag cannot equal the loader's address of an export, cannot
+/** A lifecycle flag cannot equal the loader's address of an export, cannot
    serve two different exports, and cannot reject a libc name while still
    returning the real TRuntime functions before initialize. */
 static int expect_export(const char* name) {

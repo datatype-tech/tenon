@@ -1,10 +1,10 @@
+import {processors} from './ide_processors.mjs'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {setTimeout as wait} from 'node:timers/promises'
 import {browser} from './chrome.mjs'
 
-const raw=readFileSync(new URL('../../editor/ide/web/audio-data.js',import.meta.url))
-const {selection,wave,trim,mix,envelope}=await import('data:text/javascript;base64,'+raw.toString('base64'))
+import {selection,wave,trim,mix,envelope} from '../../editor/ide/web/audio-data.js'
+
 const tracks=[Float32Array.of(0,1,.5,0,-1,-1,0,0),Float32Array.of(0,0,1,-1,-1,-1,1,0)]
 const all=selection(tracks)
 const cut={...all,...trim(tracks,all),mono:true,rise:2,fall:2}
@@ -91,6 +91,15 @@ if(url)await browser(false,async({call,script,errors})=>{
     await click('#popup button')
     await until('!!app.tab.sequence?.data.speech?.length')
     assert.deepEqual(await script('app.tab.sequence.data.speech'),[[0,'Studio 剪辑.wav',0,1]])
+    /** Detect one sample of overlap, navigate to the offending cue, and clear it after repair. */
+    await evaluate('app.tab.sequence.apply(g=>{g.speech.push([.79998,"Studio 剪辑.wav",0,1])})')
+    await until('!document.getElementById("cut-audio-error").hidden')
+    assert.match(await script('document.getElementById("cut-audio-error").textContent'),/重叠/)
+    await click('#cut-audio-error')
+    assert.equal(await script('app.tab.cutPick.index'),0)
+    assert.match(await script('(async()=>{try{await app.tab.sequence.export()}catch(e){return e.message}})()'),/重叠/)
+    await evaluate('app.tab.sequence.apply(g=>{g.speech.pop()});await app.tab.sequence.checkAudio()')
+    await until('document.getElementById("cut-audio-error").hidden')
     await evaluate('window.starts=[];const fn=AudioBufferSourceNode.prototype.start;'+
         'AudioBufferSourceNode.prototype.start=function(...args){starts.push([this.buffer.length,...args]);return fn.apply(this,args)};'+
         'await app.tab.sequence.seek(.25)')
@@ -100,6 +109,44 @@ if(url)await browser(false,async({call,script,errors})=>{
     assert.equal(first[0],38400)
     assert(Math.abs(first[2]-.25)<.02&&Math.abs(first[3]-.55)<.02)
     if(await script('document.getElementById("cut-play").getAttribute("aria-pressed")==="true"'))await click('#cut-play')
+    /** Create and edit all non-dialogue lanes through the actual inspector. */
+    await call('Emulation.setDeviceMetricsOverride',{width:1250,height:840,mobile:false,deviceScaleFactor:1})
+    await evaluate('await app.tab.sequence.seek(0)')
+    await wait(250)
+    const addLane=async title=>{
+        await click('#cut-roll [aria-label="添加轨道"]')
+        await click('#popup [title="'+title+'"]')
+    }
+    async function apply(fields){
+        await evaluate('const form=document.getElementById("cut-apply").form;'+
+            'for(const [key,v] of Object.entries('+JSON.stringify(fields)+')){'+
+            'const el=form.elements["film-"+key];if(typeof v==="boolean")el.checked=v;else el.value=v}'+
+            'form.onchange()')
+        await click('#cut-apply')
+    }
+    for(const [kind,title,offset] of [['music','音乐',.1],['effects','音效',.2],['ambience','环境声',.3]]){
+        await addLane(title)
+        await apply({1:'Studio 剪辑.wav',2:1,3:offset,4:.25,5:.1,6:.1,7:true})
+        assert.deepEqual(await script('app.tab.sequence.data.'+kind),[[0,'Studio 剪辑.wav',1,offset,.25,.1,.1,true]])
+    }
+    await addLane('混音自动化')
+    await click('#modal .choice')
+    await apply({1:.5,2:'smooth'})
+    assert.deepEqual(await script('app.tab.sequence.data.mix'),[['master',[[0,.5,'smooth']]]])
+    await processors({click,script,evaluate,call,until})
+    await evaluate('window.starts=[];await app.tab.sequence.seek(.25)')
+    await click('#cut-play')
+    await until('starts.length>=4')
+    const voices=await script('window.starts')
+    assert.equal(voices.length,4)
+    for(const [i,[frames,at,offset,length]] of voices.entries()){
+        assert.equal(frames,38400)
+        assert(Math.abs(at-voices[0][1])<.02)
+        assert(Math.abs(offset-.25-.1*i)<.02&&Math.abs(length-(i?.75:.55))<.02)
+    }
+    await click('#cut-sound')
+    assert.equal(await script('document.getElementById("cut-sound").getAttribute("aria-pressed")'),'false')
+    await evaluate('app.tab.sequence.pause()')
     await evaluate('await api.save(true)')
     await open(path)
     await until('!!document.querySelector(".a-head [aria-label=录制新音频]")')

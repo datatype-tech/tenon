@@ -19,8 +19,16 @@ def run(*args, mode=None):
     env = dict(os.environ)
     if mode:
         env["TENON_TEST_RENDERER"] = mode
-    process = subprocess.run(args, check=False, cwd=tmp, env=env, capture_output=True,
-                             text=True, timeout=250)
+    # Nine independent documents each compile a fresh shader set on software WebGPU.
+    limit = 480 if mode == "gpu" else 250
+    if mode == "gpu":
+        env.setdefault("TENON_BROWSER_TIMES", "1")
+    try:
+        process = subprocess.run(args, check=False, cwd=tmp, env=env, capture_output=True,
+                                 text=True, timeout=limit)
+    except subprocess.TimeoutExpired as error:
+        progress = (error.stdout or b"") + (error.stderr or b"")
+        raise AssertionError(f"{args} exceeded {limit}s\n{progress[-3000:].decode(errors='replace')}") from error
     log = process.stdout + process.stderr
     assert process.returncode == 0 and "VUID-" not in log, (args, process.returncode, log)
     return log

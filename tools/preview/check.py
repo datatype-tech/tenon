@@ -31,13 +31,13 @@ class Gallery(HTMLParser):
 def verify(folder):
     source = Path(__file__).parent
     page = Gallery()
-    page.feed((source / "index.html").read_text())
+    page.feed((source / "gallery.html").read_text())
     files = {name: digest for digest, name in
              (line.split() for line in (source / "media.sha256").read_text().splitlines())}
     assert page.apps == {"/editor/", "/play/"}
     assert files and page.assets == files.keys(), page.assets.symmetric_difference(files)
     if folder:
-        for name in ("preview.css", "index.html"):
+        for name in ("preview.css", "gallery.html"):
             assert (folder / name).read_bytes() == (source / name).read_bytes(), name
         for name, digest in files.items():
             assert sha256((folder / name).read_bytes()).hexdigest() == digest, name

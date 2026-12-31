@@ -1,4 +1,4 @@
-// Start a local server with 'tenon room'. For Web, add --origin http://127.0.0.1:8080.
+/** Start a local server with 'tenon room'. For Web, add --origin http://127.0.0.1:8080. */
 private const endpoint="http://127.0.0.1:27810/room";
 private var debug=import("tenon.engine.debug.script");
 private var json=import("std.json");
@@ -11,8 +11,8 @@ private var number(n) => json.from_integer(n).encode();
 private var steer(delta) => math.max(-1.0,math.min(1.0,delta*1.7));
 
 var Game() => {
+    private var room=import("session").Room();
     var scene=import("tenon.engine.render.scene").Scene();
-    private var room=import("tenon.engine.networking.room").Room();
     private var fonts=import("tenon.engine.ui.fonts").Fonts();
     private var lights=lists.numbers();
     private var players=lists.numbers();
@@ -23,13 +23,13 @@ var Game() => {
     private var armed=false;
     private var circuit=import("signals").Circuit();
     private var population=import("tenon.engine.ui.counter").Counter("","  /  8");
+    private var tags=import("tenon.engine.ui.counter").Counter("TAG  ","");
     private var hud=true;
     private var zh=false;
     private var warm=0;
     private var cool=0;
     private var dark=0;
     private var lamp(color) => scene.surface(color,0.05,0.31,0.0,1.5,m.mul(color,3.4),0,1.0,zero,0.0);
-
     private var framing=10.6;
     private var lanterns=lists.numbers();
     private var build() => {
@@ -85,6 +85,8 @@ var Game() => {
         const pad=options.game.pad;
         pad.orbit();
         if (!pad.hint("WASD",zh ? "移动" : "Move") || !pad.hint("Space",zh ? "信标" : "Signal") ||
+            !pad.hint("K",zh ? "标记" : "Tag") ||
+            !pad.button("right","dash","◎",zh ? "标记" : "Tag") ||
             !pad.button("left","left","‹",zh ? "左" : "Left") ||
             !pad.button("left","right","›",zh ? "右" : "Right") ||
             !pad.button("right","aim-up","↑",zh ? "前" : "Forward") ||
@@ -93,16 +95,20 @@ var Game() => {
         if (hud && !fonts.open(import("tenon.engine.assets.library").root()+"/game/fonts")) return false;
         if (!this.build()) return false;
         if (!circuit.open(options,scene,dark,warm,cool)) return false;
-        room.connect_beacons(endpoint,"yard");
+        this.join_room();
         return true;
     }
 
     var step(command) => {
         tick++;
         if (room.state=="error") {
-            if (command.jump || command.reset) room.connect_beacons(endpoint,"yard");
+            if (command.jump || command.reset) this.join_room();
         } else {
             if (command.jump) armed=!armed;
+            if (command.dash && room.count()>1) {
+                const direction=import("signals").direction(room,command);
+                room.tag(direction[0],direction[1]);
+            }
             room.update(1.0/60.0,command.move,-command.aim,(armed || command.fire) ? 1 : 0);
         }
         peak=math.max(peak,room.count());
@@ -113,11 +119,19 @@ var Game() => {
             scene.world.set_geometry(plates.get(0),"ring",bits%2!=0 ? cool : warm);
             scene.world.set_geometry(plates.get(1),"ring",bits>=2 ? cool : warm);
         }
-        if (debug.tracking("yard")) debug.mark("yard","game.bid",116,json.object()
+        if (debug.tracking("yard")) debug.mark("yard","game.bid",123,json.object()
+            .put("tags",json.from_integer(room.score(room.local()))).put("contact",json.from_integer(room.tagged()))
             .put("players",json.from_integer(room.count())).put("ack",json.from_integer(room.acknowledged()))
+            .put("committed",json.from_integer(room.committed())).put("applied",json.from_integer(room.applied_at()))
             .put("tickServer",json.from_integer(room.tick())).put("linked",json.from_integer(circuit.solved ? 1 : 0))
             .put("correction",json.from_number(room.correction())).put("error",json.from_integer(room.error)));
         return true;
+    }
+    /** Set 2..8 to use a public queue instead of the named room. */
+    private var join_room() => {
+        const seats=0;
+        if (seats==0) return room.connect_tag(endpoint,"yard");
+        return room.connect_match(endpoint,"yard","tag",seats);
     }
     var pilot() => {
         var cmd=import("tenon.engine.gameplay.command").Command();
@@ -126,6 +140,7 @@ var Game() => {
         cmd.move=steer((room.local()%2==0 ? -4.0 : 4.0)-p[0]);
         cmd.aim=steer(p[1]-1.5);
         cmd.fire=true;
+        cmd.dash=room.score(room.local())<1;
         return cmd;
     }
     private var panel(c) => {
@@ -134,6 +149,8 @@ var Game() => {
         c.disk(16.0,21.0,2.1,color,255);
         c.text(fonts.latin,"S I G N A L   Y A R D",25.0,24.0,7.5,0,0xfff3d6,255);
         c.text(fonts.latin,population.read(room.count()),c.center*2.0-17.0,24.0,8.0,2,color,255);
+        if (room.state=="playing" && room.count()>1)
+            c.text(fonts.latin,tags.read(room.score(room.local())),14.0,42.0,8.0,0,0xffcf85,255);
         var text=zh ? "分别进入两个圆环，按下信标键" : "Take one circle each and toggle your signal";
         if (room.state=="error") text=zh ? "未连接，按信标键重试" : "Offline   /   Signal to reconnect";
         else if (room.state=="joining") text=zh ? "连接中" : "Joining";
@@ -143,6 +160,7 @@ var Game() => {
         c.fit(zh ? fonts.han : fonts.latin,text,c.center,c.bottom-23.0,8.8,189.0,1,color,255);
     }
     var draw(frame,capture) => {
+        capture.interpolate=room.state=="playing";
         circuit.animate(scene,tick);
         var extent=framing;
         var spread=15.8;
@@ -174,6 +192,7 @@ var Game() => {
     var audio(samples) => circuit.sound.advance(samples);
     var live(seconds) => circuit.sound.pump(seconds);
     var stats() => {
+        print("Tags | {num} points | {num} contact\n",room.score(room.local()),room.tagged());
         print("Signal Yard | {str} | {num} players | {num} ack | {num} linked | {num} error\n",
               room.state,peak,room.acknowledged(),circuit.solved ? 1 : 0,room.error);
     }

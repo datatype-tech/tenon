@@ -39,7 +39,7 @@ def requested(sdk, project):
         name = line.strip()
         if not name or name.startswith("#"):
             continue
-        if not re.fullmatch(r"(?:[A-Za-z0-9_-]+/)+[A-Za-z0-9_-]+\.(?:ttf|wav|ogg|glb|tnm|json|tnam|tnav)", name):
+        if not re.fullmatch(r"(?:[A-Za-z0-9_-]+/)+[A-Za-z0-9_-]+\.(?:ttf|wav|ogg|glb|tnm|json|tnam|tnav|tnfx)", name):
             raise ValueError(f"{manifest}:{n}: invalid SDK asset {name!r}")
         path = sdk / "samples" / name
         if path.is_symlink() or not path.is_file() or path.resolve() != path.absolute():

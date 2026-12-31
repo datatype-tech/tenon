@@ -1,5 +1,5 @@
-// A region holds a main level plus spatially overlapping sublevels. Collect
-// all declarations before glTF import so identical models can share geometry.
+/** A region holds a main level plus spatially overlapping sublevels. Collect
+ * all declarations before glTF import so identical models can share geometry. */
 private var c=import("std.collections");
 private var path=import("std.path");
 private var std=import("std");
@@ -58,7 +58,8 @@ private var remap(props,key,world,prefix) => {
     const value=props.get(key);
     if (value.kind()!="string") return value;
     const text=value.string();
-    if (key=="material") return json.from_string(prefix+text);
+    if (key=="material" || import("engine.assets.map_links").source_key(key))
+        return json.from_string(prefix+text);
     if (text.starts_with("$") && world.find(text.slice(1,text.length()))>0)
         return json.from_string("$"+prefix+text.slice(1,text.length()));
     return value;

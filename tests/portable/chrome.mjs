@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-// Chrome's local debugging pipe uses NUL-terminated UTF-8 JSON. No port
-// file, HTTP discovery or polling of a half-created tab on a busy runner.
+/** Chrome's local debugging pipe uses NUL-terminated UTF-8 JSON. No port
+ * file, HTTP discovery or polling of a half-created tab on a busy runner. */
 function channel(child) {
     const [input, output] = child.stdio.slice(3);
     const pending = new Map(), errors = [];
@@ -50,33 +50,48 @@ function channel(child) {
     return {send, errors, stop};
 }
 
-// Page.reload acknowledges the command before the old execution context
-// goes away. Wait for the main frame to commit and parse the new document.
-export async function reload(call, options={}) {
+/** Identify a Chrome execution context replaced by a page transition. */
+export const contextChanged = error =>
+    /Inspected target navigated|Execution context was destroyed|Cannot find context with specified id/.test(error.message);
+
+/** Perform the action once. Wait for a new main document, even on delayed IndexedDB commits. */
+export async function navigate(call, action) {
     const loader = async () => (await call('Page.getFrameTree')).frameTree.frame.loaderId;
     const before = await loader();
-    await call('Page.reload', options);
-    for (let i = 0; i < 400; i++) {
+    try {
+        await action();
+    } catch (error) {
+        if (!contextChanged(error)) throw error;
+    }
+    for (let i = 0; i < 900; i++) {
         await wait(50);
         const current = await loader();
         if (!current || current === before) continue;
-        const {result} = await call('Runtime.evaluate', {expression:'document.readyState'});
-        if (['interactive','complete'].includes(result?.value)) return;
+        try {
+            const {result} = await call('Runtime.evaluate', {expression:'document.readyState'});
+            if (['interactive','complete'].includes(result?.value) && await loader() === current) return;
+        } catch (error) {
+            /** Only the side-effect-free readiness query may be retried during navigation. */
+            if (!contextChanged(error)) throw error;
+        }
     }
     throw Error('Chrome did not finish loading a new main frame');
 }
 
+/** Reload the current page and wait for the new frame to finish parsing. */
+export const reload = (call, options={}) => navigate(call, () => call('Page.reload', options));
+
 export async function browser(gpu, test, simulatedInput=false) {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tenon-browser-'));
-    // GPU tests run inside Chrome's own ANGLE/Vulkan loader. The Linux CPU
-    // negative test deliberately sets invalid system ICD paths in the parent.
+    /** GPU tests run inside Chrome's own ANGLE/Vulkan loader. The Linux CPU
+     * negative test deliberately sets invalid system ICD paths in the parent. */
     const env = {...process.env};
     for (const key of ['VK_INSTANCE_LAYERS','VK_DRIVER_FILES','VK_ICD_FILENAMES']) delete env[key];
     const child = spawn(process.env.CHROME || 'google-chrome', [
         ...(simulatedInput ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] : []),
         '--headless', ...(gpu ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
             '--enable-unsafe-webgpu','--enable-features=Vulkan','--disable-vulkan-surface'] :
-            ['--disable-gpu']), '--disable-background-networking', '--no-proxy-server',
+            ['--disable-gpu']), '--disable-background-networking', '--disable-component-update', '--no-proxy-server',
         '--remote-debugging-pipe', '--user-data-dir=' + profile, '--disable-dev-shm-usage',
         '--no-first-run','--no-default-browser-check',
         ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), 'about:blank'
@@ -90,17 +105,25 @@ export async function browser(gpu, test, simulatedInput=false) {
         const {sessionId} = await send('Target.attachToTarget', {targetId: page.targetId, flatten: true});
         clearTimeout(startup);
         const call = (method, params) => send(method, params, sessionId);
-        async function script(expression) {
-            const r = await call('Runtime.evaluate', {expression, awaitPromise:true, returnByValue:true, userGesture:true});
+        const runner = invoke => async expression => {
+            const r = await invoke('Runtime.evaluate', {expression, awaitPromise:true, returnByValue:true, userGesture:true});
             if (r.exceptionDetails) throw r.exceptionDetails;
             return r.result.value;
+        };
+        async function newPage(url) {
+            const {targetId} = await send('Target.createTarget', {url:'about:blank'});
+            const target = await send('Target.attachToTarget', {targetId, flatten:true});
+            const invoke = (method, params) => send(method, params, target.sessionId);
+            for (const name of ['Page','Runtime','Log']) await invoke(name+'.enable');
+            await invoke('Page.navigate', {url});
+            return {call:invoke,script:runner(invoke),close:()=>send('Target.closeTarget',{targetId})};
         }
-        await test({call,script,errors});
+        await test({call,script:runner(call),errors,newPage});
         assert.deepEqual(errors, []);
     } finally {
         clearTimeout(startup);
-        // Let Chrome flush its profile and stop its utility processes before
-        // removing Default/. Killing only the parent can race their final writes.
+        /** Let Chrome flush its profile and stop its utility processes before
+         * removing Default/. Killing only the parent can race their final writes. */
         send('Browser.close').catch(() => child.kill('SIGTERM'));
         const timer = setTimeout(() => child.kill('SIGKILL'), 5000);
         await closed;

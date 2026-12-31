@@ -1,49 +1,13 @@
 private var api=import("native.portable");
 private var scripts=import("engine.debug.script");
 private var bridge=import("engine.portable.script");
-private var frame=import("engine.portable.frame");
+private var inspection=import("engine.portable.inspection");
 private var input=import("engine.gameplay.command");
 private var math=import("std.math");
 private var io=import("std.io");
 
-private var Config() => {
-    var capture=frame.Capture();
-    var game=import("engine.app.play").Settings();
-    var window=true;
-    var lod=2;
-    var read() => {
-        capture.width=api.option(0); capture.height=api.option(1);
-        game.demo=api.option(2)==1;
-        game.language_set=api.option(3)>=0;
-        game.chinese=api.option(3)!=1;
-        game.hud=api.option(4)==0;
-        game.intro=api.option(5)==1;
-        capture.weather.wind=api.option(6)<0 ? -1.0 : api.option(6)/1000000.0;
-        const code=api.option(7);
-        game.weather_set=code>=0;
-        if (code>=0 && code<frame.styles.length()) capture.weather.style=frame.styles[code];
-        lod=api.option(8);
-        game.muted=api.option(9)==1;
-        game.settings=api.option(10)==1;
-        if (api.option(11)==1) game.record="record.tnr";
-        if (api.option(12)==1) game.replay="replay.tnr";
-        if (api.option(13)==1) game.save_dir="saves";
-        window=api.option(15)==0;
-        if (api.option(16)==1) game.audio="record.wav";
-        game.layout=api.option(17);
-        game.live_audio=api.option(18)==0;
-        if (api.option(19)==1) game.resume="replay.tnr";
-        game.resume_tick=api.option(20);
-        capture.detail=api.option(21)/1000000.0;
-        const error=game.check(window);
-        if (error!="") io.write_error("Tenon: "+error+"\n");
-        if (error=="") capture.weather=game.prepare(capture.weather);
-        return error=="";
-    }
-}
-
 private var down(bits,mask) => bits/mask%2!=0;
-// Bid quantizes the final values once, after applying the deadzone.
+/** Bid quantizes the final values once, after applying the deadzone. */
 private var stick(value,zone) => {
     const x=math.min(1.0,math.abs(value/32767.0));
     return math.max(0.0,(x-zone)/(1.0-zone))*(value<0 ? -1.0 : 1.0);
@@ -112,22 +76,30 @@ private var run(game,cfg) => {
     if (!recorded.start(game,cfg.game,track,api.progress)) return false;
     var modal=false;
     while (!replay || ticks<cfg.game.tape.ticks) {
-        if (dual && modal!=(cfg.game.menu.count()>0)) {
+        if (dual && modal!=(cfg.game.menu.count()>0 || touch.navigating())) {
             modal=!modal;
             if (api.pad(-4,modal ? 1 : 0,"","")!=1) return false;
         }
         const budget=api.pump();
         if (budget<0) return false;
+        /** An editor redraw is allowed only at the event pump. It must not sample input,
+         * consume a replay command, advance the simulation or mix another audio block. */
+        if (budget==0 && inspection.redrawing()) {
+            if (!game.draw(1,capture) || !cfg.game.overlay.composite(1,capture,cfg.game.chinese) ||
+                api.show()!=1) return false;
+            continue;
+        }
         const edge=api.input(1);
-        if (budget==0 || (down(edge,131072) && !cfg.game.menu.events.modal())) break;
-        // Output can change on fullscreen, DPI or window resize.
+        if (budget==0 || (down(edge,131072) && !cfg.game.menu.events.modal() && !touch.navigating())) break;
+        /** Output can change on fullscreen, DPI or window resize. */
         capture.width=api.option(0); capture.height=api.option(1);
         cfg.capture.width=capture.width; cfg.capture.height=capture.height;
         const steps=replay ? math.min(budget,cfg.game.tape.ticks-ticks) : budget;
         if (!replay && !cfg.game.demo) {
             cfg.game.pad.update(api.input(6));
+            const navigation=touch.navigate(cfg.game.overlay,cfg.game.menu.count()>0,capture.width,capture.height,edge);
             const captured=touch.sample(cfg.game.overlay,cfg.game.menu.count()>0,capture.width,capture.height,
-                down(edge,32768),down(edge,65536),api.input(8),api.input(9),api.input(2),api.input(3));
+                down(edge,32768),down(edge,65536),api.input(8),api.input(9),api.input(2),api.input(3)) || navigation;
             if (dual) {
                 if (api.input(15)!=0) look.clear();
                 if (cfg.game.menu.count()>0 || captured) look.clear();
@@ -155,6 +127,7 @@ private var run(game,cfg) => {
                 cmd.ui=cfg.game.demo ? 0 : cfg.game.menu.events.consume();
             }
             if (track && !recorded.capture(cmd.encode(),cmd.ui,cmd.look_code())) return false;
+            cmd=import("engine.gameplay.rules").step(cmd);
             if (scripts.enabled()) {
                 if (!scripts.begin(ticks+cfg.game.resume_tick+1)) return false;
                 scripts.input(cmd);
@@ -169,8 +142,8 @@ private var run(game,cfg) => {
             io.write_error("Tenon: cannot save replay\n");
         capture.weather.time=(ticks+cfg.game.resume_tick)/60.0;
         if (cfg.window && !game.live(0.09)) return false;
-        // A saturated browser GPU should not block input, simulation or
-        // audio. Fixed-length runs and debugger steps always draw.
+        /** A saturated browser GPU should not block input, simulation or
+         * audio. Fixed-length runs and debugger steps always draw. */
         if (!paused && api.input(10)!=0 && (!replay || ticks<cfg.game.tape.ticks)) continue;
         if (!game.draw(1,capture) || !cfg.game.overlay.composite(1,capture,cfg.game.chinese) ||
             api.show()!=1) return false;
@@ -181,15 +154,21 @@ private var run(game,cfg) => {
 }
 
 var launch(entry,title) => start(entry,title,false);
-var start(entry,title,filmic) => {
+var start(entry,title,filmic) => play(import("engine.gameplay.loop").Game(entry),title,filmic);
+
+/** Keep the caller's game behind its interface when crossing the player boundary.
+ * WebAssembly lowers each nested value field to another parameter. */
+var play(game,title,filmic) => {
     if (filmic && api.filmic()!=1) return 1;
-    if (api.open(title)!=1) return 1;
-    var cfg=Config();
+    const status=api.open(title);
+    if (status==2) return 0;
+    if (status!=1) return status<0 ? -status : 1;
+    var cfg=import("engine.portable.settings").Config();
     cfg.capture.filmic=filmic;
     if (!cfg.read() || !bridge.configure()) { api.close(); return 2; }
-    var game=import("engine.gameplay.loop").Game(entry);
     var profile=import("engine.gameplay.bindings").Profile();
-    const ok=cfg.game.overlay.open(cfg.game.hud) && game.begin(cfg) && profile.read() && cfg.game.pad.publish(api.pad) &&
+    const ok=cfg.game.overlay.open(cfg.game.hud) && import("engine.gameplay.rules").open() &&
+        game.begin(cfg) && profile.read() && cfg.game.pad.publish(api.pad) &&
         profile.publish(api.pad) && run(game,cfg);
     const done=game.end(ok);
     cfg.game.overlay.close();

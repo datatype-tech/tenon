@@ -60,8 +60,8 @@ try{
     rmSync(folder,{recursive:true,force:true})
 }
 
-// Compare with independently composed rotations and translations, including
-// negative scale, singular orientations and non-representable shear.
+/** Compare with independently composed rotations and translations, including
+ * negative scale, singular orientations and non-representable shear. */
 function mul(a,b){
     return a.map((_,i)=>{
         const j=i-i%4,k=i%4

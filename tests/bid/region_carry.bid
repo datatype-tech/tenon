@@ -1,0 +1,88 @@
+private var test=import("std.test");
+private var core=import("engine.core.world");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var carry=import("engine.assets.carry");
+
+private var equal(a,b) => {
+    for (k in 0..12) if (math.abs(a[k]-b[k])>1e-9) return false;
+    return true;
+}
+private var shift(x) => m.transform([x,0.0,0.0],[0.0,0.0,0.0],[1.0,1.0,1.0]);
+
+/** A local enabled bit must survive even when an untracked parent hides the entity. */
+private var journey() => {
+    var memory=carry.State();
+    var left=core.World();
+    var middle=core.World();
+    var right=core.World();
+    const root=left.spawn("West",0);
+    left.show(root,false);
+    const actor=left.spawn("Actor",root);
+    const lamp=left.spawn("Camera",actor);
+    const gate=left.spawn("Door",root);
+    const icon=left.spawn("Marker",0);
+    left.set_local(root,m.transform([1.0,0.0,3.0],[5.0,30.0,-20.0],[1.0,2.0,1.0]));
+    left.set_local(actor,shift(17.0));
+    left.set_local(lamp,shift(-3.0));
+    left.set_local(gate,shift(3.0));
+    left.show(gate,false);
+    left.show(icon,false);
+    const base=right.spawn("East",0);
+    const newActor=right.spawn("Actor",base);
+    const gap=right.spawn("Mount",newActor);
+    const camera=right.spawn("Camera",gap);
+    const door=right.spawn("Door",base);
+    const marker=right.spawn("Marker",0);
+    right.set_local(base,m.transform([7.0,-2.0,-6.0],[-18.0,23.0,90.0],[-1.0,0.3,1.0]));
+    right.set_local(gap,shift(15.0));
+    right.set_local(marker,shift(9.0));
+    right.show(newActor,false);
+    test.assert(memory.track("Camera","world",true) && memory.track("Actor","world",true) &&
+        memory.track("Door","local",false) && memory.track("Marker","none",true),"opt in channels");
+    memory.transfer(left,middle);
+    test.assert(memory.restored==0 && memory.skipped==0 && memory.status("Door")==0,"absent entities");
+    memory.transfer(middle,right);
+    test.assert(memory.restored==4 && memory.status("Camera")==1,"recall after intervening region");
+    test.assert(equal(left.transform(actor),right.transform(newActor)) &&
+        equal(left.transform(lamp),right.transform(camera)),"inverse parents even for nested absolute poses");
+    test.assert(right.visible(camera) && right.visible(newActor),"preserve own flag");
+    test.assert(right.visible(door) && equal(right.local(door),shift(3.0)),"only local matrix");
+    test.assert(!right.visible(marker) && equal(right.local(marker),shift(9.0)),"only visibility");
+    right.set_local(door,shift(12.0));
+    memory.transfer(right,left);
+    test.assert(!left.enabled(gate) && equal(left.local(gate),shift(12.0)),"last edit wins");
+    memory.clear();
+    test.assert(memory.status("Door")==0 && memory.count()==0 && memory.track("Door","local",true),"reopen");
+}
+
+/** A singular parent cannot represent every world pose. Retain the last valid sample. */
+private var unavailable() => {
+    var memory=carry.State();
+    var left=core.World();
+    var other=core.World();
+    const actor=left.spawn("Hero",0);
+    left.set_local(actor,shift(7.0));
+    left.show(actor,false);
+    const flat=other.spawn("Flat",0);
+    const peer=other.spawn("Hero",flat);
+    other.set_local(flat,m.transform([0.0,0.0,0.0],[0.0,0.0,0.0],[1.0,0.0,1.0]));
+    test.assert(memory.track("Hero","world",true),"track absolute");
+    memory.transfer(left,other);
+    test.assert(memory.skipped==1 && memory.status("Hero")== -1 && other.enabled(peer) &&
+        equal(other.local(peer),m.identity()),"skip whole record on failure");
+    left.set_local(actor,shift(0.0));
+    memory.transfer(other,left);
+    test.assert(memory.skipped==0 && equal(left.local(actor),shift(7.0)),"retry prior good sample");
+}
+
+var main() => {
+    journey();
+    unavailable();
+    var state=carry.State();
+    test.assert(!state.track("Game","local",true) && !state.track("Bad-Key","world",true) &&
+        !state.track("Door","global",true) && !state.track("Hero","none",false),"invalid declaration");
+    for (i in 0..512) if (!state.track("Name"+import("std.json").from_integer(i).encode(),"local",true)) return 1;
+    test.assert(state.count()==512 && !state.track("More","local",true),"fixed capacity");
+    return test.report();
+}

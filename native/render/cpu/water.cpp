@@ -103,7 +103,7 @@ struct Film {
         }
     }
 };
-} // namespace
+} /** namespace */
 
 extern "C" int run_water(Frame* f) {
     if (!f->climate.count || !cpu_prepare_scene(f)) return 0;

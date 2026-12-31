@@ -32,7 +32,8 @@ def play(target, *cmd):
         log = run(*cmd, "--headless", *options,
                   "--ticks", "2", "--stride", "1", "--no-audio", "--save-dir", target,
                   "--renderer", "software", "--capture", f"{target}-{word}.png",
-                  "--trace", f"{target}-{word}.json", "--watch", "step:tick==2")
+                  "--trace", f"{target}-{word}.json", "--watch",
+                  "step:tick==2" if default else "logic.Counter:var.ticks==2")
         with Image.open(root / f"{target}-{word}.png") as img:
             assert img.size == ((320, 180) if default else (240, 135))
             # A monochrome display pass must never desaturate the game's interface.
@@ -44,6 +45,10 @@ def play(target, *cmd):
         assert actual == ([320, 180, 159, "fxaa", "mono", 8] if default else [240, 135, 128, "off", "off", 1]), actual
         marks = [e["args"] for e in events if e["cat"] == "tenon.script"]
         assert len(marks) == 1 and marks[0]["frame"] == 1 and marks[0]["script"]["tick"] == 2, marks
+        if not default:
+            script = marks[0]["script"]
+            assert script["point"] == "logic.Counter" and script["values"]["next"] == "Look"
+            assert script["values"]["var.ticks"] == 2
         assert "Adventure | " + word in log, log
         assert json.loads((root / target / "adventure.json").read_bytes()) == expected
 
@@ -65,6 +70,21 @@ with tempfile.TemporaryDirectory(prefix="tenon-progress-") as work:
     graphics = {"version": 1, "width": 320, "rays": 159, "aa": "fxaa", "anisotropy": 8,
                 "dlss": "prefer", "filter": "mono", "strength": 100}
     (game / "assets/tenon.graphics.json").write_text(json.dumps(graphics))
+    logic = {"version": 1, "nodes": [
+        {"id": "Frame", "op": "event", "key": "tick", "next": "Counter"},
+        {"id": "Counter", "op": "add", "key": "ticks", "value": 1, "next": "Look"},
+        {"id": "Look", "op": "call", "key": "Sensitivity", "field": "look", "value": 2, "next": "Aim"},
+        {"id": "Aim", "op": "command", "key": "pitch", "source": "look"},
+        {"id": "Sensitivity", "op": "function", "key": "ticks", "input": "axis", "output": "axis", "next": "Scale"},
+        {"id": "Scale", "op": "multiply", "scope": "Sensitivity", "key": "ticks", "value": 0.375, "next": "Result"},
+        {"id": "Result", "op": "return", "scope": "Sensitivity", "source": "ticks"}]}
+    (game / "assets/tenon.logic.json").write_text(json.dumps(logic))
+    behavior = {"version": 1, "root": "Plan", "blackboard": {"ticks": 0, "count": 0},
+                "inputs": {"ticks": "logic.ticks"},
+                "nodes": [{"id": "Plan", "op": "sequence", "children": ["Count", "Walk"]},
+                          {"id": "Count", "op": "add", "key": "count", "value": 1},
+                          {"id": "Walk", "op": "task"}]}
+    (game / "assets/tenon.behavior.json").write_text(json.dumps(behavior))
     hud = {"version": 1, "widgets": [
         {"type": "meter", "id": "Health", "w": 80, "h": 16, "x": 10, "y": 10, "value": 0.5,
          "color": "#0d57a4", "track": "#ab4528"},

@@ -1,12 +1,15 @@
-// Render the saved model through the same decoder as a level. Camera and
-// animation edits belong to the tab, and only affect this disposable view.
-import {act,state as S,api,el,btn,span,icon,debounce,stem,download,dirty,base} from './core.js'
+/** Render the saved model through the same decoder as a level. Camera and
+ * animation edits belong to the tab, and only affect this disposable view. */
+import {tr,act,state as S,api,el,btn,span,icon,debounce,stem,download,dirty,base} from './core.js'
+import {bakeLabel,bakeMesh} from './tvg-bake.js'
+import {openMatch} from './match-data.js'
+import {openRig} from './rig-data.js'
 import {gestures} from './model-camera.js'
 import {rememberMesh} from './clips.js'
 import {transport} from './model-motion.js'
 
 const fmt=n=>Number(n).toLocaleString()
-const gears=[['Orbit','环绕模型'],['Move','平移']]
+const gears=[['Orbit',tr('环绕模型','Orbit model')],['Move',tr('平移','Translation')]]
 export function showModel(t,host) {
     const shot=t.shot??={clip:'',time:0,camera:null}
     const wrap=el('div','model-view stack'),stage=el('div','model-stage'),image=el('img')
@@ -26,9 +29,16 @@ export function showModel(t,host) {
             b.setAttribute('aria-pressed',mode===i)
             return b
         })
-        button=btn('Download','保存预览 PNG',()=>download(image.src,stem(t.path)+'.png'))
+        button=btn('Download',tr('保存预览 PNG','Save preview PNG'),()=>download(image.src,stem(t.path)+'.png'))
         button.disabled=!image.src
-        hud.replaceChildren(...buttons,btn('Scan','重置视角',reset),btn('RefreshCw','重新载入已保存的模型',()=>{player?.invalidate();render()}),button)
+        const rig=t.path.startsWith('assets/')?[btn('Route',tr('打开骨骼控制','Open rig'),()=>openRig(t.path))]:[]
+        if(act.model(t)){
+            const bake=btn('Layers',bakeLabel,()=>{player?.stop();return bakeMesh(t.path)})
+            bake.classList.add('bake-mesh')
+            rig.unshift(bake)
+        }
+        if(rig.length)rig.push(btn('Activity',tr('打开动作匹配','Open motion matching'),()=>openMatch(t.path)))
+        hud.replaceChildren(...buttons,...rig,btn('Scan',tr('重置视角','Reset view'),reset),btn('RefreshCw',tr('重新载入已保存的模型','Reload saved model'),()=>{player?.invalidate();render()}),button)
     }
     function present({blob,image:data}){
         if(src)URL.revokeObjectURL(src)
@@ -41,7 +51,7 @@ export function showModel(t,host) {
         player?.stop();player?.sync(false)
         shot.shape=shape()
         const id=++request
-        status('光追模型…')
+        status(tr('光追模型…','Ray tracing model…'))
         try{
             const response=await api('model',{path:t.path,width:S.settings.preview,...shot})
             if(!current()||id!==request)return
@@ -52,7 +62,7 @@ export function showModel(t,host) {
             rememberMesh(t.path,t.mesh)
             t.lens=model.camera
             t.dimensions=model.width+' × '+model.height
-            count.textContent=(dirty(t)?'已保存版本 · ':'')+(model.backend==='cpu'?'CPU':model.backend)+' · '+fmt(model.triangles)+' 三角形'
+            count.textContent=(dirty(t)?tr('已保存版本 · ','Saved version · '):'')+(model.backend==='cpu'?'CPU':model.backend)+' · '+fmt(model.triangles)+tr(' 三角形',' triangles')
             busy.hidden=true
             count.hidden=false
             if(mesh.clips.length){
@@ -62,8 +72,8 @@ export function showModel(t,host) {
             if(!S.asset)act.drawInspector()
         }catch(e){
             if(!current()||id!==request)return
-            busy.replaceChildren(icon('CircleAlert',15),span(e.message||'模型渲染失败'),
-                btn('RotateCcw','恢复绑定姿势',()=>{shot.clip='';shot.time=0;reset()}))
+            busy.replaceChildren(icon('CircleAlert',15),span(e.message||tr('模型渲染失败','Model render failed')),
+                btn('RotateCcw',tr('恢复绑定姿势','Restore bind pose'),()=>{shot.clip='';shot.time=0;reset()}))
             busy.classList.add('error')
         }
     }

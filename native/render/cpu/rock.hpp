@@ -20,7 +20,7 @@ inline double noise(double x, double y) {
     double b = random_cell(n + 4099) * (1 - u) + random_cell(n + 4100) * u;
     return a * (1 - v) + b * v;
 }
-} // namespace rock
+} /** namespace rock */
 
 inline V geology(const Material& m, V p) {
     using namespace rock;
@@ -39,9 +39,10 @@ inline V geology(const Material& m, V p) {
         double line = 1 - smooth(0, 0.11, std::min(h, 1 - h));
         double wash = noise(4.8 * a, 0.73 * b + 0.2 * detail);
         value = std::clamp(0.34 * base + 0.24 * detail + 0.24 * grain + 0.18 * grit + 0.25 * wash -
-                               0.15 + 0.36 * line * smooth(0.1, 0.74, detail), 0.0, 1.0);
+                               0.15 + 0.36 * line * smooth(0.1, 0.74, detail),
+                           0.0, 1.0);
     }
     return mix(xyz(m.color), xyz(m.pattern), value * m.pattern.w);
 }
-} // namespace tenon
+} /** namespace tenon */
 #endif

@@ -1,5 +1,5 @@
-// Off-mesh actions have one public id and one or two directed arcs.
-// Endpoints store XZ on named cells so a floor can never switch implicitly.
+/** Off-mesh actions have one public id and one or two directed arcs.
+ * Endpoints store XZ on named cells so a floor can never switch implicitly. */
 private var c=import("std.collections");
 private var std=import("std");
 private var geo=import("engine.navigation.surface");

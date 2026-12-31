@@ -6,12 +6,13 @@
 extern "C" {
 #endif
 
-/* Frame-local input to the optional parallel film kernels. Begin returns
+/** Frame-local input to the optional parallel film kernels. Begin returns
  * 2 for the Bid implementation, 1 for the parallel path and 0 on error. */
 int32_t tenon_environment_begin(int64_t frame, int32_t active, double time, double speed,
                                 double rain, double cloud, double flash, double density,
                                 double fog_start);
-int32_t tenon_environment_cycle(int64_t frame, double stars, double fill, double r, double g, double b);
+int32_t tenon_environment_cycle(int64_t frame, double stars, double fill, double r, double g,
+                                double b);
 int32_t tenon_environment_scatter(int64_t frame, int32_t slot, double gain);
 int32_t tenon_environment_color(int64_t frame, int32_t slot, double r, double g, double b);
 int32_t tenon_environment_water(int64_t frame, int32_t object, int32_t kind, double level,

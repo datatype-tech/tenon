@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+
+/** Check asynchronous device samples against the originating frame. */
+export function verifyMetrics(native, b, stats, decode, csv) {
+    const first=b.byId.get(0),last=b.byId.get(2);
+    assert.equal(last.gpuRR,.83);
+    assert.equal(stats(b.rows,'rays').average,880);
+    assert.equal(last.filmPixels,360000);
+    assert.equal(first.filmPixels,518400);
+    assert.match(csv(b.rows),/rays,width,height,filmPixels/);
+    assert.equal(last.gpuBuild,.018);
+    assert.equal(last.gpuFilmRead,1.5);
+    assert.equal(last.gpuBatches,1);
+    assert.equal(last.rtBuiltFaces,512);
+    assert.equal(last.rtInactive,1.5);
+    assert.equal(last.rtTop,0);
+    assert.equal(last.rtGrouped,1);
+    assert.equal(last.rtRefit,0);
+    assert.equal(first.rtTop,undefined);
+    const mismatch=structuredClone(native);
+    mismatch.traceEvents[0].args.geometry.reused++;
+    assert.equal(decode(mismatch).byId.get(2).rtBuiltFaces,undefined);
+    assert.equal(last.pipelineTime,5.4);
+    assert.equal(last.pipelineBytes,2);
+    assert.equal(last.pipelineHits,1);
+    assert.equal(first.pipelineHits,undefined);
+    assert.equal(last.gpuComputeThreads,22016);
+    assert.equal(last.gpuFilterThreads,22016);
+    assert.equal(first.gpuComputeThreads,undefined);
+    assert.equal(first.gpuFilterThreads,0);
+    assert.equal(last.gpuInputUpload,0);
+    assert.equal(last.gpuTone,.125);
+    assert.equal(last.gpuOutputRead,3);
+    assert.equal(first.gpuFilmRead,undefined);
+    assert(Math.abs(last.gpuInput-.079)<1e-10);
+    assert.equal(last.gpuBlits,3);
+    assert.equal(first.gpuBlit,.895);
+    assert.equal(last.gpuGeneration,1.45);
+    assert.equal(last.nvInput,1.2);
+    assert.equal(first.nvInput,2.6);
+    assert.equal(last.nvDriver,0);
+    assert.equal(stats(b.rows,'nvDriver').count,1);
+    assert.equal(stats(b.rows,'nvQueue'),null);
+    assert.equal(last.nvPresentTime,.003);
+    const extra=structuredClone(native);
+    extra.traceEvents[0].args.nvPresent=5;
+    assert.equal(stats(decode(extra).rows,'nvGpu'),null);
+    const broken=structuredClone(native);
+    broken.nvTiming[0].gpuUs=-1;
+    assert.equal(decode(broken).byId.get(2).nvInput,undefined);
+    assert.match(csv(b.rows),/nvInput_ms/);
+}

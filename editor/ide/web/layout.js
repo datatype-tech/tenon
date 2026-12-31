@@ -59,7 +59,7 @@ function resizable(bar,which) {
         e.preventDefault()
         bar.classList.add('dragging');bar.setPointerCapture(e.pointerId)
         const rect=$(which==='split'?'stage':'workspace').getBoundingClientRect()
-        const vertical=which==='dock'||which==='split'&&phone()
+        const vertical=which==='dock'||which==='split'&&getComputedStyle($('stage')).flexDirection==='column'
         bar.onpointermove=m=>{
             const position=which==='left'?m.clientX-rect.left-$('rail').offsetWidth:which==='right'?
                 rect.right-m.clientX:which==='dock'?rect.bottom-m.clientY:100*(vertical?

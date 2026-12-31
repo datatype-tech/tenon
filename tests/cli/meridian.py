@@ -20,10 +20,12 @@ def meridian(root):
     assert "640x360 | 1 samples/pixel" in plan
     for name, flags in (("demo", ["--demo", "--record", "input.tnr", "--fps", "1"]),
                         ("replay", ["--replay", "input.tnr", "--fps", "2"])):
-        result = subprocess.run([*base, *flags, "--width", "192", "--height", "108",
+        result = subprocess.run([*base, *flags, "--save-dir", "scores", "--width", "192", "--height", "108",
                                  "--audio-out", name + ".wav", "-o", name + ".png"],
                                 cwd=root, check=True, capture_output=True, text=True, timeout=90)
         assert "840 ticks | 3/3 seals | solved" in result.stdout, result.stdout
+        saved = json.loads((root / "scores/meridian.json").read_bytes())
+        assert saved == {"version": 1, "data": {"best": 3 * 173}}, saved
         png(root / (name + ".png"), 192, 108)
         with wave.open(str(root / (name + ".wav"))) as audio:
             assert audio.getnchannels() == 2 and audio.getnframes() == 14 * 48000

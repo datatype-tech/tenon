@@ -47,7 +47,7 @@ def solver(engine):
         build(bid, "obj", "--root", SDK, HERE / "solve.bid", "--target", "wasm32-wasi", "--num64", "-O2",
               "-o", "solve.o")
         build(cc, "--target=wasm32-wasi", f"--sysroot={sysroot}", "-O2", "-std=gnu17", "-ffunction-sections",
-              "-fdata-sections", "-ffp-contract=off", f"-I{rt}", f"-ffile-prefix-map={rt}=bidrt",
+              "-fdata-sections", "-ffp-contract=off", "-Dbid_alloc=port_arena_alloc", f"-I{rt}", f"-ffile-prefix-map={rt}=bidrt",
               "-c", *(rt / (file + ".c") for file in ("core","collections","text","math")), HERE / "host.c")
         build(ld, "--fatal-warnings", "--no-entry", "--strip-all", "--export=__main_void", "--gc-sections",
               "--max-memory=536870912", "-z", "stack-size=4194304", "solve.o", "core.o", "collections.o",
@@ -61,7 +61,7 @@ def read(name):
 
 
 def code():
-    return "\n".join(read(name + ".js") for name in ("model", "projection", "map", "inspector", "editor"))
+    return "\n".join(read(name + ".js") for name in ("model", "language", "projection", "map", "inspector", "obstacles", "volumes", "editor"))
 
 
 def panel():

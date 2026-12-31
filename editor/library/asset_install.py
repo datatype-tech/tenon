@@ -71,7 +71,7 @@ def publish(root, draft, add, update, initial):
             if old is not None:
                 if identity(path) != old:
                     raise ValueError(f"导入期间清单已改变 {name}")
-                backup = draft.parent / ("prior-" + name)
+                backup = draft.parent / ("prior-" + str(len(installed)))
                 os.link(path, backup)
                 staged.chmod(old[2] & 0o777)
             expected = identity(staged)

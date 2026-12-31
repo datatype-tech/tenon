@@ -1,0 +1,35 @@
+/** Only the red, green and translucent blue rectangles belong in the HUD.
+ * A sliding box crosses the image center and the fourth tick switches lenses. */
+private const zero=[0.0,0.0,0.0];
+private var ui=import("tenon.native.screen");
+
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    private var tick=0;
+    private var box=0;
+    var begin(config) => {
+        scene.camera.eye=[0.0,0.0,4.0];
+        scene.camera.target=zero;
+        scene.camera.fov=55.0;
+        const stone=scene.material([0.55,0.41,0.26],0.2,0.38);
+        box=scene.add("Freight",0,"box",stone,zero,zero,[1.0,1.0,1.0]);
+        scene.sun([0.2,-1.0,-0.4],[2.0,1.85,1.46],1.4);
+        return true;
+    }
+    var step(command) => { tick++; return true; }
+    var pilot() => import("tenon.engine.gameplay.command").Command();
+    var draw(frame,capture) => {
+        capture.interpolate=tick<6 || tick>7;
+        if (tick>=4) scene.camera.ortho_height=3.0;
+        const x=double(tick-3)*0.1;
+        var pose=import("tenon.engine.core.math3").transform([x,0.0,0.0],zero,[1.0,1.0,1.0]);
+        if (!scene.world.set_local(box,pose) || !capture.render(frame,scene)) return false;
+        return ui.fill(frame,2,3,12,13,16711680,255)==1 &&
+            ui.fill(frame,14,3,24,13,65280,128)==1 &&
+            ui.fill(frame,20,6,30,16,255,64)==1;
+    }
+    var stats() => print("Freight | {num} ticks\n",tick);
+    var audio(samples) => true;
+    var live(seconds) => true;
+    var end(success) => { scene.release(); return true; }
+}

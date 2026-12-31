@@ -1,5 +1,5 @@
-// A horizontal plane or the upper face of an oriented box. Coordinates in
-// the bake grid are in meters along unit X/Z tangents, independent of scale.
+/** A rectangular grid on a TML plane or the upper face of an oriented box.
+ * Width and depth use horizontal meters along the projected local axes. */
 private var c=import("std.collections");
 private var m=import("engine.core.math3");
 private var math=import("std.math");
@@ -7,9 +7,9 @@ private var json=import("std.json");
 private var number(x) => json.from_number(x).encode();
 private var id(i) => json.from_integer(i).encode();
 
-// Build a balanced concatenation tree. Appending to one immutable string
-// would retain a copy of each prefix in the compiler's temporary arena.
-private var combine(lines) => {
+/** Build a balanced concatenation tree. Appending to one immutable string
+ * would retain a copy of each prefix in the compiler's temporary arena. */
+var combine(lines) => {
     var n=lines.length();
     while (n>1) {
         for (var j=0;j<n;j+=2) {
@@ -25,6 +25,8 @@ var Sheet() => {
     var origin=[0.0,0.0,0.0];
     var u=[1.0,0.0,0.0];
     var v=[0.0,0.0,1.0];
+    var axis_x=[1.0,0.0,0.0];
+    var axis_z=[0.0,0.0,1.0];
     var width=0.0;
     var depth=0.0;
     var dx=0.0;
@@ -34,6 +36,9 @@ var Sheet() => {
     var radius=0.0;
     var height=0.0;
     var walkable=c.bools();
+    /** Optional per-cell vertical bounds for a nonplanar terrain. */
+    var lower=c.doubles();
+    var upper=c.doubles();
     var point(x,z) => m.add(origin,m.add(m.mul(u,double(x)*dx-width*0.5),m.mul(v,double(z)*dz-depth*0.5)));
 
     var setup(t,box,r,h,cell) => {
@@ -50,6 +55,31 @@ var Sheet() => {
         radius=r; height=h;
         width=math.sqrt(m.dot(x,x))-2.0*r;
         depth=math.sqrt(m.dot(z,z))-2.0*r;
+        return this.allocate(cell,true);
+    }
+    /** Keep the actual heights, including a negative scale and inherited shear.
+     * The dual basis projects obstacle bounds back into grid coordinates. */
+    var incline(t,box,r,h,cell,max_angle,fill) => {
+        if (!(cell>=0.01 && cell<=1000.0 && h>0.0 && h<=1000.0 && r>=0.0 && r<=1000.0))
+            return "invalid cell, radius or height";
+        width=math.sqrt(t[0]*t[0]+t[8]*t[8]);
+        depth=math.sqrt(t[2]*t[2]+t[10]*t[10]);
+        if (!(width>=0.001 && depth>=0.001)) return "vertical or degenerate floor";
+        u=m.mul([t[0],t[4],t[8]],1.0/width);
+        v=m.mul([t[2],t[6],t[10]],1.0/depth);
+        if (u[0]*v[2]<u[2]*v[0]) v=m.mul(v,-1.0);
+        const det=u[0]*v[2]-u[2]*v[0];
+        if (!(det>0.00001)) return "degenerate projected floor";
+        axis_x=m.mul([v[2],0.0,-v[0]],1.0/det);
+        axis_z=m.mul([-u[2],0.0,u[0]],1.0/det);
+        const n=m.unit(m.cross(v,u));
+        if (!(n[1]+1e-10>=math.cos(m.radians(max_angle)))) return "floor exceeds slope limit";
+        const sign=m.dot(n,[t[1],t[5],t[9]])>=0.0 ? 0.5 : -0.5;
+        origin=m.point(t,[0.0,box ? sign : 0.0,0.0]);
+        radius=r; height=h;
+        return this.allocate(cell,fill);
+    }
+    private var allocate(cell,fill) => {
         if (!(width>=0.001 && depth>=0.001)) return "radius leaves no walkable floor";
         if (!(width<=cell*4096.0 && depth<=cell*4096.0)) return "increase cell size (4096 per axis)";
         cols=num(math.ceil(width/cell)); rows=num(math.ceil(depth/cell));
@@ -57,13 +87,13 @@ var Sheet() => {
         dx=width/cols; dz=depth/rows;
         for (x in [0,cols]) for (z in [0,rows]) for (q in this.point(x,z))
             if (!(math.abs(q)<=1000000.0)) return "floor outside navigation limits";
-        for (k in 0..(cols*rows)) walkable.push(true);
+        if (fill) for (k in 0..(cols*rows)) walkable.push(true);
         return "";
     }
-    private var open(x,z) => walkable.get(z*cols+x);
-    // Only remove a grid line when masks match along its entire length.
-    // This preserves shared vertex ids and avoids partial edge junctions.
-    private var cuts(along_x) => {
+    var open(x,z) => walkable.get(z*cols+x);
+    /** Only remove a grid line when masks match along its entire length.
+     * This preserves shared vertex ids and avoids partial edge junctions. */
+    var cuts(along_x) => {
         const n=along_x ? cols : rows;
         const m=along_x ? rows : cols;
         var edges=c.numbers();

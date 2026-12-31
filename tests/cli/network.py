@@ -15,9 +15,11 @@ import threading
 import time
 
 root = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(root / "editor/network"))
+sys.path.insert(0, str(root / "editor"))
 from beacons import objectives
-from rooms import EXPIRE, HOLD, MAX_PLAYERS, MAX_ROOMS, Rejected, Rooms
+from rollback import rewind
+from tagging import tagging
+from network.rooms import EXPIRE, HOLD, MAX_PLAYERS, MAX_ROOMS, Rejected, Rooms
 
 app, bid, library = sys.argv[1:]
 
@@ -170,5 +172,7 @@ def clients():
 
 protocol()
 objectives(rejected)
+rewind(rejected)
+tagging(rejected)
 channel()
 clients()

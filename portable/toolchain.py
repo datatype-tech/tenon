@@ -1,5 +1,4 @@
 """Link Bid object files with the matching host, runtime and built-in decoders."""
-import concurrent.futures
 import hashlib
 import os
 from pathlib import Path
@@ -7,10 +6,13 @@ import shutil
 import subprocess
 
 import arm64
+import host_objects
+import crash_symbols
 import codec
 import wasm
 from netbuild import network
-from cache import bid_key, cached, checked_directory
+from cache import checked_directory
+from game_object import compile_game
 
 
 def tool(name, default):
@@ -21,6 +23,8 @@ def tool(name, default):
 
 
 def check(args, work):
+    if "-g1" in args:
+        args = [*args, f"-fdebug-prefix-map={work}=tenon/build"]
     subprocess.run(args, cwd=work, check=True)
 
 
@@ -68,6 +72,8 @@ def check_layout(sdk, directory):
 class Compiler:
     def __init__(self, sdk, project, build, target, bid, *, scene=False):
         self.debug = None
+        self.symbols = crash_symbols.private_directory(project) if target.startswith("linux") else None
+        self.inspect_world = False
         self.bid = tool("BID", bid)
         self.sdk, self.target = sdk, target
         # The host object keys already include the target, command and
@@ -81,6 +87,8 @@ class Compiler:
         self.src = sdk / "portable/src"
         self.common = ["-O3", "-std=gnu17", "-DTENON_PORTABLE=1", "-DTENON_BID_BATCH=1", "-ffunction-sections",
                        "-fdata-sections", "-fno-math-errno", "-fno-trapping-math", "-ffp-contract=off"]
+        if self.symbols:
+            self.common += ["-g1", "-ffile-prefix-map=./=tenon/build/"]
         self.common += ["-I" + str(p) for p in (self.src, sdk / "native", self.runtime)]
         for inc in self.includes:
             self.common.extend(["-isystem", str(inc)])
@@ -113,25 +121,26 @@ class Compiler:
             check_layout(sdk, self.lib)
 
     def game(self, work, project, release):
-        checked_directory(self.cache.parent.parent, self.cache.name)
-        flags = ["--target", self.abi, "--num64", "-O2" if release else "-O1"]
-        cached(self.cache, "bid-release" if release else "bid-dev" + self.preview, work, work / "game.o",
-               lambda: bid_key(self.bid, flags, project),
-               lambda: check([self.bid, "obj", project, *flags, "-o", "game.o"], work))
-        symbols = output([self.nm, "-u", work / "game.o"])
-        return {line.split()[-1] for line in symbols.splitlines() if line.strip()}
+        """Share Web link settings between standalone exports and both static editor modules."""
+        if self.target == "web":
+            self.web_opt = wasm.optimization(release, self.preview)
+        return compile_game(self, work, project, release, check, output)
 
     def host(self, work):
         # All resources are repacked on every build.
         sources = sorted(self.src.glob("*.c"))
         if self.debug:
             sources.append(self.sdk / "editor/ide/probes.c")
+        if self.inspect_world:
+            sources.append(self.sdk / "editor/ide/preview_world.c")
         platform = {"web.c": "web", "windows.c": "windows",
                     "disk.c": "linux windows", "options.c": "linux windows", "desktop.c": "linux windows"}
         sources = [s for s in sources if self.target in platform.get(s.name, "windows" if s.name.endswith("_win.c") else self.target).split()]
         sources += sorted((self.sdk / "portable/audio").glob("*.c"))
         sources += [self.sdk / "native/audio" / (name + ".c")
-                    for name in ("clip", "clip_stream", "source", "pcm")]
+                    for name in ("clip", "clip_stream", "source", "pcm", "program", "process", "bus")]
+        if self.target == "linux":
+            sources += sorted((self.sdk / "native/diagnostics").glob("*.c"))
         if self.target != "web":
             sources.append(self.sdk / "native/audio/wave.c")
             sources += sorted((self.sdk / "portable/vk").glob("*.c"))
@@ -152,32 +161,20 @@ class Compiler:
                     if (include / name).is_dir():
                         (work / name).symlink_to(include / name, target_is_directory=True)
                 self.common += ["-DTENON_COMPUTE=1", "-isystem", "."]
+                sources.append(self.sdk / "native/render/vulkan/timing.c")
+                sources.append(self.sdk / "native/render/vulkan/pacing.c")
+                if self.target == "windows":
+                    headers.append(include / "vulkan/vulkan_win32.h")
                 headers += [include / "vulkan/vulkan_core.h", include / "vulkan/vk_platform.h"]
                 headers += sorted((include / "vk_video").glob("*.h"))
             else:
                 print("Tenon  Vulkan headers unavailable, exporting CPU ray tracing only")
-        signature = hashlib.sha256(repr((self.cc, self.common, output([self.cc[0], "--version"]))).encode())
         cpp = codec.compiler(self.abi, self.cc, self.common, tool)
-        signature.update(repr((cpp, output([cpp[0], "--version"]))).encode())
-        for header in headers:
-            signature.update(header.read_bytes())
         checked_directory(self.cache.parent.parent, self.cache.name)
-
-        def compile_one(source):
-            key = signature.copy()
-            key.update(source.read_bytes())
-            obj = self.cache / (source.stem + "-" + key.hexdigest()[:24] + ".o")
-            if obj.is_file() and not obj.is_symlink() and os.environ.get("TENON_NO_CACHE") != "1":
-                return obj
-            temp = work / obj.name
-            flags = cpp if source.suffix == ".cpp" else self.cc + self.common
-            check(flags + ["-c", source, "-o", temp], work)
-            if os.environ.get("TENON_NO_CACHE") == "1":
-                return temp
-            temp.replace(obj)
-            return obj
-        with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
-            return list(pool.map(compile_one, sources))
+        variants = wasm.workers_code(self) if self.target == "web" and self.threads > 1 else {}
+        built = host_objects.objects(self.cache, work, self.cc + self.common, cpp, sources, headers, check, variants)
+        self.worker_files = {built[sources.index(path)]: obj for path, obj in zip(variants, built[len(sources):])}
+        return built[:len(sources)]
 
     def link(self, work, out, objects, symbols):
         net = network(self, work, objects, symbols, check)
@@ -191,8 +188,11 @@ class Compiler:
                              *inputs, *net, "-lgdi32", "-luser32", "-lwinmm", "-lxinput9_1_0", "-limm32",
                              "-o", out / "game.exe"], work)
         else:
-            check(self.cc + ["-s", "-Wl,--gc-sections", *inputs,
+            strip = [] if self.symbols else ["-s"]
+            check(self.cc + [*strip, "-Wl,--build-id", "-Wl,--gc-sections", *inputs,
                              self.lib / "libtenon_sdl_player.a", self.lib / "libSDL3.a",
                              *net, "-lm", "-ldl", "-pthread", "-o", out / "game"], work)
+            if self.symbols:
+                crash_symbols.separate(out / "game", self.symbols)
             if self.abi == "linux-arm64":
                 arm64.validate(out / "game")

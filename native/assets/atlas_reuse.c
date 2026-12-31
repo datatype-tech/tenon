@@ -4,9 +4,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-// A serial names one loaded file in one region library. A path by itself
-// is only a cache key inside the same atlas. Never hold a pointer to a
-// donor after a call: either scene may be released on the next game tick.
+/** A serial names one loaded file in one region library. A path by itself
+ * is only a cache key inside the same atlas. Never hold a pointer to a
+ * donor after a call: either scene may be released on the next game tick. */
 void forget_images(Atlas* a) {
     while (a->files) {
         FileImage* next = a->files->next;
@@ -36,9 +36,9 @@ static bool available(const Atlas* from, const Atlas* to) {
     return from != to && from->id && !from->pending && !from->written;
 }
 
-// Static data occupies the prefix even when the donor also streams TVT.
-// GPU copies are optional. A change in source revision or size at submission
-// falls back to uploading the new atlas from its complete CPU shadow.
+/** Static data occupies the prefix even when the donor also streams TVT.
+ * GPU copies are optional. A change in source revision or size at submission
+ * falls back to uploading the new atlas from its complete CPU shadow. */
 static bool retain(Atlas* a, const Atlas* from, uint32_t offset, uint32_t size) {
     if (offset > from->count || size > from->count - offset || !atlas_reserve(a, size))
         return false;
@@ -130,8 +130,8 @@ bool reuse_dome(Atlas* a, uint64_t serial, double yaw, double ev) {
 
 static bool composite(Atlas* a, Texture* base, const char* path, Texture* out) {
     Texture copy;
-    // The source might also be an emissive texture or belong to a second
-    // material. Use the freshly allocated image and leave the cache intact.
+    /** The source might also be an emissive texture or belong to a second
+     * material. Use the freshly allocated image and leave the cache intact. */
     if (!decode_bitmap(a, &copy, path, NULL, 0, true))
         return false;
     if (base->width != copy.width || base->height != copy.height) {
@@ -150,8 +150,8 @@ static bool composite(Atlas* a, Texture* base, const char* path, Texture* out) {
 }
 
 bool atlas_opacity(Atlas* a, Texture* base, const char* path) {
-    // Only cache a single mask on an original colour file. Applying another
-    // mask to an already composited image must multiply alpha again.
+    /** Only cache a single mask on an original colour file. Applying another
+     * mask to an already composited image must multiply alpha again. */
     uint64_t source = 0, mask = region_serial(path);
     if (mask) {
         for (FileImage* p = a->files; p; p = p->next) {

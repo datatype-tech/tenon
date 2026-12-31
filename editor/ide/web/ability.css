@@ -1,0 +1,72 @@
+.ab-editor{container:abilities / inline-size}
+.ab-editor .logic-tools{gap:4px;scrollbar-width:thin}
+.ab-tab{padding:0 8px;font-weight:550}
+.ab-tab[aria-pressed=true] .icon{color:var(--accent)}
+.ab-editor .ab-tab .mono{width:auto;min-width:1ch;font-weight:400;font-size:11px}
+.ab-body{display:grid;grid-template-columns:clamp(170px,30%,260px) minmax(0,1fr)}
+.ab-list{display:flex;flex-direction:column;padding:7px;gap:3px;border-right:1px solid var(--line);background:var(--pane)}
+.ab-entry{height:auto;gap:10px;padding:10px 9px;text-align:left;justify-content:start}
+.ab-entry .truncate{display:block}
+.ab-entry .small{margin-top:3px}
+.ab-entry[aria-pressed=true]{background:var(--selected);border-color:#ff866a38}
+.ab-entry[aria-pressed=true] .icon{color:var(--accent)}
+.ab-entry[aria-pressed=true] .muted{color:var(--sub)}
+.ab-entry.live{box-shadow:inset 3px 0 var(--green)}
+.ab-entry[data-probe=break]::after,.ab-entry[data-probe=watch]::after{content:'';width:7px;height:7px;border-radius:50%;background:var(--red)}
+.ab-entry[data-probe=watch]::after{background:var(--blue)}
+.ab-add{margin-top:5px;border:1px dashed #5d6069;height:33px}
+.ab-empty{padding:12px;text-align:center}
+.ab-preview{padding:16px clamp(12px,3cqw,30px) 22px;background:#191a1e;scrollbar-gutter:stable}
+.ab-header{font-weight:600;gap:9px;margin-bottom:12px}
+.ab-role{height:26px;max-width:40%;padding:2px 6px;font-weight:400}
+.ab-header>.icon{color:var(--accent)}
+.ab-frame{letter-spacing:.06em;color:var(--sub);font-size:12px}
+.ab-play{flex-wrap:wrap}
+.ab-play select{flex:auto;width:22%;min-width:min(100%,95px)}
+.ab-play button{height:29px}
+.ab-timer{margin-top:14px}
+.ab-timer .ab-track{color:var(--accent);height:2px}
+.ab-info{margin-top:6px}
+.ab-info .muted{text-align:right}
+.ab-subheading{font-size:12px;color:var(--sub);font-weight:550;margin:18px 0 8px;gap:12px}
+.ab-subheading .muted{font-weight:400}
+.ab-subheading::after{content:'';flex:1;background:var(--edge);height:1px}
+.ab-stats{display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(min(100%,154px),1fr))}
+.ab-stat{padding:10px 12px;background:var(--lift);border:1px solid var(--edge);border-radius:5px;min-width:0}
+.ab-stat .bright{font-size:16px}
+.ab-stat .ab-track{margin-top:9px}
+.ab-stat:nth-child(3n+2) .ab-track{color:var(--blue)}
+.ab-stat:nth-child(3n) .ab-track{color:var(--violet)}
+.ab-track{width:100%;height:4px;border-radius:2px;overflow:hidden;color:var(--green);background:var(--line)}
+.ab-track i{display:block;height:100%;background:currentColor}
+.ab-chips{display:flex;gap:6px;flex-wrap:wrap;flex:none}
+.ab-chip{max-width:100%;height:25px;font:12px var(--code);background:var(--lift);border:1px solid var(--edge)}
+.ab-chip[aria-pressed=true]{border-color:#ff866a78;background:var(--selected);color:var(--white)}
+.ab-chip:disabled[aria-pressed=true]{opacity:.86}
+.ab-chip.granted::before{content:'';background:var(--green);width:6px;height:6px;border-radius:50%}
+.ab-order{margin:6px 0 0;justify-content:end}
+.ab-order button:last-child{color:var(--red)}
+.ab-effect{display:grid;grid-template-columns:auto minmax(0,max-content) auto 1fr max-content}
+.ab-effect .icon{color:var(--blue)}
+.ab-effect .ab-track{grid-column:1/-1;color:var(--blue);height:3px}
+.ab-log{max-height:230px;overflow:auto;scrollbar-gutter:stable}
+.ab-event{padding:6px 2px;display:grid;align-items:center;gap:8px;font-size:12px;
+  grid-template-columns:minmax(44px,1fr) minmax(46px,1fr) minmax(40px,1.5fr) minmax(28px,1.2fr) minmax(26px,auto)}
+.ab-event+.ab-event{border-top:1px solid var(--edge)}
+.ab-event .mono:last-child{text-align:right}
+@container abilities (max-width:625px){
+  .ab-body{display:flex;flex-direction:column}
+  .ab-list{flex:none;flex-direction:row;border-bottom:1px solid var(--line);border-right:none}
+  .ab-entry{max-width:155px;padding:6px 9px}
+  .ab-entry .small{display:none}
+  .ab-add{margin:0 3px}
+  .ab-preview{padding:9px 12px 18px;flex:auto}
+  .ab-tab{gap:5px}
+  .ab-tab .icon{display:none}
+}
+@container abilities (max-width:380px){
+  .ab-editor .ab-tab .mono,.ab-event .accent{display:none}
+  .ab-event{grid-template-columns:minmax(42px,1fr) auto 1.4fr auto}
+  .ab-play{gap:4px}
+  .ab-play button{padding:0 7px}
+}

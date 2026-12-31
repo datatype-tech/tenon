@@ -3,9 +3,9 @@
 #include "../vector.hpp"
 
 namespace tenon {
-// A center ray is a useful guide on the focus plane. At high defocus it
-// may land on a leaf or a specular wire that contributed very little to
-// the sampled radiance. Fade out material and geometry guidance there.
+/** A center ray is a useful guide on the focus plane. At high defocus it
+ * may land on a leaf or a specular wire that contributed very little to
+ * the sampled radiance. Fade out material and geometry guidance there. */
 struct Aperture {
     double power, inverse;
     explicit Aperture(const Scene& scene) {
@@ -21,21 +21,21 @@ struct Aperture {
 };
 
 inline V modulation(const Pixel& p, double blur) {
-    // Keep black materials finite. A partial demodulation also leaves
-    // untinted specular highlights on dark textured objects.
+    /** Keep black materials finite. A partial demodulation also leaves
+     * untinted specular highlights on dark textured objects. */
     double t = (1 - blur) * 0.88;
     return V{1 - t, 1 - t, 1 - t} + xyz(p.albedo_distance) * t;
 }
 
-// Variance is measured on the raw film. Keep it immutable for inspection.
-// A one-byte relative standard error survives the RGB ping-pong passes.
+/** Variance is measured on the raw film. Keep it immutable for inspection.
+ * A one-byte relative standard error survives the RGB ping-pong passes. */
 inline double uncertainty(double variance, double luminance) {
     return std::clamp(std::sqrt(variance) / (0.012 + luminance), 0., 1.);
 }
 
 inline double gloss(const Pixel& pixel, double blur) {
-    // A narrow reflection can change by several stops between adjacent
-    // pixels. Defocus makes the center-ray roughness a less reliable guide.
+    /** A narrow reflection can change by several stops between adjacent
+     * pixels. Defocus makes the center-ray roughness a less reliable guide. */
     return std::clamp((0.18 - pixel.normal_roughness.w) * 10, 0., 1.) * (1 - 0.55 * blur);
 }
 
@@ -50,8 +50,8 @@ struct Highlights {
         }
     }
 
-    // A single hot path gives an error close to the pixel's own luminance.
-    // Keep steady lights and protect thin bright strokes with nearby support.
+    /** A single hot path gives an error close to the pixel's own luminance.
+     * Keep steady lights and protect thin bright strokes with nearby support. */
     double gain(double value, double upper, double silhouette, double error, double shine) const {
         double local = (0.5 + 0.5 * shine) * (0.65 * first + 0.70 * second);
         double limit = std::max({1.6 * upper + 0.012, local, silhouette});
@@ -62,9 +62,9 @@ struct Highlights {
     }
 };
 
-// Both pixels contribute uncertainty to the range kernel. Scale the relative
-// errors by the current wavelet luminance after albedo demodulation. A small
-// sample-count prior keeps flat, undersampled shadows from locking onto zero.
+/** Both pixels contribute uncertainty to the range kernel. Scale the relative
+ * errors by the current wavelet luminance after albedo demodulation. A small
+ * sample-count prior keeps flat, undersampled shadows from locking onto zero. */
 struct RangeKernel {
     double frequency, prior, floor, scale, center, confidence;
     const uint8_t* errors;
@@ -95,5 +95,5 @@ struct RangeKernel {
         return (y0 - y1) * frequency / (center + spread(id, y1));
     }
 };
-} // namespace tenon
+} /** namespace tenon */
 #endif

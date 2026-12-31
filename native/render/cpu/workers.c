@@ -2,18 +2,19 @@
 #include "../scene.h"
 #include "../../tiles.h"
 #include <math.h>
-#include <pthread.h>
+#include "pool.h"
 #include <sched.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 
 #ifdef TENON_BID_WORKERS
-// Each invocation of the shared Bid kernel has a thread-local library arena.
-// Only scene data and disjoint output ranges cross the boundary.
+/** Each invocation of the shared Bid kernel has a thread-local library arena.
+ * Only scene data and disjoint output ranges cross the boundary. */
 extern int64_t tenon_integrate_cpu(int64_t id);
 
-enum { LIMIT = 64, HEADER = 11, GROUPS = MAX_VOLUMES / VOLUME_GROUP };
+enum { HEADER = 11, GROUPS = MAX_VOLUMES / VOLUME_GROUP };
 typedef struct FilmJobs {
+    FilmPool* pool;
     atomic_uint next;
     atomic_bool failed;
     unsigned threads, chunk, count, expected;
@@ -44,14 +45,14 @@ static unsigned lanes(int request, unsigned pixels, unsigned samples, unsigned c
 int32_t tenon_tiles_begin(int64_t id, int32_t threads, int32_t flags) {
     Frame* f = rt_frame(id);
     if (id <= 0 || !f || f->gpu || f->completed || !f->pixels || !f->bvh ||
-        (unsigned)threads > LIMIT || (unsigned)flags > 3)
+        (unsigned)threads > FILM_MAX_LANES || (unsigned)flags > 3)
         return 0;
     if (f->jobs)
         f->jobs->ready = false;
     Scene* s = &f->scene;
     unsigned samples = s->samples * s->aa * s->aa;
-    // Keep Bid preview work on whole scanlines. The main thread composes
-    // overlapping local volumes once the underlying film is complete.
+    /** Keep Bid preview work on whole scanlines. The main thread composes
+     * overlapping local volumes once the underlying film is complete. */
     const bool live = (flags & 2) != 0;
     if (live && (s->bounces || samples != 1 || !s->width))
         return 0;
@@ -60,7 +61,7 @@ int32_t tenon_tiles_begin(int64_t id, int32_t threads, int32_t flags) {
     if (count <= 1)
         return 1;
     if (!f->jobs)
-        f->jobs = malloc(sizeof(Jobs));
+        f->jobs = calloc(1, sizeof(Jobs));
     if (!f->jobs)
         return 1;
     Jobs* jobs = f->jobs;
@@ -85,25 +86,24 @@ int32_t tenon_tiles_push(int64_t id, double value) {
     return 1;
 }
 
-static void* shade(void* arg) {
-    Frame* source = arg;
-    Frame* view = malloc(sizeof(*view));
-    if (view) {
-        *view = *source;
-        view->bvh = cpu_tile_bvh(source->bvh);
-    }
-    if (view && view->bvh) {
-        current = view;
-        if (!tenon_integrate_cpu(-1))
-            atomic_store(&source->jobs->failed, true);
-        current = NULL;
-        // Borrowed geometry, device, texture and film buffers stay with source.
-        free(view->bvh);
-    } else {
+static void shade(Frame* source, Frame* view) {
+    Bvh* local = cpu_tile_bvh(view->bvh, source->bvh);
+    if (!local) {
         atomic_store(&source->jobs->failed, true);
+        return;
     }
-    free(view);
-    return NULL;
+    *view = *source;
+    view->bvh = local;
+    current = view;
+    if (!tenon_integrate_cpu(-1))
+        atomic_store(&source->jobs->failed, true);
+    current = NULL;
+}
+
+void cpu_jobs_destroy(Jobs* jobs) {
+    if (jobs)
+        film_stop(jobs->pool);
+    free(jobs);
 }
 
 int32_t tenon_tiles_run(int64_t id) {
@@ -114,16 +114,10 @@ int32_t tenon_tiles_run(int64_t id) {
     j->ready = false;
     atomic_init(&j->next, 0);
     atomic_init(&j->failed, false);
-    pthread_t handles[LIMIT - 1];
-    unsigned started = 0;
-    while (started + 1 < j->threads && !pthread_create(handles + started, NULL, shade, f))
-        ++started;
-    shade(f);
-    for (unsigned i = 0; i < started; ++i)
-        pthread_join(handles[i], NULL);
+    unsigned participants = film_run(&j->pool, f, j->threads, shade);
     if (atomic_load(&j->failed) || atomic_load(&j->next) < f->pixel_count)
         return 0;
-    return started + 1;
+    return participants;
 }
 
 int64_t tenon_tiles_info(int64_t id, int32_t field) {
@@ -166,12 +160,15 @@ int32_t tenon_tiles_next(int64_t id) {
     return atomic_fetch_add_explicit(&j->next, j->chunk, memory_order_relaxed);
 }
 #else
-// A single-file Bid installation can still build the serial renderer.
+/** A single-file Bid installation can still build the serial renderer. */
 Frame* cpu_tile_frame(void) {
     return NULL;
 }
+void cpu_jobs_destroy(struct FilmJobs* jobs) {
+    free(jobs);
+}
 int32_t tenon_tiles_begin(int64_t id, int32_t threads, int32_t flags) {
-    return rt_frame(id) && (unsigned)threads <= 64 && (unsigned)flags <= 3;
+    return rt_frame(id) && (unsigned)threads <= FILM_MAX_LANES && (unsigned)flags <= 3;
 }
 int32_t tenon_tiles_push(int64_t id, double value) {
     return 0;

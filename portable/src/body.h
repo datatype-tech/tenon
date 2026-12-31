@@ -9,22 +9,25 @@
 enum { WORLD_CAPACITY = 16, BODY_CAPACITY = 4096, PROBE_MIN = 24 };
 typedef struct {
     int64_t key;
+    struct TenonGround* ground;
     int shape, motion;
-    bool supported;
+    bool supported, anchored;
     double p[3], q[4], v[3], omega[3], rotation[3][3];
     double half[3], extent[3], inertia[3], inverse, friction, restitution;
 } Body;
 typedef struct {
-    int64_t id, hit, last;
+    int64_t id, hit, last, last_joint;
+    struct JointBook* joints;
     int count;
     double gravity[3];
     Body* list;
-    int capacity;
+    int capacity, recent;
     double rest;
     struct Scratch* scratch;
     struct ProbeTree* tree;
 } Space;
 Space* port_space(int64_t id);
+Body* port_body(Space* w, int64_t key);
 typedef void (*ProbeVisit)(Body*, void*);
 void port_physics_query(Space* w, const double* start, const double* delta, const double* half,
                         int layer, const double* best, ProbeVisit visit, void* ctx);

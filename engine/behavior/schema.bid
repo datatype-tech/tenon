@@ -1,0 +1,83 @@
+private var std=import("std");
+private var math=import("std.math");
+private var schema=import("engine.logic.schema");
+
+var bounded(v) => math.finite(v) && math.abs(v)<=1000000.0;
+var input(key) => schema.axis(key) || schema.button(key) || key=="tick" || key=="ui" ||
+    (key.starts_with("logic.") && schema.name(key.slice(6,key.length()))) ||
+    import("engine.abilities.signal").valid(key);
+
+private var options(op) => {
+    if (op=="sequence" || op=="selector") return "|children|reactive|";
+    if (op=="invert") return "|children|";
+    if (op=="cooldown") return "|children|ticks|";
+    if (op=="repeat") return "|children|count|";
+    if (op=="wait") return "|ticks|";
+    if (op=="task") return "|";
+    if (op=="test") return "|key|test|value|source|";
+    if (op=="set" || op=="add") return "|key|value|source|";
+    if (op=="seek") return "|key|value|source|speed|";
+    return "";
+}
+
+/** Typed operators admit only their own fields. Child links are resolved after the last node. */
+var Node() => {
+    var id="";
+    var op="";
+    var key="";
+    var test="";
+    var source="";
+    var amount=0.0;
+    var step=0.0;
+    var reactive=false;
+    var children=import("std.collections").strings();
+
+    var read(row,variables,inputs) => {
+        if (row.kind()!="object") return "expected an object";
+        var f=import("engine.tml.fields").Fields(row);
+        id=f.text("id","");
+        op=f.text("op","");
+        if (!schema.name(id)) return "invalid node id";
+        const allowed=options(op);
+        if (allowed=="") return "unknown operation";
+        if (!schema.fields(row,"|id|op"+allowed)) return "duplicate or invalid field for "+op;
+        reactive=f.flag("reactive",false);
+        if (allowed.contains("|children|")) {
+            if (!f.has("children")) return "missing children";
+            const edges=row.get("children");
+            if (edges.kind()!="array" || edges.length()<1 || edges.length()>255) return "expected 1..255 children";
+            if (op!="sequence" && op!="selector" && edges.length()!=1) return "expected one child";
+            for (i in 0..edges.length()) {
+                const link=std.result(edges.at(i).string());
+                if (!link.ok || !schema.name(link.value)) return "invalid child";
+                children.push(link.value);
+            }
+        }
+        if (op=="wait" || op=="cooldown" || op=="repeat") {
+            amount=f.number(op=="repeat" ? "count" : "ticks",0.0);
+            if (!bounded(amount) || amount<1.0 || amount>36000.0 || math.floor(amount)!=amount)
+                return "expected 1..36000 whole ticks or repetitions";
+        }
+        if (allowed.contains("|key|")) {
+            key=f.text("key","");
+            if (!variables.has(key)) return "undeclared key "+key;
+            if (inputs.has(key) && op!="test") return "cannot write an input";
+            if (f.has("source")==f.has("value")) return "expected exactly one source or value";
+            source=f.text("source","");
+            if (f.has("source") && !variables.has(source)) return "unknown source";
+            amount=f.number("value",0.0);
+            if (!bounded(amount)) return "value outside +/-1000000";
+            if (op=="test") {
+                test=f.text("test","");
+                if (test=="" || test.contains("|") || !"|eq|ne|gt|lt|ge|le|".contains("|"+test+"|"))
+                    return "invalid comparison";
+            }
+            if (op=="seek") {
+                const speed=f.number("speed",0.0);
+                if (!bounded(speed) || speed<0.000001) return "expected speed in 0.000001..1000000";
+                step=speed/60.0;
+            }
+        }
+        return f.error;
+    }
+}

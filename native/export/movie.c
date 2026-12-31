@@ -73,7 +73,7 @@ int32_t tenon_movie_push(int64_t id) {
         return 0;
     if (!f->completed || !f->display_ready || f->display_pass != 0 ||
         m->width != image_width(f, 0) || m->height != image_height(f, 0) ||
-        f->display_count != m->width * m->height ||
+        f->display_count != m->width * m->height || !screen_host(f) ||
         !encoder_send(&m->encoder, f->display, f->display_count * 3)) {
         m->failed = true;
         return 0;
@@ -94,8 +94,8 @@ int32_t tenon_movie_close(int64_t id, int32_t publish, const char* audio) {
     char* product = m->silent;
     struct stat st;
     if (ok && audio && *audio) {
-        // Some games do not implement a mixer. A missing private mix means
-        // silent video. Never silently omit a malformed or unreadable track.
+        /** Some games do not implement a mixer. A missing private mix means
+         * silent video. Never silently omit a malformed or unreadable track. */
         if (*audio != '/')
             ok = false;
         else if (lstat(audio, &st))

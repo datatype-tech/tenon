@@ -24,7 +24,7 @@ function board(view){
 }
 function controller(view){
     const box=el('div','imap-pad')
-    // Fixed original vector drawing. All project labels use textContent.
+    /** Fixed original vector drawing. All project labels use textContent. */
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
     svg.setAttribute('viewBox','0 0 600 280')
     svg.setAttribute('aria-hidden','true')

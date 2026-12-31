@@ -3,14 +3,14 @@ private var math=import("std.math");
 private var axis(x) => num(math.floor(127.5+127.0*math.max(-1.0,math.min(1.0,x))));
 const limit=255*255*256;
 
-// A tick always consumes a quantized command, including live input. Replays do not
-// depend on frame cadence, window dimensions, keyboard layout or device hotplug.
+/** A tick always consumes a quantized command, including live input. Replays do not
+ * depend on frame cadence, window dimensions, keyboard layout or device hotplug. */
 var Command() => {
-    // Stored as a separate replay byte so version 1 and 2 command bits are unchanged.
+    /** Stored as a separate replay byte so version 1 and 2 command bits are unchanged. */
     var ui=0;
     var move=0.0;
     var aim=0.0;
-    // Optional independent camera axes. Positive turns right and looks up.
+    /** Optional independent camera axes. Positive turns right and looks up. */
     var turn=0.0;
     var pitch=0.0;
     var jump=false;
@@ -22,8 +22,8 @@ var Command() => {
     var reset=false;
     var mute=false;
 
-    // Offset the 255 x 255 grid so a centered camera has code zero.
-    // Keep the original button and movement command exactly 24 bits.
+    /** Offset the 255 x 255 grid so a centered camera has code zero.
+     * Keep the original button and movement command exactly 24 bits. */
     var look_code() => (axis(pitch)*255+axis(turn)+32513)%65025;
     var decode_look(word) => {
         if (word<0 || word>=65025) return false;

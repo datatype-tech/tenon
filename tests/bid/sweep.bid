@@ -69,8 +69,8 @@ private var lifecycle(mode) => {
     w.close();
 }
 
-// Swap-removal of a moving body can reuse an indexed slot or an appended
-// one. Cross the small-world threshold in both directions several times.
+/** Swap-removal of a moving body can reuse an indexed slot or an appended
+ * one. Cross the small-world threshold in both directions several times. */
 private var churn() => {
     var w=p.Space();
     var keys=import("std.collections").numbers();
@@ -88,7 +88,7 @@ private var churn() => {
             const key=w.sphere(kind,[2.0,0.8,double(i)*4.0],0.5,1.0);
             keys.push(key);
             if (i%5==0 && round%2==0) {
-                // Static re-fit with moving slots already present.
+                /** Static re-fit with moving slots already present. */
                 valid=valid && w.place(1,[6.0,0.8,0.0],rotation);
             }
             const from=[0.0,0.0,double(i)*4.0];

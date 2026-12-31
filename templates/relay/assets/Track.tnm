@@ -1,0 +1,114 @@
+# Nine live checkpoints. Move their parent entities to change the course.
+level Track {
+    entity Lens { type=camera; pos=0.48,1.82,4.26; target=0,0.82,-5.6; fov=47; focus=4.3;
+        aperture=0; exposure=-0.28; vignette=0.28; contrast=1.07; saturation=1.07; bloom=0.10; }
+    entity Dusk { type=sky; zenith=0.026,0.308,0.732; horizon=1.1,0.708,0.461; ground=0.058,0.071,0.095; }
+    entity Setting { type=sun; direction=0.66,-0.39,0.68; intensity=4.36; color=1,0.61,0.36; angle=2.1; }
+    entity Cold { type=sun; direction=-0.53,-0.78,-0.42; intensity=1.29; color=0.65,0.74,1; angle=5.1; }
+    entity Onyx { type=material; color=0.024,0.053,0.075; roughness=0.24; metallic=0.47; }
+    entity Nickel { type=material; color=0.135,0.185,0.215; roughness=0.25; metallic=0.82; }
+    entity Ceramic { type=material; color=0.70,0.73,0.7; roughness=0.26; metallic=0.17; }
+    entity Lacquer { type=material; color=1,0.126,0.016; roughness=0.21; metallic=0.15; }
+    entity Gold { type=material; color=0.92,0.42,0.11; roughness=0.23; metallic=0.79; }
+    entity Pavement { type=material; color=0.053,0.094,0.119; roughness=0.41; metallic=0.21;
+        pattern=stone; scale=2.2; tint=0.12,0.176,0.21; amount=0.49; }
+    entity Teal { type=material; color=0.024,0.9,0.87; emission=0.10,4.36,4.08; roughness=0.3; }
+    entity Mango { type=material; color=1,0.44,0.054; emission=6.4,1.67,0.22; roughness=0.26; }
+    entity Pearl { type=material; color=1,0.84,0.62; emission=3.6,2.32,1.3; }
+    entity Lagoon { type=plane; pos=0,-3.7,-57; size=490,1,460; color=0.014,0.137,0.215; metallic=0.69; roughness=0.125; }
+    entity Deck { type=box; pos=0,-0.24,-55; size=5.78,0.48,132; material=Pavement; }
+    entity Span { type=box; pos=0,-0.64,-55; size=4.84,0.48,132; material=Onyx; }
+    entity Line0 { type=box; pos=-0.9,0.002,-55; size=0.035,0.004,132; material=Ceramic; }
+    entity Seam0 { type=box; pos=-0.97,0.002,-55; size=0.019,0.004,132; material=Onyx; }
+    entity Shldr0 { type=box; pos=-2.62,0.002,-55; size=0.065,0.004,132; material=Gold; }
+    entity Glow0 { type=box; pos=-2.77,0.003,-55; size=0.022,0.006,132; material=Pearl; }
+    entity Rail0 { type=box; pos=-2.929,0.004,-55; size=0.24,0.21,132; material=Onyx; }
+    entity Edge0 { type=box; pos=-2.93,0.119,-55; size=0.23,0.027,132; material=Nickel; }
+    entity Strip0 { type=box; pos=-3.06,-0.1,-55; size=0.06,0.41,132; material=Lacquer; }
+    entity Line1 { type=box; pos=0.9,0.002,-55; size=0.035,0.004,132; material=Ceramic; }
+    entity Seam1 { type=box; pos=0.97,0.002,-55; size=0.019,0.004,132; material=Onyx; }
+    entity Shldr1 { type=box; pos=2.62,0.002,-55; size=0.065,0.004,132; material=Gold; }
+    entity Glow1 { type=box; pos=2.77,0.003,-55; size=0.022,0.006,132; material=Pearl; }
+    entity Rail1 { type=box; pos=2.929,0.004,-55; size=0.24,0.21,132; material=Onyx; }
+    entity Edge1 { type=box; pos=2.93,0.119,-55; size=0.23,0.027,132; material=Nickel; }
+    entity Strip1 { type=box; pos=3.06,-0.1,-55; size=0.06,0.41,132; material=Lacquer; }
+    entity Orb { type=group; pos=0,0.42,0;
+        entity Enamel { type=sphere; segments=48; size=0.84,0.84,0.84; material=Lacquer; }
+        entity Wheel { type=cylinder; segments=64; size=0.845,0.106,0.845; material=Onyx; }
+        entity Tape { type=cylinder; segments=64; size=0.849,0.036,0.849; material=Pearl; }
+        entity CapL { type=cylinder; segments=32; pos=0.399,0,0; rot=0,0,90; size=0.263,0.048,0.263; material=Nickel; }
+        entity CapR { type=cylinder; segments=32; pos=-0.399,0,0; rot=0,0,90; size=0.263,0.048,0.263; material=Nickel; }
+        entity Hub { type=cylinder; segments=24; rot=0,0,90; size=0.138,0.86,0.138; material=Pearl; }
+        entity Patch { type=cylinder; segments=32; pos=0,0.39,0; size=0.327,0.053,0.327; material=Ceramic; }
+        entity Marker { type=cylinder; segments=24; pos=0,0.402,0; size=0.195,0.053,0.195; material=Onyx; }
+    }
+    entity Gate1 { type=group; pos=0,0.86,-9;
+        entity Rim1 { type=ring; segments=48; size=2.39,0.109,2.39; rot=90,0,0; material=Nickel; }
+        entity Pulse1 { type=ring; segments=48; size=2.31,0.098,2.31; rot=90,0,0; material=Teal; }
+        entity Pin1 { type=bevel; pos=0,1.15,0.04; size=0.286,0.167,0.15; material=Ceramic; }
+        entity Inset1 { type=box; pos=0,1.15,0.122; size=0.16,0.033,0.022; material=Onyx; }
+    }
+    entity Gate2 { type=group; pos=-1.8,0.86,-21;
+        entity Rim2 { type=ring; segments=48; size=2.39,0.109,2.39; rot=90,0,0; material=Nickel; }
+        entity Pulse2 { type=ring; segments=48; size=2.31,0.098,2.31; rot=90,0,0; material=Teal; }
+        entity Pin2 { type=bevel; pos=0,1.15,0.04; size=0.286,0.167,0.15; material=Ceramic; }
+        entity Inset2 { type=box; pos=0,1.15,0.122; size=0.16,0.033,0.022; material=Onyx; }
+    }
+    entity Gate3 { type=group; pos=1.8,1.86,-33;
+        entity Rim3 { type=ring; segments=48; size=2.39,0.109,2.39; rot=90,0,0; material=Gold; }
+        entity Pulse3 { type=ring; segments=48; size=2.31,0.098,2.31; rot=90,0,0; material=Mango; }
+        entity Pin3 { type=bevel; pos=0,1.15,0.04; size=0.286,0.167,0.15; material=Ceramic; }
+        entity Inset3 { type=box; pos=0,1.15,0.122; size=0.16,0.033,0.022; material=Onyx; }
+        entity Lift3 { type=box; pos=0,-1.84,3.2; size=1.56,0.016,0.13; material=Mango; }
+        entity Cue3 { type=box; pos=0,-1.84,3.49; size=1.56,0.016,0.044; material=Mango; }
+    }
+    entity Gate4 { type=group; pos=1.8,0.86,-45;
+        entity Rim4 { type=ring; segments=48; size=2.39,0.109,2.39; rot=90,0,0; material=Nickel; }
+        entity Pulse4 { type=ring; segments=48; size=2.31,0.098,2.31; rot=90,0,0; material=Teal; }
+        entity Pin4 { type=bevel; pos=0,1.15,0.04; size=0.286,0.167,0.15; material=Ceramic; }
+        entity Inset4 { type=box; pos=0,1.15,0.122; size=0.16,0.033,0.022; material=Onyx; }
+    }
+    entity Gate5 { type=group; pos=0,1.86,-57;
+        entity Rim5 { type=ring; segments=48; size=2.39,0.109,2.39; rot=90,0,0; material=Gold; }
+        entity Pulse5 { type=ring; segments=48; size=2.31,0.098,2.31; rot=90,0,0; material=Mango; }
+        entity Pin5 { type=bevel; pos=0,1.15,0.04; size=0.286,0.167,0.15; material=Ceramic; }
+        entity Inset5 { type=box; pos=0,1.15,0.122; size=0.16,0.033,0.022; material=Onyx; }
+        entity Lift5 { type=box; pos=0,-1.84,3.2; size=1.56,0.016,0.13; material=Mango; }
+        entity Cue5 { type=box; pos=0,-1.84,3.49; size=1.56,0.016,0.044; material=Mango; }
+    }
+    entity Gate6 { type=group; pos=-1.8,1.86,-69;
+        entity Rim6 { type=ring; segments=48; size=2.39,0.109,2.39; rot=90,0,0; material=Gold; }
+        entity Pulse6 { type=ring; segments=48; size=2.31,0.098,2.31; rot=90,0,0; material=Mango; }
+        entity Pin6 { type=bevel; pos=0,1.15,0.04; size=0.286,0.167,0.15; material=Ceramic; }
+        entity Inset6 { type=box; pos=0,1.15,0.122; size=0.16,0.033,0.022; material=Onyx; }
+        entity Lift6 { type=box; pos=0,-1.84,3.2; size=1.56,0.016,0.13; material=Mango; }
+        entity Cue6 { type=box; pos=0,-1.84,3.49; size=1.56,0.016,0.044; material=Mango; }
+    }
+    entity Gate7 { type=group; pos=1.8,0.86,-81;
+        entity Rim7 { type=ring; segments=48; size=2.39,0.109,2.39; rot=90,0,0; material=Nickel; }
+        entity Pulse7 { type=ring; segments=48; size=2.31,0.098,2.31; rot=90,0,0; material=Teal; }
+        entity Pin7 { type=bevel; pos=0,1.15,0.04; size=0.286,0.167,0.15; material=Ceramic; }
+        entity Inset7 { type=box; pos=0,1.15,0.122; size=0.16,0.033,0.022; material=Onyx; }
+    }
+    entity Gate8 { type=group; pos=-1.8,1.86,-93;
+        entity Rim8 { type=ring; segments=48; size=2.39,0.109,2.39; rot=90,0,0; material=Gold; }
+        entity Pulse8 { type=ring; segments=48; size=2.31,0.098,2.31; rot=90,0,0; material=Mango; }
+        entity Pin8 { type=bevel; pos=0,1.15,0.04; size=0.286,0.167,0.15; material=Ceramic; }
+        entity Inset8 { type=box; pos=0,1.15,0.122; size=0.16,0.033,0.022; material=Onyx; }
+        entity Lift8 { type=box; pos=0,-1.84,3.2; size=1.56,0.016,0.13; material=Mango; }
+        entity Cue8 { type=box; pos=0,-1.84,3.49; size=1.56,0.016,0.044; material=Mango; }
+    }
+    entity Gate9 { type=group; pos=0,1.86,-105;
+        entity Rim9 { type=ring; segments=48; size=2.39,0.109,2.39; rot=90,0,0; material=Gold; }
+        entity Pulse9 { type=ring; segments=48; size=2.31,0.098,2.31; rot=90,0,0; material=Mango; }
+        entity Pin9 { type=bevel; pos=0,1.15,0.04; size=0.286,0.167,0.15; material=Ceramic; }
+        entity Inset9 { type=box; pos=0,1.15,0.122; size=0.16,0.033,0.022; material=Onyx; }
+        entity Lift9 { type=box; pos=0,-1.84,3.2; size=1.56,0.016,0.13; material=Mango; }
+        entity Cue9 { type=box; pos=0,-1.84,3.49; size=1.56,0.016,0.044; material=Mango; }
+    }
+    entity Goal { type=ring; segments=64; pos=0,1.01,-111; size=7.72,0.268,7.72; rot=90,0,0; material=Pearl; }
+    entity Arch { type=ring; segments=64; pos=0,1.01,-111; size=8.03,0.55,8.03; rot=90,0,0; material=Gold; }
+    entity Flare { type=sphere; segments=64; pos=-105,12,-252; size=47,47,47; material=Pearl; }
+    entity Meridian { type=ring; segments=64; pos=87,32,-238; size=112,1.42,112; rot=24,-13,27; material=Gold; }
+    entity Planet { type=sphere; segments=64; pos=87,32,-238; size=53,53,53; color=0.21,0.166,0.125; roughness=0.52; }
+}

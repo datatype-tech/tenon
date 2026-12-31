@@ -63,8 +63,8 @@ var matrix(p,rotation,scale) => {
             2.0*(x*z-w*y)*scale[0],2.0*(y*z+w*x)*scale[1],(1.0-2.0*(x*x+y*y))*scale[2],p[2]];
 }
 
-// Columns of a right-handed orthonormal basis. Choose the largest component
-// before normalization so rotations close to a half turn remain well defined.
+/** Columns of a right-handed orthonormal basis. Choose the largest component
+ * before normalization so rotations close to a half turn remain well defined. */
 var basis(x,y,z) => {
     const trace=x[0]+y[1]+z[2];
     if (trace>0.0) return unit([y[2]-z[1],z[0]-x[2],x[1]-y[0],1.0+trace]);

@@ -1,9 +1,10 @@
 export const $ = selector => document.querySelector(selector);
 export const targets = {
     preview: "编辑器试玩", all: "全平台", web: "Web", windows: "Windows", linux: "Linux", "linux-live": "Linux 轻量版", "linux-arm64": "Linux ARM64",
-    debug: "帧调试", video: "视频", check: "项目检查", doctor: "环境检查", imports: "资产导入"
+    patch: "差分更新", debug: "帧调试", video: "视频", check: "项目检查", doctor: "环境检查", imports: "资产导入"
 };
 const stages = {
+    unpack: "校验历史包", delta: "生成差分", verify: "重建验证",
     prepare: "准备", imports: "更新依赖", all: "检查编译器", video: "检查编码器", check: "检查源码",
     diagnose: "编译与帧捕获", compile: "编译", render: "编译与渲染", pack: "封装", hash: "计算校验值", cancel: "正在取消"
 };
@@ -26,6 +27,8 @@ function element(tag, text, className) {
 }
 
 function describe(name, target) {
+    if (target === "patch") return name.endsWith(".tnp") ?
+        ["差分更新", "已验证 · TNP"] : ["更新清单", "基础版本与目标 · JSON"];
     if (target === "debug") {
         if (name.endsWith(".html")) return ["帧检查器", "交互报告 · HTML", "检查"];
         if (name.endsWith(".png")) return ["最终画面", "截帧 · PNG", "查看"];

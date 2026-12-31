@@ -11,7 +11,9 @@ var Scene() => {
     var timeline=import("engine.animation.timeline").Timeline();
     var rig=import("engine.animation.rig").Rig();
     var effects=import("engine.effects.particles").Particles();
-    var world=tree.World();
+    var fx=import("engine.effects.stage").Stage();
+    var terrain=import("engine.render.terrain").Terrain();
+    var world=import("engine.core.elevation").attach(tree.World(),terrain);
     var declarations=0;
     var geometry=import("engine.render.geometry").Geometry();
     var textures=import("engine.assets.texture_stream").Textures();
@@ -21,13 +23,12 @@ var Scene() => {
     var fog_start=2.6;
     var fog_color=[-1.0,-1.0,-1.0];
     var water=import("engine.fluid.water").Water();
-    var terrain=import("engine.render.terrain").Terrain();
     var zenith=[0.20,0.36,0.63];
     var horizon=[0.82,0.83,0.90];
     var ground=[0.16,0.14,0.12];
     var materials=c.doubles();
     var lights=import("engine.render.lights").Lights();
-    // Shared like the material list, including when a loader receives a copy of Scene.
+    /** Shared like the material list, including when a loader receives a copy of Scene. */
     private var atlas=c.numbers();
     private var submitted=c.numbers();
     private var uploaded=c.doubles();
@@ -41,7 +42,7 @@ var Scene() => {
         return atlas.get(0);
     }
     var image_id() => atlas.length()>0 ? atlas.get(0) : 0;
-    var bind_images(frame) => atlas.length()==0 || texture.attach(atlas.get(0),frame)!=0;
+    var bind_images(frame) => textures.attach(this.image_id(),frame);
     var environment(path,yaw,exposure) => {
         if (texture.dome(this.images(),path,yaw,exposure)!=1) return false;
         submitted.clear();
@@ -73,6 +74,15 @@ var Scene() => {
         submitted.clear();
         return true;
     }
+    /** Change one descriptor without invalidating geometry or resending texels. */
+    var route_map(mat,slot,source) => {
+        const count=this.material_count();
+        if (mat<0 || mat>=count || slot<0 || slot>=5 || source< -1 || source>=count) return false;
+        if (atlas.length()==0) return source<0 || source==mat;
+        const result=textures.route(atlas.get(0),mat,slot,source);
+        if (result==1 && mat<changed.length()) changed.set(mat,true);
+        return result!=0;
+    }
     var release() => this.retire(0);
     var retire(successor) => {
         geometry.pages.close();
@@ -81,7 +91,7 @@ var Scene() => {
         atlas.clear();
         submitted.clear();
     }
-    // Preserve authored emitters and the source table shared by multiple cameras.
+    /** Preserve authored emitters and the source table shared by multiple cameras. */
     private var tints=c.numbers();
     var sunlit(index) => {
         if (index<0 || index>=this.material_count()) return false;
@@ -98,14 +108,7 @@ var Scene() => {
         ground=sky.ground();
         atmosphere.enabled=false;
         if (tints.length()==0) return;
-        var local=c.doubles();
-        for (i in 0..materials.length()) local.push(materials.get(i));
-        for (i in 0..tints.length()) {
-            const base=tints.get(i)*16+7;
-            if (base+2>=local.length()) continue;
-            for (k in 0..3) local.set(base+k,materials.get(base+k)*sky.day.fill);
-        }
-        materials=local;
+        materials=import("engine.render.parameters").tinted(materials,tints,sky.day.fill);
     }
     var material_count() => materials.length()/16;
     var surface(rgb,metal,rough,transmit,ior,emit,pattern,scale,tint,amount) => {
@@ -147,33 +150,30 @@ var Scene() => {
     }
     private var set_sky(frame) => rt.sky(frame,zenith[0],zenith[1],zenith[2],
         horizon[0],horizon[1],horizon[2],ground[0],ground[1],ground[2])==1;
-
     private var current(frame) => submitted.length()==7 && submitted.get(0)==frame &&
                                    submitted.get(1)==rt.revision(frame);
     var sync(frame) => {
-        if (!this.current(frame) || submitted.get(2)!=world.version() ||
-            submitted.get(3)!=materials.length() || submitted.get(4)!=lights.length() ||
+        if (!this.current(frame) || submitted.get(3)!=materials.length() || submitted.get(4)!=lights.length() ||
             submitted.get(5)!=geometry.version() || submitted.get(6)!=terrain.version())
             return this.upload(frame);
-        // Upload changed constants and alpha state without rebuilding the BVH
-        // or resending mesh vertices and atlas pixels.
+        /** Reuse vertices for compatible maps. A different UV projection needs new coordinates. */
         const a=materials;
         for (k in 0..this.material_count()) {
             const i=k*16;
             var dirty=changed.get(k);
             for (j in 0..16) if (uploaded.get(i+j)!=a.get(i+j)) { dirty=true; break; }
             if (!dirty) continue;
-            const maps=this.image_id();
-            if (rt.revise(frame,maps,k,a.get(i),a.get(i+1),a.get(i+2),a.get(i+3),a.get(i+4),
+            const result=rt.revise(frame,this.image_id(),k,a.get(i),a.get(i+1),a.get(i+2),a.get(i+3),a.get(i+4),
                     a.get(i+5),a.get(i+6),a.get(i+7),a.get(i+8),a.get(i+9),num(a.get(i+10)),
-                    a.get(i+11),a.get(i+12),a.get(i+13),a.get(i+14),a.get(i+15))<0)
-                return false;
+                    a.get(i+11),a.get(i+12),a.get(i+13),a.get(i+14),a.get(i+15));
+            if (result== -2) return this.upload(frame);
+            if (result<0) return false;
             changed.set(k,false);
             for (j in 0..16) uploaded.set(i+j,a.get(i+j));
         }
-        return this.set_sky(frame) && media.upload(frame);
+        if (!import("engine.render.rebind").sync(frame,world,submitted)) return this.upload(frame);
+        return textures.refresh(this.image_id(),frame) && this.set_sky(frame) && media.upload(frame);
     }
-
     var upload(frame) => {
         if (materials.length()%16!=0 || materials.length()>4096) return false;
         if (!this.current(frame) && rt.reset_history(frame)==0) return false;

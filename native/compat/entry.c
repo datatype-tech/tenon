@@ -1,4 +1,4 @@
-/* Runtime ABI v1. The four-entry API never started a game or a script VM. */
+/** Runtime ABI v1. The four-entry API never started a game or a script VM. */
 #include "tenon_runtime.h"
 #include "t_deps.h"
 #include <string.h>
@@ -23,7 +23,7 @@ void tenon_runtime_shutdown(void) {
     tns_core_runtime_shutdown();
 }
 
-/* Keep lookup local even if a linked dependency publishes other symbols.
+/** Keep lookup local even if a linked dependency publishes other symbols.
  * The legacy contract passes addresses through void* via memcpy. */
 static void* address(void (*function)(void)) {
     void* result;

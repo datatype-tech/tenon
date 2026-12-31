@@ -34,7 +34,7 @@ Gallery-Build/linux/bin/game --demo --headless --no-audio --backend cpu \
 tenon frames 漫游.json -o 帧分析.html
 ```
 
-轻量客户端可用 `--demo --ticks 840 --stride 10 --debug --trace 轻量版.json`。网页可用 `?demo=1&debug=1&ticks=840&stride=10&watch=walk`，完成后下载帧记录。固定时钟下首载同样占用逻辑步数。若增加了资产或改变读取预算，可以延长回放。
+轻量客户端可用 `--demo --ticks 840 --stride 10 --debug --trace 轻量版.json`。网页可用 `?demo=1&debug=1&ticks=840&stride=10&watch=walk`，完成后下载帧记录。固定时钟下首载同样占用逻辑步数。连续模拟超过 8 步没有绘制时，也会执行一次区域更新，离线稀疏回放不会因为减少绘制而跳过预取。若增加了资产或改变读取预算，可以延长回放。
 
 终点统计的 `visits` 包含首次进入，走完整段为 5。`warm` 是进入时场景已准备好的次数，最多 4 次。`held` 记录等待加载而暂停位置更新的逻辑步数。`walk` 检查点同时给出玩家坐标、角度、区域名、候选准备状态和已装入的子关卡数。更多说明见[世界分区](regions.md)、[脚本调试](script-debug.md)和[性能测量](performance.md)。
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
 
-// Reconfigure a stationary, cached game without navigating or resetting it.
+/** Reconfigure a stationary, cached game without navigating or resetting it. */
 export async function stripes({load,script,gpu}) {
     await load(804,580,'?width=256&height=256&view=albedo&anisotropy=1&no-audio=1&rays=native&save=0');
     for (const value of [1,8,1]) {

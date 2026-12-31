@@ -1,5 +1,5 @@
-// Off-thread editor preview. Reuse the renderer's display pass without
-// exposing a file system, memory allocator, or game bindings to the worker.
+/** Off-thread editor preview. Reuse the renderer's display pass without
+ * exposing a file system, memory allocator, or game bindings to the worker. */
 #include "../../native/render/looks.h"
 
 enum { MAX_PIXELS = 1920 * 1080 };
@@ -17,7 +17,7 @@ static void swap_rb(uint8_t* image, int n) {
     }
 }
 
-// Source pixels are RGBA8. One upload can serve many sliders and thumbnails.
+/** Source pixels are RGBA8. One upload can serve many sliders and thumbnails. */
 int photo_prepare(int w, int h) {
     if (w < 1 || h < 1 || w > MAX_PIXELS / h)
         return 0;

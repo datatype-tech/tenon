@@ -1,6 +1,6 @@
-// Debug overlay in the authored camera. The shape follows exactly the local
-// unit supports used by navigation/obstacles.bid, including scaled caps.
-import {$,state as S,setting,span,on} from './core.js'
+/** Debug overlay in the authored camera. The shape follows exactly the local
+ * unit supports used by navigation/obstacles.bid, including scaled caps. */
+import {tr,$,state as S,setting,span,on} from './core.js'
 import {oriented} from './axis-math.js'
 import {defaults} from './fields.js'
 
@@ -91,7 +91,7 @@ function redraw(){
 function schedule(){frame||=requestAnimationFrame(redraw)}
 
 export function proxyGroup(root,group){
-    const body=group(root,'Route','导航碰撞体','局部')
+    const body=group(root,'Route',tr('导航碰撞体','Nav collider'),tr('局部','Local'))
     const section=body.parentElement
     section.classList.add('proxy-settings')
     section.open=open
@@ -99,7 +99,7 @@ export function proxyGroup(root,group){
         if(!section.isConnected)return
         open=section.open;setting('colliders',open);schedule()
     }
-    body.append(span('只影响静态导航。尺寸和偏移会跟随实体变换。','muted small'))
+    body.append(span(tr('只影响静态导航。尺寸和偏移会跟随实体变换。','Affects static navigation only. Size and offset follow the entity transform.'),'muted small'))
     return body
 }
 

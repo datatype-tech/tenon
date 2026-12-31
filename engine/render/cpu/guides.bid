@@ -1,0 +1,24 @@
+private var api=import("native.rays");
+private var m=import("engine.core.math3");
+private var s=import("engine.render.cpu.sampling");
+
+/** Film channels following RGB. A miss leaves all auxiliary channels zero. */
+var sky() => [0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0];
+
+/** Capture the first hit before any detailed shadow or secondary query can replace its attributes. */
+var surface(ctx,h,d,i) => {
+    const z=m.dot(m.sub(h.p,ctx.camera.eye),ctx.camera.forward);
+    const n=h.n;
+    const a=h.color;
+    const object=api.hit(ctx.frame,7);
+    const mv=import("engine.render.cpu.motion").project(ctx,h.p,i%ctx.width+0.5,i/ctx.width+0.5);
+    const ng=m.dot(d,h.geometric)<0.0 ? h.geometric : m.mul(h.geometric,-1.0);
+    var reflection=s.reflect(d,n);
+    if (m.dot(reflection,ng)<=0.0) reflection=s.reflect(d,ng);
+    const origin=m.add(h.p,m.mul(ng,s.offset(h.p)));
+    const dist=import("std.math").max(0.0,s.cast(ctx.frame,origin,reflection,0.0001,s.far,0));
+    return [z,n[0],n[1],n[2],h.rough,a[0],a[1],a[2],dist,mv[0],mv[1],object,mv[2]];
+}
+
+var write(frame,index,color,g) => api.pixel(frame,index,color[0],color[1],color[2],g[0],g[1],
+    g[2],g[3],g[4],g[5],g[6],g[7],g[8],g[9],g[10],g[11],g[12])==1;

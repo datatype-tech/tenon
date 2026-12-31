@@ -37,8 +37,8 @@ static int newest_first(const void* a, const void* b) {
     return p < q ? -1 : p > q;
 }
 
-// Pin the complete cut before choosing any eviction victim. The hash table
-// is rebuilt after replacements so removed keys never break a probe chain.
+/** Pin the complete cut before choosing any eviction victim. The hash table
+ * is rebuilt after replacements so removed keys never break a probe chain. */
 bool port_load_pages(void) {
     land.tick++;
     land.evictions = land.misses = land.cursor = land.hits = 0;

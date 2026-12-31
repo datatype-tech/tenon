@@ -1,4 +1,4 @@
-import {el,span,icon,clamp,guard} from './core.js'
+import {tr,el,span,icon,clamp,guard} from './core.js'
 import {connect,mutate,title} from './motion-data.js'
 
 const W=180,H=80
@@ -7,7 +7,7 @@ function svg(tag,attrs={}){
     for(const [key,value] of Object.entries(attrs))n.setAttribute(key,value)
     return n
 }
-// Clip each curve at the edge of the source and destination cards.
+/** Clip each curve at the edge of the source and destination cards. */
 function end(x,y,a,b,gap=0){
     const dx=a-x,dy=b-y
     const f=1/Math.max(Math.abs(dx)/(W/2+gap),Math.abs(dy)/(H/2+gap),.001)
@@ -46,8 +46,8 @@ export function board(view,root) {
         const scale=Math.min((root.clientWidth-inset)/w,(root.clientHeight-76)/h)
         return {left,top,w,h,scale}
     }
-    // A tall panel can show the graph top-to-bottom. Keep authored positions
-    // in graph space. Only the delta of a drag goes back through the inverse.
+    /** A tall panel can show the graph top-to-bottom. Keep authored positions
+     * in graph space. Only the delta of a drag goes back through the inverse. */
     const project=p=>({x:p.y*1.24,y:p.x*.52})
     function fit(){
         if(!nodes.length||!root.clientWidth||!root.clientHeight)return
@@ -105,12 +105,12 @@ export function board(view,root) {
             const star=s.name==='*'
             if(s.name===entry)b.classList.add('entry')
             if(star)b.classList.add('any')
-            heading.append(icon(star?'GitFork':s.name===entry?'Play':'CircleDot',15),span(star?'任意状态':s.name,'truncate fill'))
-            if(s.name===entry)heading.append(span('入口','machine-entry'))
+            heading.append(icon(star?'GitFork':s.name===entry?'Play':'CircleDot',15),span(star?tr('任意状态','Any state'):s.name,'truncate fill'))
+            if(s.name===entry)heading.append(span(tr('入口','Entry'),'machine-entry'))
             const below=el('span','row')
-            below.append(span(star?'全局过渡':s.clip,'truncate fill'),span(star?'':s.speed+'×','machine-speed'))
+            below.append(span(star?tr('全局过渡','Global transition'):s.clip,'truncate fill'),span(star?'':s.speed+'×','machine-speed'))
             if(!star&&view.mesh&&!view.mesh.clips.some(c=>c.name===s.clip))b.classList.add('missing')
-            b.title=star?'从任何状态触发过渡':s.name+' · '+s.clip
+            b.title=star?tr('从任何状态触发过渡','Transition from any state'):s.name+' · '+s.clip
             b.append(heading,below)
             b.onclick=guard(()=>{
                 if(star)return view.linking('*')

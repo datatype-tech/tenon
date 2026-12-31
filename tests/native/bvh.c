@@ -57,9 +57,9 @@ static bool verify(const PhotoMesh* mesh) {
 
 static bool exercise(int mode, int count) {
     for (int i = 0; i < count; ++i) {
-        // Equal bounds with varying centroids prevent any immediate SAH gain.
-        // Repeated centroids eliminate all bin boundaries. The last two cases
-        // cover nearly coincident centroids and very skewed distributions.
+        /** Equal bounds with varying centroids prevent any immediate SAH gain.
+         * Repeated centroids eliminate all bin boundaries. The last two cases
+         * cover nearly coincident centroids and very skewed distributions. */
         float x = mode == 0   ? (float)i / count
                   : mode == 1 ? 0
                   : mode == 2 ? i * 1e-14f

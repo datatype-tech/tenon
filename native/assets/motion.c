@@ -149,8 +149,8 @@ double tenon_motion_value(int64_t id, int32_t index, int32_t element, int32_t fi
         return NAN;
     if (!a->is_sparse)
         return cgltf_accessor_read_float(a,element,values,16) ? values[field] : NAN;
-    // cgltf's scalar reader rejects sparse accessors. Cache its decoded buffer
-    // until this document is closed, including sparse morph targets.
+    /** cgltf's scalar reader rejects sparse accessors. Cache its decoded buffer
+     * until this document is closed, including sparse morph targets. */
     Document* d = gltf_document(id);
     if (!d->sparse) {
         d->sparse = calloc(d->data->accessors_count,sizeof(float*));

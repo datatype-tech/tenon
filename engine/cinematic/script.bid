@@ -12,8 +12,8 @@ private var fields(doc,count) => {
     return true;
 }
 
-// Resolve all edges before play. Repeating a question is legal, but every
-// reachable node must have a way out, and a typo must not hide a whole scene.
+/** Resolve all edges before play. Repeating a question is legal, but every
+ * reachable node must have a way out, and a typo must not hide a whole scene. */
 var Script() => {
     private var ids=c.strings();
     private var speakers=c.strings();

@@ -1,5 +1,5 @@
-// Two facing dielectric interfaces are required to recover the stripe
-// spacing. A screen-space offset cannot produce the inside reflection.
+/** Two facing dielectric interfaces are required to recover the stripe
+ * spacing. A screen-space offset cannot produce the inside reflection. */
 private const zero=[0.0,0.0,0.0];
 private const white=[1.0,1.0,1.0];
 var Game() => {
@@ -14,8 +14,8 @@ var Game() => {
         scene.camera.ortho_height=4.5;
         scene.zenith=zero; scene.horizon=zero; scene.ground=zero;
         if (cfg.game.demo) {
-            // The camera is inside glass. Fifty degrees exceeds the
-            // critical angle, sending the central ray to a green emitter.
+            /** The camera is inside glass. Fifty degrees exceeds the
+             * critical angle, sending the central ray to a green emitter. */
             return this.panel("Prism",this.glass(white,1.5),zero,50.0,[12.0,8.0,3.0]) &&
                    this.panel("Beyond",this.lamp([3.0,0.0,0.0]),[0.0,0.0,-7.0],0.0,[14.0,8.0,0.1]) &&
                    this.panel("Return",this.lamp([0.0,3.0,0.0]),[0.96,0.0,-2.5],0.0,[0.2,1.8,0.9]);

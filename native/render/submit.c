@@ -83,7 +83,7 @@ int32_t tenon_rt_triangle(int64_t id, int32_t material, int32_t object, double a
             !vec_ok(vertices[i].previous, -1e6f, 1e6f))
             return 0;
     }
-    // Reject triangles that collapse when converted to the actual float vertex format.
+    /** Reject triangles that collapse when converted to the actual float vertex format. */
     ax = vertices[0].position.x;
     ay = vertices[0].position.y;
     az = vertices[0].position.z;
@@ -108,9 +108,25 @@ int32_t tenon_rt_triangle(int64_t id, int32_t material, int32_t object, double a
     }
     for (unsigned i = 0; i < 3; i++)
         f->vertices[3 * f->triangles + i] = vertices[i];
+    /** Only a triangle that survived validation can activate a material. A declaration
+     * may exist solely to supply a map, even if it has transmissive or masked parameters. */
+    if (!f->used[material]++) {
+        const Material* m = &f->scene.materials[material];
+        f->scene.transmissive += m->surface.x > 0 && m->color.w < 1;
+        f->masked |= (m->maps[0].flags & MAP_ALPHA) != 0;
+        f->blended |= (m->maps[0].flags & MAP_BLEND) != 0;
+    }
     f->triangles++;
     f->dirty = true;
     return 1;
+}
+
+double tenon_rt_chart(int64_t id, int32_t material) {
+    const Frame* frame = rt_frame(id);
+    if (!frame || (uint32_t)material >= frame->material_count)
+        return 0;
+    const Material* m = frame->scene.materials + material;
+    return needs_chart(m->maps) ? m->surface.w : 0;
 }
 
 int32_t tenon_rt_coordinates(int64_t id, double ax, double ay, double az, double bx, double by,

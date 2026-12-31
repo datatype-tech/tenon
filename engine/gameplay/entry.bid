@@ -1,0 +1,96 @@
+private var std=import("std");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var trig=import("native.trig");
+private const zero=[0.0,0.0,0.0];
+
+var heading(d) => trig.atan2(d[0],-d[2])*180.0/math.pi;
+private var tilt(d) => trig.atan2(d[1],math.sqrt(d[0]*d[0]+d[2]*d[2]))*180.0/math.pi;
+private var point(t) => [t[3],t[7],t[11]];
+
+/** Find a walkable landing for the whole standing capsule. A position selected
+ * through the editor may land on a wall, the underside of a floor or the sky. */
+var Entry() => {
+    var foot=[0.0,0.0,0.0];
+    var yaw=0.0;
+    var pitch=0.0;
+    var error="";
+    var fallback=false;
+    private var minimum= -1e30;
+    private var fail(reason) => { error=reason; return false; }
+    private var clear(space,player,p,distance) => {
+        const body=player.body;
+        const down=[0.0,-distance,0.0];
+        const t=space.sweep(p,down,body.radius,player.standing,0,0);
+        if (t<0.0 || space.depth()>0.01) return false;
+        const n=space.normal();
+        if (n[1]<math.cos(m.radians(body.slope))) return false;
+        const candidate=[p[0],p[1]-distance*t+(body.skin+space.depth())/n[1],p[2]];
+        if (candidate[1]<minimum ||
+            space.sweep(candidate,zero,body.radius,player.standing,0,0)>=0.0) return false;
+        foot=candidate;
+        return true;
+    }
+    /** Fit below low ceilings even if the top of the initial capsule intersects the roof.
+     * Use the first surface below the eye. A floor above that surface must not be skipped. */
+    private var project(space,player,p,reach) => {
+        if (this.clear(space,player,p,reach)) return true;
+        const t=space.cast(p,[0.0,-reach,0.0],0);
+        if (t<0.0) return false;
+        const base=p[1]-reach*t;
+        const lift=player.body.radius*(1.0/math.cos(m.radians(player.body.slope))-1.0);
+        for (rise in [lift+0.008,0.008]) {
+            const origin=[p[0],base+rise,p[2]];
+            if (this.clear(space,player,origin,rise+0.002)) return true;
+        }
+        return false;
+    }
+    private var locate(space,player,p,reach) => {
+        if (this.project(space,player,p,reach)) return true;
+        for (i in 1..4) for (j in 0..12) {
+            const angle=m.radians(yaw+180.0+j*30.0);
+            const d=i*0.48;
+            const next=[p[0]+d*math.sin(angle),p[1],p[2]-d*math.cos(angle)];
+            if (this.project(space,player,next,reach)) { fallback=true; return true; }
+        }
+        return false;
+    }
+    /** The editor sends either a normalized world ray or an empty object.
+     * A named PlayerStart uses local -Z, including parent transforms. */
+    var find(space,player,world,view,request) => {
+        fallback=false; error="";
+        if (request.bytes()>1024) return this.fail("invalid spawn data");
+        const parsed=std.result(std.json.parse(request));
+        if (!parsed.ok || parsed.value.kind()!="object") return this.fail("invalid spawn data");
+        var f=import("engine.tml.fields").Fields(parsed.value);
+        const water=world.find("ReturnHeight");
+        minimum=water>0 ? world.transform(water)[7] : -1e30;
+        const point_id=world.find("PlayerStart");
+        var p=view.eye;
+        var d=m.unit(m.sub(view.target,view.eye));
+        var reach=128.0;
+        if (f.has("eye") || f.has("direction")) {
+            const eye=f.vec("eye",zero);
+            d=f.vec("direction",zero);
+            if (f.error!="" || !f.has("eye") || !(math.abs(m.dot(d,d)-1.0)<0.0001))
+                return this.fail("invalid viewport ray");
+            const ray=m.mul(d,10000.0);
+            const t=space.cast(eye,ray,0);
+            if (t<0.0) return this.fail("未点中碰撞体，请点选地面或启用地形碰撞");
+            p=m.add(eye,m.mul(ray,t));
+            p[1]+=0.36;
+            reach=4.0;
+        } else if (point_id>0) {
+            const frame=world.transform(point_id);
+            p=point(frame);
+            p[1]+=0.08;
+            d=m.unit([-frame[2],-frame[6],-frame[10]]);
+        }
+        yaw=math.abs(d[0])+math.abs(d[2])<1e-7 ? 0.0 : heading(d);
+        pitch=math.max(-25.0,math.min(25.0,tilt(d)));
+        if (!this.locate(space,player,p,reach))
+            return this.fail(water>0 ? "请在 ReturnHeight 以上选择有站立净空的地面" :
+                "落点附近缺少可行走地面或站立净空，请调整 PlayerStart 或重新点选");
+        return true;
+    }
+}

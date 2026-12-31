@@ -1,0 +1,73 @@
+/** Static preflight also runs on the portable host without a native renderer. */
+private var fs=import("std.fs");
+private var std=import("std");
+private var entry=import("native.platform").entry_kind;
+private var fields=import("engine.tml.fields");
+private var keys=import("engine.animation.state_graph").keys;
+private var resolve=import("engine.animation.control_paths").model;
+private var path=import("std.path");
+
+var available(root,file) => {
+    if (file=="" || entry(file)!=1) return false;
+    const base=path.normalize(root);
+    var folder=path.dirname(file);
+    while (folder!=base) {
+        if (!folder.starts_with(base+"/") || entry(folder)!=2) return false;
+        folder=path.dirname(folder);
+    }
+    return true;
+}
+
+private var labels(doc) => {
+    if (doc.kind()!="object" || doc.length()>1024) return false;
+    const seen=import("std.collections").set();
+    for (i in 0..doc.length()) {
+        const k=doc.key(i);
+        if (k=="" || seen.has(k) || doc.get(k).kind()!="string") return false;
+        seen.add(k);
+    }
+    return true;
+}
+
+var inspect(root,file) => {
+    const text=std.result(fs.read(file));
+    if (!text.ok || text.value.bytes()>1048576) return "cannot read control file or file exceeds 1 MiB";
+    const doc=std.result(import("std.json").parse(text.value));
+    if (!doc.ok) return "invalid rig JSON";
+    if (file.ends_with(".match.json")) {
+        var database=import("engine.animation.match_plan").Plan();
+        if (!database.read(doc.value)) return database.error;
+        const model=resolve(root,file,database.model);
+        if (!available(root,model)) return "missing or invalid motion model";
+        if (database.libraries.files.length()>0) {
+            for (name in database.libraries.files) {
+                const target=import("engine.animation.control_paths").library(root,file,name);
+                if (!available(root,target)) return "missing or invalid motion library "+name;
+            }
+            var catalog=import("engine.animation.match_catalog").Catalog();
+            if (!catalog.open(file)) return catalog.error;
+            for (source in catalog.sources) if (!available(root,source)) return "missing or invalid motion transfer model";
+        }
+        return "";
+    }
+    var plan=import("engine.animation.control_plan").Plan();
+    if (!plan.check(doc.value)) return plan.error;
+    var f=fields.Fields(doc.value);
+    const model=resolve(root,file,f.text("model",""));
+    if (!available(root,model)) return "missing or invalid rig model";
+    if (!f.has("transfer")) return "";
+    const data=f.raw("transfer");
+    if (!keys(data,"|model|clip|loop|face|weight|bones|shapes|root|ratio|")) return "invalid rig transfer fields";
+    var src=fields.Fields(data);
+    const other=resolve(root,file,src.text("model",""));
+    if (!available(root,other)) return "missing or invalid transfer model";
+    const weight=src.number("weight",1.0);
+    const ratio=src.number("ratio",1.0);
+    src.flag("loop",true);
+    src.flag("face",true);
+    src.text("root","");
+    if (src.text("clip","")=="" || src.error!="" ||
+        !(weight>=0.0 && weight<=1.0 && ratio>=0.0 && ratio<=10000.0)) return "invalid rig transfer settings";
+    for (key in ["bones","shapes"]) if (src.has(key) && !labels(src.raw(key))) return "invalid transfer map "+key;
+    return "";
+}

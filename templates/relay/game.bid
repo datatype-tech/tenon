@@ -1,0 +1,54 @@
+private var trace=import("tenon.engine.debug.script");
+private var json=import("std.json");
+private var panel=import("panel");
+
+var Game() => {
+    private var run=import("race").Race();
+    private var fonts=import("tenon.engine.ui.fonts").Fonts();
+    private var finish=import("tenon.engine.ui.result").Result();
+    private var sound=import("tenon.samples.meridian.sound").Sound();
+    private var ticks=0;
+    private var hud=true;
+    private var zh=false;
+    var begin(options) => {
+        hud=options.game.hud;
+        zh=options.game.chinese;
+        finish.open(options.game.save_dir,"relay",true);
+        if (!panel.controls(options.game.pad,zh) || !run.begin()) return this.failed();
+        return (!hud || fonts.open(import("tenon.engine.assets.library").root()+"/game/fonts")) && sound.open(options);
+    }
+
+    private var failed() => {
+        import("std.io").write_error("Arc Relay needs Orb and nine ordered gates in Relay.tnw. "+run.course.map.error+"\n");
+        return false;
+    }
+
+    var step(cmd) => {
+        ticks++;
+        const done=run.finished;
+        if (!run.step(cmd)) return this.failed();
+        sound.update(run.sound,run.paused,cmd.mute);
+        if (!done && run.finished && run.score==run.course.count()) finish.submit(run.clock);
+        if (trace.tracking("relay")) trace.mark("relay","game.bid",33,json.object()
+            .put("score",json.from_integer(run.score)).put("clock",json.from_integer(run.clock))
+            .put("lane",json.from_integer(run.lane)).put("zone",json.from_integer(run.course.map.current))
+            .put("crossings",json.from_integer(run.course.transfers)).put("air",json.from_integer(run.course.airborne))
+            .put("x",json.from_number(run.course.position[0])).put("y",json.from_number(run.course.position[1]))
+            .put("z",json.from_number(run.course.position[2])));
+        return true;
+    }
+    var pilot() => run.pilot();
+    var draw(frame,capture) => {
+        capture.interpolate=!run.paused && (run.running || (run.finished && run.coast<120));
+        if (!run.course.draw(frame,capture,run.coast)) return false;
+        if (!hud) return true;
+        if (!capture.display(frame,0)) return false;
+        panel.draw(import("tenon.engine.ui.canvas").Canvas(frame,capture.width,capture.height),fonts,run,zh,finish);
+        return true;
+    }
+    var audio(samples) => sound.advance(samples);
+    var live(seconds) => sound.pump(seconds);
+    var stats() => print("Arc Relay | {num} ticks | {num}/9 hoops | race {num} | transfers {num} | in air {num}\n",
+        ticks,run.score,run.clock,run.course.transfers,run.course.airborne);
+    var end(ok) => { run.course.close(); fonts.close(); return sound.close(ok); }
+}

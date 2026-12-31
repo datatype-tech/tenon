@@ -1,5 +1,26 @@
-// Resolve presets after parsing so a manual sample count, filter or path
-// depth has the same effect on either side of --quality.
+/** Read standalone overrides first, so explicit CLI flags take precedence in any order.
+ * Only render accepts a file. Games always use their own defaults and developer policy. */
+var RenderDefaults() => {
+    var graphics=import("engine.app.graphics").Graphics();
+    var load(source) => {
+        graphics=source;
+        var proc=import("std.process");
+        var found="";
+        for (var i=1;i<proc.argc();i++) {
+            if (proc.arg(i)!="--graphics") continue;
+            if (found!="" || i+1>=proc.argc() || proc.arg(i+1)=="" || proc.arg(i+1).starts_with("--"))
+                return false;
+            found=proc.arg(i+1);
+        }
+        if (found=="") return true;
+        var parser=import("engine.app.display_file").Profile();
+        graphics=parser.load(source,found);
+        return parser.error=="";
+    }
+}
+
+/** Resolve presets after parsing so a manual sample count, filter or path
+ * depth has the same effect on either side of --quality. */
 var Overrides() => {
     var samples=false;
     var filter=false;
@@ -8,13 +29,7 @@ var Overrides() => {
     var kernel=false;
     var backend=3;
     var vendor="any";
-    var upscaler="off";
     var device_option(key,text) => {
-        if (key=="--dlss") {
-            if (text!="on" && text!="off") return false;
-            upscaler=text=="on" ? "dlss" : "off";
-            return true;
-        }
         if (key=="--backend") {
             if (text=="auto") { backend=3; return true; }
             if (text=="compute") { backend=4; return true; }
@@ -31,7 +46,6 @@ var Overrides() => {
             vendor=text;
             return text=="any" || text=="nvidia" || text=="amd";
         }
-        if (key=="--upscaler") { upscaler=text; return text=="off" || text=="dlss" || text=="spatial" || text=="temporal"; }
         return false;
     }
     var resolve(o) => {
@@ -53,11 +67,11 @@ var Overrides() => {
             if (!filter) c.denoise=true;
             if (!kernel) c.atrous=true;
         }
-        if (o.play && !o.manual && !o.preset && o.graphics.width>0) {
+        if (!o.manual && !o.preset && o.graphics.width>0) {
             c.width=o.graphics.width;
             c.height=c.width/16*9;
         }
-        if (!tone && !o.play && o.scene=="meridian") c.tone=3;
+        if (!tone && !o.play && (o.scene=="meridian" || o.graphics.filmic)) c.tone=3;
         if (!o.play && preview) {
             if (!samples) c.spp=1;
             if (!filter) c.denoise=false;
@@ -67,6 +81,11 @@ var Overrides() => {
         c.live_glass=!depth && !c.probes && (preview || (o.play && o.game.quality=="auto"));
         const automatic=o.play && o.game.quality=="auto" && o.window && !o.bounded;
         c.live=(preview || automatic) && o.aov_dir=="" && o.upscaler!="dlss" && o.upscaler!="temporal";
+        if (o.upscaler=="dlss") {
+            if (!o.reconstruction.manual)
+                c.scale=import("engine.app.reconstruction").estimate(o.graphics.dlss_mode);
+            if (o.graphics.ray_reconstruction) c.denoise=false;
+        }
         return o.graphics.resolve(c,samples);
     }
 }

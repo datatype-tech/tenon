@@ -1,0 +1,165 @@
+/** Fit vertical contact samples to a rigid shoe. The unknowns are the two vertical
+ * entries in its rotation matrix, so the sole retains its length and width.
+ */
+private var math=import("std.math");
+private var physics=import("native.physics");
+private var outline=import("engine.animation.foot_outline");
+private var fields=import("engine.tml.fields");
+private var keys=import("engine.animation.state_graph").keys;
+const gap= -2.0;
+
+var Fit() => {
+    var toe=0.16;
+    var heel=0.07;
+    var width=0.10;
+    var heights=[gap,gap,gap,gap,gap];
+    var hinge=import("engine.animation.foot_bend").Hinge();
+    private var custom=outline.Outline();
+    private var shaped=false;
+    var count=5;
+    var side=0.0;
+    var pitch=0.0;
+    var vertical=1.0;
+
+
+    var read(doc) => {
+        var f=fields.Fields(doc);
+        if (f.has("points")) {
+            if (!keys(doc,"|points|") || !custom.read(f.raw("points"))) return false;
+            count=custom.size();
+            shaped=true;
+            return true;
+        }
+        if (!keys(doc,"|toe|heel|width|")) return false;
+        shaped=false;
+        count=5;
+        toe=f.number("toe",toe);
+        heel=f.number("heel",heel);
+        width=f.number("width",width);
+        return f.error=="" && toe>=0.01 && toe<=0.5 && heel>=0.01 && heel<=0.5 &&
+            width>=0.01 && width<=0.5;
+    }
+    /** The legacy five-point layout keeps its rectangular rim and central probe. */
+    var height(j) => shaped ? custom.height(j) : heights[j];
+    var set(j,h) => {
+        if (shaped) custom.set(j,h);
+        else heights[j]=h;
+    }
+    var x(j) => shaped ? custom.x(j) : j==0 ? 0.0 : (j%2==1 ? -0.5 : 0.5)*width;
+    var z(j) => shaped ? custom.z(j) : j==0 ? 0.0 : (j<=2 ? toe : -heel);
+
+    /** Solve centred least squares. A line of hits constrains one axis and a
+     * single hit constrains height only. Limit inclination to sixty degrees.
+     */
+    private var orient(rear) => {
+        var sx=0.0; var sz=0.0; var sy=0.0;
+        var xx=0.0; var zz=0.0; var xz=0.0; var xy=0.0; var zy=0.0;
+        var hits=0;
+        for (j in 0..count) {
+            const h=this.height(j);
+            if (h==gap || (rear && hinge.front(this.z(j)))) continue;
+            const u=this.x(j); const v=this.z(j);
+            hits++;
+            sx+=u; sz+=v; sy+=h;
+            xx+=u*u; zz+=v*v; xz+=u*v; xy+=u*h; zy+=v*h;
+        }
+        if (hits==0) return false;
+        const inv=1.0/double(hits);
+        xx-=sx*sx*inv; zz-=sz*sz*inv; xz-=sx*sz*inv;
+        xy-=sx*sy*inv; zy-=sz*sy*inv;
+        const det=xx*zz-xz*xz;
+        const trace=xx+zz;
+        /** With a full rim the centre can raise the shoe but must not pull the
+         * toe down into a step, or lift the heel over a hollow. */
+        if (!rear && !shaped && heights[1]!=gap && heights[2]!=gap && heights[3]!=gap && heights[4]!=gap) {
+            side=((heights[2]-heights[1])+(heights[4]-heights[3]))/(2.0*width);
+            pitch=((heights[1]-heights[3])+(heights[2]-heights[4]))/(2.0*(toe+heel));
+        } else if (det>1e-12*trace*trace) {
+            side=(xy*zz-zy*xz)/det;
+            pitch=(zy*xx-xy*xz)/det;
+        } else {
+            if (rear) return false;
+            side=trace>1e-14 ? xy/trace : 0.0;
+            pitch=trace>1e-14 ? zy/trace : 0.0;
+        }
+        const norm=side*side+pitch*pitch;
+        /** Leave room for re-normalisation by the receiving plane at exactly 60 degrees. */
+        const limit=0.75-1e-12;
+        if (norm>limit) {
+            const f=math.sqrt(limit/norm);
+            side*=f; pitch*=f;
+        }
+        vertical=math.sqrt(1.0-math.min(norm,limit));
+        return true;
+    }
+
+    /** Fit the rigid support behind the hinge first. If those points do not
+     * determine a plane, retain the rigid shoe solver for this frame.
+     */
+    var fit() => {
+        hinge.reset();
+        if (hinge.limit<=0.0 || !this.orient(true)) return this.orient(false);
+        var floor=gap; var angle=0.0;
+        for (j in 0..count) if (this.height(j)!=gap && !hinge.front(this.z(j)))
+            floor=math.max(floor,this.height(j)-side*this.x(j)-pitch*this.z(j));
+        for (j in 0..count) if (this.height(j)!=gap && hinge.front(this.z(j))) {
+            const z=this.z(j);
+            const need=this.height(j)-floor-side*this.x(j)-pitch*z;
+            angle=math.max(angle,hinge.minimum(z,need,pitch,vertical));
+        }
+        hinge.set(angle);
+        return true;
+    }
+
+    /** Return the lowest ankle height with non-negative clearance at every hit. */
+    var lift(base) => {
+        var h=gap;
+        for (j in 0..count) {
+            const level=this.height(j);
+            if (level==gap) continue;
+            const z=this.z(j);
+            h=math.max(h,level-side*this.x(j)-pitch*hinge.forward(z)-vertical*hinge.rise(z));
+        }
+        return h+base*vertical;
+    }
+    var normal(forward) => [-side*forward[2]-pitch*forward[0],vertical,
+                             side*forward[0]-pitch*forward[2]];
+
+    /** Query the stationary collision layer at the projected sole points.
+     * @param actor World X, floor Y, Z, heading sine and cosine.
+     * @param anchor Model-space X, ankle height in the bind pose, Z.
+     * @param forward Unit horizontal direction after levelling the animated shoe.
+     */
+    private var cast(world,actor,anchor,forward) => {
+        const n=this.normal(forward);
+        var hits=0;
+        for (j in 0..count) {
+            const u=this.x(j); const z=this.z(j);
+            const v=hinge.forward(z);
+            const k=anchor[1]-hinge.rise(z)-(side*u+pitch*v)/(1.0+vertical);
+            const px=anchor[0]+u*forward[2]+v*forward[0]-n[0]*k;
+            const pz=anchor[2]-u*forward[0]+v*forward[2]-n[2]*k;
+            const wx=actor[0]+actor[4]*px+actor[3]*pz;
+            const wz=actor[2]-actor[3]*px+actor[4]*pz;
+            const t=physics.ray(world,wx,actor[1]+0.501,wz,0.0,-1.002,0.0,0);
+            const h=0.501-1.002*t;
+            if (t>=0.0 && math.abs(h)<=0.500001) {
+                this.set(j,math.max(-0.5,math.min(0.5,h))); hits++;
+            } else this.set(j,gap);
+        }
+        return hits>0;
+    }
+
+    /** A flat stance costs one ray per probe. Resample the displaced probes after
+     * tilting, then use the last heights for conservative clearance.
+     */
+    var trace(world,actor,anchor,forward) => {
+        side=0.0; pitch=0.0; vertical=1.0;
+        for (i in 0..3) {
+            const a=side; const b=pitch; const t=hinge.angle;
+            if (!this.cast(world,actor,anchor,forward) || !this.fit()) return false;
+            if (math.abs(a-side)+math.abs(b-pitch)+math.abs(t-hinge.angle)<1e-8) return true;
+        }
+        return this.cast(world,actor,anchor,forward);
+    }
+}

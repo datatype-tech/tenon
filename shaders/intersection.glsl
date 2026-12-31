@@ -9,7 +9,8 @@ struct Contact {
 void surfaceDetail(inout Contact h, Vertex a, Vertex b, Vertex c, vec3 dir) {
     vec3 ab = b.position.xyz-a.position.xyz, ac = c.position.xyz-a.position.xyz;
     vec4 du = b.coordinate-a.coordinate, dv = c.coordinate-a.coordinate;
-    float width = 2.0*length(s.camera.up.xyz)/float(s.height);
+    float sampleHeight = s.jitter.w>1.0 ? s.jitter.w : float(s.height);
+    float width = 2.0*length(s.camera.up.xyz)/sampleHeight;
     if (s.camera.origin.w==0.0) width *= hit.x;
     h.footprint = projectedCone(ab,ac,dir,du,dv,width);
     uvec4 t = s.materials[h.material].maps[3];
@@ -66,7 +67,7 @@ float rayOffset(vec3 p) {
     return max(0.00015,max(abs(p.x),max(abs(p.y),abs(p.z)))*0.000002);
 }
 
-// Stable specular distance follows the perfect reflection of the center ray.
+/** Stable specular distance follows the perfect reflection of the center ray. */
 float reflectionDistance(Contact h, vec3 d) {
     vec3 ng = dot(d,h.geometric)<0.0 ? h.geometric : -h.geometric;
     vec3 r = reflect(d,h.n);

@@ -5,8 +5,8 @@ import {browser} from './chrome.mjs'
 const tour=process.argv[3]==='tour'
 await browser(false,async({call,script,errors})=>{
     const evaluate=body=>script('(async()=>{'+body+'})()')
-    async function until(test){
-        for(let i=0;i<220;i++){
+    async function until(test,attempts=220){
+        for(let i=0;i<attempts;i++){
             assert.deepEqual(errors,[])
             if(await script(test))return
             await wait(70)
@@ -28,9 +28,18 @@ await browser(false,async({call,script,errors})=>{
     await size(1500,960,false)
     await call('Page.navigate',{url:process.argv[2]})
     await login()
+    const opened=Date.now()
     await until('app.scene?.path===app.tab?.path&&app.scene?.input===app.tab.text')
-    // Inspect nested and imported meshes using their real parent and camera;
-    // a temporary collision proxy must leave the saved scene unchanged.
+    if(!tour){
+        const coarse=Date.now()-opened
+        const check='app.scene.pixels.length===app.scene.cols*app.scene.rows'
+        assert(await script(check))
+        await until('!app.scene.pendingDetail&&app.scene.model.width===app.settings.preview',600)
+        assert(await script(check+'&&app.scene.cols===app.scene.model.width'))
+        console.log('Editable scene ms',coarse,'full preview ms',Date.now()-opened)
+    }
+    /** Inspect nested and imported meshes using their real parent and camera;
+     * a temporary collision proxy must leave the saved scene unchanged. */
     const entity=tour?'Statue':'Amber'
     await script('window.target='+JSON.stringify(entity)+';api.select(target);document.querySelector(".proxy-settings").open=true')
     const field=async(name,v)=>evaluate('const n=document.querySelector(\'[name="'+name+'"]\');n.value='+
@@ -74,6 +83,22 @@ await browser(false,async({call,script,errors})=>{
     assert.deepEqual(await script('[app.tab.path,doc().version,doc().faces.length,n("width").value]'),
         ['assets/Walk.tnav',2,tour?165:290,'0'])
     if(tour)assert.equal(await script('n("length").textContent'),'20.17')
+    /** Reload a query-only closure on the start face. A valid mesh stays clean. */
+    await evaluate('const t=app.tab,p=t.routeQuery.start;'+
+        't.routeQuery.obstacles=[{shape:"cylinder",center:[p[0],p[1]+.5,p[2]],radius:.1,height:1}];'+
+        't.navigation.changed()')
+    await until('n("status")?.dataset.state==="blocked"')
+    assert.equal(await script('app.tab.saved===core.textOf(app.tab)&&!n("obstacle-summary").hidden'),true)
+    await script('n("obstacle-summary").click()')
+    assert.equal(await script('n("obstacle-kind").value'),'cylinder')
+    await script('n("obstacle-cy").value=500;n("obstacle-cy").dispatchEvent(new Event("change"))')
+    await ready()
+    assert.equal(await script('app.tab.routeQuery.obstacles[0].center[1]'),500)
+    await script('n("undo").click()')
+    await until('n("status").dataset.state==="blocked"')
+    await script('n("obstacle-delete").click();n("start").click()')
+    await ready()
+    assert.equal(await script('!app.tab.routeQuery.obstacles&&app.tab.saved===core.textOf(app.tab)'),true)
     const add=()=>script('n("add-link").click();n("name").value="Express";n("new-link").requestSubmit()')
     await add()
     await ready()
@@ -114,5 +139,35 @@ await browser(false,async({call,script,errors})=>{
     await wait(180)
     assert.ok(await png()!==picture)
     assert.deepEqual(await check(),before)
+    const terraces=await (await import('node:fs/promises')).readFile(
+        new URL('../../samples/levels/Terraces.tnm',import.meta.url),'utf8')
+    const route=await evaluate('const {navigationClient}=await import("./route-client.js"),client=navigationClient();'+
+        'try{const map=await client.request('+JSON.stringify(terraces)+
+        ',{bake:"Terraces.tnm",floor:"Lower,Ramp,Upper",cell:.15,slope:42});'+
+        'return await client.request(map,{start:[-4,0,0],end:[4,3,0],snap:.01})}finally{client.close()}')
+    assert.equal(route.distance,9)
+    assert.deepEqual(route.links,[-1,-1,-1,-1])
+    if(!tour){
+        await size(1440,900,false)
+        await evaluate('await api.open("assets/Terraces.tnm","visual")')
+        await until('app.scene?.path==="assets/Terraces.tnm"&&app.scene.input===core.textOf(app.tab)')
+        await evaluate('void api.bakeNavigation("Lower")')
+        await until('core.$("route-floor")?.value==="Lower"')
+        await click('.route-floors summary')
+        await until('!!document.querySelector("[data-floor=Ramp]")')
+        await click('[data-floor=Ramp]')
+        await click('[data-floor=Upper]')
+        assert(await script('document.querySelector("[data-answer=ok]").disabled'))
+        await script('const input=core.$("route-slope");input.value=42;input.dispatchEvent(new Event("input",{bubbles:true}))')
+        assert(!await script('document.querySelector("[data-answer=ok]").disabled'))
+        if(process.env.TENON_EDITOR_SHOTS){
+            const {data}=await call('Page.captureScreenshot',{format:'png'})
+            const {writeFile}=await import('node:fs/promises')
+            await writeFile(process.env.TENON_EDITOR_SHOTS+'/terraces-bake.png',Buffer.from(data,'base64'))
+        }
+        await click('[data-answer=ok]')
+        await until('app.tab.path==="assets/Terraces.tnav"&&!!n("map")')
+        assert(await script('doc().points.some(p=>p[1]===3)&&doc().points.some(p=>p[1]===0)'))
+    }
     assert.deepEqual(errors,[])
 })

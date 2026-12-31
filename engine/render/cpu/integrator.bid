@@ -6,13 +6,14 @@ private var bsdf=import("engine.render.cpu.bsdf");
 private var lighting=import("engine.render.cpu.lighting");
 private var surfaces=import("engine.render.cpu.surface");
 private var medium=import("engine.render.cpu.medium");
+private var guides=import("engine.render.cpu.guides");
 private var white() => [1.0,1.0,1.0];
 
 private var api=import("native.rays");
 private var next(t) => t+math.max(1e-5,t*1e-6);
 
-// Secondary paths stochastically continue through an uncovered surface
-// without spending a bounce or changing the next light sample.
+/** Secondary paths stochastically continue through an uncovered surface
+ * without spending a bounce or changing the next light sample. */
 private var scatter(ctx,p,d,sequence,depth) => {
     var t=s.cast(ctx.frame,p,d,0.0001,s.far,1);
     if (!ctx.blended) return t;
@@ -23,7 +24,8 @@ private var scatter(ctx,p,d,sequence,depth) => {
     return t;
 }
 
-private var shade(ctx,origin,direction,sequence,first) => {
+private var shade(ctx,origin,direction,sequence,first,pixel) => {
+    var guide=guides.sky();
     var p=origin;
     var d=direction;
     var radiance=[0.0,0.0,0.0];
@@ -36,7 +38,7 @@ private var shade(ctx,origin,direction,sequence,first) => {
         const near=depth==0 ? ctx.camera.near : 0.0001;
         const far=depth==0 ? ctx.camera.far : s.far;
         const t=depth==0 ? first : scatter(ctx,p,d,sequence,depth);
-        if (ctx.volumes.length()>0) {
+        if (ctx.has_volumes) {
             const q=medium.segment(ctx,p,d,near,t<0.0 ? far : t,false);
             radiance=m.add(radiance,s.times(throughput,[q[0],q[1],q[2]]));
             throughput=m.mul(throughput,q[3]);
@@ -48,6 +50,7 @@ private var shade(ctx,origin,direction,sequence,first) => {
             break;
         }
         const h=surfaces.Contact(ctx,p,d,t);
+        if (pixel>=0 && depth==0) guide=guides.surface(ctx,h,d,pixel);
         const entering=m.dot(h.geometric,d)<0.0;
         if (depth==0 && !entering && h.transmission>0.0) sigma=h.sigma;
         if (s.peak(sigma)>0.0)
@@ -55,7 +58,7 @@ private var shade(ctx,origin,direction,sequence,first) => {
         const ng=entering ? h.geometric : m.mul(h.geometric,-1.0);
         var n=entering ? h.n : m.mul(h.n,-1.0);
         if (m.dot(n,d)>=-0.00001) n=ng;
-        const rough=math.max(h.rough,min_roughness);
+        const rough=h.rough>min_roughness ? h.rough : min_roughness;
         const ref=(h.ior-1.0)/(h.ior+1.0);
         const f0=s.mix(m.mul(white(),ref*ref),h.color,h.metal);
         const delta=m.mul(ng,s.offset(h.p));
@@ -70,8 +73,8 @@ private var shade(ctx,origin,direction,sequence,first) => {
         }
         if (depth==limit) break;
         if (ctx.live_glass) {
-            // Trace one glossy direction. Replace only its share of the
-            // prefiltered dome and let a reflected window transmit as usual.
+            /** Trace one glossy direction. Replace only its share of the
+             * prefiltered dome and let a reflected window transmit as usual. */
             if (depth==0 && h.transmission==0.0 && rough<0.345) {
                 const ray=s.reflect(d,n);
                 const fade=1.0-s.smooth(0.10,0.345,rough);
@@ -138,19 +141,31 @@ private var shade(ctx,origin,direction,sequence,first) => {
         if (s.peak(throughput)<0.0001) break;
     }
     for (k in 0..3) radiance[k]=math.min(radiance[k],64.0);
-    return radiance;
+    const ok=pixel<0 || guides.write(ctx.frame,pixel,radiance,guide);
+    return [radiance[0],radiance[1],radiance[2],ok ? 1.0 : 0.0];
 }
 
-// Composite primary hits in linear light even at one sample and no
-// bounces. Each layer sees the same lens and volume prefix.
+/** Evaluate color and the complete AOV record with one primary intersection. */
+var center(ctx,origin,direction,sequence,pixel) => {
+    const t=s.cast(ctx.frame,origin,direction,ctx.camera.near,ctx.camera.far,1);
+    return shade(ctx,origin,direction,sequence,t,pixel)[3]==1.0;
+}
+
+private var color(ctx,origin,direction,sequence,t) => {
+    const sample=shade(ctx,origin,direction,sequence,t,-1);
+    return [sample[0],sample[1],sample[2]];
+}
+
+/** Composite primary hits in linear light even at one sample and no
+ * bounces. Each layer sees the same lens and volume prefix. */
 var path(ctx,origin,direction,sequence) => {
     var t=s.cast(ctx.frame,origin,direction,ctx.camera.near,ctx.camera.far,1);
-    if (!ctx.blended || t<0.0) return shade(ctx,origin,direction,sequence,t);
+    if (!ctx.blended || t<0.0) return color(ctx,origin,direction,sequence,t);
     var rgb=[0.0,0.0,0.0];
     var remain=1.0;
     for (i in 0..17) {
         const a=t<0.0 || i==16 ? 1.0 : api.hit(ctx.frame,19);
-        const layer=shade(ctx,origin,direction,sequence,t);
+        const layer=color(ctx,origin,direction,sequence,t);
         rgb=m.add(rgb,m.mul(layer,a*remain));
         remain*=1.0-a;
         if (remain<0.0001) break;

@@ -1,0 +1,193 @@
+/** Trajectory and pose search with continuity bias and interruptible crossfades. */
+private var c=import("std.collections");
+private var math=import("std.math");
+private var path=import("engine.animation.match_path");
+private var schema=import("engine.animation.match_plan");
+private var search=import("engine.animation.match_index");
+private var features=import("engine.animation.match_features");
+private var q=import("engine.animation.quaternion");
+
+private var wrap(t,span) => t-math.floor(t/span)*span;
+private var assign(src,dst) => {
+    dst.clear();
+    for (v in src) dst.push(v);
+}
+
+/** Suppress planar movement in the displayed root, leaving pitch, roll and vertical motion. */
+private var anchor(rig,root) => {
+    const s=rig.skeleton;
+    if (s.fixed.get(root)) return;
+    const rest=path.frame(s.local(s.rest,root));
+    const now=path.frame(s.local(rig.pose,root));
+    const offset=10*root;
+    rig.pose.set(offset,s.rest.get(offset));
+    rig.pose.set(offset+2,s.rest.get(offset+2));
+    const diff=path.relative(now,rest);
+    const angle=import("native.trig").atan2(diff[2],diff[3]);
+    const turn=q.axis_angle([0.0,1.0,0.0],angle);
+    q.write(rig.pose,offset+3,q.unit(q.multiply(turn,q.read(rig.pose,offset+3))));
+}
+
+var Matcher() => {
+    var plan=schema.Plan();
+    var index=search.Index(0);
+    var error="";
+    var label="";
+    var elapsed=0.0;
+    var sample= -1;
+    var active= -1;
+    var queries=0;
+    var changes=0;
+    var delta=path.origin;
+    var goal=c.doubles();
+    private var tracks=path.Track();
+    private var delay=0.0;
+    private var blend=0.0;
+    private var future=c.doubles();
+    private var query=c.doubles();
+    private var previous=c.doubles();
+    private var current=c.doubles();
+    private var source=c.doubles();
+    private var fail(reason) => { error=reason; return false; }
+
+    var open(rig,file) => {
+        var catalog=import("engine.animation.match_catalog").Catalog();
+        if (!catalog.open(file)) return this.fail(catalog.error);
+        return this.build(rig,catalog.plan,catalog.sources);
+    }
+    var load(rig,doc) => this.combine(rig,doc,import("std.json").array());
+    var combine(rig,doc,documents) => this.paired(rig,doc,documents,c.strings());
+    var paired(rig,doc,documents,sources) => {
+        var catalog=import("engine.animation.match_catalog").Catalog();
+        if (!catalog.load(doc,documents)) return this.fail(catalog.error);
+        return this.build(rig,catalog.plan,sources);
+    }
+    var select(name) => plan.libraries.select(name);
+    var library() => plan.libraries.origin(active);
+
+    /** Replace the bound databases only after the complete new index has passed validation. */
+    private var build(rig,next,sources) => {
+        if (!next.bind_sources(rig,sources)) return this.fail(next.error);
+        var poses=search.Index(next.columns());
+        var roots=path.Track();
+        if (!features.build(rig,next,poses,roots)) return this.fail("invalid sampled pose or motion root");
+        plan=next;
+        index=poses;
+        tracks=roots;
+        this.reset();
+        return true;
+    }
+    var reset() => {
+        label=""; error=""; elapsed=0.0; sample= -1; active= -1;
+        queries=0; changes=0; delay=0.0; blend=0.0;
+        delta=path.origin;
+        plan.support.reset();
+        previous.clear();
+        goal.clear();
+    }
+    /** The eased contribution of the incoming clip to the visible pose. */
+    var weight() => {
+        const t=plan.fade>0.0 ? math.min(1.0,blend/plan.fade) : 1.0;
+        return t*t*(3.0-2.0*t);
+    }
+    var clip() => active<0 ? "" : plan.sources.get(active);
+
+    /** Project the last selected sample without advancing the playback clock. */
+    var forecast(t) => {
+        if (active<0 || !(t>=0.0 && t<=3.0)) return path.origin;
+        const start=double(sample-plan.starts.get(active))*plan.periods.get(active);
+        return tracks.delta(plan,active,start,start+t);
+    }
+
+    private var continuation() => {
+        if (active<0) return -1;
+        const start=plan.starts.get(active);
+        const row=start+num(math.floor(elapsed/plan.periods.get(active)+0.5));
+        if (row<plan.starts.get(active+1)) return row;
+        return plan.loops.get(active) ? start : plan.starts.get(active+1)-1;
+    }
+
+    private var choose(rig,request) => {
+        current.clear();
+        const axis=features.capture(rig.skeleton,plan,rig.pose,current);
+        if (axis[2]==0.0 && axis[3]==0.0) return this.fail("vertical motion root");
+        for (k in 0..plan.joints.length()) {
+            if (rig.skeleton.names.get(plan.joints.get(k))!=plan.names.get(k))
+                return this.fail("incompatible motion skeleton");
+        }
+        const dt=previous.length()==current.length() ? delay : 0.0;
+        features.encode(plan,request,previous,0,current,0,dt,query);
+        const bounds=plan.libraries.range(plan.starts,index.count());
+        const row=this.continuation();
+        const keep=row>=bounds[0] && row<bounds[1] ? row : -1;
+        /** The previous pose still influences finite differences for one query after a fade. */
+        const blended=changes>0 && blend-delay+1e-9<plan.fade;
+        const fade=keep>=0 && blended;
+        const win=index.window(query,keep,plan.penalty,fade ? plan.starts.get(active) : 0,
+            fade ? plan.starts.get(active+1) : 0,bounds[0],bounds[1]);
+        if (win<0) return this.fail("invalid motion matching query");
+        var next=0;
+        while (plan.starts.get(next+1)<=win) next++;
+        const clip=plan.ids.get(next);
+        if (clip>=0 && (rig.clips.names.get(clip)!=plan.sources.get(next) || rig.clips.duration.get(clip)!=plan.lengths.get(next)))
+            return this.fail("incompatible motion clip");
+        assign(current,previous);
+        assign(request,goal);
+        delay=0.0;
+        plan.libraries.dirty=false;
+        queries++;
+        sample=win;
+        if (win==keep) return true;
+        const first=active<0;
+        if (!first) { assign(rig.pose,source); changes++; }
+        blend=first ? plan.fade : 0.0;
+        active=next;
+        label=plan.labels.get(active);
+        elapsed=double(win-plan.starts.get(active))*plan.periods.get(active);
+        /** The first pose is cut in without a crossfade. Measuring from the bind pose
+         * would inject this discontinuity into the next velocity query.
+         */
+        if (first) {
+            if (!plan.apply(rig,active,elapsed*plan.speeds.get(active),plan.loops.get(active))) return this.fail("cannot initialize matched pose");
+            previous.clear();
+            features.capture(rig.skeleton,plan,rig.pose,previous);
+        }
+        return true;
+    }
+
+    /** Request a local right/forward velocity in metres per second and a turn rate in degrees per second. */
+    var advance(rig,dt,right,forward,turn) => {
+        if (!(math.abs(right)<=1000.0 && math.abs(forward)<=1000.0 && math.abs(turn)<=1080.0))
+            return this.fail("invalid movement intent");
+        features.predict(plan.times,right,forward,turn,future);
+        return this.follow(rig,dt,future);
+    }
+
+    /** Use an explicit X, Z, sin(yaw), cos(yaw) per future sample for curved paths. */
+    var follow(rig,dt,request) => {
+        if (index.count()==0 || !(dt>=0.0 && dt<=10.0) || request.length()!=plan.times.length()*4)
+            return this.fail("invalid motion step");
+        if (!plan.accepts(rig)) return this.fail("incompatible motion rig");
+        for (var k=0;k<request.length();k+=4) {
+            const x=request.get(k+2); const z=request.get(k+3);
+            if (!(math.abs(request.get(k))<=10000.0 && math.abs(request.get(k+1))<=10000.0 &&
+                math.abs(x*x+z*z-1.0)<0.001)) return this.fail("invalid trajectory point");
+        }
+        error="";
+        const due=active<0 || delay+1e-10>=plan.interval || dt==0.0 || plan.libraries.dirty;
+        if (due && !this.choose(rig,request)) return false;
+        const span=plan.spans.get(active);
+        const loop=plan.loops.get(active);
+        delta=tracks.delta(plan,active,elapsed,elapsed+dt);
+        elapsed=loop ? wrap(elapsed+dt,span) : math.min(span,elapsed+dt);
+        delay+=dt;
+        blend+=dt;
+        if (!plan.apply(rig,active,elapsed*plan.speeds.get(active),loop)) return this.fail("cannot apply matched animation");
+        if (plan.in_place) anchor(rig,plan.root);
+        if (blend<plan.fade) {
+            if (!rig.fade_from(source,0,1.0-this.weight())) return this.fail("cannot blend matched animation");
+        }
+        if (!plan.support.apply(rig,dt,delta)) return this.fail("cannot place the matching feet");
+        return true;
+    }
+}

@@ -1,16 +1,23 @@
 #include "physics/solver.h"
-#include "contact.h"
+#include "joints.h"
 static Space worlds[WORLD_CAPACITY];
 static int64_t serial = 1;
 
 Space* port_space(int64_t id) {
     return id > 0 && worlds[id % WORLD_CAPACITY].id == id ? worlds + id % WORLD_CAPACITY : NULL;
 }
-static Body* find(Space* w, int64_t key) {
-    if (w && key > 0)
-        for (int i = 0; i < w->count; ++i)
-            if (w->list[i].key == key)
-                return w->list + i;
+Body* port_body(Space* w, int64_t key) {
+    if (!w || key <= 0)
+        return NULL;
+    if (key <= w->count && w->list[key - 1].key == key)
+        return w->list + key - 1;
+    if (w->recent < w->count && w->list[w->recent].key == key)
+        return w->list + w->recent;
+    for (int i = 0; i < w->count; ++i)
+        if (w->list[i].key == key) {
+            w->recent = i;
+            return w->list + i;
+        }
     return NULL;
 }
 
@@ -30,7 +37,10 @@ static void solver_close(int64_t id) {
     if (!w)
         return;
     port_invalidate_probes(w);
+    port_joint_close(w);
     free(w->scratch);
+    for (int i = 0; i < w->count; ++i)
+        free(w->list[i].ground);
     free(w->list);
     *w = (Space){0};
 }
@@ -86,21 +96,36 @@ static int64_t solver_create(int64_t id, int32_t shape, int32_t motion, double x
     port_orientation(b);
     return b->key;
 }
+int64_t tenon_ground_shared(int64_t id, TenonGround* g) {
+    const double* p = g->origin;
+    int64_t key = solver_create(id, 0, 0, p[0], p[1], p[2], 1, 1, 1, 0, g->friction, g->bounce);
+    if (!key)
+        return 0;
+    Space* w = port_space(id);
+    Body* b = w->list + w->count - 1;
+    b->ground = g;
+    memcpy(b->half, g->extent, sizeof(b->half));
+    memcpy(b->extent, g->extent, sizeof(b->extent));
+    return key;
+}
+
 static int32_t solver_destroy(int64_t id, int64_t key) {
     Space* w = port_space(id);
-    Body* b = find(w, key);
+    Body* b = port_body(w, key);
     if (!b)
         return 0;
     if (w->hit == key)
         w->hit = 0;
+    port_joint_detach(w, (int)(b - w->list));
     port_probe_remove(w, b);
+    free(b->ground);
     *b = w->list[--w->count];
     w->rest = 0;
     return 1;
 }
 static int32_t solver_velocity(int64_t id, int64_t key, double x, double y, double z, double ax,
                                double ay, double az) {
-    Body* b = find(port_space(id), key);
+    Body* b = port_body(port_space(id), key);
     if (!b || !b->motion || !valid3(x, y, z) || !valid3(ax, ay, az))
         return 0;
     double v[] = {x, y, z}, a[] = {ax, ay, az};
@@ -110,7 +135,7 @@ static int32_t solver_velocity(int64_t id, int64_t key, double x, double y, doub
     return 1;
 }
 static int32_t solver_impulse(int64_t id, int64_t key, double x, double y, double z) {
-    Body* b = find(port_space(id), key);
+    Body* b = port_body(port_space(id), key);
     if (!b || b->motion != 1 || !valid3(x, y, z))
         return 0;
     double v[] = {x, y, z};
@@ -121,9 +146,9 @@ static int32_t solver_impulse(int64_t id, int64_t key, double x, double y, doubl
 }
 static int32_t solver_place(int64_t id, int64_t key, double x, double y, double z, double qx,
                             double qy, double qz, double qw) {
-    Body* b = find(port_space(id), key);
+    Body* b = port_body(port_space(id), key);
     double q[] = {qx, qy, qz, qw}, p[] = {x, y, z};
-    if (!b || !valid3(x, y, z) || !(fabs(length2(q) + qw * qw - 1) < 1e-4))
+    if (!b || b->ground || !valid3(x, y, z) || !(fabs(length2(q) + qw * qw - 1) < 1e-4))
         return 0;
     if (!b->motion)
         port_invalidate_probes(port_space(id));
@@ -133,12 +158,16 @@ static int32_t solver_place(int64_t id, int64_t key, double x, double y, double 
         b->q[i] = q[i] / size;
     port_orientation(b);
     port_space(id)->rest = 0;
+    if (port_space(id)->joints)
+        port_space(id)->joints->dt = 0;
     return 1;
 }
 static double solver_read(int64_t id, int64_t key, int32_t k) {
-    Body* b = find(port_space(id), key);
-    if (!b || (unsigned)k > 12)
+    Body* b = port_body(port_space(id), key);
+    if (!b || (unsigned)k > 13)
         return NAN;
+    if (k == 13)
+        return b->motion;
     if (k < 3)
         return b->p[k];
     if (k < 7)
@@ -152,5 +181,6 @@ static int64_t solver_hit(int64_t id) {
 
 static const TenonBodyAPI bodies = {solver_create,  solver_destroy, solver_velocity,
                                     solver_impulse, solver_place,   solver_read};
-const TenonWorldAPI tenon_shared_world = {&bodies,  solver_open, solver_close,      port_step,
-                                          port_ray, solver_hit,  tenon_sweep_shared};
+const TenonWorldAPI tenon_shared_world = {
+    &bodies,    solver_open,        solver_close,         port_step,          port_ray,
+    solver_hit, tenon_sweep_shared, &tenon_shared_joints, tenon_ground_shared};

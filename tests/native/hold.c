@@ -35,7 +35,7 @@ int main(void) {
         before[i].data.position = vec(2, 0, 0);
     memcpy(after, before, sizeof(after));
     after[0].data.position.z = .5f;
-    // A normal-only edit elsewhere in the same block must also relight.
+    /** A normal-only edit elsewhere in the same block must also relight. */
     after[4].data.normal = vec(0, 0, 1);
     world = (PhotoMesh){.points = after, .faces = triangles, .count = 2, .nodes = &extent};
     velocity_begin(6, true);
@@ -49,8 +49,8 @@ int main(void) {
     sample->hit = (PhotoHit){.id = 0, .t = 2};
     hold_prepare(grid, true);
     CHECK(hold_matches(sample, clear));
-    // A ray touching the stationary face edge, the old corner and the
-    // normal-only edit must be inside the conservative envelope.
+    /** A ray touching the stationary face edge, the old corner and the
+     * normal-only edit must be inside the conservative envelope. */
     for (int i = 0; i < 6; i++) {
         PhotoRay ray = clear;
         ray.start = add(before[i].data.position, vec(0, 0, 1));
@@ -58,14 +58,14 @@ int main(void) {
     }
     view.lights = 1;
     view.light[0].d = vec(1, 0, 0);
-    CHECK(hold_matches(sample, clear)); // Only the primary was saved.
+    CHECK(hold_matches(sample, clear)); /** Only the primary was saved. */
     sample->hit.id = HELD_LIGHT;
-    CHECK(!hold_matches(sample, clear)); // The sun can be occluded.
+    CHECK(!hold_matches(sample, clear)); /** The sun can be occluded. */
     view.light[0].d = vec(-1, 0, 0);
     CHECK(hold_matches(sample, clear));
     view.light[0].kind = 1;
     view.light[0].p = vec(-3, 0, 0);
-    CHECK(!hold_matches(sample, clear)); // Point light with a shadow.
+    CHECK(!hold_matches(sample, clear)); /** Point light with a shadow. */
     view.light[0].p = vec(5, 3, 0);
     CHECK(hold_matches(sample, clear));
     trace_unchanged = false;
@@ -76,7 +76,7 @@ int main(void) {
     CHECK(!hold_slot(0, 0));
     hold_prepare(grid, true);
     CHECK(!hold_matches(hold_slot(0, 0), clear));
-    // Each sparsely traced tile has one and only one mutable cache slot.
+    /** Each sparsely traced tile has one and only one mutable cache slot. */
     HeldRay* first = hold_slot(0, 0);
     for (int j = 0; j < grid.rows; j++)
         for (int i = 0; i < grid.columns; i++) {

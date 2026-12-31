@@ -47,7 +47,16 @@ def main():
         n, voice = recording(assets / "录音.wav")
         assert n == 1 and len(voice) > 4800
         film = assets / "Rehearsal.film.json"
-        assert json.loads(film.read_bytes())["speech"] == [[0, "Studio 剪辑.wav", 0, 1]]
+        saved = json.loads(film.read_bytes())
+        assert saved["processors"][1] == ["delay", 1, 93, .42, .66]
+        assert [(key, len(rows)) for key, rows in saved["inserts"]] == [
+            ("music", 5), ("effects", 5), ("ambience", 4), ("dialogue", 4)]
+        assert dict(saved["inserts"])["music"][-1] == ["duck", 4, "dialogue", -18, 3, 8, 120]
+        assert dict(saved["inserts"])["effects"][1][2] == 128
+        assert saved["mix"] == [["master", [[0, 0.5, "smooth"]]]]
+        for bus, offset in [("music", .1), ("effects", .2), ("ambience", .3)]:
+            assert saved[bus] == [[0, "Studio 剪辑.wav", 1, offset, .25, .1, .1, True]]
+        assert saved["speech"] == [[0, "Studio 剪辑.wav", 0, 1]]
         subprocess.run([EXE, "render", "--scene", assets / "Rehearsal.tnm", "--headless", "--backend", "cpu",
                         "--quality", "live", "--width", "320", "--height", "180", "--timeline", film,
                         "--time", "0.25", "-o", root / "still.png"], check=True, timeout=60)

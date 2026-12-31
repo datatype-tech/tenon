@@ -1,10 +1,11 @@
 #include "temporal.h"
+#include "neural.h"
 #include "velocity.h"
 
 CameraHistory previous_view;
 
-// Geometry may move if it has a velocity field. Shade, topology, water,
-// particle and page changes still invalidate samples before reprojection.
+/** Geometry may move if it has a velocity field. Shade, topology, water,
+ * particle and page changes still invalidate samples before reprojection. */
 static bool follows(PortView* old) {
     if (view.ortho || old->ortho || tenon_port_option(ANTIALIAS) != 2)
         return false;
@@ -34,29 +35,40 @@ static bool follows(PortView* old) {
 }
 
 bool trace_camera_change(PortView* old, bool valid, bool stable) {
+    if (neural.active) {
+        V3 delta = sub(old->eye, view.eye);
+        bool continuous = valid && old->ortho == view.ortho && dot(delta, delta) < 16.f &&
+                          dot(view.forward, old->forward) > .7f &&
+                          dot(view.right, old->right) > .7f &&
+                          fabsf(old->focal - view.focal) < view.focal * .25f;
+        previous_view = (CameraHistory){
+            old->eye,   old->forward, old->right, old->up, old->focal / screen.width,
+            continuous, false};
+        return false;
+    }
     if (valid && !stable && follows(old))
         return false;
-    // After stopping, start a fresh, exact sequence. Each tile must converge
-    // to the same samples as a camera that started at this pose.
+    /** After stopping, start a fresh, exact sequence. Each tile must converge
+     * to the same samples as a camera that started at this pose. */
     bool refine = stable && !previous_view.age;
     previous_view.age = 0;
     previous_view.fixed = false;
     return refine;
 }
 
-// Last frame's unfiltered color and inverse eye depth have been copied to
-// screen before the tile workers begin. No worker reads another's outputs.
+/** Last frame's unfiltered color and inverse eye depth have been copied to
+ * screen before the tile workers begin. No worker reads another's outputs. */
 uint32_t trace_history(int x, int y, float depth, V3 current, float weight, V3 offset) {
     const CameraHistory* p = &previous_view;
     const int w = screen.width, h = screen.height;
-    // For a fixed camera, leave the background on a stable lattice. A
-    // stationary surface can still receive a moving shadow or reflection.
+    /** For a fixed camera, leave the background on a stable lattice. A
+     * stationary surface can still receive a moving shadow or reflection. */
     if (p->fixed) {
         if (dot(offset, offset) == 0) {
             int k = y * w + x;
             V3 old = rgb(screen.pixels[k]), d = sub(old, current);
-            // Either branch below rounds to this exact triplet. Leave a
-            // margin for binary32 rounding when a channel is near a tie.
+            /** Either branch below rounds to this exact triplet. Leave a
+             * margin for binary32 rounding when a channel is near a tie. */
             if (fabsf(d.x) < .4999f && fabsf(d.y) < .4999f && fabsf(d.z) < .4999f)
                 return screen.pixels[k];
             if (fabsf(screen.depth[k] - depth) > .018f * fmaxf(.001f, depth))
@@ -70,7 +82,7 @@ uint32_t trace_history(int x, int y, float depth, V3 current, float weight, V3 o
     float a = x + .5f - w * .5f, b = h * .5f - y - .5f;
     V3 dir =
         add(view.forward, add(scale(view.right, a / view.focal), scale(view.up, b / view.focal)));
-    // Work in inverse depth. The translation term disappears for sky pixels.
+    /** Work in inverse depth. The translation term disappears for sky pixels. */
     V3 delta = add(dir, scale(add(sub(view.eye, p->eye), offset), depth));
     float z = dot(delta, p->forward);
     uint32_t fresh = color(add(current, vec(.5f, .5f, .5f)));

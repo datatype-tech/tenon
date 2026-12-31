@@ -1,5 +1,5 @@
-// The visible PNG is the resolved frame. Auxiliary samples live on the
-// original film grid, reduced only for very large images.
+/** The visible PNG is the resolved frame. Auxiliary samples live on the
+ * original film grid, reduced only for very large images. */
 async function viewport(onPick, nameOf) {
     const data = $('layers'), frame = $('frame'), img = $('preview');
     const width = +data.dataset.w, height = +data.dataset.h;

@@ -1,79 +1,22 @@
-import {$,state as S,act,el,span,icon,btn,blank,guard,base,dir,join,within,file,fileIcon,ext,typeOf,names,
-    bytes,url,emit,on,setting,debounce,toast} from './core.js'
+import {tr,$,state as S,act,el,span,icon,btn,blank,guard,base,dir,join,within,file,fileIcon,ext,typeOf,names,
+    bytes,emit,on,setting,debounce,toast} from './core.js'
 import {drop,draggable} from './operations.js'
 import {filterBar} from './explorer.js'
 import {menu} from './dialogs.js'
-import {thumbnail,picture} from './thumbnails.js'
+import {thumbnail} from './thumbnails.js'
 export {thumbnail}
-import {showMaterial} from './surface-tab.js'
-import {createMaterial,useMaterial} from './surface-files.js'
-import {openGraphics,showGraphics} from './graphics-editor.js'
-import {openHUD,showHUD} from './hud-editor.js'
-import {showControls,openControls} from './input-editor.js'
-import {showNavigation} from './route-view.js'
-import {showTimeline} from './timeline.js'
-import {showAudio} from './audio-editor.js'
-import {showMotion} from './motion.js'
-import {showModel} from './model.js'
-import {attachImage} from './image-view.js'
-let dispose,filter='',category='',flat=setting('flat')??true,sequence=0
-Object.assign(act,{createMaterial,useMaterial,openGraphics,openHUD,openControls})
-const groups={graphics:'画质设置',hud:'游戏界面',controls:'操作设置',scene:'场景',material:'材质',model:'模型',motion:'动画图',nav:'导航',timeline:'时间轴',prefab:'预制体',image:'图片',texture:'纹理',script:'Bid',audio:'音频',video:'视频',font:'字体'}
+import {viewAsset,hideAsset} from './asset-view.js'
+export {viewAsset}
+let filter='',category='',flat=setting('flat')??true
+const groups={lantern:tr('港灯路线','Beacon route'),abilities:tr('技能系统','Abilities'),effect:tr('粒子系统','Particle system'),match:tr('动作匹配','Motion matching'),rig:tr('骨骼控制','Rig'),behavior:tr('行为树',
+    'Behavior tree'),logic:tr('游戏逻辑','Game logic'),graphics:tr('画质设置','Graphics'),hud:tr('游戏界面','Game UI'),controls:tr('操作设置','Controls'),
+    scene:tr('场景','Scene'),material:tr('材质','Material'),model:tr('模型','Model'),motion:tr('动画图','Animation graph'),nav:tr('导航','Navigation'),
+    timeline:tr('时间轴','Timeline'),prefab:tr('预制体','Prefab'),image:tr('图片','Image'),texture:tr('纹理','Texture'),script:'Bid',audio:tr('音频','Audio'),video:tr('视频','Video'),font:tr('字体','Font')}
 const order=['dir',...Object.keys(groups),'code','json','data','text']
-export async function viewAsset(t) {
-    const target=$('viewer')
-    const href=url('media',t.path),kind=typeOf(t),id=++sequence
-    dispose?.();dispose=null
-    target.replaceChildren()
-    if(kind==='material'){dispose=showMaterial(t,target);return}
-    if(kind==='graphics'){dispose=showGraphics(t,target);return}
-    if(kind==='hud'){dispose=showHUD(t,target);return}
-    if(kind==='controls'){dispose=showControls(t,target);return}
-    if(kind==='timeline'){dispose=showTimeline(t,target);return}
-    if(kind==='nav'&&t.text!==undefined){dispose=showNavigation(t,target);return}
-    if(kind==='motion'){dispose=showMotion(t,target);return}
-    if(act.model(t)){dispose=showModel(t,target);return}
-    if(kind==='image'||picture(t)) {
-        const img=el('img')
-        img.alt=base(t.path);img.draggable=false
-        const info=blank('LoaderCircle',kind==='image'?'正在读取图像':'正在渲染模型')
-        target.append(info)
-        img.onload=()=>{
-            if(id!==sequence)return
-            t.dimensions=img.naturalWidth+' × '+img.naturalHeight
-            target.replaceChildren(img);attachImage(target,img,kind==='image'?t.path:t.path+'.png');act.drawInspector()
-        }
-        img.onerror=()=>{if(id===sequence)target.replaceChildren(blank('Image','无法预览此资源',t.path))}
-        img.src=kind==='image'?href:url('thumbnail',t.path,{large:1})
-        return
-    }
-    if(kind==='audio'){dispose=showAudio(t,target,href);return}
-    if(kind==='video'){
-        const media=el(kind)
-        media.src=href;media.controls=true;media.preload='metadata'
-        media.onloadedmetadata=()=>{
-            t.duration=media.duration.toFixed(2)+' s'
-            t.dimensions=media.videoWidth+' × '+media.videoHeight
-            act.drawInspector()
-        }
-        target.append(media)
-        return
-    }
-    if(kind==='font'){
-        const font=new FontFace('TenonFont'+id,'url("'+href+'")')
-        await font.load()
-        if(id!==sequence)return
-        document.fonts.add(font)
-        const text=el('div','font-test','Tenon 引擎\nAa Bb Cc Dd Ee\n0123456789')
-        text.style.fontFamily=font.family;text.contentEditable='plaintext-only'
-        target.append(text);return
-    }
-    target.append(blank('FileBox',base(t.path),bytes(t.size)+' · '+(names[kind]||'二进制资源')))
-}
 function assetCard(f) {
     const item=el('button','tile'+(f.path===S.asset?' selected':''))
     item.dataset.path=f.path
-    item.title=f.path+'  ·  '+(f.kind==='dir'?'文件夹':bytes(f.size))
+    item.title=f.path+'  ·  '+(f.kind==='dir'?tr('文件夹','Folder'):bytes(f.size))
     const box=el('span','thumbnail')
     thumbnail(f,box)
     const type=typeOf(f),tag=span(ext(f.path).toUpperCase(),'filetag')
@@ -112,7 +55,7 @@ function show(){
     })
     const rank=f=>{const i=order.indexOf(typeOf(f));return i<0?50:i}
     rows.sort((a,b)=>rank(a)-rank(b)||a.path.localeCompare(b.path))
-    $('asset-count').textContent=rows.length+' 项'
+    $('asset-count').textContent=rows.length+tr(' 项',' items')
     const scroll=list.scrollTop
     list.replaceChildren()
     let shown=0
@@ -121,13 +64,13 @@ function show(){
         shown+=batch.length
         list.append(...batch.map(assetCard))
         if(shown<rows.length){
-            const load=btn('Plus','加载更多',()=>{load.remove();more()},'加载更多','solid')
+            const load=btn('Plus',tr('加载更多','Load more'),()=>{load.remove();more()},tr('加载更多','Load more'),'solid')
             list.append(load)
         }
     }
     more()
     if(!shown){
-        const empty=blank('FolderOpen',filter||category?'没有匹配的资源':'将资源拖到这里，或点击导入')
+        const empty=blank('FolderOpen',filter||category?tr('没有匹配的资源','No matching assets'):tr('将资源拖到这里，或点击导入','Drop assets here or click Import'))
         list.append(empty)
     }
     list.scrollTop=scroll
@@ -152,9 +95,9 @@ export function assets(host) {
     tree(area)
     const content=el('div','stack fill asset-area'),top=el('div','row asset-tools')
     const path=S.layout.folder
-    const up=btn('ArrowUp','上一级',()=>folder(dir(path)),'','tiny',15)
+    const up=btn('ArrowUp',tr('上一级','Parent folder'),()=>folder(dir(path)),'','tiny',15)
     up.disabled=!path
-    top.append(up,btn('HardDrive','工程根目录',()=>folder(''),'','tiny',15))
+    top.append(up,btn('HardDrive',tr('工程根目录','Project root'),()=>folder(''),'','tiny',15))
     const crumb=el('div','row fill asset-crumb')
     let prefix=''
     for(const part of path?path.split('/'):[]){
@@ -163,17 +106,17 @@ export function assets(host) {
         crumb.append(icon('ChevronRight',12),btn(null,root,()=>folder(root),part,''))
     }
     const count=span('','small muted');count.id='asset-count'
-    const recursive=btn('ListTree','包含子文件夹',()=>{
+    const recursive=btn('ListTree',tr('包含子文件夹','Include subfolders'),()=>{
         flat=!flat;setting('flat',flat);recursive.setAttribute('aria-pressed',flat);show()
     },'','tiny')
     recursive.setAttribute('aria-pressed',flat)
-    const filterButton=btn('Filter','筛选类型',()=>menu(filterButton,[...Object.entries({'':'全部',...groups}).map(
+    const filterButton=btn('Filter',tr('筛选类型','Filter by type'),()=>menu(filterButton,[...Object.entries({'':tr('全部','All'),...groups}).map(
         ([key,label])=>[key===category?'Check':'Circle',label,()=>{category=key;filterButton.setAttribute('aria-pressed',!!key);show()}])]),'','tiny',15)
     filterButton.setAttribute('aria-pressed',!!category)
-    const search=filterBar('搜索资源',filter,v=>{filter=v;show()})
-    const add=btn('Plus','新建',()=>act.newMenu(add,path),'','tiny')
-    const links=btn('Network','资源依赖图',()=>act.openLinks(),'','tiny',15)
-    top.append(crumb,count,links,recursive,filterButton,search,btn('Import','导入文件或文件夹',e=>act.importMenu(path,e.target.closest('button')),'导入','solid',14),add)
+    const search=filterBar(tr('搜索资源','Search assets'),filter,v=>{filter=v;show()})
+    const add=btn('Plus',tr('新建','New'),()=>act.newMenu(add,path),'','tiny')
+    const links=btn('Network',tr('资源依赖图','Asset dependencies'),()=>act.openLinks(),'','tiny',15)
+    top.append(crumb,count,links,recursive,filterButton,search,btn('Import',tr('导入文件或文件夹','Import files or folders'),e=>act.importMenu(path,e.target.closest('button')),tr('导入','Import'),'solid',14),add)
     const list=el('div','scroller fill');list.id='asset-list'
     list.oncontextmenu=e=>{if(e.target===list){e.preventDefault();act.newMenu(e,path)}}
     content.append(top,list);area.append(content);host.append(area)
@@ -188,7 +131,7 @@ export function resources(){
     })
     on('saved',show)
     on('active',t=>{
-        if($('viewer').hidden){dispose?.();dispose=null;sequence++;$('viewer').replaceChildren()}
+        if($('viewer').hidden)hideAsset()
         for(const b of $('asset-list')?.children||[])b.classList.toggle('selected',b.dataset.path===t?.path)
     })
 }

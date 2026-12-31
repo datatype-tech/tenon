@@ -1,0 +1,62 @@
+/** Check base replacement, return to graph, and isolation from upper-body and post-IK layers. */
+private var test=import("std.test");
+private var math=import("std.math");
+private var graph=import("engine.animation.machine");
+private var layer=import("engine.animation.match_layer");
+private var args=import("std.process");
+private var near(a,b) => math.abs(a-b)<1e-7;
+
+private var equal(a,b) => {
+    if (a.length()!=b.length()) return false;
+    for (i in 0..a.length()) if (!near(a.get(i),b.get(i))) return false;
+    return true;
+}
+
+private var sequence(rig,other) => {
+    var motion=graph.Machine();
+    var plain=graph.Machine();
+    var a=layer.Ground();
+    var b=layer.Ground();
+    test.assert(!a.apply(rig,0.0,true,0.0,0.0,0.0),"unbound layer");
+    if (!motion.open(rig,args.arg(2)) || !plain.open(other,args.arg(2)) ||
+        !a.open(rig,args.arg(3)) || !b.open(other,args.arg(3))) return false;
+    const dt=1.0/60.0;
+    var jumping=0;
+    var gesture=0;
+    var fades=0;
+    for (i in 0..360) {
+        const on=i>=24 && (i<220 || i>=260);
+        if (i==50 && !motion.fire("salute")) return false;
+        const speed=i<30 ? 0.0 : (i<110 ? 0.45 : 1.0);
+        const velocity=i<30 ? 0.0 : (i<110 ? 1.6 : 4.2);
+        if (i==140 && !(motion.fire("jump") && plain.fire("jump"))) return false;
+        if (!(motion.set("speed",speed) && plain.set("speed",speed) && motion.set("raise",1.0) &&
+            plain.set("raise",0.0) && motion.advance_base(rig,dt) && plain.advance_base(other,dt))) return false;
+        const enabled=on && motion.state!="Jump";
+        if (motion.state!=plain.state) return false;
+        if (motion.state=="Jump") jumping++;
+        if (!a.apply(rig,dt,enabled,0.0,velocity,0.0) || !b.apply(other,dt,enabled,0.0,velocity,0.0))
+            return false;
+        if (a.active!=enabled || !equal(rig.pose,other.pose) || a.player.sample!=b.player.sample) return false;
+        if (a.weight()<1.0) fades++;
+        if (!motion.finish(rig,dt) || !plain.finish(other,dt)) return false;
+        if (motion.layers.state(0)=="Salute" && !equal(rig.pose,other.pose)) gesture++;
+        rig.pose.set(10,12.0);
+    }
+    test.assert(jumping>5 && fades>20 && gesture>20,"both sources fade and the gesture layer moves the arm");
+    test.assert(a.active && a.player.label=="Run" && a.player.changes==0,"resume after graph playback");
+    a.reset();
+    test.assert(!a.active && a.player.sample== -1 && a.player.queries==0,"reset layer state");
+    return true;
+}
+
+var main() => {
+    var first=import("engine.assets.gltf").Import(args.arg(1));
+    var second=import("engine.assets.gltf").Import(args.arg(1));
+    test.assert(first.error=="" && second.error=="","couriers");
+    if (first.error!="" || second.error!="") return test.report();
+    test.assert(sequence(first.scene.rig,second.scene.rig),"post-processing never feeds back into the search");
+    first.scene.release();
+    second.scene.release();
+    return test.report();
+}

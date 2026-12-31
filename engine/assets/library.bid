@@ -8,7 +8,7 @@ var project() => loc.project();
 var checkout(binary) => loc.checkout(binary);
 var root() => loc.root();
 
-// Screen height with a dead band so a moving camera cannot flicker between levels.
+/** Screen height with a dead band so a moving camera cannot flicker between levels. */
 var detail(pixels,previous) => {
     if (previous==0 && pixels>=195.0) return 0;
     if (previous==2 && pixels<=110.0) return 2;

@@ -7,8 +7,8 @@ static inline uint32_t font_u32(const uint8_t* p) {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
 
-// Project fonts are trusted release assets. Catch truncated sfnt files and
-// broken collection offsets before handing the first face to stb_truetype.
+/** Project fonts are trusted release assets. Catch truncated sfnt files and
+ * broken collection offsets before handing the first face to stb_truetype. */
 static inline int font_offset(const uint8_t* data, size_t n) {
     if (!data || n < 16)
         return -1;

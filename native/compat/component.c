@@ -1,4 +1,4 @@
-/* ABI 1 gives each module a small, independently balanced lifecycle. */
+/** ABI 1 gives each module a small, independently balanced lifecycle. */
 #include "t_deps.h"
 #include "tns_core_runtime.h"
 #include "tns_mod_runtime.h"

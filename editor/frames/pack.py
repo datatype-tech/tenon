@@ -9,7 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 64 * 1024 * 1024
-SCRIPTS = ("trace.js", "timeline.js", "tiles.js", "details.js", "viewer.js")
+SCRIPTS = ("timing.js", "pacing.js", "trace.js", "timeline.js", "tile-users.js", "tiles.js", "details.js", "pacing-view.js", "viewer.js")
 
 
 def capture(path):
@@ -54,10 +54,22 @@ def main():
         "host", "interval", "gpuTrace", "gpuFill", "gpuPost", "triangles", "retainedTriangles",
         "nodes", "treeDepth", "leaf", "active", "queued", "resident", "decoded", "received",
         "textureSent", "textureCopied", "buffers", "written", "wasm", "gpuSlots", "gpuHits", "gpuEvicted",
+        "pipelineCount", "pipelineValid", "pipelineBytes", "pipelineHits", "pipelineTime",
         "gpuLimit", "gpuAllocated", "gpuFixed", "gpuBinding", "heapUsage", "heapBudget", "mipBytes",
-        "mipBudget", "mipRead", "mipUp", "mipDown", "mipErrors", "tileCount", "tileWaiting", "tileLimited", "regionReuse", "regionSaved",
+        "mipBudget", "mipRead", "mipUp", "mipDown", "mipErrors", "tileCount", "tileWaiting", "tileLimited",
+        "tileSampled", "tilePrioritized", "tileFeedback", "regionReuse", "regionSaved",
         "modelHits", "modelSaved", "modelBytes", "modelBudget", "modelMisses", "modelDrops", "reusedVertices",
-        "vertexWrite", "regionTime", "regionBytes", "regionTotal"))
+        "streamSources", "streamRequests", "streamResident", "streamErrors",
+        "vertexWrite", "regionTime", "regionBytes", "regionTotal", "gpuBuild", "gpuTexture",
+        "gpuFilter", "gpuGuides", "gpuInput", "gpuSR", "gpuRR", "gpuTone", "gpuHud", "gpuHudUpload", "gpuDownload", "gpuGeneration",
+        "rtInstances", "rtBuilt", "rtReused", "rtBuiltFaces", "rtReusedFaces", "rtEvicted",
+        "rtInactive", "rtTop", "rtGrouped", "rtRefit",
+        "gpuBatches", "gpuFilmRead", "gpuInputUpload", "gpuOutputRead", "gpuComputeThreads", "gpuFilterThreads",
+        "sentReal", "sentGenerated", "sentRedraw", "sentMiss", "seenImages", "queueBlock", "queueGap", "screenGap",
+        "dlssFrame", "dlssMs", "dlssTarget", "frameLimit", "frameMultiplier", "generated", "totalGenerated",
+        "generationMs", "frameTarget", "dlssRows", "dlssResets",
+        "gpuBlit", "gpuTiles", "gpuEvaluations", "gpuBlits", "nvSim", "nvSubmit", "nvGpu",
+        "nvInput", "nvDriver", "nvQueue", "nvPresentTime", "rays", "width", "height", "filmPixels"))
     args = parser.parse_args()
     output = args.output
     if len(args.records) > 2 or output.suffix.lower() != ".html":

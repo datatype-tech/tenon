@@ -1,8 +1,8 @@
 private var m=import("engine.core.math3");
 private var math=import("std.math");
 
-// Fit a rigid waterline to bow, stern, port and starboard. Averaging samples
-// across the hull keeps short wavelets from snapping the mast side to side.
+/** Fit a rigid waterline to bow, stern, port and starboard. Averaging samples
+ * across the hull keeps short wavelets from snapping the mast side to side. */
 var Hull() => {
     var length=2.4;
     var beam=0.79;

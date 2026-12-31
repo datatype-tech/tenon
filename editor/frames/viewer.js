@@ -14,6 +14,7 @@
         get('previous').disabled = get('first').disabled = index === 0;
         get('next').disabled = get('last').disabled = index === rows.length-1;
         plot.focus(index,title);
+        TenonPacingView.focus(row);
         show(row, other?.[index]);
     }
     function refresh(reset=false, initial) {
@@ -22,8 +23,8 @@
         const start = Math.max(0, Math.min(+skip.max, Math.floor(Number(skip.value) || 0)));
         skip.value = start;
         rows = source.slice(start);
-        // Frame IDs start at 1 in Web, 0 on desktop. Keep the original ordinal
-        // even for the inspector's rolling window of the last 240 frames.
+        /** Frame IDs start at 1 in Web, 0 on desktop. Keep the original ordinal
+         * even for the inspector's rolling window of the last 240 frames. */
         const offset = reference ? Number(reference.browser) - Number(primary.browser) : 0;
         other = reference && rows.map(r => reference.byId.get(r.frame+offset));
         const prior = initial ?? metric.value;
@@ -38,6 +39,7 @@
         peak = a.index;
         index = reset ? peak : Math.min(index,rows.length-1);
         plot.draw(rows, other, key, Math.max(a.peak, b?.peak || 0), index);
+        TenonPacingView.report(rows,primary.pacing,select);
         select(index);
         const note = [primary.browser ?
             '网页主机耗时含提交命令。绘制间隔含排队和等待，首个采样或恢复后的首帧以主机耗时代替。' :
@@ -52,6 +54,7 @@
     }
     function open(current, compare, initial) {
         ++serial;
+        TenonTileUsers.reset();
         primary = current;
         reference = compare;
         get('alert').hidden = get('empty').hidden = true;

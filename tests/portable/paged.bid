@@ -25,15 +25,15 @@ var Game() => {
         frame++;
         if (frame==4) scene.camera.target=[0.0,0.22,2.0];
         if (frame==5) scene.camera.target=[0.0,0.22,0.0];
-        // Simulate a competing allocation without moving the camera.
+        /** Simulate a competing allocation without moving the camera. */
         if (frame==7 && !scene.geometry.pages.shared(1)) return false;
         if (frame==8 && !scene.geometry.pages.shared(0)) return false;
         if (!capture.render(id,scene)) return false;
         const pages=scene.geometry.pages;
         const drawn=stats.metric(id,0)-stats.metric(id,6);
         if (drawn<=0 || pages.metric(0,2)>pages.metric(0,3) || pages.metric(0,10)>1) return false;
-        // The streaming test validates the trace with the network open,
-        // unavailable and embedded in a local file. Arrival times may vary.
+        /** The streaming test validates the trace with the network open,
+         * unavailable and embedded in a local file. Arrival times may vary. */
         if (pages.pool.active()<(drawn+31)/32 || pages.pool.active()>128) return false;
         if (async_pages) return true;
         if (frame==1) {

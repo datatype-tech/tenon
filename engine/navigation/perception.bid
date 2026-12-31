@@ -1,13 +1,13 @@
-// Stateless occlusion and a fixed-step alert meter. Units are metres,
-// degrees (full aperture) and seconds. One Sight belongs to one observer.
+/** Stateless occlusion and a fixed-step alert meter. Units are metres,
+ * degrees (full aperture) and seconds. One Sight belongs to one observer. */
 private var m=import("engine.core.math3");
 private var math=import("std.math");
 private const zero=[0.0,0.0,0.0];
 private var clamp(v) => math.min(1.0,math.max(0.0,v));
 private var valid(p) => p.length()==3 && math.finite(p[0]) && math.finite(p[1]) && math.finite(p[2]);
 
-// Both ends are world points. Do not count the target's contact surface as
-// an occluder. Rays beginning inside solid cover still see that cover.
+/** Both ends are world points. Do not count the target's contact surface as
+ * an occluder. Rays beginning inside solid cover still see that cover. */
 var visible(world,eye,target,layer) => {
     if (world.handle()<=0 || layer< -1 || layer>1 || !valid(eye) || !valid(target)) return false;
     const ray=m.sub(target,eye);
@@ -62,9 +62,9 @@ var Sight() => {
         lost=before && !tracking;
     }
 
-    // Three points from ankles to eyes. A low barrier can slow detection
-    // without hiding a standing player. Gain 0 suspends vision but still
-    // advances timers. Reacquisition while tracking never fires twice.
+    /** Three points from ankles to eyes. A low barrier can slow detection
+     * without hiding a standing player. Gain 0 suspends vision but still
+     * advances timers. Reacquisition while tracking never fires twice. */
     var watch(world,eye,facing,feet,height,gain,dt) => {
         if (world.handle()<=0 || !valid(eye) || !valid(facing) || !valid(feet) ||
             !(dt>0.0 && dt<=1.0 && height>0.0 && height<=1e5 && reach>0.0 && reach<=1e6 &&
@@ -91,8 +91,8 @@ var Sight() => {
         return true;
     }
 
-    // A sound can redirect the search but cannot report a visual lock.
-    // Static cover reduces its effective radius to one third.
+    /** A sound can redirect the search but cannot report a visual lock.
+     * Static cover reduces its effective radius to one third. */
     var hear(world,ear,source,radius) => {
         if (tracking || world.handle()<=0 || !valid(ear) || !valid(source) ||
             !(radius>0.0 && radius<=1e6 && memory>0.0)) return false;

@@ -1,5 +1,5 @@
-// Camera looks along -Z. An off-center slat casts a shadow on a flat
-// receiver. Local emitters have an opaque wall just behind the source.
+/** Camera looks along -Z. An off-center slat casts a shadow on a flat
+ * receiver. Local emitters have an opaque wall just behind the source. */
 private const zero=[0.0,0.0,0.0];
 
 var Game() => {

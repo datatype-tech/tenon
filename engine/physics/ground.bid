@@ -1,0 +1,26 @@
+private var p=import("native.physics");
+private var math=import("std.math");
+
+/** Snapshot the finest field independently of camera LOD, streaming and visibility.
+ * @param field Terrain source bound to the same entity handles as the world.
+ * @param id Entity handle of the field to snapshot.
+ * @param t World transform with an upright Y axis and orthogonal horizontal axes.
+ * @return A fixed body handle or zero on invalid samples, transform or capacity.
+ */
+var create(world,field,id,t,friction,bounce) => {
+    const n=field.resolution(id);
+    const span=field.span(id);
+    if (n<1 || n>256 || !(span>0.0) || !(t[5]>0.0 &&
+        math.abs(t[1])+math.abs(t[4])+math.abs(t[6])+math.abs(t[9])<1e-9)) return 0;
+    if (p.ground_begin(world,n,t[3],t[7],t[11],t[0]*span,t[8]*span,t[2]*span,t[10]*span,
+        double(friction),double(bounce))!=1) return 0;
+    for (j in 0..=n) for (i in 0..=n) {
+        const sample=field.sample(id,(i/double(n)-0.5)*span,(j/double(n)-0.5)*span);
+        if (!(sample[2]>0.0)) {
+            p.ground_finish(world);
+            return 0;
+        }
+        if (p.ground_add(world,t[5]*sample[0])!=1) return 0;
+    }
+    return p.ground_finish(world);
+}

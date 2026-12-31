@@ -1,0 +1,91 @@
+#benchDialog{
+  --pad:28px;--soft:#b4b7bd;
+  width:min(604px,calc(100% - 32px));max-width:none;max-height:calc(100dvh - 38px);padding:0;
+  background:#1b1c1f;border:1px solid #42454a;color:var(--ink);border-radius:9px;
+  box-shadow:0 24px 52px #0008;overscroll-behavior:contain;scrollbar-width:thin
+}
+#benchDialog::backdrop{background:#060709ac}
+.bench-top,.bench-bottom,.bench-line,.bench-info{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bench-top{padding:23px var(--pad) 10px;align-items:flex-start}
+#benchReview{margin:8px 0 0 auto;font-size:13px;color:#ff9d80;text-decoration:none;text-align:right}
+#benchReview:hover{text-decoration:underline}
+.bench-id{display:flex;align-items:center;gap:8px;font:11px var(--mono);letter-spacing:.09em;color:#ff896b}
+.bench-id svg{height:16px;width:16px}
+#benchName{padding-left:11px;margin-left:4px;border-left:1px solid var(--edge);letter-spacing:.03em;color:#bdc1c7}
+#benchTitle{font-size:22px;margin-top:9px}
+#benchAbout,#benchResults p{color:var(--soft);font-size:13px;line-height:1.63}
+#benchAbout{padding-inline:var(--pad);max-width:44em}
+#benchSettings{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;padding:18px var(--pad) 22px}
+#benchSettings label{color:var(--soft);font-size:12px;min-width:0;display:grid;gap:6px}
+#benchSettings select{
+  color:var(--ink);font-size:14px;cursor:pointer;background:#141517;padding:0 10px;
+  min-width:0;height:39px;border:1px solid var(--edge);border-radius:4px;text-overflow:ellipsis
+}
+#benchSettings select:disabled{color:#b9bec5;cursor:default}
+.bench-panel{padding:16px var(--pad);background:#141517;border-block:1px solid var(--line)}
+#benchPhase{display:flex;gap:10px;align-items:center;font-weight:550;font-size:14px}
+#benchPhase:before{content:"";display:block;flex:none;width:7px;height:7px;background:#a4a6aa}
+#benchPhase[data-state=active]:before{background:var(--brand)}
+#benchPhase[data-state=done]:before{background:#96e0c4}
+#benchPhase[data-state=warn]:before{background:#eea26d}
+#benchHardware:not(:empty){display:grid;gap:5px;margin:6px 0 0;color:var(--soft);font-size:12px;overflow-wrap:anywhere}
+#benchHardware strong{font-weight:550;color:#ffb78d}
+.bench-pass{margin-top:14px;padding-top:13px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.bench-line{align-items:baseline;flex-wrap:wrap;gap:5px 10px}
+.bench-line h3{font-weight:550;font-size:14px;margin:0}
+.bench-line strong{font:550 23px var(--mono);letter-spacing:-.04em}
+.bench-line small{font:12px var(--mono);color:#c2c6cc;letter-spacing:0}
+.bench-info{font-size:12px;line-height:1.5;gap:3px 14px;flex-wrap:wrap;color:#b9bec5;margin-top:4px}
+.bench-pass svg{display:block;width:100%;height:44px;margin:9px 0;color:#d0d5d6;stroke-width:6;stroke:currentColor;
+  background:linear-gradient(#292b30 1px,transparent 1px) left top / 100% 50%;border-bottom:1px solid #394047}
+.bench-pass+.bench-pass svg{color:#ff835f}
+#benchResults p{margin-top:16px;font-size:12px;color:var(--dim)}
+.bench-driver{display:grid;gap:3px;color:#c2c6cc;margin-top:10px;font-size:12px}
+.bench-driver strong{font-weight:500;letter-spacing:.06em;color:#a9ddcf}
+.bench-driver div{display:flex;justify-content:space-between;gap:1px 12px;flex-wrap:wrap}
+.bench-bottom{padding:17px var(--pad);justify-content:flex-end;flex-wrap:wrap}
+.bench-bottom button{height:auto;min-height:40px;padding:8px 18px;font-size:14px}
+#benchSave{margin-right:auto;background:transparent}
+#benchAction{min-width:136px}
+#benchQueue{padding:0 var(--pad) 17px}
+#benchShared{font-size:12px;line-height:1.5;color:var(--soft)}
+#benchCount{display:block;font-size:13px;font-weight:550;margin-bottom:5px}
+#benchPlans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:10px;
+  max-height:180px;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#benchPlans label,#benchPlans button{display:flex;align-items:center;gap:8px;min-width:0;
+  padding:8px 9px;border:1px solid #373a40;background:#222428;color:var(--ink);
+  font-size:12px;line-height:1.45;border-radius:4px;text-align:left;min-height:36px;height:auto;cursor:pointer}
+#benchPlans label:focus-within,#benchPlans button:focus-visible{outline:1px solid #ff896b;outline-offset:-2px}
+#benchPlans input{margin:0;flex:none;width:15px;height:15px;accent-color:#ff896b}
+#benchPlans button{justify-content:space-between;white-space:normal}
+#benchPlans button[aria-pressed=true]{border-color:#ff896b;background:#352b29}
+#benchPlans button span{font:11px var(--mono);line-height:1.35;color:#a8d6c6;white-space:nowrap}
+#benchPlans button:disabled{opacity:1;color:var(--dim);cursor:default}
+#benchPlans [data-state=active] span,#benchPlans [data-state=warn] span{color:#ffab89}
+#benchPlans [data-state=waiting] span{color:var(--dim)}
+#benchBudget{margin-top:12px;padding-top:11px;border-top:1px solid var(--edge);font-size:12px;line-height:1.55}
+#benchBudget .bench-select{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 14px}
+#benchBudget label{color:var(--soft)}
+#benchBudget select{border:1px solid var(--edge);padding:5px 7px;border-radius:4px;margin-left:6px;background:#151618;color:var(--ink)}
+#benchBudget button{min-width:0;max-width:100%;height:auto;min-height:32px;padding:5px 9px;font-size:12px;
+  font-weight:500;white-space:normal;overflow-wrap:anywhere;text-align:left}
+#benchBest,#benchBest:disabled{color:#a6e3ce;background:#24352f;opacity:1}
+#benchBest:not(:disabled):hover{background:#31473e}
+#benchPace{margin:8px 0;color:#dfdfdf;font-variant-numeric:tabular-nums}
+#benchGuide{flex:1 1 175px;color:var(--soft)}
+#benchStage{color:#ffab89;background:#342722}
+#benchStage:hover{background:#493126}
+@media(max-width:580px){#benchPlans{grid-template-columns:1fr;max-height:154px}}
+@media(max-width:520px){
+  #benchDialog{--pad:17px;width:calc(100% - 18px);max-height:calc(100dvh - 18px)}
+  #benchSettings{grid-template-columns:1fr;gap:9px;padding-block:13px}
+  .bench-top{flex-wrap:wrap;gap:4px}
+  #benchReview{order:2;flex-basis:100%;text-align:left;margin:4px 0}
+  .bench-top{padding-top:16px}
+  #benchTitle{font-size:19px;margin-top:6px}
+  #benchAbout,.bench-info{font-size:12px}
+  .bench-line strong{font-size:20px}
+  .bench-bottom{gap:8px;padding-block:12px}
+  .bench-bottom button{flex:1;font-size:13px;padding-inline:8px}
+  #benchAction{min-width:0}
+}

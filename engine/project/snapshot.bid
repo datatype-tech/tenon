@@ -51,7 +51,9 @@ var execute() => {
     const lod=options.lod<0 ? import("engine.assets.library").detail(options.capture.height*0.85,-1) : options.lod;
     var selected=import("engine.app.load").Selection(options.scene,lod);
     if (selected.error!="") return cli.error(selected.error);
-    const clip=import("engine.app.animation").select(selected.scene,options);
+    var animation=import("engine.app.animation").Selection();
+    const clip=animation.select(selected.scene,options);
+    selected.scene.camera=animation.view;
     if (clip< -1) { selected.scene.release(); return 2; }
     const id=rt.create(0,-1);
     const ok=id>0 && write(dir,selected.scene,options,id,clip);

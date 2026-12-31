@@ -1,5 +1,5 @@
-// All channels read the same parameter snapshot. A fired event can trigger
-// independent transitions on several layers during one simulation step.
+/** All channels read the same parameter snapshot. A fired event can trigger
+ * independent transitions on several layers during one simulation step. */
 var weight(elapsed,fade) => {
     if (fade<=0.0 || elapsed>=fade) return 1.0;
     const x=elapsed/fade;

@@ -1,5 +1,5 @@
-// Use the same base-level coverage test for primary rays, shadows, and
-// reflection rays. An ignored hit must not shrink the traversal interval.
+/** Use the same base-level coverage test for primary rays, shadows, and
+ * reflection rays. An ignored hit must not shrink the traversal interval. */
 float alphaAt(uvec4 t,ivec2 p) {
     int x=border(p.x,int(t.y),t.w&3u);
     int y=border(p.y,int(t.z),(t.w>>2)&3u);
@@ -8,7 +8,7 @@ float alphaAt(uvec4 t,ivec2 p) {
 
 float alphaSample(uvec4 t,vec2 uv) {
     vec2 p=vec2(wrapUV(uv.x,t.w&3u),wrapUV(uv.y,(t.w>>2)&3u));
-    t=residentMap(t,p);
+    t=residentMap(t,p,false);
     p*=vec2(t.yz);
     if ((t.w&16u)!=0u) return alphaAt(t,ivec2(floor(p)));
     p-=0.5;

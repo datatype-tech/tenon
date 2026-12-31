@@ -15,7 +15,7 @@ inline V fresnel(V f0, double cosine) {
     return mix(f0, white, t * t * t * t * t);
 }
 
-// Same GGX and height-correlated visibility terms as cpu.bsdf.evaluate.
+/** Same GGX and height-correlated visibility terms as cpu.bsdf.evaluate. */
 inline V evaluate(V normal, V view, V light, V base, double metal, double rough, V f0,
                   double transmit, double spread) {
     const V half = unit(light + view);
@@ -30,5 +30,5 @@ inline V evaluate(V normal, V view, V light, V base, double metal, double rough,
             f * (g * a2 / (pi * b * b))) *
            nl;
 }
-} // namespace tenon::ggx
+} /** namespace tenon::ggx */
 #endif

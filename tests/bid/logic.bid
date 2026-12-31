@@ -1,0 +1,121 @@
+private var t=import("std.test");
+private var logic=import("engine.logic.machine");
+
+private var source(rows) => "{\"version\":1,\"nodes\":["+rows+"]}";
+
+private var invalid(rows) => {
+    var m=logic.Machine();
+    t.assert(!m.parse(source(rows)) && m.graph.error!="","reject "+rows);
+}
+
+private var program() => source(
+    "{\"id\":\"Init\",\"op\":\"event\",\"key\":\"begin\",\"next\":\"Reset\"},"+
+    "{\"id\":\"Reset\",\"op\":\"set\",\"key\":\"n\",\"value\":2},"+
+    "{\"id\":\"Step\",\"op\":\"event\",\"key\":\"tick\",\"next\":\"Increase\"},"+
+    "{\"id\":\"Increase\",\"op\":\"add\",\"key\":\"n\",\"value\":1,\"next\":\"Choice\"},"+
+    "{\"id\":\"Choice\",\"op\":\"branch\",\"key\":\"n\",\"test\":\"gt\",\"value\":3,"+
+    "\"next\":\"Jump\",\"otherwise\":\"Move\"},"+
+    "{\"id\":\"Jump\",\"op\":\"command\",\"key\":\"jump\",\"value\":1},"+
+    "{\"id\":\"Move\",\"op\":\"command\",\"key\":\"move\",\"value\":-3},"+
+    "{\"id\":\"Button\",\"op\":\"event\",\"key\":\"ui\",\"value\":5,\"next\":\"Hide\"},"+
+    "{\"id\":\"Hide\",\"op\":\"show\",\"key\":\"Lamp\",\"next\":\"Wait\"},"+
+    "{\"id\":\"Wait\",\"op\":\"wait\",\"value\":2,\"next\":\"Return\"},"+
+    "{\"id\":\"Return\",\"op\":\"show\",\"key\":\"Lamp\",\"value\":1},"+
+    "{\"id\":\"Timer\",\"op\":\"event\",\"key\":\"timer\",\"value\":2,\"next\":\"Read\"},"+
+    "{\"id\":\"Read\",\"op\":\"read\",\"field\":\"aim\",\"key\":\"y\",\"next\":\"Twice\"},"+
+    "{\"id\":\"Twice\",\"op\":\"multiply\",\"key\":\"y\",\"value\":2,\"next\":\"Place\"},"+
+    "{\"id\":\"Place\",\"op\":\"place\",\"key\":\"Lamp\",\"field\":\"y\",\"source\":\"y\"}");
+
+/** The browser simulator reads the same nested call graph and rejection cases. */
+private var functions(text) => {
+    var m=logic.Machine();
+    if (!m.parse(text)) { t.assert(false,m.graph.error); return; }
+    var cmd=import("engine.gameplay.command").Command();
+    m.probe.arm(m.graph,"logic.Apply","var.x");
+    m.step(cmd);
+    t.assert(m.probe.hits==2,"two independent invocations");
+    const local=m.probe.snapshot(m.graph);
+    t.assert(local.get("var.x").number()==1.0 && local.get("var.acc").number()==2.0,"input clamp and local probe");
+    t.assert(!m.graph.variables.has("temp") && !m.graph.variables.has("acc"),"locals stay private");
+    t.assert(m.value("up")==1.0 && m.value("down")== -0.25,"nested calls, fresh locals and output clamp");
+    t.assert(m.value("flag")==1.0 && m.value("unset")==0.0,"boolean conversion and implicit zero");
+    t.assert(m.value("x")==7.0,"caller shadowing");
+    m.probe.arm(m.graph,"logic.Up","var.up");
+    m.step(cmd);
+    const caller=m.probe.snapshot(m.graph);
+    t.assert(caller.get("var.x").number()==7.0 && caller.get("var.up").number()==1.0,"resume caller after return");
+    t.assert(caller.get("next").string()=="Down" && caller.get("value").number()==1.0,"return continuation");
+    m.probe.arm(m.graph,"logic.Send","var.acc");
+    m.step(cmd);
+    const exit=m.probe.snapshot(m.graph);
+    t.assert(exit.get("next").string()=="Shift" && exit.get("value").number()==2.0,"step out to caller");
+    for (i in 0..600) m.step(cmd);
+    t.assert(m.value("up")==1.0 && m.value("down")== -0.25,"local register reset between ticks");
+}
+
+private var fixtures() => {
+    const path=import("std.process").arg(1);
+    const data=import("std.json").parse(import("std.fs").read(path));
+    functions(data.get("accept").at(0).encode());
+    for (mode in ["accept","reject"]) {
+        const rows=data.get(mode);
+        for (i in 0..rows.length()) {
+            var machine=logic.Machine();
+            const text=rows.at(i).encode();
+            const ok=machine.parse(text);
+            t.assert(ok==(mode=="accept"),mode+" "+text+" "+machine.graph.error);
+        }
+    }
+}
+
+var main() => {
+    fixtures();
+    var m=logic.Machine();
+    t.assert(m.parse(program()),"parse "+m.graph.error);
+    if (m.graph.error!="") return t.report();
+    var world=import("engine.core.world").World();
+    const lamp=world.spawn("Lamp",0);
+    var cmd=import("engine.gameplay.command").Command();
+    cmd.ui=5;
+    cmd.aim=0.25;
+    m.probe.arm(m.graph,"logic.Reset","var.n");
+    const a=m.step(cmd);
+    const first=m.probe.snapshot(m.graph);
+    t.assert(m.probe.hits==1 && first.get("var.n").number()==2.0,"node snapshot before increment");
+    t.assert(first.get("value").number()==2.0 && first.get("next").string()=="","terminal set");
+    t.assert(a.move== -1.0 && !a.jump && cmd.move==0.0 && m.value("n")==3.0,"tick one");
+    t.assert(m.apply(world) && !world.visible(lamp),"hide by name");
+    cmd.ui=0;
+    m.probe.arm(m.graph,"logic.Choice","");
+    const b=m.step(cmd);
+    const choice=m.probe.snapshot(m.graph);
+    t.assert(choice.get("next").string()=="Jump" && choice.get("value").number()==4.0,"branch selected");
+    t.assert(b.move==0.0 && b.jump && m.value("n")==4.0,"tick two");
+    t.assert(m.apply(world) && !world.visible(lamp) && world.local(lamp)[7]==0.5,"timer");
+    m.probe.arm(m.graph,"logic.Init","");
+    m.step(cmd);
+    t.assert(m.probe.hits==0,"do not emit stale events");
+    t.assert(m.apply(world) && world.visible(lamp),"resume wait");
+    const version=world.version();
+    t.assert(m.apply(world) && world.version()==version,"idempotent at display cadence");
+    t.assert(world.destroy(lamp) && m.apply(world),"stream out");
+    const other=world.spawn("Lamp",0);
+    t.assert(other!=lamp && m.apply(world) && world.local(other)[7]==0.5,"rebind after stream in");
+
+    invalid("{\"id\":\"A\",\"op\":\"event\",\"key\":\"tick\",\"next\":\"bad\"}");
+    invalid("{\"id\":\"A\",\"op\":\"event\",\"key\":\"tick\",\"next\":\"A\"}");
+    invalid("{\"id\":\"A\",\"op\":\"event\",\"key\":\"timer\",\"value\":0}");
+    invalid("{\"id\":\"A\",\"op\":\"event\",\"key\":\"tick\",\"key\":\"begin\"}");
+    invalid("{\"id\":\"A\",\"op\":\"event\",\"key\":\"tick\",\"next\":\"B\"},"+
+            "{\"id\":\"B\",\"op\":\"add\",\"key\":\"a\",\"next\":\"B\"}");
+    invalid("{\"id\":\"A\",\"op\":\"event\",\"key\":\"tick\"},"+
+            "{\"id\":\"A\",\"op\":\"show\",\"key\":\"Lamp\"}");
+    var cycle=logic.Machine();
+    const loop=source("{\"id\":\"A\",\"op\":\"event\",\"key\":\"begin\",\"next\":\"B\"},"+
+        "{\"id\":\"B\",\"op\":\"add\",\"key\":\"counter\",\"value\":1,\"next\":\"C\"},"+
+        "{\"id\":\"C\",\"op\":\"wait\",\"value\":1,\"next\":\"B\"}");
+    t.assert(cycle.parse(loop),"delayed feedback");
+    for (i in 0..120) cycle.step(cmd);
+    t.assert(cycle.value("counter")==120.0,"wait cycle is bounded");
+    return t.report();
+}

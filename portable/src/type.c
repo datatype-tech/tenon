@@ -10,7 +10,7 @@
 #ifdef __wasm__
 enum { FONTS = 12 };
 #else
-// The F1 and F3 faces never consume the game's twelve font handles.
+/** The F1 and F3 faces never consume the game's twelve font handles. */
 enum { FONTS = 15 };
 #endif
 enum { GLYPHS = 4096, MASKS = 512 };
@@ -70,7 +70,7 @@ void port_free_fonts(void) {
         tenon_screen_release(fonts[i].handle);
 }
 
-// Bid strings are UTF-8. Preserve advances, including for a space with no mask.
+/** Bid strings are UTF-8. Preserve advances, including for a space with no mask. */
 int32_t tenon_screen_shape(int64_t handle, const char* text, int32_t px) {
     return tenon_screen_span(handle, text, px, 0, text ? (int32_t)strlen(text) : 0);
 }

@@ -1,9 +1,16 @@
-// Shared by the engine CLI, the game launcher and independent Bid projects.
+/** Shared by the engine CLI, the game launcher and independent Bid projects. */
 var check(o,headless) => {
+    if (o.region!="" && (o.play || !o.scene.ends_with(".tnw"))) return "--region requires --scene FILE.tnw";
     if (o.draft!="" && (o.play || !o.scene.ends_with(".tnm"))) return "--draft requires --scene FILE.tnm";
     if (!o.play && !o.game.live_audio && (o.timeline=="" || !o.movie())) return "--no-audio needs a timeline video";
+    if (!o.play && o.game.wave_requested) {
+        if (o.timeline=="" || o.window || !o.game.live_audio) return "--audio-out needs a headless timeline with audio enabled";
+        if (import("std.fs").exists(o.game.audio)) return "choose a new --audio-out filename";
+    }
     if (o.timeline_draft!="" && o.timeline=="") return "--timeline-draft requires --timeline";
-    if (o.timeline!="" && o.motion_pose!="") return "choose --timeline or --motion-pose";
+    if (o.pose.matches.length()>0 && o.pose.file=="") return "--match-source needs --motion-pose";
+    if (o.pose.source!="" && o.pose.file=="") return "--pose-source needs --motion-pose";
+    if (o.timeline!="" && o.pose.file!="") return "choose --timeline or --motion-pose";
     if (o.timeline!="" && (o.play || o.list_clips)) return "--timeline is for render and snapshot";
     if (o.timeline=="" && o.scene=="prologue" && (o.clip!="" || o.ortho>0.0))
         return "prologue uses a directed perspective camera and character performance";
@@ -13,8 +20,11 @@ var check(o,headless) => {
         return "scene, lens and clip options belong to render";
     if (o.sequence!="" && o.window && !o.bounded && !o.game.demo && o.game.replay=="")
         return "specify --frames to limit window sequence output";
+    if (o.stride>0 && o.sequence=="") return "--sequence-stride requires --sequence";
     if (o.first>0 && (o.first>=o.frames || o.sequence=="" || o.window))
         return "--from-frame requires a headless sequence and an index below --frames";
+    const subset=import("engine.app.selection").check(o);
+    if (subset!="") return subset;
     if (headless && o.window) return "choose either --headless or --window";
     if (o.movie()) {
         const error=import("engine.app.movie").check(o);
@@ -34,10 +44,9 @@ var check(o,headless) => {
     if (!c.weather.day.valid()) return "solar settings require --hour 0..24";
     if (c.weather.day.hour>=0.0 && c.weather.style=="off") return "--hour requires active weather";
     if (c.gi_budget!=0 && !c.radiance) return "--gi-budget needs --gi radiance";
-    if (o.upscaler=="dlss" && !o.graphics.allow_dlss) return "DLSS disabled by the game developer";
+    const dlss=o.reconstruction.check(o);
+    if (dlss!="") return dlss;
     if (o.graphics.aa=="taa" && o.upscaler!="temporal") return "TAA requires temporal reconstruction";
-    if (o.upscaler=="dlss" && (c.width<32 || c.height<32 || c.scale<0.333))
-        return "DLSS requires at least 32x32 output and render scale 0.333 to 1.0";
     if (c.supersample>1 && (o.upscaler!="off" || c.scale!=1.0))
         return "--supersample requires native resolution without an upscaler";
     if (c.supersample>1 && (c.internal(c.width)>8192 || c.internal(c.height)>8192 ||

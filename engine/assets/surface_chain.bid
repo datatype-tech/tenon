@@ -1,0 +1,106 @@
+private var std=import("std");
+private var json=import("std.json");
+private var paths=import("std.path");
+private var relative=import("engine.assets.relative");
+private var fields=import("engine.tml.fields");
+private var schema=import("engine.logic.schema");
+
+var local(file) => {
+    if (file=="" || file.bytes()>4095 || paths.is_absolute(file) ||
+        file.contains("\\") || file.contains(":") || file.contains("//")) return false;
+    for (i in 0..file.bytes()) if (file.byte_at(i)<32 || file.byte_at(i)==127) return false;
+    return true;
+}
+
+private const maps=["albedo_map","metal_rough_map","emissive_map","normal_map","occlusion_map","opacity_map"];
+private const keys="|version|parent|params|albedo_map|metal_rough_map|emissive_map|normal_map|occlusion_map|opacity_map|";
+
+/** Resolve each static image relative to the file that declares it. Root slots stay in
+ * their original directory. An instance can only replace an existing static map.
+ * Read at most eight instance files.
+ * Patches are applied from the oldest parent to the level, before the single graph bake.
+ */
+var Chain() => {
+    var folder="";
+    var data=json.object();
+    var layers=json.array();
+    private var patches=json.array();
+    var images=["","","","","",""];
+
+    private var pictures(root,file,f) => {
+        for (i in 0..6) {
+            const key=maps[i];
+            if (!f.has(key)) continue;
+            const value=f.text(key,"");
+            if (!local(value) || value.lower().ends_with(".tvt")) return "expected static image for "+key;
+            const resolved=relative.resolve(root,file,value);
+            if (resolved=="") return "material map outside assets";
+            if (images[i]=="") images[i]=resolved;
+        }
+        return "";
+    }
+
+    private var verify(f) => {
+        for (i in 0..6) {
+            if (images[i]=="") continue;
+            const value=f.text(maps[i],"");
+            if (value=="" || value.lower().ends_with(".tvt"))
+                return "instance needs an existing static "+maps[i];
+        }
+        return "";
+    }
+
+    var read(directory,source) => {
+        var file=paths.normalize(paths.join(directory,source));
+        var seen=import("std.collections").set();
+        var root="";
+        for (depth in 0..9) {
+            if (seen.has(file)) return "material inheritance cycle at "+file;
+            seen.add(file);
+            const text=std.result(import("std.fs").read(file));
+            if (!text.ok) return "cannot read material "+file;
+            if (text.value.bytes()>65536) return "material exceeds 64 KiB";
+            const parsed=std.result(json.parse(text.value));
+            if (!parsed.ok || parsed.value.kind()!="object") return "expected material JSON object";
+            data=parsed.value;
+            var f=fields.Fields(data);
+            if (f.number("version",0.0)!=1.0) return "expected material version 1";
+            folder=paths.dirname(file);
+            if (!f.has("parent")) return this.verify(f);
+            if (depth==8) return "material inheritance exceeds 8 levels";
+            if (!schema.fields(data,keys)) return "unknown or duplicate instance field";
+            const name=f.text("parent","");
+            if (!name.ends_with(".material.json") || !local(name)) return "invalid parent material";
+            if (root=="") root=relative.asset_root(paths.join(directory,"Stage.tnm"));
+            const issue=this.pictures(root,file,f);
+            if (issue!="") return issue;
+            file=relative.resolve(root,file,name);
+            if (file=="") return "parent material outside assets";
+            if (f.has("params")) {
+                const patch=data.get("params");
+                if (patch.encode().bytes()>16384) return "instance params exceeds 16 KiB";
+                patches=patches.append(patch);
+            }
+        }
+        return "too many material files";
+    }
+
+    /** Validate every layer, including overridden values in intermediate parents. */
+    var apply(reference) => {
+        for (i in 0..patches.length()) {
+            var instance=import("engine.assets.surface_params").Instance();
+            const error=instance.patch(data,patches.at(patches.length()-1-i));
+            if (error!="") return error;
+            data=instance.data;
+            if (instance.nodes.length()>0) layers=layers.append(instance.nodes);
+        }
+        if (reference.has("material_params")) {
+            var level=import("engine.assets.surface_params").Instance();
+            const reason=level.read(data,reference.text("material_params",""));
+            if (reason!="") return reason;
+            data=level.data;
+            if (level.nodes.length()>0) layers=layers.append(level.nodes);
+        }
+        return "";
+    }
+}

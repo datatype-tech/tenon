@@ -1,0 +1,15 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+/** Return one component per real presentation image so the host can identify swapped inputs. */
+layout(local_size_x=1,local_size_y=1) in;
+layout(set=0,binding=0) uniform texture2D backbuffer;
+layout(set=0,binding=1) uniform texture2D hudless;
+layout(set=0,binding=2) uniform texture2D coverage;
+layout(set=0,binding=3,rgba8) writeonly uniform image2D result;
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    vec4 value = vec4(texelFetch(backbuffer, p, 0).r, texelFetch(hudless, p, 0).g,
+                      texelFetch(coverage, p, 0).r, 1);
+    imageStore(result, p, value);
+}

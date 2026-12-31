@@ -1,19 +1,14 @@
 import {browser} from './chrome.mjs';
-import {spawn} from 'node:child_process';
+import {previewServer} from './preview-server.mjs';
 import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
-import {fileURLToPath,pathToFileURL} from 'node:url';
+import {pathToFileURL} from 'node:url';
 
 const [folder,blocked,offline] = process.argv.slice(2);
-const local=fileURLToPath(new URL('../../portable/serve.py',import.meta.url));
-const server=spawn('python3',['-B',local,folder,'--port','0'],{stdio:['ignore','pipe','ignore']});
-process.on('exit',()=>server.kill());
+const server = await previewServer(folder);
 const gpu=process.env.TENON_TEST_RENDERER==='gpu';
 try {
-    const base=await new Promise((resolve,reject)=>{
-        server.once('exit',()=>reject(new Error('Preview failed')));
-        server.stdout.once('data',data=>resolve(String(data).trim().split(/\s+/).pop()));
-    });
+    const base = server.url;
     await browser(gpu,async({call,script,errors})=>{
         for(const name of ['Page','Runtime','Log']) await call(name+'.enable');
         await call('Page.addScriptToEvaluateOnNewDocument',{source:
@@ -44,6 +39,9 @@ try {
                 })()`);
                 assert.equal(stats.length,56);
                 assert.ok(stats.every(s=>s.bytes<=s.budget && s.budget===196608 && s.spent<=1 && s.entities<=1));
+                assert.ok(stats.slice(0,53).every(s=>s.sources===3&&s.requested===3&&!s.prefetchErrors))
+                assert.equal(stats[31].resident,2)
+                if(!missing)assert.equal(stats[52].resident,2)
                 assert.ok(stats[0].pending>0 && stats[31].evicted>0);
                 const end=stats.at(-1);
                 assert.equal(end.failed,1);
@@ -76,4 +74,4 @@ try {
             await run(pathToFileURL(offline).href,'software');
         }
     });
-} finally {server.kill();}
+} finally {server.close();}

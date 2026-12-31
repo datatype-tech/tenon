@@ -2,8 +2,8 @@
 #define TENON_CPU_SAMPLING_HPP
 #include <cstdint>
 
-// Matches engine/render/cpu/sampling.bid and the ray pipeline. All arithmetic
-// in the permutation wraps at 32 bits, independent of scanline scheduling.
+/** Matches engine/render/cpu/sampling.bid and the ray pipeline. All arithmetic
+ * in the permutation wraps at 32 bits, independent of scanline scheduling. */
 namespace tenon::sampling {
 inline constexpr uint32_t stride = 2654435769u;
 inline uint32_t hash(uint32_t n) {
@@ -14,5 +14,5 @@ inline uint32_t hash(uint32_t n) {
 inline double uniform(uint32_t i) {
     return (hash(i) >> 8u) / 16777216.0;
 }
-} // namespace tenon::sampling
+} /** namespace tenon::sampling */
 #endif

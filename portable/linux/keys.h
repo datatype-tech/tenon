@@ -22,13 +22,7 @@ static const int keys[SDL_SCANCODE_COUNT] = {[SDL_SCANCODE_LEFT] = LEFT_KEY,
                                              [SDL_SCANCODE_TAB] = NEXT_KEY,
                                              [SDL_SCANCODE_F1] = PICTURE_KEY,
                                              [SDL_SCANCODE_F2] = SETTINGS,
-                                             [SDL_SCANCODE_F3] = DEBUG_INFO,
-                                             [SDL_SCANCODE_F4] = AA_KEY,
-                                             [SDL_SCANCODE_F5] = FILTER_KEY,
-                                             [SDL_SCANCODE_F6] = DEBUG_HOLD,
-                                             [SDL_SCANCODE_F7] = DEBUG_STEP,
                                              [SDL_SCANCODE_F8] = PHOTO_KEY,
-                                             [SDL_SCANCODE_F9] = VIEW_KEY,
                                              [SDL_SCANCODE_BACKSPACE] = BACK_KEY};
 static int key(int scancode) {
     int id = 0;

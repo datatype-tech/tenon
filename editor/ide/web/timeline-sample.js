@@ -1,10 +1,10 @@
-// Incoming segments use the Film sampling rules in animation/curves.bid,
-// cinematic/camera.bid and cinematic/objects.bid. Rotation uses quaternion
-// slerp at runtime, so its three Euler keys do not make independent curves.
+/** Incoming segments use the Film sampling rules in animation/curves.bid,
+ * cinematic/camera.bid and cinematic/objects.bid. Rotation uses quaternion
+ * slerp at runtime, so its three Euler keys do not make independent curves. */
 import {decompose} from './affine.js'
 import {fields,round,handles} from './timeline-format.js'
 
-export const canEase=lane=>lane.kind==='look'||lane.kind==='properties'
+export const canEase=lane=>['look','mix','properties'].includes(lane.kind)
 export const channelsFor=lane=>fields(lane).flatMap(([name,kind,lo,hi],slot)=>{
     if(!['number','vec'].includes(kind)||lane.kind==='objects'&&slot===2)return []
     return [{slot,name,lo:lo??-1e8,hi:hi??1e8,axes:kind==='vec'?lane.kind==='properties'?'RGB':'XYZ':''}]
@@ -74,7 +74,7 @@ export function write(row,channel,axis,v){
     if(channel.axes)row[channel.slot][axis]=n
     else row[channel.slot]=n
 }
-// Inserting a position key must not reset the actor's orientation.
+/** Inserting a position key must not reset the actor's orientation. */
 function orientation(angles){
     const [x,y,z]=angles.map(a=>a*Math.PI/360)
     const cx=Math.cos(x),cy=Math.cos(y),cz=Math.cos(z),sx=Math.sin(x),sy=Math.sin(y),sz=Math.sin(z)
@@ -108,8 +108,8 @@ export function interpolated(lane,t){
     return row
 }
 
-// Split an incoming Bézier at the playhead with de Casteljau subdivision.
-// Only keep the split if both local handle pairs fit the Film unit square.
+/** Split an incoming Bézier at the playhead with de Casteljau subdivision.
+ * Only keep the split if both local handle pairs fit the Film unit square. */
 function halves(h,u){
     const t=solve(h[0],h[2],u)
     const lerp=(a,b)=>a+(b-a)*t

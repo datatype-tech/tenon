@@ -1,0 +1,75 @@
+/** Conservative overlap between a collider and all upright capsules' bounding cylinders
+ * swept over one sloped cell. Each test projects both convex sets onto a separating axis. */
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var obstacles=import("engine.navigation.obstacles");
+private var up=[0.0,1.0,0.0];
+private var flat(n) => math.sqrt(n[0]*n[0]+n[2]*n[2]);
+private var extent(t,shape,n,radius) => obstacles.support(t,shape,n)+radius*flat(n);
+private var index(a,d,n) => num(math.floor(math.max(0.0,math.min(double(n),a/d))));
+
+var Clearance() => {
+    private var axes=import("std.collections").doubles();
+    private var axis(t,shape,g,d,n) => {
+        const a=m.dot(n,g.u);
+        const b=m.dot(n,g.v);
+        const reach=extent(t,shape,n,g.radius)+
+            0.5*(g.dx*math.abs(a)+g.dz*math.abs(b)+g.height*math.abs(n[1]));
+        const center=m.dot(d,n);
+        if (math.abs(a)+math.abs(b)<1e-12) return math.abs(center)<reach-1e-10;
+        axes.push(a); axes.push(b); axes.push(center); axes.push(reach);
+        return true;
+    }
+    private var inside(x,z) => {
+        for (var j=0;j<axes.length();j+=4)
+            if (math.abs(x*axes.get(j)+z*axes.get(j+1)-axes.get(j+2))>=axes.get(j+3)-1e-10)
+                return false;
+        return true;
+    }
+    /** A ledge blocks a band in XZ at every height. Adjacent walkable edges
+     * are omitted, preserving the entire crossing apart from exposed ends. */
+    var mark(g,t,shape,ledge) => {
+        const d=m.sub([t[3],t[7]-0.5*g.height,t[11]],g.origin);
+        const x=m.dot(d,g.axis_x)+g.width*0.5;
+        const z=m.dot(d,g.axis_z)+g.depth*0.5;
+        const w=extent(t,shape,g.axis_x,g.radius);
+        const h=extent(t,shape,g.axis_z,g.radius);
+        if (x+w<=0.0 || z+h<=0.0 || x-w>=g.width || z-h>=g.depth) return false;
+        const first=index(x-w,g.dx,g.cols);
+        const last=math.min(g.cols,index(x+w,g.dx,g.cols)+1);
+        const top=index(z-h,g.dz,g.rows);
+        const bottom=math.min(g.rows,index(z+h,g.dz,g.rows)+1);
+        axes.clear();
+        if (!ledge && (!this.axis(t,shape,g,d,up) || !this.axis(t,shape,g,d,m.unit(m.cross(g.v,g.u)))))
+            return false;
+        this.axis(t,shape,g,d,g.axis_x);
+        this.axis(t,shape,g,d,g.axis_z);
+        for (i in 0..3) {
+            const edge=[t[i],t[i+4],t[i+8]];
+            const j=(i+1)%3;
+            const normal=m.cross(edge,[t[j],t[j+4],t[j+8]]);
+            if (flat(edge)>1e-12) this.axis(t,shape,g,d,m.unit(m.cross(edge,up)));
+            if (!ledge && m.dot(normal,normal)>1e-20 && !this.axis(t,shape,g,d,m.unit(normal)))
+                return false;
+        }
+        for (i in 0..12) {
+            const angle=double(i)*math.pi/12.0;
+            this.axis(t,shape,g,d,[math.cos(angle),0.0,math.sin(angle)]);
+        }
+        var changed=false;
+        for (var j=top;j<bottom;j++) for (var i=first;i<last;i++) {
+            const k=j*g.cols+i;
+            if (g.walkable.get(k) &&
+                this.inside((i+0.5)*g.dx-g.width*0.5,(j+0.5)*g.dz-g.depth*0.5)) {
+                g.walkable.set(k,false);
+                changed=true;
+            }
+        }
+        return changed;
+    }
+    var barrier(g,a,b) => {
+        if (g.radius<=0.0) return;
+        const v=m.sub(b,a); const p=m.mul(m.add(a,b),0.5);
+        this.mark(g,[v[0],0.0,0.0,p[0],0.0,0.0,0.0,p[1],v[2],0.0,0.0,p[2]],"box",true);
+    }
+}

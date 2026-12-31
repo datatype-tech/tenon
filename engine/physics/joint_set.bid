@@ -1,0 +1,92 @@
+/** World-space joint frames and break thresholds for authored assemblies. */
+private var c=import("std.collections");
+private var keys=import("engine.animation.state_graph").keys;
+private var fields=import("engine.tml.fields");
+private var m=import("engine.core.math3");
+private var body=import("engine.physics.body_set");
+private var first="|id|a|b|type|pivot|collide|breakForce|";
+private const up=[0.0,1.0,0.0];
+private const zero=[0.0,0.0,0.0];
+
+private var drive(space,key,doc,angular) => {
+    var f=fields.Fields(doc);
+    const mode=f.text("mode","velocity");
+    const target=f.number("target",0.0);
+    const cap=f.number("limit",10.0);
+    if (!(target>= -1e5 && target<=1e5 && cap>=1e-9 && cap<=1e9)) return false;
+    const v=angular ? m.radians(target) : target;
+    if (mode=="velocity") return keys(doc,"|mode|target|limit|") && f.error=="" && space.motor(key,v,cap);
+    const hz=f.number("frequency",5.0);
+    const damping=f.number("damping",1.0);
+    return mode=="position" && hz>=1e-9 && f.error=="" && keys(doc,"|mode|target|limit|frequency|damping|") &&
+        space.servo(key,v,cap,hz,damping);
+}
+
+var Joints() => {
+    var ids=c.strings();
+    var handles=c.numbers();
+    var limits=c.doubles();
+    var loads=c.doubles();
+    var broken=c.numbers();
+    var count() => handles.length();
+    var joint(label) => {
+        for (i in 0..this.count()) if (ids.get(i)==label) return handles.get(i);
+        return 0;
+    }
+    var clear(space) => {
+        for (i in 0..this.count()) {
+            const key=handles.get(this.count()-1-i);
+            if (key>0) space.unlink(key);
+        }
+        handles.clear(); ids.clear(); limits.clear(); loads.clear(); broken.clear();
+    }
+    var add(space,bodies,doc,root) => {
+        if (doc.kind()!="object") return false;
+        var f=fields.Fields(doc);
+        const id=f.text("id","");
+        const a=bodies.body(f.text("a",""));
+        const b=bodies.body(f.text("b",""));
+        const kind=body.choice(f.text("type","ball"),["ball","weld","hinge","slider","distance","swing"]);
+        const pivot=f.vec("pivot",zero);
+        const axis=f.vec("axis",up);
+        const other=f.vec("other",zero);
+        const angular=kind==2 || kind==5;
+        const low=f.number("min",angular ? -180.0 : (kind==3 ? -1.0 : 0.0));
+        const high=f.number("max",angular ? 180.0 : 1.0);
+        const cone=f.number("cone",kind==5 ? 45.0 : 0.0);
+        const collide=f.flag("collide",false);
+        const limit=f.number("breakForce",0.0);
+        const suffix=kind<2 ? "" : (kind==4 ? "other|min|max|" :
+            (kind==5 ? "axis|min|max|cone|" : "axis|min|max|drive|"));
+        if (f.error!="" || kind<0 || !keys(doc,first+suffix) ||
+            id.trim()=="" || id.bytes()>128 || this.joint(id)>0 ||
+            !(limit>=0.0 && limit<=1e9) || !body.valid(pivot,1e4) || !body.valid(other,1e4) ||
+            !body.valid(axis,1e4) || (kind==4 && !f.has("other"))) return false;
+        const dir=kind==4 ? m.point(root,other) : body.direction(root,axis);
+        const key=space.joint(kind,a,b,m.point(root,pivot),dir,angular ? m.radians(low) : low,
+                              angular ? m.radians(high) : high,m.radians(cone),collide);
+        if (key<=0) return false;
+        if (f.has("drive") && !drive(space,key,f.raw("drive"),angular)) {
+            space.unlink(key);
+            return false;
+        }
+        ids.push(id); handles.push(key); limits.push(limit); loads.push(0.0); broken.push(-1);
+        return true;
+    }
+
+    /** Evaluate breakage after a fixed step. Keep the impulse-derived force at failure. */
+    var sample(space,tick) => {
+        for (i in 0..this.count()) {
+            const key=handles.get(i);
+            if (key==0) continue;
+            const load=space.force(key);
+            if (!import("std.math").finite(load)) return false;
+            loads.set(i,load);
+            if (limits.get(i)>0.0 && load>limits.get(i)) {
+                if (!space.unlink(key)) return false;
+                handles.set(i,0); broken.set(i,tick);
+            }
+        }
+        return true;
+    }
+}

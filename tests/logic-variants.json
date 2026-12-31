@@ -1,0 +1,146 @@
+{
+  "accept": [
+    {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "Start",
+          "op": "event",
+          "key": "begin",
+          "next": "Pick"
+        },
+        {
+          "id": "Pick",
+          "op": "variant",
+          "key": "Pot",
+          "field": "Bronze",
+          "value": 1,
+          "next": "Glaze"
+        },
+        {
+          "id": "Glaze",
+          "op": "variant",
+          "key": "Pot",
+          "field": "Glaze",
+          "value": 1,
+          "next": "Rough"
+        },
+        {
+          "id": "Rough",
+          "op": "surface",
+          "key": "Pot",
+          "field": "roughness",
+          "value": 0.6
+        },
+        {
+          "id": "Hit",
+          "op": "event",
+          "key": "fire",
+          "next": "Paint"
+        },
+        {
+          "id": "Paint",
+          "op": "variant",
+          "key": "Pot",
+          "field": "Bronze",
+          "value": 1
+        },
+        {
+          "id": "Reset",
+          "op": "event",
+          "key": "reset",
+          "next": "Back"
+        },
+        {
+          "id": "Back",
+          "op": "variant",
+          "key": "Pot",
+          "field": "Bronze",
+          "value": 0
+        },
+        {
+          "id": "Hold",
+          "op": "event",
+          "key": "guard",
+          "next": "Read"
+        },
+        {
+          "id": "Read",
+          "op": "read",
+          "key": "u",
+          "field": "turn",
+          "next": "Select"
+        },
+        {
+          "id": "Select",
+          "op": "variant",
+          "key": "Pot",
+          "field": "Glaze",
+          "source": "u"
+        }
+      ]
+    }
+  ],
+  "reject": [
+    {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "Pick",
+          "op": "variant",
+          "key": "Pot",
+          "field": "Bad.Google",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "Pick",
+          "op": "variant",
+          "key": "Pot",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "Pick",
+          "op": "variant",
+          "field": "Bronze",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "Pick",
+          "op": "variant",
+          "key": "Pot",
+          "field": "",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "Pick",
+          "op": "variant",
+          "key": "Pot",
+          "field": "Glaze",
+          "value": 1,
+          "source": "s",
+          "wire": "bad"
+        }
+      ]
+    }
+  ]
+}

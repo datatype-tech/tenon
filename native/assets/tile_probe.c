@@ -1,9 +1,9 @@
 #include "tile_probe.h"
-#include "tiled.h"
+#include "tile_usage.h"
 #include <stdio.h>
 
-// One run per contiguous state in the virtual address space, starting at
-// mip zero in row-major order. Never disclose the developer's source paths.
+/** One run per contiguous state in the virtual address space, starting at
+ * mip zero in row-major order. Never disclose the developer's source paths. */
 static char state(const TvtPage* page) {
     if (page->failed)
         return 'f';
@@ -14,11 +14,13 @@ static char state(const TvtPage* page) {
     return page->wanted ? 'l' : 'x';
 }
 
-static size_t encode_map(char* dst, size_t room, const TvtImage* img, unsigned index, bool comma) {
+static size_t encode_map(char* dst, size_t room, const Atlas* atlas, const TileUsers* users,
+                         const TvtImage* img, unsigned index, bool comma) {
     const TvtTiles* t = img->tiles;
-    int n = snprintf(dst, room,
-                     "%s{\"id\":%u,\"material\":%u,\"slot\":%u,\"width\":%u,\"height\":%u,\"runs\":\"",
-                     comma ? "," : "", index, t->material, t->slot, img->h.width, img->h.height);
+    int n =
+        snprintf(dst, room,
+                 "%s{\"id\":%u,\"material\":%u,\"slot\":%u,\"width\":%u,\"height\":%u,\"runs\":\"",
+                 comma ? "," : "", index, t->material, t->slot, img->h.width, img->h.height);
     if (n < 0 || (size_t)n >= room)
         return 0;
     size_t pos = (size_t)n;
@@ -32,10 +34,8 @@ static size_t encode_map(char* dst, size_t room, const TvtImage* img, unsigned i
             return 0;
         pos += (size_t)n;
     }
-    if (room - pos < 3)
-        return 0;
-    memcpy(dst + pos, "\"}", 3);
-    return pos + 2;
+    size_t used = encode_users(dst + pos, room - pos, atlas, users);
+    return used ? pos + used : 0;
 }
 
 bool tvt_probe(int64_t id, char out[TVT_PROBE_BYTES]) {
@@ -47,14 +47,18 @@ bool tvt_probe(int64_t id, char out[TVT_PROBE_BYTES]) {
     memcpy(out, start, sizeof(start));
     size_t pos = sizeof(start) - 1;
     unsigned omitted = 0, visible = 0;
-    // Keep complete maps only. Pathological layouts must not cause an
-    // unbounded trace or silently paint truncated rows as missing pages.
+    TileUsers users[MAX_MATERIALS * MAP_COUNT];
+    memset(users, 0, pool->n * sizeof(TileUsers));
+    gather_users(atlas, users);
+    /** Keep complete maps only. Pathological layouts must not cause an
+     * unbounded trace or silently paint truncated rows as missing pages. */
     for (unsigned i = 0; i < pool->n; ++i) {
         const TvtImage* img = pool->images[i];
         if (!img->tiles)
             continue;
         size_t room = TVT_PROBE_BYTES - 32 - pos;
-        size_t bytes = room < 64 ? 0 : encode_map(out + pos, room, img, i, visible > 0);
+        size_t bytes =
+            room < 64 ? 0 : encode_map(out + pos, room, atlas, users + i, img, i, visible > 0);
         if (!bytes) {
             ++omitted;
             continue;

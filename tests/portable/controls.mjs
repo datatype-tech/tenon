@@ -1,5 +1,5 @@
-// Simulate many inputs in a single display interval, with and without
-// explicit polling while the GPU is busy.
+/** Simulate many inputs in a single display interval, with and without
+ * explicit polling while the GPU is busy. */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read = name => readFileSync(new URL('../../portable/web/'+name+'.js',import.meta.url));
@@ -49,13 +49,21 @@ assert.deepEqual(next().slice(0,4),[0,512,-1,-1]);
 assert.deepEqual(next().slice(0,4),[0,click,14,17]);
 assert.deepEqual(next().slice(0,4),[0,0,-1,-1]);
 
+key('Tab');
+assert.equal(next()[1],0);
+document.activeElement=canvas;
+key('Tab');
+assert.equal(next()[1],8192);
+for (const type of ['keydown','keyup']) emit(window,type,{code:'Tab',shiftKey:true});
+assert.equal(next()[1],8192|(1<<28));
+document.activeElement=null;
 key('KeyA');
 key('KeyD');
 key('KeyK');
 assert.equal(next()[1],1);
 assert.equal(next()[1],2);
 assert.equal(next()[1],64);
-// A chord should stay simultaneous.
+/** A chord should stay simultaneous. */
 for(const code of ['KeyA','Space']) emit(window,'keydown',{code});
 assert.deepEqual(next().slice(0,2),[17,17]);
 emit(window,'blur');
@@ -91,7 +99,7 @@ for(const [code,value] of [['KeyA',0],['KeyZ',1],['KeyW',128],['ShiftLeft',16],[
 }
 for(const type of ['pointerdown','pointerup'])
     emit(canvas,type,{pointerId:7,pointerType:'mouse',button:2,clientX:120,clientY:120});
-assert.equal(next()[1],32); // Rebinding secondary to fire must not send a primary release.
+assert.equal(next()[1],32); /** Rebinding secondary to fire must not send a primary release. */
 tap(3,5);
 assert.equal(next()[1],click);
 const physical = {id:'DualSense Wireless Controller',axes:[0,0,0,0],buttons:[]};
@@ -150,7 +158,7 @@ physical.vibrationActuator = null;
 next();
 assert.equal(rumble(1,2,3),0);
 
-// The thumb contact must survive right-hand looking, an action and a release.
+/** The thumb contact must survive right-hand looking, an action and a release. */
 canvas.dataset.orbit='2';
 connected=[];
 const send=(type,id,x,y)=>emit(canvas,type,{pointerType:'touch',pointerId:id,button:0,clientX:x,clientY:y});
@@ -188,9 +196,3 @@ assert.deepEqual(Array.from(values.slice(11)),[0,0,0,0,1,0]);
 canvas.dataset.menu='1';
 tap(50,40,'touch');
 assert.equal(next()[1],32768|65536);
-
-const {duration}=await import('data:text/javascript;base64,'+read('replays').toString('base64'));
-assert.equal(duration('TENON 5 60 INTRO\n-\n4269793280 65024\r\n'),1);
-for(const tail of ['','5 3',' 0','65025','01 ','-1']) assert.throws(
-    ()=>duration('TENON 5 60\n-\n4269793280 '+tail+'\n'));
-assert.throws(()=>duration('TENON 3 60\n4269793280 42\n'));

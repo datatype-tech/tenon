@@ -3,8 +3,8 @@ import {existsSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {setTimeout as wait} from 'node:timers/promises'
 
-// A 200 ms impulse train. At 48 kHz the first pulse should start exactly 3000
-// samples after seeking to 3.75 s in the six second film.
+/** A 200 ms impulse train. At 48 kHz the first pulse should start exactly 3000
+ * samples after seeking to 3.75 s in the six second film. */
 function pulses(){
     const bytes=new Uint8Array(44+9600*2),header=new DataView(bytes.buffer)
     const text=(p,t)=>bytes.set(new TextEncoder().encode(t),p)

@@ -1,4 +1,4 @@
-// Used by the SDK CLI and compiled unchanged into the offline route inspector.
+/** Used by the SDK CLI and compiled unchanged into the offline route inspector. */
 private var std=import("std");
 private var io=import("std.io");
 private var json=import("std.json");
@@ -44,7 +44,45 @@ private var disable(map,doc) => {
     return true;
 }
 
-private var report(route,source,goal) => {
+/** Validate shape-specific keys before resolving optional dimensions. */
+private var place(map,id,row) => {
+    var body=import("engine.navigation.obstacle").Obstacle();
+    if (row.kind()!="object") return false;
+    var f=import("engine.tml.fields").Fields(row);
+    const shape=f.text("shape","");
+    if ((shape!="box" && shape!="cylinder") || !f.has("center")) return false;
+    var seen=import("std.collections").set();
+    for (i in 0..row.length()) {
+        const key=row.key(i);
+        const dimension=shape=="box" ? (key=="yaw" || key=="size") : (key=="radius" || key=="height");
+        if (seen.has(key) || (!dimension && key!="shape" && key!="center" && key!="padding" && key!="standing"))
+            return false;
+        seen.add(key);
+    }
+    const center=f.vec("center",[0.0,0.0,0.0]);
+    const padding=f.number("padding",0.0);
+    const standing=f.number("standing",1.8);
+    if (shape=="box") {
+        const size=f.vec("size",[0.0,0.0,0.0]);
+        const yaw=f.number("yaw",0.0);
+        return f.error=="" && body.box(center,size,yaw,padding,standing) && map.move_obstacle(id,body);
+    }
+    const radius=f.number("radius",0.0);
+    const height=f.number("height",0.0);
+    return f.error=="" && body.cylinder(center,radius,height,padding,standing) && map.move_obstacle(id,body);
+}
+
+private var apply_obstacles(map,list) => {
+    if (list.kind()!="array" || list.length()>64) return -1;
+    var tested=0;
+    for (i in 0..list.length()) {
+        if (!place(map,i,list.at(i))) return -1;
+        tested+=map.tested_cells();
+    }
+    return tested;
+}
+
+private var report(route,source,goal,map,tested) => {
     io.write("{\"status\":\""+route.status()+"\",\"distance\":"+d(route.distance())+",\"cost\":"+d(route.cost())+
         ",\"source\":"+n(source)+",\"goal\":"+n(goal)+",\"expanded\":"+n(route.expanded)+",\"cells\":[");
     for (i in 0..route.cells()) io.write((i==0 ? "" : ",")+n(route.cell(i)));
@@ -55,6 +93,15 @@ private var report(route,source,goal) => {
     }
     io.write("],\"links\":[");
     for (i in 0..route.length()) io.write((i==0 ? "" : ",")+n(route.link(i)));
+    if (tested>=0) {
+        io.write("],\"tested\":"+n(tested)+",\"obstructed\":[");
+        var comma=false;
+        for (i in 0..map.count()) {
+            if (!map.obstructed(i)) continue;
+            io.write((comma ? "," : "")+n(i));
+            comma=true;
+        }
+    }
     return io.write("]}\n") ? 0 : 2;
 }
 
@@ -74,7 +121,8 @@ var run(file,request) => {
     var seen=import("std.collections").set();
     for (i in 0..doc.length()) {
         const key=doc.key(i);
-        if (seen.has(key) || (key!="start" && key!="end" && key!="snap" && key!="width" && key!="disabled"))
+        if (seen.has(key) || (key!="start" && key!="end" && key!="snap" && key!="width" && key!="disabled" &&
+            key!="obstacles"))
             return fail("invalid query field "+key);
         seen.add(key);
     }
@@ -85,8 +133,14 @@ var run(file,request) => {
     const width=setting(doc,"width",0.0);
     const snap=setting(doc,"snap",0.25);
     if (!disable(map,doc)) return fail("invalid disabled link");
+    const obstacles=std.result(doc.get("obstacles"));
+    var tested= -1;
+    if (obstacles.ok) {
+        tested=apply_obstacles(map,obstacles.value);
+        if (tested<0) return fail("invalid obstacle list, shape or dimensions");
+    }
     var path=nav.Route();
     path.find3(map,point(start.value),point(end.value),width,snap);
     if (path.status()=="invalid") return fail("invalid width or snap");
-    return report(path,map.locate3(point(start.value),snap),map.locate3(point(end.value),snap));
+    return report(path,map.locate3(point(start.value),snap),map.locate3(point(end.value),snap),map,tested);
 }

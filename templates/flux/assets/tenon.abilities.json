@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "attributes": [
+    {"id":"Hull","max":6},
+    {"id":"Flux","max":100,"value":48,"regen":2,"period":8}
+  ],
+  "tags": ["Pilot","Drone","Shielded","Stagger"],
+  "effects": [
+    {"id":"Nick","attribute":"Hull","amount":-1,"cue":"Crack"},
+    {"id":"Rupture","attribute":"Hull","amount":-2,"cue":"Fracture"},
+    {"id":"Shock","duration":7,"tag":"Stagger","cue":"Flash"},
+    {"id":"Field","duration":46,"tag":"Shielded","cue":"Screen"}
+  ],
+  "abilities": [
+    {
+      "id":"Pulse","button":"fire","trigger":"hold","cooldown":16,
+      "require":["Pilot"],"effects":[],"impacts":["Nick","Shock"],
+      "targetRequire":["Drone"],"cue":"Bolt"
+    },
+    {
+      "id":"Nova","button":"jump","cooldown":126,"resource":"Flux","cost":50,
+      "require":["Pilot"],"effects":["Field"],"impacts":["Rupture","Shock"],
+      "targetRequire":["Drone"],"maxTargets":3,"cue":"Wave"
+    },
+    {
+      "id":"Lance","windup":45,"cooldown":40,
+      "require":["Drone"],"effects":[],"impacts":["Rupture","Shock"],
+      "targetRequire":["Pilot"],"targetBlock":["Shielded"],"cue":"Lance"
+    }
+  ]
+}

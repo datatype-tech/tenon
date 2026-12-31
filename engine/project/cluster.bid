@@ -1,12 +1,14 @@
 private var proc=import("std.process");
 private var fs=import("std.fs");
 private var std=import("std");
+private var info=import("engine.debug.mesh_parts");
 
 var help() => {
     print("       tenon navmesh FILE.glb|FILE.gltf [--part N] [--space xz|xyz] -o FILE.tnav\n");
-    print("       tenon navmesh LEVEL.tnm --floor ENTITY [--cell M] [--height M] [--radius M] [--space xyz|xz] -o FILE.tnav\n");
+    print("       tenon navmesh LEVEL.tnm --floor ENTITY[,ENTITY...] [--slope DEGREES] [--cell M] [--height M] [--radius M] [--space xyz|xz] -o FILE.tnav\n");
+    print("       tenon navmesh FILE.terrain.json --query ROUTE.json\n");
     print("       tenon navmesh FILE.tnav --check | --query ROUTE.json | -o REPORT.html\n");
-    print("       tenon cluster FILE.glb|FILE.gltf --list\n");
+    print("       tenon cluster FILE.glb|FILE.gltf --list | --inspect\n");
     print("       tenon cluster FILE.glb|FILE.gltf [--part N] -o FILE.tvg\n");
 }
 
@@ -18,6 +20,7 @@ private var fail(text,code) => {
 private var run(scene,index,path,space) => {
     const geometry=scene.geometry;
     if (path=="") {
+        if (proc.arg(3)=="--inspect") { print("{str}\n",info.describe(scene)); return 0; }
         const w=scene.world;
         for (i in 1..w.capacity()) {
             const id=w.handle(i);
@@ -28,7 +31,7 @@ private var run(scene,index,path,space) => {
         }
         return 0;
     }
-    if (scene.rig.clips.count()>0 || scene.rig.binding.vertices.length()>0)
+    if (!info.can_bake(scene))
         return fail(proc.arg(1)+" requires a static mesh without animation, morphs or skinning",2);
     if (index<0 && geometry.parts()!=1) return fail("choose --part N from --list",2);
     const part=index<0 ? 0 : index;
@@ -43,6 +46,10 @@ var execute() => {
     if (proc.argc()<4) { help(); return 2; }
     const src=proc.arg(2);
     if (proc.arg(1)=="navmesh" && src.ends_with(".tnm")) return import("engine.project.obstacles").run(src);
+    if (proc.arg(1)=="navmesh" && src.ends_with(".terrain.json")) {
+        if (proc.argc()!=5 || proc.arg(3)!="--query") return fail("expected --query ROUTE.json",2);
+        return import("engine.navigation.terrain_query").run(src,proc.arg(4));
+    }
     if (proc.arg(1)=="navmesh" && src.ends_with(".tnav")) {
         const args=proc.argc(); const mode=proc.arg(3);
         if (args==4 && mode=="--check") return import("engine.navigation.request").run(src,"");
@@ -53,7 +60,7 @@ var execute() => {
     var index= -1;
     var space="";
     var path="";
-    const list=proc.argc()==4 && proc.arg(3)=="--list";
+    const list=proc.argc()==4 && (proc.arg(3)=="--list" || (proc.arg(1)=="cluster" && proc.arg(3)=="--inspect"));
     if (!list) {
         for (var i=3;i<proc.argc();i+=2) {
             const key=proc.arg(i);

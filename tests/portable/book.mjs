@@ -16,8 +16,8 @@ export async function book({script,call,load,result,capture,expected,ticks,gpu})
     console.log('Showcase', demo);
     await capture(gpu?'gpu-tour':'tour');
 
-    // Exercise scene switching, seek, speed, weather and resuming playback
-    // through the exported player's real key and pointer event handlers.
+    /** Exercise scene switching, seek, speed, weather and resuming playback
+     * through the exported player's real key and pointer event handlers. */
     await load(920,620,'?width=384&rays=112&lang=en&ticks=40&record=1&save=0',1);
     const labels = await script('Array.from(document.querySelectorAll(".touch button"),b=>b.title)');
     assert.deepEqual(labels,['Previous scene','Next scene','Zoom out','Zoom in','Change weather','Play or pause']);

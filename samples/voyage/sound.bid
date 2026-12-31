@@ -2,8 +2,8 @@ private var audio=import("engine.audio.mixer");
 private var math=import("std.math");
 private var course=import("samples.voyage.course");
 
-// Existing sound effects only. The mixer consumes the same fixed-step events
-// when writing a WAV and when feeding the live device.
+/** Existing sound effects only. The mixer consumes the same fixed-step events
+ * when writing a WAV and when feeding the live device. */
 var Sound() => {
     var mix=audio.Mixer();
     var ready=false;
@@ -40,8 +40,8 @@ var Sound() => {
         if (paused) return;
         const velocity=[g.vx,0.0,g.vz];
         mix.listen([g.x,1.02,g.z],[math.sin(g.angle),0.0,-math.cos(g.angle)],[0.0,1.0,0.0],velocity);
-        // The apparent wind shifts as the ketch turns. The bell stays at
-        // the gate, so it moves behind the listener as the boat sails on.
+        /** The apparent wind shifts as the ketch turns. The bell stays at
+         * the gate, so it moves behind the listener as the boat sails on. */
         mix.source(wind,[g.x-0.92+0.07*g.vx,1.26,g.z-1.32+0.07*g.vz],velocity,1.8,0.0);
         if (g.passed==g.time && g.gate>0) {
             const p=[course.east[g.gate-1],1.78,course.north[g.gate-1]];

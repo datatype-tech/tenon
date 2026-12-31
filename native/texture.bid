@@ -2,14 +2,26 @@
 private var _native = import("std.native");
 
 var create() => _native.call("tenon_texture_create", "i64()");
+var initial(a0, a1, a2, a3) => _native.call("tenon_texture_define", "i32(i64,i32,i32,i32)", a0, a1, a2, a3);
+var route(a0, a1, a2, a3) => _native.call("tenon_texture_route", "i32(i64,i32,i32,i32)", a0, a1, a2, a3);
 var stream(a0, a1, a2, a3) => _native.call("tenon_texture_stream", "i32(i64,i32,i32,str)", a0, a1, a2, a3);
+var feedback(a0, a1) => _native.call("tenon_texture_feedback", "i32(i64,i32)", a0, a1);
 var demand(a0, a1, a2) => _native.call("tenon_texture_demand", "i32(i64,i32,i32)", a0, a1, a2);
 var focus(a0, a1, a2, a3, a4, a5) => _native.call("tenon_texture_focus", "i32(i64,i32,i32,f64,f64,f64)", a0, a1, a2, a3, a4, a5);
 var project(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16) => _native.call("tenon_texture_project", "i32(i64,i64,i32,i32,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64)", a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16);
 var advance(a0, a1, a2) => _native.call("tenon_texture_advance", "i32(i64,i32,i32)", a0, a1, a2);
 var metric(a0, a1) => _native.call("tenon_texture_metric", "i64(i64,i32)", a0, a1);
 var level(a0, a1, a2) => _native.call("tenon_texture_level", "i32(i64,i32,i32)", a0, a1, a2);
+var grid(a0, a1, a2, a3) => _native.call("tenon_texture_grid", "i32(i64,i32,i32,str)", a0, a1, a2, a3);
+var layers(a0, a1, a2, a3) => _native.call("tenon_texture_layers", "i32(i64,i32,i32,str)", a0, a1, a2, a3);
 var load(a0, a1, a2, a3) => _native.call("tenon_texture_load", "i32(i64,i32,i32,str)", a0, a1, a2, a3);
+var node(a0, a1, a2, a3, a4, a5, a6, a7, a8) => _native.call("tenon_texture_node", "i32(i64,i32,str,i32,i32,i32,f64,f64,f64)", a0, a1, a2, a3, a4, a5, a6, a7, a8);
+var label(a0, a1, a2) => _native.call("tenon_texture_label", "i32(i64,i32,str)", a0, a1, a2);
+var input(a0, a1, a2) => _native.call("tenon_texture_input", "i32(i64,i32,str)", a0, a1, a2);
+var value(a0, a1, a2, a3, a4) => _native.call("tenon_texture_value", "f64(i64,i32,str,i32,f64)", a0, a1, a2, a3, a4);
+var stage(a0, a1, a2, a3, a4, a5, a6) => _native.call("tenon_texture_stage", "i32(i64,i32,str,i32,f64,f64,f64)", a0, a1, a2, a3, a4, a5, a6);
+var apply(a0, a1, a2) => _native.call("tenon_texture_apply", "i32(i64,i32,i32)", a0, a1, a2);
+var bake(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) => _native.call("tenon_texture_bake", "i32(i64,i32,i32,i32,i32,i32,i32,i32,i32,i32)", a0, a1, a2, a3, a4, a5, a6, a7, a8, a9);
 var read_gltf(a0, a1, a2, a3) => _native.call("tenon_texture_read_gltf", "i32(i64,i64,str,i32)", a0, a1, a2, a3);
 var opacity(a0, a1, a2) => _native.call("tenon_texture_opacity", "i32(i64,i32,str)", a0, a1, a2);
 var filter(a0) => _native.call("tenon_texture_filter", "i32(i64)", a0);

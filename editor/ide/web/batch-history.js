@@ -1,9 +1,9 @@
 import * as cm from './vendor.js'
-import {act,el,guard,tabFor} from './core.js'
+import {tr as uiText,act,el,guard,tabFor} from './core.js'
 import {panel} from './dialogs.js'
 
-// An isolated CodeMirror history event in each participating tab carries
-// the same identity, including its inverse. Do not retain closed documents.
+/** An isolated CodeMirror history event in each participating tab carries
+ * the same identity, including its inverse. Do not retain closed documents. */
 const batch=cm.StateEffect.define()
 const retain=cm.invertedEffects.of(tr=>tr.effects.filter(e=>e.is(batch)))
 
@@ -17,13 +17,13 @@ function peek(tab,again){
 const token=tr=>tr?.effects.find(e=>e.is(batch))?.value
 
 async function separate(tab,tr,group,path,dispatch,again){
-    const action=again?'重做':'撤销'
-    const body=el('p','',path+' 已关闭或有后续修改。可先回到该文件整理修改，或解除这组重命名的关联，分别处理。')
-    const answer=await panel('无法同时'+action+'多个文件',body,
-        [['','取消'],['single','仅'+action+'当前文件','solid']])
+    const action=again?uiText('重做','Redo'):uiText('撤销','Undo')
+    const body=el('p','',path+uiText(' 已关闭或有后续修改。可先回到该文件整理修改，或解除这组重命名的关联，分别处理。',' is closed or has newer edits. Review it first, or unlink the rename to edit files individually.'))
+    const answer=await panel(uiText('无法同时','Cannot ')+action+uiText('多个文件',' across files'),body,
+        [['',uiText('取消','Cancel')],['single',uiText('仅','Only ')+action+uiText('当前文件',' in this file'),'solid']])
     if(answer!=='single')return
     const fresh=peek(tab,again)
-    if(token(fresh)!==group||tab.cm.doc!==tr.startState.doc)throw Error('草稿已变化，请重新操作')
+    if(token(fresh)!==group||tab.cm.doc!==tr.startState.doc)throw Error(uiText('草稿已变化，请重新操作','Draft changed. Try again.'))
     group.separate=true
     dispatch(tab,fresh)
     act.sync()

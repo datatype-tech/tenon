@@ -1,17 +1,11 @@
 import {browser} from './chrome.mjs';
-import {spawn} from 'node:child_process';
+import {previewServer} from './preview-server.mjs';
 import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
-import {fileURLToPath} from 'node:url';
 
-const local=fileURLToPath(new URL('../../portable/serve.py',import.meta.url));
-const server=spawn('python3',['-B',local,process.argv[2],'--port','0'],{stdio:['ignore','pipe','ignore']});
-process.on('exit',()=>server.kill());
+const server = await previewServer(process.argv[2]);
 try {
-    const base=await new Promise((resolve,reject)=>{
-        server.once('exit',()=>reject(new Error('Preview failed')));
-        server.stdout.once('data',data=>resolve(String(data).trim().split(/\s+/).pop()));
-    });
+    const base = server.url;
     const gpu=process.env.TENON_TEST_RENDERER==="gpu";
     await browser(gpu,async({call,script,errors})=>{
         for(const name of ['Page','Runtime','Log']) await call(name+'.enable');
@@ -44,4 +38,4 @@ try {
             assert.ok(done,await script('document.body.innerText'));
         }
     });
-} finally {server.kill();}
+} finally {server.close();}

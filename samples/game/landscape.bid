@@ -4,7 +4,7 @@ private var s=import("engine.render.cpu.sampling");
 private var json=import("std.json");
 private const zero=[0.0,0.0,0.0];
 
-// A continuous triangulated ridge. Different depths create parallax with the long lens.
+/** A continuous triangulated ridge. Different depths create parallax with the long lens. */
 private var ridge(scene,mat,k,depth,offset) => {
     const geo=scene.geometry;
     const start=geo.vertices();
@@ -36,7 +36,7 @@ var build(scene) => {
     const dark=scene.material([0.011,0.028,0.038],0.0,0.89);
     if (!ridge(scene,stone,2,-39.0,-0.9) || !ridge(scene,teal,1,-25.0,-1.23) ||
         !ridge(scene,dark,0,-13.2,-2.72)) return false;
-    // Stagger the two shores of the river and their reflected firelight.
+    /** Stagger the two shores of the river and their reflected firelight. */
     const river=scene.surface([0.02,0.174,0.224],0.42,0.24,0.0,1.33,[0.004,0.045,0.065],
                               2,1.1,[0.004,0.029,0.08],0.82);
     scene.add("River",0,"plane",river,[25.0,-3.28,0.0],zero,[137.0,1.0,62.0]);

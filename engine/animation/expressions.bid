@@ -2,7 +2,7 @@ private var math=import("std.math");
 private var clamp(x) => math.max(0.0,math.min(1.0,x));
 private const vowels=["A","E","I","O","U"];
 
-// One layer for performance cues, independent of locomotion and attack clips.
+/** One layer for performance cues, independent of locomotion and attack clips. */
 var Expressions() => {
     var smile=0.0;
     var focus=0.0;

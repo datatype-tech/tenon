@@ -1,5 +1,5 @@
-// Bounds and hit testing use the canvas' logical coordinates. The right and
-// bottom edges belong to the next cell, even when a viewport is fractional.
+/** Bounds and hit testing use the canvas' logical coordinates. The right and
+ * bottom edges belong to the next cell, even when a viewport is fractional. */
 var Box() => {
     var x=0.0;
     var y=0.0;

@@ -1,7 +1,7 @@
 import {position,at,rounded} from './hud-data.js'
 
-// Drag from the initial rectangle, never the last rounded mouse position.
-// A dimension change on a right/bottom anchored box also updates the offset.
+/** Drag from the initial rectangle, never the last rounded mouse position.
+ * A dimension change on a right/bottom anchored box also updates the offset. */
 function nearest(value,points,span,distance){
     let amount=distance,guide=null
     for(const p of points){
@@ -52,8 +52,8 @@ export function transform(w,screen,widgets,edge,dx,dy,snap,zoom){
     return {widget:at({...w,w:width,h:height},screen,x,y),gx,gy}
 }
 
-// Ignore half-cent rounding at fractional viewports, and intentional
-// full-bleed locked backdrops such as the title screen's scrim.
+/** Ignore half-cent rounding at fractional viewports, and intentional
+ * full-bleed locked backdrops such as the title screen's scrim. */
 export function outside(w,screen){
     const [width,height]=screen,{x,y}=position(w,screen)
     const right=x+w.w-width,bottom=y+w.h-height

@@ -1,5 +1,5 @@
-// A stackless BVH indexes the immutable cell bounds. Face costs and closures
-// are checked at lookup time, so opening a door never requires a rebuild.
+/** A stackless BVH indexes the immutable cell bounds. Face costs and closures
+ * are checked at lookup time, so opening a door never requires a rebuild. */
 private var c=import("std.collections");
 private var m=import("std.math");
 
@@ -11,8 +11,8 @@ private var box(surface,cell,boxes) => {
         const a=surface.a(i); const b=surface.b(i);
         const x=a[0]-prev[0]; const z=a[1]-prev[1];
         const u=b[0]-a[0]; const v=b[1]-a[1];
-        // Match the signed-area tolerance in Surface.inside even for narrow
-        // triangles. Expand both adjacent half-planes before taking bounds.
+        /** Match the signed-area tolerance in Surface.inside even for narrow
+         * triangles. Expand both adjacent half-planes before taking bounds. */
         const k=1e-9/(x*v-z*u);
         const p=[a[0]+(x-u)*k,a[1]+(z-v)*k];
         const corner=surface.lift(cell,p);
@@ -85,6 +85,23 @@ var Locator() => {
         return p[0]>=bounds.get(j) && p[0]<=bounds.get(j+3) &&
             p[2]>=bounds.get(j+2) && p[2]<=bounds.get(j+5) &&
             p[1]+snap>=bounds.get(j+1) && p[1]-snap<=bounds.get(j+4);
+    }
+    /** Include already closed cells. Overlapping obstacles hold independent memberships. */
+    var query(surface,body,selected) => {
+        var tests=0;
+        const linear=skip.length()==0;
+        const n=linear ? 1 : skip.length();
+        for (var node=0;node<n;node++) {
+            if (!linear && !body.overlaps(bounds,node*6)) { node=skip.get(node)-1; continue; }
+            const first=linear ? 0 : offset.get(node);
+            const end=linear ? surface.count() : first+size.get(node);
+            for (var j=first;j<end;j++) {
+                const cell=linear ? j : order.get(j);
+                tests++;
+                if (body.touches(surface,cell)) selected.push(cell);
+            }
+        }
+        return tests;
     }
     var locate(surface,p,snap) => {
         var best= -1;

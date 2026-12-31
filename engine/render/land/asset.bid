@@ -1,0 +1,136 @@
+private var std=import("std");
+private var json=import("std.json");
+private var keys=import("engine.animation.state_graph").keys;
+private var maps=import("engine.render.land.heightmap");
+private var plants=import("engine.render.land.scatter");
+private var paths=import("std.path");
+
+/** Load the editable source once. Only the adjusted field and generated scene nodes
+ * remain reachable from a completed level. */
+var Landscape() => {
+    var grid=maps.HeightMap();
+    var plots=plants.Scatter();
+    var surface=import("engine.render.land.surface").Palette();
+    var water=import("engine.render.land.water").Water();
+    var pages=0;
+    var detail=0.0;
+    var error="";
+    private var fail(reason) => { error=reason; return false; }
+    var read(text) => {
+        error="";
+        if (text.bytes()>1048576) return this.fail("terrain file exceeds 1 MiB");
+        const input=std.result(json.parse(text));
+        if (!input.ok || !keys(input.value,
+            "|version|cells|span|base|relief|pages|detail|heights|density|paint|surface|water|trails|scatter|"))
+            return this.fail("invalid terrain properties");
+        var f=import("engine.tml.fields").Fields(input.value);
+        const v=f.number("version",0.0);
+        const budget=f.number("pages",128.0);
+        detail=f.number("detail",0.25);
+        if (f.error!="" || v!=1.0 || !(budget>=1.0 && budget<=2048.0 &&
+            budget==double(num(budget)) && detail>0.0 && detail<=64.0))
+            return this.fail("invalid terrain version or page settings");
+        pages=num(budget);
+        grid=maps.HeightMap();
+        plots=plants.Scatter();
+        if (!grid.read(f)) return this.fail("invalid grid dimensions, heights, paint or density");
+        surface=import("engine.render.land.surface").Palette();
+        if (f.has("surface") && !surface.configure(f.raw("surface"),grid.cells)) return this.fail("invalid terrain surface");
+        if (f.has("trails") && !import("engine.render.land.trail").Trails().apply(grid,f.raw("trails")))
+            return this.fail("invalid trail or exceeded trail sampling budget");
+        grid.bounds();
+        water=import("engine.render.land.water").Water();
+        if (f.has("water") && !water.read(f.raw("water"),grid)) return this.fail("invalid terrain water");
+        if (f.has("scatter") && !plots.populate(grid,f.raw("scatter"),surface))
+            return this.fail("invalid scatter, rule graph or instance budget");
+        return true;
+    }
+    var open(file) => {
+        const src=std.result(import("std.fs").read(file));
+        if (!src.ok) return this.fail("cannot read terrain "+file);
+        return this.read(src.value);
+    }
+}
+
+private var label(n) => json.from_integer(n).encode();
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+
+private var primitive(scene,name,root,shape,material,pos,size) => {
+    const id=scene.add(name,root,shape,material,pos,zero,size);
+    return id>0 && (shape=="box" || scene.world.tessellate(id,8.0));
+}
+
+private var place(scene,models,folder,id,plots) => {
+    var materials=import("std.collections").numbers();
+    var wood= -1;
+    for (i in 0..plots.styles.length()) {
+        const kind=plots.styles.get(i);
+        if (kind=="model") { materials.push(-1); continue; }
+        if (kind=="tree" && wood<0) {
+            wood=scene.material([0.125,0.055,0.026],0.0,0.91);
+            if (wood<0) return "terrain material limit";
+        }
+        const t=i*3;
+        const rgb=[plots.colors.get(t),plots.colors.get(t+1),plots.colors.get(t+2)];
+        const material=scene.material(rgb,0.0,0.82);
+        if (material<0) return "terrain material limit";
+        materials.push(material);
+    }
+    var start=0;
+    for (p in 0..plots.count()) {
+        const i=plots.owners.get(p);
+        if (p>0 && plots.owners.get(p-1)!=i) start=p;
+        const name=scene.world.name(id)+"_"+plots.names.get(i)+"_"+label(p-start+1);
+        const root=scene.add(name,id,"group",-1,zero,zero,one);
+        if (root<=0 || !scene.world.set_local(root,plots.transform(p)))
+            return "cannot place "+name;
+        const kind=plots.styles.get(i);
+        if (!plots.proxy(i).bind(scene.world,root)) return "cannot attach "+name+" collider";
+        const material=materials.get(i);
+        if (kind=="model") {
+            const reason=models.place(scene,root,folder,plots.files.get(i));
+            if (reason!="") return reason;
+        } else if (kind=="tree") {
+            if (!primitive(scene,name+"_Trunk",root,"cylinder",wood,[0.0,0.24,0.0],[0.14,0.56,0.14]) ||
+                !primitive(scene,name+"_Crown",root,"sphere",material,[0.0,0.64,0.0],[1.0,0.78,1.0]))
+                return "cannot place tree "+name;
+        } else {
+            const shape=kind=="column" ? "cylinder" : (kind=="rock" ? "sphere" : "box");
+            if (!primitive(scene,name+"_Shape",root,shape,material,[0.0,kind=="rock" ? 0.18 : 0.5,0.0],one))
+                return "cannot place shape "+name;
+        }
+    }
+    return "";
+}
+
+var attach(scene,models,folder,id,fields) => {
+    const name=fields.text("src","");
+    if (fields.error!="" || !name.ends_with(".terrain.json") || name.contains("\\") ||
+        paths.is_absolute(name)) return "expected relative .terrain.json source";
+    const source=paths.join(folder,name);
+    var asset=Landscape();
+    if (!asset.open(source)) return source+": "+asset.error;
+    const g=asset.grid;
+    if (asset.surface.active) {
+        if (fields.has("material") || fields.has("albedo_map") || fields.has("surface_graph"))
+            return "terrain surface needs an unshared material with a free albedo slot";
+        const slot=scene.world.material(id);
+        if (!fields.has("color")) for (k in 0..3) scene.materials.set(slot*16+k,1.0);
+        const palette=asset.surface;
+        if (palette.layered() && fields.has("metal_rough_map"))
+            return "painted terrain needs a free metallic/roughness slot";
+        const r=slot*16+4;
+        const m=slot*16+3;
+        if (!palette.attach(scene.images(),slot,g,scene.materials.get(r),scene.materials.get(m)))
+            return "cannot bake terrain surface";
+        if (palette.layered()) {
+            scene.materials.set(r,1.0);
+            scene.materials.set(m,1.0);
+        }
+    }
+    if (!scene.terrain.attach(id,g,g.span,g.cells,g.low,g.high,asset.pages,asset.detail))
+        return "cannot attach terrain";
+    if (!asset.water.bind(scene,id)) return "cannot create water plane";
+    return place(scene,models,paths.dirname(source),id,asset.plots);
+}

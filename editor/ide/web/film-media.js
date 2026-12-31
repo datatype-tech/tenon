@@ -1,5 +1,7 @@
-// Encode at film time. A slow ray-traced frame must never make the movie longer.
-import {dir,clamp} from './core.js'
+/** Encode at film time. A slow ray-traced frame must never make the movie longer. */
+import {tr,dir,clamp} from './core.js'
+import {hasAudio} from './timeline-format.js'
+import {mixBlocks} from './film-mix.js'
 import {get} from './store.js'
 import {fade} from './timeline-preview.js'
 import {stage} from './stage.js'
@@ -7,13 +9,12 @@ import {Output,BufferTarget,CanvasSource,AudioBufferSource,Mp4OutputFormat,WebMO
     canEncodeVideo,canEncodeAudio} from './mux.js'
 
 const hz=48000
-const hasSpeech=(p,g)=>p.audio&&g.speech?.length
 export const bitrate=p=>clamp(Math.ceil(p.width**2*9/16*p.fps*.25),1500000,65000000)
 export function unavailable(p){
-    if(!globalThis.VideoEncoder||!globalThis.VideoFrame)return '当前浏览器无法使用 WebCodecs'
-    if(p.shutter)return '非零快门角度需要本机 SDK'
-    if(p.backend==='cpu'&&p.quality==='photo')return '网页路径追踪需要选择自动后端并启用 WebGPU'
-    if((bitrate(p)+160000)*p.frames/p.fps/8>200*1024**2)return '预计超过 200 MiB，请缩短范围或用本机 SDK'
+    if(!globalThis.VideoEncoder||!globalThis.VideoFrame)return tr('当前浏览器无法使用 WebCodecs','WebCodecs is unavailable in this browser')
+    if(p.shutter)return tr('非零快门角度需要本机 SDK','Use the local SDK for nonzero shutter angles.')
+    if(p.backend==='cpu'&&p.quality==='photo')return tr('网页路径追踪需要选择自动后端并启用 WebGPU','For web path tracing, choose Auto and enable WebGPU.')
+    if((bitrate(p)+160000)*p.frames/p.fps/8>200*1024**2)return tr('预计超过 200 MiB，请缩短范围或用本机 SDK','Estimated size exceeds 200 MiB. Shorten the range or use the local SDK.')
     return ''
 }
 function overlay(ctx,g,t,p,h){
@@ -43,33 +44,20 @@ function overlay(ctx,g,t,p,h){
     }
     ctx.restore()
 }
-// Tenon speech cues do not overlap. Keep only the active cue decoded and
-// deliver consecutive stereo blocks, including silence before and between cues.
-function speech(p,cues,track){
+function soundtrack(p,doc,track){
     const decoder=new OfflineAudioContext(2,1,hz)
     const base=dir(p.timeline)+'/'
-    const starts=cues.map(c=>Math.round((c[0]-p.start)*hz))
-    let i=0,sample=0,clip
-    while(i+1<cues.length&&starts[i+1]<=0)i++
+    const mix=mixBlocks(doc,p.start,async path=>{
+        const data=get(base+path)?.data
+        if(!data)throw Error(tr('找不到音频文件 · ','Audio file missing · ')+path)
+        try{return await decoder.decodeAudioData(data.slice().buffer)}
+        catch{throw Error(tr('浏览器无法解码音频 · ','Audio decode failed · ')+path)}
+    })
     return async end=>{
-        const out=new AudioBuffer({length:end-sample,sampleRate:hz,numberOfChannels:2})
-        while(i<cues.length&&starts[i]<end){
-            const [,path,,gain]=cues[i]
-            if(!clip){
-                const data=get(base+path)?.data
-                if(!data)throw Error('找不到语音文件 · '+path)
-                try{clip=await decoder.decodeAudioData(data.slice().buffer)}
-                catch{throw Error('浏览器无法解码语音 · '+path)}
-            }
-            const from=Math.max(sample,starts[i]),stop=Math.min(end,starts[i]+clip.length,starts[i+1]??end)
-            for(let ch=0;ch<2;ch++){
-                const dst=out.getChannelData(ch),src=clip.getChannelData(Math.min(ch,clip.numberOfChannels-1))
-                for(let k=from;k<stop;k++)dst[k-sample]=clamp(src[k-starts[i]]*gain,-1,1)
-            }
-            if(starts[i]+clip.length>end&&(starts[i+1]??Infinity)>end)break
-            i++;clip=null
-        }
-        sample=end
+        const [left,right]=await mix(end)
+        const out=new AudioBuffer({length:left.length,sampleRate:hz,numberOfChannels:2})
+        out.copyToChannel(left,0)
+        out.copyToChannel(right,1)
         await track.add(out)
     }
 }
@@ -77,17 +65,18 @@ export async function profile(p,g){
     const reason=unavailable(p)
     if(reason)throw Error(reason)
     const {width}=p,height=width*9/16,webm=p.format==='webm'
-    if(p.quality==='photo'&&!navigator.gpu)throw Error('路径追踪需要启用 WebGPU 或使用本机 SDK')
-    const useAudio=hasSpeech(p,g)
+    if(p.quality==='photo'&&!navigator.gpu)throw Error(tr('路径追踪需要启用 WebGPU 或使用本机 SDK','Enable WebGPU or use the local SDK for path tracing.'))
+    const useAudio=p.audio&&hasAudio(g)
     const options={width,height,bitrate:bitrate(p)}
     const audioCodec=webm?'opus':'aac'
     let codec=webm?'vp9':'avc'
     if(!await canEncodeVideo(codec,options)){
         if(webm&&await canEncodeVideo('vp8',options))codec='vp8'
-        else throw Error(webm?'浏览器不支持 VP9 或 VP8 编码，请降低分辨率或使用 SDK':'浏览器无法编码此尺寸的 H.264，请改用 WebM 或本机 SDK')
+        else throw Error(webm?tr('浏览器不支持 VP9 或 VP8 编码，请降低分辨率或使用 SDK',
+            'VP9 or VP8 unavailable. Reduce resolution or use the SDK.'):tr('浏览器无法编码此尺寸的 H.264，请改用 WebM 或本机 SDK','H.264 cannot encode this size. Choose WebM or the local SDK.'))
     }
     if(useAudio&&!await canEncodeAudio(audioCodec,{numberOfChannels:2,sampleRate:hz,bitrate:128000}))
-        throw Error(webm?'浏览器不能编码 Opus，请使用本机 SDK':'浏览器不能编码 AAC。请选 WebM，或用本机 SDK 导出带语音的 MP4。')
+        throw Error(webm?tr('浏览器不能编码 Opus，请使用本机 SDK','Use the local SDK to encode Opus.'):tr('浏览器不能编码 AAC。请选 WebM，或用本机 SDK 导出带音频的 MP4。','AAC unavailable. Choose WebM or export MP4 with sound from the local SDK.'))
     return {codec,options,webm,useAudio,audioCodec}
 }
 export async function encodeMovie(p,g,shot,signal,progress){
@@ -104,7 +93,7 @@ export async function encodeMovie(p,g,shot,signal,progress){
     if(useAudio){
         const audio=new AudioBufferSource({codec:audioCodec,bitrate:128000})
         output.addAudioTrack(audio)
-        sound=speech(p,g.speech,audio)
+        sound=soundtrack(p,g,audio)
     }
     const photo=p.quality==='photo'?{spp:p.spp,bounces:p.bounces}:false
     const renderer=photo?'webgpu':p.backend==='cpu'?'wasm':'auto'
@@ -119,7 +108,7 @@ export async function encodeMovie(p,g,shot,signal,progress){
             try{
                 signal.throwIfAborted()
                 backend=model.backend
-                if(frame.width!==width||frame.height!==height)throw Error('光追帧尺寸不匹配，请降低分辨率')
+                if(frame.width!==width||frame.height!==height)throw Error(tr('光追帧尺寸不匹配，请降低分辨率','Ray-traced frame size mismatch. Lower the resolution.'))
                 ctx.drawImage(frame,0,0)
                 if(p.hud)overlay(ctx,g,time,p,height)
             }finally{frame.close()}

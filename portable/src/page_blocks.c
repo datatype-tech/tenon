@@ -1,5 +1,5 @@
-// Split TVG packs use embedded metadata and an always-resident root.
-// Payload names come from the block table, never from project path strings.
+/** Split TVG packs use embedded metadata and an always-resident root.
+ * Payload names come from the block table, never from project path strings. */
 #include "../../native/assets/page_cache.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -62,8 +62,8 @@ void tv_prefetch(const TvStream* s, uint32_t index) {
     }
 }
 #else
-// Desktop players seek relative to their executable, independent of cwd.
-// Keep the module directory in wide characters on Windows.
+/** Desktop players seek relative to their executable, independent of cwd.
+ * Keep the module directory in wide characters on Windows. */
 static FILE* file_for(const uint8_t* key) {
     static const char hex[] = "0123456789abcdef";
     char name[80] = "/pages/";
@@ -122,8 +122,8 @@ int tv_payload(const TvStream* s, uint32_t index, const uint8_t** out) {
         *out = s->coarse;
         return TV_READY;
     }
-    // Decoding is synchronous on the scene thread. An asynchronous fetch
-    // returns pending and never retains this pointer across a Wasm resize.
+    /** Decoding is synchronous on the scene thread. An asynchronous fetch
+     * returns pending and never retains this pointer across a Wasm resize. */
     static uint8_t scratch[BLOCK];
     const uint8_t* table = s->coarse + s->nodes[last].length;
     uint32_t block = address(table, index);

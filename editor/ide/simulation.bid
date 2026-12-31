@@ -1,0 +1,38 @@
+/** Installed in the temporary portable SDK for a local editor preview only. */
+private var ffi=import("std.native");
+
+var redrawing() => ffi.call("tenon_world_redraw","i32()")==1;
+
+private var local(world,id) => {
+    const m=world.local(id);
+    ffi.call("tenon_world_matrix","i32(f64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64,f64)",
+        m[0],m[1],m[2],m[3],m[4],m[5],m[6],m[7],m[8],m[9],m[10],m[11]);
+}
+
+/** Recheck the live handle, parent, local matrix and name before accepting an edit. */
+private var change(world,id) => {
+    if (!world.valid(id)) return false;
+    local(world,id);
+    const match=ffi.call("tenon_world_match","i32(i64,i64,str,str,i32)",id,world.parent(id),
+        world.name(id),world.kind(id),world.enabled(id) ? 1 : 0);
+    if (match!=1) return false;
+    var pose=import("engine.core.math3").identity();
+    for (i in 0..12) pose[i]=ffi.call("tenon_world_field","f64(i32)",i);
+    return world.set_local(id,pose) && world.show(id,ffi.call("tenon_world_field","f64(i32)",12)>0.0);
+}
+
+var snapshot(world) => {
+    if (!redrawing()) return;
+    const target=ffi.call("tenon_world_start","i64(str,i32,i32)",world.level_path,world.authored,world.count());
+    const ok=target==0 || (target>0 && change(world,target));
+    for (i in 0..world.capacity()) {
+        const id=world.handle(i);
+        if (id<0 || ffi.call("tenon_world_select","i32(i64,str,str)",id,world.name(id),world.kind(id))!=1)
+            continue;
+        local(world,id);
+        const m=world.transform(id);
+        ffi.call("tenon_world_node","i32(i64,str,i32,i32,i32,f64,f64,f64)",world.parent(id),
+            world.name(world.parent(id)),world.material(id),world.enabled(id) ? 1 : 0,world.visible(id) ? 1 : 0,m[3],m[7],m[11]);
+    }
+    ffi.call("tenon_world_finish","i32(i32)",ok ? 1 : 0);
+}

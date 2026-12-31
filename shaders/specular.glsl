@@ -1,4 +1,4 @@
-// Mirror of engine/render/cpu/bsdf.bid.
+/** Mirror of engine/render/cpu/bsdf.bid. */
 vec3 bend(vec3 d, vec3 n, vec3 ng, float eta) {
     vec3 r = refract(d,n,eta);
     if (dot(r,r)<1e-6) {
@@ -33,8 +33,8 @@ vec3 specular(vec3 d, vec3 n, float rough, vec3 base, out vec3 weight) {
     return l;
 }
 
-// One reflected direction in automatic preview. Fade smoothly into the
-// filtered environment on rough surfaces without counting that light twice.
+/** One reflected direction in automatic preview. Fade smoothly into the
+ * filtered environment on rough surfaces without counting that light twice. */
 bool liveMirror(Contact h, Material m, inout vec3 dir, vec3 n, vec3 ng, vec3 f,
                 inout vec3 throughput, inout vec3 radiance, inout float mirror) {
     float rough=m.emission.w;

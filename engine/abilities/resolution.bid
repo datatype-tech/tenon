@@ -1,0 +1,100 @@
+private var input=import("engine.logic.input");
+private var lifetime=import("engine.abilities.lifetime");
+
+private var test_tags(state,required,blocked,i) => {
+    for (p in required.first.get(i)..required.last.get(i))
+        if (!state.tagged(required.slots.get(p))) return "require";
+    for (p in blocked.first.get(i)..blocked.last.get(i))
+        if (state.tagged(blocked.slots.get(p))) return "block";
+    return "";
+}
+
+private var full(state,effects,links,i) => {
+    for (p in links.first.get(i)..links.last.get(i)) {
+        const id=links.slots.get(p);
+        if (effects.policies.get(id)=="deny" && state.stacks.get(id)>=effects.caps.get(id)) return true;
+    }
+    return false;
+}
+
+/** All effects on one recipient succeed together. The cast can precede the impact by many ticks. */
+var impact_reason(state,book,i) => {
+    const a=book.actions;
+    if (i<0 || a.impacts.first.get(i)==a.impacts.last.get(i)) return "unknown";
+    const gate=test_tags(state,a.target_required,a.target_blocked,i);
+    if (gate!="") return gate;
+    return full(state,book.effects,a.impacts,i) ? "stacks" : "";
+}
+
+var deliver(state,events,book,i) => {
+    const links=book.actions.impacts;
+    events.push("impact",book.actions.names.keys.get(i),"",links.last.get(i)-links.first.get(i));
+    for (p in links.first.get(i)..links.last.get(i))
+        lifetime.grant(state,events,book.stats,book.effects,links.slots.get(p));
+}
+
+/** Evaluate the whole action before charging. A blocked self effect rejects the whole cast. */
+var reason(state,book,i) => {
+    const a=book.actions;
+    if (state.cooldown.get(i)>0) return "cooldown";
+    const gate=test_tags(state,a.required,a.blocked,i);
+    if (gate!="") return gate;
+    const stat=a.resources.get(i);
+    if (stat>=0 && state.values.get(stat)-book.stats.minimum.get(stat)<a.costs.get(i)) return "cost";
+    return full(state,book.effects,a.effects,i) ? "stacks" : "";
+}
+
+private var commit(state,events,book,i) => {
+    const a=book.actions;
+    const stat=a.resources.get(i);
+    if (stat>=0) state.add(book.stats,stat,-a.costs.get(i));
+    state.cooldown.set(i,a.cooldowns.get(i));
+    state.committed.set(i,true);
+    events.push("commit",a.names.keys.get(i),a.cues.get(i),a.costs.get(i));
+    for (p in a.effects.first.get(i)..a.effects.last.get(i))
+        lifetime.grant(state,events,book.stats,book.effects,a.effects.slots.get(p));
+}
+
+private var update(state,events,book,i,attempt) => {
+    const a=book.actions;
+    const pending=state.casting.get(i);
+    state.committed.set(i,false);
+    state.reasons.set(i,"");
+    const timer=state.cooldown.get(i);
+    if (timer>0) state.cooldown.set(i,timer-1);
+    if (!attempt && pending==0) return;
+    const rejected=state.cancelled.get(i) ? "cancel" : reason(state,book,i);
+    if (rejected!="") {
+        state.reasons.set(i,rejected);
+        if (pending>0) {
+            state.casting.set(i,0);
+            events.push("cancel",a.names.keys.get(i),a.cues.get(i),pending);
+        }
+        return;
+    }
+    const left=pending>0 ? pending-1 : a.windups.get(i);
+    state.casting.set(i,left);
+    if (left==0) commit(state,events,book,i);
+    else if (pending==0) events.push("windup",a.names.keys.get(i),a.cues.get(i),left);
+}
+
+/** Preserve unbound inputs. Bound game buttons become a one-tick pulse on successful commit.
+ * Input edges are captured before filtering so holding a rejected press cannot retrigger it.
+ */
+var step(state,events,book,command,tick) => {
+    events.clear();
+    lifetime.step(state,events,book.stats,book.effects,tick);
+    var cmd=command;
+    const a=book.actions;
+    for (i in 0..a.names.length()) {
+        const key=a.buttons.get(i);
+        const down=key!="" && input.read(command,key,tick)!=0.0;
+        const attempt=state.requested.get(i) || (down && (a.holds.get(i) || !state.pressed.get(i)));
+        update(state,events,book,i,attempt);
+        state.pressed.set(i,down);
+        state.requested.set(i,false);
+        state.cancelled.set(i,false);
+        if (key!="") cmd=input.write(cmd,key,state.committed.get(i) ? 1.0 : 0.0);
+    }
+    return cmd;
+}

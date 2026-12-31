@@ -10,6 +10,13 @@ const fixed=0;
 const dynamic=1;
 const kinematic=2;
 
+const ball_joint=0;
+const weld_joint=1;
+const hinge_joint=2;
+const slider_joint=3;
+const distance_joint=4;
+const swing_joint=5;
+
 var Space() => {
     private var state=import("std.collections").numbers();
     var friction=0.63;
@@ -22,7 +29,7 @@ var Space() => {
     var backend() => p.backend(this.handle());
     var open_with(g,mode) => {
         if (this.handle()!=0 || mode<0 || mode>2) return false;
-        const id=p.open_backend(mode,g[0],g[1],g[2]);
+        const id=p.open_backend(mode,double(g[0]),double(g[1]),double(g[2]));
         if (id==0) return false;
         state.push(id);
         return true;
@@ -31,40 +38,77 @@ var Space() => {
         p.close(this.handle());
         state.clear();
     }
-    var advance(dt,substeps) => p.step(this.handle(),dt,substeps)==1;
+    var advance(dt,substeps) => p.step(this.handle(),double(dt),substeps)==1;
+
+    /** Static terrain is immutable. Recreate the body after editing a sampler. */
+    var terrain(source,id,frame) =>
+        import("engine.physics.ground").create(this.handle(),source,id,frame,friction,bounce);
 
     private var add(shape,mode,center,size,mass) =>
-        p.create(this.handle(),shape,mode,center[0],center[1],center[2],
-                 size[0],size[1],size[2],mass,friction,bounce);
+        p.create(this.handle(),shape,mode,double(center[0]),double(center[1]),
+                  double(center[2]),double(size[0]),double(size[1]),double(size[2]),double(mass),
+                  double(friction),double(bounce));
 
     var box(mode,center,size,mass) => this.add(0,mode,center,size,mass);
     var sphere(mode,center,radius,mass) => this.add(1,mode,center,[radius,0.0,0.0],mass);
     var capsule(mode,center,radius,height,mass) => this.add(2,mode,center,[radius,height,0.0],mass);
     var remove(id) => p.destroy(this.handle(),id)==1;
-    var velocity(id,v,w) => p.velocity(this.handle(),id,v[0],v[1],v[2],w[0],w[1],w[2])==1;
-    var impulse(id,v) => p.impulse(this.handle(),id,v[0],v[1],v[2])==1;
-    var place(id,x,r) => p.place(this.handle(),id,x[0],x[1],x[2],r[0],r[1],r[2],r[3])==1;
+    var velocity(id,v,w) => p.velocity(this.handle(),id,double(v[0]),double(v[1]),double(v[2]),double(w[0]),
+                  double(w[1]),double(w[2]))==1;
+    var impulse(id,v) => p.impulse(this.handle(),id,double(v[0]),double(v[1]),double(v[2]))==1;
+    var place(id,x,r) => p.place(this.handle(),id,double(x[0]),double(x[1]),double(x[2]),double(r[0]),
+                  double(r[1]),double(r[2]),double(r[3]))==1;
     var read(id,k) => p.read(this.handle(),id,k);
+    /** Return fixed, dynamic or kinematic, or -1 for a stale body handle. */
+    var motion(id) => {
+        const mode=this.read(id,13);
+        return math.finite(mode) ? num(mode) : -1;
+    }
     var position(id) => [this.read(id,0),this.read(id,1),this.read(id,2)];
     var rotation(id) => [this.read(id,3),this.read(id,4),this.read(id,5),this.read(id,6)];
     var speed(id) => [this.read(id,7),this.read(id,8),this.read(id,9)];
     var angular(id) => [this.read(id,10),this.read(id,11),this.read(id,12)];
     var transform(id,scale) => q.matrix(this.position(id),this.rotation(id),scale);
 
-    // Layer -1 includes all bodies. 0 is stationary, 1 is dynamic and kinematic.
-    var cast(start,delta,layer) => p.ray(this.handle(),start[0],start[1],start[2],
-                                          delta[0],delta[1],delta[2],layer);
+    /** Bind world-space frames. Angular limits use radians. Distances are in metres.
+     * @param axis Rotation or slide direction, or the second anchor for a distance constraint.
+     * @param collide Enable contact between a and b while this joint is attached.
+     * @return A world-local joint handle or zero on failure.
+     */
+    var joint(kind,a,b,pivot,axis,low,high,cone,collide) =>
+        p.joint(this.handle(),a,b,kind,collide ? 1 : 0,double(pivot[0]),double(pivot[1]),
+                  double(pivot[2]),double(axis[0]),double(axis[1]),double(axis[2]),double(low),
+                  double(high),double(cone));
+    var pin(a,b,pivot) => this.joint(ball_joint,a,b,pivot,[1,0,0],0,0,0,false);
+    var weld(a,b,pivot) => this.joint(weld_joint,a,b,pivot,[1,0,0],0,0,0,false);
+    var hinge(a,b,pivot,axis,low,high) => this.joint(hinge_joint,a,b,pivot,axis,low,high,0,false);
+    var slider(a,b,pivot,axis,low,high) => this.joint(slider_joint,a,b,pivot,axis,low,high,0,false);
+    var tether(a,b,from,to,low,high) => this.joint(distance_joint,a,b,from,to,low,high,0,false);
+    var swing(a,b,pivot,axis,low,high,cone) =>
+        this.joint(swing_joint,a,b,pivot,axis,low,high,cone,false);
+    var unlink(key) => p.unlink(this.handle(),key)==1;
+    var motor(key,speed,cap) => p.drive(this.handle(),key,1,double(speed),double(cap),0.0,0.0)==1;
+    var servo(key,target,cap,hz,damping) => p.drive(this.handle(),key,2,double(target),double(cap),double(hz),double(damping))==1;
+    var idle(key) => p.drive(this.handle(),key,0,0.0,0.0,0.0,0.0)==1;
+    var coordinate(key) => p.joint_read(this.handle(),key,0);
+    var force(key) => p.joint_read(this.handle(),key,1);
+    var twist(key) => p.joint_read(this.handle(),key,2);
+
+    /** Layer -1 includes all bodies. 0 is stationary, 1 is dynamic and kinematic. */
+    var cast(start,delta,layer) => p.ray(this.handle(),double(start[0]),double(start[1]),double(start[2]),
+                  double(delta[0]),double(delta[1]),double(delta[2]),layer);
     var hit() => p.hit(this.handle());
-    // Use the sole of the foot as the origin. Height includes the two
-    // hemispheres. A zero delta tests overlap, height=2*radius casts a ball.
+    /** Use the sole of the foot as the origin. Height includes the two
+     * hemispheres. A zero delta tests overlap, height=2*radius casts a ball. */
     var sweep(foot,delta,radius,height,layer,ignore) =>
-        p.sweep(this.handle(),foot[0],foot[1],foot[2],delta[0],delta[1],delta[2],
-            radius,height,layer,ignore);
+        p.sweep(this.handle(),double(foot[0]),double(foot[1]),double(foot[2]),
+                  double(delta[0]),double(delta[1]),double(delta[2]),double(radius),double(height),
+                  layer,ignore);
     var normal() => [p.contact(this.handle(),0),p.contact(this.handle(),1),p.contact(this.handle(),2)];
     var depth() => p.contact(this.handle(),3);
     var blocked(a,b) => this.cast(a,m.sub(b,a),0)>=0.0;
 
-    // Three toe probes give consistent landings near the edges of platforms.
+    /** Three toe probes give consistent landings near the edges of platforms. */
     var floor_at(x,y,z,radius,distance) => {
         var fraction=2.0;
         for (dx in [0.0,-radius,radius]) {

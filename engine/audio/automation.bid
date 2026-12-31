@@ -1,0 +1,32 @@
+private var f=import("engine.cinematic.format");
+
+/** Automation attenuates a film's voices. The user-controlled mixer volumes remain independent. */
+var Automation() => {
+    private var curves=import("engine.animation.curves").Curves();
+    private var map=[-1,-1,-1,-1,-1];
+
+    var load(rows,duration) => {
+        const labels=["master","music","effects","ambience","dialogue"];
+        if (!f.list(rows) || rows.length()>5 || curves.count()>0) return false;
+        for (i in 0..rows.length()) {
+            const row=rows.at(i);
+            if (!f.array(row,2) || !f.text(row.at(0)) || !f.list(row.at(1))) return false;
+            var bus= -1;
+            for (k in 0..5) if (row.at(0).string()==labels[k]) bus=k;
+            if (bus<0 || map[bus]>=0 || !curves.track()) return false;
+            map[bus]=i;
+            const points=row.at(1);
+            if (points.length()<1) return false;
+            for (j in 0..points.length()) {
+                const p=points.at(j);
+                if (!f.easing(p,duration) || !f.scalar(p.at(1))) return false;
+                const gain=p.at(1).number();
+                if (gain<0.0 || gain>1.0 || !f.point(curves,p,[gain,0.0,0.0])) return false;
+            }
+        }
+        return true;
+    }
+
+    var enabled(bus) => bus>=0 && bus<5 && map[bus]>=0;
+    var level(bus,t) => this.enabled(bus) ? curves.value(map[bus],t)[0] : 1.0;
+}

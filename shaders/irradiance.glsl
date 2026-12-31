@@ -1,5 +1,5 @@
-// Shared by Vulkan and the OpenGL/WebGL forward pass. The same eight
-// texels per probe are packed in native/render/cpu/bake.cpp.
+/** Shared by Vulkan and the OpenGL/WebGL forward pass. The same eight
+ * texels per probe are packed in native/render/cpu/bake.cpp. */
 #ifdef TENON_DOME
 vec4 probeFetch(int index) {
     ivec2 p=atlasAddress(index,textureSize(texels,0).x);
@@ -14,7 +14,7 @@ vec3 probeRGB(int index) {
     return p.w==0.0 ? vec3(0.0) : p.xyz*exp2(p.w-136.0);
 }
 
-// See native/render/irradiance.h for the equivalent software kernel.
+/** See native/render/irradiance.h for the equivalent software kernel. */
 vec4 probeLight(vec3 point,vec3 normal) {
 #ifdef TENON_DOME
     vec4 origin=f[173], scale=f[174];

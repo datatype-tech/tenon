@@ -2,8 +2,8 @@ private var c=import("std.collections");
 private var math=import("std.math");
 private const g=9.81;
 
-// Linearized shallow water on a staggered grid. Each face transports one
-// signed volume between two cells. Dry cells and domain walls are impermeable.
+/** Linearized shallow water on a staggered grid. Each face transports one
+ * signed volume between two cells. Dry cells and domain walls are impermeable. */
 var Basin() => {
     private var bed=c.doubles();
     private var h=c.doubles();
@@ -55,7 +55,7 @@ var Basin() => {
         return sum*dx*dx;
     }
 
-    // Inject momentum instead of adding height. A splash must not add water.
+    /** Inject momentum instead of adding height. A splash must not add water. */
     var splash(x,z,radius,strength) => {
         if (!(radius>=0.5 && radius<=1024.0 && math.abs(strength)<=100.0 &&
               x>=0.0 && x<width && z>=0.0 && z<height)) return false;

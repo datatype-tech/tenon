@@ -1,3 +1,4 @@
+import {softwareLayers} from './software_layers.mjs';
 import {browser} from './chrome.mjs';
 import {watchResources,checkRelease} from './meridian.mjs';
 import assert from 'node:assert/strict';
@@ -25,11 +26,7 @@ await browser(gpu,async({call,script,errors})=>{
     const key=async code=>{
         for (const type of ['keyDown','keyUp']) await call('Input.dispatchKeyEvent',{type,code,key:code});
     };
-    const pixels=async ids=>script('(async()=>{const pixels='+JSON.stringify(ids)+'.map(id=>{'+
-        'const c=document.getElementById(id);return c.getContext("2d").getImageData(0,0,c.width,c.height).data;});'+
-        'const out=[];for(const p of pixels) out.push([new Set(new Uint32Array(p.buffer)).size,'+
-        'Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",p))).map(n=>n.toString(16).padStart(2,"0")).join("")]);'+
-        'return out;})()');
+    const pixels=ids=>softwareLayers(script,ids);
     const play=async(url,n,paused=false)=>{
         const opts='?demo=1&lang=en&width=256&rays=128&aa=taa&fx=1&stride=1&no-audio=1&workers='+n+
             (paused?'&ticks=120&break=step%3Atick%3D%3D5':'&ticks=7&watch=step')+'&renderer=software';
@@ -40,6 +37,7 @@ await browser(gpu,async({call,script,errors})=>{
         const d=await state();
         console.log('Wasm',d.workers,'workers',d.workerPasses || 0,'passes',d.workerFallback || '');
         assert.equal(d.renderer,'wasm-rt');
+        assert(+d.assetBlocks>0 && +d.assetBytes>192*1024);
         assert.equal(+d.scriptTick,paused?5:7);
         if (!paused) await checkRelease(call,script);
         return d;
@@ -88,6 +86,14 @@ await browser(gpu,async({call,script,errors})=>{
         if (file===plain) assert.equal(d.workerFallback,'isolation');
         assert.deepEqual(await pixels(['world','tenon-game']),reference);
     }
+    const feature=await call('Page.addScriptToEvaluateOnNewDocument',{
+        source:'WebAssembly.validate=()=>false'});
+    const legacy=await play(base,4);
+    assert.equal(legacy.workerFallback,'simd');
+    assert.equal(+legacy.workers,1);
+    assert.equal(await script("performance.getEntriesByType('resource').some(e=>e.name.endsWith('game.parallel.wasm'))"),false);
+    assert.deepEqual(await pixels(['world','tenon-game']),reference);
+    await call('Page.removeScriptToEvaluateOnNewDocument',{identifier:feature.identifier});
     const hook=await call('Page.addScriptToEvaluateOnNewDocument',{
         source:"window.Worker=class { constructor(){throw Error('workers disabled by host')} }"});
     const disabled=await play(base,3);

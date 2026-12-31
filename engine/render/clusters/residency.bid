@@ -1,7 +1,7 @@
 private var io=import("native.pages");
 
-// Each slot holds up to 32 triangles. Reserve for three 64-byte vertices each,
-// so the same selection fits both the native and the packed 48-byte layout.
+/** Each slot holds up to 32 triangles. Reserve for three 64-byte vertices each,
+ * so the same selection fits both the native and the packed 48-byte layout. */
 var blocks(book,index) => (num(io.node(book,index,7))+31)/32;
 
 var Pool() => {
@@ -42,9 +42,9 @@ var Pool() => {
     }
     var configure(kib) => (state.get(0)==0 || state.get(0)==kib) && this.budget(kib);
 
-    // Prepay every visible instance's root, including objects behind the
-    // camera. Earlier refinements can never starve later shadow casters.
-    var plan(frame,world,books) => {
+    /** Prepay every visible instance's root, including objects behind the
+     * camera. Earlier refinements can never starve later shadow casters. */
+    var plan(frame,world,books,cut) => {
         state.set(1,0);
         state.set(2,0);
         if (books.length()==0) return true;
@@ -54,6 +54,7 @@ var Pool() => {
             if (id<0 || world.kind(id)!="paged" || !world.visible(id)) continue;
             const part=world.part(id);
             if (part<0 || part>=books.length()) return false;
+            cut.add(id,part);
             const book=books.get(part);
             roots+=blocks(book,io.metric(book,0)-1);
         }

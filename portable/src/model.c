@@ -2,8 +2,8 @@
 #include "mesh.h"
 #include "retained.h"
 
-// Topology persists across frames. Each instance transforms a shared vertex
-// only once per draw, even when a deformed mesh is bound multiple times.
+/** Topology persists across frames. Each instance transforms a shared vertex
+ * only once per draw, even when a deformed mesh is bound multiple times. */
 typedef struct {
     Corner local;
     unsigned epoch;
@@ -139,8 +139,8 @@ int32_t tenon_mesh_submit(int64_t frame, int32_t start, int32_t end, int32_t mat
     return tenon_port_remember();
 }
 
-// A selected cluster reuses the vertex and transform caches, without
-// overwriting the high-detail model's original index buffer.
+/** A selected cluster reuses the vertex and transform caches, without
+ * overwriting the high-detail model's original index buffer. */
 int32_t tenon_port_subset(int32_t material, int32_t object, int32_t total) {
     if (total > face_count || !prepare(material, object, total))
         return 0;

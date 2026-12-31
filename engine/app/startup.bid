@@ -11,11 +11,19 @@ var start() => {
         if (cmd=="cluster" || cmd=="navmesh") return import("engine.project.cluster").execute();
         if (cmd=="bake") return import("engine.project.bake").execute();
         if (cmd=="film") return import("engine.project.film").execute();
+        if (cmd=="physics") return import("engine.project.physics").execute();
+        if (cmd=="terrain") return import("engine.project.landscape").execute();
+        if (cmd=="effects") return import("engine.project.effects").execute();
         if (cmd=="motion") return import("engine.project.motion").execute();
+        if (cmd=="crash") return import("engine.project.edit").crash();
+        if (cmd=="cache") return import("engine.project.edit").cache();
+        if (cmd=="team") return import("engine.project.edit").team();
+        if (cmd=="patch") return import("engine.project.edit").patch();
         if (cmd=="ship") return import("engine.project.edit").ship();
         if (cmd=="room") return import("engine.project.edit").room();
         if (cmd=="mipmap") return import("engine.project.edit").mipmap();
         if (cmd=="meshpack") return import("engine.project.edit").meshpack();
+        if (cmd=="world") return import("engine.project.world").execute();
         if (cmd=="assets") return import("engine.project.edit").assets();
         if (cmd=="qualify") return import("engine.project.edit").qualify();
         if (cmd=="frames") return import("engine.project.edit").frames();
@@ -25,7 +33,27 @@ var start() => {
         if (cmd=="snapshot") return import("engine.project.snapshot").execute();
         if (import("engine.project.commands").handles(cmd)) return import("engine.project.commands").execute(cmd);
     }
+    const proc=import("std.process");
+    if (proc.argc()>1 && proc.arg(1)=="render" && import("native.render").preview_step(-1)==1) {
+        var status=render();
+        while (import("native.render").preview_step(status)==1) status=render();
+        return status;
+    }
+    return render();
+}
+
+/** A new options object and scene prevent draft, camera and capture state from leaking
+ * into the next preview when the editor keeps its Vulkan device open. */
+private var render() => {
     var options=cli.Options();
+    if (import("std.process").argc()>1) {
+        const cmd=import("std.process").arg(1);
+        if (cmd=="render" || cmd.starts_with("-")) {
+            var selected=import("engine.app.quality").RenderDefaults();
+            if (!selected.load(options.graphics)) { fail("invalid --graphics profile"); return 2; }
+            options.graphics=selected.graphics;
+        }
+    }
     if (!options.parse()) return 2;
     if (options.show_help) { import("engine.app.help").help(); return 0; }
     if (options.verify) return import("engine.render.verify").run(options);
@@ -42,6 +70,15 @@ var start() => {
         return import("engine.app.game").start(options,import("samples.voyage.voyage").Voyage());
     if (options.play)
         return import("engine.app.game").start(options,import("samples.game.crossing").Crossing());
+    if (options.scene.ends_with(".tnw")) {
+        var reader=import("engine.project.world").Reader();
+        const reason=reader.select(options.scene,options.region);
+        var code=2;
+        if (reason=="") code=run(options,reader.w.scene);
+        else fail(reason);
+        reader.w.close();
+        return code;
+    }
     const lod=options.lod<0 ? import("engine.assets.library").detail(options.capture.height*0.85,-1) : options.lod;
     var selected=assets.Source(options.scene,lod,options.draft);
     if (selected.error!="") { fail(selected.error); return 2; }
@@ -52,8 +89,10 @@ var start() => {
 
 private var run(options,scene) => {
     if (options.list_clips) { import("engine.app.animation").list(scene); return 0; }
-    const clip=import("engine.app.animation").select(scene,options);
+    var animation=import("engine.app.animation").Selection();
+    const clip=animation.select(scene,options);
     if (clip< -1) return 2;
+    scene.camera=animation.view;
     var target=import("engine.core.node_path").NodePath(options.block);
     const id_to_spin=target.resolve(scene.world);
     if (options.block!="" && id_to_spin<=0) {

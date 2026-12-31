@@ -13,7 +13,9 @@ from pack import pack, notices, shaders
 from toolchain import Compiler
 import chunks
 import manifest
+import ngx_module
 import webpage
+import webassets
 import wasm
 
 
@@ -65,7 +67,7 @@ def scene_viewer(work, sdk, project, level):
     viewer = work / "viewer"
     viewer.mkdir()
     shutil.copyfile(sdk / "templates/scene/game.bid", viewer / "game.bid")
-    (viewer / "main.bid").write_text('var main() => import("game").start(import("std.fs").read("editor.scene"));\n')
+    (viewer / "main.bid").write_text('var main() => import("game").preview(import("std.fs").read("editor.scene"));\n')
     (viewer / "bid.mod").write_text(f'package game 0.1.0\nrequire tenon {manifest.current(sdk)} .tenon/sdk\n')
     return viewer
 
@@ -78,6 +80,9 @@ def build_one(args):
         raise ValueError("Expected a Bid game with a local build directory")
     output.mkdir(exist_ok=True)
     level = getattr(args, "preview_scene", None)
+    walk = getattr(args, "preview_walk", None)
+    if walk is not None and (not level or len(walk.encode()) > 1024 or not isinstance(json.loads(walk), dict)):
+        raise ValueError("Walk previews require a level and a spawn request")
     debug = getattr(args, "preview_lines", None)
     if debug and (level is not None or args.target != "web" or args.release or args.check):
         raise ValueError("Source debugging is only available for local Web previews")
@@ -87,6 +92,7 @@ def build_one(args):
         work = Path(directory)
         source = scene_viewer(work, sdk, project, level) if level else project
         compiler = Compiler(sdk, project, args.engine_build.resolve(), args.target, args.bid, scene=bool(level))
+        adapter = ngx_module.select(args.target, compiler.vk)
         root = stage(work, sdk, source)
         if debug:
             import debug_source
@@ -95,10 +101,16 @@ def build_one(args):
         elif (not level and args.target == "web" and not args.release and not args.check
               and os.environ.get("TENON_EDITOR_PREVIEW") == "1"):
             compiler.preview = "-preview"
+        compiler.inspect_world = (args.target == "web" and not args.release and not args.check
+                                  and os.environ.get("TENON_EDITOR_PREVIEW") == "1")
+        if compiler.inspect_world:
+            shutil.copyfile(sdk / "editor/ide/simulation.bid", root / ".tenon/sdk/engine/portable/inspection.bid")
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
             host = pool.submit(compiler.host, work)
             symbols = compiler.game(work, root, args.release)
-            fonts = pack(work, compiler.target, sdk, project, symbols, level)
+            slots = webassets.collect(args, level)
+            fonts = pack(work, compiler.target, sdk, project, symbols, level, walk, slots)
+            compiler.bundle_bytes = webassets.prepare(work, slots) if slots else 0
             shaders(work, sdk, args.target)
             objects = host.result()
         out = work / "out"
@@ -108,6 +120,9 @@ def build_one(args):
         if args.target == "web":
             webpage.stage(sdk, source, out)
             wasm.stamp(compiler, out)
+            if compiler.inspect_world:
+                import preview_world
+                preview_world.attach(sdk, out)
             if debug:
                 debug_source.attach(sdk, out, compiler.debug)
         if not args.check:
@@ -116,10 +131,11 @@ def build_one(args):
             if destination.is_symlink():
                 raise ValueError(f"Build output is a symbolic link: {destination}")
             destination.mkdir(exist_ok=True)
+            ngx_module.stage(args.target, adapter, out, destination)
             chunks.finish(work, out, destination)
             if args.target == "web":
                 wasm.discard_stale(out, destination)
-            for f in sorted(out.rglob("*")):
+            for f in sorted(out.rglob("*"), key=lambda item: (item.name == ngx_module.RECEIPT, item)):
                 name = destination / f.relative_to(out)
                 if name.is_symlink():
                     raise ValueError(f"Build output is a symbolic link: {name}")
@@ -137,6 +153,7 @@ def main():
     parser.add_argument("--engine-build", type=Path, default=Path("build"))
     parser.add_argument("--bid", default="bid")
     parser.add_argument("--preview-scene")
+    parser.add_argument("--preview-walk")
     parser.add_argument("--preview-lines", type=Path)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--release", action="store_true")

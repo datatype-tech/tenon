@@ -1,20 +1,15 @@
 import {browser} from './chrome.mjs';
-import {spawn} from 'node:child_process';
+import {previewServer} from './preview-server.mjs';
 import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import {pathToFileURL} from 'node:url';
 
 const [folder,offline,kind] = process.argv.slice(2);
 const mips = kind==='mips', tiles=kind==='tiles', ticks=tiles ? 32 : mips ? 42 : 6;
-const local = fileURLToPath(new URL('../../portable/serve.py',import.meta.url));
-const server = spawn('python3',['-B',local,folder,'--port','0'],{stdio:['ignore','pipe','ignore']});
-process.on('exit',()=>server.kill());
+const server = await previewServer(folder);
 const gpu = process.env.TENON_TEST_RENDERER==='gpu';
 try {
-    const base = await new Promise((resolve,reject)=>{
-        server.once('exit',()=>reject(new Error('Preview failed')));
-        server.stdout.once('data',data=>resolve(String(data).trim().split(/\s+/).pop()));
-    });
+    const base = server.url;
     assert.equal((await fetch(base+'pages/index.txt')).status,404);
     assert.equal((await fetch(base+'pages/'+'0'.repeat(64)+'.tpg')).status,404);
     await browser(gpu, async ({call,script,errors})=>{
@@ -59,16 +54,21 @@ try {
         const normal = await run(base,gpu?'gpu':'software');
         const first = normal.samples[0], final = normal.samples.at(-1);
         if (tiles) {
-            assert.ok(normal.samples.every(m=>m.tableBytes===92 && m.spent<=1 && m.bytes<=65536));
+            assert.ok(normal.samples.every(m=>m.tableBytes===104 && m.feedbackBytes===4 && m.spent<=1 && m.bytes<=65536));
+            assert.equal(first.sampled,0);
+            assert.ok(normal.samples.some(m=>m.sampled && m.prioritized));
             assert.equal(final.coverage.omitted,0);
-            assert.deepEqual(final.coverage.maps,[{id:0,material:0,slot:0,width:257,height:131,runs:'1r14x1r5x1r1x'}]);
+            const edge=final.coverage.maps[0].requests[0][3];
+            assert(Number.isInteger(edge) && edge>0 && edge<=8192);
+            assert.deepEqual(final.coverage.maps,[{id:0,material:1,slot:0,width:257,height:131,
+                runs:'1r14x1r5x1r1x',requests:[[0,0,1,edge],[0,2,1,edge]],extraRequests:0}]);
             assert.equal(final.tiles,3);
             assert.equal(final.tilePending,0);
-            assert.equal(final.bytes,44440);
+            assert.equal(final.bytes,44452);
             assert.equal(normal.requests,3);
             assert.equal(final.blocks.failed,0);
             if (gpu) {
-                assert.ok(normal.transfers.every(([w])=>w<=16476));
+                assert.ok(normal.transfers.every(([w])=>w<=16488));
                 assert.deepEqual(normal.transfers.at(-1),[0,0]);
             }
             const mixed=await run(base,'software','&partial=1');
@@ -78,13 +78,14 @@ try {
             assert.equal(partial.tiles,2);
             assert.equal(partial.tilePending,1);
             const lost=await run(base,'software','&missing=1');
-            assert.ok(lost.samples.every(m=>m.bytes===3224 && m.tilePending===3));
+            assert.ok(lost.samples.every(m=>m.bytes===3236 && m.tilePending===3));
             await call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:-1,uploadThroughput:-1});
             const embedded=await run(pathToFileURL(offline).href,'software');
             assert.equal(embedded.requests,0);
             assert.deepEqual(embedded.samples.slice(0,4).map(m=>m.tiles),[1,2,3,3]);
             assert.deepEqual(embedded.samples.at(-1).coverage,final.coverage);
-            assert.equal(embedded.samples.at(-1).bytes,44440);
+            assert.equal(embedded.samples.at(-1).bytes,44452);
+            assert.ok(embedded.samples.some(m=>m.sampled && m.prioritized));
             return;
         }
         if (mips) {
@@ -133,4 +134,4 @@ try {
         assert.deepEqual(embedded.samples.map(s=>s.reads),[2,3,4,4,5,6]);
         assert.equal(embedded.samples.at(-1).blocks.requests,0);
     });
-} finally { server.kill(); }
+} finally { server.close(); }

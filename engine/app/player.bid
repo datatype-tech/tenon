@@ -2,15 +2,18 @@ private var io=import("std.io");
 
 var devices() => {
     print("CPU | Bid + Embree 4\n");
-    if (import("native.dlss").compiled()==1) print("DLSS SR | NGX compiled | checked at Vulkan startup\n");
-    else print("DLSS provider unavailable | build with TENON_DLSS_SDK\n");
+    const provider=import("native.dlss").provider();
+    if (provider==1) print("DLSS SR | NGX compiled | DLAA, RR and frame generation checked at Vulkan startup\n");
+    else if (provider==2) print("DLSS SR | NGX module detected | ABI and device capabilities checked at Vulkan startup\n");
+    else if (provider==3) print("DLSS provider unavailable | install libtenon_ngx.so beside the executable or set TENON_NGX_MODULE_PATH\n");
+    else print("DLSS provider unavailable | build with TENON_DLSS_MODULE or TENON_DLSS_SDK\n");
     const count=import("native.api").vk_list_devices();
     if (count<0) { io.write_error("Tenon: failed to enumerate Vulkan devices\n"); return 1; }
     if (count==0) print("No Vulkan devices found. CPU reference available with --backend cpu.\n");
     return 0;
 }
 
-// Standalone Bid games share the same options, renderer, input, replay and shutdown path.
+/** Standalone Bid games share the same options, renderer, input, replay and shutdown path. */
 var launch(entry,title) => play(entry,title,false);
 var launch_filmic(entry,title) => play(entry,title,true);
 

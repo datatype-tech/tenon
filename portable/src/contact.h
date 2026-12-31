@@ -42,6 +42,12 @@ static inline PVec rotate(const Body* b, PVec x) {
     return plus(plus(times(column(b, 0), x.v[0]), times(column(b, 1), x.v[1])),
                 times(column(b, 2), x.v[2]));
 }
+static inline PVec port_tensor(const Body* b, PVec torque) {
+    PVec localTorque = local(b, torque);
+    for (int i = 0; i < 3; i++)
+        localTorque.v[i] *= b->inertia[i];
+    return rotate(b, localTorque);
+}
 static inline double bound(double v, double lo, double hi) {
     return fmin(hi, fmax(lo, v));
 }
@@ -56,7 +62,7 @@ typedef struct {
 enum { MANIFOLD = 8 };
 typedef struct {
     Body *a, *b;
-    // The normal always points from b to a. A positive impulse separates them.
+    /** The normal always points from b to a. A positive impulse separates them. */
     PVec n;
     double depth, distance, mu;
     int count;

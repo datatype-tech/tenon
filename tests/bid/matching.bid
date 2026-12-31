@@ -1,0 +1,92 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var j=import("std.json");
+private var args=import("std.process");
+private var matching=import("engine.animation.matching");
+private var schema=import("engine.animation.match_plan");
+private var c=import("std.collections");
+private var near(a,b) => math.abs(a-b)<1e-6;
+private var valid(text) => {
+    var plan=schema.Plan();
+    return plan.read(j.parse(text));
+}
+
+private var same(a,b) => {
+    if (a.length()!=b.length()) return false;
+    for (i in 0..a.length()) if (!near(a.get(i),b.get(i))) return false;
+    return true;
+}
+
+private var challenge(rig,doc) => {
+    var play=matching.Matcher();
+    const posed=rig.pose.snapshot();
+    test.assert(play.load(rig,j.parse(doc)),play.error);
+    test.assert(same(posed,rig.pose),"indexing leaves the actor untouched");
+    test.assert(play.index.count()==111 && play.plan.columns()==42,"uniform samples over actual clip periods");
+    var steps=0;
+    var tested=0;
+    var skipped=0;
+    for (i in 0..600) {
+        const v=i<100 ? 0.0 : (i<250 ? 1.6 : (i<420 ? 4.2 : 0.0));
+        const label=v==0.0 ? "Idle" : (v<2.0 ? "Walk" : "Run");
+        const before=play.queries;
+        if (!play.advance(rig,1.0/60.0,0.0,v,0.0)) return false;
+        if (play.queries!=before) {
+            tested+=play.index.tests;
+            skipped+=play.index.skipped;
+            if (play.label!=label || play.clip()!=label || !near(play.delta[1],v/60.0)) return false;
+        }
+        if (play.weight()<1.0) steps++;
+    }
+    print("Courier | {num} searches | {num} changes | {num} tested | {num} skipped\n",
+        play.queries,play.changes,tested,skipped);
+    test.assert(play.queries==100 && steps>=21 && play.changes==3 && tested+skipped==11100,
+        "interruptible blends without restarting walk or run");
+    const stop=rig.pose.snapshot();
+    test.assert(!play.load(rig,j.parse(doc.replace("FootR","Missing"))) &&
+        !play.load(rig,j.parse(doc.replace("Walk","Missing"))) && play.label=="Idle" &&
+        same(stop,rig.pose),"failed rebind preserves the sampled database");
+    test.assert(play.advance(rig,0.0,0.0,4.2,0.0) && play.label=="Run" &&
+        same(stop,rig.pose) && play.weight()==0.0,"zero-time switch preserves the source");
+    test.assert(play.advance(rig,0.0,0.0,1.6,0.0) && play.label=="Walk" &&
+        same(stop,rig.pose),"interrupt a crossfade without snapping");
+    var bad=c.doubles();
+    for (i in 0..12) bad.push(0.0);
+    test.assert(!play.follow(rig,0.0,bad) && !play.advance(rig,-1.0,0.0,0.0,0.0) &&
+        !play.advance(rig,1.0,0.0,2000.0,0.0) && same(stop,rig.pose),"invalid trajectory input");
+    play.reset();
+    return play.advance(rig,0.0,0.0,4.2,0.0) && play.queries==1 && play.label=="Run";
+}
+
+private var authored(rig,doc) => {
+    var play=matching.Matcher();
+    const curve="{\"clip\":\"Walk\",\"name\":\"Turn\",\"velocity\":[0,1.6],\"turn\":90}";
+    const text=doc.replace("{\"clip\": \"Walk\",",curve+",{\"clip\": \"Walk\",");
+    if (!play.load(rig,j.parse(text)) || !play.advance(rig,1.0,0.0,1.6,90.0)) return false;
+    const d=play.delta;
+    if (play.label!="Turn" || !near(d[0],3.2/math.pi) || !near(d[1],d[0]) || !near(d[2],1.0)) return false;
+    var request=c.doubles();
+    for (t in play.plan.times) for (v in [0.0,4.2*t,0.0,1.0]) request.push(v);
+    return play.follow(rig,0.0,request) && play.label=="Run" && play.weight()==0.0;
+}
+
+var main() => {
+    var model=import("engine.assets.gltf").Import(args.arg(1));
+    const rig=model.scene.rig;
+    const text=import("std.fs").read(args.arg(2));
+    test.assert(model.error=="" && rig.sample(2,0.2,true),"actor");
+    test.assert(challenge(rig,text),"live locomotion sequence");
+    rig.reset();
+    var entered=matching.Matcher();
+    var steady=entered.load(rig,j.parse(text));
+    for (i in 0..120) steady=steady && entered.advance(rig,1.0/60.0,0.0,1.6,0.0);
+    test.assert(steady && entered.changes==0 && entered.label=="Walk","bind pose does not create a false velocity");
+    test.assert(authored(rig,text),"turning and explicit future samples");
+    test.assert(valid(text) && !valid(text.replace("0.2, 0.5","0.7, 0.5")) &&
+        !valid(text.replace("0.14","-1")) && !valid(text.replace("FootL","Hips")) &&
+        !valid(text.replace("24","24.5")) && !valid(text.replace("Idle","Walk")) &&
+        !valid(text.replace("Courier.glb","/bad.glb")) && !valid(text.replace("version","unknown")),
+        "reject malformed channels, references, weights and timing");
+    model.scene.release();
+    return test.report();
+}

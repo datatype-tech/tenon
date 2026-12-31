@@ -48,7 +48,7 @@ var Surface() => {
         specular=s.mix([f0,f0,f0],base,metal);
     }
 
-    // A cached material is valid until the next hit uses a texture.
+    /** A cached material is valid until the next hit uses a texture. */
     var resolve(ctx,origin,d,t,point) => {
         const id=ctx.frame;
         const index=num(api.hit(id,3));

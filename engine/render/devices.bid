@@ -1,12 +1,12 @@
 private var api=import("native.api");
 private var rt=import("native.render");
 
-// Explicit vendor requests never select a different adapter or silently run in software.
+/** Explicit vendor requests never select a different adapter or silently run in software. */
 var matches(vendor,pci) => vendor=="any" || (vendor=="nvidia" && pci==0x10de) ||
                            (vendor=="amd" && (pci==0x1002 || pci==0x1022));
 
-// 0 = software, 1 = Vulkan KHR, 3 = automatic, 4 = Vulkan compute.
-// Explicit APIs also allow software Vulkan for CI unless the caller requires a GPU.
+/** 0 = software, 1 = Vulkan KHR, 3 = automatic, 4 = Vulkan compute.
+ * Explicit APIs also allow software Vulkan for CI unless the caller requires a GPU. */
 var open(options) => {
     const mode=options.backend;
     const dlss=options.upscaler=="dlss";
@@ -23,15 +23,17 @@ var open(options) => {
         for (kind in [2,1]) {
             for (var i=0;i<count;i++) {
                 if (device>=0 && i!=device) continue;
-                if (api.vk_device_type(i)!=kind || !matches(vendor,api.vk_vendor(i))) continue;
-                if (dlss && api.vk_vendor(i)!=0x10de) continue;
+                if (api.vk_device_type(i)!=kind) continue;
+                if ((dlss || vendor!="any") && !matches(dlss ? "nvidia" : vendor,api.vk_vendor(i))) continue;
                 const backend=api_mode==1 ? 2 : 4;
-                const frame=dlss ? import("native.dlss").create(backend,i) : rt.create(backend,i);
+                const frame=dlss ? import("engine.render.ngx").open(options,backend,i) : rt.create(backend,i);
                 if (frame>0) return frame;
             }
         }
     }
-    if (!dlss && mode==3 && vendor=="any" && device<0 && !options.require_gpu)
+    if (!dlss && mode==3 && vendor=="any" && device<0 && !options.require_gpu) {
+        if (options.reconstruction.direct(options)) return rt.create(3,-1);
         return rt.create(0,-1);
+    }
     return 0;
 }

@@ -1,6 +1,7 @@
 #include "trace.h"
 
-int32_t tenon_port_pattern(int32_t index, int32_t kind, double r, double g, double b, double amount) {
+int32_t tenon_port_pattern(int32_t index, int32_t kind, double r, double g, double b,
+                           double amount) {
     if (index < 0 || index >= view.materials || (unsigned)kind > 5 ||
         !(r >= 0 && r <= 1 && g >= 0 && g <= 1 && b >= 0 && b <= 1 && amount >= 0 && amount <= 1))
         return 0;
@@ -13,7 +14,8 @@ int32_t tenon_port_pattern(int32_t index, int32_t kind, double r, double g, doub
 }
 
 int32_t tenon_port_optics(int32_t index, double transmit, double ior) {
-    if (index < 0 || index >= view.materials || !(transmit >= 0 && transmit <= 1 && ior >= 1 && ior <= 4))
+    if (index < 0 || index >= view.materials ||
+        !(transmit >= 0 && transmit <= 1 && ior >= 1 && ior <= 4))
         return 0;
     Paint* p = &view.paint[index];
     double ratio = (ior - 1) / (ior + 1);
@@ -40,7 +42,7 @@ V3 absorb(V3 light, V3 sigma, float distance) {
 }
 
 V3 glass_segment(V3 light, PhotoSurface h, V3 out, float distance) {
-    // Entry by transmission or internal reflection keeps this segment in glass.
+    /** Entry by transmission or internal reflection keeps this segment in glass. */
     bool inside = h.entering == (dot(out, h.geometric) < 0);
     return inside ? absorb(light, h.paint.absorption, distance) : light;
 }
@@ -65,11 +67,11 @@ V3 glass_step(PhotoSurface h, V3 dir, PhotoRay* next) {
     V3 out = bend(dir, h.normal, eta, &reflect);
     if (dot(out, h.geometric) * (reflect ? 1 : -1) <= 0)
         out = bend(dir, h.geometric, eta, &reflect);
-    // The reflection lobe is already shaded. At total internal reflection
-    // route the remaining transmission along the reflected ray as well.
+    /** The reflection lobe is already shaded. At total internal reflection
+     * route the remaining transmission along the reflected ray as well. */
     float cosine = sat(-dot(dir, h.normal));
     float t = m.ior == 1 ? 0 : 1 - cosine;
-    float gain = (1 - m.metal) * m.transmit * (1 - m.f0) * (1 - t*t*t*t*t);
+    float gain = (1 - m.metal) * m.transmit * (1 - m.f0) * (1 - t * t * t * t * t);
     if (!reflect)
         h.geometric = scale(h.geometric, -1);
     *next = (PhotoRay){shifted(h), out, .00008f, 1e9f, .5f, true};
@@ -95,8 +97,8 @@ V3 trace_glass(PhotoSurface h, V3 incoming) {
     return result;
 }
 
-// A finite shadow segment has fixed endpoints. Approximate its glass losses
-// along the straight segment, including coverage and one tint per entrance.
+/** A finite shadow segment has fixed endpoints. Approximate its glass losses
+ * along the straight segment, including coverage and one tint per entrance. */
 V3 glass_shadow(const PhotoMesh* mesh, PhotoRay ray, bool stochastic) {
     if (!view.blended)
         return photo_cast(mesh, ray, NULL) ? black() : white();

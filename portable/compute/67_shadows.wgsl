@@ -1,12 +1,12 @@
-// The tail of the output buffer follows optional two-word TAA history.
-// Raygen owns the measured locations, estimate fills the remaining pixels,
-// and resolve only reads. No display filtering feeds back into the film.
+/** The tail of the output buffer follows optional two-word TAA history.
+ * Raygen owns the measured locations, estimate fills the remaining pixels,
+ * and resolve only reads. No display filtering feeds back into the film. */
 fn shadowGuide() -> bool { return (u32(f[12].w)&64u)!=0u; }
 fn shadowIndex(index:u32) -> u32 {
     return (u32(f[9].w)+select(0u,2u*screen().x,f[11].x==2.))*screen().y+index;
 }
-// Accumulate the unoccluded reference with the same radiance weights
-// as the film. Alpha marks the glossy lobe width. A zero word is invalid.
+/** Accumulate the unoccluded reference with the same radiance weights
+ * as the film. Alpha marks the glossy lobe width. A zero word is invalid. */
 fn guideAt(index:u32) -> vec4f {
     let v=unpack4x8unorm(outputPixels[shadowIndex(index)]);
     return vec4f(v.xyz,v.w*(255./128.));
@@ -54,8 +54,8 @@ fn resolveShadow(p:vec2i,c:vec4f) -> vec3f {
     return saturate(reference-sum/mass);
 }
 
-// A single packed display sample per pixel keeps the lens gather independent
-// of the cost of shadow filtering. Never feed this plane into the next frame.
+/** A single packed display sample per pixel keeps the lens gather independent
+ * of the cost of shadow filtering. Never feed this plane into the next frame. */
 fn prefiltered() -> bool { return f[184].w!=0.; }
 @compute @workgroup_size(8,8)
 fn denoise(@builtin(global_invocation_id) id:vec3u) {

@@ -1,0 +1,44 @@
+private var std=import("std");
+private var fs=import("std.fs");
+private var json=import("std.json");
+private var machine=import("engine.logic.machine").Machine();
+private var enabled=false;
+private var point="";
+private var field="";
+
+var watch(name,key) => {
+    point=name;
+    field=key;
+}
+
+/** Load a project's optional visual rules before the game's own initialization. */
+var open() => {
+    enabled=false;
+    const path=import("engine.assets.locations").project()+"/tenon.logic.json";
+    if (!fs.exists(path)) return true;
+    machine=import("engine.logic.machine").Machine();
+    const file=std.result(fs.read(path));
+    if (file.ok && machine.parse(file.value)) {
+        machine.probe.arm(machine.graph,point,field);
+        enabled=true;
+        return true;
+    }
+    const error=file.ok ? machine.graph.error : "cannot read gameplay graph";
+    import("std.io").write_error("Tenon: "+path+": "+error+"\n");
+    return false;
+}
+
+var has(name) => enabled && machine.graph.variables.has(name);
+var value(name) => enabled ? machine.value(name) : 0.0;
+var apply(world) => !enabled || machine.apply(world);
+var paint(scene) => !enabled || (machine.paint(scene.world,scene.materials) && machine.textures(scene));
+
+var step(command) => enabled ? machine.step(command) : command;
+var traced() => enabled && (point=="logic" ? machine.last>=0 : machine.probe.hits>0);
+var snapshot() => {
+    if (machine.probe.hits>0) return machine.probe.snapshot(machine.graph);
+    const id=machine.graph.names.get(machine.last);
+    const key=machine.graph.keys.get(machine.last);
+    return json.object().put("node",json.from_string(id)).put("key",json.from_string(key))
+        .put("value",json.from_number(machine.value(key)));
+}

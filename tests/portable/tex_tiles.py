@@ -33,14 +33,31 @@ def play(name, renderer, *cmd):
     surveys = [m["coverage"] for m in mips]
     assert all(not p["omitted"] and len(p["maps"]) == 1 for p in surveys)
     assert surveys[0]["maps"][0]["runs"] == "23x"
-    assert surveys[3] == surveys[13] != surveys[9]
+    first, other, idle, final = (surveys[k]["maps"][0] for k in (3, 9, 10, 13))
+    assert first["runs"] == final["runs"] != other["runs"]
+    assert first["material"] == 1 and first["slot"] == 0
+    assert first["requests"] == [[0, 0, 1, 512], [0, 2, 1, 512]]
+    assert not idle["requests"] and not idle["extraRequests"]
+    edge = final["requests"][0][-1]
+    assert 0 < edge <= 8192 and final["requests"] == [[0, 0, 1, edge], [0, 2, 1, edge]]
     assert surveys[3]["maps"][0]["runs"] == "1r14x1r5x1r1x"
     if renderer == "gpu":
+        startup = [row["pipelines"] for row in frames if "pipelines" in row]
+        assert len(startup) == 1 and startup[0]["created"] == 4 and 0 <= startup[0]["valid"] <= 4
         sizes = [(r["buffers"]["textureWritten"], r["buffers"]["textureCopied"]) for r in frames]
         assert sizes[4] == sizes[9] == (0, 0), sizes
         assert sizes[10][0] == 92 and sizes[10][1] == 3132, sizes
         assert all(w <= 92+16384 for w, _ in sizes[1:]), sizes
-    print(name, renderer, mips[-1])
+    assert not any(m["feedbackBytes"] for m in mips)
+    guided = root / (name + renderer + "-feedback.json")
+    run(*cmd, "--ticks", "8", "--headless", "--debug", "--demo", "--stride", "1", "--rays", "128",
+        "--width", "240", "--height", "135", "--renderer", renderer, "--no-audio", "--trace", guided.name)
+    rows = [e["args"]["mips"] for e in json.loads(guided.read_text())["traceEvents"] if e["name"] == "trace"]
+    assert len(rows) == 8 and rows[-1]["bytes"] == 44452
+    assert all(m["feedbackBytes"] == 4 and m["tableBytes"] == 104 for m in rows)
+    assert not rows[0]["sampled"] and rows[1]["sampled"] == rows[1]["prioritized"] == 1
+    assert rows[-1]["tiles"] == 3 and rows[-1]["spent"] == 0
+    print(name, renderer, rows[1])
 
 
 with tempfile.TemporaryDirectory(prefix="tenon-tiles-") as work:

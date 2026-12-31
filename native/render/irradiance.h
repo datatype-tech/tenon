@@ -8,9 +8,9 @@ static inline float probe_clamp(float x) {
     return x <= 0 ? 0 : x < 1 ? x : 1;
 }
 
-// Keep in sync with shaders/irradiance.glsl. Reject neighbors behind
-// occluders, then combine the visible cosine lobes. Fade into the dynamic
-// environment over one cell at the boundary of the baked volume.
+/** Keep in sync with shaders/irradiance.glsl. Reject neighbors behind
+ * occluders, then combine the visible cosine lobes. Fade into the dynamic
+ * environment over one cell at the boundary of the baked volume. */
 static inline Vec4 probe_light(const BakedLight* volume, const uint32_t* atlas, Vec4 p, Vec4 n) {
     Vec4 color = {0, 0, 0, 0};
     if (!volume->layout.width || !atlas || volume->origin.w <= 0)

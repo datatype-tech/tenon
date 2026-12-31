@@ -5,27 +5,31 @@ private var m = import("engine.core.math3");
 
 var slot(handle) => links.slot(handle);
 
-var valid_name(name) => {
-    if (name.bytes()==0) return false;
-    for (i in 0..name.bytes()) {
-        const ch = name.byte_at(i);
-        if (ch=='_' || (ch>='a' && ch<='z') || (ch>='A' && ch<='Z')) continue;
-        if (i==0 || ch<'0' || ch>'9') return false;
-    }
-    return true;
-}
+var valid_name(name) => import("engine.core.name_index").valid_name(name);
 
 var World() => {
+    /** The root TML file owns the initial slots. Linked sublevels and spawned handles
+     * are deliberately excluded when keeping a simulation change in that file. */
+    var level_path="";
+    var authored=0;
+    var elevation=import("engine.core.elevation").Source(import("engine.core.elevation").Empty());
     private var ids = c.numbers();
     private var names = c.strings();
     private var tree = links.Hierarchy();
     private var kinds = c.strings();
-    private var materials = c.numbers();
+    private var materials = import("engine.core.bindings").Bindings();
+    /** Named material declarations have no geometry and remain absent from visibility queries. */
+    var finishes = import("engine.core.name_index").Index();
+    var switches = import("engine.core.bindings").Changes();
+    var surface(name) => {
+        const index=finishes.get(name);
+        return index>=0 ? index : this.material(this.find(name));
+    }
     private var parts = c.numbers();
     private var slices = c.numbers();
     private var attributes = c.strings();
     private var poses = import("engine.core.transforms").Transforms();
-    // Bid copies objects but shares collections. Counts and version must be shared too.
+    /** Bid copies objects but shares collections. Counts and version must be shared too. */
     private var stats = c.numbers();
     private var by_name = import("engine.core.name_index").Index();
 
@@ -62,7 +66,6 @@ var World() => {
             ids.push(i);
             names.push("");
             kinds.push("");
-            materials.push(-1);
             parts.push(-1);
             slices.push(0);
             attributes.push("{}");
@@ -96,7 +99,7 @@ var World() => {
 
     var destroy(id) => {
         if (id<=0 || !this.valid(id)) return false;
-        // Gather the subtree before invalidating any of its ancestor handles.
+        /** Gather the subtree before invalidating any of its ancestor handles. */
         var queue=c.numbers();
         queue.push(id);
         for (var k=0;k<queue.length();k++) {
@@ -109,6 +112,7 @@ var World() => {
         for (var j=queue.length()-1;j>=0;j--) {
             const entry=queue.get(j);
             const i=slot(entry);
+            finishes.remove(names.get(i));
             by_name.remove(names.get(i));
             names.set(i,"");
             tree.recycle(entry);
@@ -124,14 +128,23 @@ var World() => {
         if (tree.show(id,enabled)) this.changed();
         return true;
     }
+    var enabled(id) => this.valid(id) && tree.local_flag(id);
     var visible(id) => this.valid(id) && tree.visible(id);
+
+    /** Bind a loaded material to this entity only. An empty name restores its original slot. */
+    var variant(id,name) => {
+        if (id<=0 || !this.valid(id)) return false;
+        const result=materials.select(slot(id),finishes,name);
+        if (result>0) { this.changed(); switches.record(this.version(),id); }
+        return result>=0;
+    }
 
     var set_geometry(id, kind, material) => {
         if (id<=0 || !this.valid(id) || material<0) return false;
-        if (kinds.get(slot(id))==kind && materials.get(slot(id))==material) return true;
+        const updated=materials.set(slot(id),material);
+        if (kinds.get(slot(id))==kind && !updated) return true;
         if (kinds.get(slot(id))!=kind) slices.set(slot(id),0);
         kinds.set(slot(id),kind);
-        materials.set(slot(id),material);
         this.changed();
         return true;
     }
@@ -147,8 +160,8 @@ var World() => {
         if (!this.valid(id) || key=="") return false;
         return this.set_properties(id,this.properties(id).put(key,value));
     }
-    // Replace an entire row and update the render-side part cache in
-    // the same revision. A removed or malformed part cannot keep its slot.
+    /** Replace an entire row and update the render-side part cache in
+     * the same revision. A removed or malformed part cannot keep its slot. */
     var set_properties(id,props) => {
         if (!this.valid(id) || props.kind()!="object") return false;
         const i=slot(id);

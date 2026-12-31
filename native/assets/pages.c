@@ -40,8 +40,8 @@ void tenon_pages_close(int64_t handle) {
     *s = (TvStream){0};
 }
 
-// A postorder full binary tree with unique parents is connected and acyclic.
-// Reuse the uninitialized cache metadata to check ownership and leaf counts.
+/** A postorder full binary tree with unique parents is connected and acyclic.
+ * Reuse the uninitialized cache metadata to check ownership and leaf counts. */
 static bool directory(TvStream* s) {
     const TvHeader h = s->header;
     if (h.magic != TVG1 || !h.count || h.count > TVG_NODES || !(h.count & 1) || !h.source ||
@@ -64,7 +64,7 @@ static bool directory(TvStream* s) {
         offset += e->length;
         const uint32_t a = e->left, b = e->right;
         TvSlot* slot = s->slots + i;
-        slot->touch = e->faces;
+        slot->source_faces = e->faces;
         if (a == TVG_NONE && b == TVG_NONE) {
             if (e->faces > 96)
                 return false;
@@ -72,13 +72,13 @@ static bool directory(TvStream* s) {
             if (a >= i || b >= i || a == b || s->slots[a].pin || s->slots[b].pin)
                 return false;
             s->slots[a].pin = s->slots[b].pin = 1;
-            slot->touch = s->slots[a].touch + s->slots[b].touch;
-            if (e->faces > s->nodes[a].faces + s->nodes[b].faces || slot->touch > h.source ||
+            slot->source_faces = s->slots[a].source_faces + s->slots[b].source_faces;
+            if (e->faces > s->nodes[a].faces + s->nodes[b].faces || slot->source_faces > h.source ||
                 e->error < s->nodes[a].error || e->error < s->nodes[b].error)
                 return false;
         }
     }
-    if (offset != h.length || s->slots[h.count - 1].touch != h.source)
+    if (offset != h.length || s->slots[h.count - 1].source_faces != h.source)
         return false;
     memset(s->slots, 0, sizeof(TvSlot) * h.count);
     return true;
@@ -123,7 +123,7 @@ static bool load(TvStream* s, const char* path) {
 }
 
 int64_t tenon_pages_open(const char* path, int32_t kib, int32_t rate) {
-    if (!path || !*path || kib < 1 || kib > 524288 || rate < 1 || rate > TVG_NODES ||
+    if (!path || !*path || kib < 1 || kib > 524288 || rate < 1 || rate > (int32_t)TVG_NODES ||
         next_id >= INT64_MAX / STREAMS)
         return 0;
     for (int i = 0; i < STREAMS; i++) {

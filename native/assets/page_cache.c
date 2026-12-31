@@ -1,4 +1,4 @@
-#include "page_cache.h"
+#include "page_lru.h"
 
 static void pin(TvStream* s, unsigned i) {
     TvSlot* slot = s->slots + i;
@@ -6,25 +6,8 @@ static void pin(TvStream* s, unsigned i) {
         s->locked += tv_cost(s->nodes + i);
         slot->pin = s->epoch;
     }
-    slot->touch = ++s->clock;
-}
-
-static bool evict(TvStream* s) {
-    uint32_t victim = TVG_NONE;
-    for (unsigned i = 0; i + 1 < s->header.count; i++) {
-        const TvSlot* p = s->slots + i;
-        if (p->data && p->pin != s->epoch &&
-            (victim == TVG_NONE || p->touch < s->slots[victim].touch))
-            victim = i;
-    }
-    if (victim == TVG_NONE)
-        return false;
-    free(s->slots[victim].data);
-    s->slots[victim] = (TvSlot){0};
-    s->resident -= tv_cost(s->nodes + victim);
-    --s->count;
-    ++s->evicted;
-    return true;
+    if (slot->data)
+        tv_recent(s, i);
 }
 
 static bool decode(const TvEntry* n, TvSlot* slot, const uint8_t* p) {
@@ -66,7 +49,7 @@ int tv_load(TvStream* s, uint32_t index) {
     const TvEntry* n = s->nodes + index;
     TvSlot* slot = s->slots + index;
 #ifdef TENON_PORTABLE
-    // A missing network block must not allocate a slot or evict its parent.
+    /** A missing network block must not allocate a slot or evict its parent. */
     const uint8_t* source = NULL;
     int state = tv_payload(s, index, &source);
     if (state != TV_READY)
@@ -74,7 +57,7 @@ int tv_load(TvStream* s, uint32_t index) {
 #endif
     uint32_t cost = tv_cost(n);
     while (s->resident + cost > s->budget)
-        if (!evict(s))
+        if (!tv_evict(s))
             return TV_INVALID;
     slot->data = calloc(1, cost);
     if (!slot->data)
@@ -95,6 +78,7 @@ int tv_load(TvStream* s, uint32_t index) {
         *slot = (TvSlot){0};
         return TV_INVALID;
     }
+    tv_append(s, index);
     s->read++;
     s->bytes += n->length;
     s->resident += cost;
@@ -131,8 +115,8 @@ int32_t tenon_pages_request(int64_t handle, int32_t index) {
     for (int i = 0; i < 2; i++)
         if (s->slots[children[i]].pin != s->epoch)
             required += tv_cost(s->nodes + children[i]);
-    // An accepted pair owns space for both pages. Keep the parent intact
-    // for any other instance and while waiting for next frame's I/O budget.
+    /** An accepted pair owns space for both pages. Keep the parent intact
+     * for any other instance and while waiting for next frame's I/O budget. */
     if (s->locked + required > s->budget) {
         s->limited++;
         return 0;
@@ -152,14 +136,19 @@ int32_t tenon_pages_request(int64_t handle, int32_t index) {
             return -1;
         if (state == TV_PENDING) {
 #ifdef __wasm__
-            // Siblings may span two content blocks. Issue both requests
-            // before the next tick, without decoding beyond the page budget.
+            /** Siblings may span two content blocks. Issue both requests
+             * before the next tick, without decoding beyond the page budget. */
             if (!i)
                 tv_prefetch(s, children[1]);
 #endif
             s->deferred++;
             return 0;
         }
+        /** Both siblings were pinned in directory order. When loading the first
+         * after a hit on the second, keep the second sibling most recent.
+         */
+        if (i == 0 && s->slots[children[1]].data)
+            tv_recent(s, children[1]);
         --s->remaining;
     }
     return 1;

@@ -1,0 +1,39 @@
+.native-bench{flex:none;min-width:0;border-block:1px solid var(--line);font-size:12px;padding:7px 0}
+.native-bench>summary{color:var(--sub);line-height:20px}
+.native-bench>summary::marker{color:var(--muted)}
+.native-bench[open]>summary{color:var(--fg)}
+.ngx-capabilities{gap:3px;border-left:2px solid var(--line);padding-left:8px}
+.ngx-capabilities[hidden]{display:none}
+.bench-settings{display:grid;align-items:end;grid-template-columns:minmax(130px,1fr) 74px 3.2fr;gap:10px;margin:6px 0 10px}
+.bench-settings .stack{gap:4px}
+.bench-settings select{min-width:0;font-size:12px;width:100%}
+.bench-choice,.bench-header{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center}
+.bench-choice label{min-height:24px;cursor:pointer}
+.bench-choice .unsupported{color:var(--muted);cursor:default}
+.bench-note{display:block;font-size:11.5px;color:var(--sub);line-height:1.65;overflow-wrap:anywhere}
+.native-bench>.bench-choice{padding-top:8px;border-top:1px solid var(--edge);margin-bottom:4px}
+.bench-hardware.software{color:#f0c68e}
+.bench-header{margin:7px 0 2px;gap:5px}
+.native-bench button{height:28px;font-size:12px;padding-inline:10px}
+.bench-result{display:grid;align-items:center;grid-template-columns:1.6fr 1fr 1fr .8fr .8fr 1fr .75fr;
+    column-gap:8px;padding:8px 10px;background:#1c1e23;border-top:1px solid var(--line)}
+.bench-result:first-child{margin-top:9px}
+.bench-result .stack{gap:2px;font-size:11px}
+.bench-result .mono{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bench-result:has([aria-pressed=true]){box-shadow:inset 2px 0 #89dbc9;background:#1c282a}
+.bench-result:last-child{margin-bottom:2px}
+.bench-result:not([data-state=complete]) span+span{grid-column:2/-1;color:#e2bc95}
+.bench-result .bench-name{overflow-wrap:anywhere}
+@media(max-width:785px){
+  .bench-settings{grid-template-columns:1fr 1fr}
+  .bench-settings .bench-choice{grid-column:span 2}
+  .bench-result{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:9px}
+  .bench-result .bench-name{grid-column:1/-1;color:var(--sub);font-weight:600}
+  .bench-result:not([data-state=complete]) span+span{grid-column:1/-1}
+  .bench-result .mono{white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:450px){
+  .bench-choice{gap:4px 11px}
+  .bench-header>.muted{width:100%}
+  .bench-header>.fill{display:none}
+}

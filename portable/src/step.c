@@ -1,4 +1,5 @@
-#include "contact.h"
+#include "joints.h"
+#include "ground_query.h"
 
 static void spin(Body* b, double dt) {
     double x = b->q[0], y = b->q[1], z = b->q[2], w = b->q[3];
@@ -31,8 +32,8 @@ static int earlier(const void* a, const void* b) {
     return (x->body->key > y->body->key) - (x->body->key < y->body->key);
 }
 
-// Sweep along the axis with the widest distribution of centers. Bounds
-// only reject pairs. Rotated shapes are tested in the narrow phase.
+/** Sweep along the axis with the widest distribution of centers. Bounds
+ * only reject pairs. Rotated shapes are tested in the narrow phase. */
 static void contacts(Space* w, double dt) {
     Scratch* temp = w->scratch;
     temp->solver.frame++;
@@ -70,10 +71,15 @@ static void contacts(Space* w, double dt) {
                 fabs(a->p[1] - b->p[1]) >= a->extent[1] + b->extent[1] ||
                 fabs(a->p[2] - b->p[2]) >= a->extent[2] + b->extent[2])
                 continue;
+            if (w->joints && port_joint_skip(w, a, b))
+                continue;
             Contact* c = temp->pairs + hits;
             c->a = a->key < b->key ? a : b;
             c->b = a->key < b->key ? b : a;
-            if (!(a->shape || b->shape ? port_round_contact(c) : port_box_contact(c)))
+            bool touch = a->ground || b->ground ? ground_contact(c)
+                         : a->shape || b->shape ? port_round_contact(c)
+                                                : port_box_contact(c);
+            if (!touch)
                 continue;
             double height = dot3(c->n, point(w->gravity));
             c->a->supported |= height < -1e-7;
@@ -87,15 +93,17 @@ static void contacts(Space* w, double dt) {
     if (hits)
         port_solve(temp->pairs, hits, &temp->solver);
 }
-// Put only a whole quiet, supported world to sleep. Moving kinematic
-// platforms and free-flying objects must always keep integrating. Any
-// placement, velocity, impulse, addition or removal resets the timer.
+/** Put only a whole quiet, supported world to sleep. Moving kinematic
+ * platforms and free-flying objects must always keep integrating. Any
+ * placement, velocity, impulse, addition or removal resets the timer. */
 static void resting(Space* w, double dt) {
     for (int i = 0; i < w->count; i++) {
         Body* b = w->list + i;
         if (!b->motion)
             continue;
         double speed = length2(b->v), spin = length2(b->omega);
+        if (b->motion == 1 && b->anchored && speed < 1e-6 && spin < 1e-6)
+            continue;
         if ((b->motion == 2 && (speed > 0 || spin > 0)) ||
             (b->motion == 1 && (!b->supported || speed > 0.000625 || spin > 0.0004))) {
             w->rest = 0;
@@ -118,6 +126,8 @@ int32_t port_step(int64_t id, double dt, int32_t n) {
         return 0;
     if (w->rest >= 0.5)
         return 1;
+    if (w->joints && w->joints->changed)
+        port_joint_roots(w);
     bool collisions = false;
     for (int i = 0; i < w->count; i++) {
         Body* b = w->list + i;
@@ -138,8 +148,10 @@ int32_t port_step(int64_t id, double dt, int32_t n) {
             if (b->motion == 1)
                 increment(b->v, times(point(w->gravity), dt));
         }
-        // Split at impacts, then integrate the remaining time with the new
-        // velocities. Gravity is applied once per substep, not once per hit.
+        if (w->joints && w->joints->count)
+            port_joint_step(w, dt);
+        /** Split at impacts, then integrate the remaining time with the new
+         * velocities. Gravity is applied once per substep, not once per hit. */
         double left = dt;
         for (int cut = 0; left > 0; cut++) {
             double span = collisions && cut < 8 ? port_sweep(w, left) : left;
@@ -153,8 +165,11 @@ int32_t port_step(int64_t id, double dt, int32_t n) {
                     spin(b, span);
             }
             if (collisions) {
+                if (w->joints && w->joints->count)
+                    port_joint_project(w);
                 contacts(w, span);
-                resting(w, span);
+                if (!w->joints || !w->joints->driven)
+                    resting(w, span);
                 if (w->rest >= 0.5)
                     return 1;
             }

@@ -1,0 +1,198 @@
+private var list=import("std.collections");
+private var schema=import("engine.logic.schema");
+private var input=import("engine.logic.input");
+private var parameters=import("engine.render.parameters");
+
+/** One gameplay session. All mutable registers are allocated before the first tick. */
+var Machine() => {
+    var graph=import("engine.logic.graph").Graph();
+    private var registers=list.doubles();
+    private var wired=false;
+    private var calls=list.numbers();
+    private var output=list.doubles();
+    private var active=list.bools();
+    private var due=list.numbers();
+    private var waits=list.numbers();
+    var command=import("engine.gameplay.command").Command();
+    var ticks=0;
+    var last= -1;
+    var probe=import("engine.logic.probe").Probe();
+
+    var parse(text) => {
+        if (!graph.parse(text)) return false;
+        for (i in 0..graph.layout.labels.length()) registers.push(0.0);
+        wired=graph.layout.values.plan.program.length()>0;
+        if (wired) for (i in 0..graph.ops.length()) registers.push(0.0);
+        for (entry in graph.layout.entries) calls.push(-1);
+        for (i in 0..graph.objects.length()) {
+            output.push(0.0);
+            active.push(false);
+        }
+        for (i in 0..graph.ops.length()) {
+            due.push(0);
+            if (graph.ops.get(i)=="wait") waits.push(i);
+        }
+        return true;
+    }
+
+    var value(name) => {
+        const slot=graph.variables.get(name);
+        return slot<0 ? 0.0 : registers.get(slot);
+    }
+
+    /** Bind a fresh invocation. The validator excludes recursive calls and latent function work. */
+    private var enter(site,amount) => {
+        const entry=graph.layout.callees.get(site);
+        const first=graph.layout.first.get(entry);
+        const end=graph.layout.limit.get(entry);
+        graph.layout.pins.transfer(site,first,end,registers);
+        registers.set(graph.targets.get(entry),schema.convert(graph.layout.arguments.get(entry),amount));
+        return entry;
+    }
+
+    private var resume_call(site,amount) => {
+        const entry=graph.layout.callees.get(site);
+        const result=schema.convert(graph.layout.results.get(entry),amount);
+        const edge=graph.next.get(site);
+        registers.set(graph.targets.get(site),result);
+        if (probe.node==site) probe.visit(registers,result,edge);
+        return edge;
+    }
+
+    private var run(start) => {
+        var i=start;
+        var depth=0;
+        while (i>=0 || depth>0) {
+            if (i<0) {
+                depth--;
+                i=this.resume_call(calls.get(depth),0.0);
+                continue;
+            }
+            last=i;
+            const op=graph.ops.get(i);
+            const dest=graph.targets.get(i);
+            if (wired && graph.layout.values.plan.cost(i)>0 &&
+                graph.layout.values.evaluate(i,registers,command,ticks,probe.node))
+                probe.visit(registers,registers.get(graph.layout.values.plan.base+probe.node),i);
+            const source=graph.sources.get(i);
+            const number=source<0 ? graph.amounts.get(i) : registers.get(source);
+            if (op=="call") {
+                calls.set(depth,i);
+                depth++;
+                i=this.enter(i,number);
+                continue;
+            }
+            if (op=="return") {
+                depth--;
+                const edge=this.resume_call(calls.get(depth),number);
+                if (probe.node==i) probe.visit(registers,number,edge);
+                i=edge;
+                continue;
+            }
+            if (op=="function") {
+                if (probe.node==i) probe.visit(registers,registers.get(dest),graph.next.get(i));
+                i=graph.next.get(i);
+                continue;
+            }
+            if (op=="wait") {
+                if (due.get(i)==0) due.set(i,ticks+num(number));
+                if (probe.node==i) probe.visit(registers,double(due.get(i)),graph.next.get(i));
+                return;
+            }
+            if (op=="branch" || op=="if") {
+                const lhs=op=="if" ? number : registers.get(dest);
+                const yes=op=="if" ? number!=0.0 : schema.condition(graph.tests.get(i),lhs,number);
+                const edge=yes ? graph.next.get(i) : graph.otherwise.get(i);
+                if (probe.node==i) probe.visit(registers,lhs,edge);
+                i=edge;
+                continue;
+            }
+            if (op=="variant" || op=="texture") {
+                output.set(dest,number==0.0 ? 0.0 : double(i+1));
+                active.set(dest,true);
+            } else if (op=="show" || op=="place" || op=="surface") {
+                const v=op=="surface" ? parameters.limit(graph.components.get(dest),number) : number;
+                output.set(dest,v);
+                active.set(dest,true);
+            } else if (op=="command") command=input.write(command,graph.keys.get(i),number);
+            else {
+                var n=number;
+                if (op=="read") n=input.read(command,graph.fields.get(i),ticks);
+                if (op=="add") n=registers.get(dest)+number;
+                if (op=="multiply") n=registers.get(dest)*number;
+                registers.set(dest,n>1000000.0 ? 1000000.0 : (n< -1000000.0 ? -1000000.0 : n));
+            }
+            if (probe.node==i) {
+                var result=number;
+                if (op=="command") result=input.read(command,graph.keys.get(i),ticks);
+                else if (op=="surface") result=output.get(dest);
+                else if (op=="variant" || op=="texture") result=number==0.0 ? 0.0 : 1.0;
+                else if (op!="show" && op!="place") result=registers.get(dest);
+                probe.visit(registers,result,graph.next.get(i));
+            }
+            i=graph.next.get(i);
+        }
+    }
+
+    /** Timers resume before new events, both in document order. Triggers see the raw input. */
+    var step(raw) => {
+        command=raw;
+        ticks++;
+        last= -1;
+        probe.hits=0;
+        for (i in waits) {
+            if (due.get(i)==ticks) {
+                due.set(i,0);
+                this.run(graph.next.get(i));
+            }
+        }
+        for (i in graph.events) {
+            if (!input.triggered(raw,graph.keys.get(i),ticks,graph.amounts.get(i))) continue;
+            if (probe.node==i) probe.visit(registers,1.0,graph.next.get(i));
+            this.run(graph.next.get(i));
+        }
+        return command;
+    }
+
+    /** Re-resolve streamed levels without retaining a slot from a previous scene. */
+    var paint(world,materials) => {
+        for (i in graph.surfaces) {
+            if (!active.get(i)) continue;
+            const k=world.surface(graph.objects.get(i));
+            if (k>=0 && !parameters.assign(materials,k,graph.components.get(i),output.get(i))) return false;
+        }
+        return true;
+    }
+
+    /** Resolve each source from the active level. Missing donors restore the original image. */
+    var textures(scene) => {
+        for (i in graph.maps) {
+            if (!active.get(i)) continue;
+            const k=scene.world.finishes.get(graph.objects.get(i));
+            if (k<0) continue;
+            const selected=num(output.get(i))-1;
+            const source=selected<0 ? -1 : scene.world.finishes.get(graph.fields.get(selected));
+            const slot=graph.components.get(i);
+            if (!scene.route_map(k,slot,source) && !scene.route_map(k,slot,-1)) return false;
+        }
+        return graph.constants.apply(scene,graph.objects,active,output);
+    }
+
+    /** Absolute outputs are idempotent across repeated draws. Rebind streamed actors by name. */
+    var apply(world) => {
+        for (i in graph.variants) {
+            if (!active.get(i)) continue;
+            const id=world.find(graph.objects.get(i));
+            if (id<=0 || world.material(id)<0) continue;
+            const selected=num(output.get(i))-1;
+            const name=selected<0 ? "" : graph.fields.get(selected);
+            if (!world.variant(id,name) && !world.variant(id,"")) return false;
+        }
+        for (i in graph.transforms) {
+            if (!active.get(i)) continue;
+            if (!import("engine.logic.output").apply(world,graph.objects.get(i),graph.channels.get(i),
+                output.get(i))) return false;
+        }
+        return true;
+    }
+}

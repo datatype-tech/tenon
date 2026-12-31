@@ -1,0 +1,143 @@
+/** Exact nearest-neighbour search over weighted feature vectors. Each contiguous block
+ * of clip frames has a conservative axis-aligned bound in the same feature space.
+ */
+private var c=import("std.collections");
+private var math=import("std.math");
+const stride=16;
+
+var Index() => {
+    private var lo=c.doubles();
+    private var hi=c.doubles();
+    private var data=c.doubles();
+    private var width=0;
+    var count() => width>0 ? data.length()/width : 0;
+    var tests=0;
+    var skipped=0;
+    var cost=0.0;
+    var init(columns) => { width=columns; }
+
+    var append(feature) => {
+        if (feature.length()!=width || width<=0) return false;
+        for (v in feature) if (!(math.abs(v)<1e12)) return false;
+        const rows=this.count();
+        const base=(rows/stride)*width;
+        const first=rows%stride==0;
+        for (k in 0..width) {
+            const v=feature.get(k);
+            data.push(v);
+            if (first) {
+                lo.push(v); hi.push(v);
+            } else {
+                if (v<lo.get(base+k)) lo.set(base+k,v);
+                if (v>hi.get(base+k)) hi.set(base+k,v);
+            }
+        }
+        return true;
+    }
+
+    private var score(query,row) => this.distance(query,row,1e100);
+    private var distance(query,row,ceiling) => {
+        const base=row*width;
+        var sum=0.0;
+        for (k in 0..width) {
+            const delta=data.get(base+k)-query.get(k);
+            sum+=delta*delta;
+            if (sum>ceiling) break;
+        }
+        return sum;
+    }
+    private var bound(query,block,ceiling) => {
+        var bound=0.0;
+        const base=block*width;
+        for (k in 0..width) {
+            const v=query.get(k);
+            var delta=0.0;
+            if (v<lo.get(base+k)) delta=v-lo.get(base+k);
+            else if (v>hi.get(base+k)) delta=v-hi.get(base+k);
+            bound+=delta*delta;
+            if (bound>ceiling) break;
+        }
+        return bound;
+    }
+
+    /** Seed the search from the closest box. This avoids scanning every intermediate
+     * frame when the requested speed is near the far end of a large sorted library.
+     */
+    private var seed(query,begin,limit,from,until) => {
+        var candidate= -1;
+        var best=1e100;
+        for (var block=(begin/stride)*stride;block<limit;block+=stride) {
+            const start=block<begin ? begin : block;
+            const end=block+stride<limit ? block+stride : limit;
+            if (start>=from && end<=until) continue;
+            const lower=this.bound(query,start/stride,best);
+            if (lower<best) {
+                best=lower;
+                const mid=(start+end)/2;
+                candidate=mid<from || mid>=until ? mid : (start<from ? start : until);
+                if (best==0.0) break;
+            }
+        }
+        return candidate;
+    }
+
+    /** Keep playback on exact ties. Otherwise the earliest minimum in asset order wins.
+     * @param keep Current sample or -1 for the initial query.
+     * @param penalty Extra squared cost for leaving the current frame.
+     */
+    var nearest(query,keep,penalty) => this.restricted(query,keep,penalty,0,0);
+
+    /** While fading, allow a new clip but never restart the one being blended in. */
+    var restricted(query,keep,penalty,from,until) =>
+        this.window(query,keep,penalty,from,until,0,this.count());
+
+    /** Search an exact half-open subset. The first and last blocks can contain other libraries.
+     * @param begin Inclusive row offset of the requested library.
+     * @param limit Exclusive row offset. Rows outside the library count as skipped.
+     */
+    var window(query,keep,penalty,from,until,begin,limit) => {
+        const rows=this.count();
+        tests=0; skipped=0; cost=1e100;
+        if (from<0 || from>until || until>rows || begin<0 || begin>=limit || limit>rows) return -1;
+        if (keep>=0 && (keep<begin || keep>=limit)) return -1;
+        skipped=rows-(limit-begin);
+        if (query.length()!=width || keep< -1 || keep>=rows || !(penalty>=0.0 && math.finite(penalty))) return -1;
+        for (v in query) if (!(math.abs(v)<1e12)) return -1;
+        var winner=keep;
+        const change=keep>=0 ? penalty : 0.0;
+        if (keep>=0) {
+            cost=this.score(query,keep);
+            tests++;
+            if (cost<=change) { skipped=rows-1; return keep; }
+        }
+        const guess=limit-begin>=128 ? this.seed(query,begin,limit,from,until) : -1;
+        if (guess>=0 && guess!=keep) {
+            tests++;
+            const score=this.score(query,guess)+change;
+            if (score<cost) { winner=guess; cost=score; }
+        }
+        for (var block=(begin/stride)*stride;block<limit;block+=stride) {
+            const start=block<begin ? begin : block;
+            const end=block+stride<limit ? block+stride : limit;
+            const lower=this.bound(query,start/stride,cost)+change;
+            if ((start>=from && end<=until) || lower>cost ||
+                (lower==cost && (winner==keep || start>=winner))) {
+                skipped+=end-start;
+                if (keep>=start && keep<end) skipped--;
+                if (guess!=keep && guess>=start && guess<end) skipped--;
+                continue;
+            }
+            for (var i=start;i<end;i++) {
+                if (i==keep || i==guess) continue;
+                if (i>=from && i<until) { skipped++; continue; }
+                tests++;
+                const value=this.distance(query,i,cost)+change;
+                if (value<cost || (value==cost && winner!=keep && i<winner)) {
+                    cost=value;
+                    winner=i;
+                }
+            }
+        }
+        return winner;
+    }
+}

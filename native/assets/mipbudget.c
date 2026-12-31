@@ -1,7 +1,7 @@
 #include "tiled.h"
 
-// Prioritize projected pixels per resident texel. A one-eighth preference
-// for loaded levels prevents thrashing at a distance or budget boundary.
+/** Prioritize projected pixels per resident texel. A one-eighth preference
+ * for loaded levels prevents thrashing at a distance or budget boundary. */
 static uint32_t score(const TvtImage* img, uint32_t level) {
     if (level <= img->blocked)
         return 0;
@@ -36,12 +36,15 @@ static void plan(TexPool* p) {
     TvtImage* queue[MAX_MATERIALS * MAP_COUNT];
     uint32_t n = p->n, room = p->budget - p->roots;
     p->limited = p->loaded = p->wanted = p->denied = 0;
+    p->sampled = p->prioritized = 0;
     for (uint32_t i = 0; i < n; ++i) {
         queue[i] = p->images[i];
         queue[i]->goal = queue[i]->h.root;
         if (queue[i]->tiles)
-            tvt_tile_plan(queue[i]);
+            tvt_tile_plan(p, queue[i]);
     }
+    if (p->feedback)
+        memset(p->feedback->marks, 0, p->feedback->words * 4);
     for (uint32_t i = n / 2; i > 0; --i)
         sift(queue, n, i - 1);
     while (n && rank(queue[0]) > 65536) {
@@ -64,7 +67,7 @@ static void plan(TexPool* p) {
         if (n)
             sift(queue, n, 0);
     }
-    // Reserve the small tail of every image before promoting any other.
+    /** Reserve the small tail of every image before promoting any other. */
     for (uint32_t i = 0; i < p->n; ++i) {
         TvtImage* img = p->images[i];
         if (img->tiles)
@@ -87,8 +90,8 @@ static void cancel(TexPool* p, TvtImage* img) {
     img->waiting = 0;
 }
 
-// A delayed HTTP block cannot occupy the entire frame budget or stop
-// another image from loading. Retry the oldest outstanding request first.
+/** A delayed HTTP block cannot occupy the entire frame budget or stop
+ * another image from loading. Retry the oldest outstanding request first. */
 static TvtImage* pick(TexPool* p) {
     TvtImage* best = NULL;
     uint32_t top = 0;
@@ -98,7 +101,7 @@ static TvtImage* pick(TexPool* p) {
             continue;
         uint32_t weight = img->tiles ? tvt_tile_score(img->tiles) : score(img, img->level);
         if (weight && (!best || img->waiting < best->waiting ||
-            (img->waiting == best->waiting && weight > top))) {
+                       (img->waiting == best->waiting && weight > top))) {
             top = weight;
             best = img;
         }
@@ -108,6 +111,8 @@ static TvtImage* pick(TexPool* p) {
 
 static bool promote(TexPool* p) {
     ++p->turn;
+    if (p->pages)
+        memset(p->requested[(p->turn + 1) & 1u], 0, sizeof(p->requested[0]));
     for (unsigned i = 0; i < p->n; ++i) {
         TvtImage* img = p->images[i];
         if (img->goal >= img->level && img->encoded)
@@ -143,7 +148,7 @@ static bool promote(TexPool* p) {
                 continue;
         }
         if (ready < 0 || !tvt_decode(img, i, img->encoded)) {
-            // A damaged fine level must never discard its last good parent.
+            /** A damaged fine level must never discard its last good parent. */
             img->blocked = img->goal = img->level;
             ++p->failures;
         } else {

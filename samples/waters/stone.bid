@@ -19,7 +19,7 @@ var part(scene,name,material,parent,position,rotation,scale) => {
     return id;
 }
 
-// A seamed strip with smooth normals around the body, flat normals on the rim.
+/** A seamed strip with smooth normals around the body, flat normals on the rim. */
 var frustum(scene,name,parent,mat,xyz,base,top,height) => {
     const g=scene.geometry;
     const start=g.vertices();

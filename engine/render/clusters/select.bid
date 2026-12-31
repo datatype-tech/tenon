@@ -3,7 +3,7 @@ private var math=import("std.math");
 private var cost=import("engine.render.clusters.cost");
 private var api=import("native.mesh");
 
-// Bound the spectral norm of a possibly sheared model matrix.
+/** Bound the spectral norm of a possibly sheared model matrix. */
 var stretch(t) => {
     var col=0.0;
     var row=0.0;
@@ -22,7 +22,7 @@ var outside(c,p,z,radius,axis) => {
     return distance>limit;
 }
 
-// Return the number of emitted clusters, simplified clusters and offscreen proxies.
+/** Return the number of emitted clusters, simplified clusters and offscreen proxies. */
 private var visit(tree,index,c,world,scale,pixels,threshold) => {
     const nodes=tree.nodes;
     const left=nodes.get(index+2);
@@ -41,7 +41,7 @@ private var visit(tree,index,c,world,scale,pixels,threshold) => {
             const b=visit(tree,nodes.get(index+3),c,world,scale,pixels,threshold);
             return [a[0]+b[0],a[1]+b[1],a[2]+b[2]];
         }
-        // Mirror, shadow and indirect rays can see objects outside the frustum.
+        /** Mirror, shadow and indirect rays can see objects outside the frustum. */
         inner=1;
         if (hidden) off=1;
     }

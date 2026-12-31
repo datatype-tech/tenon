@@ -14,9 +14,12 @@ int border(int i,int size,uint mode) {
 bool tiledMap(uvec4 t) {
     return (t.w&0x10000000u)!=0u && max(t.y,t.z)>64u;
 }
+uint mapHeader(uvec4 t) {
+    return (t.w>>30u)&1u;
+}
 uint mapAddress(uvec4 t,uint x,uint y) {
     if (!tiledMap(t)) return t.x+t.y*y+x;
-    uint page=texels[t.x+x/64u+((t.y+63u)/64u)*(y/64u)];
+    uint page=texels[t.x+mapHeader(t)+x/64u+((t.y+63u)/64u)*(y/64u)];
     uint scale=1u<<(page>>28u);
     uint u=x/scale,v=y/scale;
     uint stride=min(64u,(t.y+scale-1u)/scale-u/64u*64u);
@@ -32,17 +35,22 @@ vec3 fetchPixel(uvec4 image,ivec2 p,bool srgb) {
 }
 
 uvec4 coarser(uvec4 image) {
-    image.x+=tiledMap(image) ? ((image.y+63u)/64u)*((image.z+63u)/64u) : image.y*image.z;
+    image.x+=tiledMap(image) ? mapHeader(image)+((image.y+63u)/64u)*((image.z+63u)/64u) : image.y*image.z;
     image.yz=(image.yz+1u)/2u;
     return image;
 }
 
-uvec4 residentMap(uvec4 t,vec2 uv) {
+uvec4 residentMap(uvec4 t,vec2 uv,bool report) {
     if (tiledMap(t)) {
         ivec2 p=ivec2(uv*vec2(t.yz));
         uint x=uint(border(p.x,int(t.y),t.w&3u));
         uint y=uint(border(p.y,int(t.z),(t.w>>2)&3u));
-        uint page=texels[t.x+x/64u+((t.y+63u)/64u)*(y/64u)];
+        uint k=x/64u+((t.y+63u)/64u)*(y/64u);
+        if (report && mapHeader(t)!=0u) {
+            uint id=texels[t.x]+k;
+            atomicOr(s.pageFeedback[id>>5u],1u<<(id&31u));
+        }
+        uint page=texels[t.x+mapHeader(t)+k];
         for (uint i=0u;i<(page>>28u);++i) t=coarser(t);
     }
     return t;
@@ -50,7 +58,7 @@ uvec4 residentMap(uvec4 t,vec2 uv) {
 
 vec3 mipLevel(uvec4 image,vec2 uv,bool srgb) {
     vec2 normalized=vec2(wrapUV(uv.x,image.w&3u),wrapUV(uv.y,(image.w>>2)&3u));
-    image=residentMap(image,normalized);
+    image=residentMap(image,normalized,true);
     vec2 pixel=normalized*vec2(image.yz);
     if ((image.w&16u)!=0u) return fetchPixel(image,ivec2(floor(pixel)),srgb);
     pixel-=0.5;

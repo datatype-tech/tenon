@@ -1,5 +1,31 @@
-// Freeze the last submitted scene. Each exposure owns its film, auxiliary
-// planes and readback, so cancellation cannot overwrite the live TAA buffers.
+/** Drain both scopes even if a job or the first pop fails. Prefer the original
+ * application exception over subsequent GPU errors or device loss.
+ * @param device WebGPU device whose scope stack belongs to this render job.
+ * @param work Allocation or rendering operation, synchronous or asynchronous.
+ */
+export async function gpuChecked(device,work) {
+    device.pushErrorScope('validation');
+    device.pushErrorScope('out-of-memory');
+    let value,failed=false,reason;
+    try {
+        value=work();
+        if (value && typeof value.then==='function') value=await value;
+    } catch (error) {
+        failed=true;
+        reason=error;
+    }
+    const pop=async()=>device.popErrorScope();
+    const reports=await Promise.allSettled([pop(),pop()]);
+    if (failed) throw reason;
+    for (const report of reports) {
+        if (report.status==='rejected') throw report.reason;
+        if (report.value) throw new Error(report.value.message);
+    }
+    return value;
+}
+
+/** Freeze the last submitted scene. Each exposure owns its film, auxiliary
+ * planes and readback, so cancellation cannot overwrite the live TAA buffers. */
 export function camera(device,module,layout,group,buffers) {
     let frame, programs;
     const compile = () => programs ??= Promise.all(['expose','condition','refine','develop'].map(entryPoint =>
@@ -36,37 +62,33 @@ export function camera(device,module,layout,group,buffers) {
         signal.addEventListener('abort',release,{once:true});
         try {
             const pending=compile();
-            pending.catch(()=>{}); // A cancelled shoot can finish before compilation.
-            // A photograph can require more memory than the preview. Keep a
-            // failed allocation local to the camera so the game can resume.
-            device.pushErrorScope('validation');
-            device.pushErrorScope('out-of-memory');
+            pending.catch(()=>{}); /** A cancelled shoot can finish before compilation. */
+            /** A photograph can require more memory than the preview. Keep a
+             * failed allocation local to the camera so the game can resume. */
             let film,out,read,bind;
-            try {
+            await gpuChecked(device,()=>{
                 film=allocate(n*16,U.STORAGE);
                 out=allocate(goal,U.STORAGE|U.COPY_SRC|U.COPY_DST);
                 read=allocate(Math.max(n,pitch*rows)*4,U.COPY_DST|U.MAP_READ);
                 bind=device.createBindGroup({layout:group,entries:[...source,film,out].map((buffer,binding)=>
                     ({binding,resource:{buffer}}))});
-            } finally {
-                const [oom,invalid]=await Promise.all([device.popErrorScope(),device.popErrorScope()]);
-                const error=oom || invalid;
-                if (error) throw new Error(error.message);
+            });
+            if (signal.aborted) return;
+            if (frame.draft) {
+                /** Show the last 3D frame immediately while the camera compiles. */
+                const draft=device.createCommandEncoder();
+                draft.copyBufferToBuffer(buffers[7],0,read,0,pitch*rows*4);
+                device.queue.submit([draft.finish()]);
+                await read.mapAsync(GPUMapMode.READ);
+                if (signal.aborted) return;
+                const thumb=typeof document==='undefined'?new OffscreenCanvas(columns,rows):document.createElement('canvas');
+                thumb.width=columns;
+                thumb.height=rows;
+                const data=new Uint8ClampedArray(read.getMappedRange(),0,pitch*rows*4);
+                thumb.getContext('2d').putImageData(new ImageData(data,pitch,rows),0,0);
+                ctx.drawImage(thumb,0,0,width,height);
+                read.unmap();
             }
-            if (signal.aborted) return;
-            // Show the last 3D frame immediately while the camera compiles.
-            const draft=device.createCommandEncoder();
-            draft.copyBufferToBuffer(buffers[7],0,read,0,pitch*rows*4);
-            device.queue.submit([draft.finish()]);
-            await read.mapAsync(GPUMapMode.READ);
-            if (signal.aborted) return;
-            const thumb=typeof document==='undefined'?new OffscreenCanvas(columns,rows):document.createElement('canvas');
-            thumb.width=columns;
-            thumb.height=rows;
-            const data=new Uint8ClampedArray(read.getMappedRange(),0,pitch*rows*4);
-            thumb.getContext('2d').putImageData(new ImageData(data,pitch,rows),0,0);
-            ctx.drawImage(thumb,0,0,width,height);
-            read.unmap();
             const [expose,condition,refine,develop]=await pending;
             const args=new Uint32Array([0,samples,0,0,0,0,0,bounces,width,height]);
             new Float32Array(args.buffer).set([2**ev,focus,iris],4);
@@ -88,7 +110,7 @@ export function camera(device,module,layout,group,buffers) {
                     dispatch(encoder,kernel,bind,width,count);
                     row+=count;
                     const last=row===height && plane===planes-1;
-                    const preview=row===height && plane<samples-1 && start>=next;
+                    const preview=frame.draft && row===height && plane<samples-1 && start>=next;
                     if (preview) dispatch(encoder,develop,bind,width,height);
                     const paint=last || preview;
                     if (paint) {
@@ -115,6 +137,8 @@ export function camera(device,module,layout,group,buffers) {
             release();
         }
     }
-    shoot.frame=(view,columns,rows,pitch)=>{ frame={width:view[11],height:view[15],columns,rows,pitch}; };
+    shoot.frame=(view,columns,rows,pitch,draft=true)=>{
+        frame={width:view[11],height:view[15],columns,rows,pitch,draft};
+    };
     return shoot;
 }

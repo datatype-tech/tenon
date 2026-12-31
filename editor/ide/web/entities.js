@@ -1,4 +1,4 @@
-import {$,state as S,act,el,btn,span,icon,base,dir,file,guard,api,blank,toast,phone,tabFor,textOf,demo,log,ext} from './core.js'
+import {tr,$,state as S,act,el,btn,span,icon,base,dir,file,guard,api,blank,toast,phone,tabFor,textOf,demo,log,ext} from './core.js'
 import {pick,many} from './selection.js'
 import {batchMenu,copyBranches,removeBranches,canUnwrap,ungroup,chooseOwner} from './batch.js'
 import {treeDrop} from './author.js'
@@ -7,12 +7,12 @@ import {entities} from './explorer.js'
 import {menu,ask,confirm,panel} from './dialogs.js'
 import {object,entity} from './scene.js'
 
-const types={box:'立方体',bevel:'倒角盒',sphere:'球体',plane:'平面',cylinder:'圆柱体',ring:'圆环',
-    torus:'圆环体',point:'点光源',rect:'区域光',material:'材质',group:'空对象'}
+const types={box:tr('立方体','Cube'),bevel:tr('倒角盒','Beveled box'),sphere:tr('球体','Sphere'),plane:tr('平面','Plane'),cylinder:tr('圆柱体','Cylinder'),ring:tr('圆环','Ring'),
+    torus:tr('圆环体','Torus'),point:tr('点光源','Point light'),rect:tr('区域光','Area light'),material:tr('材质','Material'),group:tr('空对象','Empty object')}
 const valid=async(title,value)=>{
-    const name=await ask(title,value,'使用英文字母、数字、下划线，以字母或下划线开头。')
+    const name=await ask(title,value,tr('使用英文字母、数字、下划线，以字母或下划线开头。','Use letters, digits and underscores. Start with a letter or underscore.'))
     if(!name)return
-    if(!/^[A-Za-z_][A-Za-z0-9_]{0,95}$/.test(name))throw Error('无效的名称')
+    if(!/^[A-Za-z_][A-Za-z0-9_]{0,95}$/.test(name))throw Error(tr('无效的名称','Invalid name'))
     return name
 }
 function next(value) {
@@ -24,42 +24,42 @@ function parent() {
     return S.selected&&entity(S.selected)?.values?.type==='group'?S.selected:'Game'
 }
 async function add(kind,owner=parent()) {
-    const name=await valid('添加'+types[kind],next(kind[0].toUpperCase()+kind.slice(1)))
+    const name=await valid(tr('添加','Add ')+types[kind],next(kind[0].toUpperCase()+kind.slice(1)))
     if(name)await act.patch([{op:'add',entity:owner,name,kind}],name)
 }
 export async function copyEntity(name) {
     if(many())return copyBranches()
-    const id=await valid('复制实体',next(name.replace(/\d+$/,'')))
+    const id=await valid(tr('复制实体','Duplicate entity'),next(name.replace(/\d+$/,'')))
     if(id&&S.scene.nodes.some(n=>n.parent===name))return copyBranches([name],id)
     if(id)await act.patch([{op:'copy',entity:name,name:id}],id)
 }
 export async function removeEntity(name) {
     if(many())return removeBranches()
     if(name==='Game'||!entity(name))return
-    if(await confirm('删除实体','从当前关卡草稿中移除 '+name+' 及其子实体？','移除',true))
+    if(await confirm(tr('删除实体','Delete entity'),tr('从当前关卡草稿中移除 ','Remove ')+name+tr(' 及其子实体？',' and its children from the level draft?'),tr('移除','Remove'),true))
         await act.patch([{op:'remove',entity:name}],entity(name).parent)
 }
 export async function instantiate(item,owner=parent()) {
-    const name=await valid('实例化 '+item.name,next(item.name))
+    const name=await valid(tr('实例化 ','Instantiate ')+item.name,next(item.name))
     if(name)await act.patch([{op:'instantiate',entity:owner,prefab:item.name,version:item.version,name}],name)
 }
 export function entityMenu(anchor,owner=parent()) {
     if(!S.scene||S.tab?.path!==S.scene.path)return act.sceneMenu(anchor)
     const prefabs=S.scene.prefabs.items
-    menu(anchor,['添加到 '+owner,['Box','从项目添加模型…',()=>act.pickModel(owner)],null,...Object.entries(types).map(([kind,title])=>[entities[kind]||'Box',title,()=>add(kind,owner)]),
-        prefabs.length?'预制体':false,...prefabs.map(p=>['Boxes',p.name,()=>instantiate(p,owner)])])
+    menu(anchor,[tr('添加到 ','Add to ')+owner,['Box',tr('从项目添加模型…','Add project model…'),()=>act.pickModel(owner)],null,...Object.entries(types).map(([kind,title])=>[entities[kind]||'Box',title,()=>add(kind,owner)]),
+        prefabs.length?tr('预制体','Prefab'):false,...prefabs.map(p=>['Boxes',p.name,()=>instantiate(p,owner)])])
 }
 export async function publish(name) {
     if(demo)return act.localNotice()
-    const key=await valid('发布为预制体',name)
+    const key=await valid(tr('发布为预制体','Publish as prefab'),name)
     if(!key)return
     const old=S.scene.prefabs.items.find(i=>i.name===key)
-    if(old&&!await confirm('更新 '+key,'将发布新版本，旧版可从关联实例还原。','发布'))return
+    if(old&&!await confirm(tr('更新 ','Update ')+key,tr('将发布新版本，旧版可从关联实例还原。','Publish a new version. Linked instances can restore previous versions.'),tr('发布','Publish')))return
     const t=tabFor(S.scene.path)
     if(!await act.flushScene([t])||S.tab!==t||!entity(name))return
     S.scene.prefabs=await api('publish',{path:t.path,text:textOf(t),prefab:{entity:name,prefab:key,version:old?.version||''}})
     await act.refresh()
-    act.drawInspector();act.refreshTree();toast('已发布 prefabs/'+key+'.tnpf')
+    act.drawInspector();act.refreshTree();toast(tr('已发布 prefabs/','Published prefabs/')+key+'.tnpf')
 }
 function sourceLine(name) {
     const view=S.scene,node=entity(name)
@@ -69,29 +69,29 @@ function sourceLine(name) {
 export function nodeMenu(anchor,name) {
     if(many())return batchMenu(anchor)
     const locked=name==='Game',structural=!locked&&!linked(S.scene,name)
-    menu(anchor,[['Scan','定位视角',()=>$('focus').click()],['CodeXml','跳到源码',()=>sourceLine(name)],
-        ['Plus','添加子实体',()=>entityMenu(anchor,name)],!locked&&null,
-        ['plane','cube','box'].includes(entity(name)?.values?.type)&&['Route','以此为地面生成导航…',()=>act.bakeNavigation(name)],
-        structural&&['Pencil','重命名实体',()=>act.renameEntity(name),'F2'],
-        structural&&['ListTree','更改父实体…',()=>act.chooseParent(name)],
-        structural&&['Move3d','换父级并保留世界姿态…',()=>chooseOwner([name])],
-        canUnwrap(name)&&['Folders','解组',()=>ungroup(name),'Ctrl Shift G'],
-        !locked&&['CopyPlus','复制实体',()=>copyEntity(name),'Ctrl D'],
-        !demo&&!locked&&['Boxes','发布为预制体',()=>publish(name)],
-        !locked&&['Trash2','删除实体',()=>removeEntity(name),'Del','danger']])
+    menu(anchor,[['Scan',tr('定位视角','Frame selection'),()=>$('focus').click()],['CodeXml',tr('跳到源码','Go to code'),()=>sourceLine(name)],
+        ['Plus',tr('添加子实体','Add child entity'),()=>entityMenu(anchor,name)],!locked&&null,
+        ['plane','cube','box','terrain'].includes(entity(name)?.values?.type)&&['Route',tr('以此为地面生成导航…','Build navigation on this surface…'),()=>act.bakeNavigation(name)],
+        structural&&['Pencil',tr('重命名实体','Rename entity'),()=>act.renameEntity(name),'F2'],
+        structural&&['ListTree',tr('更改父实体…','Change parent…'),()=>act.chooseParent(name)],
+        structural&&['Move3d',tr('换父级并保留世界姿态…','Reparent and keep world transform…'),()=>chooseOwner([name])],
+        canUnwrap(name)&&['Folders',tr('解组','Ungroup'),()=>ungroup(name),'Ctrl Shift G'],
+        !locked&&['CopyPlus',tr('复制实体','Duplicate entity'),()=>copyEntity(name),'Ctrl D'],
+        !demo&&!locked&&['Boxes',tr('发布为预制体','Publish as prefab'),()=>publish(name)],
+        !locked&&['Trash2',tr('删除实体','Delete entity'),()=>removeEntity(name),'Del','danger']])
 }
 export function sceneMenu(anchor){
     const files=[...S.files.values()].filter(f=>f.kind==='scene')
-    menu(anchor,['场景',...files.map(f=>['Box',f.path,()=>act.open(f.path,'visual')]),null,
-        ['FilePlus','新建场景…',()=>act.newFile('scene',file('assets')?'assets':'')]])
+    menu(anchor,[tr('场景','Scene'),...files.map(f=>['Box',f.path,()=>act.open(f.path,'visual')]),null,
+        ['FilePlus',tr('新建场景…','New scene…'),()=>act.newFile('scene',file('assets')?'assets':'')]])
 }
 export function hierarchy(list,filter,row,folded) {
     const scene=S.scene
     if(!scene){
         const level=[...S.files.values()].find(f=>f.kind==='scene')
-        const empty=blank('Layers',level?'打开关卡后查看层级':'此工程暂无场景')
-        empty.append(btn(level?'Box':'Plus',level?'打开场景':'创建场景',()=>level?
-            act.open(level.path,'visual'):act.newFile('scene',file('assets')?'assets':''),level?base(level.path):'新建场景','solid'))
+        const empty=blank('Layers',level?tr('打开关卡后查看层级','Open a level to see its hierarchy'):tr('此工程暂无场景','No scenes in this project'))
+        empty.append(btn(level?'Box':'Plus',level?tr('打开场景','Open scene'):tr('创建场景','Create scene'),()=>level?
+            act.open(level.path,'visual'):act.newFile('scene',file('assets')?'assets':''),level?base(level.path):tr('新建场景','New scene'),'solid'))
         list.append(empty)
         return
     }
@@ -139,7 +139,7 @@ export function hierarchy(list,filter,row,folded) {
         }
     }
     draw('',0)
-    if(!list.childElementCount)list.append(blank('Search','未找到实体'))
+    if(!list.childElementCount)list.append(blank('Search',tr('未找到实体','No entities found')))
 }
 export function compass(model) {
     const unit=v=>v.map(x=>x/(Math.hypot(...v)||1))

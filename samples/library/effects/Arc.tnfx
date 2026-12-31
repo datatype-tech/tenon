@@ -1,0 +1,37 @@
+{
+  "version": 1, "duration": 3.2, "seed": 927, "loop": true,
+  "wind": [0.33, 0, -0.09], "floor": 0.025,
+  "emitters": [
+    {
+      "name":"Fountain", "type":"spark", "shape":"disc", "extent":[0.18,0,0.18],
+      "velocity":[0,3.85,0], "spread":2.15, "gravity":-6.9, "drag":0.28,
+      "turbulence":0.71, "bounce":0.33, "lifetime":1.72, "stretch":0.023,
+      "color":[12,4.1,0.41], "endColor":[2.5,0.08,0.003], "density":1.78,
+      "radius":0.022, "endRadius":0.005, "burst":23, "rate":47,
+      "keys":[
+        {"time":0, "offset":[-0.07,0,0], "rate":75},
+        {"time":1.2, "offset":[0.1,0,0], "rate":24, "ease":"smooth"},
+        {"time":2.6, "offset":[-0.03,0,0.07], "rate":87, "ease":"cubic"},
+        {"time":3.2, "offset":[-0.07,0,0], "rate":75, "ease":"cubic"}
+      ]
+    },
+    {
+      "name":"Landing", "type":"spark", "trigger":"impact", "source":"Fountain", "burst":2,
+      "velocity":[0,0.66,0], "spread":0.8, "gravity":-4.8, "turbulence":0,
+      "radius":0.016, "endRadius":0.003, "stretch":0.037, "density":1.15, "lifetime":0.31,
+      "color":[5,1.04,0.07], "endColor":[0.29,0.01,0.002]
+    },
+    {
+      "name":"Core", "type":"fire", "shape":"disc", "extent":[0.155,0,0.155],
+      "velocity":[0,0.88,0], "spread":0.14, "gravity":0.22, "turbulence":1.05,
+      "color":[5.5,0.77,0.12], "endColor":[0.33,0.027,0.014], "lifetime":0.58,
+      "radius":0.127, "endRadius":0.034, "density":0.39, "burst":3, "rate":28
+    },
+    {
+      "name":"Haze", "type":"smoke", "offset":[0,0.3,-0.015],
+      "velocity":[0.1,0.82,0], "spread":0.21, "drag":0.49, "turbulence":1.35,
+      "lifetime":2.13, "radius":0.131, "endRadius":0.48, "density":0.192,
+      "color":[0.63,0.25,0.18], "endColor":[0.21,0.32,0.44], "rate":10
+    }
+  ]
+}

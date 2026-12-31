@@ -1,0 +1,67 @@
+private var fields=import("engine.tml.fields");
+private var keys=import("engine.animation.state_graph").keys;
+private var unique=import("engine.animation.control_plan").unique;
+private var std=import("std");
+
+/** Map destination names to source names. An empty source keeps the base animation. */
+var Transfer() => {
+    private var link=import("engine.animation.retarget").Retarget();
+    private var source=import("engine.animation.rig").Rig();
+    private var clip= -1;
+    private var loop=false;
+    private var face=false;
+    var weight=1.0;
+    var duration=0.0;
+    var active=false;
+    var error="";
+    var mapped(i) => active ? link.mapped(i) : -1;
+    private var fail(reason) => { error=reason; return false; }
+    private var map(dest,doc,shape) => {
+        if (doc.kind()!="object" || doc.length()>1024) return false;
+        const seen=import("std.collections").set();
+        for (i in 0..doc.length()) {
+            const name=doc.key(i);
+            const src=std.result(doc.get(name).string());
+            if (!src.ok || name=="" || seen.has(name)) return false;
+            seen.add(name);
+            if (!shape && unique(dest,name)<0) return false;
+            if (src.value=="") {
+                if (!link.exclude(name,shape)) return false;
+            } else if (shape) {
+                if (!link.morph(src.value,name)) return false;
+            } else if (unique(source.skeleton,src.value)<0 || !link.bone(src.value,name)) return false;
+        }
+        return true;
+    }
+
+    var bind(from,to,doc) => {
+        active=false;
+        if (!keys(doc,"|model|clip|loop|face|weight|bones|shapes|root|ratio|") || !link.bind(from,to))
+            return this.fail("invalid transfer or skeleton");
+        var f=fields.Fields(doc);
+        const path=f.text("model","");
+        const root=f.text("root","");
+        const ratio=f.number("ratio",1.0);
+        weight=f.number("weight",1.0);
+        loop=f.flag("loop",true);
+        face=f.flag("face",true);
+        source=from;
+        const name=f.text("clip","");
+        clip=from.clips.find(name);
+        if (f.error!="" || !(weight>=0.0 && weight<=1.0 && ratio>=0.0 && ratio<=10000.0) ||
+            !(path.ends_with(".glb") || path.ends_with(".gltf")) || clip<0 || name=="")
+            return this.fail("invalid transfer model, clip or weights");
+        duration=from.clips.duration.get(clip);
+        if (f.has("bones") && !this.map(to.skeleton,f.raw("bones"),false))
+            return this.fail("invalid or ambiguous bone mapping");
+        if (f.has("shapes") && !this.map(to.skeleton,f.raw("shapes"),true))
+            return this.fail("invalid morph mapping");
+        if (root!="" && (unique(to.skeleton,root)<0 || !link.motion(root,ratio)))
+            return this.fail("root must be a mapped destination bone");
+        active=true;
+        return true;
+    }
+    /** Evaluate an assigned clip once without looping, including its end key. */
+    var sample(id,t) => active && source.sample(id,t,false) && link.apply(weight,face);
+    var apply(t) => !active || weight==0.0 || (source.sample(clip,t,loop) && link.apply(weight,face));
+}

@@ -3,16 +3,16 @@ private var m=import("engine.core.math3");
 private var math=import("std.math");
 private var rt=import("native.render");
 
-// A negative handle marks a fixed world-space light. Scene nodes store
-// local data so that reparenting and animation also affect the light.
+/** A negative handle marks a fixed world-space light. Scene nodes store
+ * local data so that reparenting and animation also affect the light. */
 var Lights() => {
     private var nodes=c.numbers();
     private var params=c.doubles();
     private var fog=c.doubles();
     var beams=c.doubles();
     var darkness=0.0;
-    // A night-only light fades in as the sun sets. Attach to an animated
-    // node to sweep the beam without editing the submitted frame.
+    /** A night-only light fades in as the sun sets. Attach to an animated
+     * node to sweep the beam without editing the submitted frame. */
     var scattering(index,gain,night) => {
         if (index<0 || index>=nodes.length() || !(gain>=0.0 && gain<=64.0)) return false;
         const kind=num(params.get(index*14));

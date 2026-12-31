@@ -1,0 +1,176 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var fields=import("engine.tml.fields");
+private var keys=import("engine.animation.state_graph").keys;
+private var field=import("engine.render.land.field_noise");
+
+private var opcode(name) => {
+    if (name=="constant") return 0;
+    if (name=="height") return 1;
+    if (name=="slope") return 2;
+    if (name=="material") return 3;
+    if (name=="paint") return 4;
+    if (name=="trail") return 5;
+    if (name=="noise") return 6;
+    if (name=="inverse") return 7;
+    if (name=="remap") return 8;
+    if (name=="multiply") return 9;
+    if (name=="min") return 10;
+    if (name=="max") return 11;
+    if (name=="subtract") return 12;
+    return -1;
+}
+
+/** Compile a bounded, acyclic density graph once per scatter layer. */
+var Program() => {
+    private var ids=c.strings();
+    private var codes=c.numbers();
+    private var left=c.numbers();
+    private var right=c.numbers();
+    private var args=c.doubles();
+    private var values=c.doubles();
+    private var order=c.numbers();
+    private var result=-1;
+
+    var active() => result>=0;
+    private var find(name) => {
+        for (i in 0..ids.length()) if (ids.get(i)==name) return i;
+        return -1;
+    }
+    private var node(doc,surface) => {
+        var f=fields.Fields(doc);
+        const op=opcode(f.text("op",""));
+        var allowed="|id|op|";
+        var lo=0.0;
+        var hi=0.0;
+        var fade=0.0;
+        var a=-1;
+        var b=-1;
+        if (op<0) return false;
+        if (op==0) {
+            allowed+="value|";
+            lo=f.number("value",-1.0);
+            if (!(lo>=0.0 && lo<=1.0)) return false;
+        } else if (op==1 || op==2) {
+            allowed+="low|high|fade|";
+            const limit=op==1 ? 20000.0 : 90.0;
+            lo=f.number("low",-30000.0);
+            hi=f.number("high",30000.0);
+            fade=f.number("fade",0.0);
+            if (!(lo>=(op==1 ? -limit : 0.0) && lo<=hi && hi<=limit &&
+                fade>=0.0 && fade<=limit)) return false;
+        } else if (op==3) {
+            allowed+="name|";
+            lo=double(surface.find(f.text("name","")));
+            if (lo<0.0) return false;
+        } else if (op==6) {
+            allowed+="scale|seed|";
+            lo=f.number("scale",0.0);
+            hi=f.number("seed",0.0);
+            if (!(lo>=0.01 && lo<=10000.0 && hi>=1.0 && hi<=2147483646.0 &&
+                math.floor(hi)==hi)) return false;
+        } else if (op>=7) {
+            allowed+="a|";
+            a=this.find(f.text("a",""));
+            if (a<0) return false;
+            if (op==8) {
+                allowed+="low|high|";
+                lo=f.number("low",-1.0);
+                hi=f.number("high",2.0);
+                if (!(lo>=0.0 && lo<hi && hi<=1.0)) return false;
+            } else if (op>=9) {
+                allowed+="b|";
+                b=this.find(f.text("b",""));
+                if (b<0) return false;
+            }
+        }
+        if (f.error!="" || !keys(doc,allowed)) return false;
+        codes.push(op);
+        left.push(a);
+        right.push(b);
+        for (x in [lo,hi,fade]) args.push(x);
+        values.push(0.0);
+        return true;
+    }
+
+    /** Reject cycles even outside the output branch. Skip unused branches at sample time. */
+    private var schedule() => {
+        var used=c.numbers();
+        const length=ids.length();
+        for (i in 0..length) used.push(0);
+        while (order.length()<length) {
+            const before=order.length();
+            for (i in 0..length) {
+                if (used.get(i)>0) continue;
+                const a=left.get(i);
+                const b=right.get(i);
+                if ((a>=0 && used.get(a)==0) || (b>=0 && used.get(b)==0)) continue;
+                order.push(i);
+                used.set(i,1);
+            }
+            if (before==order.length()) return false;
+        }
+        used.set(result,2);
+        for (i in 0..length) {
+            const n=order.get(length-1-i);
+            if (used.get(n)!=2) continue;
+            if (left.get(n)>=0) used.set(left.get(n),2);
+            if (right.get(n)>=0) used.set(right.get(n),2);
+        }
+        var compact=c.numbers();
+        for (i in 0..length) if (used.get(order.get(i))==2) compact.push(order.get(i));
+        order=compact;
+        return true;
+    }
+
+    var compile(doc,surface) => {
+        if (!keys(doc,"|nodes|output|") || ids.length()>0) return false;
+        var f=fields.Fields(doc);
+        if (!f.has("nodes")) return false;
+        const rows=f.raw("nodes");
+        if (rows.kind()!="array" || rows.length()<1 || rows.length()>24) return false;
+        for (i in 0..rows.length()) {
+            if (rows.at(i).kind()!="object") return false;
+            var row=fields.Fields(rows.at(i));
+            const id=row.text("id","");
+            if (id.bytes()>40 || !import("engine.core.world").valid_name(id) || this.find(id)>=0) return false;
+            ids.push(id);
+        }
+        result=this.find(f.text("output",""));
+        if (result<0 || f.error!="") return false;
+        for (i in 0..rows.length()) if (!this.node(rows.at(i),surface)) return false;
+        return this.schedule();
+    }
+
+    /** @return Density multiplier at a candidate, after grading and before spacing insertion. */
+    var sample(grid,surface,x,z,y,up) => {
+        const pixel=grid.pixel(x,z);
+        for (i in 0..order.length()) {
+            const n=order.get(i);
+            const op=codes.get(n);
+            const lo=args.get(n*3);
+            var w=lo;
+            if (op==1 || op==2) {
+                const h=op==1 ? y : import("native.trig").acos(math.min(1.0,up))*180.0/math.pi;
+                w=field.band(h,lo,args.get(n*3+1),args.get(n*3+2));
+            } else if (op==3) w=surface.weight(num(lo),pixel);
+            else if (op==4) w=grid.paint.get(pixel)/255.0;
+            else if (op==5) w=grid.paths.get(pixel);
+            else if (op==6) w=field.noise((x+grid.span*0.5)/lo,(z+grid.span*0.5)/lo,num(args.get(n*3+1)));
+            else if (op>=7) {
+                const a=values.get(left.get(n));
+                if (op==7) w=1.0-a;
+                else if (op==8) w=math.max(0.0,math.min(1.0,(a-lo)/(args.get(n*3+1)-lo)));
+                else {
+                    const b=values.get(right.get(n));
+                    if (op==9) w=a*b;
+                    else if (op==10) w=math.min(a,b);
+                    else if (op==11) w=math.max(a,b);
+                    else w=math.max(0.0,a-b);
+                }
+            }
+            values.set(n,w);
+        }
+        return values.get(result);
+    }
+}

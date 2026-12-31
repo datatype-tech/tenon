@@ -46,21 +46,9 @@ static int code(WPARAM k) {
     case VK_ESCAPE:
         return BACK_KEY | EXIT_KEY;
     case VK_TAB:
-        return NEXT_KEY;
-    case VK_F3:
-        return DEBUG_INFO;
-    case VK_F4:
-        return AA_KEY;
-    case VK_F5:
-        return FILTER_KEY;
-    case VK_F6:
-        return DEBUG_HOLD;
-    case VK_F9:
-        return VIEW_KEY;
+        return NEXT_KEY | (GetKeyState(VK_SHIFT) < 0 ? REVERSE_TAB : 0);
     case VK_F8:
         return PHOTO_KEY;
-    case VK_F7:
-        return DEBUG_STEP;
     case VK_F1:
         return PICTURE_KEY;
     case VK_F2:
@@ -78,6 +66,7 @@ void port_reset_keys(void) {
     active = XUSER_MAX_COUNT;
     port_rumble_route(NULL, active);
     memset(held, 0, sizeof(held));
+    input.shortcuts = 0;
     input.edge = (input.mouse & FIRE) ? RELEASE : 0;
     input.x = input.y = -1;
     input.forward = input.turn = 0;

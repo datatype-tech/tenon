@@ -1,0 +1,156 @@
+private var std=import("std");
+private var list=import("std.collections");
+private var index=import("engine.core.name_index");
+private var schema=import("engine.logic.schema");
+private var behavior=import("engine.behavior.schema");
+
+/** A compiled tree contains immutable defaults, compact edge ranges and resolved blackboard slots.
+ * @see engine.behavior.agent.Agent
+ */
+var Tree() => {
+    var error="";
+    var root= -1;
+    var ids=index.Index();
+    var variables=index.Index();
+    var labels=list.strings();
+    var initial=list.doubles();
+    var inputs=index.Index();
+    var fields=list.strings();
+    var input_slots=list.numbers();
+    var objects=list.strings();
+    var channels=list.strings();
+    var output_slots=list.numbers();
+    var names=list.strings();
+    var ops=list.strings();
+    var keys=list.strings();
+    var targets=list.numbers();
+    var sources=list.numbers();
+    var tests=list.strings();
+    var amounts=list.doubles();
+    var steps=list.doubles();
+    var reactive=list.bools();
+    var parent=list.numbers();
+    var begin=list.numbers();
+    var end=list.numbers();
+    var children=list.numbers();
+    private var parsed=false;
+
+    private var fail(reason) => { error=reason; return false; }
+
+    private var board(data) => {
+        if (data.kind()!="object" || data.length()>128) return this.fail("expected up to 128 blackboard keys");
+        for (i in 0..data.length()) {
+            const key=data.key(i);
+            const v=std.result(data.get(key).number());
+            if (!schema.name(key) || variables.has(key) || !v.ok || !behavior.bounded(v.value))
+                return this.fail("invalid or duplicate blackboard key "+key);
+            variables.put(key,i);
+            labels.push(key);
+            initial.push(v.value);
+        }
+        return true;
+    }
+
+    private var sensors(data) => {
+        if (data.kind()!="object" || data.length()>variables.length()) return this.fail("invalid inputs");
+        for (i in 0..data.length()) {
+            const key=data.key(i);
+            const v=std.result(data.get(key).string());
+            if (!variables.has(key) || inputs.has(key) || !v.ok || !behavior.input(v.value))
+                return this.fail("invalid or duplicate input "+key);
+            inputs.put(key,i);
+            fields.push(v.value);
+            input_slots.push(variables.get(key));
+        }
+        return true;
+    }
+
+    private var bindings(data) => {
+        if (data.kind()!="array" || data.length()>128) return this.fail("expected up to 128 bindings");
+        var seen=list.set();
+        for (i in 0..data.length()) {
+            const row=data.at(i);
+            if (!schema.fields(row,"|key|entity|field|")) return this.fail("invalid binding");
+            var f=import("engine.tml.fields").Fields(row);
+            const key=f.text("key","");
+            const entity=f.text("entity","");
+            const field=f.text("field","");
+            const name=entity+"."+field;
+            if (!variables.has(key) || !schema.name(entity) || seen.has(name) ||
+                (field!="visible" && field!="x" && field!="y" && field!="z"))
+                return this.fail("invalid or duplicate binding "+name);
+            seen.add(name);
+            objects.push(entity);
+            channels.push(field);
+            output_slots.push(variables.get(key));
+        }
+        return true;
+    }
+
+    private var compile(data) => {
+        if (data.kind()!="array" || data.length()<1 || data.length()>256) return this.fail("expected 1..256 nodes");
+        var links=list.strings();
+        for (i in 0..data.length()) {
+            var n=behavior.Node();
+            const reason=n.read(data.at(i),variables,inputs);
+            if (reason!="") return this.fail(n.id+": "+reason);
+            if (ids.has(n.id)) return this.fail("duplicate node "+n.id);
+            ids.put(n.id,i);
+            names.push(n.id);
+            ops.push(n.op);
+            keys.push(n.key);
+            targets.push(variables.get(n.key));
+            sources.push(variables.get(n.source));
+            tests.push(n.test);
+            amounts.push(n.amount);
+            steps.push(n.step);
+            reactive.push(n.reactive);
+            parent.push(-1);
+            begin.push(links.length());
+            for (child in n.children) links.push(child);
+            end.push(links.length());
+            if (links.length()>=data.length()) return this.fail("too many child links");
+        }
+        for (i in 0..data.length()) {
+            for (j in begin.get(i)..end.get(i)) {
+                const c=ids.get(links.get(j));
+                if (c<0 || parent.get(c)>=0) return this.fail("unknown or shared child "+links.get(j));
+                parent.set(c,i);
+                children.push(c);
+            }
+        }
+        return true;
+    }
+
+    /** Every node has exactly one path to the root, with a maximum of 32 levels. */
+    private var connect(name) => {
+        const top=ids.get(name);
+        if (top<0 || parent.get(top)>=0) return this.fail("invalid root");
+        for (i in 0..names.length()) {
+            var p=i;
+            var depth=1;
+            while (p!=top) {
+                p=parent.get(p);
+                depth++;
+                if (p<0 || depth>32) return this.fail("disconnected, cyclic or too deep at "+names.get(i));
+            }
+        }
+        root=top;
+        return true;
+    }
+
+    var parse(text) => {
+        if (parsed || text.bytes()>131072) return this.fail("tree already loaded or larger than 128 KiB");
+        parsed=true;
+        const doc=std.result(import("std.json").parse(text));
+        if (!doc.ok || !schema.fields(doc.value,"|version|root|blackboard|inputs|bindings|nodes|"))
+            return this.fail("invalid behavior tree");
+        var f=import("engine.tml.fields").Fields(doc.value);
+        if (f.number("version",0.0)!=1.0 || !f.has("blackboard") || !f.has("nodes"))
+            return this.fail("expected version 1, blackboard and nodes");
+        if (!this.board(doc.value.get("blackboard"))) return false;
+        if (f.has("inputs") && !this.sensors(doc.value.get("inputs"))) return false;
+        if (f.has("bindings") && !this.bindings(doc.value.get("bindings"))) return false;
+        return this.compile(doc.value.get("nodes")) && this.connect(f.text("root",""));
+    }
+}

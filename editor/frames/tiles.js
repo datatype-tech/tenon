@@ -13,7 +13,7 @@ const TenonTiles = (() => {
             integer(m.width,8192) && integer(m.height,8192) && m.width && m.height &&
             Math.max(m.width,m.height)>64 && typeof m.runs==='string' && m.runs.length<8192;
     }
-    // Validate dimensions, row counts and the entire run stream before drawing.
+    /** Validate dimensions, row counts and the entire run stream before drawing. */
     function decode({width:w,height:h,runs}) {
         const levels = [];
         let total=0;
@@ -106,7 +106,9 @@ const TenonTiles = (() => {
     function load() {
         note.textContent=note.dataset.omitted || '';
         const item=maps[image.selectedIndex];
-        if (!item || !decode(item)) {
+        const ready=item && decode(item);
+        TenonTileUsers.show(ready?item:null,slots);
+        if (!ready) {
             info.hidden=mip.hidden=true;
             if (item || !note.textContent) note.textContent='没有完整的瓦片分布记录。';
             return;
@@ -128,7 +130,9 @@ const TenonTiles = (() => {
         get('frame').textContent='#'+row.frame;
         for (const m of maps)
             image.add(new Option('材质 '+m.material+' · '+slots[m.slot]+' · 图 '+m.id,m.id));
-        if (maps.some(m=>String(m.id)===old)) image.value=old;
+        const active=TenonTileUsers.find(maps);
+        if (active) image.value=String(active.id);
+        else if (maps.some(m=>String(m.id)===old)) image.value=old;
         else {
             cell=-1;
             const missing=maps.find(m=>/[wlf]/.test(m.runs));
@@ -143,13 +147,14 @@ const TenonTiles = (() => {
     get('jump').onclick=()=>{
         const first=image.selectedIndex;
         const after=info.hidden ? 0 : layers[index].start+cell+1;
-        // Walk the current level, then coarser levels, then other images.
+        /** Walk the current level, then coarser levels, then other images. */
         for (let i=0;i<=maps.length;i++) {
             const k=(first+i)%maps.length;
             if (!decode(maps[k])) continue;
             const from=i ? 0 : after;
             const next=codes.slice(from).search(/[wlf]/);
             if (next<0) continue;
+            TenonTileUsers.reset();
             image.selectedIndex=k;
             const at=from+next;
             index=layers.findIndex(l=>at<l.start+l.count);
@@ -159,7 +164,7 @@ const TenonTiles = (() => {
         }
         load();
     };
-    image.onchange=()=>{cell=-1;load();};
+    image.onchange=()=>{TenonTileUsers.reset();cell=-1;load();};
     mip.onchange=()=>{cell=-1;select();};
     canvas.onpointerdown=e=>{
         if (!box) return;

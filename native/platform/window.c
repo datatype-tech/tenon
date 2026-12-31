@@ -2,6 +2,12 @@
 #include "../platform.h"
 #include "../render/scene.h"
 #include "input.h"
+#ifdef TENON_PRESENT
+#include "../render/vulkan/present.h"
+#endif
+#ifdef TENON_NGX
+#include "../render/vulkan/generation.h"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -11,7 +17,15 @@ static SDL_Window* window;
 static char* caption;
 static SDL_Surface* source;
 static uint8_t* pixels;
-static bool initialized, has_image;
+static bool initialized, has_image, direct, device_image;
+
+bool window_prepare_input(void) {
+#ifdef TENON_PRESENT
+    return !direct || present_input();
+#else
+    return true;
+#endif
+}
 
 bool window_active(void) {
     return window != NULL;
@@ -52,26 +66,33 @@ void tenon_platform_close(void) {
         return;
     tenon_platform_writing(0, 0, 0, 0);
     input_reset();
+#ifdef TENON_PRESENT
+    if (direct)
+        present_close();
+#endif
+    direct = false;
     SDL_DestroySurface(source);
     SDL_free(caption);
     caption = NULL;
     SDL_DestroyWindow(window);
     free(pixels);
     pixels = NULL;
-    has_image = false;
+    has_image = device_image = false;
     source = NULL;
     window = NULL;
     SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
     initialized = false;
 }
 
-int32_t tenon_platform_open(int32_t width, int32_t height, const char* title) {
+static int open_window(int32_t width, int32_t height, const char* title, bool vulkan) {
     if (initialized || !title || width <= 0 || height <= 0 || width > 8192 || height > 8192 ||
         (int64_t)width * height > 33177600)
         return 0;
+    direct = vulkan;
     initialized = SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
     if (initialized)
-        window = SDL_CreateWindow(title, width, height, SDL_WINDOW_RESIZABLE);
+        window = SDL_CreateWindow(title, width, height,
+                                  SDL_WINDOW_RESIZABLE | (vulkan ? SDL_WINDOW_VULKAN : 0));
     if (window)
         pixels = malloc((size_t)width * height * 3);
     if (pixels)
@@ -85,33 +106,26 @@ int32_t tenon_platform_open(int32_t width, int32_t height, const char* title) {
     return 1;
 }
 
-static bool same_pixels(SDL_Surface* surface) {
-    if (source->w != surface->w || source->h != surface->h)
-        return false;
-    SDL_Surface* rgb = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGB24);
-    if (!rgb)
-        return false;
-    bool matches = true;
-    for (int y = 0; y < source->h && matches; ++y) {
-        uint8_t* src = (uint8_t*)source->pixels + y * source->pitch;
-        uint8_t* dst = (uint8_t*)rgb->pixels + y * rgb->pitch;
-        matches = memcmp(src, dst, 3 * source->w) == 0;
-    }
-    SDL_DestroySurface(rgb);
-    return matches;
+int32_t tenon_platform_open(int32_t width, int32_t height, const char* title) {
+    return open_window(width, height, title, false);
 }
 
-static SDL_Rect viewport(const SDL_Surface* dst) {
-    float factor = fminf((float)dst->w / source->w, (float)dst->h / source->h);
-    int w = (int)roundf(source->w * factor), h = (int)roundf(source->h * factor);
-    return (SDL_Rect){(dst->w - w) / 2, (dst->h - h) / 2, w, h};
+int32_t tenon_platform_vulkan(int32_t width, int32_t height, const char* title, int32_t latency) {
+#ifdef TENON_PRESENT
+    if ((unsigned)latency > 3 || !open_window(width, height, title, true))
+        return 0;
+    present_prepare(window, width, height, latency);
+    return 1;
+#else
+    return 0;
+#endif
 }
 
 SDL_Window* text_viewport(SDL_Rect* rect) {
     SDL_Surface size = {0};
     if (!window || !source || !SDL_GetWindowSize(window, &size.w, &size.h))
         return NULL;
-    *rect = viewport(&size);
+    *rect = window_viewport(source, &size);
     return window;
 }
 
@@ -120,10 +134,11 @@ double tenon_platform_pointer(int32_t axis) {
     if (!window || !source || (unsigned)axis > 3 || !SDL_GetWindowSize(window, &w, &h) || w < 1 ||
         h < 1)
         return -1;
-    SDL_Surface* dst = SDL_GetWindowSurface(window);
-    if (!dst)
+    SDL_Surface size = {0};
+    if (!SDL_GetWindowSizeInPixels(window, &size.w, &size.h))
         return -1;
-    SDL_Rect r = viewport(dst);
+    SDL_Surface* dst = &size;
+    SDL_Rect r = window_viewport(source, dst);
     const int start = axis >= 2 ? 6 : 0;
     double x = tenon_platform_axis(1, start) * dst->w / w - r.x;
     double y = tenon_platform_axis(1, start + 1) * dst->h / h - r.y;
@@ -135,19 +150,23 @@ double tenon_platform_pointer(int32_t axis) {
 bool window_refresh(bool verify) {
     if (!has_image)
         return true;
-    // SDL invalidates the window surface on resize. Always acquire the current one.
-    SDL_Surface* dst = SDL_GetWindowSurface(window);
-    if (!dst)
-        return 0;
-    SDL_Rect region = viewport(dst);
-    int w = region.w, h = region.h;
-    if ((dst->w != w || dst->h != h) && !SDL_FillSurfaceRect(dst, NULL, 0))
-        return 0;
-    if (!SDL_BlitSurfaceScaled(source, NULL, dst, &region, SDL_SCALEMODE_LINEAR))
-        return 0;
-    if (verify && !same_pixels(dst))
-        return 0;
-    return SDL_UpdateWindowSurface(window);
+#ifdef TENON_PRESENT
+    if (direct)
+        return !verify && present_pixels(device_image ? NULL : pixels, true);
+#endif
+    return window_blit(window, source, verify);
+}
+
+int32_t tenon_platform_present_device(int64_t id, double exposure, int32_t tone) {
+#ifdef TENON_PRESENT
+    if (direct && window && source) {
+        int code = present_device_frame(rt_frame(id), exposure, tone);
+        if (code == 1)
+            has_image = device_image = true;
+        return code;
+    }
+#endif
+    return 2;
 }
 
 int32_t tenon_platform_present(int64_t id, int32_t channel, double exposure, int32_t tone,
@@ -160,7 +179,21 @@ int32_t tenon_platform_present(int64_t id, int32_t channel, double exposure, int
         return 0;
     if (!screen_ready(f, channel, exposure, tone))
         return 0;
+#ifdef TENON_NGX
+    bool shown = false;
+    if (channel == 0 && !verify && !generation_present(f, pixels, window_refresh, &shown))
+        return 0;
+#endif
+    device_image = false;
     memcpy(pixels, f->display, 3 * f->display_count);
     has_image = true;
+#ifdef TENON_NGX
+    if (shown)
+        return 1;
+#endif
+#ifdef TENON_PRESENT
+    if (direct)
+        return !verify && present_enabled(f->gpu) && present_pixels(pixels, false);
+#endif
     return window_refresh(verify != 0);
 }

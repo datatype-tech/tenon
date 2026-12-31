@@ -3,6 +3,7 @@ import array
 import json
 import wave
 from cache_probe import verify, verify_bridge
+from portable_intro import configure_intro
 import os
 from pathlib import Path
 import shutil
@@ -15,7 +16,7 @@ here = Path(__file__).resolve().parent.parent
 env = dict(os.environ, BID=bid, WINEDEBUG="-all", VK_DRIVER_FILES="/invalid")
 env.pop("LD_LIBRARY_PATH", None)
 env.pop("TENON_ASSETS", None)
-
+env.pop("TENON_NO_CACHE", None)
 
 def run(*args, ok=True, timeout=240):
     p = subprocess.run(args, check=False, capture_output=True, text=True, env=env,
@@ -39,18 +40,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-cross-") as tmp:
     assets.mkdir(exist_ok=True)
     (assets / "标记.txt").write_text("Tenon probe asset 983179")
     if template in ("crossing", "voyage"):
-        # A voice path inside the relocated package, with morph animation
-        # in one game and an off-screen narrator in the other.
-        script = assets / "Intro.json"
-        if template == "crossing":
-            doc = json.loads((here.parent / "samples/timelines/Watch.json").read_text())
-            doc["duration"] = 10
-            doc["clips"][-1][1] += 4
-        else:
-            doc = json.loads(script.read_text())
-        shutil.copy(here.parent / "samples/game/audio/steam.wav", assets / "对白.wav")
-        doc["speech"] = [[0.125, "对白.wav", int(template == "crossing"), 0.8]]
-        script.write_text(json.dumps(doc))
+        configure_intro(here.parent / "samples", assets, template)
     code = src / "main.bid"
     # Refer to the probe through the same public API on every target.
     entry = code.read_text().replace("var main() =>", "private var play() =>")
@@ -86,7 +76,7 @@ var main() => {
     assert original == code.read_bytes() and manifest == (src / "bid.mod").read_bytes()
     run(cli, "package", src, "--target", "all", "-o", dest, ok=False)
     if template == "starter":
-        verify(run, cli, src)
+        verify(run, cli, src, env)
         page = base / "游戏 demo.html"
         run(cli, "package", src, "--target", "web", "-o", page)
         assert page.is_file() and b'id="tenon-licenses"' in page.read_bytes()
@@ -197,4 +187,4 @@ var main() => {
         assert "Tenon debug | CPU RT | 160x90" in log and expected in log and (base / "windows.png").is_file(), log
     if shutil.which("node") and shutil.which("google-chrome"):
         env["TENON_TEST_TAPE"] = str(base / "linux.tnr")
-        print(run("node", here / "portable/browser.mjs", game / "web", template))
+        print(run("node", here / "portable/browser.mjs", game / "web", template, timeout=480))

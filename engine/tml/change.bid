@@ -13,7 +13,7 @@ private var editable(key,v) => {
     if (key=="collider") {
         if (v.kind()!="string") return false;
         const shape=v.string();
-        return shape=="none" || shape=="box" || shape=="cylinder" || shape=="capsule" || shape=="sphere";
+        return shape=="none" || shape=="terrain" || shape=="box" || shape=="cylinder" || shape=="capsule" || shape=="sphere";
     }
     if (key=="collider_size") {
         if (v.kind()!="array" || v.length()!=3) return false;
@@ -30,7 +30,8 @@ private var editable(key,v) => {
                    "intensity","range","radius","scattering","inner","outer","angle","width","height","yaw"]) {
         if (field==key) return number(v);
     }
-    return key=="material" && v.kind()=="string" && names.valid_name(v.string());
+    return (key=="material" || import("engine.assets.map_links").source_key(key)) &&
+        v.kind()=="string" && names.valid_name(v.string());
 }
 
 private var initial(kind,material) => {
@@ -49,8 +50,8 @@ private var initial(kind,material) => {
     return " type="+kind+"; pos=0,0.5,0; size=1,1,1; color=0.45,0.45,0.45; roughness=0.4; ";
 }
 
-// Edits operate on the same Unicode token ranges as the TML loader.
-// Never accept arbitrary source fragments or paths from the editor.
+/** Edits operate on the same Unicode token ranges as the TML loader.
+ * Never accept arbitrary source fragments or paths from the editor. */
 var apply(text,filename,patch) => {
     if (patch.kind()!="object") return "";
     var doc=tml.Level(text,filename);

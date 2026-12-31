@@ -2,11 +2,17 @@
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import signal
+import sys
 import threading
 import time
 from urllib.parse import urlsplit
 
-from rooms import RATE, Rejected, Rooms
+if __package__ in (None, ""):
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from network.rooms import RATE, Rejected, Rooms
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -66,16 +72,26 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, origins):
+    def __init__(self, address, origins, record=None):
         self.slots = threading.BoundedSemaphore(64)
         self.origins = frozenset(origins)
-        self.rooms = Rooms()
+        self.rooms = Rooms(record)
+        self.stopping = False
         self.started = time.monotonic()
         super().__init__(address, Handler)
+
+    def stop(self, *_):
+        self.stopping = True
+
+    def server_close(self):
+        self.rooms.close()
+        super().server_close()
 
     def service_actions(self):
         with self.rooms.lock:
             self.rooms.advance(int((time.monotonic() - self.started) * RATE))
+        if self.stopping:
+            raise KeyboardInterrupt
 
     def process_request(self, request, address):
         if not self.slots.acquire(blocking=False):
@@ -100,10 +116,14 @@ class Server(ThreadingHTTPServer):
 
 
 def main():
+    if sys.argv[1:2] == ["history"]:
+        from network.room_report import main as history
+        return history(sys.argv[2:])
     parser = argparse.ArgumentParser(prog="tenon room", description=__doc__)
     parser.add_argument("--port", default=27810, type=int, help="use 0 to allocate an unused local port")
     parser.add_argument("--listen", default="127.0.0.1", help="IPv4 address of the game server")
     parser.add_argument("--origin", action="append", default=[], help="allowed Web game origin, repeatable")
+    parser.add_argument("--records", help="append anonymous summaries of closed rounds to a SQLite file")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("port outside 0..65535")
@@ -111,14 +131,30 @@ def main():
         parsed = urlsplit(value)
         if parsed.scheme not in ("http", "https") or not parsed.hostname or value != f"{parsed.scheme}://{parsed.netloc}":
             parser.error("expected an origin such as http://127.0.0.1:8080")
+    archive = None
+    if args.records:
+        import sqlite3
+        from network.room_archive import Archive
+        try:
+            archive = Archive(args.records)
+        except (ValueError, OSError, sqlite3.Error) as error:
+            parser.error(str(error))
     try:
-        with Server((args.listen, args.port), args.origin) as server:
+        with Server((args.listen, args.port), args.origin, archive.append if archive else None) as server:
+            signal.signal(signal.SIGTERM, server.stop)
+            signal.signal(signal.SIGINT, server.stop)
             print(f"Tenon room | {RATE} Hz | http://{args.listen}:{server.server_port}/room", flush=True)
             server.serve_forever(1 / RATE)
     except KeyboardInterrupt:
         pass
     except OSError as error:
         parser.error(str(error))
+    finally:
+        if archive:
+            try:
+                archive.close()
+            except OSError as error:
+                parser.error(str(error))
 
 
 if __name__ == "__main__":

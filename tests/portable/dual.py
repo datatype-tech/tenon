@@ -33,6 +33,14 @@ with tempfile.TemporaryDirectory(prefix="tenon-dual-") as work:
     game = root / "View"
     run(cli, "init", game)
     shutil.copyfile(source.with_suffix(".bid"), game / "game.bid")
+    (game / "assets").mkdir(exist_ok=True)
+    buttons = [
+        {"id": "Guard", "tab": 2, "type": "button", "action": "guard", "x": 152, "y": 8, "w": 50, "h": 24},
+        {"id": "Jump", "tab": 3, "type": "button", "action": "jump", "x": 8, "y": 8, "w": 50, "h": 24},
+        {"id": "Dash", "tab": 1, "type": "button", "action": "dash", "x": 80, "y": 8, "w": 50, "h": 24}]
+    (game / "assets/tenon.hud.json").write_text(json.dumps({"version": 1, "widgets": buttons}))
+    profile = {"version": 1, "bindings": [["Space", "pause"], ["PadCross", "left"]]}
+    (game / "assets/tenon.controls.json").write_text(json.dumps(profile))
     for target in ("linux-live", "windows", "linux", "web"):
         run(cli, "build", game, "--release", "--target", target)
     build = game/"build"

@@ -1,5 +1,6 @@
 #include "draw.h"
 #include "panorama.h"
+#include "environment.h"
 
 static unsigned hash(unsigned k) {
     k ^= k >> 16;
@@ -33,7 +34,8 @@ V3 port_background(V3 d) {
         return add(sky, scale(vec(176, 214, 215), sat((stars - 0.93f) * 14) * lift));
     }
     V3 tint = view.mode == 2 ? vec(255, 172, 83) : vec(211, 226, 255);
-    if (view.stars >= 0) tint = view.solar;
+    if (view.stars >= 0)
+        tint = view.solar;
     if (view.stars > 0 && d.y > 0.01f) {
         float a = 184 / (1 + d.y);
         float sparkle = noise(a * d.x, a * d.z);
@@ -82,4 +84,34 @@ void port_precipitation(void) {
                 p[1] = blend(p[1], 0xe5f8ff, 128);
         }
     }
+}
+
+int32_t tenon_environment_begin(int64_t frame, int32_t active, double time, double speed,
+                                double rain, double cloud, double flash, double density,
+                                double start) {
+    if (frame != 1)
+        return 0;
+    view.fog = active ? density : view.mode == 8 ? 0.034f : 0.0f;
+    view.fog_start = start;
+    view.flash = flash;
+    view.stars = -1;
+    view.daylight = 1;
+    view.solar = vec(0, 0, 0);
+    view.overcast = active ? sat((cloud - 0.55f) * 2.2f) : 0;
+    if (view.mode == 8)
+        view.horizon = vec(41, 93, 112);
+    view.sun = view.lights && !view.light[0].kind ? scale(view.light[0].d, -1)
+                                                  : unit(vec(0.3f, 0.4f, -0.86f));
+    return 1;
+}
+
+int32_t tenon_environment_cycle(int64_t frame, double stars, double fill, double r, double g,
+                                double b) {
+    if (frame != 1 || !(stars >= 0 && stars <= 1 && fill >= 0 && fill <= 1 && r >= 0 && r <= 5 &&
+                        g >= 0 && g <= 5 && b >= 0 && b <= 5))
+        return 0;
+    view.stars = stars;
+    view.solar = scale(vec(sqrtf(r), sqrtf(g), sqrtf(b)), 255);
+    view.daylight = sqrtf(fill);
+    return 1;
 }

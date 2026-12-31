@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-/* Owned by a frame handle. Supply absolute output paths. The staging directory
+/** Owned by a frame handle. Supply absolute output paths. The staging directory
  * must not exist. Send the final, UI-composited display pass in top-down order. */
 int32_t tenon_movie_open(int64_t id, const char* folder, const char* file, int32_t width,
                          int32_t height, double fps);

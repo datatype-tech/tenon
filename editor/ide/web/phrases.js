@@ -1,4 +1,6 @@
-export const phrases={
+import {english} from './project-language.js'
+
+export const phrases=english()?{}:{
     '$ unchanged lines':'展开 $ 行未改动内容',
     'Find':'查找','Replace':'替换','next':'下一项','previous':'上一项','all':'全选','match case':'区分大小写',
     'regexp':'正则','by word':'全词','replace':'替换','replace all':'全部替换','close':'关闭','go to line':'转到行',

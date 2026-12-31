@@ -1,5 +1,6 @@
 #ifndef __wasm__
 #include "monitor.h"
+#include "neural.h"
 #include "desktop.h"
 #include "panel.h"
 #include "inspect.h"
@@ -68,6 +69,10 @@ static void draw(const GraphicsPanel* p, bool hold, int extra) {
     }
     panel_box(p, 18, 163, 270, 1, 0x4a525e, 206);
     TraceGrid g = trace_grid();
+    if (neural.active && !port_channel) {
+        g.columns = neural.width;
+        g.rows = neural.height;
+    }
     snprintf(line, sizeof line, "%d x %d", screen.width, screen.height);
     panel_text(p, 18, 184, 13, WHITE, line, 0);
     snprintf(line, sizeof line, "%d x %d rays", g.columns, g.rows);
@@ -83,12 +88,15 @@ static void draw(const GraphicsPanel* p, bool hold, int extra) {
         snprintf(line, sizeof line, "Pass %d/%d", metrics.pass, metrics.passes);
     panel_text(p, 288, 206, 12, MINT, line, 2);
     int total = (int)tenon_pages_total(0);
-    if (total)
+    if (neural.active && !port_channel)
+        snprintf(line, sizeof line, "%s    #%llu    %llu resets", port_aa_label(),
+                 (unsigned long long)neural.evaluations, (unsigned long long)neural.resets);
+    else if (total)
         snprintf(line, sizeof line, "Pages  %d/%d    %d KiB    %d pending",
                  (int)tenon_pages_total(4), total, (int)(tenon_pages_total(2) / 1024),
                  (int)tenon_pages_total(8));
     else
-        snprintf(line, sizeof line, "%s     AF %dx     FX %d     %s", port_aa[config[ANTIALIAS]],
+        snprintf(line, sizeof line, "%s     AF %dx     FX %d     %s", port_aa_label(),
                  config[ANISOTROPY], config[EFFECTS], port_looks[config[FILTER]]);
     panel_text(p, 18, 228, 12, MUTED, line, 0);
     if (metrics.gpu_mask)
@@ -109,8 +117,8 @@ static void draw(const GraphicsPanel* p, bool hold, int extra) {
     panel_text(p, 288, 261 + extra, 12, WHITE, line, 2);
 }
 
-// Both window backends present synchronously. Preserve just the painted
-// rectangle so the debug HUD never enters captures or a subsequent frame.
+/** Both window backends present synchronously. Preserve just the painted
+ * rectangle so the debug HUD never enters captures or a subsequent frame. */
 bool port_display(bool hold) {
     if (!port_debug)
         return port_present();

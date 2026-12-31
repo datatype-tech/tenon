@@ -1,0 +1,125 @@
+/** Check the final animated shoe against fresh world rays at its actual contact points. */
+private var test=import("std.test");
+private var args=import("std.process");
+private var json=import("std.json");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var fk=import("engine.animation.motion");
+private var p=import("engine.physics.world");
+private var fit=import("engine.animation.foot_fit");
+private var path=import("engine.animation.match_path");
+private var near(a,b) => math.abs(a-b)<1e-5;
+private const zero=[0.0,0.0,0.0];
+
+private var check(rig,doc,mode,hz) => {
+    rig.reset();
+    var player=import("engine.animation.matching").Matcher();
+    if (!player.load(rig,doc)) return false;
+    var space=p.Space();
+    if (!space.open_with(zero,mode)) return false;
+    const floor=space.box(p.fixed,[2.0,-0.3,3.0],[3.0,0.6,3.0],0.0);
+    const step=space.box(p.fixed,[2.56,0.03,3.0],[1.0,0.06,2.0],0.0);
+    if (floor<=0 || step<=0) return false;
+    const dt=1.0/double(hz);
+    const a=player.plan.support;
+    var checked=0; var low=0; var high=0;
+    var worst=1e9;
+    for (i in 0..hz) {
+        if (!a.sole.cast(space,[2.0,0.0,3.0],90.0) ||
+            !player.advance(rig,dt,0.0,0.0,0.0)) return false;
+        for (j in 0..2) {
+            if (!a.sole.active(j)) return false;
+            if (a.weight(j)<1.0) continue;
+            const end=a.ends.get(j);
+            const t=fk.joint(rig,end);
+            const rest=fk.chain(rig.skeleton,rig.skeleton.rest,end);
+            const pose=m.compose(t,m.inverse(rest));
+            var nearest=1e9;
+            for (k in 0..a.sole.shape.count) {
+                const offset=[rest[3]+a.sole.shape.x(k),0.0,rest[11]+a.sole.shape.z(k)];
+                const foot=m.point(pose,offset);
+                const hit=space.cast([2.0+foot[2],0.5,3.0-foot[0]],[0.0,-1.0,0.0],0);
+                const y=0.5-hit;
+                if (!near(y,a.sole.height(j,k))) return false;
+                const clearance=foot[1]-y;
+                nearest=math.min(nearest,clearance);
+                worst=math.min(worst,clearance);
+                if (near(y,0.0)) low++;
+                if (near(y,0.06)) high++;
+                checked++;
+            }
+            if (!near(nearest,0.0)) return false;
+        }
+    }
+    print("sole | solver {num} | {num} Hz | {num} probes | {num} low | {num} high | min {double} m\n",
+        mode,hz,checked,low,high,worst);
+    if (low<hz || high<hz || checked<hz*7 || worst< -1e-5) return false;
+    if (!a.sole.cast(space,[5.0,0.0,3.0],0.0) || !player.advance(rig,dt,0.0,0.0,0.0) ||
+        a.sole.active(0) || a.surfaces.id(0)!=-1 || a.locked(0) || a.locked(1)) return false;
+    space.close();
+    return player.advance(rig,dt,0.0,0.0,0.0) && a.surfaces.id(0)==0;
+}
+
+private var manual(rig,doc) => {
+    rig.reset();
+    var player=import("engine.animation.matching").Matcher();
+    if (!player.load(rig,doc)) return false;
+    const a=player.plan.support;
+    const dt=1.0/60.0;
+    const h=[0.02,0.06,0.09,0.0,0.02];
+    const shift=path.steer(0.05,0.0,2.0,dt);
+    if (a.sole.samples(2,31,h,shift) || a.sole.samples(1,0,h,shift) ||
+        a.sole.samples(1,31,[0.0],shift) || a.sole.samples(1,31,h,[0.0,0.0,0.0]) ||
+        a.sole.samples(0,31,[0.0,0.0,0.0,0.0,0.6],shift)) return false;
+    for (i in 0..35) {
+        if (!a.sole.samples(0,31,h,shift) || !player.advance(rig,dt,0.0,0.0,0.0)) return false;
+        if (a.sole.active(1) || !a.sole.active(0) || a.surfaces.id(0)!=31) return false;
+    }
+    if (!a.locked(0) || !a.locked(1) || player.plan.support.samples<10 || player.plan.support.slip>1e-5 || a.surfaces.normal(0)[0]>=-0.1) return false;
+    const g=fit.gap;
+    if (!a.sole.samples(0,31,[g,g,g,g,g],shift) || !player.advance(rig,dt,0.0,0.0,0.0)) return false;
+    return !a.locked(0) && a.locked(1) && !a.sole.active(0) && a.surfaces.id(0)==-1;
+}
+
+private var subset() => {
+    var f=fit.Fit();
+    const g=fit.gap;
+    f.heights=[0.0,0.06,0.06,0.0,0.0];
+    if (!f.fit() || !near(f.lift(0.0)+f.pitch*f.toe,0.06) ||
+        !near(f.lift(0.0)-f.pitch*f.heel,0.0)) return false;
+    f.heights=[g,0.05,g,g,g];
+    if (!f.fit() || !near(f.vertical,1.0) || !near(f.lift(0.1),0.15)) return false;
+    f.heights=[g,0.1,0.12,g,g];
+    if (!f.fit() || !near(f.side,0.2) || !near(f.pitch,0.0)) return false;
+    f.heights=[0.5,-0.5,0.5,-0.5,0.5];
+    if (!f.fit() || !near(f.vertical,0.5)) return false;
+    for (i in 0..5) if (f.lift(0.0)+f.side*f.x(i)+f.pitch*f.z(i)<f.heights[i]-1e-9) return false;
+    var planes=import("engine.animation.foot_surface").Planes();
+    planes.add();
+    for (i in 0..360) {
+        const a=m.radians(double(i));
+        if (!planes.hit(0,9,zero,f.normal([math.sin(a),0.0,math.cos(a)]),path.origin)) return false;
+    }
+    return true;
+}
+
+var main() => {
+    var model=import("engine.assets.gltf").Import(args.arg(1));
+    const text=import("std.fs").read(args.arg(2));
+    const doc=json.parse(text.replace("\"feet\":","\"sole\":{}, \"feet\":"));
+    test.assert(model.error=="","Courier imported");
+    var f=fit.Fit();
+    test.assert(!f.read(json.parse("{\"toe\":0}")) && !f.read(json.parse("{\"side\":0.1}")),
+        "reject degenerate and unknown dimensions");
+    test.assert(subset(),"one and two contacts, capped tilt and clearance");
+    test.assert(manual(model.scene.rig,doc),"asymmetric moving platform, explicit miss and flat fallback");
+    for (hz in [30,60,120]) for (mode in [p.shared,p.jolt])
+        test.assert(check(model.scene.rig,doc,mode,hz),"rotated step and gap");
+    const profile="{\"points\":[[-0.045,-0.065],[-0.055,0.13],[-0.03,0.17],"+
+        "[0.03,0.17],[0.055,0.13],[0.045,-0.065]]}";
+    const outline=json.parse(text.replace("\"feet\":","\"sole\":"+profile+", \"feet\":"));
+    for (hz in [30,60,120]) for (mode in [p.shared,p.jolt])
+        test.assert(check(model.scene.rig,outline,mode,hz),"custom outline on a rotated step");
+    model.scene.release();
+    return test.report();
+}

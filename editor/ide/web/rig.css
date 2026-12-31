@@ -1,0 +1,59 @@
+.rig-editor{width:100%;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  container:rig/inline-size;background:#17191e;color:var(--fg);user-select:none}
+.rig-tools,.rig-timeline{background:var(--pane);padding:7px 10px;border-bottom:1px solid var(--line);gap:6px}
+.rig-tools select{width:min(32%,188px);height:29px;background:var(--lift);border-color:var(--edge)}
+.rig-tools button{padding-inline:7px;flex:none}
+.rig-tools button[aria-pressed=true],.rig-timeline button[aria-pressed=true],.rig-item button[aria-pressed=true]{
+  color:var(--accent);background:var(--selected)}
+.rig-stage{position:relative;overflow:hidden;container-type:size;display:grid;place-items:center;
+  background-image:radial-gradient(#fff1 .8px,transparent .8px);background-size:15px 15px}
+.rig-stage img{display:block;object-fit:contain;width:min(100cqw,100cqh);height:min(100cqw,100cqh);grid-area:1/1}
+.rig-stage img:not([src]){visibility:hidden}
+.rig-overlay{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.rig-overlay:active{cursor:grabbing}
+.rig-pending.floating,.rig-info.floating{font-size:12px;padding:6px 10px;bottom:10px;pointer-events:none;max-width:93%}
+.rig-fit.floating{left:11px;top:11px;pointer-events:none;color:#8ce8d3;max-width:calc(100% - 22px);
+  padding:6px 10px;font:11px var(--code);font-variant-numeric:tabular-nums}
+.rig-fit.floating.warning{color:var(--warm)}
+.rig-info.floating{left:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rig-pending.floating{bottom:auto;top:11px;z-index:1;right:11px;overflow-wrap:anywhere}
+.rig-timeline{border-top:1px solid var(--line);border-bottom:0;padding-block:10px}
+.rig-timeline .rig-clock{width:71px;text-align:right}
+.rig-rail{position:relative;display:flex;align-items:flex-start;height:39px;flex:1;padding-inline:3px}
+.rig-rail input{width:100%;height:20px;padding:0;margin:0;accent-color:var(--accent);border:0;background:none}
+.rig-marks{height:18px;position:absolute;top:21px;left:11px;right:11px;background:
+  repeating-linear-gradient(90deg,var(--edge) 0 1px,transparent 1px 10%) left/100% 5px no-repeat}
+.rig-marks button{height:20px;width:20px;position:absolute;padding:0;transform:translateX(-50%);color:var(--warm)}
+.rig-marks button[aria-pressed=true] .icon{fill:currentColor}
+.rig-item button{justify-content:flex-start;padding:4px 7px}
+.rig-add label select,.rig-add label input{width:66%}
+.rig-add label span{min-width:64px}
+.rig-map-dialog{width:min(560px,92vw)}
+.rig-mapping{min-height:0}
+.rig-map-list{overflow:auto;padding:4px;height:min(50vh,460px)}
+.rig-map-list .rig-field{flex:none}
+.rig-map-list select[aria-invalid=true]{border-color:var(--accent)}
+.rig-field{gap:10px;min-width:0}
+.rig-field>span{width:78px;flex:none;color:var(--sub);font-size:12px}
+.rig-field :is(select,input){min-width:0;height:28px}
+.rig-field input[type=range]{padding:0;background:transparent;accent-color:var(--accent);border:0}
+.rig-field input[type=checkbox]{margin:0;height:18px}
+.rig-field output{font-size:12px;width:38px;text-align:right;color:var(--warm)}
+.rig-map-list .rig-field>span{width:36%;color:var(--fg)}
+.rig-axes .rig-field{flex:1;gap:3px;min-width:0}
+.rig-axes .rig-field span{width:9px;color:var(--red);font-size:11px}
+.rig-axes .rig-field:nth-child(2) span{color:var(--green)}
+.rig-axes .rig-field:nth-child(3) span{color:var(--blue)}
+.rig-axes input{padding-inline:5px;appearance:textfield;font:11px var(--code)}
+.rig-axes input::-webkit-inner-spin-button{-webkit-appearance:none}
+@container rig (width < 580px){
+  .rig-tools .solid span,.rig-timeline span{display:none}
+  .rig-tools .solid{width:29px}
+  .rig-tools,.rig-timeline{padding-inline:5px;gap:3px}
+  .rig-timeline .row{gap:2px}
+  .rig-timeline .rig-clock{width:53px;padding-inline:4px}
+}
+@container rig (width < 366px){
+  .rig-tools button[title="重新载入模型"]{display:none}
+  .rig-timeline .square,.rig-tools .square{width:25px}
+}

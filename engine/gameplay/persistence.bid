@@ -1,7 +1,7 @@
 private var fs=import("std.fs");
 
-// The temporary file shares a filesystem with the destination. Readers see
-// either the old document or the complete replacement.
+/** The temporary file shares a filesystem with the destination. Readers see
+ * either the old document or the complete replacement. */
 var stage(file) => file+".new";
 var replace(file,ok) => {
     const temp=stage(file);

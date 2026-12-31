@@ -3,9 +3,9 @@
 #include "scene.h"
 #include <math.h>
 
-// Inverse Gram matrix of the two triangle edges projected perpendicular
-// to the ray, scaled by the squared width of a pixel at the hit point.
-// Store both UV sets in edge form. Each material slot may transform them.
+/** Inverse Gram matrix of the two triangle edges projected perpendicular
+ * to the ray, scaled by the squared width of a pixel at the hit point.
+ * Store both UV sets in edge form. Each material slot may transform them. */
 typedef struct {
     Vec4 du, dv;
     float aa, ab, bb;
@@ -28,8 +28,8 @@ static inline MapAxis map_delta(Vec4 p, const Texture* t, const Mapping* op) {
     return q;
 }
 
-// Select the major eigenvector of the projected footprint in texels.
-// Widen the mip if the requested tap budget cannot cover the long axis.
+/** Select the major eigenvector of the projected footprint in texels.
+ * Widen the mip if the requested tap budget cannot cover the long axis. */
 static inline int map_kernel(const MapCone* c, const Texture* t, const Mapping* op, float* span,
                              float* step_x, float* step_y) {
     const MapAxis a = map_delta(c->du, t, op), b = map_delta(c->dv, t, op);

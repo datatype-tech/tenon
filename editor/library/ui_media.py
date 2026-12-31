@@ -1,4 +1,4 @@
-"""File references in the game overlay and relative speech cues in a timeline."""
+"""File references in the game overlay and relative audio cues in a timeline."""
 import json
 from pathlib import Path
 
@@ -31,18 +31,19 @@ def items(name, doc):
                     raise ValueError(f"{name} 图片需要 src 和 id")
                 yield widget, "src", "src", widget["id"]
     else:
-        speech = doc.get("speech", [])
-        if not isinstance(speech, list):
-            raise ValueError(f"{name} 的语音列表无效")
-        for cue in speech:
-            if not isinstance(cue, list) or len(cue) < 2 or type(cue[0]) not in (int, float):
-                raise ValueError(f"{name} 的语音提示无效")
-            yield cue, 1, "speech", str(cue[0]) + " s"
+        for label in ("speech", "music", "effects", "ambience"):
+            cues = doc.get(label, [])
+            if not isinstance(cues, list):
+                raise ValueError(f"{name} 的音轨列表无效")
+            for cue in cues:
+                if not isinstance(cue, list) or len(cue) < 2 or type(cue[0]) not in (int, float):
+                    raise ValueError(f"{name} 的片段无效 · {label}")
+                yield cue, 1, label, str(cue[0]) + " s"
 
 
 def checked(value, tag):
     font = tag in ("latin", "han")
-    audio = tag == "speech"
+    audio = tag in ("speech", "music", "effects", "ambience")
     formats = (".ttf", ".otf") if font else (".wav", ".ogg") if audio else (".png", ".jpg", ".jpeg")
     if (not isinstance(value, str) or not value.lower().endswith(formats) or
             len(value.encode()) > (1024 if audio else 512) or

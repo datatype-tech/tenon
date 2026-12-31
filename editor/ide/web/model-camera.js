@@ -1,8 +1,8 @@
-import {api,clamp,debounce} from './core.js'
+import {tr,api,clamp,debounce} from './core.js'
 import {move} from './camera.js'
 
-// Use the same ray tracer for orbit feedback. Only request a new small
-// frame when the last one finished. Pointer up always submits the full view.
+/** Use the same ray tracer for orbit feedback. Only request a new small
+ * frame when the last one finished. Pointer up always submits the full view. */
 export function gestures(stage,t,render,present,caption,pause) {
     const {shot}=t
     const zoom=debounce(render,160)
@@ -24,7 +24,7 @@ export function gestures(stage,t,render,present,caption,pause) {
         try {
             const frame=await api('model',{path:t.path,width:320,...shot,camera:camera(g)})
             if(drag===g&&stage.isConnected)present(frame)
-        }catch{} // The committed request displays errors.
+        }catch{} /** The committed request displays errors. */
         finally{
             working=false
             if(drag===g&&revision!==g.step)requestAnimationFrame(()=>preview(g))
@@ -56,7 +56,7 @@ export function gestures(stage,t,render,present,caption,pause) {
         if(!g.step&&motion<3)return
         if(!g.step)pause()
         g.step++
-        caption.textContent=(g.extra?'双指缩放':g.pan?'平移':'环绕')+'   ·   松开以精修'
+        caption.textContent=(g.extra?tr('双指缩放','Pinch to zoom'):g.pan?tr('平移','Translation'):tr('环绕','Orbit'))+tr('   ·   松开以精修','   ·   Release to refine')
         if(performance.now()-last>=70){last=performance.now();preview(g)}
     }
     stage.onpointerup=e=>{

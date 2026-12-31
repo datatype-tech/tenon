@@ -1,0 +1,43 @@
+private var keys=import("engine.animation.state_graph").keys;
+private const zero=[0.0,0.0,0.0];
+private var valid(rgb) => rgb[0]>=0.0 && rgb[0]<=1.0 && rgb[1]>=0.0 && rgb[1]<=1.0 &&
+    rgb[2]>=0.0 && rgb[2]<=1.0;
+
+/** Optional water plane in the same local frame as the terrain. Its level can
+ * exclude submerged cells during navigation baking without modifying the field.
+ */
+var Water() => {
+    var enabled=false;
+    var height=0.0;
+    private var extent=0.0;
+    private var color=zero;
+    private var tint=zero;
+    private var roughness=0.0;
+    private var metallic=0.0;
+
+    var read(doc,grid) => {
+        if (!keys(doc,"|height|extent|color|tint|roughness|metallic|")) return false;
+        var f=import("engine.tml.fields").Fields(doc);
+        height=f.number("height",grid.base);
+        extent=f.number("extent",grid.span);
+        color=f.vec("color",[0.021,0.225,0.317]);
+        tint=f.vec("tint",[0.043,0.41,0.47]);
+        roughness=f.number("roughness",0.19);
+        metallic=f.number("metallic",0.26);
+        if (f.error!="" || !valid(color) || !valid(tint) ||
+            !(height>=grid.base-grid.relief && height<=grid.base+grid.relief &&
+            extent>=grid.span && extent<=100000.0 && roughness>=0.0 && roughness<=1.0 &&
+            metallic>=0.0 && metallic<=1.0)) return false;
+        enabled=true;
+        return true;
+    }
+
+    var bind(scene,parent) => {
+        if (!enabled) return true;
+        const pattern=import("engine.assets.surface_maps").pattern("stone");
+        const material=scene.surface(color,metallic,roughness,0.0,1.5,zero,pattern,1.74,tint,0.21);
+        if (material<0) return false;
+        return scene.add(scene.world.name(parent)+"_Water",parent,"plane",material,
+            [0.0,height,0.0],zero,[extent,1.0,extent])>0;
+    }
+}

@@ -1,6 +1,6 @@
-// Static workspaces have no thumbnail server. Share the viewport worker,
-// limit background work to one visible tile and keep only compressed images.
-import {api,query,on,fileIcon,state as S,ext,typeOf,el,url,demo,span} from './core.js'
+/** Static workspaces have no thumbnail server. Share the viewport worker,
+ * limit background work to one visible tile and keep only compressed images. */
+import {api,query,on,source,fileIcon,state as S,ext,typeOf,el,url,demo,span} from './core.js'
 import {assetPath,readAsset} from './surface-asset.js'
 import {studio} from './surface-studio.js'
 
@@ -12,8 +12,11 @@ export function thumbnail(f,parent) {
         image.alt='';image.loading='lazy';image.draggable=false
         image.onerror=()=>image.replaceWith(fileIcon(f,32))
         if(type==='material')return miniature(f,parent,image)
-        const src=f.path===S.scene?.path?S.scene.photo:url(type==='image'?'media':'thumbnail',f.path)
-        if(demo&&src==='mark.svg')return miniature(f,parent,image)
+        const src=f.path===S.scene?.path?S.scene.photo:url(type==='image'?'media':'thumbnail',f.path,{tile:1})
+        if(demo&&src==='mark.svg'){
+            if(type==='image'){parent.append(fileIcon(f,32));return}
+            return miniature(f,parent,image)
+        }
         image.src=src
         parent.append(image)
     }else if(type==='font')parent.append(span('Aa','specimen'))
@@ -49,7 +52,7 @@ function uri(blob){
 async function preview({kind,path}){
     const options={path,thumbnail:true,width:224}
     if(assetPath(path)){
-        const props=readAsset((await api(query('document',path))).text,path)
+        const props=readAsset((await api(query('document',path))).text,path,source)
         const text=studio('TenonFinish.tnm',props)
         const result=await api('scene',{...options,swatch:true,text,force:true})
         return result.blob?uri(result.blob):'data:image/png;base64,'+result.image

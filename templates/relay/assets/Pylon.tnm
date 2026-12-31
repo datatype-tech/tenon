@@ -1,0 +1,40 @@
+level Pylon {
+    entity Paint { type=material; color=0.692,0.733,0.708; metallic=0.12; roughness=0.28; }
+    entity Titanium { type=material; color=0.07,0.105,0.149; metallic=0.56; roughness=0.27; }
+    entity Rescue { type=material; color=0.976,0.085,0.014; roughness=0.21; }
+    entity Light { type=material; color=1,0.7,0.4; emission=5,2.12,0.44; }
+    entity Side0 { type=group; pos=-6,0,0; rot=0,0,-9;
+        entity Mast0 { type=bevel; pos=0,3,0; size=0.826,15.62,1.19; material=Paint; }
+        entity Band0 { type=box; pos=0,8.42,0; size=0.837,1.57,1.21; material=Rescue; }
+        entity Crown0 { type=bevel; pos=0,10.887,0; size=0.861,0.19,1.23; material=Titanium; }
+        entity Beacon0 { type=box; pos=0,11.025,0; size=0.794,0.10,1.16; material=Light; }
+        entity Pin0 { type=bevel; pos=0,1.07,0.61; size=0.47,11.15,0.17; material=Titanium; }
+        entity Guide0 { type=box; pos=0,3.02,0.699; size=0.037,6.42,0.042; material=Light; }
+        entity Truss0 { type=box; pos=0,4.25,4.8; size=0.084,13.78,0.084; rot=-43,0,0; material=Titanium; }
+        entity Tail0 { type=box; pos=0,4.25,-4.8; size=0.084,13.78,0.084; rot=43,0,0; material=Titanium; }
+    }
+    entity Foot0 { type=cylinder; segments=24; pos=-6.24,-2.15,0; size=2.78,4.94,2.78; material=Titanium; }
+    entity Trim0 { type=cylinder; segments=24; pos=-6.24,-0.271,0; size=2.86,0.268,2.86; material=Rescue; }
+    entity Side1 { type=group; pos=6,0,0; rot=0,0,9;
+        entity Mast1 { type=bevel; pos=0,3,0; size=0.826,15.62,1.19; material=Paint; }
+        entity Band1 { type=box; pos=0,8.42,0; size=0.837,1.57,1.21; material=Rescue; }
+        entity Crown1 { type=bevel; pos=0,10.887,0; size=0.861,0.19,1.23; material=Titanium; }
+        entity Beacon1 { type=box; pos=0,11.025,0; size=0.794,0.10,1.16; material=Light; }
+        entity Pin1 { type=bevel; pos=0,1.07,0.61; size=0.47,11.15,0.17; material=Titanium; }
+        entity Guide1 { type=box; pos=0,3.02,0.699; size=0.037,6.42,0.042; material=Light; }
+        entity Truss1 { type=box; pos=0,4.25,4.8; size=0.084,13.78,0.084; rot=-43,0,0; material=Titanium; }
+        entity Tail1 { type=box; pos=0,4.25,-4.8; size=0.084,13.78,0.084; rot=43,0,0; material=Titanium; }
+    }
+    entity Foot1 { type=cylinder; segments=24; pos=6.24,-2.15,0; size=2.78,4.94,2.78; material=Titanium; }
+    entity Trim1 { type=cylinder; segments=24; pos=6.24,-0.271,0; size=2.86,0.268,2.86; material=Rescue; }
+    entity Mooring00 { type=box; pos=-6.12,-2.17,-9.49; size=0.73,3.42,0.82; material=Titanium; }
+    entity Buoy00 { type=box; pos=-6.12,-0.55,-9.49; size=0.76,0.17,0.86; material=Rescue; }
+    entity Mooring01 { type=box; pos=-6.12,-2.17,9.49; size=0.73,3.42,0.82; material=Titanium; }
+    entity Buoy01 { type=box; pos=-6.12,-0.55,9.49; size=0.76,0.17,0.86; material=Rescue; }
+    entity Mooring10 { type=box; pos=6.12,-2.17,-9.49; size=0.73,3.42,0.82; material=Titanium; }
+    entity Buoy10 { type=box; pos=6.12,-0.55,-9.49; size=0.76,0.17,0.86; material=Rescue; }
+    entity Mooring11 { type=box; pos=6.12,-2.17,9.49; size=0.73,3.42,0.82; material=Titanium; }
+    entity Buoy11 { type=box; pos=6.12,-0.55,9.49; size=0.76,0.17,0.86; material=Rescue; }
+    entity Beam { type=bevel; pos=0,7.77,0; size=10.426,0.48,0.817; material=Paint; }
+    entity Vein { type=box; pos=0,7.52,0; size=8.584,0.085,0.336; material=Titanium; }
+}

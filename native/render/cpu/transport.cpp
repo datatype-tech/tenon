@@ -8,7 +8,7 @@ Directions::Directions(int samples) : count(samples) {
         double y = 1 - 2 * (i + 0.5) / count;
         double r = std::sqrt(1 - y * y);
         primary[i] = {r * std::cos(i * angle), y, r * std::sin(i * angle)};
-        // A second low-discrepancy pair, independent of the latitude.
+        /** A second low-discrepancy pair, independent of the latitude. */
         double u = std::fmod((i + 0.5) * 0.7548776662466927, 1.0);
         double phi = 6.283185307179586 * std::fmod((i + 0.5) * 0.5698402909980532, 1.0);
         secondary[i] = {std::sqrt(u) * std::cos(phi), std::sqrt(u) * std::sin(phi),
@@ -29,8 +29,8 @@ static V transport(const Lighting& lights, V p, V d, V scatter) {
         return environment(lights, d);
     const auto m = lights.surface(a, d);
     V direct = lights.direct(a, d, m);
-    // The secondary direction is cosine distributed, so the Lambertian
-    // cosine and PDF cancel. Exclude transmission and metallic reflection.
+    /** The secondary direction is cosine distributed, so the Lambertian
+     * cosine and PDF cancel. Exclude transmission and metallic reflection. */
     double diffuse = (1 - m.metal) * (1 - s.materials[a.material].surface.x) * m.occlusion;
     if (diffuse < 0.001 || dot(m.base, m.base) < 1e-8)
         return direct;
@@ -60,4 +60,4 @@ void Directions::fill(const Lighting& lights, V origin, Cell& dst) const {
         dst.lobes[j] = sums[j] * (1 / weights[j]);
     dst.ready = true;
 }
-} // namespace tenon::indirect
+} /** namespace tenon::indirect */

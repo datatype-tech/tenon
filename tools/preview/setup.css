@@ -1,0 +1,86 @@
+.get {
+    display: grid;
+    grid-template-columns: 44fr 56fr;
+    align-items: center;
+    gap: clamp(28px, 4vw, 78px);
+    padding-block: clamp(52px, 7.5vw, 128px);
+}
+.get h1 {font: 650 clamp(44px, 4.1vw, 72px)/1.3 "Segoe UI", "Microsoft YaHei", sans-serif}
+.get .blurb {max-width: 29em; font-size: 17px}
+.offers {display: flex; gap: 16px; margin-block: 32px 17px; flex-wrap: wrap}
+.offer {text-align: center}
+.offer .action {min-width: 166px}
+.offer + .offer .action {background: #2a2c2f; color: white; border: 1px solid #4d5055}
+.offer + .offer .action:hover {background: #34373b}
+.note, .offer span {color: var(--muted); font-size: 13px}
+.offer span {display: block; margin-top: 10px; font: 12px var(--mono)}
+.offer span a {text-decoration: underline; text-underline-offset: 3px}
+.screens {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px 4px;
+    min-width: 0;
+}
+.screens input {position: absolute; clip-path: inset(50%); width: 1px; height: 1px}
+.screens label {
+    display: flex;
+    padding: 0 14px;
+    min-height: 38px;
+    border-radius: 5px;
+    align-items: center;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+}
+.screens label:hover {color: white}
+.screens input:checked + label {background: #2c2e31; color: white}
+.screens input:focus-visible + label {outline: 2px solid #ff6942}
+.screens input:checked + label + .screen {display: flex}
+.screen {
+    display: none;
+    order: -1;
+    flex: 0 0 100%;
+    aspect-ratio: 1180/800;
+    background: #1a1b1d;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    border: 1px solid #484a4e;
+    box-shadow: 0 26px 60px #0004;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: zoom-in;
+}
+.screen img {width: 100%; height: auto}
+.system {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 30px;
+    padding-block: 36px 68px;
+    border-top: 1px solid var(--rule);
+}
+.system h2 {grid-column: 1/-1; font-size: 23px}
+.system p {color: #bdbfc3; margin-top: 9px; line-height: 1.8}
+.system pre {font: 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0}
+@media (max-width: 1220px) {
+    .system {grid-template-columns: repeat(2,minmax(0,1fr))}
+}
+@media (max-width: 980px) {
+    .get {grid-template-columns: 1fr; max-width: 735px; margin-inline: auto}
+    .get .blurb {max-width: 36em}
+    .system {grid-template-columns: 1fr; max-width: 735px; margin-inline: auto}
+}
+@media (max-width: 480px) {
+    .get {padding-block: 38px}
+    .get .blurb {font-size: 15px}
+    .offers {gap: 10px}
+    .offer {flex: 1}
+    .offer .action {min-width: 0; width: 100%; padding: 0 12px}
+    .offer span {font-size: 11px}
+    .get h1 {font-size: 39px}
+    .screens {gap: 12px 2px}
+    .screens label {padding: 0 8px; font-size: 13px}
+}

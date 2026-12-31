@@ -1,7 +1,14 @@
-"""Check that local target caching cannot preserve stale game data."""
+"""Verify changes and recovery under both cache policies, independent of the build machine."""
+from unittest.mock import patch
 
 
-def verify(run, cli, src):
+def verify(run, cli, src, env):
+    """Start with the local cache, then verify a clean room shared store against the same bytes."""
+    with patch.dict(env, TENON_SHARED_CACHE="", TENON_CACHE_READ_ONLY="0"):
+        resolve(run, cli, src, env)
+
+
+def resolve(run, cli, src, env):
     game = src / "build/web/game.wasm"
     cache = src / "build/.tenon-objects/web"
     code = src / "game.bid"
@@ -26,11 +33,26 @@ def verify(run, cli, src):
     code.write_bytes(original)
     build()
     assert game.read_bytes() == first
-    for path in [cache / "bid-release.bin", cache / "asyncify.bin"]:
-        data = path.read_bytes()
-        path.write_bytes(data[:-128])
+    def damage():
+        for path in [cache / "bid-release.bin", cache / "asyncify.bin"]:
+            data = path.read_bytes()
+            path.write_bytes(data[:-128])
+
+    # A first rebuild must reject both truncated records and populate a fresh shared store.
+    env["TENON_SHARED_CACHE"] = str(src.parent / "repair-cache")
+    damage()
     log = build()
     assert "cached" not in log and game.read_bytes() == first, log
+    # With a verified second copy available the same damage must be repaired without recompiling.
+    damage()
+    env["TENON_CACHE_READ_ONLY"] = "1"
+    log = build()
+    for name in ("bid-release", "asyncify"):
+        assert f"cached {name} (shared)" in log, log
+    assert game.read_bytes() == first
+    env["TENON_SHARED_CACHE"] = ""
+    log = build()
+    assert log.count("Tenon  cached ") == 2 and "(shared)" not in log and game.read_bytes() == first, log
 
 
 def verify_bridge(run, cli, sdk):

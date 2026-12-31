@@ -15,8 +15,8 @@ typedef struct {
     unsigned r, g, b, a;
 } RGBA;
 
-// Map pixel centers before clipping. Clamp both taps to the source rectangle,
-// so an adjacent frame in a sheet can never bleed across a scaled sprite.
+/** Map pixel centers before clipping. Clamp both taps to the source rectangle,
+ * so an adjacent frame in a sheet can never bleed across a scaled sprite. */
 static Sample lookup(int64_t i, int64_t dest, int source, bool flip, bool smooth) {
     if (flip)
         i = dest - 1 - i;
@@ -46,7 +46,7 @@ static RGBA filter(const uint8_t* base, int stride, Sample x, Sample y) {
     unsigned sum = p + q + r + s;
     if (!sum)
         return (RGBA){0};
-    // Interpolate premultiplied colors then convert back to straight alpha.
+    /** Interpolate premultiplied colors then convert back to straight alpha. */
     unsigned rgb[3];
     for (int k = 0; k < 3; k++)
         rgb[k] = (a[k] * p + b[k] * q + c[k] * r + d[k] * s + sum / 2) / sum;
@@ -97,6 +97,11 @@ int32_t tenon_screen_blit(int64_t id, int64_t handle, int32_t sx, int32_t sy, in
 #endif
     if (!alpha || x0 >= x1 || y0 >= y1)
         return 1;
+#ifndef TENON_PORTABLE
+    uint32_t* payload;
+    if (!paint_record(&paint, id, HUD_BITMAP, 0, &payload))
+        return 0;
+#endif
     int64_t w = (int64_t)right - dx, h = (int64_t)bottom - dy;
     int stride = 4 * sprite->width;
     const uint8_t* data = sprite->pixels + sy * stride + 4 * sx;
@@ -113,7 +118,10 @@ int32_t tenon_screen_blit(int64_t id, int64_t handle, int32_t sx, int32_t sy, in
             uint32_t* dst = screen.pixels + y * screen.width + x;
             *dst = blend(*dst, rgb, opacity);
 #else
-            paint_rgb(paint.pixels + 3 * (y * paint.width + x), rgb, opacity);
+            if (payload)
+                payload[(y - y0) * (x1 - x0) + (x - x0)] = (opacity << 24) | rgb;
+            else
+                paint_rgb(&paint, paint.pixels + 3 * (y * paint.width + x), rgb, opacity);
 #endif
         }
     }

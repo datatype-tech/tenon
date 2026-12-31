@@ -1,4 +1,4 @@
-import {state as S,act,api,el,btn,on,debounce,blank,file,textOf,clamp} from './core.js'
+import {tr,state as S,act,createAsset,el,btn,on,debounce,blank,file,textOf,clamp} from './core.js'
 import {change} from './editor.js'
 import {isolateHistory} from './vendor.js'
 import {chooseHUD,chooseImage,tools} from './hud-tools.js'
@@ -9,7 +9,7 @@ export async function openHUD(){
     if(!file(path)){
         const doc=await chooseHUD()
         if(!doc)return
-        await api('create',{path,text:encode(doc),folder:false})
+        await createAsset({path,text:encode(doc),folder:false})
         await act.refresh()
     }
     await act.open(path,'visual')
@@ -22,7 +22,7 @@ export function showHUD(tab,host){
     const v={...opts,tab,screen:screens[opts.ratio],scale:1,apply,pick,add,edit,reorder,remove,duplicate,keyboard,
         item:()=>v.data?.widgets.find(w=>w.id===v.selected),photo:S.scene?.photo}
     const current=()=>tab.hud===v&&tab===S.tab&&root.isConnected
-    v.zoomLabel=btn(null,'适配画布',()=>v.canvas.magnify(0),'适配','small')
+    v.zoomLabel=btn(null,tr('适配画布','Fit canvas'),()=>v.canvas.magnify(0),tr('适配','Fit'),'small')
     v.canvas=canvas(v,body)
     const toolbar=tools(v,root,bar,side,foot)
     v.status=toolbar.status
@@ -33,8 +33,8 @@ export function showHUD(tab,host){
         act.inspect('auto',open)
     }
     function apply(fn,key=v.selected){
-        if(!current()||textOf(tab)!==v.source)throw Error('界面源码已更改，请重试')
-        if(!tab.editable)throw Error('只读界面')
+        if(!current()||textOf(tab)!==v.source)throw Error(tr('界面源码已更改，请重试','UI source changed. Try again.'))
+        if(!tab.editable)throw Error(tr('只读界面','Read-only UI'))
         const doc=structuredClone(v.data)
         const next=fn(doc)
         const text=encode(doc)
@@ -47,7 +47,7 @@ export function showHUD(tab,host){
     function edit(id,fn,allowLocked=false){
         apply(doc=>{
             const item=doc.widgets.find(w=>w.id===id)
-            if(!item||item.locked&&!allowLocked)throw Error('请先解锁控件')
+            if(!item||item.locked&&!allowLocked)throw Error(tr('请先解锁控件','Unlock the widget first'))
             fn(item)
             return item.id
         })
@@ -56,7 +56,7 @@ export function showHUD(tab,host){
         if(type==='image'){
             if(!src){chooseImage(v);return}
             if(!src.startsWith('assets/')||!file(src)||!/\.(png|jpe?g)$/i.test(src))
-                throw Error('请从 assets 中拖入 PNG 或 JPEG 文件')
+                throw Error(tr('请从 assets 中拖入 PNG 或 JPEG 文件','Drag a PNG or JPEG from assets'))
         }
         apply(doc=>{
             const w=create(type,src?.slice(7))
@@ -96,6 +96,7 @@ export function showHUD(tab,host){
     }
     function keyboard(key){
         if(!v.data)return
+        if(v.canvas.preview)return v.canvas.practice.key(key)
         if(key==='Escape'&&v.canvas.cancel())return true
         const item=v.item()
         if(!item)return
@@ -119,8 +120,8 @@ export function showHUD(tab,host){
         try{v.data=parseHud(v.source)}
         catch(e){
             v.data=null
-            const hint=blank('CircleAlert','无法载入游戏界面',e.message)
-            hint.append(btn('CodeXml','修复源码',()=>act.open(path,'source'),'查看源码','solid',14))
+            const hint=blank('CircleAlert',tr('无法载入游戏界面','Could not load the game UI'),e.message)
+            hint.append(btn('CodeXml',tr('修复源码','Fix source'),()=>act.open(path,'source'),tr('查看源码','View source'),'solid',14))
             root.replaceChildren(hint);act.drawInspector();return
         }
         if(!bar.isConnected)root.replaceChildren(bar,body,foot)

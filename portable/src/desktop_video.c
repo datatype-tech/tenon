@@ -1,5 +1,6 @@
 #ifndef __wasm__
 #include "desktop.h"
+#include "neural.h"
 #include "panel.h"
 #include "budget.h"
 #include "trace.h"
@@ -7,7 +8,7 @@
 #include "../../native/pages.h"
 #include <stdio.h>
 
-static bool autosize, adaptive, native;
+static bool autosize, adaptive, native, requested_auto;
 static double start;
 static RayBudget budget;
 
@@ -27,18 +28,19 @@ void port_default_size(void) {
 Box2 port_window_size(int w, int h) {
     if (!autosize || w <= 0 || h <= 0)
         return (Box2){0, 0, screen.width, screen.height};
-    // Window units may be logical. Use the actual pixel count for the HUD
-    // once the window has been created, including fullscreen transitions.
+    /** Window units may be logical. Use the actual pixel count for the HUD
+     * once the window has been created, including fullscreen transitions. */
     int width = low(1600, high(320, low(w, h * 16 / 9) * 4 / 5 / 16 * 16));
     return (Box2){0, 0, width, width * 9 / 16};
 }
 
 int port_ray_setting(void) {
-    return adaptive ? 0 : native ? -1 : config[RAY_WIDTH];
+    return requested_auto ? 0 : native ? -1 : config[RAY_WIDTH];
 }
 
 void port_video_defaults(void) {
-    adaptive = config[RAY_WIDTH] == 0 && !headless && !limit;
+    requested_auto = config[RAY_WIDTH] == 0;
+    adaptive = !neural.active && requested_auto && !headless && !limit;
     native = config[RAY_WIDTH] < 0 || (!adaptive && !config[RAY_WIDTH]);
     budget = ray_budget(screen.width, screen.hardware);
     if (adaptive)
@@ -115,8 +117,9 @@ void port_stats(const char* caption, int frames, bool hold, bool force) {
         snprintf(text, sizeof text,
                  "%s  |  %s  %dx%d  %d rays  |  %.1f FPS  |  #%d%s  |  %s  %s  %s AF%dx FX%d",
                  caption, screen.hardware ? "Vulkan RT" : "CPU RT", screen.width, screen.height,
-                 low(screen.width, config[RAY_WIDTH]), fps, frames, hold ? "  HOLD" : "",
-                 port_aa[config[ANTIALIAS]], port_looks[config[FILTER]],
+                 neural.active && !port_channel ? (int)neural.width
+                                                : low(screen.width, config[RAY_WIDTH]),
+                 fps, frames, hold ? "  HOLD" : "", port_aa_label(), port_looks[config[FILTER]],
                  port_channels[port_channel], config[ANISOTROPY], config[EFFECTS]);
         int pages = (int)tenon_pages_total(0);
         if (pages) {

@@ -58,6 +58,7 @@ var main() => {
     s.release();
     import("tests.bid.islands").inspect(f);
     import("tests.bid.joins").inspect(f);
+    import("tests.bid.terrain_spans").inspect(f);
     rt.destroy(f);
     return test.report();
 }

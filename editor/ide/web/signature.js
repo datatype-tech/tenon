@@ -2,7 +2,7 @@ import {showTooltip,syntaxTree} from './vendor.js'
 import {el,span,act,state as S,guard} from './core.js'
 import {target} from './symbols.js'
 
-// Read back to the closest call site, skipping nested arguments and string punctuation.
+/** Read back to the closest call site, skipping nested arguments and string punctuation. */
 function callSite(state){
     if(!state.selection.main.empty)return
     const end=state.selection.main.head,start=Math.max(0,end-2048)
@@ -32,7 +32,7 @@ function callSite(state){
     }
 }
 function parts(text){
-    // Match a closing parenthesis before the return type, including callbacks.
+    /** Match a closing parenthesis before the return type, including callbacks. */
     const call=text.match(/^(\w+)\((.*)\)(.*)$/)
     if(!call)return
     const fields=[]

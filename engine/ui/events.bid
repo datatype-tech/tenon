@@ -1,8 +1,8 @@
 private var c=import("std.collections");
 private var math=import("std.math");
 
-// A byte is an application-defined command. Bindings, drag state and the
-// fixed-capacity FIFO survive copies of Focus, including the input loop's copy.
+/** A byte is an application-defined command. Bindings, drag state and the
+ * fixed-capacity FIFO survive copies of Focus, including the input loop's copy. */
 var Events() => {
     private var buttons=c.numbers();
     private var spans=c.doubles();

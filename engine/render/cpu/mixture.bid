@@ -6,9 +6,9 @@ private var bsdf=import("engine.render.cpu.bsdf");
 private var dome=import("engine.render.cpu.dome");
 private var black() => [0.0,0.0,0.0,0.0,0.0,0.0];
 
-// A direction drawn from either lobe can carry both contributions. Use
-// the mixture density, including the environment proposal. This avoids
-// dividing rare rough reflections by a tiny Fresnel probability.
+/** A direction drawn from either lobe can carry both contributions. Use
+ * the mixture density, including the environment proposal. This avoids
+ * dividing rare rough reflections by a tiny Fresnel probability. */
 var scatter(ctx,d,n,ng,h,f0,rough,seed,pick,chance) => {
     var l=[0.0,0.0,0.0];
     var diffuse_pdf=0.0;

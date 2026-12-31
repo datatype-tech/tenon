@@ -5,9 +5,9 @@
 #include <string.h>
 #include <math.h>
 
-// Canonical single-part OpenEXR v2, increasing Y, uncompressed FLOAT scanlines.
-// Reader and writer walk the same layout. File-supplied names, types, lengths,
-// offsets and channel counts are compared to constants, never followed.
+/** Canonical single-part OpenEXR v2, increasing Y, uncompressed FLOAT scanlines.
+ * Reader and writer walk the same layout. File-supplied names, types, lengths,
+ * offsets and channel counts are compared to constants, never followed. */
 typedef struct {
     FILE* file;
     bool writing;

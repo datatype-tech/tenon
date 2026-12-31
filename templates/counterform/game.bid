@@ -1,0 +1,78 @@
+private var m=import("tenon.engine.core.math3");
+private var trace=import("tenon.engine.debug.script");
+private var json=import("std.json");
+private var dials=import("dials");
+
+/** Keep authored scale and local origin. Paged geometry follows the same transform as the stands. */
+private var turn(world,id,home,angle) => {
+    const rotation=m.transform([0.0,0.0,0.0],[0.0,angle,0.0],[1.0,1.0,1.0]);
+    return world.set_local(id,m.compose(home,rotation));
+}
+
+var Game() => {
+    private var scene=import("tenon.engine.render.scene").Scene();
+    private var sound=import("tenon.samples.meridian.sound").Sound();
+    private var fonts=import("tenon.engine.ui.fonts").Fonts();
+    private var puzzle=dials.Puzzle();
+    private var finish=import("tenon.engine.ui.result").Result();
+    private var copper= -1;
+    private var marble= -1;
+    private var base=m.identity();
+    private var front=m.identity();
+    private var hud=true;
+    private var zh=false;
+    private var ticks=0;
+
+    var begin(options) => {
+        finish.open(options.game.save_dir,"counterform",false);
+        zh=options.game.chinese;
+        hud=options.game.hud;
+        if (!import("panel").controls(options.game.pad,zh)) return false;
+        const path=import("tenon.engine.assets.library").project()+"/Counterform.tnm";
+        const source=import("std").result(import("std.fs").read(path));
+        if (!source.ok) return false;
+        const level=import("tenon.engine.assets.level").LevelScene(source.value,path);
+        if (level.error!="") { import("std.io").write_error(level.error+"\n"); return false; }
+        scene=level.scene;
+        copper=scene.world.find("Copper");
+        marble=scene.world.find("Ivory");
+        if (copper<=0 || marble<=0) {
+            import("std.io").write_error("Counterform needs Copper and Ivory in the level\n");
+            return false;
+        }
+        base=scene.world.local(copper);
+        front=scene.world.local(marble);
+        return (!hud || fonts.open(import("tenon.engine.assets.library").root()+"/game/fonts")) && sound.open(options);
+    }
+
+    var step(cmd) => {
+        ticks++;
+        const moves=puzzle.moves;
+        const complete=puzzle.score();
+        const miss=puzzle.miss;
+        if (!cmd.reset) puzzle.step(cmd);
+        if (cmd.reset || puzzle.restart) puzzle=dials.Puzzle();
+        const sound_id=puzzle.score()>complete ? puzzle.score() : (puzzle.moves>moves || puzzle.miss>miss ? -1 : 0);
+        sound.update(sound_id,puzzle.paused,cmd.mute);
+        if (complete<3 && puzzle.score()==3) finish.submit(puzzle.moves);
+        if (trace.tracking("dials")) trace.mark("dials","game.bid",58,json.object()
+            .put("score",json.from_integer(puzzle.score())).put("moves",json.from_integer(puzzle.moves))
+            .put("left",json.from_integer(puzzle.left)).put("right",json.from_integer(puzzle.right)));
+        return true;
+    }
+    var pilot() => puzzle.pilot(ticks);
+    var draw(frame,capture) => {
+        capture.interpolate=!puzzle.paused;
+        const world=scene.world;
+        if (!turn(world,copper,base,puzzle.bronze) || !turn(world,marble,front,puzzle.ivory)) return false;
+        if (!capture.render(frame,scene)) return false;
+        if (!hud) return true;
+        if (!capture.display(frame,0)) return false;
+        import("panel").draw(import("tenon.engine.ui.canvas").Canvas(frame,capture.width,capture.height),fonts,puzzle,zh,finish);
+        return true;
+    }
+    var audio(samples) => sound.advance(samples);
+    var live(seconds) => sound.pump(seconds);
+    var stats() => print("Counterform | {num} ticks | {num}/3 poses | {num} moves\n",ticks,puzzle.score(),puzzle.moves);
+    var end(ok) => { fonts.close(); scene.release(); return sound.close(ok); }
+}

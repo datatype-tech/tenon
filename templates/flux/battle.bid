@@ -1,0 +1,186 @@
+private var math=import("std.math");
+private var wing=import("wings");
+private var p=import("tenon.engine.abilities.runtime");
+private var command=import("tenon.engine.gameplay.command");
+
+var shield() => p.read("tag","Shielded")>0;
+var ready() => p.reason("Nova")=="";
+var hp() => p.read("attribute","Hull");
+var flux() => p.read("attribute","Flux");
+
+/** All decisions run at 60 Hz. Flight, recharge, warnings and wave transitions share one clock. */
+var Battle() => {
+    var running=false;
+    var paused=false;
+    var finished=false;
+    var won=false;
+    var clock=0;
+    var wave=1;
+    var interlude=0;
+    var kills=0;
+    var hits=0;
+    var blocks=0;
+    var dodges=0;
+    var bursts=0;
+    var peak=0;
+    var x=0.0;
+    var speed=0.0;
+    var bolt=0;
+    var flight=10;
+    var muzzle=0.0;
+    var shooter= -1;
+    var aim=0.0;
+    var beam=0;
+    var blocked=false;
+    var broken=[-1,-1,-1];
+    var wave_fx=0;
+    var center=0.0;
+    var sound=0;
+    var blink=0;
+    var idle=0;
+    private var cursor=1;
+    private var next=24;
+
+    var begin() => {
+        if (!wing.open() || !this.restart()) return false;
+        running=false;
+        p.reserve_pause(true);
+        p.suspend(true);
+        return true;
+    }
+    var restart() => {
+        if (!p.reset() || !p.flag("Pilot",true) || !wing.reset(1)) return false;
+        running=true; paused=false; finished=false; won=false;
+        blocked=false; broken=[-1,-1,-1];
+        clock=0; wave=1; interlude=0; kills=0; hits=0; blocks=0; dodges=0; bursts=0; peak=0;
+        x=0.0; speed=0.0; bolt=0; muzzle=0.0; shooter= -1; aim=0.0; beam=0; wave_fx=0;
+        center=0.0; sound=0; blink=0; cursor=1; next=24; idle=0;
+        return true;
+    }
+    var warning() => shooter>=0 && beam==0 && wing.health(shooter)>0 ? wing.winding(shooter) : 0;
+    var in_line() => math.abs(x-aim)<1.18;
+
+    private var attack() => {
+        if (beam>0) {
+            beam--;
+            if (beam==0) shooter= -1;
+        }
+        if (shooter>=0 && wing.health(shooter)<=0) { shooter= -1; beam=0; }
+        if (shooter<0 && clock>=next) {
+            for (i in 0..3) {
+                const id=(cursor+i)%3;
+                if (wing.health(id)>0 && wing.warn(id)) {
+                    cursor=(id+2)%3;
+                    shooter=id;
+                    aim=x;
+                    next=clock+122-wave*12;
+                    break;
+                }
+            }
+        }
+        wing.advance();
+        if (shooter<0 || beam>0) return;
+        if (!wing.release(shooter)) {
+            if (wing.winding(shooter)==0) shooter= -1;
+            return;
+        }
+        beam=9;
+        blocked=false;
+        if (!this.in_line()) dodges++;
+        else if (wing.strike()) { blink=9; sound= -1; }
+        else if (shield()) { blocked=true; blocks++; sound=1; }
+    }
+
+    private var offense(cmd) => {
+        const before=wing.left();
+        if (bolt>0) {
+            bolt--;
+            if (bolt==0 && wing.contact(muzzle)) { hits++; sound= -1; }
+        }
+        if (cmd.fire && wing.launch()) {
+            /** A shorter edited cooldown must not replace a pending hit. */
+            const gap=p.read("cooldown","Pulse");
+            flight=gap<1 ? 1 : (gap>10 ? 10 : gap);
+            bolt=flight;
+            muzzle=x;
+        }
+        if (cmd.jump && p.read("fired","Nova")>0) {
+            const count=wing.nova(x);
+            if (count>peak) peak=count;
+            hits+=count;
+            bursts++;
+            wave_fx=26;
+            center=x;
+            sound=1;
+        }
+        const down=before-wing.left();
+        kills+=down;
+        if (down>0) {
+            for (i in 0..3) if (broken[i]<0 && wing.health(i)<=0) broken[i]=clock;
+            sound=2;
+        }
+    }
+    var step(cmd) => {
+        sound=0;
+        if (cmd.reset || (finished && idle>30 && cmd.jump)) return this.restart();
+        if (!running) {
+            idle++;
+            if (!finished && (cmd.start || cmd.fire || cmd.jump)) {
+                running=true;
+                p.suspend(false);
+                if (cmd.fire) p.request("Pulse");
+            }
+            return true;
+        }
+        if (cmd.pause) {
+            paused=!paused;
+            p.suspend(paused || interlude>0);
+            return true;
+        }
+        if (paused) return true;
+        clock++;
+        if (wave_fx>0) wave_fx--;
+        if (blink>0) blink--;
+        speed=speed*0.64+cmd.move*0.039;
+        x=math.max(-4.25,math.min(4.25,x+speed));
+        if (interlude>0) {
+            interlude--;
+            if (interlude==0) {
+                wave++; next=clock+18;
+                broken=[-1,-1,-1];
+                p.suspend(false);
+                return wing.reset(wave);
+            }
+            return true;
+        }
+        this.offense(cmd);
+        this.attack();
+        if (wing.left()>0 && hp()>0) return true;
+        bolt=0; beam=0; shooter= -1;
+        p.suspend(true);
+        if (hp()>0 && wave<3) { interlude=46; return true; }
+        running=false;
+        finished=true;
+        won=hp()>0;
+        idle=0;
+        sound=won ? 3 : -1;
+        return true;
+    }
+
+    /** The demonstration uses the player's input path. It observes warnings and conserves flux. */
+    var pilot() => {
+        var cmd=command.Command();
+        if (finished) return cmd;
+        cmd.fire=true;
+        var dest=0.0;
+        if (interlude==0 && wing.health(1)<=0)
+            dest=wing.health(2)>0 ? wing.x(2) : wing.x(0);
+        const left=this.warning();
+        if (left>0 && left<=22 && this.in_line() && !shield()) {
+            if (ready()) cmd.jump=true;
+            else dest=aim>0.0 ? aim-2.2 : aim+2.2;
+        }
+        if (math.abs(dest-x)>0.22) cmd.move=dest>x ? 1.0 : -1.0;
+        return cmd;
+    }
+}

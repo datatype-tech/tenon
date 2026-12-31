@@ -1,6 +1,7 @@
 portable/src/desktop.h
 portable/src/gpu.h
 native/assets/textransfer.h
+native/assets/page_feedback.h
 portable/src/player.h
 portable/src/photo.h
 portable/src/resources.h

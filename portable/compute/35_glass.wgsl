@@ -1,5 +1,5 @@
-// Reflection is shaded by the existing specular lobe. Keep one bounded
-// transmission path in evaluate(), sharing its traversal and surface decode.
+/** Reflection is shaded by the existing specular lobe. Keep one bounded
+ * transmission path in evaluate(), sharing its traversal and surface decode. */
 struct GlassRay {
     ray: Ray,
     weight: vec3f,

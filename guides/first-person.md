@@ -1,5 +1,7 @@
 # 第一人称移动、台阶与碰撞查询
 
+可先用[海岛模板](landscape.md)体验角色控制，或在关卡视口点选落点，检查出生点净空、路点和落水复位。
+
 在 Bid 脚本中组合三个组件。[`Fixtures`](../engine/physics/level.bid) 从场景建立静态碰撞体，[`Character`](../engine/physics/character.bid) 解决胶囊移动，[`Walker`](../engine/gameplay/first_person.bid) 再加入行走、视角和跳跃规则。游戏也可以只用前两个组件，自己决定速度与镜头。
 
 ## 最小接入
@@ -63,6 +65,6 @@ private var release_player() => {
 
 命中后立刻读取 `space.hit()`、`space.normal()` 和 `space.depth()`，下一次查询会覆盖结果。接触法线指向玩家，深度用于修正初始穿入。贴着表面平行移动不产生阻挡。视线使用 `cast(origin,delta,layer)`，静态遮挡也可以用 `blocked(from,to)`。
 
-共享物理在至少 24 个刚体时按需构建静态包围盒树，移动层使用实时位置。新增或重定位静态体后下次查询重建，频繁变化的对象优先用运动层。[性能与复现方法](performance.md#碰撞与视线查询)列出了首次构建和稳定查询的不同成本。
+共享物理在至少 24 个刚体时按需构建静态包围盒树，移动层使用实时位置。新增或重定位静态体后下次查询重建，频繁变化的对象优先用运动层。[性能与复现方法](performance-portable.md#碰撞与视线查询)列出了首次构建和稳定查询的不同成本。
 
 验证可运行 `ctest --test-dir build -R '^physics\.' --output-on-failure`。用例覆盖斜坡、台阶、拐角、穿透恢复、低顶、出生点、重放、变换与刚体增删。

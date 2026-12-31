@@ -100,13 +100,16 @@ typedef struct {
     Paint paint[MAX_MATERIALS];
     Pattern pattern[MAX_MATERIALS];
     const uint32_t* texels;
+    PageFeedback* feedback;
     int texel_count, atlas;
     uint32_t texel_revision;
     Dome dome;
     BakedLight baked;
 } PortView;
 extern PortView view;
-static inline bool pixel_lighting(void) { return view.filmic || view.baked.layout.width; }
+static inline bool pixel_lighting(void) {
+    return view.filmic || view.baked.layout.width;
+}
 extern const float port_near;
 void port_begin_geometry(void);
 int port_draw_geometry(void);

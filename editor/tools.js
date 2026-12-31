@@ -37,8 +37,8 @@ export function attach(frame,css,hooks) {
     function choice(id) {
         const selected=index.get(id);
         let e=selected;
-        // glTF primitives are generated during import. Edit the authored
-        // model instance that owns the mesh rather than a transient child.
+        /** glTF primitives are generated during import. Edit the authored
+         * model instance that owns the mesh rather than a transient child. */
         while(e && !declarations.includes(e)) e=index.get(e.parent);
         hooks.selected(e?.name);
         handles.reset();

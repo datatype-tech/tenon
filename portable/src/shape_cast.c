@@ -1,9 +1,9 @@
 #include "physics/sweep.h"
-#include "contact.h"
+#include "ground_query.h"
 
-// A capsule advances by at most the gap to the current supporting plane
-// divided by approach speed. This also covers the rounded tip meeting a
-// thin edge between two ticks. No sampling distance depends on velocity.
+/** A capsule advances by at most the gap to the current supporting plane
+ * divided by approach speed. This also covers the rounded tip meeting a
+ * thin edge between two ticks. No sampling distance depends on velocity. */
 static bool advance(Body* a, Body* b, PVec offset, PVec v, double end, PVec* n, double* depth,
                     double* fraction) {
     const double slop = 1e-7;
@@ -12,8 +12,8 @@ static bool advance(Body* a, Body* b, PVec offset, PVec v, double end, PVec* n, 
         PVec d = plus(offset, times(v, t));
         double gap = port_round_gap(a, b, d, n);
         if (t == 0 && gap < -slop) {
-            // Coincident segments or a segment inside a box need the
-            // interior normal, not a normalized zero distance vector.
+            /** Coincident segments or a segment inside a box need the
+             * interior normal, not a normalized zero distance vector. */
             if (dot3(*n, *n) < 0.5) {
                 Contact c = {.a = a, .b = b};
                 if (!port_round_contact(&c))
@@ -48,6 +48,10 @@ static void consider(Body* body, void* context) {
     for (int i = 0; i < 3; ++i)
         if (body->p[i] + body->extent[i] < q->low[i] || body->p[i] - body->extent[i] > q->high[i])
             return;
+    if (body->ground) {
+        tenon_ground_cast(q, body->key, body->ground);
+        return;
+    }
     Body player = {.shape = q->half[1] > q->half[0] ? 2 : 1,
                    .rotation = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
     memcpy(player.p, q->center, sizeof(player.p));
@@ -56,15 +60,20 @@ static void consider(Body* body, void* context) {
     double depth, t;
     if (!advance(&player, body, minus(point(player.p), point(body->p)), v, q->time, &n, &depth, &t))
         return;
-    // Prefer the deepest initial overlap, then the most opposing surface.
-    // Resolve exact ties by the public handle, independent of tree order.
+    ground_cast_hit(q, body->key, n, depth, t);
+}
+
+void ground_cast_hit(TenonSweep* q, int64_t key, PVec n, double depth, double t) {
+    PVec v = point(q->delta);
+    /** Prefer the deepest initial overlap, then the most opposing surface.
+     * Resolve exact ties by the public handle, independent of tree order. */
     if (q->hit && t == q->time) {
         double current = dot3(v, point(q->normal)), next = dot3(v, n);
         if (depth < q->depth ||
-            (depth == q->depth && (next > current || (next == current && body->key >= q->hit))))
+            (depth == q->depth && (next > current || (next == current && key >= q->hit))))
             return;
     }
-    q->hit = body->key;
+    q->hit = key;
     q->depth = depth;
     q->time = t;
     memcpy(q->normal, n.v, sizeof(q->normal));

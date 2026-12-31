@@ -8,8 +8,8 @@ static inline void relative_leave(Relative* p, SDL_Window* window) {
         SDL_SetWindowRelativeMouseMode(window, false);
     relative_mode(p, false);
 }
-// A failed request (embedded window, touch emulation) leaves drag enabled.
-// Escape releases a captured pointer and only the next press can quit.
+/** A failed request (embedded window, touch emulation) leaves drag enabled.
+ * Escape releases a captured pointer and only the next press can quit. */
 static inline bool relative_event(Relative* p, const SDL_Event* e, bool enabled, SDL_Window* window,
                                   int width, int height) {
     if (e->type == SDL_EVENT_WINDOW_FOCUS_LOST) {

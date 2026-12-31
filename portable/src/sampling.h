@@ -3,9 +3,9 @@
 #include "player.h"
 #include "temporal.h"
 
-// One camera sample per tile per pass. Both ends use integer partitioning,
-// including the partial tiles at non-integral render scales. The initial pass
-// covers the whole film. Each later pass fills a different exact pixel.
+/** One camera sample per tile per pass. Both ends use integer partitioning,
+ * including the partial tiles at non-integral render scales. The initial pass
+ * covers the whole film. Each later pass fills a different exact pixel. */
 typedef struct {
     int width, height, columns, rows, passes;
 } TraceGrid;
@@ -13,8 +13,8 @@ typedef struct {
 static inline TraceGrid trace_grid(void) {
     int desired = tenon_port_option(RAY_WIDTH);
     int columns = desired > 0 ? low(desired, screen.width) : screen.width;
-    // Limit automatic reconstruction memory. Explicit native sampling up to
-    // 3840 x 2160 still fits a 128 MiB WebGPU storage binding.
+    /** Limit automatic reconstruction memory. Explicit native sampling up to
+     * 3840 x 2160 still fits a 128 MiB WebGPU storage binding. */
     int w = low(screen.width, high(columns, low(2560, columns * 4)));
     int h = high(1, (screen.height * w + screen.width / 2) / screen.width);
     int rows = (h * columns + w - 1) / w;
@@ -23,8 +23,8 @@ static inline TraceGrid trace_grid(void) {
 }
 
 static inline int trace_slot(int w, int h, int pass) {
-    // Build nested checkerboards. Rectangular boundary tiles use the
-    // same corner in pass two, avoiding clumps at 3-to-4 pixel seams.
+    /** Build nested checkerboards. Rectangular boundary tiles use the
+     * same corner in pass two, avoiding clumps at 3-to-4 pixel seams. */
     static const int wide[12] = {5, 11, 3, 8, 2, 9, 0, 10, 7, 4, 1, 6};
     static const int short_side[6] = {1, 5, 3, 2, 4, 0};
     static const int four[16] = {5, 15, 7, 13, 0, 10, 2, 8, 6, 12, 3, 9, 1, 11, 4, 14};
@@ -47,8 +47,8 @@ static inline int trace_slot(int w, int h, int pass) {
     return (center + n - pass % n) % n;
 }
 
-// Keep motion samples on a separable lattice, including at fractional
-// scales. Coordinates are fractions in eighths of the current tile.
+/** Keep motion samples on a separable lattice, including at fractional
+ * scales. Coordinates are fractions in eighths of the current tile. */
 typedef struct {
     int x, y;
 } TraceOffset;
@@ -62,8 +62,8 @@ static inline int moving_slot(int w, int h, int age) {
     return (s.y * h / 8) * w + s.x * w / 8;
 }
 
-// Bits denote samples actually traced, independent of how missing pixels
-// were reconstructed. Four columns and rows is the largest possible tile.
+/** Bits denote samples actually traced, independent of how missing pixels
+ * were reconstructed. Four columns and rows is the largest possible tile. */
 static inline unsigned trace_mask(int w, int h, int pass, int age) {
     if (age)
         return 1u << moving_slot(w, h, age);
@@ -72,9 +72,9 @@ static inline unsigned trace_mask(int w, int h, int pass, int age) {
         mask |= 1u << trace_slot(w, h, i);
     return mask;
 }
-// In the first TAA sweep, neighboring output pixels often interpolate
-// the same visibility sample. Gather across the actual spacing of useful
-// rays until enough distinct hits exist for a compact neighborhood.
+/** In the first TAA sweep, neighboring output pixels often interpolate
+ * the same visibility sample. Gather across the actual spacing of useful
+ * rays until enough distinct hits exist for a compact neighborhood. */
 typedef struct {
     int step, neighbors;
     float center;

@@ -1,8 +1,8 @@
 #include "photo_scene.h"
 #include <float.h>
 
-// Compare surface-area splits on every non-degenerate axis. Siblings
-// occupy adjacent slots, so one link suffices for an interior node.
+/** Compare surface-area splits on every non-degenerate axis. Siblings
+ * occupy adjacent slots, so one link suffices for an interior node. */
 enum { BINS = 12, LEAF = 5, MAX_LEAF = 8, MAX_LEVELS = 40 };
 typedef struct {
     V3 lo, hi;
@@ -103,8 +103,8 @@ static void split(Build* tree, int slot, int start, int size, int level) {
     int left = 0;
     if (size > LEAF && level < MAX_LEVELS) {
         left = partition(table, ids, size, box, centers);
-        // Keep both children splittable within the fixed CPU/WGSL stack.
-        // Also covers identical centroids where binning gives no split.
+        /** Keep both children splittable within the fixed CPU/WGSL stack.
+         * Also covers identical centroids where binning gives no split. */
         int64_t capacity = (int64_t)MAX_LEAF << (MAX_LEVELS - level - 1);
         if (left > capacity || size - left > capacity ||
             (size > MAX_LEAF && (!left || left == size)))
@@ -179,9 +179,9 @@ bool photo_refit_node(PhotoMesh* mesh, int i) {
     return true;
 }
 
-// The SAH builder allocates children after the parent. Walking backwards
-// updates a moving mesh without sorting or allocating new nodes. A changed
-// index buffer is valid too: the ids array is a permutation of face slots.
+/** The SAH builder allocates children after the parent. Walking backwards
+ * updates a moving mesh without sorting or allocating new nodes. A changed
+ * index buffer is valid too: the ids array is a permutation of face slots. */
 bool photo_refit(PhotoMesh* mesh) {
     for (int i = mesh->nodes_used - 1; i >= 0; --i) {
         if (!photo_refit_node(mesh, i))

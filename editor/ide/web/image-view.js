@@ -1,4 +1,4 @@
-import {el,span,btn,icon,clamp,download,blob,base,stem,guard} from './core.js'
+import {tr,el,span,btn,icon,clamp,download,blob,base,stem,guard} from './core.js'
 import {panel} from './dialogs.js'
 
 const W=image=>image.naturalWidth||image.width
@@ -18,39 +18,39 @@ function probe(){
     }
 }
 
-// Offsets, pan distance and pixels per sample all use physical display pixels.
-// The viewport is the only allocation here, including when looking at 4K files.
+/** Offsets, pan distance and pixels per sample all use physical display pixels.
+ * The viewport is the only allocation here, including when looking at 4K files. */
 export async function inspectImage(image,title,original=null){
     if(image.decode)await image.decode()
-    if(!W(image)||!H(image))throw Error('图像还未就绪')
+    if(!W(image)||!H(image))throw Error(tr('图像还未就绪','Image not ready'))
     const w=W(image),h=H(image),body=el('div','pixel-view stack fill'),area=el('div','pixel-area fill')
     const canvas=el('canvas'),ctx=canvas.getContext('2d'),sample=probe()
     const divider=el('button','pixel-divider'),handle=el('span','row')
     handle.append(icon('ChevronLeft',13),icon('ChevronRight',13))
     divider.type='button';divider.append(handle);divider.hidden=!original
-    divider.setAttribute('role','slider');divider.setAttribute('aria-label','原图分界')
+    divider.setAttribute('role','slider');divider.setAttribute('aria-label',tr('原图分界','Original divider'))
     divider.setAttribute('aria-valuemin',0);divider.setAttribute('aria-valuemax',100)
-    divider.title='左右拖动对比原图'
+    divider.title=tr('左右拖动对比原图','Drag to compare')
     const mode=el('div','pixel-stats row'),size=span(w+' × '+h,'mono'),xy=span('','mono')
     const rgba=el('span','pixel-rgba row'),status=span('','mono')
     const zoom=el('div','pixel-tools row')
     area.append(canvas,divider)
-    if(original)area.append(span('原图','pixel-left'),span('处理后','pixel-right'))
+    if(original)area.append(span(tr('原图','Original'),'pixel-left'),span(tr('处理后','Processed'),'pixel-right'))
     const save=async()=>{
         if(image.src)return download(image.src,base(title))
         const file=await new Promise(resolve=>image.toBlob(resolve,'image/png'))
-        if(!file)throw Error('无法生成 PNG')
+        if(!file)throw Error(tr('无法生成 PNG','Cannot create PNG'))
         blob(file,stem(title)+'.png','image/png')
     }
     mode.append(icon('Image',14),size,el('i','sep'),xy,el('i','fill'),rgba)
     body.append(area,mode,zoom)
     let z=1,x=0,y=0,ratio=.5,fit=true,limit=1,request,point
     const pointers=new Map()
-    const fitButton=btn('Scan','适应窗口',()=>layout(true),'适应','pixel-fit',15)
-    const native=btn(null,'一个源像素对应一个屏幕像素',()=>scale(1),'1∶1','pixel-native')
-    zoom.append(fitButton,native,el('i','sep'),btn('Minus','缩小',()=>scale(z/1.5)),status,
-        btn('Plus','放大',()=>scale(z*1.5)),el('i','fill'),span('拖动平移 · 滚轮或双指缩放','small muted'),
-        btn('Download','下载原始尺寸',save,'','square',16))
+    const fitButton=btn('Scan',tr('适应窗口','Fit window'),()=>layout(true),tr('适应','Fit'),'pixel-fit',15)
+    const native=btn(null,tr('一个源像素对应一个屏幕像素','One source pixel per screen pixel'),()=>scale(1),'1∶1','pixel-native')
+    zoom.append(fitButton,native,el('i','sep'),btn('Minus',tr('缩小','Zoom out'),()=>scale(z/1.5)),status,
+        btn('Plus',tr('放大','Zoom in'),()=>scale(z*1.5)),el('i','fill'),span(tr('拖动平移 · 滚轮或双指缩放','Drag to pan · Scroll or pinch to zoom'),'small muted'),
+        btn('Download',tr('下载原始尺寸','Download full size'),save,'','square',16))
     function render(){
         request=0
         const width=canvas.width,height=canvas.height
@@ -158,8 +158,8 @@ export async function inspectImage(image,title,original=null){
 
 export function attachImage(host,image,title,original){
     const open=()=>inspectImage(image,title,original)
-    const button=btn('ZoomIn','查看原始像素',open,'','pixel-open square',16)
-    if(!original){image.ondblclick=guard(open);image.title='双击查看原始像素'}
+    const button=btn('ZoomIn',tr('查看原始像素','View original pixels'),open,'','pixel-open square',16)
+    if(!original){image.ondblclick=guard(open);image.title=tr('双击查看原始像素','Double-click for native pixels')}
     host.append(button)
     return button
 }

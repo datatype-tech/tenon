@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 
-from .files import SDK, TEXT_LIMIT, document, encode, locate, read, tree
+from .files import SDK, document, encode, locate, read, tree, valid
 
 sys.path.insert(1, str(SDK))
 from portable import manifest  # noqa: E402
@@ -119,11 +119,18 @@ def sdk():
     result = {}
     for folder in ["engine", "native", "samples", "guides"]:
         suffix = ".md" if folder == "guides" else ".bid"
-        for file in sorted((SDK / folder).rglob("*" + suffix)):
-            name = "$sdk/" + file.relative_to(SDK).as_posix()
-            if not file.is_symlink() and file.is_file() and file.stat().st_size <= TEXT_LIMIT:
-                result[name] = document(SDK, name)["text"]
-    return result
+        for base, dirs, names in os.walk(SDK / folder):
+            dirs[:] = [d for d in dirs if valid(d) and not (Path(base) / d).is_symlink()]
+            for leaf in names:
+                if not leaf.endswith(suffix):
+                    continue
+                name = "$sdk/" + (Path(base) / leaf).relative_to(SDK).as_posix()
+                try:
+                    result[name] = document(SDK, name)["text"]
+                except (OSError, ValueError):
+                    # A stale or unreadable file must not disable language tooling for every tab.
+                    continue
+    return dict(sorted(result.items()))
 
 
 def sources(root):

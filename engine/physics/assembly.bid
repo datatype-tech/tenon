@@ -1,0 +1,105 @@
+private var std=import("std");
+private var fields=import("engine.tml.fields");
+private var keys=import("engine.animation.state_graph").keys;
+private var body=import("engine.physics.body_set");
+private var m=import("engine.core.math3");
+private var number(i) => import("std.json").from_integer(i).encode();
+
+/** Attach an authored mechanism to a live Space. Failed loads remove every body and
+ * joint created by this instance and leave unrelated objects in the same world intact. */
+var Assembly() => {
+    var bodies=body.Bodies();
+    var joints=import("engine.physics.joint_set").Joints();
+    var gravity=[0.0,-9.81,0.0];
+    var duration=4.0;
+    var model="";
+    var root=m.identity();
+    var error="";
+    private var owner=0;
+
+    private var fail(reason) => { error=reason; return false; }
+    var bound(space) => owner>0 && owner==space.handle();
+    var clear(space) => {
+        if (!this.bound(space)) return false;
+        joints.clear(space);
+        bodies.clear(space);
+        owner=0;
+        return true;
+    }
+
+    private var populate(space,doc) => {
+        var f=fields.Fields(doc);
+        if (!f.has("bodies")) return this.fail("expected bodies");
+        const rows=f.raw("bodies");
+        if (rows.kind()!="array" || rows.length()<1 || rows.length()>128)
+            return this.fail("expected 1 to 128 rigid bodies");
+        for (i in 0..rows.length()) {
+            if (!bodies.add(space,rows.at(i),root))
+                return this.fail("invalid physics body "+number(i+1));
+        }
+        if (!f.has("joints")) return true;
+        const links=f.raw("joints");
+        if (links.kind()!="array" || links.length()>256) return this.fail("expected up to 256 joints");
+        for (i in 0..links.length()) {
+            if (!joints.add(space,bodies,links.at(i),root))
+                return this.fail("invalid physics joint "+number(i+1));
+        }
+        return true;
+    }
+
+    /** @param mode -1 attaches to an existing world. Other values create a world using file gravity. */
+    var load(space,text,t,mode) => {
+        if (owner!=0) return this.fail("assembly already in use");
+        if (!body.rigid(t)) return this.fail("expected a rigid transform without scale");
+        if (text.bytes()>1048576) return this.fail("physics asset exceeds 1 MiB");
+        const doc=std.result(import("std.json").parse(text));
+        if (!doc.ok || !keys(doc.value,"|version|model|duration|gravity|bodies|joints|"))
+            return this.fail("invalid physics JSON or unknown option");
+        var f=fields.Fields(doc.value);
+        model=f.text("model","");
+        if (f.has("model") && !import("engine.animation.control_paths").valid(model))
+            return this.fail("expected a relative glTF model");
+        gravity=f.vec("gravity",[0.0,-9.81,0.0]);
+        duration=f.number("duration",4.0);
+        if (f.number("version",0.0)!=1.0 || f.error!="" || !body.valid(gravity,1000.0) ||
+            !(duration>=1.0/120.0 && duration<=30.0)) return this.fail("invalid physics settings");
+        if (mode!= -1 && !space.open_with(gravity,mode)) return this.fail("physics backend unavailable");
+        owner=space.handle();
+        if (owner==0) return this.fail("world is not open");
+        error="";
+        root=t;
+        if (this.populate(space,doc.value)) return true;
+        this.clear(space);
+        if (mode!= -1) space.close();
+        return false;
+    }
+
+    var attach(space,text,transform) => this.load(space,text,transform,-1);
+    var sample(space,tick) => this.bound(space) && joints.sample(space,tick);
+}
+
+/** Standalone preview using the same fixed clock as the editor. */
+var Trial() => {
+    var space=import("engine.physics.world").Space();
+    var asset=Assembly();
+    var tick=0;
+    var open(text,mode) => {
+        if (mode<0 || mode>2 || !asset.load(space,text,m.identity(),mode)) return false;
+        tick=0;
+        return true;
+    }
+    var advance(to) => {
+        if (!asset.bound(space) || to<tick || to>3600) return false;
+        while (tick<to) {
+            if (!space.advance(1.0/120.0,1)) return false;
+            tick++;
+            if (!asset.sample(space,tick)) return false;
+        }
+        return true;
+    }
+    var close() => {
+        asset.clear(space);
+        space.close();
+        tick=0;
+    }
+}

@@ -65,12 +65,16 @@ int32_t tenon_audio_record(int64_t id, const char* path) {
 #ifdef _WIN32
     DWORD attr = GetFileAttributesA(path);
     if (attr != INVALID_FILE_ATTRIBUTES &&
-        (attr & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
+        (attr & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) {
+        audio_unlock(m);
         return 0;
+    }
 #else
     struct stat st;
-    if (!lstat(path, &st) && !S_ISREG(st.st_mode))
+    if (!lstat(path, &st) && !S_ISREG(st.st_mode)) {
+        audio_unlock(m);
         return 0;
+    }
 #endif
     size_t length = strlen(path) + 32;
     Recording* r = &m->wav;
@@ -89,13 +93,16 @@ int32_t tenon_audio_record(int64_t id, const char* path) {
             r->file = fdopen(fd, "wb");
             if (!r->file)
                 close(fd);
-            else if (header(r, m->channels))
+            else if (header(r, m->channels)) {
+                audio_unlock(m);
                 return 1;
+            }
         }
     }
     if (!r->temp)
         free(temp);
     record_abort(r);
+    audio_unlock(m);
     return 0;
 }
 
@@ -122,5 +129,6 @@ int32_t tenon_audio_finish(int64_t id) {
         r->temp = NULL;
     }
     record_abort(r);
+    audio_unlock(m);
     return ok;
 }

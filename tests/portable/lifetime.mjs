@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 
-// Observe the exported memory only from the test harness. There is no debug
-// hook in the shipped page. A regression that pins every old scene exceeds
-// half a gigabyte by the third loop at this detail level.
+/** Observe the exported memory only from the test harness. There is no debug
+ * hook in the shipped page. A regression that pins every old scene exceeds
+ * half a gigabyte by the third loop at this detail level. */
 export async function lifetime({call,script,load,result}) {
     const init=() => {
         for (const key of ["instantiate","instantiateStreaming"]) {

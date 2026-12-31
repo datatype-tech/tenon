@@ -2,8 +2,8 @@ private var c=import("std.collections");
 private var math=import("std.math");
 private var abs(x) => x<0 ? -x : x;
 
-// Positive integer travel cost per cell. Zero blocks entry. The dimensions
-// and revision live alongside the cells so a copied grid sees edits too.
+/** Positive integer travel cost per cell. Zero blocks entry. The dimensions
+ * and revision live alongside the cells so a copied grid sees edits too. */
 var Grid() => {
     private var cells=c.numbers();
     private var meta=c.numbers();
@@ -39,8 +39,8 @@ var Grid() => {
         return true;
     }
 
-    // Paint cells intersecting the circle, including the corners. Adding
-    // the agent's radius to r produces clearance for a moving disk.
+    /** Paint cells intersecting the circle, including the corners. Adding
+     * the agent's radius to r produces clearance for a moving disk. */
     var disk(cx,cy,r,value) => {
         if (!(r>=0.0 && r<=2e6 && math.abs(cx)<=4e6 && math.abs(cy)<=4e6) ||
             value<0 || value>255 || this.size()==0) return false;
@@ -62,8 +62,8 @@ var Grid() => {
         return true;
     }
 
-    // A center-to-center supercover using integer crossing times. At a
-    // corner both side cells must be traversable, as in the path search.
+    /** A center-to-center supercover using integer crossing times. At a
+     * corner both side cells must be traversable, as in the path search. */
     private var allowed(x,y,limit) => {
         const v=this.cost(this.index(x,y));
         return v>0 && v<=limit;

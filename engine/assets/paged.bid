@@ -1,8 +1,8 @@
 private var m=import("engine.core.math3");
 private var math=import("std.math");
 
-// Standalone file previews have no level material or placement. Frame the
-// local-space bounding sphere and request all visible detail in one pass.
+/** Standalone file previews have no level material or placement. Frame the
+ * local-space bounding sphere and request all visible detail in one pass. */
 var Preview() => {
     var scene=import("engine.render.scene").Scene();
     var error="";

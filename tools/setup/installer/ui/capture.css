@@ -1,0 +1,48 @@
+#takeDialog{
+  --pad:clamp(14px,3vw,28px);width:min(760px,calc(100vw - 28px));max-height:calc(100dvh - 28px);
+  max-width:none;overscroll-behavior:contain;scrollbar-width:thin;
+  border:1px solid #484a4e;border-radius:8px;background:#1b1c20;color:var(--ink);
+  padding:18px var(--pad) 24px;box-shadow:0 25px 64px #0009
+}
+#takeDialog::backdrop{background:#050709b8}
+.take-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#takeGame{color:#ff9679;letter-spacing:.1em;font:12px var(--mono)}
+#takeTitle{font-size:23px;letter-spacing:-.025em;font-weight:600;margin:3px 0 8px}
+#takeDialog p{font-size:13px;line-height:1.6;color:#b7bcc2;margin:8px 0 16px}
+#takeDialog select{
+  border:1px solid #43474e;background:#131417;color:#eceef1;border-radius:4px;
+  padding:7px 10px;min-width:0;max-width:100%;text-overflow:ellipsis;min-height:35px;font-size:13px
+}
+#takeDialog button:not(.icon){min-height:34px;height:auto;font-size:13px;padding:8px 15px}
+#takeMode{flex:1 1 210px}
+#takeSize{flex:1 1 135px}
+#takeRun{min-width:124px}
+#takeDialog #takeState{border-top:1px solid #383b40;margin:16px 0 0;padding-top:13px;color:#9bdcc3;overflow-wrap:anywhere}
+#takeView{margin-top:14px}
+#takeCanvas{
+  display:block;width:100%;height:auto;max-height:44dvh;object-fit:contain;background:#0d1013;
+  margin:10px 0;box-shadow:0 0 0 1px #393c40
+}
+#takeLabel{color:#ffb196;font:12px var(--mono);letter-spacing:.045em}
+#takeDialog button:is(#takeLeft,#takeRight){font-size:21px;line-height:1;padding-block:5px}
+#takeView input{flex:1;min-width:0;width:10px;accent-color:var(--brand)}
+#takeCurtain{font-size:12px;margin-top:10px}
+#takePair{display:flex;align-items:center;gap:9px;font-size:13px;color:#d0d1d5;margin-top:14px}
+#takePair[hidden]{display:none}
+#takeDense{width:16px;height:16px;margin:0;flex-shrink:0;accent-color:var(--brand)}
+#takeNative,#takeDevice,#takeBase{flex:1 1 155px}
+#takeReview{font-size:13px;color:var(--brand);padding:7px 3px;margin-inline:auto;text-decoration:none}
+#takeReview:hover{text-decoration:underline}
+@media (min-width:741px) and (max-width:920px),(max-width:512px){
+  #actions{gap:7px}
+  #actions #edit{flex:0 0 40px;padding:0;min-width:40px}
+  #actions #edit span{position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+  #actions :is(#capture,#benchmark,#saves){min-width:38px;flex-basis:38px}
+}
+@media (max-width:520px){
+  #takeDialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}
+  .take-plan{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  #takeMode{grid-column:1/-1}
+  #takeRun{min-width:0}
+  #takeDialog #takeLayer{max-width:100%}
+}

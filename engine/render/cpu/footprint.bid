@@ -1,10 +1,10 @@
 private var math=import("std.math");
 private var m=import("engine.core.math3");
 
-// Project the triangle onto the plane perpendicular to the ray. Store
-// the inverse Gram matrix once, independent of UV set and map transform.
+/** Project the triangle onto the plane perpendicular to the ray. Store
+ * the inverse Gram matrix once, independent of UV set and map transform. */
 var Cone() => {
-    // Estimated unresolved normal variation, in squared GGX alpha.
+    /** Estimated unresolved normal variation, in squared GGX alpha. */
     var variance=0.0;
     var roughness(value) => {
         if (variance<=0.0 || value>=1.0) return value;
@@ -31,8 +31,8 @@ var Cone() => {
         bb=m.dot(e,e)*k*k;
     }
 
-    // Return mip width, UV step and tap count. With a limited number
-    // of taps, widen the chosen mip to avoid gaps on the major axis.
+    /** Return mip width, UV step and tap count. With a limited number
+     * of taps, widen the chosen mip to avoid gaps on the major axis. */
     var path(w,h,u,v,size) => {
         const ax=u[0]*w; const ay=u[1]*h;
         const bx=v[0]*w; const by=v[1]*h;

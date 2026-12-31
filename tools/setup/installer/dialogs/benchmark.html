@@ -1,0 +1,45 @@
+  <dialog id="benchDialog" aria-labelledby="benchTitle" aria-describedby="benchAbout">
+    <div class="bench-top">
+      <div>
+        <div class="bench-id"><i data-icon="pulse"></i> VULKAN <span id="benchName"></span></div>
+        <h2 id="benchTitle"></h2>
+      </div>
+      <a id="benchReview" target="_blank" rel="noopener" hidden></a>
+      <button class="icon" id="benchClose" autofocus><i data-icon="close"></i></button>
+    </div>
+    <p id="benchAbout"></p>
+    <div id="benchSettings">
+      <label><span id="benchPreset"></span><select id="benchMode"></select></label>
+      <label><span id="benchSize"></span><select id="benchHeight"></select></label>
+    </div>
+    <section id="benchQueue" aria-labelledby="benchCount" hidden>
+      <strong id="benchCount" role="status"></strong>
+      <p id="benchShared"></p>
+      <div id="benchPlans"></div>
+      <div id="benchBudget" hidden>
+        <div class="bench-select">
+          <label><span id="benchGoalText"></span>
+            <select id="benchGoal">
+              <option>24</option><option>30</option><option>40</option><option>45</option>
+              <option selected>60</option><option>72</option><option>90</option><option>120</option>
+              <option>144</option><option>165</option><option>180</option><option>240</option>
+              <option>360</option><option>480</option>
+            </select> FPS
+          </label>
+          <button id="benchBest"></button>
+        </div>
+        <p id="benchPace" aria-live="polite"></p>
+        <div class="bench-select"><span id="benchGuide"></span><button id="benchStage"></button></div>
+      </div>
+    </section>
+    <section class="bench-panel" aria-live="polite">
+      <div id="benchPhase" role="status"></div>
+      <div id="benchHardware"></div>
+      <div id="benchResults"></div>
+    </section>
+    <div class="bench-bottom">
+      <button id="benchSave" hidden></button>
+      <button id="benchEdit" hidden></button>
+      <button id="benchAction" class="primary"></button>
+    </div>
+  </dialog>

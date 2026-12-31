@@ -63,8 +63,8 @@ var Water() => {
     }
     var clear() => { objects.clear(); params.clear(); mist.clear(); wakes.clear(); }
 
-    // Draw on the film before temporal reconstruction, preserving motion, IDs,
-    // normals and primary depth for upscalers, AOVs and weather occlusion.
+    /** Draw on the film before temporal reconstruction, preserving motion, IDs,
+     * normals and primary depth for upscalers, AOVs and weather occlusion. */
     var resolve(ctx,weather,shift) => {
         if (!this.enabled()) return true;
         const id=ctx.frame;

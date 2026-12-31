@@ -1,6 +1,6 @@
-// Reconstruct an editor pose from the entry state and an ordered log of
-// inputs. Keep the original runtime rules, including priority, one-shot
-// events and snapshots of interrupted blends. No project code is executed.
+/** Reconstruct an editor pose from the entry state and an ordered log of
+ * inputs. Keep the original runtime rules, including priority, one-shot
+ * events and snapshots of interrupted blends. No project code is executed. */
 private var j=import("std.json");
 private var std=import("std");
 private var unique=import("std.collections");
@@ -17,6 +17,7 @@ private var keys(doc,valid) => {
 }
 
 var Probe() => {
+    var view=import("engine.render.camera").Camera();
     private var machine=import("engine.animation.machine").Machine();
     var error="";
     var result="";
@@ -51,10 +52,41 @@ var Probe() => {
         return true;
     }
 
-    var run(scene,text) => {
+    var run(scene,text) => this.preview(scene,text,"");
+    var preview(scene,text,source) => this.inputs(scene,text,source,unique.strings());
+
+    /** @param sources Explicit model paths supplied by the host, never read from the pose document. */
+    var inputs(scene,text,source,sources) => {
+        view=scene.camera;
         if (text.bytes()>2097152) return this.fail("pose input exceeds 2 MiB");
         const config=std.result(j.parse(text));
-        if (!config.ok || !keys(config.value,"|graph|steps|")) return this.fail("invalid animation pose");
+        if (sources.length()>0 && (source!="" || !config.ok || config.value.kind()!="object" ||
+            !std.result(config.value.get("match")).ok)) return this.fail("expected a motion matching pose");
+        if (config.ok && config.value.kind()=="object") {
+            if (source=="" && std.result(config.value.get("match")).ok) {
+                var locomotion=import("engine.debug.match_pose").Pose();
+                if (!locomotion.inputs(scene,config.value,sources)) return this.fail(locomotion.error);
+                view=locomotion.lens.view;
+                result=locomotion.result;
+                return true;
+            }
+            if (source=="" && std.result(config.value.get("physics")).ok) {
+                var physical=import("engine.debug.puppet_pose").Pose();
+                if (!physical.run(scene,config.value)) return this.fail(physical.error);
+                view=physical.lens.view;
+                result=physical.result;
+                return true;
+            }
+            const controls=std.result(config.value.get("rig"));
+            if (controls.ok) {
+                var pose=import("engine.debug.control_pose").Pose();
+                if (!pose.run(scene,config.value,source)) return this.fail(pose.error);
+                view=pose.lens.view;
+                result=pose.result;
+                return true;
+            }
+        }
+        if (source!="" || !config.ok || !keys(config.value,"|graph|steps|")) return this.fail("invalid animation pose");
         const graph=std.result(config.value.get("graph"));
         const steps=std.result(config.value.get("steps"));
         if (!graph.ok || !steps.ok || steps.value.kind()!="array" || steps.value.length()>1024)

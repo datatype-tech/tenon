@@ -2,7 +2,7 @@ private var m=import("std.math");
 private var motion=import("engine.ui.animation");
 private var layout=import("engine.ui.layout");
 
-// The label column and the hit-tested control share one row at every scale.
+/** The label column and the hit-tested control share one row at every scale. */
 var Form() => {
     var theme=import("engine.ui.widgets").Theme();
     var width=104.0;

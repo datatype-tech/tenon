@@ -1,7 +1,7 @@
 private var staging=import("samples.rehearsal.prologue");
 
-// A separate scene keeps the actual mission frozen, including its RNG, enemies
-// and physics. Only the transport runs on simulation ticks. Skin once per draw.
+/** A separate scene keeps the actual mission frozen, including its RNG, enemies
+ * and physics. Only the transport runs on simulation ticks. Skin once per draw. */
 var Intro() => {
     private var film=staging.Prologue();
     private var custom=import("engine.cinematic.film").Film();
@@ -44,7 +44,7 @@ var Intro() => {
         if (track.ended) { active=false; paused=false; }
         if (custom.ready) {
             custom.timeline=track;
-            if (sound.enabled && !custom.speech.sync(sound.mix,previous,paused || !active)) return false;
+            if (sound.enabled && !custom.sync_audio(sound.mix,previous,paused || !active,1.0)) return false;
         } else film.timeline=track;
         return true;
     }

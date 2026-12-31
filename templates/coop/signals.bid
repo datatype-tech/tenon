@@ -1,8 +1,29 @@
-// Two light pulses travel from the pads. The seal in the middle only
-// lights up once the room confirms the first simultaneous activation.
+/** Two light pulses travel from the pads. The seal in the middle only
+ * lights up once the room confirms the first simultaneous activation. */
 private var m=import("tenon.engine.core.math3");
 private var math=import("std.math");
 private const zero=[0.0,0.0,0.0];
+
+/** Aim along the requested direction. With no input, point at the closest visible peer.
+ * Only the direction leaves this client. The server evaluates its own roster and distances. */
+var direction(room,cmd) => {
+    if (!cmd.fire && (cmd.move!=0.0 || cmd.aim!=0.0)) return [cmd.move,-cmd.aim];
+    const start=room.target(room.local());
+    var range=1e9;
+    var dir=[0.0,0.0];
+    for (i in 0..room.count()) {
+        const id=room.id(i);
+        if (id==room.local()) continue;
+        const peer=room.target(id);
+        const x=peer[0]-start[0]; const z=peer[1]-start[1];
+        const distance=x*x+z*z;
+        if (distance>=range) continue;
+        range=distance;
+        const scale=math.max(math.abs(x),math.abs(z));
+        dir=scale>0.0 ? [x/scale,z/scale] : [1.0,0.0];
+    }
+    return dir;
+}
 
 var Circuit() => {
     private var pad=import("tenon.engine.ui.pad").Pad();

@@ -4,8 +4,8 @@
 #define HOST(name) __attribute__((import_module("tenon"), import_name(#name)))
 HOST(wave) extern int web_wave(const void* data, int bytes);
 
-// Only explicitly requested offline renders allocate this buffer. The JS
-// host keeps a local Blob until the page is closed or a new render finishes.
+/** Only explicitly requested offline renders allocate this buffer. The JS
+ * host keeps a local Blob until the page is closed or a new render finishes. */
 enum { MAX_BYTES = 96 * 1024 * 1024 };
 void record_abort(Recording* wav) {
     free(wav->pcm);

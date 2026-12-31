@@ -4,8 +4,8 @@ private var math=import("std.math");
 
 private var integral(t,c) => t*(c*c+t*t*(0.2*t*t-(2.0/3.0)*c));
 
-// Integrate a compact radial density over the part of this ray inside
-// the ellipsoid, clipped against the closest surface and the near plane.
+/** Integrate a compact radial density over the part of this ray inside
+ * the ellipsoid, clipped against the closest surface and the near plane. */
 var optical(a,j,p,dir,near,far) => {
     var delta=m.sub(p,s.read(a,j));
     var d=dir;

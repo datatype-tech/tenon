@@ -9,8 +9,10 @@ import platform
 import sys
 import zlib
 
+from frame_archive import arguments, export
+from frame_contract import CHANNELS
 from probes import desktop, full
-from rules import CHECKS, FORMAT, read, validate
+from rules import CHECKS, LIVE, NGX, FORMAT, read, validate
 
 HERE = Path(__file__).resolve().parent
 
@@ -24,9 +26,15 @@ def collect(args, evidence=None):
         if exe:
             hashes[name] = sha256(exe.read_bytes()).hexdigest()
     if args.engine:
-        tests.extend(full(args.engine.resolve(), args.device, evidence))
+        requested = NGX if args.dlss_suite else args.require
+        tests.extend(full(args.engine.resolve(), args.device, evidence, requested, args.frame_evidence))
     if args.client:
-        tests.extend(desktop(args.client.resolve(), args.wine, evidence, args.full_hd))
+        path = args.client.resolve()
+        wanted = LIVE if args.live_suite else [name for name in args.require if name in LIVE]
+        tests.extend(desktop(path, args.wine, evidence, args.full_hd, bool(wanted)))
+        if wanted:
+            from live_checks import collect as collect_live
+            tests.extend(collect_live(path, tests, hashes, wanted, evidence, args.frame_evidence))
     return validate({"schema": FORMAT, "build": args.build, "clientProfile": "full-hd" if args.full_hd else "quick",
                      "time": datetime.now(timezone.utc).isoformat(),
                      "system": f"{platform.system()} {platform.release()} · {platform.machine()}",
@@ -38,6 +46,9 @@ def page(records):
     html = (HERE/"matrix.html").read_text(encoding="utf-8")
     for name, token in (("matrix.css", "STYLE"), ("matrix.js", "VIEWER")):
         source = (HERE/name).read_text(encoding="utf-8")
+        if token == "VIEWER":
+            for module in ("ngx_matrix.js", "ngx_notes.js"):
+                source = (HERE/module).read_text(encoding="utf-8") + "\n" + source
         checksum = b64encode(sha256(source.encode("utf-8")).digest()).decode("ascii")
         html = html.replace(f"/*{token}*/", source).replace(token + "_HASH", "'sha256-" + checksum + "'")
     return html.replace("/*RECORDS*/", payload)
@@ -53,11 +64,20 @@ def main(argv):
     run.add_argument("--engine", type=Path, default=engine)
     run.add_argument("--client", type=Path, help="Path to game-live, a Linux live export, or game.exe")
     run.add_argument("--wine", help="Wine executable to test an emulated Windows client")
+    run.add_argument("--dlss-suite", action="store_true", help="Probe each NGX mode and NVIDIA low latency separately")
+    run.add_argument("--live-suite", action="store_true", help="Probe each NGX profile in an exported Live player")
     run.add_argument("--device", type=int, help="NVIDIA device index from --list-devices")
     run.add_argument("--build", default="local", help="Build or release identifier")
     run.add_argument("--evidence", action="store_true", help="Save record, captures, replay and traces under a new -o DIRECTORY")
+    run.add_argument("--frame-evidence", action="store_true", help="Keep sampled rendered and generated PNGs on a second NGX pass")
+    arguments(commands)
     from evidence import comparison, compare, retain
     comparison(commands, engine)
+    if engine:
+        import frame_reference
+        import review_gate
+        review_gate.arguments(commands, engine)
+        frame_reference.arguments(commands, engine)
     report = commands.add_parser("report", help="Create a self-contained local hardware matrix")
     report.add_argument("records", type=Path, nargs="*")
     kit = commands.add_parser("kit", help="Portable report kit with optional native Windows checks")
@@ -73,6 +93,12 @@ def main(argv):
     args = parser.parse_args(argv)
     if args.output.exists() or args.output.is_symlink():
         parser.error("Output already exists")
+    if args.command == "reference":
+        return frame_reference.reference(args, parser)
+    if args.command == "score":
+        return review_gate.run(args, parser)
+    if args.command == "frames":
+        return export(args)
     if args.command == "compare":
         return compare(args, parser)
     if getattr(args, "full_hd", False) and not args.client:
@@ -89,6 +115,14 @@ def main(argv):
             parser.error("Do not combine different builds for a required check")
         content = page(records)
     else:
+        if (args.live_suite or any(k in LIVE for k in args.require)) and not args.client:
+            parser.error("Live checks require --client")
+        if args.frame_evidence:
+            sources = [k for k in CHANNELS if (args.client if k in LIVE else args.engine)]
+            if not args.evidence or not (args.dlss_suite or args.live_suite or set(args.require).intersection(sources)):
+                parser.error("--frame-evidence requires --evidence and a matching FG profile or suite")
+        if args.dlss_suite and not args.engine:
+            parser.error("--dlss-suite requires an engine")
         if args.device is not None and (args.device < 0 or not args.engine):
             parser.error("--device needs an engine and a nonnegative index")
         if args.wine and (not args.client or args.client.suffix.lower() != ".exe"):
@@ -108,6 +142,8 @@ def main(argv):
     if any(t["status"] == "fail" for t in rows):
         return 1
     missing = set(args.require) - {t["id"] for t in rows if t["status"] == "pass"}
+    if args.command == "run" and args.frame_evidence and not any("frameEvidence" in t["metrics"] for t in rows):
+        missing.add("frame-evidence")
     if missing:
         print("Pending " + ", ".join(sorted(missing)), file=sys.stderr)
         return 77

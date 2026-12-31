@@ -1,5 +1,5 @@
 """Deterministic movement, disconnect and objective checks for the signal yard."""
-from rooms import EXPIRE, HOLD, Rooms
+from network.rooms import EXPIRE, HOLD, Rooms
 
 
 def objectives(rejected):

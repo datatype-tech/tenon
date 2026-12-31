@@ -8,5 +8,6 @@ hitAttributeEXT vec2 barycentrics;
 #include "cutout.glsl"
 
 void main() {
-    if (!covered(uint(gl_PrimitiveID)*3u,barycentrics)) ignoreIntersectionEXT;
+    uint triangle = uint(gl_InstanceCustomIndexEXT + gl_PrimitiveID);
+    if (!covered(triangle * 3u, barycentrics)) ignoreIntersectionEXT;
 }

@@ -1,0 +1,35 @@
+{
+  "accept": [
+    {
+      "version": 1,
+      "nodes": [
+        {"id":"Start","op":"event","key":"begin","next":"Pick"},
+        {"id":"Pick","op":"texture","key":"Clay","slot":"albedo_map","field":"Glaze","value":1,"next":"Switch"},
+        {"id":"Switch","op":"texture","key":"Clay","slot":"albedo_map","field":"Gold","value":1,"next":"Normal"},
+        {"id":"Normal","op":"texture","key":"Clay","slot":"normal_map","field":"Gold","value":1,"next":"Tint"},
+        {"id":"Tint","op":"surface","key":"Clay","field":"roughness","value":0.33},
+        {"id":"Fire","op":"event","key":"fire","next":"Fired"},
+        {"id":"Fired","op":"texture","key":"Clay","slot":"albedo_map","field":"Glaze","value":1},
+        {"id":"Reset","op":"event","key":"reset","next":"Restore"},
+        {"id":"Restore","op":"texture","key":"Clay","slot":"albedo_map","field":"Gold","value":0},
+        {"id":"Trigger","op":"event","key":"guard","next":"Input"},
+        {"id":"Input","op":"read","key":"angle","field":"turn","next":"Driven"},
+        {"id":"Driven","op":"texture","key":"Clay","field":"Gold","slot":"albedo_map","source":"angle"},
+        {"id":"Mute","op":"event","key":"mute","next":"Missing"},
+        {"id":"Missing","op":"texture","key":"Clay","slot":"albedo_map","field":"Absent","value":1}
+      ]
+    }
+  ],
+  "reject": [
+    {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Pick"},{"id":"Pick","op":"texture","key":"Clay","slot":"opacity_map","field":"Glaze","value":1}]},
+    {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Pick"},{"id":"Pick","op":"texture","key":"Clay","field":"Glaze","value":1}]},
+    {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Pick"},{"id":"Pick","op":"texture","key":"Clay","slot":1,"field":"Glaze","value":1}]},
+    {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Pick"},{"id":"Pick","op":"texture","key":"Clay","slot":"","field":"Glaze","value":1}]},
+    {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Pick"},{"id":"Pick","op":"texture","key":"Clay","slot":"roughness","field":"Glaze","value":1}]},
+    {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Pick"},{"id":"Pick","op":"texture","key":"Clay","slot":"albedo_map","field":"../raw","value":1}]},
+    {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Pick"},{"id":"Pick","op":"texture","key":"Clay","slot":"albedo_map","value":1}]},
+    {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Pick"},{"id":"Pick","op":"surface","key":"Clay","slot":"albedo_map","field":"roughness","value":1}]},
+    {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Pick"},{"id":"Pick","op":"variant","key":"Clay","slot":"albedo_map","field":"Glaze","value":1}]},
+    {"version":1,"nodes":[{"id":"Start","op":"event","key":"begin","next":"Pick"},{"id":"Pick","op":"set","key":"Clay","slot":"albedo_map","value":1}]}
+  ]
+}

@@ -1,0 +1,46 @@
+private var test=import("std.test");
+private var json=import("std.json");
+private var processing=import("engine.audio.processing");
+private var api=import("native.audio");
+
+private var valid(rows) => {
+    var graph=processing.Processing();
+    return graph.load(json.parse(rows));
+}
+
+private var impulse(id,frame,value) =>
+    api.put(id,frame,value,0.0,0.0,0.0,0.0,0.0,0.0,0.0)==1;
+
+/** Check all layouts, exact tap positions, bypass, failed staging and state clearing. */
+private var timing(layout) => {
+    const id=api.open(layout,0);
+    var graph=processing.Processing();
+    test.assert(id>0 && graph.load(json.parse("[[\"delay\",0,1,0.5,1]]")) && graph.install(id),"delay");
+    test.assert(api.graph(id,1)==1 && api.effect(id,2,1,0,2000.0,1.0,0.0,0.0)==0 &&
+        api.graph(id,2)==0 && api.graph(id,3)==1,"reject invalid replacement");
+    var ok=impulse(id,0,1.0);
+    for (i in 1..145) ok=ok && impulse(id,i,0.0);
+    test.assert(ok && api.peak(id,0,0,48)==0.0 && api.peak(id,0,48,1)==1.0 &&
+        api.peak(id,0,96,1)==0.5 && api.peak(id,0,144,1)==0.25 &&
+        api.peak(id,1,0,145)==0.0,"echo at sample 48, 96 and 144");
+    test.assert(api.graph(id,4)==1 && impulse(id,0,0.5) && api.peak(id,0,0,1)==0.5 &&
+        api.graph(id,5)==1,"pause bypass");
+    test.assert(api.graph(id,6)==1,"flush");
+    for (i in 0..100) ok=ok && impulse(id,i,0.0);
+    test.assert(ok && api.peak(id,0,0,100)==0.0 && api.peak(id,0,256,1)<0.0,"cleared delay");
+    api.close(id);
+}
+
+var verify() => {
+    for (layout in [0,2,6,8]) timing(layout);
+    test.assert(valid("[[\"gain\",0,-3],[\"lowpass\",1,12000,1],[\"highpass\",2,100,0.7],"+
+        "[\"peak\",3,1400,2,3],[\"width\",4,1.5],[\"pan\",5,-0.2],[\"drive\",6,4],"+
+        "[\"compressor\",7,-12,4,2,100],[\"delay\",8,125,0.45,0.4],"+
+        "[\"blend\",0,9,0.6],[\"ceiling\",10,-1]]"),"11 processors");
+    for (row in ["null","[0,0,1]","[\"bad\",0,0]","[\"gain\",1,6]","[\"gain\",0,\"0\"]",
+        "[\"gain\",0,16,0]","[\"blend\",0,1,0.5]","[\"lowpass\",0,19,1]",
+        "[\"peak\",0,1000,0.1,0]","[\"delay\",0,10,0.951,0.1]","[\"gain\",0.4,-12]",
+        "[\"width\",0,3]","[\"compressor\",0,-12,0.5,1,60]","[\"ceiling\",0,0.01]",
+        "[\"delay\",0,1000,0.5,1],[\"delay\",0,1000,0.5,1],[\"delay\",0,1,0,0]"])
+        test.assert(!valid("["+row+"]"),"invalid rack "+row);
+}

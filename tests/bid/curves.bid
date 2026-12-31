@@ -5,7 +5,46 @@ private const zero=[0.0,0.0,0.0];
 private const one=[1.0,1.0,1.0];
 private var clip(track) => "{\"version\":1,\"duration\":3,\"properties\":["+track+"]}";
 
+private var materials() => {
+    var s=import("engine.render.scene").Scene();
+    const art=s.material([0.42,0.39,0.52],0.19,0.4);
+    const finish=s.world.spawn("Ochre",0);
+    test.assert(s.world.finishes.put("Ochre",art),"material declaration");
+    const z=[0.0,0.0,0.0];
+    const id=s.add("Vase",0,"box",art,z,z,[1.0,1.0,1.0]);
+    const red="[\"Ochre\",\"color.r\",[[0,0.2,\"linear\"],[1,1,\"linear\"]]]";
+    const green="[\"Vase\",\"color.g\",[[0,1,\"linear\"],[1,0,\"smooth\"]]]";
+    const glow="[\"Ochre\",\"emission.b\",[[0,0,\"linear\"],[1,10,\"linear\"]]]";
+    const tint="[\"Vase\",\"tint\",[[0,[1,0,0],\"linear\"],[1,[0,1,0],\"linear\"]]]";
+    const scale="[\"Ochre\",\"scale\",[[0,1,\"linear\"],[1,5,\"smooth\"]]]";
+    const ior="[\"Vase\",\"ior\",[[0,1,\"linear\"],[1,2,\"smooth\"]]]";
+    const amount="[\"Vase\",\"amount\",[[0,0.2,\"linear\"],[1,1,\"step\"]]]";
+    const color=tint.replace("tint","color");
+    var film=import("engine.cinematic.film").Film();
+    for (track in [red+","+color,color+","+green,green+","+green.replace("Vase","Ochre"),
+            red.replace("color.r","color.alpha"),red.replace("color.r","scale").replace("0.2","0"),
+            ior.replace("[1,2","[1,4.01"),ior.replace("[0,1","[0,0.99"),
+            glow.replace("[1,10","[1,10001"),glow.replace("emission.b","tint.r")])
+        test.assert(!film.read(s,clip(track),true),"reject "+track);
+    const all=red+","+green+","+glow+","+tint+","+scale+","+ior+","+amount;
+    const ok=film.read(s,clip(all),true);
+    test.assert(ok,"color components and named material "+film.error);
+    if (ok) {
+        const epoch=s.world.version();
+        test.assert(film.properties.apply(s,0.5),"evaluate");
+        const table=s.materials;
+        test.assert(math.abs(table.get(0)-0.6)<1e-8 && table.get(1)==0.5 && table.get(2)==0.52,"independent axes");
+        test.assert(table.get(6)==1.5 && table.get(9)==5.0 && table.get(11)==3.0,"refraction, blue emission and scale");
+        test.assert(table.get(12)==0.5 && table.get(13)==0.5 && table.get(15)==0.2,"tint and pattern strength");
+        test.assert(film.properties.apply(s,1.0) && film.properties.cut && table.get(15)==1.0,"pattern step");
+        test.assert(film.properties.apply(s,0.5) && table.get(15)==0.2 && s.world.version()==epoch,"seek backwards");
+        test.assert(s.world.destroy(finish) && s.world.valid(id) && !film.properties.apply(s,0.6),"stale declaration");
+    }
+    s.release();
+}
+
 var main() => {
+    materials();
     var keys=import("engine.animation.curves").Curves();
     test.assert(!keys.key(0.0,zero,"linear") && keys.track() && !keys.track() &&
         !keys.key(1.0,zero,"linear") && !keys.key(0.0,zero,"bad"),"track validation");

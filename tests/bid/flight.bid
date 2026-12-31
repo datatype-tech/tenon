@@ -1,8 +1,8 @@
 private var p=import("engine.physics.world");
 private var math=import("std.math");
 
-// Check all four players against the same quantized 180-step trajectory.
-// The probes include a floor bounce, a timed impulse and a kinematic wall.
+/** Check all four players against the same quantized 180-step trajectory.
+ * The probes include a floor bounce, a timed impulse and a kinematic wall. */
 var flight() => {
     var w=p.Space();
     if (!w.open_shared([0.0,-9.81,0.0]) || w.backend()!=p.shared) return -1;

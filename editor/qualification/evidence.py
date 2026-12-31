@@ -6,10 +6,11 @@ import re
 import sys
 from tempfile import TemporaryDirectory
 
+from frame_contract import ARCHIVE_LIMIT
 from probes import trace
-from rules import read
+from rules import LIVE, NGX, read
 
-CHANNELS = {"cpu": "CPU 回放", "gpu": "Vulkan 计算光追", "dlss": "DLSS"}
+CHANNELS = {"cpu": "CPU 回放", "gpu": "Vulkan 计算光追", **{key: key.upper() for key in (*NGX, *LIVE)}}
 CLIENTS = {"linux": "Linux", "windows": "Windows", "emulated": "Wine / 模拟"}
 
 
@@ -26,7 +27,8 @@ def retain(args, collect):
 
         def save(work, *names):
             for name in names:
-                (stage/name).write_bytes(regular(work/name).read_bytes())
+                limit = ARCHIVE_LIMIT if name.endswith("-frames.zip") else 16 * 1024**2
+                (stage/name).write_bytes(regular(work/name, limit).read_bytes())
 
         record = collect(args, save)
         data = json.dumps(record, indent=2, ensure_ascii=False, allow_nan=False)
@@ -66,20 +68,54 @@ def frames(path, backend, size):
     raise ValueError("Expected four matching playback frames: " + str(path))
 
 
+def check_player_trace(folder, key, metrics):
+    """Reject a missing or changed original trace before exporting or comparing Live captures."""
+    from live_checks import inspect_trace
+    data = verified(folder/(key+".json"), metrics["traceSha256"])
+    try:
+        counters = inspect_trace(LIVE[key], data)
+    except (KeyError, TypeError, AttributeError, IndexError) as error:
+        raise ValueError("Invalid player trace in " + str(folder)) from error
+    if metrics.get("pacing") != counters.get("pacing") or not all(metrics.get(k) == v for k, v in counters.items()):
+        raise ValueError("Player trace differs from recorded evidence in " + str(folder))
+
+
+def check_engine_trace(folder, key, metrics):
+    """Earlier captures predate Vulkan presentation traces."""
+    if "pacing" not in metrics and "traceSha256" not in metrics:
+        return
+    from pacing import engine_trace
+    data = verified(folder/(key+".json"), metrics["traceSha256"])
+    counters = engine_trace(key, data, metrics)
+    if not all(metrics.get(k) == v for k, v in counters.items()):
+        raise ValueError("Engine trace differs from recorded evidence in " + str(folder))
+
+
 def capture(folder, record, key, destination):
     tests = {t["id"]: t for t in record["tests"]}
     source = dict(build=record["build"], system=record["system"], time=record["time"])
     label = "NVIDIA"
     hashes = record.get("sha256")
-    binary = hashes.get("engine" if key == "dlss" else "client") if isinstance(hashes, dict) else None
+    binary = hashes.get("engine" if key in NGX else "client") if isinstance(hashes, dict) else None
     if not isinstance(binary, str) or not re.fullmatch("[0-9a-f]{64}", binary):
         raise ValueError("Missing test executable digest in " + str(folder))
     source["binary"] = binary
-    if key == "dlss":
-        row = tests.get("dlss")
+    if key in NGX or key in LIVE:
+        row = tests.get(key)
         if not row or row["status"] != "pass":
             raise ValueError("No verified DLSS output in " + str(folder))
         image = row["metrics"]["sha256"]
+        if "frameEvidence" in row["metrics"]:
+            from frame_archive import verified as verify_archive
+            verify_archive(folder, key, row["metrics"]["frameEvidence"])
+        if key in NGX and "pacing" in row["metrics"]:
+            check_engine_trace(folder, key, row["metrics"])
+            source.update(trace=row["metrics"]["traceSha256"])
+        if key in LIVE:
+            m = row["metrics"]
+            check_player_trace(folder, key, m)
+            source.update(module=m["liveModuleSha256"], trace=m["traceSha256"])
+            label = CLIENTS[m["platform"]] + " · " + m["adapter"][:38]
     else:
         ids = [k for k in CLIENTS if k in tests]
         if len(ids) != 1 or tests[ids[0]]["status"] != "pass":

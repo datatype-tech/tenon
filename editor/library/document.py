@@ -6,6 +6,9 @@ import re
 import subprocess
 import tempfile
 
+# These fields reference declarations, so both bare and quoted names follow renames.
+MATERIALS = {"material", "albedo_source", "metal_rough_source", "emissive_source",
+             "normal_source", "occlusion_source"}
 FILES = {"src", "material_file", "albedo_map", "metal_rough_map", "emissive_map", "normal_map",
          "occlusion_map", "opacity_map", "environment", "irradiance"}
 NAME = r"[A-Za-z_][A-Za-z0-9_]{0,95}"

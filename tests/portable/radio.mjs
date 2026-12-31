@@ -14,7 +14,7 @@ export async function radio({load, script, call, result, capture}) {
             requestAnimationFrame(next);
         })`);
     }
-    // Wrap upward to the radio, reveal, ask for a forecast, choose sunset.
+    /** Wrap upward to the radio, reveal, ask for a forecast, choose sunset. */
     for (const code of ['ArrowUp','Enter','Enter','Enter','Enter','ArrowDown','Enter'])
         await key(code);
     const data = await result();

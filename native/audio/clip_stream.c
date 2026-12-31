@@ -71,7 +71,7 @@ static const float* page(ClipStream* t, int block) {
         }
         t->last = i;
     }
-    // Cache failure too, so a damaged page cannot trigger I/O per sample.
+    /** Cache failure too, so a damaged page cannot trigger I/O per sample. */
     t->page[i].used = ++t->clock;
     return t->page[i].failed ? NULL : t->pcm + i * t->stride;
 }

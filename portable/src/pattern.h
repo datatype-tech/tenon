@@ -2,8 +2,8 @@
 #define TENON_PORT_PATTERN_H
 #include "draw.h"
 
-// Match shaders/surface.glsl and engine/render/cpu/surface.bid. The weather
-// RNG has a different sequence, so it cannot supply these material samples.
+/** Match shaders/surface.glsl and engine/render/cpu/surface.bid. The weather
+ * RNG has a different sequence, so it cannot supply these material samples. */
 static inline float grain_hash(uint32_t k) {
     k = k * 747796405u + 2891336453u;
     k = (k + (k >> 16)) * 1597334677u + 3812015801u;
@@ -15,7 +15,7 @@ static inline float grain_smooth(float lo, float hi, float x) {
     return t * t * (3 - 2 * t);
 }
 static inline uint32_t grain_cell(float x) {
-    // Guard the signed float-to-int conversion on very large terrain.
+    /** Guard the signed float-to-int conversion on very large terrain. */
     return (uint32_t)(int32_t)clampf(x, -2147483648.f, 2147483520.f);
 }
 static float grain_noise(float x, float y) {
@@ -44,13 +44,15 @@ static float grain_strength(int kind, float s, V3 p, V3 n, V3 coord) {
         float grain = grain_noise(29 * a + detail, 36 * b);
         float grit = grain_noise(129 * a, 132 * b);
         if (kind == 5)
-            return grain_smooth(.22f, .88f, base * .34f + detail * .33f + grain * .19f + grit * .25f);
+            return grain_smooth(.22f, .88f,
+                                base * .34f + detail * .33f + grain * .19f + grit * .25f);
         float h = 1.97f * b + .64f * base + .18f * detail + .06f * grain;
         h -= floorf(h);
         float line = 1 - grain_smooth(0, .11f, fminf(h, 1 - h));
         float wash = grain_noise(4.8f * a, .73f * b + .2f * detail);
         return clampf(.34f * base + .24f * detail + .24f * grain + .18f * grit + .25f * wash -
-                          .15f + .36f * line * grain_smooth(.1f, .74f, detail), 0, 1);
+                          .15f + .36f * line * grain_smooth(.1f, .74f, detail),
+                      0, 1);
     }
     float x = fabsf(n.x), y = fabsf(n.y), z = fabsf(n.z);
     bool top = y > fmaxf(x, z);

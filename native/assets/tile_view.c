@@ -3,9 +3,9 @@
 #include "../mesh.h"
 #include <math.h>
 
-// The full and portable players project primitive UVs from local distances
-// on the dominant face (render/projection.h). Clip before wrapping, so a
-// close view of the middle of a wall does not fetch both UV extremes.
+/** The full and portable players project primitive UVs from local distances
+ * on the dominant face (render/projection.h). Clip before wrapping, so a
+ * close view of the middle of a wall does not fetch both UV extremes. */
 typedef struct {
     double axis[4][3], right2, up2, front, back, aperture, focus;
     bool ortho;
@@ -27,7 +27,7 @@ static bool lens(View* v, int64_t frame) {
     v->up2 = dot(v->axis[2], v->axis[2]);
     v->aperture = tenon_rays_camera(frame, 0, 16);
     v->focus = tenon_rays_camera(frame, 0, 17);
-    // Perspective clip distances are measured along a unit ray.
+    /** Perspective clip distances are measured along a unit ray. */
     v->front = v->ortho ? tenon_rays_camera(frame, 0, 18) : 0;
     v->back = tenon_rays_camera(frame, 0, 19);
     return v->right2 > 0 && v->up2 > 0 && v->back > v->front;
@@ -38,10 +38,10 @@ static double distance_to(const View* v, Corner p, int plane) {
         return p.z - v->front;
     if (plane == 1)
         return v->back - p.z;
-    // A small guard band covers motion and jitter at the screen boundary.
+    /** A small guard band covers motion and jitter at the screen boundary. */
     double r = v->ortho ? 1.04 : 1.04 * p.z;
-    // The thin-lens shift is bounded by aperture * |1 - z / focus|.
-    // Use a linear envelope so every clipping plane stays convex.
+    /** The thin-lens shift is bounded by aperture * |1 - z / focus|.
+     * Use a linear envelope so every clipping plane stays convex. */
     if (v->aperture > 0 && v->focus > 0)
         r += v->aperture * (1 + p.z / v->focus) / sqrt(plane < 4 ? v->right2 : v->up2);
     double a = plane < 4 ? p.x : p.y;
@@ -53,7 +53,7 @@ static Corner mix(Corner a, Corner b, double t) {
                     a.u + t * (b.u - a.u), a.v + t * (b.v - a.v)};
 }
 
-// Each half-space adds at most one vertex to the convex polygon.
+/** Each half-space adds at most one vertex to the convex polygon. */
 static int clip(const View* v, int plane, int n, const Corner* src, Corner* dest) {
     int k = 0;
     Corner a = src[n - 1];
@@ -123,9 +123,10 @@ int32_t tenon_texture_project(int64_t id, int64_t frame, int32_t material, int32
         return 0;
     if (!pixels)
         return 1;
-    TvtImage** maps = a->pool->links[material];
+    TvtImage* maps[MAP_COUNT];
     bool tiled = false;
     for (int i = 0; i < MAP_COUNT; ++i) {
+        maps[i] = tvt_bound(a, (unsigned)material, (unsigned)i);
         if (!maps[i])
             continue;
         if (maps[i]->demand < (unsigned)pixels)
@@ -134,6 +135,7 @@ int32_t tenon_texture_project(int64_t id, int64_t frame, int32_t material, int32
     }
     if (!tiled)
         return 1;
+    tvt_observe(a, (unsigned)material, (unsigned)pixels);
     View v;
     if (!lens(&v, frame))
         return 0;
@@ -145,10 +147,10 @@ int32_t tenon_texture_project(int64_t id, int64_t frame, int32_t material, int32
         if (!isfinite(size[k]) || !isfinite(m[4 * k + 3]))
             return 0;
     }
-    // Bound the narrowest texture footprint, including anisotropic
-    // filtering. A level cannot contribute once a pixel spans two of its
-    // texels even along the smaller axis. Shear widens the conservative
-    // range. Coverage always samples the base level.
+    /** Bound the narrowest texture footprint, including anisotropic
+     * filtering. A level cannot contribute once a pixel spans two of its
+     * texels even along the smaller axis. Shear widens the conservative
+     * range. Coverage always samples the base level. */
     double height = tenon_mesh_budget(frame, 1);
     if (!(height > 0))
         return 0;
@@ -165,7 +167,8 @@ int32_t tenon_texture_project(int64_t id, int64_t frame, int32_t material, int32
         TvtImage* img = maps[i];
         if (!img || !img->tiles)
             continue;
-        bool base = (a->maps[material][i].flags & (MAP_ALPHA | 16u)) != 0;
+        unsigned owner = tvt_owner(a, (unsigned)material, (unsigned)i);
+        bool base = (a->maps[material][i].flags & MAP_ALPHA) || (a->maps[owner][i].flags & 16u);
         double span = pixel * fmin(img->h.width, img->h.height);
         for (unsigned l = 0; l < img->h.root; ++l, span *= .5) {
             View layer = v;
@@ -183,8 +186,8 @@ int32_t tenon_texture_project(int64_t id, int64_t frame, int32_t material, int32
                 if (!project(&layer, m, size, side, &area))
                     continue;
                 tvt_require(&img->tiles->window[l], area);
-                // Tiny boxes can show only a small patch of a much larger
-                // map. Its footprint, not the box diameter, sets the floor.
+                /** Tiny boxes can show only a small patch of a much larger
+                 * map. Its footprint, not the box diameter, sets the floor. */
                 TvtMip next = img->mips[l + 1];
                 unsigned edge = next.width > next.height ? next.width : next.height;
                 if (img->demand <= edge)

@@ -1,10 +1,12 @@
 private var input=import("engine.platform.actions");
 private var platform=import("native.platform");
 
-// For games that poll controls directly without loading an authored UI.
+/** For games that poll controls directly without loading an authored UI. */
 private var EmptyHUD() => {
     var hit(x,y,width,height) => -1;
     var action(i) => "";
+    var focus(width,height,step,x,y) => -1;
+    var blur() => {}
 }
 
 var Controls() => {
@@ -28,6 +30,7 @@ var Controls() => {
     private var tapped_fire=false;
     private var tapped_guard=false;
 
+    private var keys=import("engine.gameplay.hud_keys").Keys();
     private var camera=false;
     private var dual=false;
     private var turn=0;
@@ -39,6 +42,7 @@ var Controls() => {
     var configure(enabled) => this.apply(enabled,import("engine.gameplay.bindings").Profile());
     var apply(enabled,profile) => this.install(enabled,false,profile);
     var install(enabled,twin,profile) => {
+        keys.bind();
         dual=twin;
         camera=enabled;
         move=actions.action("move");
@@ -92,8 +96,8 @@ var Controls() => {
         return import("engine.platform.bindings").configure(actions,profile,camera);
     }
 
-    // Several SDL polls may precede one tick. A quick tap must survive that gap,
-    // while held inputs must survive multiple simulation ticks after a slow frame.
+    /** Several SDL polls may precede one tick. A quick tap must survive that gap,
+     * while held inputs must survive multiple simulation ticks after a slow frame. */
     var combat(modal) => {
         tapped_fire=!modal && (tapped_fire || actions.pressed(fire));
         tapped_guard=!modal && (tapped_guard || actions.pressed(guard));
@@ -116,13 +120,22 @@ var Controls() => {
 
     var poll(menu,width,height) => this.poll_ui(menu,width,height,EmptyHUD());
     var poll_ui(menu,width,height,hud) => {
-        if (dual) platform.look(menu.count()==0 ? 1 : 0);
+        if (dual) platform.look(menu.count()==0 && !hud_input.navigating() ? 1 : 0);
         const state=platform.poll();
         if (state<=0) return state;
         actions.update();
         const left=platform.button(1,1);
+        const navigation=hud_input.navigate(hud,menu.count()>0,width,height,keys.edge(
+            hud_input.navigating(),left,actions.pressed(settings),actions.pressed(quit)));
         const touch=hud_input.sample(hud,menu.count()>0,width,height,left/2%2!=0,left/4%2!=0,
             platform.pointer(2),platform.pointer(3),platform.pointer(0),platform.pointer(1));
+        if (navigation) {
+            look.clear(); orbit.clear();
+            current=import("engine.gameplay.command").Command();
+            this.combat(true);
+            current.guard=actions.held(guard);
+            return 1;
+        }
         if (dual) {
             const usable=menu.count()==0 && !touch;
             current.turn=usable ? actions.value(turn) : 0.0;

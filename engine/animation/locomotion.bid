@@ -3,7 +3,7 @@ private var math=import("std.math");
 private var clamp(x) => math.min(1.0,math.max(0.0,x));
 private var ease(x) => x*x*(3.0-2.0*x);
 
-// A character graph. Sample poses at the simulation rate and skin once per visible frame.
+/** A character graph. Sample poses at the simulation rate and skin once per visible frame. */
 var Controller() => {
     var face=import("engine.animation.expressions").Expressions();
     var state="";

@@ -1,10 +1,10 @@
 #include "trace.h"
 #include "render/dome.h"
 
-// A uniform spherical cap in stretched view space gives GGX visible
-// normals. Use an independent disk sequence for the wider reflection
-// kernel. Small pixel-stable offsets break up regular diagonal patterns.
-// Opposite AA taps have the same elevation and opposite azimuth.
+/** A uniform spherical cap in stretched view space gives GGX visible
+ * normals. Use an independent disk sequence for the wider reflection
+ * kernel. Small pixel-stable offsets break up regular diagonal patterns.
+ * Opposite AA taps have the same elevation and opposite azimuth. */
 static V3 glossy_ray(V3 n, V3 eye, float rough, const EmitterSample* s) {
     uint32_t jitter = (s->x * 0xa46d41cdu + s->y * 0x93fc5325u) * 0x9e3779b9u;
     jitter = (jitter ^ (jitter >> 21)) * 0x7feb352du;

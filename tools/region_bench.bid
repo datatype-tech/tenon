@@ -1,0 +1,49 @@
+/** Compare the previous declaration-order search and the native index with identical queries. */
+private var io=import("native.regions");
+private var bounds=import("std.collections").doubles();
+private var world=import("engine.assets.regions").World();
+
+private var linear(x,z,prior) => {
+    var best= -1;
+    var score=1e300;
+    for (i in 0..1024) {
+        const dx=x-bounds.get(i*3);
+        const dz=z-bounds.get(i*3+1);
+        const radius=bounds.get(i*3+2);
+        const d=dx*dx+dz*dz;
+        if (d>radius*radius) continue;
+        const value=i==prior ? d*0.9 : d;
+        if (value<score) { best=i; score=value; }
+    }
+    return best;
+}
+
+private var batch(indexed) => {
+    var sum=0;
+    var prior= -1;
+    const start=io.clock();
+    for (i in 0..16384) {
+        const x=double((i*25591)%27400)*0.01-10.0;
+        const z=double((i*9343)%26700)*0.01-8.0;
+        prior=indexed ? world.locate(x,z,prior) : linear(x,z,prior);
+        sum+=(i+1)*(prior+2);
+    }
+    print("LOOKUP {str} {num} {double}\n",indexed ? "indexed" : "linear",sum,(io.clock()-start)*1000.0);
+    return sum;
+}
+
+var main() => {
+    if (!world.open(import("std.process").arg(1))) return 1;
+    for (i in 0..1024) {
+        bounds.push(double(i%32)*8.0);
+        bounds.push(double(i/32)*8.0);
+        bounds.push(5.8+double(i%5)/10.0);
+    }
+    for (i in 0..8) {
+        const a=batch(i%2==1);
+        const b=batch(i%2==0);
+        if (a!=b || a!=63001183067) return 2;
+    }
+    world.close();
+    return 0;
+}

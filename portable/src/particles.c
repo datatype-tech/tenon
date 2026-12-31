@@ -11,8 +11,8 @@ static Vec4 camera(V3 v, float w) {
 static float extent(float axis, float stretch) {
     return sqrtf(1 + axis * axis * stretch);
 }
-// Project a box enclosing the stretched sphere. This also covers ellipsoids
-// intersecting the near plane, without projecting points behind the camera.
+/** Project a box enclosing the stretched sphere. This also covers ellipsoids
+ * intersecting the near plane, without projecting points behind the camera. */
 static float lower(float p, float near_z, float far_z, float scale) {
     return clampf(p * scale / (p < 0 ? near_z : far_z), -1, 1);
 }
@@ -52,7 +52,13 @@ int32_t tenon_effects_put(int64_t frame, double x, double y, double z, double ra
     dest->volume = (Volume){camera(sub(vec(x, y, z), view.eye), radius),
                             camera(unit(vec(ax, ay, az)), ratio),
                             {r, g, b, density}};
-    particle_count += density != 0 && project(dest);
+    /** A particle outside the live frustum can appear in glass, cast a shadow
+     * or reach an off-axis lens sample in a photograph. */
+    if (density != 0) {
+        if (!project(dest))
+            dest->bounds = (Vec4){2, 2, -2, -2};
+        particle_count++;
+    }
     return 1;
 }
 int32_t tenon_effects_bound(int64_t frame, int32_t group, double x, double y, double z,
@@ -68,6 +74,7 @@ static int order(const void* a, const void* b) {
 void port_particles_prepare(void) {
     if (particle_count > 1)
         qsort(particles, particle_count, sizeof(PortParticle), order);
+    port_particle_groups();
 }
 
 static float integral(float t, float c) {
@@ -79,9 +86,9 @@ static V3 xyz(Vec4 v) {
 static V3 compress(V3 v, V3 axis, float ratio) {
     return add(v, scale(axis, (ratio - 1) * dot(v, axis)));
 }
-// Same compact quartic kernel as engine.render.cpu.medium. Integrate up
-// to the nearest opaque surface, including when the camera is inside.
-static float optical(const Volume* v, V3 origin, V3 ray, float far_z) {
+/** Same compact quartic kernel as engine.render.cpu.medium. Integrate up
+ * to the nearest opaque surface, including when the camera is inside. */
+float port_optical(const Volume* v, V3 origin, V3 ray, float near_t, float far_t) {
     V3 axis = xyz(v->axis);
     V3 delta = compress(sub(origin, xyz(v->center)), axis, v->axis.w);
     V3 d = compress(ray, axis, v->axis.w);
@@ -92,8 +99,8 @@ static float optical(const Volume* v, V3 origin, V3 ray, float far_z) {
     if (c <= 0)
         return 0;
     float factor = sqrtf(inv), span = sqrtf(c), k = 1 / (factor * r);
-    float lo = fmaxf(-span, (port_near / ray.z - at) * k);
-    float hi = fminf(span, (far_z / ray.z - at) * k);
+    float lo = fmaxf(-span, (near_t - at) * k);
+    float hi = fminf(span, (far_t - at) * k);
     if (lo >= hi)
         return 0;
     return fmaxf(0, integral(hi, c) - integral(lo, c)) * 0.9375f * factor;
@@ -107,6 +114,8 @@ void port_particles_draw(void) {
     for (int i = 0; i < particle_count; i++) {
         const Volume* v = &particles[i].volume;
         Vec4 b = particles[i].bounds, e = v->energy;
+        if (b.x > b.z)
+            continue;
         V3 source = vec(tone(e.x), tone(e.y), tone(e.z));
         int left = (int)((1 + b.x) * 0.5f * w), right = (int)ceilf((1 + b.z) * 0.5f * w);
         int top = (int)((1 - b.w) * 0.5f * h), bottom = (int)ceilf((1 - b.y) * 0.5f * h);
@@ -119,7 +128,7 @@ void port_particles_draw(void) {
                     vec((x + 0.5f - 0.5f * w) / view.focal, (0.5f * h - y - 0.5f) / view.focal, 0);
                 V3 origin = view.ortho ? xy : vec(0, 0, 0);
                 V3 ray = view.ortho ? vec(0, 0, 1) : unit(vec(xy.x, xy.y, 1));
-                float depth = optical(v, origin, ray, z);
+                float depth = port_optical(v, origin, ray, port_near / ray.z, z / ray.z);
                 if (depth <= 0)
                     continue;
                 float alpha = 1 - expf(-fabsf(e.w) * depth);

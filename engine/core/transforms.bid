@@ -22,8 +22,8 @@ var Transforms() => {
     private var queued=c.bools();
     private var pending=c.numbers();
 
-    // Queue slots, not handles. A destroyed and respawned slot still needs
-    // just one history write at the next successfully presented frame.
+    /** Queue slots, not handles. A destroyed and respawned slot still needs
+     * just one history write at the next successfully presented frame. */
     private var dirty(i) => {
         valid.set(i,false);
         if (queued.get(i)) return;
@@ -46,8 +46,8 @@ var Transforms() => {
         store(matrices,i,m.identity());
     }
 
-    // Resolving a node always resolves its ancestors. An invalid node
-    // therefore cannot have a valid descendant, even after a second edit.
+    /** Resolving a node always resolves its ancestors. An invalid node
+     * therefore cannot have a valid descendant, even after a second edit. */
     var invalidate(id,tree) => {
         if (!valid.get(links.slot(id))) return;
         stack.clear();

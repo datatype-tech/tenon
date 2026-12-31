@@ -1,0 +1,105 @@
+private var math=import("std.math");
+private var schema=import("engine.logic.schema");
+
+/** Numeric opcodes are private to the loaded graph. Assets store only stable names. */
+var code(key) => {
+    if (key=="number") return 0;
+    if (key=="bool") return 1;
+    if (key=="axis") return 2;
+    if (key=="add") return 3;
+    if (key=="subtract") return 4;
+    if (key=="multiply") return 5;
+    if (key=="divide") return 6;
+    if (key=="min") return 7;
+    if (key=="max") return 8;
+    if (key=="abs") return 9;
+    if (key=="negate") return 10;
+    if (key=="floor") return 11;
+    if (key=="ceil") return 12;
+    if (key=="round") return 13;
+    if (key=="clamp") return 14;
+    if (key=="lerp") return 15;
+    if (key=="normalize") return 16;
+    if (key=="deadzone") return 17;
+    if (key=="eq") return 18;
+    if (key=="ne") return 19;
+    if (key=="gt") return 20;
+    if (key=="ge") return 21;
+    if (key=="lt") return 22;
+    if (key=="le") return 23;
+    if (key=="all") return 24;
+    if (key=="any") return 25;
+    if (key=="not") return 26;
+    if (key=="select") return 27;
+    return -1;
+}
+
+/** Operators have one to three inputs and one result. An axis can be widened to a number. */
+var arity(op) => {
+    if (op==14 || op==15 || op==16 || op==27) return 3;
+    if (op<3 || (op>=9 && op<=13) || op==26) return 1;
+    return 2;
+}
+var result(op) => {
+    if (op==1 || (op>=18 && op<=26)) return "bool";
+    if (op==2 || op==17) return "axis";
+    return "number";
+}
+var expected(op,pin) => {
+    if (op<3) return "any";
+    if (op==17 && pin==0) return "axis";
+    if ((op>=24 && op<=26) || (op==27 && pin==0)) return "bool";
+    return "number";
+}
+var accepts(type,actual) => type=="any" || type==actual || (type=="number" && actual=="axis");
+var channel(key) => schema.axis(key) ? "axis" : (schema.button(key) ? "bool" : "number");
+
+private var stick(value,threshold) => {
+    const v=math.max(-1.0,math.min(1.0,value));
+    const low=math.max(0.0,threshold);
+    if (math.abs(v)<=low) return 0.0;
+    return (v<0.0 ? v+low : v-low)/(1.0-low);
+}
+
+/** Normalize the operands before specializing min and max for numeric graph pins.
+ * Division by zero produces a neutral value on every host.
+ */
+private var compute(op,x,y,z) => {
+    const a=double(x);
+    const b=double(y);
+    const c=double(z);
+    if (op==0) return a;
+    if (op==1) return a!=0.0 ? 1.0 : 0.0;
+    if (op==2) return math.max(-1.0,math.min(1.0,a));
+    if (op==3) return a+b;
+    if (op==4) return a-b;
+    if (op==5) return a*b;
+    if (op==6) return b==0.0 ? 0.0 : a/b;
+    if (op==7) return math.min(a,b);
+    if (op==8) return math.max(a,b);
+    if (op==9) return math.abs(a);
+    if (op==10) return -a;
+    if (op==11) return math.floor(a);
+    if (op==12) return math.ceil(a);
+    if (op==13) return math.floor(a+0.5);
+    if (op==14) return math.max(math.min(b,c),math.min(math.max(b,c),a));
+    if (op==15) return a+(b-a)*math.max(0.0,math.min(1.0,c));
+    if (op==16) return b==c ? 0.0 : math.max(0.0,math.min(1.0,(a-b)/(c-b)));
+    if (op==17) return stick(a,b);
+    if (op==18) return a==b ? 1.0 : 0.0;
+    if (op==19) return a!=b ? 1.0 : 0.0;
+    if (op==20) return a>b ? 1.0 : 0.0;
+    if (op==21) return a>=b ? 1.0 : 0.0;
+    if (op==22) return a<b ? 1.0 : 0.0;
+    if (op==23) return a<=b ? 1.0 : 0.0;
+    if (op==24) return a!=0.0 && b!=0.0 ? 1.0 : 0.0;
+    if (op==25) return a!=0.0 || b!=0.0 ? 1.0 : 0.0;
+    if (op==26) return a==0.0 ? 1.0 : 0.0;
+    if (op==27) return a!=0.0 ? b : c;
+    return 0.0;
+}
+
+var apply(op,a,b,c) => {
+    const n=compute(op,a,b,c);
+    return n>1000000.0 ? 1000000.0 : (n< -1000000.0 ? -1000000.0 : n);
+}

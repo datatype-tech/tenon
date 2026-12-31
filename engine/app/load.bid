@@ -34,8 +34,8 @@ var Source() => {
         }
         else if (name=="gallery") scene=import("samples.gallery.scene").build();
         else if (name.ends_with(".tnm")) {
-            // A preview draft may be in a temporary directory. Relative assets
-            // and the level declaration continue to refer to the real scene.
+            /** A preview draft may be in a temporary directory. Relative assets
+             * and the level declaration continue to refer to the real scene. */
             const text=std.result(fs.read(draft=="" ? name : draft));
             if (!text.ok) { error="cannot read "+name; return; }
             var result=level.LevelScene(text.value,name);

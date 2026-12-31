@@ -1,0 +1,90 @@
+private var std=import("std");
+private var j=import("std.json");
+private var body=import("engine.physics.body_set");
+private var q=import("engine.animation.quaternion");
+
+/** A preview can replay the solver or display the exact interpolated editor frame.
+ * The calling host supplies a loaded scene. Never open a model named inside a draft. */
+var Pose() => {
+    var lens=import("engine.debug.pose_lens").Lens();
+    private var trial=import("engine.physics.assembly").Trial();
+    private var link=import("engine.physics.puppet").Puppet();
+    var error="";
+    var result="";
+    private var fail(reason) => { error=reason; return false; }
+
+    private var place(data) => {
+        const rows=trial.asset.bodies;
+        if (data.kind()!="array" || data.length()!=7*rows.count()) return false;
+        for (i in 0..rows.count()) {
+            var p=[0.0,0.0,0.0];
+            var r=q.identity;
+            for (k in 0..7) {
+                const n=std.result(data.at(7*i+k).number());
+                if (!n.ok) return false;
+                if (k<3) p[k]=n.value;
+                else r[k-3]=n.value;
+            }
+            if (!body.valid(p,1e5) || !(import("std.math").abs(q.dot(r,r)-1.0)<0.0001) ||
+                !trial.space.place(rows.handles.get(i),p,q.unit(r))) return false;
+        }
+        return true;
+    }
+
+    private var evaluate(scene,f) => {
+        const time=f.number("time",0.0);
+        const weight=f.number("weight",1.0);
+        const clip=f.text("clip","");
+        const loop=f.flag("loop",true);
+        const name=f.text("body","");
+        const impulse=f.vec("impulse",[0.0,0.0,0.0]);
+        if (f.error!="" || !(time>=0.0 && time<=30.0) || !(weight>=0.0 && weight<=1.0) ||
+            f.has("impulse")!=(name!="") || !body.valid(impulse,1e4) || (name!="" && f.has("poses")))
+            return this.fail("invalid puppet preview");
+        const rig=scene.rig;
+        rig.reset();
+        if (!link.bind(trial.space,trial.asset,rig)) return this.fail(link.error);
+        if (name!="" && !trial.space.impulse(trial.asset.bodies.body(name),impulse))
+            return this.fail("expected a dynamic body for the impulse");
+        const tick=num(import("std.math").floor(120.0*time+0.5));
+        if (f.has("poses")) {
+            if (!this.place(f.raw("poses"))) return this.fail("invalid preview transforms");
+        } else if (!trial.advance(tick)) return this.fail("could not simulate puppet");
+        if (clip!="" && !rig.sample(rig.clips.find(clip),time,loop)) return this.fail("unknown base clip "+clip);
+        if (!link.apply(trial.space,weight)) return this.fail(link.error);
+        if (!rig.commit(scene)) return this.fail("could not skin physical pose");
+        result=j.object().put("tick",j.from_integer(tick)).put("mapped",j.from_integer(link.count()))
+            .put("weight",j.from_number(weight)).encode();
+        return true;
+    }
+
+    var run(scene,doc) => {
+        if (!import("engine.animation.state_graph").keys(doc,
+            "|physics|time|backend|body|impulse|poses|camera|weight|clip|loop|")) return this.fail("invalid puppet fields");
+        var f=import("engine.tml.fields").Fields(doc);
+        const backend=f.text("backend","shared");
+        if (f.error!="" || !(backend=="shared" || backend=="jolt") || !f.has("physics"))
+            return this.fail("expected physics and a supported backend");
+        if (!lens.read(scene.camera,f)) return this.fail("invalid puppet camera");
+        if (!trial.open(f.raw("physics").encode(),backend=="shared" ? 1 : 2)) return this.fail(trial.asset.error);
+        const ok=this.evaluate(scene,f);
+        trial.close();
+        return ok;
+    }
+}
+
+var inspect(text,model,mode) => {
+    const imported=import("engine.assets.gltf").Import(model);
+    if (imported.error!="") return imported.error;
+    const doc=std.result(j.parse(text));
+    if (!doc.ok) {
+        imported.scene.release();
+        return "invalid physics JSON";
+    }
+    const job=j.object().put("physics",doc.value).put("time",j.from_number(0.25))
+        .put("backend",j.from_string(mode==1 ? "shared" : "jolt"));
+    var pose=Pose();
+    const ok=pose.run(imported.scene,job);
+    imported.scene.release();
+    return ok ? "" : pose.error;
+}

@@ -3,8 +3,8 @@ private var c=import("std.collections");
 private var math=import("std.math");
 private var s=import("engine.render.cpu.sampling");
 
-// A padded uniform grid. Process each unordered neighbourhood pair exactly
-// once, independent of particle index or grid occupancy.
+/** A padded uniform grid. Process each unordered neighbourhood pair exactly
+ * once, independent of particle index or grid occupancy. */
 var Pairs() => {
     private var heads=c.numbers();
     private var next=c.numbers();
@@ -71,8 +71,8 @@ var Pairs() => {
                     j=next.get(j);
                 }
             }
-            // The grid contains only earlier particles. i cannot yet have
-            // appeared as the other member of a pair.
+            /** The grid contains only earlier particles. i cannot yet have
+             * appeared as the other member of a pair. */
             rho.set(i,local); near.set(i,local_near);
             next.push(heads.get(home));
             if (heads.get(home)<0) touched.push(home);

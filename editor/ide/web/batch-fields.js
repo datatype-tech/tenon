@@ -1,4 +1,4 @@
-import {state as S,el,span,btn,act} from './core.js'
+import {tr,state as S,el,span,btn,act} from './core.js'
 import {defaults} from './fields.js'
 import {changeField} from './changes.js'
 import {selected} from './selection.js'
@@ -44,14 +44,14 @@ export function shared(){
             }
             if(!select.options.length)return false
             if(rows.some(r=>r.initial[key]!==lead.initial[key])){
-                select.add(new Option(key==='material'?'多种材质':'多种形状','',true,true),0)
+                select.add(new Option(key==='material'?tr('多种材质','Mixed materials'):tr('多种形状','Mixed shapes'),'',true,true),0)
                 select.options[0].disabled=true
             }
             field.querySelector('button')?.remove()
         }else if(!ops.includes(key)){
             for(const [i,input] of [...field.querySelectorAll('input[type=number]')].entries()){
                 if(rows.some(r=>component(r.initial[key],i)!==component(lead.initial[key],i))){
-                    input.value='';input.placeholder='—';input.title+=' · 值不同'
+                    input.value='';input.placeholder='—';input.title+=tr(' · 值不同',' · Mixed')
                 }
             }
         }
@@ -59,14 +59,14 @@ export function shared(){
     }
     function arrange(root,group){
         if(!rows.every(r=>r.base.pos)||new Set(rows.map(r=>S.scene.entries.get(r.name).parent)).size!==1)return
-        const panel=group(root,'AlignLeft','排列','局部原点')
-        for(const [op,label] of [['align','对齐'],['space','均分']]){
+        const panel=group(root,'AlignLeft',tr('排列','Arrange'),tr('局部原点','Local origin'))
+        for(const [op,label] of [['align',tr('对齐','Align')],['space',tr('均分','Distribute')]]){
             if(op==='space'&&rows.length<3)continue
             const row=el('div','row batch-place')
             row.append(span(label))
             for(const [i,k] of ['X','Y','Z'].entries()){
                 const action=()=>arrangeAxis(rows,op,i)
-                const button=btn(null,(op==='align'?'对齐到 '+lead.name:'保持两端均匀分布')+' · '+k,action,k,'solid fill')
+                const button=btn(null,(op==='align'?tr('对齐到 ','Align to ')+lead.name:tr('保持两端均匀分布','Distribute evenly between endpoints'))+' · '+k,action,k,'solid fill')
                 button.dataset.place=op+k
                 row.append(button)
             }
@@ -79,11 +79,11 @@ export function shared(){
 async function arrangeAxis(rows,op,index){
     const t=S.tab
     const pos=r=>t.fields?.get(r.name)?.pos||r.base.pos
-    if(!rows.every(r=>pos(r).every(Number.isFinite)))throw Error('请先补全位置数值')
+    if(!rows.every(r=>pos(r).every(Number.isFinite)))throw Error(tr('请先补全位置数值','Complete the position values first'))
     const sorted=rows.slice().sort((a,b)=>pos(a)[index]-pos(b)[index])
     const start=pos(sorted[0])[index],end=pos(sorted.at(-1))[index]
     const target=pos(rows.at(-1))[index]
-    if(op==='space'&&start===end)throw Error('所选实体在该轴重合，请先调整两端位置')
+    if(op==='space'&&start===end)throw Error(tr('所选实体在该轴重合，请先调整两端位置','Selections overlap on this axis. Adjust the endpoints first'))
     for(const [i,r] of sorted.entries()){
         if(op==='space'&&(i===0||i===sorted.length-1))continue
         const p=pos(r).slice()

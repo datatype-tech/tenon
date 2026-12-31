@@ -8,8 +8,8 @@ private var outside(c,p,z,r,axis) => {
     return distance>edge;
 }
 
-// Score a tile in raster pixels. Tall cliffs can overlap the eye even when
-// the surface is distant, so bound the refinement using the center distance.
+/** Score a tile in raster pixels. Tall cliffs can overlap the eye even when
+ * the surface is distant, so bound the refinement using the center distance. */
 var View() => {
     var camera=import("engine.render.cpu.context").Lens(0,0);
     var world=m.identity();

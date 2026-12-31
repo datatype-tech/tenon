@@ -1,4 +1,4 @@
-// The standalone motion tool and the IDE use the same graph format.
+/** The standalone motion tool and the IDE use the same graph format. */
 export const compare = {
     '>':(a,b)=>a>b, '>=':(a,b)=>a>=b, '<':(a,b)=>a<b, '<=':(a,b)=>a<=b,
     '==':(a,b)=>a===b, '!=':(a,b)=>a!==b

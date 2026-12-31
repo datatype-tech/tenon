@@ -47,7 +47,7 @@ static bool publish(const char* path, const IrradianceHeader& header, const Irra
         ok = fclose(out) == 0 && ok;
     } else
         close(fd);
-    // A second editor or build may have written the requested name meanwhile.
+    /** A second editor or build may have written the requested name meanwhile. */
     if (ok)
         ok = link(tmp, path) == 0;
     unlink(tmp);

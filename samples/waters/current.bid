@@ -53,9 +53,9 @@ var Direction() => {
         return true;
     }
 
-    // Each five-second block keeps the outgoing solution for the first two
-    // seconds. Both grids see the same forcing during the handoff. On a seek
-    // only the current block and (during the handoff) its predecessor matter.
+    /** Each five-second block keeps the outgoing solution for the first two
+     * seconds. Both grids see the same forcing during the handoff. On a seek
+     * only the current block and (during the handoff) its predecessor matter. */
     private var advance(t) => {
         if (!high && wet==0.0) return true;
         const goal=num(math.floor(t*60.0+1e-6));

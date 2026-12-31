@@ -4,8 +4,8 @@
 #include "screen.h"
 #include <stdio.h>
 
-// Sample the frozen world's BVH at the tip of the pointer. Formatting
-// intentionally matches the fields of the browser's pixel inspector.
+/** Sample the frozen world's BVH at the tip of the pointer. Formatting
+ * intentionally matches the fields of the browser's pixel inspector. */
 static void triple(const GraphicsPanel* p, int y, const char* name, const float* v) {
     panel_text(p, 18, y, 12, MUTED, name, 0);
     for (int i = 0; i < 3; ++i) {
@@ -58,8 +58,8 @@ static void crosshair(int radius, int half, int color) {
     }
 }
 
-// The pointer can sit outside the card, including at the edge of the
-// framebuffer. Restore its own small rectangle before restoring the card.
+/** The pointer can sit outside the card, including at the edge of the
+ * framebuffer. Restore its own small rectangle before restoring the card. */
 bool panel_mark(const GraphicsPanel* p) {
     int r = low(15, high(6, panel_px(p, 10)));
     int x = high(0, input.x - r), y = high(0, input.y - r);

@@ -32,6 +32,11 @@ def folders(api, root):
         send(pack([("A.md", b""), ("T/tex.png", b"012"), ("a.js", b""), (bad, b"bug")]), 400)
         assert not dest.exists()
     send(body[:-1], 400)
+    # A rejected manifest and a rejected text file both leave a large tail.
+    # The HTTP client must receive the error even with a small send buffer.
+    tail = b"x" * (5 << 20)
+    for data in (pack([("a.bin", tail)])[:-1], pack([("broken.bid", b"\xff"), ("b.bin", tail)])):
+        assert send(data, 400)["error"] and not dest.exists()
     send(pack([("a.bin", b"ok"), ("broken.bid", b"\xff")]), 400)
     assert not dest.exists() and not (root / "assets/loose.md").exists()
     assert not list(dest.parent.glob(".tenon-import-*"))
@@ -139,6 +144,32 @@ def rehearsal(folder):
             request("/editor/api/model", {**opts, **bad}, 400)
 
 
+
+def paged(api, root):
+    """Bind the part selection to its exact input bytes. Collisions keep both files intact."""
+    name = "assets/Collection/marble_bust_01.gltf"
+    job = {"path":name, "part":0, "output":"assets/Bust.tvg"}
+    meta = api("cluster", {"path":name})
+    assert meta["canBake"] and meta["parts"][0]["triangles"] == 17456
+    job["revision"] = meta["revision"]
+    geometry = root / "assets/Collection/marble_bust_01.bin"
+    raw = geometry.read_bytes()
+    geometry.write_bytes(raw + b"!")
+    api("cluster", job, 409)
+    geometry.write_bytes(raw)
+    for change in ({"part":-1}, {"part":False}, {"part":1}, {"output":"Bust.tvg"},
+                   {"output":"assets/../Else.tvg"}, {"output":"assets/Else.glb"}):
+        api("cluster", {**job, **change}, 400)
+    assert not (root / job["output"]).exists()
+    result = api("cluster", job)
+    before = (root / job["output"]).read_bytes()
+    assert result["size"] == len(before) == 2143909 and before[:4] == b"TVG1"
+    for path in ("assets/Bust.tvg", "assets/bust.tvg"):
+        api("cluster", {**job, "output":path}, 400)
+    assert (root / job["output"]).read_bytes() == before and geometry.read_bytes() == raw
+    assert not list((root / "assets").glob(".tenon-ide-*"))
+
+
 def ide_assets(folder):
     rehearsal(folder)
     root = folder / "Garden"
@@ -147,6 +178,7 @@ def ide_assets(folder):
         def api(name, *args, **kwargs):
             return request("/editor/api/" + name, *args, **kwargs)
         folders(api, root)
+        paged(api, root)
 
 
 if __name__ == "__main__":

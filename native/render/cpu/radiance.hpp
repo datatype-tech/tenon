@@ -14,7 +14,7 @@ struct Index {
 struct Cell {
     Index key{};
     bool ready = false, pending = false;
-    // Cosine-filtered radiance for the six signed axes.
+    /** Cosine-filtered radiance for the six signed axes. */
     V lobes[6]{};
     V evaluate(V n) const {
         return lobes[n.x < 0] * (n.x * n.x) + lobes[2 + (n.y < 0)] * (n.y * n.y) +
@@ -43,9 +43,9 @@ struct Directions {
     explicit Directions(int samples);
     void fill(const Lighting& lights, V origin, Cell& dst) const;
 };
-} // namespace tenon::indirect
+} /** namespace tenon::indirect */
 
-// Owned by a single Frame. No global caches shared between games or cameras.
+/** Owned by a single Frame. No global caches shared between games or cameras. */
 struct Radiance {
     tenon::indirect::Cascade grids[2]{};
     int64_t revision = -1;

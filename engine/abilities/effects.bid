@@ -1,0 +1,62 @@
+private var list=import("std.collections");
+private var check=import("engine.abilities.schema");
+
+/** Instant effects change a base value. A timed effect either supplies a reversible
+ * modifier or applies a periodic change. A timed status may also grant a shared tag.
+ */
+var Effects() => {
+    var names=check.Names();
+    var attributes=list.numbers();
+    var amounts=list.numbers();
+    var durations=list.numbers();
+    var periods=list.numbers();
+    var caps=list.numbers();
+    var policies=list.strings();
+    var grants=list.numbers();
+    var cues=list.strings();
+
+    private var read_one(row,stats,tags) => {
+        if (!import("engine.logic.schema").fields(row,"|id|attribute|amount|duration|period|stacks|policy|tag|cue|"))
+            return "invalid effect fields";
+        var f=import("engine.tml.fields").Fields(row);
+        const id=f.text("id","");
+        const attr=f.text("attribute","");
+        const tag=f.text("tag","");
+        const cue=f.text("cue","");
+        const duration=f.number("duration",0.0);
+        const period=f.number("period",0.0);
+        const delta=f.number("amount",0.0);
+        const cap=f.number("stacks",1.0);
+        const policy=f.text("policy","refresh");
+        if (f.error!="" || !names.add(id)) return "invalid or duplicate effect "+id;
+        if (!check.integer(duration,0,36000) || !check.integer(period,0,36000) || period>duration)
+            return "invalid duration or period for "+id;
+        if (!check.integer(cap,1,16) || !check.allowed(policy,"|refresh|keep|deny|"))
+            return "invalid stacking for "+id;
+        if (!check.label(cue) || (tag!="" && tags.get(tag)<0)) return "invalid cue or tag for "+id;
+        if (duration==0.0 && (tag!="" || cap!=1.0 || policy!="refresh"))
+            return "instant effects cannot grant tags or stack: "+id;
+        if (!check.integer(delta,-1000000,1000000)) return "invalid amount for "+id;
+        if (attr=="") {
+            if (delta!=0.0 || period!=0.0 || tag=="") return "missing attribute for "+id;
+        } else if (stats.get(attr)<0 || delta==0.0) return "invalid attribute change for "+id;
+        attributes.push(stats.get(attr));
+        amounts.push(num(delta));
+        durations.push(num(duration));
+        periods.push(num(period));
+        caps.push(num(cap));
+        policies.push(policy);
+        grants.push(tags.get(tag));
+        cues.push(cue);
+        return "";
+    }
+
+    var read(data,stats,tags) => {
+        if (!check.array(data,1,128)) return "expected 1..128 effects";
+        for (i in 0..data.length()) {
+            const reason=this.read_one(data.at(i),stats,tags);
+            if (reason!="") return reason;
+        }
+        return "";
+    }
+}

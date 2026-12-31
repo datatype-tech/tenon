@@ -1,8 +1,11 @@
 const positions = ["start", "end"];
 function setMode(next) {
     mode=next;
-    for (const key of ["start","end","paint"]) $(key).setAttribute("aria-pressed", key===mode);
-    $("positions").hidden=mode==="paint";
+    for (const key of [...positions,"paint","obstacle"]) $(key).setAttribute("aria-pressed", key===mode);
+    $("positions").hidden=!positions.includes(mode);
+    $("obstacle-fields").hidden=mode!=="obstacle";
+    updateObstacles();
+    paint();
     $("weight-row").hidden=mode!=="paint";
 }
 
@@ -17,13 +20,13 @@ function numeric(input,change) {
 }
 
 function setupFields() {
-    for (const mode of [...positions,"paint"]) $(mode).onclick=()=>setMode(mode);
+    for (const mode of [...positions,"paint","obstacle"]) $(mode).onclick=()=>setMode(mode);
     for (const [i,id] of ["origin","goal"].entries()) {
         const type=positions[i];
         for (let k=0;k<3;k++) {
             const input=document.createElement("input");
             Object.assign(input,{id:type+k, type:"number", step:"any", min:-1000000, max:1000000});
-            input.title=(i===0 ? "起点" : "终点")+" "+"XYZ"[k];
+            input.title=(i===0 ? navText("起点", "Start") : navText("终点", "End"))+" "+"XYZ"[k];
             input.setAttribute("aria-label",input.title);
             if (mesh.version===1 && k===1) input.disabled=true;
             numeric(input,value=>{query[type][k]=value;});
@@ -57,11 +60,11 @@ function drawLinks() {
             solve();
         };
         const data=row("div",link.name);
-        data.append(row("span","面 "+link.from+(link.both?" ↔ ":" → ")+link.to+
-            "  ·  "+tag(link.width)+" m  ·  附加 "+tag(link.extra||0)));
+        data.append(row("span",navText("面 ", "Face ")+link.from+(link.both?" ↔ ":" → ")+link.to+
+            "  ·  "+tag(link.width)+navText(" m  ·  附加 ", " m  ·  Extra ")+tag(link.extra||0)));
         label.append(toggle,data);
         const remove=row("button","×");
-        remove.title="删除 "+link.name;
+        remove.title=navText("删除 ", "Delete ")+link.name;
         remove.setAttribute("aria-label",remove.title);
         remove.onclick=()=>{
             remember();
@@ -76,23 +79,23 @@ function drawLinks() {
 }
 function showSteps() {
     const n=result?.points.length||0, rows=document.createDocumentFragment();
-    $("total").textContent=n ? n+" 个路点" : "";
+    $("total").textContent=n ? n+navText(" 个路点", " waypoints") : "";
     for (let i=0;i<Math.min(120,n);i++) {
         const li=row("li","");
         li.append(row("b",String(i+1).padStart(2,"0")),row("span",asText(result.points[i])));
         if (result.links[i]>=0) li.append(row("strong",links()[result.links[i]].name));
         rows.append(li);
     }
-    if (n>120) rows.append(row("li","显示前 120 个路点"));
+    if (n>120) rows.append(row("li",navText("显示前 120 个路点", "Showing the first 120 waypoints")));
     $("steps").replaceChildren(rows);
 }
 function updatePanel(error) {
     const state=error ? "error" : result?.status || "pending";
     $("status").dataset.state=state;
-    $("status").textContent=({found:"可通行",blocked:"不可达",error:"检查失败",pending:"计算中"})[state];
+    $("status").textContent=({found:navText("可通行", "Reachable"),blocked:navText("不可达", "Blocked"),error:navText("检查失败", "Failed"),pending:navText("计算中", "Solving")})[state];
     $("notice").hidden=!error && state!=="blocked";
     $("notice").textContent=error || (result?.source<0 || result?.goal<0 ?
-        "端点没有落在可通行面内。请重新拾取位置或调整吸附高度。" : "检查封路、单向连接和通行宽度。");
+        navText("端点没有落在可通行面内。请重新拾取位置或调整吸附高度。", "Pick endpoints on walkable faces or adjust snap height.") : navText("检查封路、单向连接和通行宽度。", "Check blocked faces, one-way links and clearance."));
     $("length").textContent=state==="found" ? result.distance.toFixed(2) : "—";
     $("cost").textContent=state==="found" ? result.cost.toFixed(2) : "—";
     $("expanded").textContent=result?.expanded ?? "—";
@@ -107,5 +110,6 @@ function updatePanel(error) {
         result.source===result.goal || links().length>=8192;
     if ($("add-link").disabled) $("new-link").hidden=true;
     if (!active && (result || error)) drawLinks();
+    updateObstacles();
     showSteps();
 }

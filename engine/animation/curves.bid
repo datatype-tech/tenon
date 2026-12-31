@@ -1,8 +1,8 @@
 private var c=import("std.collections");
 private var math=import("std.math");
 
-// Normalized handles stay in the unit square. A flat x derivative at an
-// endpoint or a crossed pair of handles is valid, including x1=1, x2=0.
+/** Normalized handles stay in the unit square. A flat x derivative at an
+ * endpoint or a crossed pair of handles is valid, including x1=1, x2=0. */
 private var cubic(a,b,t) => {
     const s=1.0-t;
     return 3.0*s*s*t*a+3.0*s*t*t*b+t*t*t;
@@ -21,8 +21,8 @@ var timing(x1,y1,x2,y2,u) => {
     return cubic(y1,y2,(lo+hi)*0.5);
 }
 
-// Scalar and RGB curves share the same storage. A key's easing controls
-// the segment arriving at it. Evaluations never depend on playback order.
+/** Scalar and RGB curves share the same storage. A key's easing controls
+ * the segment arriving at it. Evaluations never depend on playback order. */
 var Curves() => {
     private var times=c.doubles();
     private var points=c.doubles();
@@ -67,7 +67,7 @@ var Curves() => {
         const left=(this.at(i,k)-this.at(i-1,k))/(times.get(i)-times.get(i-1));
         const right=(this.at(i+1,k)-this.at(i,k))/(times.get(i+1)-times.get(i));
         if (!math.finite(left) || !math.finite(right) || left*right<=0.0) return 0.0;
-        // Reciprocal form avoids multiplying large adjacent derivatives.
+        /** Reciprocal form avoids multiplying large adjacent derivatives. */
         return 2.0/(1.0/left+1.0/right);
     }
     var value(track,t) => {
@@ -77,14 +77,17 @@ var Curves() => {
         const a=starts.get(track);
         const b=track+1==this.count() ? times.length() : starts.get(track+1);
         if (a==b) return result;
-        var i=a;
-        var high=b;
-        while (high>i+1) {
-            const j=(i+high)/2;
-            if (times.get(j)<=t) i=j;
-            else high=j;
-        }
         const previous=last.get(track);
+        var i=previous;
+        if (i<a || times.get(i)>t || (i+1<b && times.get(i+1)<=t)) {
+            i=a;
+            var high=b;
+            while (high>i+1) {
+                const j=(i+high)/2;
+                if (times.get(j)<=t) i=j;
+                else high=j;
+            }
+        }
         if (previous<0 || previous>i) cut=true;
         else for (var k=previous+1;k<=i;k++) if (modes.get(k)==0) cut=true;
         last.set(track,i);

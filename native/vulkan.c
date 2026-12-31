@@ -1,5 +1,6 @@
 #include "api.h"
-#include "render/vulkan/device.h"
+#include "render/vulkan/present.h"
+#include "render/vulkan/requirements.h"
 #include <stdlib.h>
 
 int32_t tenon_vk_version(void) {
@@ -13,32 +14,34 @@ static int enumerate(Device* d, VkPhysicalDevice** list) {
                              .apiVersion = VK_API_VERSION_1_2};
     VkInstanceCreateInfo info = {.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
                                  .pApplicationInfo = &app};
-#ifdef TENON_NGX
     const char* extensions[MAX_REQUIRED_EXTENSIONS];
+    if (d->windowed && !present_extensions(extensions, &info.enabledExtensionCount))
+        return 0;
+#ifdef TENON_NGX
+    NgxNames storage;
     if (d->dlss) {
-        if (!ngx_extensions(NULL, NULL, extensions, &info.enabledExtensionCount))
+        if (!ngx_extensions(d, NULL, extensions, &info.enabledExtensionCount, storage))
             return 0;
-        info.ppEnabledExtensionNames = extensions;
     }
 #endif
+    if (info.enabledExtensionCount)
+        info.ppEnabledExtensionNames = extensions;
     VkResult status = vkCreateInstance(&info, NULL, &d->instance);
     if (status == VK_ERROR_INCOMPATIBLE_DRIVER)
         return 0;
     if (!VK_OK(status))
         return -1;
-    uint32_t count = 0;
-    if (!VK_OK(vkEnumeratePhysicalDevices(d->instance, &count, NULL)))
+    if (d->windowed && !present_surface(d))
         return -1;
-    if (count && list) {
-        *list = calloc(count, sizeof(**list));
-        if (!*list || !VK_OK(vkEnumeratePhysicalDevices(d->instance, &count, *list)))
-            return -1;
-    }
-    return (int)count;
+    return tv_devices(d->instance, vkEnumeratePhysicalDevices, list);
 }
 
-int rt_device_open(Device* out, int index, bool require_gpu, bool compute, bool dlss) {
-    *out = (Device){.dlss = dlss};
+int rt_device_open(Device* out, int index, bool require_gpu, bool compute, unsigned dlss) {
+    *out = (Device){.dlss = dlss, .windowed = present_requested()};
+#ifdef TENON_NGX_MODULE
+    if (dlss && !ngx_module_acquire(out))
+        return 0;
+#endif
     VkPhysicalDevice* list = NULL;
     int count = enumerate(out, &list);
     int result = count < 0 || index < -1 || index >= count ? -1 : 0;

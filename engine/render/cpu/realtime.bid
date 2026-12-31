@@ -11,8 +11,8 @@ private var ambient(ctx,p,d,n,h) => {
         h.specular,h.occlusion,ctx.probes ? 0.0 : 1.0,0.092+0.041*n[1]);
 }
 
-// Each active light has its own shadow ray. Alpha layers shade in depth order.
-// Workers receive disjoint scanlines and keep material state local to their strip.
+/** Each active light has its own shadow ray. Alpha layers shade in depth order.
+ * Workers receive disjoint scanlines and keep material state local to their strip. */
 var rows(ctx,first,stop) => {
     const lens=ctx.camera;
     const id=ctx.frame;
@@ -31,7 +31,7 @@ var rows(ctx,first,stop) => {
         const row=m.add(base_ray,m.sub(dy,lens.right));
         for (x in 0..ctx.width) {
             const i=y*ctx.width+x;
-            // Orthographic pixels shift the origin, never the direction.
+            /** Orthographic pixels shift the origin, never the direction. */
             const ray=m.add(row,m.mul(du,x+0.5));
             const p=lens.ortho ? ray : lens.eye;
             const d=lens.ortho ? lens.forward : m.unit(ray);
@@ -95,8 +95,8 @@ var rows(ctx,first,stop) => {
     return true;
 }
 
-// Apply all volumes in emission order after the workers have joined. A sphere
-// can cover multiple strips and its input depth belongs to the primary film.
+/** Apply all volumes in emission order after the workers have joined. A sphere
+ * can cover multiple strips and its input depth belongs to the primary film. */
 var render(ctx,threads) => {
     const id=ctx.frame;
     var lanes=import("native.tiles").begin(id,threads,ctx.probes ? 3 : 2);

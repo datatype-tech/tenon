@@ -6,8 +6,8 @@ private var reduce(t,dt) => math.max(0.0,t-dt);
 private var approach(v,target,delta) => v+clamp(target-v,-delta,delta);
 private var wrap(d) => d-360.0*math.floor((d+180.0)/360.0);
 
-// Pure gameplay component. No global clock, live device reads or rendering
-// calls. Feed a quantized Command and the fixed simulation interval.
+/** Pure gameplay component. No global clock, live device reads or rendering
+ * calls. Feed a quantized Command and the fixed simulation interval. */
 var Walker() => {
     var body=import("engine.physics.character").Character();
     var yaw=0.0;

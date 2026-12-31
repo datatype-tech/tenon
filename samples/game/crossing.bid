@@ -88,6 +88,7 @@ var Crossing() => {
     var live(seconds) => sound.pump(seconds);
 
     var draw(id,capture) => {
+        capture.interpolate=intro.active ? !intro.paused : game.phase=="running" && !hud.menu.panel.active;
         if (intro.active) return intro.draw(id,capture,hud.fonts);
         capture.weather.style=hud.menu.panel.style();
         stage.scene=direction.camera(game,stage.scene,hud.menu.panel.shake ? vfx.shake : 0.0,

@@ -1,9 +1,6 @@
 import {spawnSync} from 'node:child_process'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-
-const file=new URL('../../editor/ide/web/looks-module.js',import.meta.url)
-const {looks}=await import('data:text/javascript;base64,'+readFileSync(file).toString('base64'))
+import {looks} from '../../editor/ide/web/looks-module.js'
 
 const w=39,h=31,size=w*h*4
 const x=await looks()

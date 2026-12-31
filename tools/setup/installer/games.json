@@ -1,0 +1,132 @@
+[
+  {
+    "project": "meridian",
+    "cover": "Meridian",
+    "title": "子午庭",
+    "name": "Meridian",
+    "genre": "解谜",
+    "category": "Puzzle",
+    "controls": "A D 环绕　 W S 升降　 空格 确认",
+    "keys": "A D Orbit　 W S Height　 Space Align"
+  },
+  {
+    "project": "crossing",
+    "cover": "Ember",
+    "title": "烬渡",
+    "name": "Ember Crossing",
+    "genre": "动作闯关",
+    "category": "Action",
+    "controls": "空格跳跃 · J 射击 · K 冲刺 · L 防御",
+    "keys": "Space jump · J fire · K dash · L guard"
+  },
+  {
+    "project": "voyage",
+    "cover": "Voyage",
+    "title": "逐潮",
+    "name": "Voyage",
+    "genre": "帆船竞速",
+    "category": "Sailing",
+    "controls": "A D 转向 · 空格加速 · J 制动",
+    "keys": "A D steer · Space boost · J brake"
+  },
+  {
+    "project": "counterform",
+    "cover": "Counterform",
+    "title": "对影",
+    "name": "Counterform",
+    "genre": "转盘解谜",
+    "category": "Linked dials",
+    "controls": "A D 左盘 · W S 右盘 · 空格确认",
+    "keys": "A D left dial · W S right dial · Space confirm"
+  },
+  {
+    "project": "relay",
+    "cover": "Relay",
+    "title": "环跃",
+    "name": "Arc Relay",
+    "genre": "物理竞速",
+    "category": "Physics racing",
+    "controls": "A D 换道　 W S 变速　 空格 跳跃",
+    "keys": "A D Lanes　 W S Pace　 Space Jump"
+  },
+  {
+    "project": "flux",
+    "cover": "Flux",
+    "title": "熔核",
+    "name": "Flux Core",
+    "genre": "能量射击",
+    "category": "Arcade shooter",
+    "controls": "A D 闪避 · 按住 J 开火 · 空格护盾冲击",
+    "keys": "A D strafe · Hold J to fire · Space burst"
+  },
+  {
+    "project": "duet",
+    "cover": "Yard",
+    "title": "信标庭院",
+    "name": "Signal Yard",
+    "genre": "人机协作",
+    "category": "AI partner",
+    "controls": "WASD 移动 · 空格点亮信标 · K 标记",
+    "keys": "WASD move · Space signal · K tag"
+  },
+  {
+    "project": "cloister",
+    "cover": "Cloister",
+    "title": "林廊",
+    "name": "Cloister",
+    "genre": "建筑漫游",
+    "category": "Walkthrough",
+    "controls": "W S 行走 · A D 环顾 · 空格自动前行",
+    "keys": "W S walk · A D look · Space auto"
+  },
+  {
+    "project": "beacon",
+    "cover": "Beacon",
+    "title": "灯塔漫游",
+    "name": "Beacon",
+    "genre": "岛屿探索",
+    "category": "Exploration",
+    "controls": "WASD 移动 · 空格跳跃 · 回车自动寻路",
+    "keys": "WASD move · Space jump · Enter tour"
+  },
+  {
+    "project": "motion",
+    "cover": "Rehearsal",
+    "title": "排练场",
+    "name": "Rehearsal",
+    "genre": "角色动画",
+    "category": "Animation",
+    "controls": "A 行走 · D 奔跑 · 空格跳跃 · J 敬礼 · K 倒地 · L 切换匹配",
+    "keys": "A walk · D run · Space jump · J salute · K fall · L toggle matching"
+  },
+  {
+    "project": "optics",
+    "cover": "Afterglow",
+    "title": "余晖",
+    "name": "Afterglow",
+    "genre": "光学实验",
+    "category": "Optics",
+    "controls": "A D 环绕 · W S 升降 · 空格切换特写",
+    "keys": "A D orbit · W S height · Space lens"
+  },
+  {
+    "project": "showcase",
+    "cover": "Showcase",
+    "title": "交互展厅",
+    "name": "Showcase",
+    "genre": "场景展览",
+    "category": "Gallery",
+    "controls": "A D 换景 · K 天气 · F2 查找场景",
+    "keys": "A D scenes · K weather · F2 search"
+  },
+  {
+    "project": "lantern",
+    "cover": "NightQuay",
+    "title": "夜港灯笼",
+    "name": "Night Quay",
+    "genre": "跳跃计时",
+    "category": "Jump time trial",
+    "controls": "A D 移动 · 空格跳跃 · R 重来",
+    "keys": "A D move · Space jump · R restart"
+  }
+]

@@ -1,11 +1,11 @@
-// The same storage layout feeds WebGPU and Vulkan compute. Nothing in the
-// geometry buffers is ever bound as an index stream or drawn as polygons.
+/** The same storage layout feeds WebGPU and Vulkan compute. Nothing in the
+ * geometry buffers is ever bound as an index stream or drawn as polygons. */
 struct Vertex {
     posNx: vec4f,
     nUv: vec4f,
     uv1: vec2f,
     material: u32,
-    tag: u32, // Mesh.object_id in bits 0..23, water slot in bits 24..31
+    tag: u32, /** Mesh.object_id in bits 0..23, water slot in bits 24..31 */
 }
 struct Node {
     lo: vec3f,
@@ -46,12 +46,18 @@ struct Surface {
 @group(0) @binding(1) var<storage, read> verts: array<Vertex>;
 @group(0) @binding(2) var<storage, read> faces: array<u32>;
 @group(0) @binding(3) var<storage, read> nodes: array<Node>;
-@group(0) @binding(4) var<storage, read> order: array<u32>;
+/** The permutation is immutable during tracing. Its small prefix collects page IDs
+ * without a ninth binding on WebGPU devices with the default limits. */
+struct Traversal {
+    sampled: array<atomic<u32>,8192>,
+    order: array<u32>,
+}
+@group(0) @binding(4) var<storage, read_write> traversal: Traversal;
 @group(0) @binding(5) var<storage, read> atlas: array<u32>;
 @group(0) @binding(6) var<storage, read_write> film: array<vec4f>;
 @group(0) @binding(7) var<storage, read_write> outputPixels: array<u32>;
-// The two post passes only bind 0, 6, 7 and 8. Trace and estimate still
-// use at most eight storage bindings on the base WebGPU profile.
+/** The two post passes only bind 0, 6, 7 and 8. Trace and estimate still
+ * use at most eight storage bindings on the base WebGPU profile. */
 @group(0) @binding(8) var<storage, read_write> filtered: array<u32>;
 const MISS = 0xffffffffu;
 const PI = 3.14159265359;

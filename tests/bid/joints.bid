@@ -1,0 +1,132 @@
+/** Shared constraints must preserve the same gameplay contract on both backends. */
+private var p=import("engine.physics.world");
+private var math=import("std.math");
+private var t=import("std.test");
+
+private const zero=[0.0,0.0,0.0];
+private const up=[0.0,1.0,0.0];
+private const z=[0.0,0.0,1.0];
+private const under=[0.0,-1.0,0.0];
+private const gravity=[0.0,-9.81,0.0];
+
+private var steps(space,n) => {
+    for (frame in 0..n) if (!space.advance(1.0/60.0,2)) return false;
+    return true;
+}
+
+private var pendulum(mode) => {
+    var s=p.Space();
+    t.assert(s.open_with(gravity,mode),"open");
+    const a=s.sphere(p.fixed,zero,0.12,0);
+    const b=s.box(p.dynamic,under,[0.3,0.4,0.5],2);
+    const j=s.pin(a,b,zero);
+    t.assert(j>0 && !s.idle(j) && s.impulse(b,[8,2,-4]),"pin initial conditions");
+    var peak=0.0;
+    for (f in 0..100) {
+        if (!steps(s,1)) return false;
+        peak=math.max(peak,s.coordinate(j));
+    }
+    t.assert(peak<0.003 && math.abs(s.position(b)[0])>0.01,"pendulum pivot");
+    t.assert(s.unlink(j) && !s.unlink(j) && !math.finite(s.coordinate(j)),"remove pin once");
+    t.assert(s.place(b,under,[0,0,0,1]) && s.velocity(b,zero,zero),"rest pose");
+    const weld=s.weld(a,b,zero);
+    t.assert(weld>j && steps(s,45) && math.abs(s.force(weld)-19.62)<0.1,"static reaction");
+    t.assert(s.velocity(b,[4,1,-2],[3,4,5]) && steps(s,90) &&
+        s.coordinate(weld)<0.002 && math.abs(s.position(b)[1]+1.0)<0.002,"weld after impulse");
+    t.assert(s.remove(a) && !math.finite(s.force(weld)) && steps(s,30) &&
+        s.position(b)[1]<-2,"body deletion detaches all joints");
+    const floor=s.sphere(p.fixed,zero,0.1,0);
+    t.assert(s.place(b,under,[0,0,0,1]) && s.velocity(b,[3,-1,2],zero),"rope launch");
+    const rope=s.tether(floor,b,zero,under,0.0,1.0);
+    var ok=rope>0;
+    for (f in 0..90) ok=ok && steps(s,1) && s.coordinate(rope)<=1.016;
+    t.assert(ok,"rope maximum length");
+    s.close();
+    return true;
+}
+
+private var motors(mode,hinge) => {
+    var s=p.Space();
+    t.assert(s.open_with(zero,mode),"drive world");
+    const a=s.sphere(p.fixed,zero,0.18,0);
+    const b=s.box(p.dynamic,under,[0.3,0.4,0.5],2);
+    const pivot=hinge ? under : zero;
+    const k=hinge ? s.hinge(a,b,pivot,z,-0.5,0.8) : s.slider(a,b,pivot,up,-0.5,0.8);
+    t.assert(k>0 && s.motor(k,1.5,80) && steps(s,90) &&
+             math.abs(s.coordinate(k)-0.8)<0.025,"motor stops at upper limit");
+    t.assert(s.motor(k,-2.5,80) && steps(s,90) &&
+             math.abs(s.coordinate(k)+0.5)<0.025,"reverse velocity");
+    t.assert(!s.servo(k,0.25,0,5,1) && !s.servo(k,0.25,10,-1,0),"invalid servo rejected");
+    t.assert(s.servo(k,0.25,100,5,1) && steps(s,120) &&
+             math.abs(s.coordinate(k)-0.25)<0.005,"position drive settles");
+    t.assert(s.idle(k) && s.unlink(k) && !s.motor(k,1.0,80),"drive stale joint");
+    s.close();
+}
+
+private var cone(mode) => {
+    var s=p.Space();
+    t.assert(s.open_with(gravity,mode),"swing world");
+    const a=s.sphere(p.fixed,zero,0.1,0);
+    const b=s.box(p.dynamic,under,[0.3,0.4,0.5],2);
+    const k=s.swing(a,b,zero,up,-0.5,0.8,0.35);
+    var ok=k>0 && s.velocity(b,[4,1,-2],[3,4,5]);
+    var peak=0.0;
+    for (f in 0..180) {
+        ok=ok && steps(s,1) && s.twist(k)>-0.56 && s.twist(k)<0.86;
+        peak=math.max(peak,s.coordinate(k));
+    }
+    t.assert(ok && peak>0.2 && peak<0.41,"swing and twist limits");
+    s.close();
+}
+
+private var lifecycle(mode) => {
+    var s=p.Space();
+    t.assert(s.open_with(gravity,mode),"chain");
+    const a=s.sphere(p.fixed,zero,0.2,0);
+    const gap=s.sphere(p.fixed,[2,0,0],0.2,0);
+    const b=s.sphere(p.dynamic,[0.1,0,0],0.2,2);
+    t.assert(s.pin(a,a,zero)==0 && s.pin(a,gap,zero)==0 && s.pin(a,999999,zero)==0,"invalid participants");
+    t.assert(s.hinge(a,b,zero,zero,-1,1)==0 && s.slider(a,b,zero,z,1,0)==0 &&
+        s.swing(a,b,zero,z,0,0,4.0)==0,"invalid limits");
+    const first=s.pin(a,b,[0.1,0,0]);
+    const second=s.pin(b,a,[0.1,0,0]);
+    t.assert(first>0 && second>first && s.remove(gap) && s.unlink(first),"swap body and unlink");
+    for (i in 0..65) s.sphere(p.fixed,[i,10,5],0.2,0);
+    t.assert(steps(s,15) && s.coordinate(second)<0.004 &&
+        math.abs(s.position(b)[0]-0.1)<0.004,"filtered pair survives relocation");
+    t.assert(s.unlink(second) && steps(s,5) && s.position(b)[0]>0.25,"restore contacts");
+    t.assert(s.weld(a,b,zero)>0,"leave a live constraint");
+    s.close();
+    t.assert(!s.idle(first) && !math.finite(s.coordinate(first)),"invalid world handle");
+}
+
+private var slow(mode) => {
+    var s=p.Space();
+    t.assert(s.open_with(zero,mode),"slow drive world");
+    const a=s.sphere(p.fixed,zero,0.1,0);
+    const b=s.sphere(p.dynamic,under,0.15,1);
+    const k=s.slider(a,b,under,up,-1.0,1.0);
+    t.assert(k>0 && steps(s,60) && s.motor(k,0.02,10.0) && steps(s,90) &&
+        s.position(b)[1]>-0.974,"drive wakes resting system");
+    t.assert(s.idle(k) && s.unlink(k) && steps(s,60),"release low speed motor");
+    if (mode==p.shared) {
+        const c=s.sphere(p.dynamic,[2,0,0],0.12,1);
+        t.assert(s.velocity(c,[0.0005,0.0,0.0],zero) && steps(s,120) && s.position(c)[0]>2.0009,
+            "free body at low speed stays awake");
+    }
+    s.close();
+}
+
+var main() => {
+    const full=import("std.process").arg(1)=="full";
+    for (mode in [p.shared,p.jolt]) {
+        if (mode==p.jolt && !full) continue;
+        t.assert(pendulum(mode),"pendulum complete");
+        motors(mode,true);
+        motors(mode,false);
+        cone(mode);
+        lifecycle(mode);
+        slow(mode);
+    }
+    return t.report();
+}

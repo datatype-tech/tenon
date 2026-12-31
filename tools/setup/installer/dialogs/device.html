@@ -1,0 +1,34 @@
+  <dialog id="deviceDialog" aria-labelledby="deviceHeading" aria-describedby="deviceText">
+    <div class="device-top">
+      <div>
+        <div id="deviceGame"></div>
+        <h2 id="deviceHeading"></h2>
+      </div>
+      <button class="icon" id="deviceClose"><i data-icon="close"></i></button>
+    </div>
+    <div id="deviceFields"></div>
+    <label class="device-window">
+      <input type="checkbox" id="deviceWindow" aria-describedby="deviceText">
+      <span id="deviceWindowLabel"></span>
+    </label>
+    <div class="device-scan">
+      <select id="deviceScope"></select>
+      <button id="deviceScan" aria-controls="deviceChoices"></button>
+      <button id="deviceExport" class="icon" hidden><i data-icon="install"></i></button>
+      <div class="device-progress">
+        <span id="deviceProgress" role="status"></span>
+        <button id="deviceStop" hidden></button>
+      </div>
+    </div>
+    <div id="deviceChoices" role="group" aria-labelledby="deviceScan"></div>
+    <section id="deviceReport" role="status">
+      <strong id="deviceState"></strong>
+      <p id="deviceText"></p>
+      <dl id="deviceData"></dl>
+    </section>
+    <div class="device-bottom">
+      <button id="deviceReset"></button>
+      <button id="deviceCheck"></button>
+      <button id="deviceApply" class="primary" disabled></button>
+    </div>
+  </dialog>

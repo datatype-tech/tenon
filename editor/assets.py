@@ -31,18 +31,52 @@ def main():
     parser.add_argument("--strict", action="store_true", help="fail on missing or invalid references")
     parser.add_argument("--rebuild", action="store_true", help="refresh changed tenon.imports outputs first")
     parser.add_argument("--world", type=Path, help="fill region file lists and save a .tnw index")
+    parser.add_argument("--partition", type=Path, help="divide a static .tnm scene into regions with distant models")
+    for key in ("cell", "near", "far", "ratio", "error", "budget-kib", "models-kib"):
+        parser.add_argument("--" + key, type=int if key.endswith("kib") else float,
+                            help=f"set {key} for --partition")
+    parser.add_argument("--tier", nargs=3, type=float, action="append", metavar=("DISTANCE", "RATIO", "ERROR"),
+                        help="add a coarser level of distance-based cell clusters (up to three times)")
+    parser.add_argument("--carry", nargs=2, metavar=("NAME", "CHANNELS"), action="append",
+                        help="retain local, world, motion, local-only, world-only, motion-only or enabled state across regions")
+    parser.add_argument("--always", action="append", help="keep an entity resident (repeatable)")
+    parser.add_argument("--stream", action="store_true", help="include the grid in tenon.stream")
     parser.add_argument("--why", help="list all direct and indirect referrers to a project-relative path")
     parser.add_argument("--move", nargs=2, metavar=("SOURCE", "DEST"), help="move a project file or directory and update references")
     parser.add_argument("--pack", metavar="ENTRY", action="append", help="package an asset and dependencies, repeatable")
     parser.add_argument("--with-sources", action="store_true", help="include upstream import rules and source assets")
     parser.add_argument("--unpack", metavar="PACK.zip", type=Path, help="import an asset pack with its dependencies")
     parser.add_argument("--namespace", metavar="NAME", help="import assets under NAME/ and prefix prefab keys with NAME_")
-    parser.add_argument("--dry-run", action="store_true", help="preview a move or asset import")
+    parser.add_argument("--dry-run", action="store_true", help="preview a move, asset import or grid build")
     parser.add_argument("--rewrite-literals", action="store_true", help="include unambiguous Bid path literals")
     args = parser.parse_args()
     root = args.project.resolve(strict=True)
     if not all((root / name).is_file() for name in ("main.bid", "bid.mod")):
         parser.error("expected a Bid project with main.bid and bid.mod")
+    options = {key: vars(args)[key] for key in ("cell", "near", "far", "ratio", "error", "budget_kib",
+                                                "models_kib", "always") if vars(args)[key] is not None}
+    if args.carry:
+        from library.carry import channels
+        options["carry"] = [channels(*pair) for pair in args.carry]
+    if args.tier:
+        options["tiers"] = [dict(distance=d, ratio=r, error=e) for d, r, e in args.tier]
+    if args.partition:
+        from library.grid_build import bake
+        if (not args.output or args.world or args.move or args.why or args.rebuild or args.pack or args.unpack
+                or args.namespace is not None or args.with_sources or args.rewrite_literals or args.strict):
+            parser.error("--partition expects a level path and -o FILE.tnw")
+        result = bake(args.app, root, args.partition, args.output, dict(options, stream=args.stream),
+                      preview=args.dry_run)
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False))
+        else:
+            mode = "preview" if args.dry_run else "built"
+            s = result["world"]["grid"]["totals"]
+            print(f"Tenon | {mode} {result['path']} | {s['cells']} cells | {s['regions']} regions"
+                  f" | {s['proxies']} proxies | {s['original']} → {s['distant']} proxy triangles")
+        return 0
+    if options or args.stream:
+        parser.error("grid options require --partition")
     if args.namespace is not None and not (args.unpack and args.namespace):
         parser.error("--namespace requires --unpack and a non-empty name")
     if args.with_sources and not args.pack:
@@ -101,6 +135,10 @@ def main():
     if args.output and (args.output.suffix not in (".html", ".json") or args.output.is_symlink()):
         parser.error("expected a .json or .html output file")
     data = Graph(args.app, root, root / "assets").scan()
+    if args.strict:
+        from library import effects, rigs
+        rigs.validate(args.app, root, data)
+        effects.validate(args.app, root, data)
     if args.why:
         if args.why not in {item["id"] for item in data["nodes"]}:
             parser.error("unknown asset (use a project-relative path)")

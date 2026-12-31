@@ -1,5 +1,5 @@
-// Editor tools use the same syntax, names and Unicode offsets as the loader.
-// Stream one object at a time to avoid repeatedly copying a large JSON array.
+/** Editor tools use the same syntax, names and Unicode offsets as the loader.
+ * Stream one object at a time to avoid repeatedly copying a large JSON array. */
 private var j=import("std.json");
 private var cli=import("engine.project.sdk");
 
@@ -22,8 +22,8 @@ var describe(doc,id) => {
         const key=values.key(i);
         const field=name+"."+key;
         ranges=ranges.put(key,span(doc,field));
-        // Removing a property (e.g. converting local shading to a shared material)
-        // must not guess the start, comments or terminator from the value span.
+        /** Removing a property (e.g. converting local shading to a shared material)
+         * must not guess the start, comments or terminator from the value span. */
         const full=j.array().append(j.from_integer(doc.offset(field,2))).append(j.from_integer(doc.offset(field,3)));
         assignments=assignments.put(key,full);
     }

@@ -12,12 +12,24 @@ file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/lib/tenon.portable-target" CONTENT "${
 
 find_program(TENON_HOST_CC NAMES cc gcc clang REQUIRED NO_CMAKE_FIND_ROOT_PATH)
 file(GLOB_RECURSE driver_sources CONFIGURE_DEPENDS "engine/*.bid" "native/*.bid")
+# Preflight instantiates real constraints. Build the host solver independently of the
+# cross-compiled SDL bridge, including on machines without Jolt.
+file(GLOB solver_headers CONFIGURE_DEPENDS "portable/src/*.h" "native/physics/*.h")
+set(host_solver "${generated}/preflight-physics.o")
+add_custom_command(OUTPUT "${host_solver}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${generated}"
+    COMMAND "${TENON_HOST_CC}" -std=c17 -O2 -ffp-contract=off -I native -r -nostdlib
+            ${tenon_shared_physics} -o "${host_solver}"
+    DEPENDS ${tenon_shared_physics} ${solver_headers} native/physics.h
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" VERBATIM)
 set(app "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/tenon")
 add_custom_command(OUTPUT "${app}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}" "${generated}"
     COMMAND "${TENON_HOST_CC}" -O2 -I native -c portable/cli/base.c -o "${generated}/base.o"
-    COMMAND "${BID}" build --root . portable/cli/main.bid -O2 --link "${generated}/base.o" -o "${app}"
-    DEPENDS portable/cli/base.c portable/cli/main.bid native/platform.h bid.mod ${driver_sources} "${BID}"
+    COMMAND "${TENON_HOST_CC}" -O2 -I native -c native/platform/entries.c -o "${generated}/entries.o"
+    COMMAND "${BID}" build --root . portable/cli/main.bid -O2 --link "${generated}/base.o"
+            --link "${generated}/entries.o" --link "${host_solver}" -o "${app}"
+    DEPENDS "${host_solver}" portable/cli/base.c native/platform/entries.c portable/cli/main.bid native/platform.h bid.mod ${driver_sources} "${BID}"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" VERBATIM)
 add_custom_target(tenon ALL DEPENDS "${app}")
 add_dependencies(tenon tenon_source_limits)

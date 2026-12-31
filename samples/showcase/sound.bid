@@ -1,7 +1,7 @@
 private var audio=import("engine.audio.mixer");
 
-// The bundled cues are ordinary short sound effects. No audio device is
-// required for a capture unless the game is recording an audio track.
+/** The bundled cues are ordinary short sound effects. No audio device is
+ * required for a capture unless the game is recording an audio track. */
 var Sound() => {
     var mix=audio.Mixer();
     var ready=false;

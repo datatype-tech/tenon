@@ -31,6 +31,7 @@ var Monitor() => {
     var font=0;
     var frozen=false;
     var stepping=false;
+    var resumed=false;
     var changed=false;
     private var toggle=0;
     private var hold=0;
@@ -95,6 +96,7 @@ var Monitor() => {
         if (this.pressed(hold)) frozen=!frozen;
         stepping=this.pressed(step);
         if (stepping) frozen=true;
+        resumed=before && !frozen;
         if (before!=frozen) platform.hold(frozen ? frames : -1);
         if (visible) {
             x=num(platform.pointer(0));

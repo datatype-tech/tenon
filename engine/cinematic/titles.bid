@@ -2,8 +2,8 @@ private var c=import("std.collections");
 private var motion=import("engine.ui.animation");
 private var math=import("std.math");
 
-// Titles are resolved onto the display after reconstruction. No text enters
-// the motion vectors, temporal history or linear PFM buffers.
+/** Titles are resolved onto the display after reconstruction. No text enters
+ * the motion vectors, temporal history or linear PFM buffers. */
 var Captions() => {
     private var starts=c.doubles();
     private var page=import("engine.ui.paragraph").Paragraph();

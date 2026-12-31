@@ -1,0 +1,61 @@
+/** Reject interpenetrating walkable patches before triangulation. Separate storeys may
+ * overlap in XZ, but the order of their heights must be strict throughout the overlap. */
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var cross(a,b) => a[0]*b[2]-a[2]*b[0];
+private var side(edge,p) => cross(edge,p)/math.sqrt(edge[0]*edge[0]+edge[2]*edge[2]);
+
+private var separate(s,a,b,tol) => {
+    for (i in 0..4) {
+        const p=s.corner(a+i);
+        const edge=m.sub(s.end(a+i),p);
+        var apart=true;
+        for (j in 0..4)
+            if (side(edge,m.sub(s.corner(b+j),p))>tol) { apart=false; break; }
+        if (apart) return true;
+    }
+    return false;
+}
+private var inside(s,a,p,tol) => {
+    for (i in 0..4) {
+        const q=s.corner(a+i);
+        if (side(m.sub(s.end(a+i),q),m.sub(p,q))< -tol) return false;
+    }
+    return true;
+}
+private var height(s,a,p) => {
+    const q=s.corner(a);
+    const n=m.cross(m.sub(s.corner(a+3),q),m.sub(s.corner(a+1),q));
+    return q[1]-((p[0]-q[0])*n[0]+(p[2]-q[2])*n[2])/n[1];
+}
+
+/** The signed height difference is affine, so extrema occur at the vertices of
+ * the intersection. Those are contained corners and pairwise edge intersections. */
+var crossing(s,a,b,tol) => {
+    if (separate(s,a,b,tol) || separate(s,b,a,tol)) return false;
+    var low=1e12; var high= -1e12;
+    for (i in 0..4) {
+        const p=s.corner(a+i); const q=s.corner(b+i);
+        if (inside(s,b,p,tol)) {
+            const d=p[1]-height(s,b,p);
+            low=math.min(low,d); high=math.max(high,d);
+        }
+        if (inside(s,a,q,tol)) {
+            const d=height(s,a,q)-q[1];
+            low=math.min(low,d); high=math.max(high,d);
+        }
+        const u=m.sub(s.end(a+i),p);
+        for (j in 0..4) {
+            const origin=s.corner(b+j);
+            const v=m.sub(s.end(b+j),origin);
+            const det=cross(u,v);
+            if (math.abs(det)<1e-15) continue;
+            const delta=m.sub(origin,p);
+            const r=cross(delta,v)/det; const t=cross(delta,u)/det;
+            if (r<0.0 || r>1.0 || t<0.0 || t>1.0) continue;
+            const gap=p[1]+r*u[1]-origin[1]-t*v[1];
+            low=math.min(low,gap); high=math.max(high,gap);
+        }
+    }
+    return low<=tol && high>= -tol;
+}

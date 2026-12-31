@@ -66,8 +66,8 @@ bool storage_create(Storage* s, uint32_t size, VkBufferUsageFlags usage, bool lo
     return true;
 }
 
-// Film and TAA history can only shrink on a cold frame. Other buffers
-// wait 60 submissions to avoid churn at LOD edges.
+/** Film and TAA history can only shrink on a cold frame. Other buffers
+ * wait 60 submissions to avoid churn at LOD edges. */
 bool storage_resize(int i, uint32_t n, bool reset) {
     Storage* s = &vk.io[i];
     if (!s->object || n > s->size)
@@ -87,7 +87,7 @@ bool storage_allocate(int i, uint32_t n) {
     if (bytes <= vk.max_range - 4095)
         bytes = (bytes + 4095) & ~4095u;
     VkBufferUsageFlags flags = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
-    if (i == 5)
+    if (i == 4 || i == 5)
         flags |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
     if (i < 6)
         flags |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
@@ -95,8 +95,10 @@ bool storage_allocate(int i, uint32_t n) {
         return false;
     if (i < 6 && s->mapped && vk.upload[i].object)
         storage_release(&vk.upload[i]);
-    if (i < 6 && !s->mapped &&
-        !storage_create(&vk.upload[i], bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, false))
+    VkBufferUsageFlags staging = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    if (i == 4)
+        staging |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    if (i < 6 && !s->mapped && !storage_create(&vk.upload[i], bytes, staging, false))
         return false;
     storage_bind(i, s);
     return true;
@@ -121,7 +123,13 @@ void storage_bind(unsigned i, const Storage* s) {
 void storage_upload(int i, const void* src, uint32_t offset, uint32_t length) {
     Storage* s = &vk.io[i];
     uint8_t* target = s->mapped ? s->mapped : vk.upload[i].mapped;
-    memcpy(target + offset, (const uint8_t*)src + offset, length);
+    const uint8_t* data = src ? (const uint8_t*)src + offset : NULL;
+    if (data && i == 4)
+        offset += TVT_MARK_WORDS * 4;
+    if (data)
+        memcpy(target + offset, data, length);
+    else
+        memset(target + offset, 0, length);
     if (!s->mapped) {
         VkBufferCopy region = {offset, offset, length};
         vk.CmdCopyBuffer(vk.cmd, vk.upload[i].object, s->object, 1, &region);

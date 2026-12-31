@@ -4,7 +4,7 @@ private var finder=import("engine.navigation.path");
 private var c=import("std.collections");
 private var math=import("std.math");
 
-// Deliberately simple Dijkstra oracle. No heap or heuristic.
+/** Deliberately simple Dijkstra oracle. No heap or heuristic. */
 private var reference(grid,start,goal) => {
     var dist=c.numbers();
     var done=c.bools();

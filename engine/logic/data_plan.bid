@@ -1,0 +1,90 @@
+private var list=import("std.collections");
+private var operation=import("engine.logic.operations");
+
+/** Compile a compact sequence for each consumer. A shared operand is evaluated once even
+ * when more than one path, including a named argument, leads to the same expression.
+ */
+var Plan() => {
+    var codes=list.numbers();
+    var base=0;
+    private var inputs=list.numbers();
+    private var edges=list.numbers();
+    private var order=list.numbers();
+    var begin=list.numbers();
+    var program=list.numbers();
+    var error="";
+
+    var open() => inputs.push(edges.length());
+
+    /** Return a private scratch register. Only expressions in this invocation can feed it. */
+    var connect(ids,owners,i,wire,kind) => {
+        const src=ids.get(wire);
+        if (src<0 || codes.get(src)<0 || owners.get(src)!=owners.get(i)) {
+            error="expected a calculation in the same scope: "+wire;
+            return -1;
+        }
+        const actual=operation.result(codes.get(src));
+        if (!operation.accepts(kind,actual)) {
+            error=wire+" produces "+actual+", expected "+kind;
+            return -1;
+        }
+        edges.push(src);
+        return base+src;
+    }
+
+    private var ready(i,done) => {
+        const end=inputs.get(i+1);
+        for (p in inputs.get(i)..end) if (!done.get(edges.get(p))) return false;
+        return true;
+    }
+
+    /** Inspect unused expressions too. A latent cycle must fail before the first frame. */
+    private var sort() => {
+        var done=list.bools();
+        for (op in codes) done.push(op<0);
+        for (pass in 0..codes.length()) {
+            var left=0;
+            var progress=false;
+            for (i in 0..codes.length()) {
+                if (done.get(i)) continue;
+                if (!this.ready(i,done)) {
+                    left++;
+                    continue;
+                }
+                order.push(i);
+                done.set(i,true);
+                progress=true;
+            }
+            if (left==0) return true;
+            if (!progress) return false;
+        }
+        return codes.length()==0;
+    }
+
+    private var mark(i,needed,stamp) => {
+        const end=inputs.get(i+1);
+        for (p in inputs.get(i)..end) needed.set(edges.get(p),stamp);
+    }
+
+    /** Walk the topological order backwards to collect dependencies without recursion. */
+    var compile() => {
+        this.open();
+        if (!this.sort()) return "cycle in calculation inputs";
+        var needed=list.numbers();
+        for (op in codes) needed.push(-1);
+        for (i in 0..codes.length()) {
+            begin.push(program.length());
+            if (codes.get(i)>=0 || inputs.get(i)==inputs.get(i+1)) continue;
+            this.mark(i,needed,i);
+            for (j in 0..order.length()) {
+                const k=order.get(order.length()-j-1);
+                if (needed.get(k)==i) this.mark(k,needed,i);
+            }
+            for (k in order) if (needed.get(k)==i) program.push(k);
+        }
+        begin.push(program.length());
+        return "";
+    }
+
+    var cost(i) => begin.get(i+1)-begin.get(i);
+}

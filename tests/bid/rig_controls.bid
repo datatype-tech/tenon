@@ -1,0 +1,88 @@
+private var test=import("std.test");
+private var args=import("std.process");
+private var m=import("engine.core.math3");
+private var fk=import("engine.animation.motion");
+private var math=import("std.math");
+private var gap(a,b) => math.sqrt(m.dot(m.sub(a,b),m.sub(a,b)));
+private var point(r,name) => m.point(fk.joint(r,r.skeleton.bone(name)),[0.0,0.0,0.0]);
+
+private var json=import("std.json");
+private var doc(text) => json.parse("{\"version\":1,\"controls\":["+text+"]}");
+private var mapping(text) => json.parse("{\"version\":1,\"controls\":[],\"transfer\":"+
+    "{\"model\":\"Courier.glb\",\"clip\":\"Salute\","+text+"}}");
+private var tests(rig,controls) => {
+    const reach=controls.find("Reach");
+    const hand=[0.46,1.25,0.29];
+    test.assert(reach==0 && controls.count()==3 && controls.find("unknown")<0,"resolved names");
+    test.assert(!controls.weight(3,0.5) && !controls.weight(1,1.2) &&
+        controls.weight(controls.find("Smile"),1.0),"set expression weight");
+    rig.reset();
+    test.assert(controls.apply(0.8) && gap(point(rig,"HandL"),[0.55,1.62,0.18])<1e-5,"second key");
+    test.assert(math.abs(rig.pose.get(rig.skeleton.count()*10+2)-0.7)<1e-6,"morph target");
+    rig.reset();
+    test.assert(controls.apply(1.6) && gap(point(rig,"HandL"),[0.43,1.4,0.35])<1e-5,"loop");
+    test.assert(controls.target(reach,hand) && controls.apply(2.0) &&
+        gap(point(rig,"HandL"),hand)<1e-5,"temporary target");
+    rig.reset();
+    test.assert(controls.resume(reach) && controls.apply(2.0) &&
+        gap(point(rig,"HandL"),[0.49,1.51,0.265])<1e-5,"resume timeline");
+    const turn="{\"type\":\"turn\",\"name\":\"A\",\"bone\":\"Head\",\"target\":[24,0,0]}";
+    const look="{\"type\":\"look\",\"name\":\"B\",\"bone\":\"ArmL\",\"target\":[0,1,0]}";
+    test.assert(!controls.load(rig,doc(turn+","+turn)) && controls.find("Reach")==0,"reject duplicate and retain plan");
+    test.assert(!controls.load(rig,doc("{\"name\":\"X\",\"type\":\"look\",\"bone\":\"Absent\",\"target\":[0,1,1]}")) &&
+        !controls.load(rig,doc("{\"name\":\"X\",\"type\":\"turn\",\"bone\":\"Head\",\"keys\":[]}")),
+        "reject missing joint or empty timeline");
+    rig.reset();
+    const head=10*rig.skeleton.bone("Head")+3;
+    test.assert(controls.load(rig,doc(turn+","+look)) && controls.target(1,point(rig,"ArmL")) &&
+        !controls.apply(0.0) && rig.pose.get(head)==rig.skeleton.rest.get(head),"rollback before invalid aim");
+    test.assert(controls.target(1,[0.5,1.5,2.0]) && controls.apply(0.0) &&
+        math.abs(rig.pose.get(head))>0.1,"valid turn and aim");
+    rig.reset();
+    test.assert(controls.load(rig,doc("{\"name\":\"Tail\",\"type\":\"chain\",\"bone\":\"TailL0\","+
+        "\"tip\":\"TailL5\",\"target\":[0.48,0.9,-0.45]}")) && controls.apply(0.0) &&
+        gap(point(rig,"TailL5"),[0.48,0.9,-0.45])<0.0001,"five-link control");
+    rig.reset();
+    const root=point(rig,"TailL0");
+    const length=gap(root,point(rig,"TailL5"));
+    test.assert(controls.target(0,[0.48,0.66,-0.45]) && controls.apply(0.0) &&
+        math.abs(gap(root,point(rig,"TailL5"))-length)<0.00001,"clamp beyond full extension");
+}
+var main() => {
+    var model=import("engine.assets.gltf").Import(args.arg(1)+"/Courier_L2.glb");
+    const rig=model.scene.rig;
+    var controls=import("engine.animation.controls").Controls();
+    test.assert(model.error=="" && controls.open(rig,args.arg(2)),controls.error);
+    test.assert(controls.weight(0,1.0) && controls.apply(0.0),"first key");
+    test.assert(gap(point(rig,"HandL"),[0.43,1.4,0.35])<0.00001,"end effector reaches model point");
+    tests(rig,controls);
+    var src=import("engine.assets.gltf").Import(args.arg(1)+"/Courier.glb");
+    const config=mapping("\"root\":\"Hips\",\"ratio\":1.2,\"bones\":{\"ElbowL\":\"ElbowR\",\"FootR\":\"\"},"+
+        "\"shapes\":{\"Smile\":\"BlinkL\",\"JawOpen\":\"\"}");
+    test.assert(src.error=="" && controls.pair(rig,config,src.scene.rig),"load mapped gesture");
+    src.scene.release();
+    rig.reset();
+    test.assert(controls.apply(0.7) && rig.commit(model.scene),"sample after source scene released");
+    test.assert(controls.link.mapped(rig.skeleton.bone("FootR"))<0 &&
+        controls.link.mapped(rig.skeleton.bone("ElbowL"))==src.scene.rig.skeleton.bone("ElbowR"),
+        "automatic, remapped and ignored");
+    test.assert(!controls.load(rig,config) && !controls.pair(rig,mapping("\"bones\":{\"Head\":\"Missing\"}"),
+        src.scene.rig) && controls.apply(0.6),"retain transfer after errors");
+    const report=import("engine.debug.animation_pose").Probe();
+    const preview=json.object().put("rig",config).put("time",json.from_number(0.72)).encode();
+    test.assert(!report.run(model.scene,preview) &&
+        report.preview(model.scene,preview,args.arg(1)+"/Courier.glb"),report.error);
+    const state=json.parse(report.result);
+    test.assert(state.get("nodes").length()==rig.skeleton.count() && state.get("shapes").length()>2 &&
+        state.get("transfer").number()>0.2,"runtime pose report");
+    const original=model.scene.camera;
+    const lens=json.parse("{\"pos\":[0,1,2],\"target\":[0,0.2,0],\"fov\":42}");
+    const framed=json.object().put("rig",doc("")).put("camera",lens).encode();
+    test.assert(report.run(model.scene,framed) && report.view.fov==42.0 && report.view.entity== -1 &&
+        gap(report.view.eye,[0.0,1.0,2.0])<1e-9 && gap(report.view.target,[0.0,0.2,0.0])<1e-9 &&
+        gap(original.eye,model.scene.camera.eye)<1e-9,"pose lens returned without altering the source camera");
+    test.assert(report.run(model.scene,json.object().put("rig",doc("")).encode()) &&
+        gap(report.view.eye,original.eye)<1e-9,"reusing a probe restores the base camera");
+    model.scene.release();
+    return test.report();
+}

@@ -1,7 +1,7 @@
 private var c=import("std.collections");
 
-// Events are appended during a fixed step, then consumed in order by animation,
-// sound and effects. No renderer or audio resource is owned by the simulation.
+/** Events are appended during a fixed step, then consumed in order by animation,
+ * sound and effects. No renderer or audio resource is owned by the simulation. */
 var Queue() => {
     private var types=c.strings();
     private var data=c.doubles();

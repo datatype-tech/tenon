@@ -18,8 +18,8 @@ static double luminance(V c) {
     return dot(c, {0.2126, 0.7152, 0.0722});
 }
 
-// Condition the linear signal before the first wavelet pass. Use the local
-// upper quartile on the same surface instead of a fixed radiance ceiling.
+/** Condition the linear signal before the first wavelet pass. Use the local
+ * upper quartile on the same surface instead of a fixed radiance ceiling. */
 static Vec4 condition(const Frame& f, int x, int y, int w, int h, const Aperture& lens,
                       uint8_t* errors) {
     const Pixel& a = f.pixels[y * w + x];
@@ -42,8 +42,8 @@ static Vec4 condition(const Frame& f, int x, int y, int w, int h, const Aperture
             const Pixel& b = f.pixels[j * w + i];
             if (&a == &b)
                 continue;
-            // A pixel on a focused silhouette can contain both objects.
-            // A dark center hit must not clip subpixel coverage of a light one.
+            /** A pixel on a focused silhouette can contain both objects.
+             * A dark center hit must not clip subpixel coverage of a light one. */
             if (b.motion_id.z != a.motion_id.z && std::abs(x - i) + std::abs(y - j) == 1) {
                 edge = true;
                 adjacent = std::max(adjacent, luminance(xyz(b.color_depth)));
@@ -114,7 +114,7 @@ static V wavelet(const Frame& f, int x, int y, int w, int h, int step, double si
                 continue;
             const double dz = (z - b.color_depth.w) * depth;
             const double dn = std::max(0.0, 1.0 - dot(n, xyz(b.normal_roughness)));
-            // In focus there is a single exponential for geometry and light.
+            /** In focus there is a single exponential for geometry and light. */
             const bool valid = same && std::abs(dz) <= 3 && dn <= 0.45;
             const double penalty = dz * dz + dn * (9 + 3 * step);
             double trust = 1;
@@ -129,8 +129,8 @@ static V wavelet(const Frame& f, int x, int y, int w, int h, int step, double si
             if (trust < 1e-5)
                 continue;
             V color = sample(f, id, step);
-            // Express the neighbor in the center's units when their blur
-            // radii differ. Mixing unrelated modulation gains draws seams.
+            /** Express the neighbor in the center's units when their blur
+             * radii differ. Mixing unrelated modulation gains draws seams. */
             if (other != blur) {
                 V m = modulation(a, blur);
                 V rgb = color * modulation(b, other);
@@ -148,12 +148,14 @@ static V wavelet(const Frame& f, int x, int y, int w, int h, int step, double si
     return step == 4 ? result * modulation(a, blur) : result;
 }
 
-// Ping-pong just the RGB channels. The center-ray AOVs and temporal history
-// stay immutable, including when the source is a tiled Vulkan readback.
+/** Ping-pong just the RGB channels. The center-ray AOVs and temporal history
+ * stay immutable, including when the source is a tiled Vulkan readback. */
 extern "C" int32_t tenon_rays_atrous(int64_t id) {
     Frame* f = rt_frame(id);
     if (!f || f->completed || !f->pixels || !f->pixel_count || f->resolved_width)
         return 0;
+    f->hdr_changed = true;
+    f->filter_matches = false;
     if (!f->cpu_filter)
         f->cpu_filter = static_cast<Vec4*>(std::malloc(f->pixel_count * sizeof(Vec4)));
     if (!f->cpu_filter)

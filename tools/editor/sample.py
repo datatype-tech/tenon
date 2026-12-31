@@ -51,6 +51,10 @@ def shell(dest, engine=None):
         "tenon.assets": "# Project resources only\n",
         "assets/Rehearsal.tnm": (stage / "Rehearsal.tnm").read_text(),
         "assets/Rehearsal.film.json": (stage / "Rehearsal.film.json").read_text(),
+        "assets/Courier.physics.json": (stage / "Courier.physics.json").read_text(),
+        "assets/Balance.rig.json": (stage / "Balance.rig.json").read_text(),
+        "assets/Courier.rig.json": (stage / "Courier.rig.json").read_text(),
+        "assets/Courier.match.json": (stage / "Courier.match.json").read_text(),
         "assets/Courier.tnam": (stage / "Courier.tnam").read_text(),
         "assets/Courier.glb": {"base64": base64.b64encode(actor).decode("ascii")},
     })
@@ -75,10 +79,11 @@ def player(root, dest):
     html.write_text(html.read_text().replace("</head>", '<script src="bridge.js" data-ide="self"></script>\n</head>'))
 
 
-def content(project, dest, photo):
+def content(project, dest, photo, projects):
+    from templates import fingerprints
     root = project.root
     tree = routes.listing(project)
-    tree.update(id="sample-meridian-v1", runtime="game/", title="Meridian")
+    tree.update(id="sample-meridian-v1", runtime="game/", title="Meridian", templates=fingerprints(projects))
     with zipfile.ZipFile(dest / "Meridian.zip", "w", compression=zipfile.ZIP_DEFLATED, compresslevel=3) as archive:
         for item in tree["items"]:
             name = item["path"]
@@ -117,11 +122,13 @@ def main():
             stage = Path(tmp) / "site"
             stage.mkdir()
             shell(stage, sdk)
-            content(app, stage, args.photo)
+            from templates import collect
+            projects = collect(sdk, Path(temp), stage)
+            content(app, stage, args.photo, projects)
             from viewport import build
             view = Path(temp) / "Viewport"
             app_files = Path(temp) / "Web"
-            build(sdk.parent.parent, view, app_files, game)
+            build(sdk.parent.parent, view, app_files, game, projects)
             player(app_files, stage)
             build(sdk.parent.parent, view, stage / "game/viewport.wasm")
             stage.rename(dest)

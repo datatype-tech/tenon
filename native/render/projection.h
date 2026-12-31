@@ -3,9 +3,32 @@
 #include "scene.h"
 #include <math.h>
 
-// Primitive vertices carry local distances in world units. Project every
-// corner on the dominant face so horizontal surfaces retain both UV axes.
-// Imported meshes supply their own UVs and do not carry MAP_PROJECT.
+/** A projected map changes vertex UVs. Switching image handles within a projection only
+ * changes descriptors. A chart uses a different parameterization on curved primitives. */
+static inline unsigned projection(const Material* m) {
+    unsigned result = 0;
+    for (unsigned k = 0; k < MAP_COUNT; ++k)
+        result |= m->maps[k].flags;
+    return result & (MAP_PROJECT | MAP_CHART);
+}
+
+/** The existing vertex stream is valid only when both projections bake the same coordinates. */
+static inline bool compatible_uv(const Material* a, const Material* b) {
+    unsigned mode = projection(a);
+    return mode == projection(b) && (!mode || a->surface.w == b->surface.w);
+}
+
+/** Generated material layers use a continuous parameterization on surfaces of revolution. */
+static inline bool needs_chart(const Texture* maps) {
+    for (int slot = 0; maps && slot < MAP_COUNT; ++slot)
+        if (maps[slot].flags & MAP_CHART)
+            return true;
+    return false;
+}
+
+/** Primitive vertices carry local distances in world units. Project every
+ * corner on the dominant face so horizontal surfaces retain both UV axes.
+ * Imported meshes supply their own UVs and do not carry MAP_PROJECT. */
 static inline void project_primitive(Vec4 points[3], const Texture* maps, float scale) {
     if (!maps)
         return;

@@ -8,8 +8,8 @@ typedef struct {
 typedef struct {
     Corner data;
     int material;
-    // Low 24 bits are Mesh.object_id, the high byte is the water slot.
-    // Keep the existing 48-byte vertex stride on every backend.
+    /** Low 24 bits are Mesh.object_id, the high byte is the water slot.
+     * Keep the existing 48-byte vertex stride on every backend. */
     uint32_t tag;
 } Point;
 

@@ -5,9 +5,9 @@ import os
 import subprocess
 
 from .dependencies import SDK, TOKEN, builtin, gltf, literals, read
-from .document import Document, FILES, local
+from .document import Document, FILES, MATERIALS, local
 from .store import checked_item, digest, entity
-from . import materials, prefab_refs, reimport, ui_media, worlds
+from . import landscape, map_links, materials, rigs, prefab_refs, reimport, ui_media, worlds
 
 SKIP = {".git", ".tenon", "build", "out", "dist", "release", "node_modules", "__pycache__", ".history"}
 ERRORS = (ValueError, OSError, RecursionError, subprocess.SubprocessError)
@@ -31,6 +31,7 @@ class Graph:
         self.paths = defaultdict(list)
         self.provided = set()
         self.heads, self.layouts = {}, {}
+        self.material_docs = {}
 
     def key(self, path):
         if self.root in path.parents:
@@ -61,16 +62,20 @@ class Graph:
         if file.suffix.lower() == ".tnm":
             self.layouts[self.key(file)] = {n: row["values"].get("type") for n, row in doc.nodes.items()}
         lines = [i for i, char in enumerate(doc.text) if char == "\n"]
+        map_links.check(self, file, base, doc.nodes, lines, shift)
         for name, node in doc.nodes.items():
+            props = node["values"]
+            materials.declaration(self, file, base, name, node, lines, shift)
+            for kind, ext in (("terrain", landscape.EXT), ("effect", ".tnfx")):
+                if (props.get("type") == kind or kind == "terrain" and props.get("mesh") == kind):
+                    if not isinstance(props.get("src"), str) or not props["src"].endswith(ext):
+                        self.problem(file, f"{name} 需要引用 {ext} 文件")
             for field, value in node["values"].items():
                 if not isinstance(value, str) or not value:
                     continue
                 line = bisect_right(lines, node["spans"][field][0]) + 1 - shift
                 if field in FILES:
                     try:
-                        if field == "material_file" and (not value.endswith(materials.EXT)
-                                                         or node["values"].get("type") != "material"):
-                            raise ValueError("material_file 需要 type=material 和 .material.json 文件")
                         if field == "src" and value.startswith("builtin:"):
                             path = local(SDK, SDK, builtin(value, node["values"].get("lod", 0)))
                         else:
@@ -78,8 +83,8 @@ class Graph:
                         self.link(file, path, field, line, name)
                     except ERRORS as error:
                         self.problem(file, error, line)
-                elif field == "material" or value.startswith("$") and value[1:] in doc.nodes:
-                    target = value if field == "material" else value[1:]
+                elif field in MATERIALS or value.startswith("$") and value[1:] in doc.nodes:
+                    target = value if field in MATERIALS else value[1:]
                     if target not in doc.nodes and file.suffix == ".tnm":
                         self.problem(file, f"{name}.{field} → {target} 缺失", line)
                     self.link(file, file, field, line, name, target=target)
@@ -92,6 +97,10 @@ class Graph:
         suffix = file.suffix.lower()
         if suffix == ".tnw":
             worlds.index(self, file)
+        elif file.name.endswith(landscape.EXT):
+            landscape.index(self, file)
+        elif file.name.endswith(rigs.EXT):
+            rigs.index(self, file)
         elif file.name.endswith(materials.EXT):
             materials.index(self, file)
         elif suffix == ".json":

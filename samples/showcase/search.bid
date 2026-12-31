@@ -84,8 +84,8 @@ var Search() => {
         }
         return results.length()==0 || menu.events.post(pick+results.get(0));
     }
-    // The text is transient. Only opening, closing and the absolute destination
-    // are written to the game's input tape, never the contents of the field.
+    /** The text is transient. Only opening, closing and the absolute destination
+     * are written to the game's input tape, never the contents of the field. */
     var tick(fonts) => {
         field.tick();
         if (!live || import("engine.gameplay.seek").active()) return true;

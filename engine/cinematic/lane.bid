@@ -1,0 +1,135 @@
+private var c=import("std.collections");
+private var f=import("engine.cinematic.format");
+private var path=import("std.path");
+private var math=import("std.math");
+
+var allowed(name) => {
+    const low=name.lower();
+    if ((!low.ends_with(".wav") && !low.ends_with(".ogg")) || name.bytes()>1024 ||
+        name.contains("\\") || name.contains(":") || name.starts_with("/") ||
+        name.contains("//") || name.contains("/./") || name.starts_with("./") ||
+        ("/"+name).contains("/../")) return false;
+    for (i in 0..name.bytes()) if (name.byte_at(i)<32) return false;
+    return true;
+}
+
+/** One monophonic track in a film. Other tracks can play at the same time.
+ * Bounds use film seconds. Offset is an initial seek into the source, before looping. */
+var Lane() => {
+    var files=c.strings();
+    var times=c.doubles();
+    var stops=c.doubles();
+    var offsets=c.doubles();
+    var lengths=c.doubles();
+    var levels=c.doubles();
+    var attacks=c.doubles();
+    var releases=c.doubles();
+    var loops=c.bools();
+    var bus=0;
+    private var device= -1;
+    private var active= -1;
+    private var clip= -1;
+    private var voice= -1;
+    private var last= -1.0;
+    private var rate=1.0;
+    var count() => files.length();
+
+    var append(file,start,end,trim,length,gain,rise,fall,loop) => {
+        files.push(file);
+        times.push(start); stops.push(end);
+        offsets.push(trim); lengths.push(length);
+        levels.push(gain); loops.push(loop);
+        attacks.push(rise); releases.push(fall);
+    }
+
+    private var add(mixer,row,folder,duration) => {
+        if (!f.array(row,8) || !f.text(row.at(1)) || !f.boolean(row.at(7))) return false;
+        for (i in [0,2,3,4,5,6]) if (!f.scalar(row.at(i))) return false;
+        const start=row.at(0).number();
+        const name=row.at(1).string();
+        const end=row.at(2).number();
+        const trim=row.at(3).number();
+        const gain=row.at(4).number();
+        const rise=row.at(5).number();
+        const fall=row.at(6).number();
+        const loop=row.at(7).boolean();
+        if (!allowed(name) || start<0.0 || end>duration || end-start<1.0/48000.0 ||
+            trim<0.0 || gain<0.0 || gain>4.0 || rise<0.0 || fall<0.0 || rise+fall>end-start+1e-9 ||
+            (this.count()>0 && stops.get(this.count()-1)>start+1e-9)) return false;
+        const file=path.join(folder,name);
+        const handle=mixer.load(file);
+        if (handle<=0) return false;
+        const length=mixer.duration(handle);
+        if (!mixer.unload(handle) || math.round(trim*48000.0)>=math.round(length*48000.0)) return false;
+        this.append(file,start,end,trim,length,gain,rise,fall,loop);
+        return true;
+    }
+
+    var load(mixer,doc,folder,duration,name,id) => {
+        bus=id;
+        const rows=f.optional(doc,name);
+        if (rows.length()>256 || (rows.length()>0 && folder=="")) return name+" track or base directory";
+        for (i in 0..rows.length()) {
+            if (!this.add(mixer,rows.at(i),folder,duration))
+                return name+"["+import("std.json").from_integer(i).encode()+"]";
+        }
+        return "";
+    }
+
+    var index(t) => {
+        var a=0;
+        var b=this.count();
+        while (a<b) {
+            const mid=(a+b)/2;
+            if (times.get(mid)<=t) a=mid+1;
+            else b=mid;
+        }
+        return a>0 && t<stops.get(a-1) ? a-1 : -1;
+    }
+    var gain(i,t) => {
+        const rise=attacks.get(i);
+        const fall=releases.get(i);
+        var gain=levels.get(i);
+        if (rise>0.0) gain*=math.max(0.0,math.min(1.0,(t-times.get(i))/rise));
+        if (fall>0.0) gain*=math.max(0.0,math.min(1.0,(stops.get(i)-t)/fall));
+        return gain;
+    }
+    var stop(mixer) => {
+        if (voice>0 && device==mixer.id) mixer.stop(voice,0.0);
+        if (clip>0 && device==mixer.id) mixer.unload(clip);
+        active= -1; clip= -1; voice= -1; device= -1;
+    }
+    var sync(mixer,t,paused,speed,volume) => {
+        if (!(speed>=0.125 && speed<=4.0 && volume>=0.0 && volume<=1.0)) return false;
+        if (this.count()==0) return true;
+        if (!math.finite(t) || t<0.0 || mixer.id<=0) return false;
+        const i=paused ? -1 : this.index(t);
+        const jump=speed!=rate || t<last || t-last>0.08;
+        rate=speed;
+        last=t;
+        if (i!=active || device!=mixer.id) this.stop(mixer);
+        if (i<0 || levels.get(i)==0.0) return true;
+        const duration=lengths.get(i);
+        var offset=t-times.get(i)+offsets.get(i);
+        if (offset>=duration && !loops.get(i)) {
+            this.stop(mixer);
+            return true;
+        }
+        offset-=math.floor(offset/duration)*duration;
+        const level=this.gain(i,t)*volume;
+        if (active==i && !jump && mixer.playing(voice)) return mixer.fade(voice,level,0.0);
+        if (clip<=0) {
+            clip=mixer.load(files.get(i));
+            if (clip<=0) return false;
+            device=mixer.id;
+        }
+        if (!mixer.playing(voice)) voice=mixer.play(clip,bus,loops.get(i),level,speed);
+        else if (!mixer.pitch(voice,speed) || !mixer.fade(voice,level,0.0)) return false;
+        if (voice<=0 || !mixer.seek(voice,offset)) {
+            this.stop(mixer);
+            return false;
+        }
+        active=i;
+        return true;
+    }
+}

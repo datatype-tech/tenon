@@ -1,0 +1,79 @@
+private var std=import("std");
+private var fs=import("std.fs");
+private var json=import("std.json");
+private var logic=import("engine.logic.runtime");
+private var abilities=import("engine.abilities.runtime");
+private var kinds=import("std.collections").strings();
+private var agent=import("engine.behavior.agent").Agent();
+private var sources=import("std.collections").strings();
+private var enabled=false;
+private var point="";
+private var field="";
+
+var watch(name,key) => { point=name; field=key; }
+
+private var prepare(text) => {
+    if (!agent.parse(text)) return agent.tree.error;
+    sources.clear();
+    kinds.clear();
+    for (name in agent.tree.fields) {
+        const key=name.starts_with("logic.") ? name.slice(6,name.length()) : "";
+        if (key!="" && !logic.has(key)) return "unknown variable "+name;
+        var signal=import("engine.abilities.signal").Source();
+        if (name.starts_with("ability.") && (!signal.read(name) || !abilities.has(signal.kind,signal.key)))
+            return "unknown ability source "+name;
+        sources.push(signal.kind=="" ? key : signal.key);
+        kinds.push(signal.kind);
+    }
+    agent.probe.select(agent.tree,point,field,"ai.");
+    return "";
+}
+
+/** Load the optional project tree after the logic graph has resolved its registers. */
+var open() => {
+    enabled=false;
+    const path=import("engine.assets.locations").project()+"/tenon.behavior.json";
+    if (!fs.exists(path)) return true;
+    agent=import("engine.behavior.agent").Agent();
+    const file=std.result(fs.read(path));
+    const reason=file.ok ? prepare(file.value) : "cannot read behavior tree";
+    if (reason!="") {
+        import("std.io").write_error("Tenon: "+path+": "+reason+"\n");
+        return false;
+    }
+    enabled=true;
+    return true;
+}
+
+var active() => enabled;
+var value(key) => enabled ? agent.get(key) : 0.0;
+var set(key,v) => enabled && !agent.tree.inputs.has(key) && agent.set(key,v);
+var pending() => enabled ? agent.pending() : "";
+var request() => enabled ? agent.request() : 0;
+var cancelled() => enabled ? agent.cancelled() : 0;
+var reply(token,ok) => enabled && agent.reply(token,ok);
+
+var step(cmd) => {
+    if (!enabled) return;
+    for (i in 0..sources.length()) {
+        const key=sources.get(i);
+        const kind=kinds.get(i);
+        const v=kind!="" ? double(abilities.read(kind,key)) :
+            (key=="" ? import("engine.logic.input").read(cmd,agent.tree.fields.get(i),agent.ticks+1) : logic.value(key));
+        const slot=agent.tree.input_slots.get(i);
+        agent.set(agent.tree.labels.get(slot),v>1000000.0 ? 1000000.0 : (v< -1000000.0 ? -1000000.0 : v));
+    }
+    agent.step();
+}
+var apply(world) => !enabled || agent.apply(world);
+var traced() => enabled && (point=="ai" ? agent.last>=0 : agent.probe.hits>0);
+var snapshot() => {
+    const i=point=="ai" ? agent.last : agent.probe.node;
+    var data=json.object();
+    if (point=="ai") data=data.put("node",json.from_string(agent.tree.names.get(i)))
+        .put("op",json.from_string(agent.tree.ops.get(i)));
+    else data=agent.probe.snapshot(agent.tree);
+    return data.put("status",json.from_integer(agent.state(i)))
+        .put("task",json.from_string(agent.pending())).put("token",json.from_integer(agent.request()))
+        .put("cancelled",json.from_integer(agent.cancelled()));
+}

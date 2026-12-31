@@ -1,19 +1,26 @@
-import {acquire} from './adapter.js';
+import {acquire,adaptive} from './adapter.js';
 import {pixels} from './pixels.js';
 import {pipeline} from './compute.js';
-// WebGPU compute only. A work item launches camera rays through the BVH.
-// Reconstruct missing samples, apply the display pass and present by copy.
+/** WebGPU compute only. A work item launches camera rays through the BVH.
+ * Reconstruct missing samples, apply the display pass and present by copy. */
 export function graphics(memory, canvas, choice, monitor, fail) {
     let usage = [0,0,0];
-    let device, trace, submitted = 0, forced = false, software = false;
+    let device, trace, engine, submitted = 0, forced = false, software = false;
     const pending = new Set();
     let closing = false;
     let active, policy, failed = false;
     let world = document.getElementById('world');
+    /** Canvas event handlers outlive the game. Keep Wasm exports only while
+     * feedback readbacks can still target a live atlas. */
+    function releaseTrace() {
+        const current = trace;
+        trace = engine = null;
+        current?.release?.();
+    }
     const fallback = message => {
         if (failed || (closing && !pending.size)) return;
         failed = true;
-        trace = null;
+        releaseTrace();
         device?.destroy?.();
         if (forced || closing) {
             fail(new Error(message));
@@ -27,7 +34,7 @@ export function graphics(memory, canvas, choice, monitor, fail) {
             canvas.dataset.gpuMessage = message;
             console.warn('Tenon WebGPU:', message);
         }
-        // A WebGPU canvas cannot acquire a 2D context after device loss.
+        /** A WebGPU canvas cannot acquire a 2D context after device loss. */
         const old = document.getElementById('world');
         const fresh = old.cloneNode(false);
         fresh.hidden = true;
@@ -41,7 +48,7 @@ export function graphics(memory, canvas, choice, monitor, fail) {
             if (!trace) return 0;
             try {
                 const start = performance.now();
-                const done = trace(memory().buffer, ptr);
+                const done = trace(memory().buffer, ptr, engine);
                 const depth = pending.size + 1, old = policy, rays = +canvas.dataset.rays;
                 const changing = +canvas.dataset.coverage===1 && !+canvas.dataset.cached;
                 const serial = ++submitted;
@@ -78,8 +85,13 @@ export function graphics(memory, canvas, choice, monitor, fail) {
         if (choice !== 'auto' && !forced) throw new Error('Invalid renderer');
         try {
             if (!navigator.gpu) throw new Error(isSecureContext ? 'WebGPU unavailable' : 'WebGPU requires HTTPS');
-            const acquired = await acquire(navigator.gpu, () => closing);
+            canvas.dataset.preparing = 'device';
+            const acquired = await acquire(navigator.gpu, () => closing, {hardwareOnly:!forced});
             if (!acquired) return;
+            if (!acquired.device) {
+                canvas.dataset.adapterSkipped = 'software';
+                return;
+            }
             ({device, software} = acquired);
             if (acquired.retries) canvas.dataset.adapterRetries = acquired.retries;
             device.lost.then(info => fallback('Device lost: ' + info.message));
@@ -90,10 +102,12 @@ export function graphics(memory, canvas, choice, monitor, fail) {
             const data = new Uint8Array(memory().buffer, wasm.tenon_shader());
             const code = new TextDecoder().decode(data.slice(0, data.indexOf(0)));
             const target = world.cloneNode(false);
+            canvas.dataset.preparing = 'pipelines';
             const compute = await pipeline(device,target,code,software,canvas,monitor,
                 (limit,total,vertices)=>{ usage = [limit,total,vertices]; });
             if (failed || closing) return device.destroy();
             usage[0] = Math.min(device.limits.maxBufferSize,device.limits.maxStorageBufferBindingSize);
+            engine = wasm;
             trace = compute;
             canvas.dataset.renderer = 'webgpu';
             canvas.dataset.adapter = software ? 'fallback' : 'device';
@@ -116,7 +130,7 @@ export function graphics(memory, canvas, choice, monitor, fail) {
                 throw error;
             }
             fallback(error.message);
-        }
+        } finally { delete canvas.dataset.preparing; }
     }
     function rays(width, limit, automatic) {
         if (limit || !automatic) {
@@ -130,10 +144,7 @@ export function graphics(memory, canvas, choice, monitor, fail) {
     }
     function tune(ms,changing) {
         if (!policy || document.hidden) return;
-        const update = policy.sample(ms,changing);
-        if (policy.slow && software && trace && !forced) {
-            fallback('WebGPU software adapter exceeded the live frame budget. Switching to CPU rays.');
-        } else if (update) active();
+        if (policy.sample(ms,changing)) active();
     }
     function cpu(ms) {
         if (!trace) tune(ms, +canvas.dataset.coverage===1 && !+canvas.dataset.cached);
@@ -146,52 +157,17 @@ export function graphics(memory, canvas, choice, monitor, fail) {
             motion:!(data&1<<17)?'none':!(data&1<<18)?'camera':data&1<<19?'surface':'mixed',
             passes:data&255,coverage:(data>>8)&255,cached:(data>>16)&1,tracking:(data>>17)&1});
     }
-    // A game can exit inside present without requesting another frame.
-    // Wait for presentation and timestamp readback, including both slots.
+    /** A game can exit inside present without requesting another frame.
+     * Wait for presentation and timestamp readback, including both slots. */
     async function finish() {
         closing = true;
-        await Promise.all(pending);
-        trace?.release?.();
-        trace = null;
+        try {
+            await Promise.all(pending);
+        } finally {
+            releaseTrace();
+            active = null;
+        }
     }
     return {api, prepare, rays, report, cpu, finish, lens:()=>trace?.expose, busy:drain=>!!trace && pending.size>=(drain?1:2)};
 }
-
-// Adjust only the automatic, interactive setting. Reject isolated spikes
-// and keep the chosen lattice while the camera is settling. Cached frames
-// are deliberately excluded from estimates of ray-tracing throughput.
-export function adaptive(width,kind,touch) {
-    const hardware = kind==='device';
-    const ceiling = Math.min(width, hardware ? (touch?1280:1920) : 320);
-    const floor = Math.min(ceiling, hardware ? Math.max(320,Math.ceil(width/4)) : 128);
-    const initial = hardware ? (touch?960:1280) : kind==='wasm' ? 192 : 160;
-    const target = hardware ? 27 : 70;
-    const window = [];
-    let delay = 1, slow = 0;
-    return {
-        current:Math.min(ceiling,initial), kind, width, slow:false,
-        sample(ms,changing) {
-            if (!(ms>0 && Number.isFinite(ms))) return false;
-            // Some browsers expose a CPU-based WebGPU device. In automatic
-            // mode try it, then leave it only after repeated long stalls.
-            if (kind==='fallback') {
-                slow = ms>500 ? slow+1 : 0;
-                this.slow = slow>=2;
-            }
-            if (!changing) { window.length=0; return false; }
-            if (delay>0) { delay--; return false; }
-            window.push(ms);
-            if (window.length<5) return false;
-            const median = window.slice().sort((a,b)=>a-b)[2];
-            window.shift();
-            if (median<=target*1.35 && median>=target*0.63) return false;
-            const factor = Math.max(0.65,Math.min(1.2,Math.sqrt(target/median)));
-            const next = Math.max(floor,Math.min(ceiling,Math.round(this.current*factor/16)*16));
-            if (next===this.current) return false;
-            this.current = next;
-            delay = 8;
-            window.length = 0;
-            return true;
-        }
-    };
-}
+export {adaptive};

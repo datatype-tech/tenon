@@ -40,6 +40,8 @@
 .hud-widget.missing{background:repeating-conic-gradient(#d56877 0% 25%,#442329 0% 50%) 0/20px 20px!important}
 .hud-board:not(.preview) .hud-widget:hover{outline:1px solid var(--warm);outline-offset:1px}
 .hud-board.preview .hud-widget{cursor:default}
+.hud-board.preview .hud-focused{box-shadow:0 0 0 1px #171820,0 0 0 3px #ffdb89,0 0 0 4px #171820}
+.hud-board.preview:focus-visible{outline:1px solid #ffdb8940}
 .hud-handle{position:absolute;outline:1px solid #ff986c;outline-offset:1px;pointer-events:none;z-index:1;
   box-shadow:0 0 0 3px #2d1e1688}
 .hud-handle>i{position:absolute;width:9px;height:9px;border-radius:2px;pointer-events:auto;

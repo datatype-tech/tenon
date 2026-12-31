@@ -1,0 +1,7 @@
+/** Counterform uses the same gallery and controls on native and portable players. */
+var main() => {
+    var image=import("tenon.engine.app.graphics").Graphics();
+    image.filmic=true;
+    image.anisotropy=4;
+    return import("tenon.engine.app.player").launch_configured(import("game").Game(),"Counterform",image);
+}

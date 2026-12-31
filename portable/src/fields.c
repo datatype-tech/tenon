@@ -1,7 +1,7 @@
 #include "pages.h"
 
-// The first slot keeps the legacy single-field ABI. Other tables are lazy,
-// so ordinary games do not pay a fixed 16-table cost in Wasm memory.
+/** The first slot keeps the legacy single-field ABI. Other tables are lazy,
+ * so ordinary games do not pay a fixed 16-table cost in Wasm memory. */
 static TerrainPages first;
 static TerrainPages* fields[16] = {&first};
 TerrainPages* port_field = &first;
@@ -69,8 +69,14 @@ int64_t tenon_terrain_info(int64_t frame, int32_t slot, int32_t key) {
         return t->edges.links;
     if (key == 8)
         return t->token;
-    int64_t counts[] = {2LL * t->cells * t->cells, t->requested, t->resident, t->hits,
-                        t->misses, t->evictions, t->triangles, t->seams};
+    int64_t counts[] = {2LL * t->cells * t->cells,
+                        t->requested,
+                        t->resident,
+                        t->hits,
+                        t->misses,
+                        t->evictions,
+                        t->triangles,
+                        t->seams};
     return counts[key];
 }
 

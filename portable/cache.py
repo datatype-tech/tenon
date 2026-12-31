@@ -1,16 +1,11 @@
-"""One verified compiler result per configuration, local to the project."""
+"""Reuse local compiler results and optionally a trusted content-addressed store."""
 import hashlib
 import os
 from pathlib import Path
-import shutil
 import subprocess
+import sys
 
-
-def digest(file):
-    h = hashlib.sha256()
-    for chunk in iter(lambda: file.read(262144), b""):
-        h.update(chunk)
-    return h.digest()
+from cache_store import entry, readonly, restore, shared_root, store, transfer as digest
 
 
 def content(path):
@@ -51,27 +46,41 @@ def checked_directory(build, target):
     return dest
 
 
-def cached(cache, name, work, output, fingerprint, compile_one):
+def cached(cache, name, work, output, fingerprint, compile_one, *, quiet=False):
+    """Materialize a verified object in the build directory before handing it to the linker."""
     if os.environ.get("TENON_NO_CACHE") == "1":
         compile_one()
-        return
+        return "built"
     key = fingerprint()
     file = cache / (name + ".bin")
-    # The single atomic record is valid only for this exact invocation.
-    # A simultaneous build can replace the name without changing our fd.
-    if not file.is_symlink() and file.is_file():
-        with file.open("rb") as old:
-            if old.read(32) == key and old.read(32) == digest(old):
-                old.seek(64)
-                with output.open("wb") as dst:
-                    shutil.copyfileobj(old, dst)
-                print(f"Tenon  cached {name}", flush=True)
-                return
+    if restore(file, key, output):
+        if not quiet:
+            print(f"Tenon  cached {name}", flush=True)
+        return "local"
+    root = shared_root()
+    write_back = root is not None and not readonly()
+    if root is not None:
+        shared, address = entry(root, cache.name + "/" + name, key)
+        try:
+            hit = restore(shared, address, output)
+        except OSError as exc:
+            print(f"Tenon  cache read failed for {name}: {exc}", file=sys.stderr)
+            hit = write_back = False
+        if hit:
+            store(file, key, output)
+            if write_back:
+                try:
+                    os.utime(shared, follow_symlinks=False)
+                except OSError:
+                    pass
+            if not quiet:
+                print(f"Tenon  cached {name} (shared)", flush=True)
+            return "shared"
     compile_one()
-    temp = work / ("cache-" + name)
-    with output.open("rb") as src, temp.open("wb") as dst:
-        dst.write(key)
-        dst.write(digest(src))
-        src.seek(0)
-        shutil.copyfileobj(src, dst)
-    temp.replace(file)
+    store(file, key, output)
+    if write_back:
+        try:
+            store(shared, address, output)
+        except (OSError, ValueError) as exc:
+            print(f"Tenon  cache write failed for {name}: {exc}", file=sys.stderr)
+    return "built"

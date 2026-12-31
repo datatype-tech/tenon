@@ -7,7 +7,7 @@ private var mix(a,b,t) => m.add(a,m.mul(m.sub(b,a),t));
 private var blend(x,y,a,b,c,d) => mix(mix(a,b,x),mix(c,d,x),y);
 private var clamp(x,lo,hi) => math.max(lo,math.min(hi,x));
 
-// Eight stratified sample locations. The first view after a camera cut uses the center.
+/** Eight stratified sample locations. The first view after a camera cut uses the center. */
 var offset(index) => {
     if (index<=0) return [0.0,0.0];
     const k=(index-1)%8;
@@ -24,8 +24,8 @@ private var history(p,x,y) => {
     return blend(x-x0,y-y0,p.prior(x0,y0),p.prior(x1,y0),p.prior(x0,y1),p.prior(x1,y1));
 }
 
-// Test projected depth, normals, entity ID and material before reading the old color.
-// Negative means an uncovered sample, including sky or movement outside the viewport.
+/** Test projected depth, normals, entity ID and material before reading the old color.
+ * Negative means an uncovered sample, including sky or movement outside the viewport. */
 private var previous(p,x,y,ix,iy) => {
     const missing=[-1.0,0.0,0.0];
     const w=p.source_width;
@@ -63,12 +63,12 @@ private var reconstruct(p,x,y,u,v,weight) => {
     if (p.reset || weight<=0.0) return now;
     var old=previous(p,x,y,ix,iy);
     if (!(old[0]>=0.0)) return now;
-    // Clip history to the current reconstruction footprint. Keep a small radiance margin
-    // for denoising on flat surfaces, and reject abrupt emissive or particle changes.
+    /** Clip history to the current reconstruction footprint. Keep a small radiance margin
+     * for denoising on flat surfaces, and reject abrupt emissive or particle changes. */
     const delta=m.sub(old,now);
     const change=m.dot(delta,delta)/(0.01+m.dot(old,old)+m.dot(now,now));
-    // A disappearing cloud or flash can leave the same geometry underneath.
-    // Fade history to zero for strong changes even when the depth test succeeds.
+    /** A disappearing cloud or flash can leave the same geometry underneath.
+     * Fade history to zero for strong changes even when the depth test succeeds. */
     const reactive=clamp((0.6-change)*2.0,0.0,1.0);
     if (reactive==0.0) return now;
     for (k in 0..3) {

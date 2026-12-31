@@ -1,15 +1,19 @@
 #include "monitor.h"
+#ifdef TENON_COMPUTE
+#include "../vk/display.h"
+#endif
+#include "neural.h"
 #include "inspect.h"
 #include "desktop.h"
 #include "pace.h"
 #include "panel.h"
 #include "photo.h"
+#include "review.h"
 #include "gpu.h"
 #include <runtime.h>
 #include <stdio.h>
 #include <math.h>
 static bool photo_saved;
-
 bool headless = false;
 int renderer;
 bool port_debug;
@@ -21,34 +25,11 @@ const char* capture;
 const char *input_file, *record_file, *save_dir, *audio_file;
 
 int32_t tenon_port_open(const char* title) {
-    port_defaults(config);
-    if (!port_options() || !port_surface(config[WIDTH], config[HEIGHT]))
-        return 0;
-    if (!port_times_open()) {
-        port_release();
-        return 0;
-    }
-    panel_restore();
-    if (renderer == 2 || (!renderer && !headless))
-        screen.hardware = port_compute_start(renderer == 2);
-    if (renderer == 2 && !screen.hardware) {
-        port_release();
-        fputs("Tenon: Vulkan 1.1 compute unavailable for GPU ray tracing\n", stderr);
-        return 0;
-    }
-    if (config[ANTIALIAS] < 0)
-        config[ANTIALIAS] = (limit || headless) ? 0 : config[EFFECTS] == 2 ? 2 : 1;
-    port_video_defaults();
     snprintf(caption, sizeof caption, "%s", title);
-    if (!headless && !port_open_window(title)) {
-        port_compute_stop();
-        port_release();
-        fputs("Tenon: cannot open the game window\n", stderr);
-        return 0;
-    }
-    return 1;
+    return port_player_start(title);
 }
-// Consume host shortcuts here so debug actions never enter a replay.
+
+/** Consume host shortcuts here so debug actions never enter a replay. */
 static bool poll_debug(void) {
     static bool picture;
     for (;;) {
@@ -83,15 +64,14 @@ static bool poll_debug(void) {
                 port_stats(caption, frames, hold, true);
             }
         }
-        int keys =
-            input.edge & (DEBUG_INFO | DEBUG_HOLD | DEBUG_STEP | AA_KEY | FILTER_KEY | VIEW_KEY);
-        if (keys & AA_KEY)
+        const int keys = input.shortcuts;
+        input.shortcuts = 0;
+        if ((keys & AA_KEY) && !neural.active)
             config[ANTIALIAS] = (config[ANTIALIAS] + 1) % 5;
         if (keys & FILTER_KEY)
             config[FILTER] = (config[FILTER] + 1) % 8;
         if (keys & VIEW_KEY)
             port_set_channel((port_channel + 1) % VIEW_COUNT);
-        input.edge &= ~keys;
         if (keys & DEBUG_INFO)
             port_debug = !port_debug;
         if (keys & DEBUG_HOLD)
@@ -120,22 +100,26 @@ static bool poll_debug(void) {
 int32_t tenon_port_pump(void) {
     if (limit && ticks >= limit)
         return 0;
+    if (!batch && !port_before_input())
+        return -1;
     int steps = port_realtime ? port_pace_tick(ticks, stride, limit) : stride;
+    if (review_clock.count)
+        steps = review_steps(frames);
     input.wheel = 0;
     relative_frame(&input.pointer);
     if (!headless && stride && limit) {
-        // Explicit stride makes an offline capture reproducible, even
-        // when shader compilation takes longer than a simulation tick.
+        /** Explicit stride makes an offline capture reproducible, even
+         * when shader compilation takes longer than a simulation tick. */
         input.edge = 0;
         if (!poll_debug())
-            return 0;
+            return input.running ? -1 : 0;
         if (hold)
             steps = 1;
     } else if (!headless) {
         input.edge = 0;
         do {
             if (!poll_debug())
-                return 0;
+                return input.running ? -1 : 0;
             double now = port_seconds();
             lag += clock_time ? fmin((now - clock_time) * 60, 8) : 1;
             clock_time = now;
@@ -154,6 +138,7 @@ int32_t tenon_port_pump(void) {
     if (!batch)
         port_metrics_begin();
     batch += steps;
+    neural.steps = batch;
     return steps;
 }
 bool port_script_pause(int remaining) {
@@ -161,12 +146,23 @@ bool port_script_pause(int remaining) {
         return false;
     ticks -= remaining;
     batch -= remaining;
+    neural.steps = batch;
     port_debug = hold = true;
     return true;
 }
 int32_t tenon_port_show(void) {
     port_video_end(hold);
+#ifdef TENON_COMPUTE
+    if (port_vulkan_window) {
+        display.pacing.frame = frames;
+        display.frame_due = true;
+    }
+#endif
+    if ((port_review_path && !port_review_begin(frames, ticks)) || !port_generation_show(hold))
+        return 0;
     port_metrics_end(frames, batch, hold);
+    if (port_review_path && !port_review_rendered())
+        return 0;
     batch = 0;
     ++frames;
     port_sample_probe();
@@ -186,15 +182,14 @@ int32_t tenon_port_close(void) {
     if (port_debug)
         printf("Tenon debug | %s | %dx%d | %d frames\n", screen.hardware ? "Vulkan RT" : "CPU RT",
                screen.width, screen.height, frames);
-    // DestroyWindow sends WM_KILLFOCUS and clears the Escape edge.
-    // Finalize host timings before releasing input for a clean user exit.
+    /** DestroyWindow sends WM_KILLFOCUS and clears the Escape edge.
+     * Finalize host timings before releasing input for a clean user exit. */
     bool timings = port_metrics_close();
-    if (!headless)
-        port_close_window();
+    port_display_close();
     int ok = !capture || (photo_samples ? photo_saved : port_frame_png(capture));
     if (!ok)
         fprintf(stderr, "Tenon: cannot write %s\n", capture);
-    port_compute_stop();
+    bool archive = !port_review_path || port_review_close(frames);
     port_release();
-    return ok && timings;
+    return ok && timings && archive;
 }

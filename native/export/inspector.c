@@ -13,8 +13,8 @@ bool inspector_start(FILE* out) {
            fputs("<script type=\"application/json\" id=\"timings\">[", out) >= 0;
 }
 
-// Write the Bid JSON directly, escaping markup even inside user-provided
-// object names, properties and strings containing a closing script tag.
+/** Write the Bid JSON directly, escaping markup even inside user-provided
+ * object names, properties and strings containing a closing script tag. */
 bool inspector_json(FILE* out, const char* data) {
     const char* p;
     while ((p = strchr(data, '<')) != NULL) {
@@ -49,8 +49,8 @@ static bool base64(FILE* out, const unsigned char* src, size_t n) {
     return fwrite(line, 1, k, out) == k;
 }
 
-// Little-endian, tightly packed for DataView in the offline viewer. Object
-// and forward depth are exact. The other AOVs are display approximations.
+/** Little-endian, tightly packed for DataView in the offline viewer. Object
+ * and forward depth are exact. The other AOVs are display approximations. */
 typedef struct {
     uint32_t object;
     float depth;
@@ -68,8 +68,8 @@ static int16_t motion(float v) {
 
 static bool layers(FILE* out, const Frame* f) {
     const size_t w = f->scene.width, h = f->scene.height;
-    // At most one 2048 x 1152 equivalent map. Keep the displayed PNG at
-    // native output resolution even for a supersampled 4K or 8K render.
+    /** At most one 2048 x 1152 equivalent map. Keep the displayed PNG at
+     * native output resolution even for a supersampled 4K or 8K render. */
     const double ratio = fmin(1.0, sqrt(2359296.0 / (w * h)));
     size_t cols = (size_t)fmax(1, w * ratio), rows = (size_t)fmax(1, h * ratio);
     size_t bytes = rows * cols * sizeof(Sample);

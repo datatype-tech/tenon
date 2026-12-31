@@ -1,0 +1,43 @@
+private var std=import("std");
+private var native=import("native.regions");
+
+private var read(i) => {
+    const n=std.result(std.json.parse(std.process.arg(i)).integer());
+    return n.ok ? num(n.value) : -1;
+}
+
+/** Replay deterministic inputs with a variable acknowledgement delay and correction interval.
+ * Arguments are the ability file, frame count, delay (0..239) and correction interval (0 disables).
+ * Check both the final counters and the checksum when comparing optimizations.
+ */
+var main() => {
+    if (std.process.argc()!=5) return 1;
+    const ticks=read(2);
+    const lag=read(3);
+    const interval=read(4);
+    if (ticks<1 || ticks>1000000 || lag<0 || lag>=240 || interval<0) return 2;
+    var book=import("engine.abilities.book").Book();
+    if (!book.parse(std.fs.read(std.process.arg(1)))) return 3;
+    var player=import("engine.abilities.prediction").Prediction();
+    if (!player.start(book,lag+1)) return 4;
+    var checksum=0.0;
+    const start=native.clock();
+    for (i in 0..ticks+lag) {
+        if (i<ticks) {
+            const word=32512+65025*((i*7)%16);
+            const result=player.predict(word);
+            if (result<0) return 5;
+            checksum+=double(result);
+        }
+        if (i>=lag) {
+            const n=i-lag;
+            const change=interval>0 && n%interval==0;
+            const word=32512+65025*((n*7+(change ? 1 : 0))%16);
+            if (!player.accept(n+1,word)) return 6;
+        }
+    }
+    const elapsed=native.clock()-start;
+    print("ticks {num} changes {num} replayed {num} checksum {double} ms {double}\n",
+        player.ack(),player.changes,player.replayed,checksum,elapsed*1000.0);
+    return player.pending()==0 && player.ack()==ticks ? 0 : 7;
+}

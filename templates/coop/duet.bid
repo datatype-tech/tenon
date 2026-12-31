@@ -1,0 +1,2 @@
+/** Practise either side of the circuit with a local partner. */
+var Room() => import("tenon.engine.networking.partner").Partner();

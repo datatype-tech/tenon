@@ -8,8 +8,8 @@ var lookup(frame,d,rough) => {
     return [r,api.dome(frame,2),api.dome(frame,3)];
 }
 
-// Live preview: diffuse convolution and filtered specular radiance. For
-// probe GI the diffuse contribution is supplied separately by the grid.
+/** Live preview: diffuse convolution and filtered specular radiance. For
+ * probe GI the diffuse contribution is supplied separately by the grid. */
 var ambient(ctx,p,d,n,base,metal,rough,f0,ao,diffuse,fallback) => {
     const frame=ctx.frame;
     const nv=s.clamp(-m.dot(d,n),0.0,1.0);
@@ -28,8 +28,8 @@ var ambient(ctx,p,d,n,base,metal,rough,f0,ao,diffuse,fallback) => {
     return m.mul(m.add(a,m.mul(b,1.0-0.48*rough)),ao);
 }
 
-// Balance heuristic between a cosine hemisphere and the luminance CDF of
-// the full sphere. Both proposals trace the scene, including occluders.
+/** Balance heuristic between a cosine hemisphere and the luminance CDF of
+ * the full sphere. Both proposals trace the scene, including occluders. */
 var diffuse(frame,n,seed) => {
     const u=s.uniform(seed);
     const v=s.uniform(seed+s.stride);

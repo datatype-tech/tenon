@@ -1,0 +1,135 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var q=import("engine.animation.quaternion");
+private var sk=import("engine.animation.skeleton");
+private var body=import("engine.physics.body_set");
+private var plans=import("engine.physics.puppet_plan");
+private var world=import("engine.physics.world");
+private const zero=[0.0,0.0,0.0];
+
+private var omega(from,to,seconds) => {
+    const delta=q.multiply(to,q.inverse(from));
+    const xyz=[delta[0],delta[1],delta[2]];
+    const size=math.sqrt(m.dot(xyz,xyz));
+    if (size<1e-12) return zero;
+    const angle=2.0*import("native.trig").atan2(size,math.abs(delta[3]));
+    return m.mul(xyz,(delta[3]<0.0 ? -angle : angle)/(seconds*size));
+}
+
+/** Mix animation and physical simulation on one skeleton. Evaluate animation first,
+ * call follow before stepping, apply afterwards and commit the rig once per frame. */
+var Puppet() => {
+    private var plan=plans.Plan();
+    var error="";
+    private var fail(reason) => { error=reason; return false; }
+    var count() => plan.handles.length();
+
+    /** Cache offsets at the reference pose. A failed rebind preserves the previous mapping.
+     * @param space Live solver owning the assembly.
+     * @param asset Attached rigid bodies with unique bone names.
+     * @param rig Destination animation rig in the assembly's local coordinates.
+     * @return False for missing nodes, fixed matrices, shear or ambiguous names.
+     */
+    var bind(space,asset,rig) => {
+        var next=plans.Plan();
+        if (!next.setup(space,asset,rig)) return this.fail(next.error);
+        plan=next;
+        error="";
+        return true;
+    }
+    /** Bind to the imported rest pose while retaining the live animation as the output.
+     * This allows characters to enter a simulation halfway through a clip. */
+    var bind_rest(space,asset,rig) => {
+        if (rig.pose.length()!=rig.skeleton.rest.length()) return this.fail("invalid pose length");
+        var rest=rig;
+        rest.pose=rig.skeleton.rest;
+        var next=plans.Plan();
+        if (!next.setup(space,asset,rest)) return this.fail(next.error);
+        next.pose=rig.pose;
+        plan=next;
+        error="";
+        return true;
+    }
+    var root(transform) => {
+        if (!body.rigid(transform)) return this.fail("expected a rigid model transform");
+        plan.root=transform;
+        return true;
+    }
+
+    private var drive(space,seconds,all) => {
+        error="";
+        if (!(seconds==0.0 || (seconds>=1e-6 && seconds<=1.0))) return this.fail("invalid step");
+        if (!plan.capture(space) || !plan.sample()) return this.fail("invalid rig or missing body");
+        for (node in plan.order) {
+            const i=plan.slot.get(node);
+            if (i<0 || plan.modes.get(i)==world.fixed || (!all && plan.modes.get(i)!=world.kinematic)) continue;
+            const pose=plans.frame(sk.read_matrix(plan.global,12*node));
+            const goal=m.compose(pose,sk.read_matrix(plan.toBody,12*i));
+            if (!body.rigid(goal)) return this.fail("invalid target");
+            if (seconds==0.0) plans.store(plan.scratch,i,goal);
+            else {
+                const t=sk.read_matrix(plan.actual,12*i);
+                const v=m.mul(m.sub(body.center(goal),body.center(t)),1.0/seconds);
+                const w=omega(body.orientation(t),body.orientation(goal),seconds);
+                if (!body.valid(v,1e5) || !body.valid(w,1e5)) return this.fail("invalid speed");
+                for (k in 0..3) {
+                    plan.scratch.set(12*i+k,v[k]);
+                    plan.scratch.set(12*i+3+k,w[k]);
+                }
+            }
+        }
+        for (i in 0..this.count()) {
+            if (plan.modes.get(i)==world.fixed || (!all && plan.modes.get(i)!=world.kinematic)) continue;
+            const id=plan.handles.get(i);
+            if (seconds==0.0) {
+                const t=sk.read_matrix(plan.scratch,12*i);
+                if (!space.place(id,body.center(t),body.orientation(t)) || !space.velocity(id,zero,zero))
+                    return this.fail("could not place body");
+            } else if (!space.velocity(id,sk.vec(plan.scratch,12*i),sk.vec(plan.scratch,12*i+3)))
+                return this.fail("could not move body");
+        }
+        return true;
+    }
+
+    /** Align all movable bound bodies to the current pose before switching to ragdoll. */
+    var align(space) => this.drive(space,0.0,true);
+    /** @param seconds Time until the sampled pose. Zero teleports only the kinematic bodies. */
+    var follow(space,seconds) => this.drive(space,double(seconds),false);
+
+    /** Solve parent-local translation and rotation for each dynamic bone, preserving
+     * scales and morph weights. Publish the pose only after the entire chain succeeds.
+     * @param weight Animation at zero and full simulation at one.
+     */
+    var apply(space,weight) => {
+        error="";
+        if (!(weight>=0.0 && weight<=1.0)) return this.fail("invalid simulation weight");
+        if (!plan.capture(space)) return this.fail("missing body or world");
+        if (weight==0.0) return true;
+        for (node in plan.order) {
+            const i=plan.slot.get(node);
+            const at=node*10;
+            var p=sk.vec(plan.pose,at);
+            var r=q.read(plan.pose,at+3);
+            if (i>=0 && plan.modes.get(i)==world.dynamic) {
+                const target=m.compose(sk.read_matrix(plan.actual,i*12),sk.read_matrix(plan.toBone,i*12));
+                const local=plans.frame(m.compose(m.inverse(plan.parent(node)),target));
+                if (!body.rigid(local)) return this.fail("invalid bone space");
+                /** Children need the simulated parent. Only the published local pose is blended. */
+                const simulated=body.center(local);
+                const rotation=body.orientation(local);
+                const mixed=m.add(p,m.mul(m.sub(simulated,p),double(weight)));
+                for (k in 0..3) plan.scratch.set(12*i+k,mixed[k]);
+                q.write(plan.scratch,12*i+3,q.slerp(r,rotation,double(weight)));
+                p=simulated;
+                r=rotation;
+            }
+            if (!plan.compute(node,p,r)) return this.fail("invalid skeleton pose");
+        }
+        for (node in plan.order) {
+            const i=plan.slot.get(node);
+            if (i>=0 && plan.modes.get(i)==world.dynamic)
+                for (k in 0..7) plan.pose.set(node*10+k,plan.scratch.get(i*12+k));
+        }
+        return true;
+    }
+}

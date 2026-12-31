@@ -1,5 +1,5 @@
-// Orthographic inspection diagram. XZ and isometric views share the exact
-// coordinates supplied to the runtime and the same triangle hit test.
+/** Orthographic inspection diagram. XZ and isometric views share the exact
+ * coordinates supplied to the runtime and the same triangle hit test. */
 const canvas = $("map"), context = canvas.getContext("2d");
 let width=0, height=0, zoom=1, dx=0, dy=0, topView=false, turn=0, hover=-1;
 let base=1, cosine=1, sine=0, tilt=.49, pitch=.87, x0=0, y0=0;
@@ -84,6 +84,7 @@ function pick(x,y) {
 
 function selectCell({id,point}) {
     if (id<0) return;
+    if (mode==="obstacle") return placeObstacle(point);
     if (mode==="paint") {
         const value=$("weight").valueAsNumber;
         if (!Number.isInteger(value) || value<0 || value>255) return $("weight").reportValidity();
@@ -111,6 +112,8 @@ canvas.onpointerdown=e=>{
     if (contacts.size>=2 || e.button!==0) return;
     canvas.setPointerCapture(e.pointerId);
     contacts.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
+    if (contacts.size===1) grab(e.offsetX,e.offsetY);
+    else if (moving) drop(false);
     drag={...gesture(),dx,dy,moved:contacts.size===2};
 };
 canvas.onpointermove=e=>{
@@ -126,13 +129,15 @@ canvas.onpointermove=e=>{
             drag={...point,dx,dy,moved:true};
         } else {
             if (Math.hypot(x,y)>5) drag.moved=true;
+            if (moving && drag.moved) return previewMove(point.x,point.y);
             if (drag.moved) { dx=drag.dx+x; dy=drag.dy+y; refreshProjection(); }
         }
     }
 };
 function release(e) {
     if (!contacts.delete(e.pointerId)) return;
-    if (e.type==="pointerup" && !drag.moved) selectCell(pick(e.offsetX,e.offsetY));
+    if (moving) drop(e.type==="pointerup" && drag.moved);
+    else if (e.type==="pointerup" && !drag.moved) selectCell(pick(e.offsetX,e.offsetY));
     drag=contacts.size?{...gesture(),dx,dy,moved:true}:null;
 }
 canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=release;
@@ -147,7 +152,7 @@ $("rotate").onclick=()=>{ turn=(turn+1)%4; fit(); };
 $("fit").onclick=fit;
 $("view").onclick=()=>{
     topView=!topView;
-    $("view").textContent=topView ? "立体" : "俯视";
+    $("view").textContent=topView ? navText("立体", "3D") : navText("俯视", "Top");
     $("rotate").disabled=topView;
     fit();
 };

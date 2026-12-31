@@ -1,8 +1,8 @@
 #include "check.h"
 #include "release.h"
 
-// Only the adapter name originates in the driver log. Keep both the JSON
-// and embedded application/json script valid without interpreting markup.
+/** Only the adapter name originates in the driver log. Keep both the JSON
+ * and embedded application/json script valid without interpreting markup. */
 static void sanitize(char* out, const char* name) {
     while (*name) {
         unsigned char ch = (unsigned char)*name++;
@@ -32,8 +32,9 @@ bool write_results(const Evidence* e, const char* client, const SYSTEMTIME* time
     int n;
     if (e->cpu) {
         const char* status = e->blocked ? "blocked" : e->computed ? "pass" : "fail";
-        const char* name = e->computed ? adapter : e->blocked ? "Vulkan compute unavailable" :
-                           "Expected four Vulkan compute frames. See gpu.log";
+        const char* name = e->computed  ? adapter
+                           : e->blocked ? "Vulkan compute unavailable"
+                                        : "Expected four Vulkan compute frames. See gpu.log";
         n = snprintf(tests, sizeof(tests),
                      "{\"id\":\"%s\",\"status\":\"pass\",\"detail\":\"%s\","
                      "\"metrics\":{\"recording\":\"%s\",\"image\":\"%s\",\"frames\":4,"
@@ -41,12 +42,12 @@ bool write_results(const Evidence* e, const char* client, const SYSTEMTIME* time
                      "{\"id\":\"%s-gpu\",\"status\":\"%s\",\"detail\":\"%s\","
                      "\"metrics\":{\"frames\":%d,\"sha256\":\"%s\",\"deviceType\":%d,"
                      "\"computeVerified\":%s}}",
-                     tag, e->detail, e->tape, e->image, e->audio, tag, status, name,
-                     e->frames, e->gpu, e->type, e->computed ? "true" : "false");
+                     tag, e->detail, e->tape, e->image, e->audio, tag, status, name, e->frames,
+                     e->gpu, e->type, e->computed ? "true" : "false");
     } else {
         n = snprintf(tests, sizeof(tests),
-                     "{\"id\":\"%s\",\"status\":\"fail\",\"detail\":\"%s\",\"metrics\":{}}",
-                     tag, e->detail);
+                     "{\"id\":\"%s\",\"status\":\"fail\",\"detail\":\"%s\",\"metrics\":{}}", tag,
+                     e->detail);
     }
     if (n < 0 || (size_t)n >= sizeof(tests))
         return false;

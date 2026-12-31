@@ -1,4 +1,5 @@
 #include "world.hpp"
+#include <cstdlib>
 #include <Jolt/Core/Factory.h>
 #include <Jolt/RegisterTypes.h>
 #include <Jolt/Physics/Collision/RayCast.h>
@@ -16,15 +17,22 @@ World::World(double gx, double gy, double gz) {
 }
 
 void World::erase(int64_t key) {
+    joints.detach(*this, key);
     auto id = bodies.at(key);
     api().RemoveBody(id);
     api().DestroyBody(id);
     bodies.erase(key);
+    auto terrain = grounds.find(key);
+    if (terrain != grounds.end()) {
+        std::free(terrain->second);
+        grounds.erase(terrain);
+    }
     if (hit == key)
         hit = 0;
 }
 
 World::~World() {
+    joints.clear(*this);
     while (!bodies.empty())
         erase(bodies.begin()->first);
 }
@@ -35,7 +43,7 @@ World* lookup(int64_t id) {
     auto i = worlds.find(id);
     return i != worlds.end() ? i->second.get() : nullptr;
 }
-} // namespace tenon
+} /** namespace tenon */
 
 static int64_t solver_open(double gx, double gy, double gz) {
     using namespace tenon;
@@ -60,8 +68,10 @@ static void solver_close(int64_t id) {
 
 static int32_t solver_step(int64_t id, double dt, int32_t steps) {
     auto w = tenon::lookup(id);
-    return w && dt >= 1e-7 && dt <= 0.25 && steps >= 1 && steps <= 16 &&
-           w->system.Update(float(dt), steps, &w->scratch, &w->jobs) == EPhysicsUpdateError::None;
+    if (!w || !(dt >= 1e-7 && dt <= 0.25) || steps < 1 || steps > 16)
+        return 0;
+    w->joints.dt = dt / steps;
+    return w->system.Update(float(dt), steps, &w->scratch, &w->jobs) == EPhysicsUpdateError::None;
 }
 
 static double solver_ray(int64_t id, double x, double y, double z, double dx, double dy, double dz,
@@ -90,6 +100,6 @@ static int64_t solver_hit(int64_t id) {
     return w ? w->hit : 0;
 }
 
-const TenonWorldAPI tenon_jolt_world = {&tenon_jolt_bodies, solver_open, solver_close,
-                                        solver_step,        solver_ray,  solver_hit,
-                                        tenon_sweep_jolt};
+const TenonWorldAPI tenon_jolt_world = {&tenon_jolt_bodies, solver_open,        solver_close,
+                                        solver_step,        solver_ray,         solver_hit,
+                                        tenon_sweep_jolt,   &tenon_jolt_joints, tenon_ground_jolt};

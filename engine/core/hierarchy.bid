@@ -3,8 +3,8 @@ private var c=import("std.collections");
 const stride=65536;
 var slot(id) => id%stride;
 
-// The world validates handles before changing links. Live links hold full
-// generation-checked handles. Released slots reuse next as a free list.
+/** The world validates handles before changing links. Live links hold full
+ * generation-checked handles. Released slots reuse next as a free list. */
 var Hierarchy() => {
     private var parents=c.numbers();
     private var first=c.numbers();
@@ -49,7 +49,7 @@ var Hierarchy() => {
         next.set(i,-1);
         parents.set(i,-1);
     }
-    // Keep inherited visibility independent of pose and material edits.
+    /** Keep inherited visibility independent of pose and material edits. */
     private var invalidate(id) => {
         if (effective.get(slot(id))<0) return;
         stack.clear();
@@ -61,6 +61,7 @@ var Hierarchy() => {
                 if (effective.get(slot(p))>=0) stack.push(p);
         }
     }
+    var local_flag(id) => enabled.get(slot(id));
     var show(id,value) => {
         if (enabled.get(slot(id))==value) return false;
         enabled.set(slot(id),value);

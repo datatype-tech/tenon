@@ -65,7 +65,7 @@ vec3 surfaceColor(Material m, vec3 p, vec3 n, vec3 coord) {
         value = 1.0-smoothstep(0.002,0.009,min(seam.x,seam.y));
         value += 0.1*noiseCell(floor(uv)*1.3);
     } else if (kind==2) {
-        // Growth rings run down the local X axis and wrap around the end grain.
+        /** Growth rings run down the local X axis and wrap around the end grain. */
         vec3 q = coord*m.surface.w;
         float r = length(q.yz+vec2(0.26,-0.17));
         float grain = noiseCell(vec2(q.x*0.7,r*10.0));
@@ -97,8 +97,8 @@ vec3 fresnel(vec3 f0, float c) {
     return f0 + (1.0-f0)*(x*x*x*x*x);
 }
 
-// Cook-Torrance with GGX distribution, correlated Smith visibility
-// and an energy-conserving Lambertian diffuse term.
+/** Cook-Torrance with GGX distribution, correlated Smith visibility
+ * and an energy-conserving Lambertian diffuse term. */
 vec3 brdf(vec3 n, vec3 v, vec3 l, vec3 color, float metal, float rough, float trans, vec3 f0) {
     vec3 h = normalize(l+v);
     float nv = max(dot(n,v),0.0001);

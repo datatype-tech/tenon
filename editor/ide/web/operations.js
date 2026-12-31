@@ -1,7 +1,9 @@
+import {bakeLabel,bakeMesh} from './tvg-bake.js'
+import {openRig} from './rig-data.js'
 import {referencesTo} from './link-sources.js'
 import {scanLevels} from './levels.js'
 import {createFilm} from './timeline-files.js'
-import {$,state as S,act,api,query,request,toast,log,bytes,el,span,icon,demo,guard,base,ext,dir,stem,file,within,
+import {tr,$,state as S,act,api,query,request,toast,log,bytes,el,span,icon,demo,guard,base,ext,dir,stem,file,within,
     dirty,modified,join,blob,download,url} from './core.js'
 import {recordAudio} from './audio-record.js'
 import {createMotion} from './motion-data.js'
@@ -20,44 +22,53 @@ const defaults={script:'logic.bid',scene:'Stage.tnm',dir:'NewFolder',json:'data.
 function initial(path) {
     switch(ext(path)){
         case 'tnm':
-            if(!/^[A-Za-z_]\w*$/.test(stem(path))||!path.endsWith('.tnm'))throw Error('场景名需为字母或下划线开头的标识符，扩展名使用 .tnm')
+            if(!/^[A-Za-z_]\w*$/.test(stem(path))||!path.endsWith('.tnm'))throw Error(tr('场景名需为字母或下划线开头的标识符，扩展名使用 .tnm','Start the scene name with a letter or underscore and use the .tnm extension.'))
             return scene.replace('level Stage','level '+stem(path))
         case 'bid':return 'var update(dt) => {\n    return dt;\n}\n'
+        case 'tnfx':return JSON.stringify({version:1,emitters:[]},null,2)+'\n'
         case 'json':return '{}\n'
         default:return ''
     }
 }
 async function newFile(kind='script',folder='') {
     const value=join(folder,defaults[kind])
-    const path=await ask('新建'+({script:' Bid 脚本',scene:'场景',dir:'文件夹',json:'数据',text:'文件'})[kind],
-        value,'相对于当前工程，目录需已存在。','创建',[folder?folder.length+1:0,value.lastIndexOf('.')>0?value.lastIndexOf('.'):value.length])
+    const path=await ask(tr('新建','New ')+({script:tr(' Bid 脚本','Bid script'),scene:tr('场景','Scene'),dir:tr('文件夹','Folder'),json:tr('数据','Data'),text:tr('文件','File')})[kind],
+        value,tr('相对于当前工程，目录需已存在。','Use a project-relative path in an existing folder.'),tr('创建','Create'),[folder?folder.length+1:0,value.lastIndexOf('.')>0?value.lastIndexOf('.'):value.length])
     if(!path)return
-    if(kind==='scene'&&!path.endsWith('.tnm'))throw Error('场景文件需保留 .tnm 扩展名')
-    if(kind==='script'&&!path.endsWith('.bid'))throw Error('脚本需保留 .bid 扩展名')
+    if(kind==='scene'&&!path.endsWith('.tnm'))throw Error(tr('场景文件需保留 .tnm 扩展名','Keep the .tnm extension for scene files.'))
+    if(kind==='script'&&!path.endsWith('.bid'))throw Error(tr('脚本需保留 .bid 扩展名','Keep the .bid extension for scripts.'))
     await api('create',{path,text:kind==='dir'?'':initial(path),folder:kind==='dir'})
     await act.refresh()
     if(kind==='dir')act.folder(path)
     else await act.open(path)
 }
 function newMenu(anchor,folder='') {
-    menu(anchor,[['Braces','Bid 脚本',()=>newFile('script',folder)],['Box','游戏场景',()=>newFile('scene',folder)],
-        ['SwatchBook','材质文件',()=>act.createMaterial(folder)],
-        ['Aperture','画质设置',act.openGraphics],
-        ['LayoutTemplate','游戏界面',act.openHUD],['Gamepad2','操作设置',act.openControls],
-        ['Film','过场时间轴',()=>createFilm(folder)],
-        ['Mic','录制音频',()=>recordAudio(folder)],
-        ['Activity','动画图',()=>createMotion(null,folder)],
-        ['FileJson','JSON 数据',()=>newFile('json',folder)],['FilePlus','其他文本',()=>newFile('text',folder)],
-        ['FolderPlus','文件夹',()=>newFile('dir',folder)],null,['Import','导入文件…',()=>choose(folder)],
-        ['FolderPlus','导入文件夹…',()=>act.chooseFolder(folder)]])
+    menu(anchor,[['Braces',tr('Bid 脚本','Bid script'),()=>newFile('script',folder)],['Box',tr('游戏场景','Game scene'),()=>newFile('scene',folder)],
+        ['Map',tr('地形','Terrain'),()=>act.createLandscape(folder)],
+        ['Boxes',tr('物理资产','Physics asset'),()=>act.createPhysics(folder)],
+        ['Sparkles',tr('粒子系统','Particle system'),()=>act.createEffect(folder)],
+        ['SwatchBook',tr('材质文件','Material file'),()=>act.createMaterial(folder)],
+        ['GitFork',tr('游戏逻辑','Game logic'),act.openLogic],
+        ['ListTree',tr('行为树','Behavior tree'),act.openBehavior],
+        ['Zap',tr('技能系统','Abilities'),act.openAbilities],
+        ['Aperture',tr('画质设置','Graphics'),act.openGraphics],
+        ['LayoutTemplate',tr('游戏界面','Game UI'),act.openHUD],['Gamepad2',tr('操作设置','Controls'),act.openControls],
+        ['Film',tr('过场时间轴','Cinematic timeline'),()=>createFilm(folder)],
+        ['Mic',tr('录制音频','Record audio'),()=>recordAudio(folder)],
+        ['Activity',tr('动画图','Animation graph'),()=>createMotion(null,folder)],
+        ['FileJson',tr('JSON 数据','JSON data'),()=>newFile('json',folder)],['FilePlus',tr('其他文本','Other text'),()=>newFile('text',folder)],
+        ['FolderPlus',tr('文件夹','Folder'),()=>newFile('dir',folder)],null,['Import',tr('导入文件…','Import files…'),()=>choose(folder)],
+        ['FolderPlus',tr('导入文件夹…','Import folder…'),()=>act.chooseFolder(folder)]])
 }
 async function rename(f,destination,copy=false) {
     const source=f.path,folder=f.kind==='dir'
-    if(modified().length&&(!await confirm('需要先保存','移动或复制前需保存当前草稿。','全部保存')||!await act.save(true)))return
+    if(modified().length&&(!await confirm(tr('需要先保存','Save first'),tr('移动或复制前需保存当前草稿。','Save the current draft before moving or copying.'),tr('全部保存','Save all'))||!await act.save(true)))return
     const end=source.length-(folder?0:ext(source).length+1)
-    if(!destination)destination=await ask(copy?'创建副本':'移动或重命名',source.slice(0,end)+(copy?'_copy':'')+source.slice(end),
-        '修改文件夹路径可移动文件。','继续',[source.length-base(source).length,end])
+    if(!destination)destination=await ask(copy?tr('创建副本','Duplicate'):tr('移动或重命名','Move or rename'),source.slice(0,end)+(copy?'_copy':'')+source.slice(end),
+        tr('修改文件夹路径可移动文件。','Change the folder path to move the file.'),tr('继续','Continue'),[source.length-base(source).length,end])
     if(!destination||source===destination)return
+    if(!copy&&S.tabs.some(t=>within(t.path,destination)&&!within(t.path,source)))
+        throw Error(tr('请先处理已经打开的目标文件','Resolve the open destination file first'))
     f=file(source)??f
     if(!copy&&demo){
         if(!await act.relocate(source,destination))return
@@ -65,18 +76,18 @@ async function rename(f,destination,copy=false) {
         const params={source,destination,literals:true}
         const result=await request('/move',{...params,preview:true})
         const paths=result.files||result.changed||result.updated||[]
-        const message=source+'\n→ '+destination+'\n\n'+result.references+' 个文件引用这项资源。'+
+        const message=source+'\n→ '+destination+'\n\n'+result.references+tr(' 个文件引用这项资源。',' files reference this asset.')+
             (Array.isArray(paths)&&paths.length?'\n\n'+paths.join('\n'):'')+
-            (result.scripts.length?'\n将更新脚本中的资源路径\n'+result.scripts.join('\n'):'')
-        if(!await confirm('预览引用更新',message,'移动并更新'))return
+            (result.scripts.length?tr('\n将更新脚本中的资源路径\n','\nThe following script paths will be updated\n')+result.scripts.join('\n'):'')
+        if(!await confirm(tr('预览引用更新','Preview reference updates'),message,tr('移动并更新','Move and update')))return
         await request('/move',{...params,revision:result.revision,preview:false})
     }else if(!copy&&f.kind==='script'){
         const params={path:source,destination,stamp:file(source).stamp}
         const {revision,sites,files}=await api('rename',{...params,preview:true})
-        const lines=sites.slice(0,40).map(s=>s.path+' · 第 '+s.line+' 行')
-        const message=source+'\n→ '+destination+'\n\n将更新 '+files+' 个文件中的 '+sites.length+' 处模块导入。\n'+lines.join('\n')
-        if(!await confirm('移动 Bid 模块',message+(sites.length>40?'\n…':''),'移动并更新'))return
-        if(modified().length)throw Error('草稿已更改，请先保存再继续')
+        const lines=sites.slice(0,40).map(s=>s.path+tr(' · 第 ',' · Line ')+s.line+tr(' 行',' lines'))
+        const message=source+'\n→ '+destination+tr('\n\n将更新 ','\n\nUpdate ')+files+tr(' 个文件中的 ',' files with ')+sites.length+tr(' 处模块导入。\n',' module imports.\n')+lines.join('\n')
+        if(!await confirm(tr('移动 Bid 模块','Move Bid module'),message+(sites.length>40?'\n…':''),tr('移动并更新','Move and update')))return
+        if(modified().length)throw Error(tr('草稿已更改，请先保存再继续','Draft changed. Save before continuing.'))
         await api('rename',{...params,revision})
     }else{
         await api(copy?'duplicate':'rename',{path:source,stamp:f.stamp,destination,folder})
@@ -89,51 +100,55 @@ async function rename(f,destination,copy=false) {
 async function remove(f) {
     const affected=()=>S.tabs.filter(t=>within(t.path,f.path))
     function check(){
-        if(affected().some(dirty))throw Error('请先保存或关闭该路径下的草稿')
+        if(affected().some(dirty))throw Error(tr('请先保存或关闭该路径下的草稿','Save or close drafts under this path first'))
     }
     check()
     await scanLevels()
     const graph=await act.scanGraph()
     const refs=referencesTo(graph||S.graph,f.path)
-    const risks=refs.length?'\n\n以下 '+refs.length+' 个文件的引用可能失效\n'+refs.slice(0,12).join('\n')+
+    const risks=refs.length?tr('\n\n以下 ','\n\nReferences in ')+refs.length+tr(' 个文件的引用可能失效\n',' files may break\n')+refs.slice(0,12).join('\n')+
         (refs.length>12?'\n…':''):''
-    const warning=graph?'动态引用可能未收录。':'依赖索引未能刷新，可能遗漏引用。'
+    const warning=graph?tr('动态引用可能未收录。','Dynamic references may be missing.'):tr('依赖索引未能刷新，可能遗漏引用。','The dependency index did not refresh. Some references may be missing.')
     const args={path:f.path,stamp:f.stamp,folder:f.kind==='dir'}
     let summary=''
     if(args.folder){
         const report=await api('trash',{...args,preview:true})
         args.revision=report.revision
-        summary='\n共 '+report.files+' 个文件，'+(report.count-report.files)+' 个子目录，'+bytes(report.size)
+        summary=tr('\n共 ','\nTotal · ')+report.files+tr(' 个文件，',' files, ')+(report.count-report.files)+tr(' 个子目录，',' subfolders, ')+bytes(report.size)
     }
-    const title=f.path+summary+risks+'\n\n'+warning+'可从底部的历史面板恢复。'
-    if(!await confirm('移到回收站',title,'移动',true))return
+    const title=f.path+summary+risks+'\n\n'+warning+tr('可从底部的历史面板恢复。','You can restore this item from History.')
+    if(!await confirm(tr('移到回收站','Move to trash'),title,tr('移动','Move'),true))return
     check()
     await api('trash',args)
     for(const t of affected())if(!dirty(t))await act.close(t,true)
-    await act.refresh();toast('已移到回收站')
+    await act.refresh();toast(tr('已移到回收站','Moved to trash'))
 }
 export async function copyText(text) {
-    try{await navigator.clipboard.writeText(text);toast('已复制 · '+text)}
-    catch {await ask('复制路径',text,'按 Ctrl C 复制','完成')}
+    try{await navigator.clipboard.writeText(text);toast(tr('已复制 · ','Copied · ')+text)}
+    catch {await ask(tr('复制路径','Copy path'),text,tr('按 Ctrl C 复制','Press Ctrl C to copy'),tr('完成','Done'))}
 }
 function actions(f,anchor){
     const folder=f.kind==='dir',local=!f.path.startsWith('$sdk/'),target=folder?f.path:dir(f.path)
     const locked=demo&&f.original||['bid.mod','main.bid','assets','prefabs','sources'].includes(f.path)
-    menu(anchor,[['FolderOpen','打开',()=>folder?act.folder(f.path):act.open(f.path)],
-        S.scene&&f.path.endsWith('.material.json')&&['Link','绑定选中物体',()=>act.useMaterial(f.path)],
-        S.scene&&act.model(f)&&['Box','添加到当前场景',()=>act.addModel(f.path)],
-        f.editable&&['CodeXml','以源码打开',()=>act.open(f.path,'source')],
-        folder&&local&&['FilePlus','新建脚本',()=>newFile('script',target)],
-        folder&&local&&['FolderPlus','新建文件夹',()=>newFile('dir',target)],
-        folder&&local&&['Import','导入文件…',()=>choose(target)],
-        folder&&local&&['FolderPlus','导入文件夹…',()=>act.chooseFolder(target)],null,
-        ['Clipboard','复制路径',()=>copyText(f.path)],
-        local&&['Network','资源依赖图',()=>act.openLinks(f.path)],
-        !folder&&['GitFork','查看引用',()=>act.references(f.path)],
-        !folder&&['Download','下载文件',()=>download(url('download',f.path),base(f.path))],
-        local&&null,local&&!folder&&['CopyPlus','创建副本',()=>rename(f,null,true)],
-        local&&!locked&&['Pencil','移动或重命名',()=>rename(f),'F2'],
-        local&&!locked&&['Trash2','移到回收站',()=>remove(f),'Del','danger']])
+    menu(anchor,[['FolderOpen',tr('打开','Open'),()=>folder?act.folder(f.path):act.open(f.path)],
+        S.scene&&f.path.endsWith('.material.json')&&['Link',tr('绑定选中物体','Bind to selected object'),()=>act.useMaterial(f.path)],
+        act.model(f)&&!folder&&['Layers',bakeLabel,()=>bakeMesh(f.path)],
+        act.model(f)&&f.path.startsWith('assets/')&&['Route',tr('打开骨骼控制','Open rig'),()=>openRig(f.path)],
+        S.scene&&f.path.endsWith('.terrain.json')&&['Map',tr('放置地形','Place terrain'),()=>act.addTerrain(f.path)],
+        S.scene&&f.path.endsWith('.tnfx')&&['Sparkles',tr('放置特效','Place effect'),()=>act.addEffect(f.path)],
+        S.scene&&(act.model(f)||act.paged(f))&&['Box',tr('添加到当前场景','Add to this scene'),()=>act.addModel(f.path)],
+        f.editable&&['CodeXml',tr('以源码打开','Open as code'),()=>act.open(f.path,'source')],
+        folder&&local&&['FilePlus',tr('新建脚本','New script'),()=>newFile('script',target)],
+        folder&&local&&['FolderPlus',tr('新建文件夹','New folder'),()=>newFile('dir',target)],
+        folder&&local&&['Import',tr('导入文件…','Import files…'),()=>choose(target)],
+        folder&&local&&['FolderPlus',tr('导入文件夹…','Import folder…'),()=>act.chooseFolder(target)],null,
+        ['Clipboard',tr('复制路径','Copy path'),()=>copyText(f.path)],
+        local&&['Network',tr('资源依赖图','Asset dependencies'),()=>act.openLinks(f.path)],
+        !folder&&['GitFork',tr('查看引用','View references'),()=>act.references(f.path)],
+        !folder&&['Download',tr('下载文件','Download file'),()=>download(url('download',f.path),base(f.path))],
+        local&&null,local&&!folder&&['CopyPlus',tr('创建副本','Duplicate'),()=>rename(f,null,true)],
+        local&&!locked&&['Pencil',tr('移动或重命名','Move or rename'),()=>rename(f),'F2'],
+        local&&!locked&&['Trash2',tr('移到回收站','Move to trash'),()=>remove(f),'Del','danger']])
 }
 let uploadTo=''
 function choose(folder) {uploadTo=folder;$('import-files').click()}
@@ -147,7 +162,7 @@ async function upload(files,folder){
     }
     await act.refresh()
     if(count!==files.length)act.dock('console')
-    toast('已导入 '+count+' / '+files.length+' 个文件')
+    toast(tr('已导入 ','Imported ')+count+' / '+files.length+tr(' 个文件',' files'))
 }
 export function draggable(el,f) {
     if(f.path.startsWith('$sdk/'))return

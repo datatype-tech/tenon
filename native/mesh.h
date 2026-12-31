@@ -5,12 +5,12 @@
 extern "C" {
 #endif
 
-/* An indexed copy of the local mesh belongs to one frame. Replacing its
+/** An indexed copy of the local mesh belongs to one frame. Replacing its
  * topology changes the token, including across unrelated scenes. */
-/* Call after applying the camera. 2 requests a new visibility selection. */
+/** Call after applying the camera. 2 requests a new visibility selection. */
 int32_t tenon_mesh_view(int64_t frame, int32_t width, int32_t height, double error_pixels);
 int64_t tenon_mesh_metric(int64_t frame, int32_t slot);
-/* 0 Bid ray stream, 1 native ray tracing, 2 Bid selection with indexed ray tracing. */
+/** 0 Bid ray stream, 1 native ray tracing, 2 Bid selection with indexed ray tracing. */
 int32_t tenon_mesh_accelerated(void);
 double tenon_mesh_budget(int64_t frame, int32_t height);
 int32_t tenon_mesh_record(int64_t frame, int32_t source, int32_t leaves, int32_t emitted,

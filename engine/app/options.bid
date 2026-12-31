@@ -1,37 +1,33 @@
 private var std=import("std");
 private var proc=import("std.process");
-private var json=import("std.json");
-private var io=import("std.io");
 private var size=import("engine.render.resolution");
-private var e=import("engine.render.capture");
 
-private var issue(message) => { io.write_error("Tenon: "+message+"\n"); return false; }
+private var issue(message) => { import("std.io").write_error("Tenon: "+message+"\n"); return false; }
 
 var Options() => {
-    var capture=e.Capture();
+    var capture=import("engine.render.capture").Capture();
     var graphics=import("engine.app.graphics").Graphics();
     var look=import("engine.cinematic.look").Overrides();
     var play=false;
     var game=import("engine.app.play").Settings();
     var clip="";
-    var motion_pose="";
+    var pose=import("engine.app.animation").PoseInput();
     var list_clips=false; var list_models=false;
     var lod=-1;
     var once=false; var fps=30.0;
     var start_time=0.0;
-    var scene="studio"; var draft="";
+    var scene="studio"; var draft=""; var region="";
     var timeline=""; var timeline_draft="";
     var output="tenon.png";
     var movie() => import("engine.app.movie").accepts(output);
-    var aov_dir="";
-    var sequence="";
+    var aov_dir=""; var sequence="";
     var block="";
     var spin=0.0;
     var aov_format="pfm";
     var backend=3;
     var vendor="any";
     var upscaler="off";
-    private var scale_set=false;
+    var reconstruction=import("engine.app.reconstruction").Settings();
     private var flags=import("engine.app.quality").Overrides();
     var device=-1;
     var require_gpu=false;
@@ -39,7 +35,8 @@ var Options() => {
     var list_devices=false;
     var verify=false;
     var frames=1;
-    var first=0;
+    var first=0; var stride=0;
+    var selection=import("engine.app.selection").Selection();
     var window=false;
     var bounded=false;
     var plan=false;
@@ -54,23 +51,25 @@ var Options() => {
     var focus=-1.0;
     var set_option(key,text) => {
         if (text=="") return false;
+        if (key=="--graphics" && !play) return true;
         if (graphics.option(key,text) || capture.environment.option(key,text)) return true;
         if (capture.monitor.value(key,text) || (play && capture.monitor.script_option(key,text))) return true;
         if (key=="--weather") { game.weather_set=true; capture.weather.style=text; return import("engine.weather.sky").valid(text); }
         if (key=="--gi") return capture.gi(text);
-        if ((play || key=="--lang" || key=="--quality") && game.value(key,text)) return true;
+        if ((play || key=="--lang" || key=="--quality" || key=="--audio-out") && game.value(key,text)) return true;
         if (key=="--resolution") {
             preset=true; capture.width=size.width(text); capture.height=size.height(text);
             return capture.width>0;
         }
         if (key=="--sampling") { stable=text=="stable"; return stable || text=="progressive"; }
         if (key=="--width" || key=="--height") manual=true;
-        if (key=="--motion-pose" && motion_pose=="" && !play) { motion_pose=text; return true; }
+        if (!play && pose.set(key,text)) return true;
         if (key=="--clip") { clip=text; return true; }
         if (key=="--lod" && text=="auto") { lod=-1; return true; }
         if (key=="--timeline" && timeline=="") { timeline=text; return text!=""; }
         if (key=="--timeline-draft" && timeline_draft=="") { timeline_draft=text; return text!=""; }
         if (key=="--draft" && draft=="") { draft=text; return text.ends_with(".tnm"); }
+        if (key=="--region" && region=="") { region=text; return text!=""; }
         if (key=="--scene") { scene=text; return true; }
         if (key=="--output" || key=="-o" || key=="--video") {
             if (game.save || (key=="--video" && !import("engine.app.movie").accepts(text))) return false;
@@ -79,10 +78,8 @@ var Options() => {
         if (key=="--sequence") { sequence=text; return true; }
         if (key=="--save-film") { capture.film=text; return text.ends_with(".exr"); }
         if (key=="--aov-dir") { aov_dir=text; return true; }
-        if (key=="--aov-format") {
-            aov_format=text;
-            return text=="png" || text=="pfm";
-        }
+        if (key=="--frame-set") return selection.parse(text);
+        if (key=="--aov-format") { aov_format=text; return text=="png" || text=="pfm"; }
         if (key=="--tone") { flags.tone=true; return capture.display_tone(text); }
         if (key=="--denoiser") {
             if (text!="atrous" && text!="spatial" && text!="off") return false;
@@ -90,13 +87,13 @@ var Options() => {
             capture.atrous=text=="atrous"; capture.denoise=text!="off";
             return true;
         }
-        if (flags.device_option(key,text)) {
+        if (reconstruction.option(key,text) || flags.device_option(key,text)) {
             backend=flags.backend;
             vendor=flags.vendor;
-            upscaler=flags.upscaler;
+            upscaler=reconstruction.upscaler;
             return true;
         }
-        const parsed=std.result(json.parse(text));
+        const parsed=std.result(import("std.json").parse(text));
         if (!parsed.ok || parsed.value.kind()!="number") return false;
         const real=std.result(parsed.value.number());
         if (!real.ok) return false;
@@ -104,7 +101,7 @@ var Options() => {
         if (!play && (capture.weather.day.option(key,x) || look.option(key,x))) return true;
         if (key=="--wind") { capture.weather.wind=x; return x>=0.0 && x<=85.0; }
         if (key=="--detail-px") { capture.detail=x; return x>=0.0 && x<=64.0; }
-        if (key=="--render-scale") { scale_set=true; capture.scale=x; return x>=0.25 && x<=1.0; }
+        if (key=="--render-scale") { reconstruction.manual=true; capture.scale=x; return x>=0.25 && x<=1.0; }
         if (key=="--spin") { spin=x; return x>=-360.0 && x<=360.0; }
         if (key=="--orbit") { orbit=x; return x>=-360.0 && x<=360.0; }
         if (key=="--fps") { fps=x; return x>=1.0 && x<=480.0; }
@@ -132,6 +129,7 @@ var Options() => {
         if (key=="--supersample") { capture.supersample=n; return n>=1 && n<=4; }
         if (key=="--ssaa") { capture.aa=n; return n>=1 && n<=4; }
         if (key=="--bounces") { flags.depth=true; capture.bounces=n; return n>=0 && n<=12; }
+        if (key=="--sequence-stride") { stride=n; return n>0 && n<=1000000; }
         if (key=="--from-frame") { first=n; return n>=0 && n<1000000; }
         if (key=="--frames") { bounded=true; frames=n; return n>0 && n<=1000000; }
         return false;
@@ -139,7 +137,7 @@ var Options() => {
     var parse() => {
         var headless=false;
         if (!graphics.valid()) return issue("invalid game graphics defaults");
-        if (graphics.dlss) { flags.upscaler="dlss"; upscaler="dlss"; }
+        if (graphics.dlss) { reconstruction.upscaler="dlss"; upscaler="dlss"; }
         capture.detail=graphics.detail;
         verify=!play && proc.argc()>1 && proc.arg(1)=="verify";
         play=play || import("std.path").basename(proc.arg(0))=="ember-crossing" ||
@@ -162,6 +160,7 @@ var Options() => {
             if (key=="--once") { once=true; continue; }
             if (key=="--debug") { capture.monitor.visible=true; continue; }
             if (key=="--profile") { capture.profile.enabled=true; continue; }
+            if (key=="--dlss-info") { upscaler=reconstruction.inspect(); plan=true; continue; }
             if (key=="--plan") { plan=true; continue; }
             if (key=="--headless") { headless=true; continue; }
             if (key=="--list-devices") { list_devices=true; continue; }
@@ -190,10 +189,10 @@ var Options() => {
             if (!bounded) frames=game.duration(fps);
         }
         if (flags.depth && capture.bounces>0 && capture.probes) return issue("probe GI requires --bounces 0");
+        graphics=reconstruction.apply(graphics);
         graphics.reconcile(upscaler);
         if (graphics.aa=="taa" && upscaler=="off") upscaler="temporal";
         capture=flags.resolve(this);
-        if (upscaler=="dlss" && !scale_set) capture.scale=2.0/3.0;
         const problem=import("engine.app.validation").check(this,headless);
         return problem=="" || issue(problem);
     }

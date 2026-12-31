@@ -25,7 +25,7 @@ int64_t tenon_pages_memory(int64_t frame, int32_t key) {
     const TvPressure* p = readings(frame);
     if (!p)
         return -1;
-    const uint64_t data[] = {p->binding, p->fixed, p->reclaimable, p->budget, p->usage,
-                             p->samples, p->ordinary};
+    const uint64_t data[] = {p->binding, p->fixed,   p->reclaimable, p->budget,
+                             p->usage,   p->samples, p->ordinary};
     return (uint32_t)key < sizeof(data) / sizeof(*data) ? (int64_t)data[key] : -1;
 }

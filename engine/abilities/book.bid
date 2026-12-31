@@ -1,0 +1,46 @@
+private var std=import("std");
+
+/** Immutable definitions shared by independent actors. A failed compile cannot be started.
+ * @see engine.abilities.actor.Actor
+ */
+var Book() => {
+    var stats=import("engine.abilities.attributes").Attributes();
+    var tags=import("engine.abilities.schema").Names();
+    var effects=import("engine.abilities.effects").Effects();
+    var actions=import("engine.abilities.actions").Actions();
+    var bindings=import("engine.abilities.bindings").Bindings();
+    var signature="";
+    var error="";
+    var ready=false;
+    private var used=false;
+
+    private var compile(doc) => {
+        if (!import("engine.logic.schema").fields(doc,"|version|attributes|tags|effects|abilities|bindings|"))
+            return "invalid or duplicate ability file fields";
+        var f=import("engine.tml.fields").Fields(doc);
+        if (f.number("version",0.0)!=1.0 || !f.has("attributes") || !f.has("effects") || !f.has("abilities"))
+            return "expected version 1, attributes, effects and abilities";
+        if (f.has("tags") && !tags.read(doc.get("tags"))) return "expected up to 64 distinct tags";
+        const reason=stats.read(doc.get("attributes"));
+        if (reason!="") return reason;
+        const effect_error=effects.read(doc.get("effects"),stats.names,tags);
+        if (effect_error!="") return effect_error;
+        const action_error=actions.read(doc.get("abilities"),stats,tags,effects.names);
+        if (action_error!="") return action_error;
+        if (f.has("bindings")) return bindings.read(doc.get("bindings"),stats,tags,effects,actions);
+        return "";
+    }
+
+    var parse(text) => {
+        if (used) return false;
+        used=true;
+        if (text.bytes()>131072) { error="ability file exceeds 128 KiB"; return false; }
+        const doc=std.result(import("std.json").parse(text));
+        error=doc.ok ? this.compile(doc.value) : "invalid ability JSON";
+        ready=error=="";
+        if (ready) signature=text;
+        return ready;
+    }
+
+    var slot(kind,key) => import("engine.abilities.bindings").source(kind,key,stats,tags,effects,actions);
+}

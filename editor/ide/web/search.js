@@ -1,4 +1,4 @@
-import {state as S,act,el,span,btn,icon,input,guard,base,dir,file,source,emit,on,debounce,textOf,toast,tabFor,fileIcon} from './core.js'
+import {tr,state as S,act,el,span,btn,icon,input,guard,base,dir,file,source,emit,on,debounce,textOf,toast,tabFor,fileIcon} from './core.js'
 import {replace} from './editor.js'
 import {confirm} from './dialogs.js'
 import {occurrences} from './symbols.js'
@@ -31,8 +31,8 @@ function render() {
     if(!output?.isConnected)return
     const {results,count}=scan()
     apply.disabled=count===0||count>5000
-    info.textContent=!config.value?'查找工程内的文本和未保存更改':count>5000?'匹配超过 5000 项，请缩小范围':
-        results.length+' 个文件 · '+count+' 处匹配'
+    info.textContent=!config.value?tr('查找工程内的文本和未保存更改','Search project files and unsaved changes'):count>5000?tr('匹配超过 5000 项，请缩小范围','Over 5,000 matches. Narrow your search.'):
+        results.length+tr(' 个文件 · ',' files · ')+count+tr(' 处匹配',' matches')
     for(const [b,key] of [[caseToggle,'exact'],[wholeToggle,'whole'],[scriptToggle,'bid']])b.setAttribute('aria-pressed',config[key])
     const scroll=output.scrollTop
     output.replaceChildren()
@@ -43,7 +43,7 @@ function render() {
         output.append(head)
         let line=1,last=0
         for(const pos of matches){
-            if(++total>600){output.append(span('仅显示前 600 项','small muted'));return}
+            if(++total>600){output.append(span(tr('仅显示前 600 项','Showing the first 600 matches'),'small muted'));return}
             line+=text.slice(last,pos).split('\n').length-1;last=pos
             const start=text.lastIndexOf('\n',pos-1)+1,end=text.indexOf('\n',pos),col=pos-start+1
             const before=text.slice(Math.max(start,pos-24),pos).trimStart()
@@ -61,10 +61,13 @@ function render() {
 async function applyAll() {
     const {results,count}=scan()
     if(!count||count>5000)return
-    if(results.length>100)throw Error('一次最多替换 100 个文件，请缩小范围')
+    if(results.length>100)throw Error(tr('一次最多替换 100 个文件，请缩小范围','Up to 100 files per replacement. Narrow your search.'))
     const {value,sub}=config
-    const note='将 '+results.length+' 个文件中的 '+count+' 处 “'+value+'” 替换为 “'+sub+'”。\n文件会作为草稿打开，每个文件可以单独撤销。'
-    if(!await confirm('批量替换',note,'替换为草稿'))return
+    const note=tr(
+        '将 '+results.length+' 个文件中的 '+count+' 处 “'+value+'” 替换为 “'+sub+'”。\n文件会作为草稿打开，每个文件可以单独撤销。',
+        'Replace '+count+' matches of “'+value+'” with “'+sub+'” in '+results.length+' files?\n'+
+        'Files open as drafts. Undo each file separately.')
+    if(!await confirm(tr('批量替换','Replace in files'),note,tr('替换为草稿','Replace in drafts')))return
     const opened=[]
     for(const {f,text,matches} of results){
         const doc=await act.open(f.path,'source',false)
@@ -76,10 +79,10 @@ async function applyAll() {
         }
         opened.push({doc,text,newText:parts.join('')+text.slice(prev)})
     }
-    if(opened.some(e=>textOf(e.doc)!==e.text))throw Error('内容已经变化，请重新搜索')
+    if(opened.some(e=>textOf(e.doc)!==e.text))throw Error(tr('内容已经变化，请重新搜索','Content changed. Search again.'))
     for(const {doc,newText} of opened)replace(doc,newText)
     act.activate(opened[0].doc)
-    toast('已在草稿中替换 '+count+' 处')
+    toast(tr('已在草稿中替换 ','Replaced ')+count+tr(' 处',' occurrences in drafts'))
 }
 export function searchPane(body,actions) {
     const panel=el('div','stack fill')
@@ -88,16 +91,16 @@ export function searchPane(body,actions) {
         const b=btn(glyph,title,()=>{config[key]=!config[key];render()},'','tiny')
         return b
     }
-    const row=el('div','row search-btns'),lower=el('div','row'),query=input('搜索工程',config.value,'search')
-    caseToggle=toggle('CaseSensitive','区分大小写','exact')
-    wholeToggle=toggle('WholeWord','全词匹配','whole')
-    scriptToggle=toggle('Braces','仅 Bid 脚本','bid')
+    const row=el('div','row search-btns'),lower=el('div','row'),query=input(tr('搜索工程','Search project'),config.value,'search')
+    caseToggle=toggle('CaseSensitive',tr('区分大小写','Match case'),'exact')
+    wholeToggle=toggle('WholeWord',tr('全词匹配','Whole words'),'whole')
+    scriptToggle=toggle('Braces',tr('仅 Bid 脚本','Bid scripts only'),'bid')
     row.append(query,caseToggle,wholeToggle,scriptToggle)
-    const sub=input('替换为',config.sub)
+    const sub=input(tr('替换为','Replace with'),config.sub)
     sub.oninput=()=>config.sub=sub.value
-    apply=btn('ReplaceAll','全部替换',applyAll)
+    apply=btn('ReplaceAll',tr('全部替换','Replace all'),applyAll)
     lower.append(sub,apply);lower.hidden=!config.replacing
-    const mode=btn('Replace','显示替换',()=>{
+    const mode=btn('Replace',tr('显示替换','Show replacement'),()=>{
         config.replacing=!config.replacing;lower.hidden=!config.replacing
         mode.setAttribute('aria-pressed',config.replacing)
         if(config.replacing)sub.focus()

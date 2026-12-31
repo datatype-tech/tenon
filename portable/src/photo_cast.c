@@ -23,8 +23,8 @@ static Basis basis(V3 d) {
 #if defined(__SSE2__)
 #include <xmmintrin.h>
 
-// Test both adjacent children in parallel. Transpose their four endpoints
-// to X, Y and Z lanes. No integer tags are interpreted as coordinates.
+/** Test both adjacent children in parallel. Transpose their four endpoints
+ * to X, Y and Z lanes. No integer tags are interpreted as coordinates. */
 static inline void intervals(const PhotoNode* pair, PhotoRay ray, V3 inv, float* a, float* b) {
     __m128 x, y, z, unused;
     _Static_assert(sizeof(PhotoNode) == sizeof(__m128) * 2, "packed BVH nodes");
@@ -58,15 +58,19 @@ static inline void intervals(const PhotoNode* pair, PhotoRay ray, V3 inv, float*
     float32x4_t x = vmulq_n_f32(vsubq_f32(v.val[0], vdupq_n_f32(ray.start.x)), inv.x);
     float32x4_t y = vmulq_n_f32(vsubq_f32(v.val[1], vdupq_n_f32(ray.start.y)), inv.y);
     float32x4_t z = vmulq_n_f32(vsubq_f32(v.val[2], vdupq_n_f32(ray.start.z)), inv.z);
-    float32x4_t lo = vmaxq_f32(vmaxq_f32(vminq_f32(x, vrev64q_f32(x)), vminq_f32(y, vrev64q_f32(y))),
-                                vmaxq_f32(vminq_f32(z, vrev64q_f32(z)), vdupq_n_f32(ray.near)));
-    float32x4_t hi = vminq_f32(vminq_f32(vmaxq_f32(x, vrev64q_f32(x)), vmaxq_f32(y, vrev64q_f32(y))),
-                                vminq_f32(vmaxq_f32(z, vrev64q_f32(z)), vdupq_n_f32(ray.far)));
+    float32x4_t lo =
+        vmaxq_f32(vmaxq_f32(vminq_f32(x, vrev64q_f32(x)), vminq_f32(y, vrev64q_f32(y))),
+                  vmaxq_f32(vminq_f32(z, vrev64q_f32(z)), vdupq_n_f32(ray.near)));
+    float32x4_t hi =
+        vminq_f32(vminq_f32(vmaxq_f32(x, vrev64q_f32(x)), vmaxq_f32(y, vrev64q_f32(y))),
+                  vminq_f32(vmaxq_f32(z, vrev64q_f32(z)), vdupq_n_f32(ray.far)));
     uint32x4_t valid = vcleq_f32(lo, vmulq_n_f32(hi, 1.000001f));
     float32x4_t result = vbslq_f32(valid, lo, vdupq_n_f32(-1));
     *a = vgetq_lane_f32(result, 0);
     *b = vgetq_lane_f32(result, 2);
 }
+#elif defined(__wasm_simd128__)
+#include "photo_packet.h"
 #else
 static inline float entry(const PhotoNode* node, V3 start, V3 inv, float near_t, float far_t) {
     V3 x = multiply(sub(node->lo, start), inv), y = multiply(sub(node->hi, start), inv);
@@ -95,8 +99,8 @@ static inline void intervals(const PhotoNode* pair, PhotoRay r, V3 inv, float* a
 }
 #endif
 
-// Project along the dominant ray axis. Both faces sharing an edge use the
-// same endpoint coordinates and opposite orientations of that edge.
+/** Project along the dominant ray axis. Both faces sharing an edge use the
+ * same endpoint coordinates and opposite orientations of that edge. */
 static inline V3 shear(V3 point, Basis k) {
     float t = component(point, k.z);
     return vec(component(point, k.x) - k.shear.x * t, component(point, k.y) - k.shear.y * t,
@@ -126,8 +130,8 @@ bool photo_cast(const PhotoMesh* mesh, PhotoRay ray, PhotoHit* hit) {
     bool found = false;
     const PhotoNode* node = mesh->nodes;
     for (;;) {
-        // Follow the closest child in registers. Only save siblings, along
-        // with the entry distance for pruning after an earlier closest hit.
+        /** Follow the closest child in registers. Only save siblings, along
+         * with the entry distance for pruning after an earlier closest hit. */
         while (!node->count) {
             const PhotoNode* child = mesh->nodes + node->first;
             float a, b;

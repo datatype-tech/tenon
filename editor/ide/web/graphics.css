@@ -51,6 +51,8 @@ button.gfx-card{padding:0;position:relative;min-width:0;border-radius:6px;overfl
 .gfx-field label{width:62px;flex:none;color:var(--sub);font-size:12px}
 .gfx-field select,.gfx-field input,.gfx-custom input{font-size:12px;padding:3px 5px}
 .gfx-field button:disabled{opacity:.2}
+html:lang(en) .gfx-field label{width:clamp(72px,36%,106px);line-height:1.24;white-space:normal;overflow-wrap:anywhere}
+html:lang(en) .gfx-field select{min-width:0}
 .gfx-custom{margin-left:67px;margin-right:28px}
 .gfx-help{color:var(--muted);font-size:11.5px;line-height:1.65;overflow-wrap:anywhere}
 @container gfx (width<600px){
@@ -85,4 +87,64 @@ button.gfx-card{padding:0;position:relative;min-width:0;border-radius:6px;overfl
   button.gfx-card{height:32px}
   .gfx-card>span{padding:15px 3px 2px}
   .gfx-label,.gfx-original{top:4px;padding:2px 5px}
+}
+
+dialog.native-dialog{width:min(900px,96vw);padding:16px 18px;max-height:94dvh}
+.native-preview{overscroll-behavior:contain;padding:1px 3px 3px 0;scrollbar-gutter:stable}
+.native-options{display:grid;grid-template-columns:1.35fr 1.1fr 1.1fr 1fr;gap:9px}
+.native-options label,.native-options select{min-width:0}
+.native-options label.stack{gap:4px}
+.native-options select{font-size:12px;width:100%;padding-inline:6px}
+.native-info,.native-status{line-height:1.55;color:var(--sub)}
+.native-info{overflow-wrap:anywhere;color:var(--muted)}
+.ngx-check{flex:none;gap:9px;border:1px solid #393c42;background:#191b20;padding:12px 14px;border-radius:6px}
+.ngx-header{font-size:12px;gap:12px}
+.ngx-header b{font-weight:650;letter-spacing:1.2px;font-family:var(--mono)}
+.ngx-header button{font-size:12px;height:28px;padding:0 10px}
+.ngx-header .ngx-save{margin-right:-6px}
+.ngx-state,.ngx-detail,.ngx-report{font-size:12px;line-height:1.6;color:var(--sub);overflow-wrap:anywhere}
+.ngx-report{color:#bbd1ce;padding-top:8px;border-top:1px solid var(--edge)}
+.ngx-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(116px,100%),1fr));gap:6px}
+.ngx-modes button.ngx-mode{height:auto;padding:10px 12px;gap:7px;align-items:start;
+  border:1px solid #3b3d41;background:#24262b;font-size:12px}
+.ngx-modes .ngx-mode[aria-pressed=true]{border-color:#c87757}
+.ngx-modes .ngx-mode:not(:disabled):hover{background:#34353a}
+.ngx-modes .ngx-mode:disabled{opacity:1;color:var(--sub)}
+.ngx-mode .mono{color:#abb8c4;font-size:12px}
+.ngx-mode[data-state=ready] .mono,.ngx-mode[data-state=complete] .mono{color:#93dfbe}
+.ngx-mode[data-state=failed] .mono{color:#ffab91}
+.ngx-mode[data-state=checking] .mono{color:#f1c08d}
+.native-status.failed{color:#ffac97}
+.native-actions{flex:none;flex-wrap:wrap;gap:7px}
+.native-actions button{font-size:12px;gap:5px;padding:0 10px;height:30px}
+.native-pin[aria-pressed=true]{background:#52352f;color:#ffb3a0}
+.native-area{display:grid;place-items:center;flex:none;background:#15161a;min-height:150px;
+  border:1px solid #383a42;border-radius:7px;overflow:hidden;isolation:isolate}
+.native-picture{width:min(100%,69dvh);aspect-ratio:16/9}
+.native-picture img{position:absolute;display:block;inset:0;width:100%;height:100%;pointer-events:none}
+.native-picture .gfx-label,.native-picture .gfx-original{display:block;max-width:45%;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.native-metrics{gap:20px;flex:none;flex-wrap:wrap;padding:3px 0}
+.native-metrics .stack{gap:3px}
+.native-metrics .mono{font-size:13px}
+.native-log{flex:none;color:var(--sub);font-size:12px;line-height:1.55}
+.native-log summary{cursor:pointer}
+.native-log pre{background:#17181d;border-radius:6px;margin-top:8px;padding:10px;max-height:22dvh;
+  font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:760px){
+  .native-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .native-metrics{gap:10px}
+  .native-actions button{padding:0 6px}
+  dialog.native-dialog{padding:13px;gap:10px}
+}
+@media(max-width:450px){
+  .ngx-header{gap:5px;flex-wrap:wrap}
+  .ngx-header .ngx-save{margin-right:0}
+  .ngx-check{padding:10px}
+  .ngx-modes{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+  .native-options{gap:6px}
+  .native-actions .fill,.native-actions button svg{display:none}
+  .native-actions .native-status{flex:1}
+  .native-picture :is(.gfx-label,.gfx-original){font-size:10px;top:4px;padding:3px 5px}
 }

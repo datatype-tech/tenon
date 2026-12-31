@@ -28,18 +28,22 @@ struct Surface {
     }
 };
 
-// Only immutable scene data are shared. Embree hit records and occlusion rays
-// stay on the stack, independent of the scalar last-hit state in native.rays.
+/** Only immutable scene data are shared. Embree hit records and occlusion rays
+ * stay on the stack, independent of the scalar last-hit state in native.rays. */
 struct Lighting {
     const Scene& s;
     const Vertex* vertices;
     RTCScene tree;
     const uint32_t* pixels;
+    PageFeedback* feedback;
     Surface surfaces[MAX_MATERIALS];
     bool mapped[MAX_MATERIALS]{};
     explicit Lighting(const Frame& f)
-        : s(f.scene), vertices(f.vertices), tree(cpu_scene(f.bvh)), pixels(f.texels) {
+        : s(f.scene), vertices(f.vertices), tree(cpu_scene(f.bvh)), pixels(f.texels),
+          feedback(f.feedback) {
         for (unsigned k = 0; k < f.material_count; ++k) {
+            if (!f.used[k])
+                continue;
             surfaces[k].load(s.materials[k]);
             for (auto t : s.materials[k].maps)
                 mapped[k] |= t.width > 0;
@@ -107,7 +111,8 @@ struct Lighting {
         if (!mapped[hit.material] && !rock)
             return surfaces[hit.material];
         Material mat = base;
-        float occlusion = mapped[hit.material] ? apply_maps(mat, hit, s, pixels, incoming) : 1;
+        float occlusion =
+            mapped[hit.material] ? apply_maps(mat, hit, s, pixels, incoming, feedback) : 1;
         if (rock)
             mat.color = geology(mat, hit.p).vec(mat.color.w);
         Surface out;
@@ -136,7 +141,7 @@ struct Lighting {
                 direction = offset * (1.0 / dist);
                 power = 1.0 / std::max(0.05, length2);
                 far = float(dist);
-                // Approximate the rectangular emitter by a disc with the same area.
+                /** Approximate the rectangular emitter by a disc with the same area. */
                 if (l.position.w == 3)
                     spread = std::max(spread, std::sqrt(l.cone.x * l.cone.y / ggx::pi));
                 spread /= dist;
@@ -157,7 +162,7 @@ struct Lighting {
             power *= visibility(hit.p, direction, far);
             if (power <= 0)
                 continue;
-            // A single deterministic sample cannot resolve arbitrarily narrow highlights.
+            /** A single deterministic sample cannot resolve arbitrarily narrow highlights. */
             const double rough = std::max(.24, double(m.rough));
             V brdf = ggx::evaluate(hit.n, incoming * -1, direction, m.base, m.metal, rough,
                                    m.specular, 0, spread);
@@ -166,5 +171,5 @@ struct Lighting {
         return color;
     }
 };
-} // namespace tenon
+} /** namespace tenon */
 #endif

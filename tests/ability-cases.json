@@ -1,0 +1,30 @@
+{
+  "version":1,
+  "attributes":[
+    {"id":"Energy","max":100,"value":80,"regen":1,"period":10},
+    {"id":"Health","max":100,"value":50},
+    {"id":"Speed","max":12,"value":6}
+  ],
+  "tags":["Moving","Stunned","Charged","Low"],
+  "effects":[
+    {"id":"Boost","attribute":"Speed","amount":4,"duration":5,"stacks":2,"tag":"Moving","cue":"Trail"},
+    {"id":"Mend","attribute":"Health","amount":3,"duration":6,"period":2,"stacks":3,"policy":"keep","cue":"Pulse"},
+    {"id":"Shock","duration":4,"tag":"Stunned","policy":"deny","cue":"Spark"},
+    {"id":"Drain","attribute":"Health","amount":-15,"cue":"Hit"},
+    {"id":"Sprint","duration":2,"tag":"Moving"},
+    {"id":"Charge","attribute":"Energy","amount":25,"duration":3,"tag":"Charged"}
+  ],
+  "abilities":[
+    {"id":"Dash","button":"dash","cooldown":2,"resource":"Energy","cost":20,"block":["Stunned"],"effects":["Boost"],"cue":"Whoosh"},
+    {"id":"Heal","button":"guard","windup":2,"resource":"Energy","cost":10,"block":["Stunned"],"effects":["Mend"]},
+    {"id":"Break","button":"fire","trigger":"hold","cooldown":3,"require":["Moving"],"effects":["Drain"]},
+    {"id":"Zap","effects":["Drain","Shock"],"cooldown":1,"resource":"Energy","cost":5},
+    {"id":"Run","effects":["Sprint"]},
+    {"id":"Shield","effects":["Charge"]},
+    {"id":"Focus","resource":"Energy","cost":90,"effects":["Mend"]}
+  ],
+  "bindings":[
+    {"entity":"Lamp","field":"visible","source":"tag","key":"Moving"},
+    {"entity":"Lamp","field":"x","source":"attribute","key":"Speed","scale":0.5,"offset":-1}
+  ]
+}

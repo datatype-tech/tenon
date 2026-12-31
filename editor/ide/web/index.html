@@ -11,18 +11,46 @@
 <link rel="stylesheet" href="explorer.css">
 <link rel="stylesheet" href="inspector.css">
 <link rel="stylesheet" href="workbench.css">
+<link rel="stylesheet" href="peers.css">
 <link rel="stylesheet" href="viewport.css">
 <link rel="stylesheet" href="dock.css">
 <link rel="stylesheet" href="dialogs.css">
+<link rel="stylesheet" href="adapter-export.css">
+<link rel="stylesheet" href="template-gallery.css">
+<link rel="stylesheet" href="team.css">
+<link rel="stylesheet" href="shared.css">
 <link rel="stylesheet" href="audio.css">
 <link rel="stylesheet" href="motion.css">
+<link rel="stylesheet" href="rig.css">
+<link rel="stylesheet" href="match.css">
+<link rel="stylesheet" href="fx.css">
+<link rel="stylesheet" href="physics.css">
+<link rel="stylesheet" href="land.css">
+<link rel="stylesheet" href="land-rules.css">
+<link rel="stylesheet" href="grid.css">
 <link rel="stylesheet" href="timeline.css">
+<link rel="stylesheet" href="timeline-sets.css">
+<link rel="stylesheet" href="processors.css">
 <link rel="stylesheet" href="input.css">
 <link rel="stylesheet" href="hud.css">
 <link rel="stylesheet" href="graphics.css">
+<link rel="stylesheet" href="native-review.css">
+<link rel="stylesheet" href="device-reports.css">
+<link rel="stylesheet" href="benchmark-sheet.css">
+<link rel="stylesheet" href="budget-sheet.css">
+<link rel="stylesheet" href="native-bench.css">
+<link rel="stylesheet" href="live-world.css">
+<link rel="stylesheet" href="logic.css">
+<link rel="stylesheet" href="behavior.css">
+<link rel="stylesheet" href="ability.css">
+<link rel="stylesheet" href="lantern.css">
 <link rel="stylesheet" href="image-view.css">
+<link rel="stylesheet" href="tvg.css">
 <link rel="stylesheet" href="surface.css">
+<link rel="stylesheet" href="logic-screen.css">
 <link rel="stylesheet" href="surface-file.css">
+<link rel="stylesheet" href="paint.css">
+<link rel="stylesheet" href="paint-canvas.css">
 <link rel="stylesheet" href="links.css">
 <link rel="stylesheet" href="compact.css">
 </head>
@@ -107,6 +135,7 @@
           <div class="row floating" id="viewport-view">
             <button id="cam" title="相机与视角" data-icon="Camera"><span>相机</span><i data-icon="ChevronDown" data-size="12"></i></button>
             <button id="grid" title="构图辅助线" data-icon="Grid3x3" class="square"></button>
+            <button id="world-build" title="生成世界分区与远景模型" data-icon="Layers" class="square" hidden></button>
             <button id="nav-build" title="生成导航网格" data-icon="Route" class="square"></button>
             <button id="render" title="渲染设置" class="square" data-icon="Aperture"></button>
             <button id="reset-view" title="重置视角" class="square" data-icon="RotateCcw"></button>
@@ -152,6 +181,7 @@
   <button id="engine" class="row" data-icon="Cpu" data-size="14"></button>
   <button id="sync" class="row"></button>
   <div id="message" class="truncate fill" role="status"></div>
+  <button id="shared" class="row" hidden></button>
   <div id="metrics" class="row"></div>
   <button id="cursor" title="转到行 · Ctrl G"></button>
   <button id="language" title="当前文档"></button>

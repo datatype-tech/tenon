@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-/* One in-flight POST per endpoint. The game thread owns public handles.
+/** One in-flight POST per endpoint. The game thread owns public handles.
  * poll: 1 idle, 0 working, HTTP status on completion, negative on failure.
  * next: next UTF-8 scalar, 0 at end, -1 on invalid or incomplete data. */
 int64_t tenon_network_open(const char* endpoint, int32_t timeout_ms);

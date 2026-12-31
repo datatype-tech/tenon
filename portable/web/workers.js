@@ -1,4 +1,5 @@
 import {loadModule} from './shell.js';
+import {hydrate} from './bundles.js';
 
 function ask(worker,data,timeout) {
     return new Promise((resolve,reject) => {
@@ -35,8 +36,8 @@ export function team(canvas,query) {
         deferred.clear();
         for (const w of pool) w.terminate();
         pool.length=0;
-        // Event handlers keep the controller alive even after the last
-        // frame. Drop its private exports reference as well as the pool.
+        /** Event handlers keep the controller alive even after the last
+         * frame. Drop its private exports reference as well as the pool. */
         engine=null;
         pending=stack=0;
     }
@@ -49,8 +50,8 @@ export function team(canvas,query) {
             if (photo) status.photoPasses = ++photos;
         } finally { busy=false; }
     }
-    // Reuse the same continuation machinery as the browser event pump.
-    // Once all rows are written, resume the same call exactly once.
+    /** Reuse the same continuation machinery as the browser event pump.
+     * Once all rows are written, resume the same call exactly once. */
     function rows(count) {
         if (engine?.asyncify_get_state()===2) {
             engine.asyncify_stop_rewind();
@@ -86,6 +87,14 @@ export function team(canvas,query) {
             status.workerFallback='isolation';
             return null;
         }
+        /** Validate a tiny module that splats a byte and drops the result before fetching
+         * the shared build. The ordinary player has no SIMD dependency.
+         */
+        const packet=new Uint8Array([0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,10,9,1,7,0,65,0,253,15,26,11]);
+        if (!WebAssembly.validate(packet)) {
+            status.workerFallback='simd';
+            return null;
+        }
         return {n:Math.min(n,max),pages};
     }
     async function load(imports) {
@@ -107,7 +116,7 @@ export function team(canvas,query) {
                     return ask(w,{id,stride:n,stack,module:wasm.module,memory},15000);
                 }));
                 status.workers=n;
-                return engine;
+                return hydrate(engine,status);
             } catch(e) {
                 close();
                 status.workerFallback='startup';
@@ -115,7 +124,7 @@ export function team(canvas,query) {
             }
         }
         engine=(await loadModule(imports)).instance.exports;
-        return engine;
+        return hydrate(engine,status);
     }
     async function photograph(n) {
         await dispatch(n,true);

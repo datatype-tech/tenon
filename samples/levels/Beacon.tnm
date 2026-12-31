@@ -1,0 +1,65 @@
+level Beacon {
+    entity Lens {
+        type=camera; pos=10.8,6.2,16.7; target=-0.2,3.55,-2.9;
+        fov=37; exposure=-0.5; contrast=1.03; vignette=0.19; bloom=0.08;
+    }
+    # First-person start, reset height and optional guided walk.
+    entity PlayerStart { pos=-0.55,0.56,12.57; rot=3,-32,0; }
+    entity ReturnHeight { pos=0,0.06,0; }
+    entity WalkTo1 { pos=1.4,0.65,9.93; }
+    entity WalkTo2 { pos=0.75,0.99,7.16; }
+    entity WalkTo3 { pos=-1.7,1.21,5.58; }
+    entity WalkTo4 { pos=-2.5,1.32,3.8; }
+    entity WalkTo5 { pos=-0.21,1.27,1.41; }
+    entity WalkTo6 { pos=0.15,1.56,-0.18; }
+    entity WalkTo7 { pos=-1.2,2.04,-1.63; }
+    entity WalkTo8 { pos=-2.32,2.45,-2.18; }
+    entity WalkLook { pos=-4,5.25,-4; }
+    entity Sky { type=sky; zenith=0.14,0.37,0.62; horizon=0.69,0.81,0.91; ground=0.19,0.27,0.33; }
+    entity Sun { type=sun; direction=0.73,-0.56,-0.62; color=1,0.82,0.59; intensity=4.1; angle=0.55; }
+    entity Haze { type=sun; direction=-0.44,-0.63,0.81; color=0.65,0.84,1; intensity=1.5; angle=0.35; }
+    entity Island {
+        type=terrain; src="../library/landscape/Beacon.terrain.json";
+        roughness=0.87;
+    }
+    entity Chalk { type=material; color=0.9,0.82,0.65; roughness=0.61; }
+    entity Red { type=material; color=0.74,0.064,0.026; roughness=0.46; }
+    entity Iron { type=material; color=0.033,0.057,0.072; metallic=0.5; roughness=0.4; }
+    entity Amber { type=material; color=1,0.56,0.08; emission=6,2.8,0.43; }
+    entity Cutter {
+        pos=5.4,0,-6.4; rot=0,18,-3;
+        entity Hull { type=sphere; pos=0,0.12,0; size=3,0.59,0.94; material=Red; segments=24; }
+        entity Rim { type=sphere; pos=0,0.24,0; size=3.1,0.26,1; material=Iron; segments=24; }
+        entity DeckBoard { type=box; pos=0,0.36,0; size=2.12,0.11,0.65; material=Chalk; }
+        entity Pole { type=cylinder; pos=0.14,1.88,0; size=0.064,3.12,0.064; material=Iron; segments=8; }
+        entity MainSail { type=triangle; pos=-0.235,1.96,0; size=1.19,2.89,1; rot=0,0,-12; material=Chalk; }
+        entity Jib { type=triangle; pos=0.63,1.78,0; size=0.97,2.26,1; rot=0,0,14; material=Red; }
+        entity Pennant { type=triangle; pos=0.405,3.36,0; rot=0,0,-90; size=0.29,0.53,1; material=Red; }
+    }
+    entity Lighthouse {
+        pos=-4,2.62,-4; rot=0,35,0;
+        entity Base { type=cylinder; pos=0,0,0; size=3.22,0.41,3.22; material=Iron; segments=32; }
+        entity Lower { type=cylinder; pos=0,1.09,0; size=2.23,1.85,2.23; material=Chalk; segments=32; }
+        entity Band { type=cylinder; pos=0,2.6,0; size=2.08,1.2,2.08; material=Red; segments=32; }
+        entity Upper { type=cylinder; pos=0,3.86,0; size=1.88,1.35,1.88; material=Chalk; segments=32; }
+        entity Door { type=box; pos=0,0.91,1.1; size=0.61,1.4,0.09; material=Iron; }
+        entity Lamp { type=box; pos=0,1.22,1.155; size=0.4,0.32,0.04; material=Amber; }
+        entity Window { type=box; pos=0,3.9,0.92; size=0.37,0.64,0.09; material=Iron; }
+        entity Deck { type=cylinder; pos=0,4.56,0; size=2.65,0.28,2.65; material=Iron; segments=32; }
+        entity Sill { type=cylinder; pos=0,4.84,0; size=1.76,0.32,1.76; material=Red; segments=32; }
+        entity Light { type=cylinder; pos=0,5.4,0; size=1.46,0.96,1.46; material=Amber; segments=16; }
+        entity BarA { type=box; pos=0,5.43,0; size=1.68,0.92,0.08; material=Iron; }
+        entity BarB { type=box; pos=0,5.43,0; size=0.08,0.92,1.68; material=Iron; }
+        entity BarC { type=box; pos=0,5.43,0; rot=0,45,0; size=0.08,0.92,1.68; material=Iron; }
+        entity BarD { type=box; pos=0,5.43,0; rot=0,-45,0; size=0.08,0.92,1.68; material=Iron; }
+        entity Hood { type=cylinder; pos=0,5.9,0; size=1.99,0.15,1.99; material=Iron; segments=32; }
+        entity Roof { type=sphere; pos=0,5.96,0; size=1.81,1.05,1.81; material=Red; segments=24; }
+        entity Rail { type=torus; pos=0,5.15,0; size=2,0.13,2; material=Iron; segments=32; }
+        entity StandA { type=box; pos=-1.03,4.92,0; size=0.06,0.48,0.06; material=Iron; }
+        entity StandB { type=box; pos=1.03,4.92,0; size=0.06,0.48,0.06; material=Iron; }
+        entity StandC { type=box; pos=0,4.92,1.03; size=0.06,0.48,0.06; material=Iron; }
+        entity StandD { type=box; pos=0,4.92,-1.03; size=0.06,0.48,0.06; material=Iron; }
+        entity Mast { type=cylinder; pos=0,6.72,0; size=0.082,0.99,0.082; material=Iron; segments=8; }
+        entity Flag { type=box; pos=-0.42,7.09,0; size=0.86,0.32,0.04; material=Red; }
+    }
+}

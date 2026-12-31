@@ -1,7 +1,7 @@
 private var math=import("std.math");
 
-// Fit a shoulder to luminance, then compress only the chroma that would
-// overflow the display gamut. Keep the neutral axis and skin tones stable.
+/** Fit a shoulder to luminance, then compress only the chroma that would
+ * overflow the display gamut. Keep the neutral axis and skin tones stable. */
 var map(red,green,blue) => {
     const r=math.max(red,0.0);
     const g=math.max(green,0.0);

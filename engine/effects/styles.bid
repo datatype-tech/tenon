@@ -1,0 +1,69 @@
+private var c=import("std.collections");
+private var fx=import("engine.effects.emitter");
+const fields="|type|velocity|spread|lifetime|radius|endRadius|density|color|endColor|gravity|"+
+    "drag|turbulence|bounce|stretch|extent|shape|";
+
+var valid(point,lo,hi) => {
+    for (v in point) if (!(v>=lo && v<=hi)) return false;
+    return point.length()==3;
+}
+var index(name,values) => {
+    for (i in 0..values.length()) if (values[i]==name) return i;
+    return -1;
+}
+var vector(a,i) => [a.get(i),a.get(i+1),a.get(i+2)];
+
+/** Store validated templates in flat columns. Rehydrate only when particles spawn. */
+var Styles() => {
+    private var data=c.doubles();
+
+    var append(f) => {
+        var e=fx.Emitter();
+        e.kind=index(f.text("type","smoke"),["smoke","spark","fire","flash"]);
+        e.shape=index(f.text("shape","point"),["point","box","sphere","disc"]);
+        e.extent=f.vec("extent",[0.5,0.5,0.5]);
+        e.velocity=f.vec("velocity",e.velocity);
+        e.spread=f.number("spread",e.spread);
+        e.lifetime=f.number("lifetime",e.lifetime);
+        e.radius=f.number("radius",e.radius);
+        e.end_radius=f.number("endRadius",e.end_radius);
+        e.density=f.number("density",e.density);
+        e.color=f.vec("color",e.color);
+        e.end_color=f.vec("endColor",e.end_color);
+        e.gravity=f.number("gravity",e.gravity);
+        e.drag=f.number("drag",e.drag);
+        e.turbulence=f.number("turbulence",e.turbulence);
+        e.bounce=f.number("bounce",e.bounce);
+        e.stretch=f.number("stretch",e.stretch);
+        if (f.error!="" || !fx.parameters(e) || !valid(e.extent,0.0,1e4) ||
+            !valid(e.color,0.0,1e4) || !valid(e.end_color,0.0,1e4)) return false;
+        for (v in [double(e.kind),double(e.shape),e.spread,e.lifetime,e.radius,e.end_radius,
+                   e.density,e.gravity,e.drag,e.turbulence,e.bounce,e.stretch]) data.push(v);
+        for (v in e.extent) data.push(v);
+        for (v in e.velocity) data.push(v);
+        for (v in e.color) data.push(v);
+        for (v in e.end_color) data.push(v);
+        return true;
+    }
+    var get(slot) => {
+        const i=slot*24;
+        var e=fx.Emitter();
+        e.kind=num(data.get(i));
+        e.shape=num(data.get(i+1));
+        e.spread=data.get(i+2);
+        e.lifetime=data.get(i+3);
+        e.radius=data.get(i+4);
+        e.end_radius=data.get(i+5);
+        e.density=data.get(i+6);
+        e.gravity=data.get(i+7);
+        e.drag=data.get(i+8);
+        e.turbulence=data.get(i+9);
+        e.bounce=data.get(i+10);
+        e.stretch=data.get(i+11);
+        e.extent=vector(data,i+12);
+        e.velocity=vector(data,i+15);
+        e.color=vector(data,i+18);
+        e.end_color=vector(data,i+21);
+        return e;
+    }
+}

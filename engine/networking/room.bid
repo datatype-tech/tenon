@@ -5,26 +5,25 @@ private var std=import("std");
 private var math=import("std.math");
 private var json=import("std.json");
 
-private var valid(name,limit) => {
-    if (name.bytes()<1 || name.bytes()>limit) return false;
-    for (i in 0..name.bytes()) {
-        const v=name.byte_at(i);
-        if ((v<'a' || v>'z') && (v<'A' || v>'Z') && (v<'0' || v>'9') && v!='_' && v!='-') return false;
-    }
-    return true;
-}
+private var matchbook=import("engine.networking.matchmaking");
 private var axis(v) => json.from_integer(num(math.round(1000.0*v)));
 
 var Room() => {
     private var channel=wire.Channel();
     private var room="";
+    private var seats=0;
+    var room_name() => state=="playing" ? room : "";
     private var lease="";
     private var seq=0;
     private var op="";
     private var since=0.0;
     private var interval=0.0;
     private var failures=0;
-    private var signals=false;
+    private var mode="free";
+    private var age=0.0;
+    private var aim_tick= -1;
+    private var aim_x=0.0;
+    private var aim_z=0.0;
     private var current=states.Snapshot();
     private var forecast=motion.Prediction();
 
@@ -39,15 +38,34 @@ var Room() => {
     var has(key) => current.has(key);
     var position(key) => current.position(key);
     var target(key) => current.target(key);
-    // Local presentation can lead the last acknowledged server state.
-    // Keep position() and target() independent for rules and spectators.
+    /** Local presentation can lead the last acknowledged server state.
+     * Keep position() and target() independent for rules and spectators. */
     var rendered(key) => key>0 && key==current.local ? forecast.position() : current.position(key);
     var correction() => forecast.error();
     var buttons(key) => current.buttons(key);
     var beacons() => current.mask;
     var linked_at() => current.linked;
     var acknowledged() => current.ack(current.local);
+    /** Server step of the acknowledged command, or -1 outside a rollback room. */
+    var applied_at() => current.applied;
+    /** Last step whose objective is immutable, or -1 while warming up. */
+    var committed() => current.confirmed;
+    var score(key) => mode=="tag" ? current.score(key) : -1;
+    var tag_at() => current.result_at;
+    var tagged() => current.tagged;
+    var tag_seq() => current.result;
+    var tag_issued() => current.issued;
+    /** Sample the displayed snapshot once. The server decides whether it can still use this tick. */
+    var tag(x,z) => {
+        if (state!="playing" || mode!="tag" || aim_tick>=0 ||
+            !(x>= -1.0 && x<=1.0 && z>= -1.0 && z<=1.0) ||
+            (math.round(x*1000.0)==0.0 && math.round(z*1000.0)==0.0) ||
+            (current.issued>0 && current.tick-current.issued_at<12)) return false;
+        aim_tick=current.tick; aim_x=x; aim_z=z;
+        return true;
+    }
     var close() => {
+        aim_tick= -1;
         channel.close();
         lease="";
         op="";
@@ -71,17 +89,26 @@ var Room() => {
         interval=0.0;
         return true;
     }
-    var connect(url,name) => this.join(url,name,false);
-    var connect_beacons(url,name) => this.join(url,name,true);
-    private var join(url,name,beacons) => {
-        if ((state!="closed" && state!="error") || !valid(name,32)) return false;
+    var connect(url,name) => this.join(url,name,"free",0);
+    var connect_beacons(url,name) => this.join(url,name,"beacons",0);
+    /** A rollback room compensates up to six steps of late motion and button input. */
+    var connect_rollback(url,name) => this.join(url,name,"rollback",0);
+    var connect_tag(url,name) => this.join(url,name,"tag",0);
+    /** Request a compatible public group. Identically named private rooms stay separate. */
+    var connect_match(url,pool,protocol,limit) => limit>=2 && limit<=8 &&
+        matchbook.supported(protocol) && this.join(url,pool,protocol,limit);
+    private var join(url,name,protocol,limit) => {
+        if ((state!="closed" && state!="error") || !matchbook.valid(name,32)) return false;
         if (!channel.open(url,2000)) return this.fail(wire.failed);
         room=name;
         state="joining";
         error=0; seq=0; failures=0; retries=0; latency=0.0;
-        signals=beacons;
+        mode=protocol;
+        seats=limit;
+        age=0.0;
         var body=json.object();
-        if (beacons) body=body.put("mode",json.from_string("beacons"));
+        if (mode!="free") body=body.put("mode",json.from_string(mode));
+        if (seats>0) return this.send("match",body.put("seats",json.from_integer(seats)));
         return this.send("join",body);
     }
     var leave() => {
@@ -106,34 +133,40 @@ var Room() => {
         if (!body.ok) return this.fail(wire.bad_text);
         var snapshot=states.Snapshot();
         if (!snapshot.decode(body.value,current,seq) ||
-            (signals && !snapshot.objective(body.value,current))) return this.fail(wire.bad_text);
-        if (op=="join") {
+            (mode=="beacons" && !snapshot.objective(body.value,current)) ||
+            ((mode=="rollback" || mode=="tag") && !snapshot.rollback(body.value,current)) ||
+            (mode=="tag" && !snapshot.tags(body.value,current))) return this.fail(wire.bad_text);
+        if (op=="join" || op=="match") {
+            if (op=="match") room=matchbook.assignment(body.value,room,mode,seats);
+            if (room=="" || (seats>0 && snapshot.count()>seats)) return this.fail(wire.bad_text);
             const key=std.result(body.value.get("lease").string());
-            if (!key.ok || !valid(key.value,64)) return this.fail(wire.bad_text);
+            if (!key.ok || !matchbook.valid(key.value,64)) return this.fail(wire.bad_text);
             lease=key.value;
             state="playing";
         }
         if (!forecast.accept(seq,snapshot.target(snapshot.local))) return this.fail(wire.bad_text);
+        age=latency*0.5;
         current=snapshot;
         failures=0;
         op="";
         return true;
     }
 
-    // Call at the simulation cadence. Cap outbound control samples at 20 Hz,
-    // replacing intermediate controls instead of building a stale backlog.
+    /** Call at the simulation cadence. Cap outbound control samples at 20 Hz,
+     * replacing intermediate controls instead of building a stale backlog. */
     var update(dt,x,z,buttons) => {
         if (state=="closed" || state=="error" || !(dt>=0.0 && dt<=1.0) ||
             !(x>= -1.0 && x<=1.0 && z>= -1.0 && z<=1.0) || buttons<0 || buttons>65535) return false;
         current.advance(dt);
         if (state=="playing") forecast.step(dt,x,z);
         since+=dt;
+        age+=dt;
         interval+=dt;
         if (op=="" && state=="playing" && interval+1e-9<0.05) return true;
-        // The initial join owns the lease string. Subsequent packets
-        // only transfer scalar state and fixed-size position arrays.
+        /** The initial join owns the lease string. Subsequent packets
+         * only transfer scalar state and fixed-size position arrays. */
         var packet=import("engine.core.domain").Domain();
-        if (op=="join" || !packet.begin()) return this.exchange(x,z,buttons);
+        if (state=="joining" || !packet.begin()) return this.exchange(x,z,buttons);
         const ok=this.exchange(x,z,buttons);
         channel.reply="";
         if (!packet.leave() || !packet.close()) return this.fail(wire.failed);
@@ -143,11 +176,21 @@ var Room() => {
         if (op!="" && !this.receive()) return false;
         if (op!="" || state=="closed") return true;
         if (state=="playing" && interval+1e-9<0.05) return true;
-        const body=json.object().put("lease",json.from_string(lease));
+        var body=json.object().put("lease",json.from_string(lease));
         if (state=="leaving") return this.send("leave",body);
         if (seq>=2147483647) return this.fail(wire.failed);
         seq++;
         if (!forecast.sent(seq)) return this.fail(wire.failed);
+        if (mode=="rollback" || mode=="tag") {
+            /** Estimate the input's server step from the latest reply and half the round trip. */
+            const dt=num(math.floor(30.0*math.min(0.2,age)));
+            const at=current.tick>2147483647-dt ? 2147483647 : current.tick+dt;
+            body=body.put("at",json.from_integer(at));
+        }
+        if (aim_tick>=0) {
+            body=body.put("tag",json.array().append(json.from_integer(aim_tick)).append(axis(aim_x)).append(axis(aim_z)));
+            aim_tick= -1;
+        }
         return this.send("input",body.put("seq",json.from_integer(seq))
             .put("x",axis(x)).put("z",axis(z)).put("buttons",json.from_integer(buttons)));
     }

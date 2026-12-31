@@ -1,16 +1,12 @@
 import {browser} from './chrome.mjs';
-import {spawn} from 'node:child_process';
-import {fileURLToPath,pathToFileURL} from 'node:url';
+import {previewServer} from './preview-server.mjs';
+import {pathToFileURL} from 'node:url';
 import {setTimeout as wait} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 
-const serve=fileURLToPath(new URL('../../portable/serve.py',import.meta.url));
-const server=spawn('python3',['-B',serve,process.argv[2],'--port','0'],{stdio:['ignore','pipe','inherit']});
+const server = await previewServer(process.argv[2]);
 try {
-    const base=await new Promise((resolve,reject)=>{
-        server.once('exit',()=>reject(new Error('Web server did not start')));
-        server.stdout.once('data',d=>resolve(String(d).trim().split(/\s+/).pop()));
-    });
+    const base = server.url;
     await browser(false,async({call,script,errors})=>{
         for (const name of ['Runtime','Page','Log']) await call(name+'.enable');
         await call('Page.addScriptToEvaluateOnNewDocument',{source:`
@@ -40,5 +36,5 @@ try {
         }
     });
 } finally {
-    server.kill();
+    server.close();
 }

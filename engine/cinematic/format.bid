@@ -21,8 +21,9 @@ var allowed(doc) => {
         keys.add(key);
         if (key=="version" || key=="duration" || key=="bars" || key=="fade") continue;
         if (key!="camera" && key!="captions" && key!="clips" && key!="face" &&
-            key!="objects" && key!="markers" && key!="speech" && key!="properties" &&
-            key!="tracking" && key!="shake" && key!="look") return false;
+            key!="collections" && key!="objects" && key!="variants" && key!="markers" && key!="speech" && key!="properties" &&
+            key!="music" && key!="effects" && key!="ambience" && key!="mix" && key!="processors" &&
+            key!="inserts" && key!="tracking" && key!="shake" && key!="look") return false;
         if (!list(doc.get(key))) return false;
     }
     return true;

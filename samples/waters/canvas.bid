@@ -14,8 +14,8 @@ private var emit(g,build,index,p,n) => {
     else g.deform(index,p,n);
 }
 
-// Tension goes to zero along the free edge, and the sewn panels
-// straighten along their battens. Keep the same topology during seeks.
+/** Tension goes to zero along the free edge, and the sewn panels
+ * straighten along their battens. Keep the same topology during seeks. */
 private var sheet(g,root,build,start,width,bottom,height,time,pressure) => {
     const sign=width<0.0 ? -1.0 : 1.0;
     for (j in 0..=high) {
@@ -48,8 +48,8 @@ private var sheet(g,root,build,start,width,bottom,height,time,pressure) => {
     }
 }
 
-// Bind trim to the animated surface by barycentric coordinates. This
-// avoids a second cloth simulation or rigid decals floating in the wind.
+/** Bind trim to the animated surface by barycentric coordinates. This
+ * avoids a second cloth simulation or rigid decals floating in the wind. */
 private var attach(g,root,build,index,u,v,thickness) => {
     const x=u*across; const y=v*high;
     const i=math.min(across-1,num(x)); const j=math.min(high-1,num(y));
@@ -93,7 +93,7 @@ private var trim(g,root,begin,build) => {
 }
 
 private var compass(g,root,begin,build) => {
-    // A four-point star in a stitched ring on the mainsail.
+    /** A four-point star in a stitched ring on the mainsail. */
     const v=0.403;
     attach(g,root,build,begin,0.49,v,0.015);
     for (i in 0..16) {

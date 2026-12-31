@@ -25,8 +25,8 @@ static void expand(V3 p, V3* lo, V3* hi) {
     *hi = vec(fmaxf(hi->x, p.x), fmaxf(hi->y, p.y), fmaxf(hi->z, p.z));
 }
 
-// A skinned vertex can drag the far edge of a triangle across a ray.
-// Enclose ALL corners of each affected triangle at both endpoints.
+/** A skinned vertex can drag the far edge of a triangle across a ray.
+ * Enclose ALL corners of each affected triangle at both endpoints. */
 static bool bounds(void) {
     const Writes* spans = motion_faces();
     V3 lo = vec(1e30f, 1e30f, 1e30f), hi = scale(lo, -1);
@@ -55,8 +55,8 @@ static bool bounds(void) {
     if (!(lo.x <= hi.x))
         return false;
     center = scale(add(lo, hi), .5f);
-    // Cover the origin bias of secondary rays as well as floating point
-    // error in reconstructing a previous corner from its displacement.
+    /** Cover the origin bias of secondary rays as well as floating point
+     * error in reconstructing a previous corner from its displacement. */
     const PhotoNode* scene = world.nodes;
     float span = fmaxf(peak(abs3(scene->lo)), peak(abs3(scene->hi)));
     float pad = .001f + 1.2e-5f * fmaxf(peak(abs3(view.eye)), span);
@@ -100,8 +100,8 @@ HeldRay* hold_slot(int x, int y) {
     return &rays[row * grid.columns + col];
 }
 
-// Separating axis test against the entire line. False positives just
-// re-run the normal traversal. Check the light paths as well as the eye.
+/** Separating axis test against the entire line. False positives just
+ * re-run the normal traversal. Check the light paths as well as the eye. */
 static bool crosses(V3 origin, V3 d) {
     V3 t = sub(center, origin);
     if ((fabsf(t.x) > radius.x && t.x * d.x < 0) || (fabsf(t.y) > radius.y && t.y * d.y < 0) ||

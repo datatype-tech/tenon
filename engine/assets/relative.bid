@@ -1,0 +1,35 @@
+private var path=import("std.path");
+
+/** Resolve a validated relative name within a project asset tree. */
+var resolve(root,control,name) => {
+    const base=path.normalize(root);
+    var folder=path.normalize(path.dirname(control));
+    var tail=path.normalize(name);
+    while (tail.starts_with("../")) {
+        if (folder==base) return "";
+        folder=path.dirname(folder);
+        tail=tail.slice(3,tail.length());
+    }
+    const asset=path.normalize(path.join(folder,tail));
+    if (base=="." || base=="") return !path.is_absolute(asset) && !asset.starts_with("../") ? asset : "";
+    return asset.starts_with(base+"/") ? asset : "";
+}
+
+/** Prefer the project's assets root when a pack contains another assets folder. */
+var asset_root(file) => {
+    const paths=import("std.path");
+    const fs=import("std.fs");
+    var folder=paths.normalize(paths.dirname(file));
+    var nearest="";
+    while (true) {
+        const parent=paths.dirname(folder);
+        if (paths.basename(folder)=="assets") {
+            if (nearest=="") nearest=folder;
+            if (fs.exists(paths.join(parent,"bid.mod")) && fs.exists(paths.join(parent,"main.bid")))
+                return folder;
+        }
+        if (parent==folder || parent=="." || parent=="") break;
+        folder=parent;
+    }
+    return nearest=="" ? paths.dirname(file) : nearest;
+}

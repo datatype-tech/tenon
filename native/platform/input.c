@@ -64,7 +64,7 @@ static void release(uint8_t* data, size_t size) {
 }
 
 int32_t tenon_platform_poll(void) {
-    if (!window_active())
+    if (!window_active() || !window_prepare_input())
         return -1;
     for (size_t i = 0; i < sizeof(keys); ++i)
         keys[i] &= HELD;

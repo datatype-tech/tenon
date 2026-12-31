@@ -13,8 +13,8 @@ void port_clear_slots(Arena* a) {
     *a = (Arena){0};
 }
 
-// Grow on demand. The budget is a ceiling, not a reservation. Keep a CPU
-// shadow for exact comparison and to repopulate a newly allocated GPU buffer.
+/** Grow on demand. The budget is a ceiling, not a reservation. Keep a CPU
+ * shadow for exact comparison and to repopulate a newly allocated GPU buffer. */
 bool port_size_slots(Arena* a, uint32_t count, uint32_t limit, uint32_t vertices, uint32_t tail,
                      uint32_t faces) {
     if (!count || count > limit || limit > PAGE_SLOTS)
@@ -89,8 +89,8 @@ void port_pin_slots(Arena* a, Need* list, uint32_t count, const Point* source) {
         slot->next = *head;
         *head = i + 1;
     }
-    // Pin the complete cut before taking any victim. A key is only a lookup
-    // hint. Changes in object, material, transforms, UVs and winding matter.
+    /** Pin the complete cut before taking any victim. A key is only a lookup
+     * hint. Changes in object, material, transforms, UVs and winding matter. */
     for (uint32_t i = 0; i < count; ++i) {
         Need* need = list + i;
         need->slot = UINT32_MAX;

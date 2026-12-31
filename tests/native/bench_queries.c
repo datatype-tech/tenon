@@ -1,5 +1,5 @@
-// Replay identical short, local queries against either physics library.
-// Output includes a checksum of every hit id, fraction, normal and depth.
+/** Replay identical short, local queries against either physics library.
+ * Output includes a checksum of every hit id, fraction, normal and depth. */
 #include "physics.h"
 #include <inttypes.h>
 #include <math.h>

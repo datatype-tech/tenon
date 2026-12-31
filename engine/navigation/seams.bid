@@ -1,0 +1,84 @@
+/** An edge is a portal only over the interval where both directed boundaries
+ * coincide in 3D and have opposite winding. Touching corners never open a door. */
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+const epsilon=0.000001;
+
+var Seams() => {
+    private var points=c.doubles();
+    private var heads=c.numbers();
+    private var peers=c.numbers();
+    private var lo=c.doubles();
+    private var hi=c.doubles();
+    private var next=c.numbers();
+
+    var count() => heads.length();
+    var first(edge) => heads.get(edge);
+    var following(id) => next.get(id);
+    var neighbor(id) => peers.get(id);
+    var corner(edge) => [points.get(edge*3),points.get(edge*3+1),points.get(edge*3+2)];
+    var end(edge) => this.corner(edge%4==3 ? edge-3 : edge+1);
+    var axis(edge) => m.unit(m.sub(this.end(edge),this.corner(edge)));
+    var connected(a,b) => {
+        for (i in 0..4)
+            for (var j=heads.get(4*a+i);j>=0;j=next.get(j)) if (peers.get(j)/4==b) return true;
+        return false;
+    }
+    private var record(p) => {
+        for (v in p) points.push(v);
+        heads.push(-1);
+    }
+    /** A three-way seam has no unique neighbor and cannot be represented by TNAV. */
+    private var insert(edge,peer,start,finish) => {
+        var prior= -1;
+        var j=heads.get(edge);
+        while (j>=0 && hi.get(j)<=start+epsilon) { prior=j; j=next.get(j); }
+        if (j>=0 && lo.get(j)<finish-epsilon) return false;
+        const id=peers.length();
+        if (prior<0) heads.set(edge,id);
+        else next.set(prior,id);
+        peers.push(peer); next.push(j);
+        lo.push(start); hi.push(finish);
+        return true;
+    }
+    private var pair(a,b) => {
+        const u=this.axis(a); const p=this.corner(a);
+        const length=m.dot(m.sub(this.end(a),p),u);
+        const r=m.sub(this.corner(b),p);
+        const s=m.sub(this.end(b),p);
+        const r0=m.dot(r,u); const r1=m.dot(s,u);
+        const low=math.max(0.0,math.min(r0,r1)); const high=math.min(length,math.max(r0,r1));
+        if (high-low<=epsilon) return true;
+        const x=m.sub(r,m.mul(u,r0)); const y=m.sub(s,m.mul(u,r1));
+        if (m.dot(x,x)>epsilon*epsilon || m.dot(y,y)>epsilon*epsilon) return true;
+        if (r0<=r1) return false;
+        return this.insert(a,b,low,high) && this.insert(b,a,r0-high,r0-low);
+    }
+    var add(g) => {
+        const start=this.count();
+        this.record(g.point(0,0));
+        this.record(g.point(g.cols,0));
+        this.record(g.point(g.cols,g.rows));
+        this.record(g.point(0,g.rows));
+        for (var other=0;other<start;other+=4)
+            if (import("engine.navigation.overlap").crossing(this,start,other,epsilon)) return false;
+        for (i in 0..4) for (j in 0..start) if (!this.pair(start+i,j)) return false;
+        return true;
+    }
+    var erode(g,index,volume) => {
+        if (g.radius<=0.0) return;
+        for (i in 0..4) {
+            const edge=index*4+i;
+            const start=this.corner(edge); const u=this.axis(edge);
+            var last=0.0;
+            for (var j=heads.get(edge);j>=0;j=next.get(j)) {
+                if (lo.get(j)-last>epsilon)
+                    volume.barrier(g,m.add(start,m.mul(u,last)),m.add(start,m.mul(u,lo.get(j))));
+                last=hi.get(j);
+            }
+            if (m.dot(m.sub(this.end(edge),start),u)>last+epsilon)
+                volume.barrier(g,m.add(start,m.mul(u,last)),this.end(edge));
+        }
+    }
+}

@@ -1,4 +1,4 @@
-// Exercise four independent axes through the exported SDK and replay cursor.
+/** Exercise four independent axes through the exported SDK and replay cursor. */
 private var command=import("tenon.engine.gameplay.command");
 var Game() => {
     private var scene=import("tenon.engine.render.scene").Scene();

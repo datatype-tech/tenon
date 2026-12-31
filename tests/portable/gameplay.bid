@@ -1,3 +1,4 @@
+private var ai=import("tenon.engine.behavior.runtime");
 private var json=import("std.json");
 private var library=import("tenon.engine.assets.library");
 
@@ -76,7 +77,14 @@ var Game() => {
         }
         return true;
     }
-    var step(cmd) => motion.advance(scene.rig,1.0/60.0) && motion.state=="Run";
+    var step(cmd) => {
+        const ticks=import("tenon.engine.logic.runtime").value("ticks");
+        if (ticks<=0.0 || ticks!=ai.value("ticks") || cmd.pitch!=0.375) return false;
+        if (num(ticks)%2==1) {
+            if (ai.pending()!="Walk" || !ai.reply(num(ticks),true)) return false;
+        } else if (ai.pending()!="" || ai.value("count")!=ticks/2.0) return false;
+        return motion.advance(scene.rig,1.0/60.0) && motion.state=="Run";
+    }
     var pilot() => import("tenon.engine.gameplay.command").Command();
     var draw(id,capture) => scene.rig.commit(scene) && capture.render(id,scene);
     var audio(samples) => true;

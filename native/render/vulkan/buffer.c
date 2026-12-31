@@ -1,4 +1,4 @@
-#include "gpu.h"
+#include "present.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -37,7 +37,7 @@ bool buffer_create(Device* d, Buffer* b, VkDeviceSize size, VkBufferUsageFlags u
     if (!size)
         return false;
     if (b->size >= size)
-        return true; // Each buffer has one fixed purpose.
+        return true; /** Each buffer has one fixed purpose. */
     buffer_free(d, b);
     VkBufferCreateInfo info = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
                                .size = size,
@@ -64,7 +64,8 @@ bool buffer_create(Device* d, Buffer* b, VkDeviceSize size, VkBufferUsageFlags u
         goto fail;
     b->heap = d->memory.memoryTypes[type].heapIndex;
     if (host) {
-        b->cached = (d->memory.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) != 0;
+        b->cached =
+            (d->memory.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) != 0;
         b->coherent =
             (d->memory.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0;
         if (!VK_OK(vkMapMemory(d->device, b->memory, 0, VK_WHOLE_SIZE, 0, &b->mapped)))
@@ -93,14 +94,49 @@ bool buffer_sync(Device* d, Buffer* b, bool reading) {
                    : VK_OK(vkFlushMappedMemoryRanges(d->device, 1, &range));
 }
 
-// The full RT pipeline indexes contiguous vertices by primitive ID. Compare
-// aligned groups of 32 triangles in place, never reading write-combined memory.
-// An optional host mirror preserves the same behavior on discrete devices.
+/** The full RT pipeline indexes contiguous vertices by primitive ID. Compare
+ * aligned groups of 32 triangles in place, never reading write-combined memory.
+ * An optional host mirror preserves the same behavior on discrete devices. */
 bool buffer_vertices(Device* d, Buffer* b, const Vertex* data, size_t size) {
-    const size_t block = 32 * 3 * sizeof(Vertex);
-    const uint8_t* src = (const uint8_t*)data;
+    return buffer_changed(d, b, data, size, 32 * 3 * sizeof(Vertex));
+}
+
+/** The last successful frame already uploaded the geometry. Only compare the vertex spans
+ * whose material bindings changed, using the host mirror for write-combined device memory.
+ */
+bool buffer_bindings(Gpu* g, const Frame* f) {
+    Buffer* b = &g->vertices;
+    const size_t stride = 3 * sizeof(Vertex);
+    const size_t size = f->triangles * stride;
+    const uint8_t* src = (const uint8_t*)f->vertices;
     uint8_t* dst = b->mapped;
-    if (!dst || !size || size > b->size)
+    const uint8_t* last = b->cached ? dst : b->mirror;
+    if (!last || !dst || b->valid != size || f->bindings.count > BINDING_SPANS)
+        return buffer_vertices(&g->d, b, f->vertices, size);
+    b->written = 0;
+    for (unsigned i = 0; i < f->bindings.count; ++i) {
+        BindingSpan span = f->bindings.spans[i];
+        const size_t offset = stride * span.first, bytes = stride * (span.end - span.first);
+        if (!memcmp(last + offset, src + offset, bytes))
+            continue;
+        memcpy(dst + offset, src + offset, bytes);
+        if (b->mirror)
+            memcpy(b->mirror + offset, src + offset, bytes);
+        b->written += bytes;
+    }
+    if (!b->written || buffer_sync(&g->d, b, false))
+        return true;
+    b->valid = 0;
+    return false;
+}
+
+/** Upload only the changed blocks of a persistent read-only GPU input.
+ * @param block Comparison granularity in bytes.
+ */
+bool buffer_changed(Device* d, Buffer* b, const void* data, size_t size, size_t block) {
+    const uint8_t* src = data;
+    uint8_t* dst = b->mapped;
+    if (!dst || !src || !size || !block || size > b->size)
         return false;
     if (!b->cached && !b->mirror) {
         b->mirror = malloc(b->size);
@@ -127,15 +163,27 @@ bool buffer_vertices(Device* d, Buffer* b, const Vertex* data, size_t size) {
 bool commands_begin(Gpu* g) {
     VkCommandBufferBeginInfo info = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
                                      .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
-    return VK_OK(vkResetCommandPool(g->d.device, g->pool, 0)) &&
-           VK_OK(vkBeginCommandBuffer(g->cmd, &info));
+    if (!VK_OK(vkResetCommandPool(g->d.device, g->pool, 0)) ||
+        !VK_OK(vkBeginCommandBuffer(g->cmd, &info)))
+        return false;
+    if (g->profile.pool)
+        gpu_time_begin(g);
+    return true;
 }
 
 bool commands_submit(Gpu* g) {
     VkSubmitInfo info = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
                          .commandBufferCount = 1,
                          .pCommandBuffers = &g->cmd};
-    return VK_OK(vkEndCommandBuffer(g->cmd)) &&
-           VK_OK(vkQueueSubmit(g->d.queue, 1, &info, VK_NULL_HANDLE)) &&
-           VK_OK(vkQueueWaitIdle(g->d.queue));
+    VkLatencySubmissionPresentIdNV id;
+    latency_attribute(g, &info, &id);
+    if (!VK_OK(vkEndCommandBuffer(g->cmd)) ||
+        !VK_OK(vkQueueSubmit(g->d.queue, 1, &info, VK_NULL_HANDLE)) ||
+        !VK_OK(vkQueueWaitIdle(g->d.queue)))
+        return false;
+    if (g->profile.invocations.pending)
+        gpu_counter_collect(g);
+    if (g->profile.pool)
+        gpu_time_collect(g);
+    return true;
 }

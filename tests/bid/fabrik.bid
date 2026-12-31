@@ -1,0 +1,46 @@
+private var test=import("std.test");
+private var m=import("engine.core.math3");
+private var fk=import("engine.animation.motion");
+private var math=import("std.math");
+private var pole=[0.0,1.0,0.0];
+
+private var puppet() => {
+    var r=import("engine.animation.rig").Rig();
+    for (i in 0..5) {
+        r.skeleton.parents.push(i-1); r.skeleton.fixed.push(false);
+        for (v in [i==0 ? 0.0 : 1.0,0.0,0.0,0.0,0.0,0.0,1.0,1.0,1.0,1.0]) {
+            r.skeleton.rest.push(v);
+            r.pose.push(v);
+        }
+    }
+    return r;
+}
+private var point(r,i) => m.point(fk.joint(r,i),[0.0,0.0,0.0]);
+private var gap(a,b) => math.sqrt(m.dot(m.sub(a,b),m.sub(a,b)));
+
+var main() => {
+    var chain=import("engine.animation.fabrik").Chain();
+    const r=puppet();
+    const targets=[1.5,0.0,0.0,2.1,1.4,0.67,-1.5,0.5,1.0,0.0,0.0,0.0];
+    for (n in 0..4) {
+        const goal=[targets[n*3],targets[n*3+1],targets[n*3+2]];
+        r.reset();
+        test.assert(chain.solve(r,0,4,goal,pole,1.0),"solve four links");
+        test.assert(gap(point(r,4),goal)<0.0001 && chain.error<0.0001,"reach goal");
+        for (i in 0..4) test.assert(math.abs(gap(point(r,i),point(r,i+1))-1.0)<1e-8,"bone length");
+    }
+    const goal=[0.0,7.0,0.0];
+    r.reset();
+    test.assert(chain.solve(r,0,4,goal,pole,0.0) && point(r,4)[0]==4.0,"zero weight");
+    test.assert(chain.solve(r,0,4,goal,pole,1.0) && gap(point(r,4),[0.0,4.0,0.0])<1e-8 &&
+        math.abs(chain.error-3.0)<1e-8,"unreachable target");
+    r.reset();
+    test.assert(chain.solve(r,0,4,goal,pole,0.5) && math.abs(point(r,4)[1]-math.sqrt(8.0))<1e-8,
+        "partial weight applied once to local rotations");
+    r.skeleton.fixed.set(1,true);
+    test.assert(!chain.solve(r,0,4,goal,pole,1.0),"matrix node");
+    r.skeleton.fixed.set(1,false);
+    r.skeleton.parents.set(1,2);
+    test.assert(!chain.solve(r,0,4,goal,pole,1.0) && !chain.solve(r,4,0,goal,pole,1.0),"invalid chain");
+    return test.report();
+}

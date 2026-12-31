@@ -1,0 +1,109 @@
+/** Decode a rigid-body asset into an already open solver. Positions are metres,
+ * angular speeds and local XYZ rotations are degrees at the file boundary. */
+private var c=import("std.collections");
+private var keys=import("engine.animation.state_graph").keys;
+private var fields=import("engine.tml.fields");
+private var m=import("engine.core.math3");
+private var q=import("engine.animation.quaternion");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+private const names="|id|shape|mode|bone|position|rotation|mass|friction|bounce|velocity|angular|";
+
+var valid(v,limit) => math.abs(v[0])<=limit && math.abs(v[1])<=limit && math.abs(v[2])<=limit;
+var choice(name,options) => {
+    var i=0;
+    for (value in options) { if (name==value) return i; i++; }
+    return -1;
+}
+var direction(t,v) => [
+    t[0]*v[0]+t[1]*v[1]+t[2]*v[2],
+    t[4]*v[0]+t[5]*v[1]+t[6]*v[2],
+    t[8]*v[0]+t[9]*v[1]+t[10]*v[2]
+];
+var center(t) => [t[3],t[7],t[11]];
+var orientation(t) => q.basis([t[0],t[4],t[8]],[t[1],t[5],t[9]],[t[2],t[6],t[10]]);
+var rigid(t) => {
+    const x=[t[0],t[4],t[8]];
+    const y=[t[1],t[5],t[9]];
+    const z=[t[2],t[6],t[10]];
+    return valid(center(t),1e6) && math.abs(m.dot(x,x)-1.0)<1e-5 && math.abs(m.dot(y,y)-1.0)<1e-5 &&
+        math.abs(m.dot(z,z)-1.0)<1e-5 && math.abs(m.dot(x,y))<1e-5 &&
+        math.abs(m.dot(y,z))<1e-5 && math.abs(m.dot(x,z))<1e-5 && m.dot(m.cross(x,y),z)>0.9999;
+}
+
+var Bodies() => {
+    var ids=c.strings();
+    var handles=c.numbers();
+    var bones=c.strings();
+    var modes=c.numbers();
+    var count() => handles.length();
+    var find(name) => {
+        for (i in 0..this.count()) if (ids.get(i)==name) return i;
+        return -1;
+    }
+    var body(name) => {
+        const i=this.find(name);
+        return i<0 ? 0 : handles.get(i);
+    }
+    var clear(space) => {
+        for (i in 0..this.count()) space.remove(handles.get(this.count()-1-i));
+        handles.clear(); ids.clear(); bones.clear(); modes.clear();
+    }
+
+    private var create(space,f,shape,mode,pos,mass) => {
+        if (shape==0) {
+            const size=f.vec("size",one);
+            if (f.error!="" || !valid(size,100.0)) return 0;
+            for (v in size) if (v<0.001) return 0;
+            return space.box(mode,pos,size,mass);
+        }
+        const radius=f.number("radius",0.25);
+        if (f.error!="" || !(radius>=0.001 && radius<=50.0)) return 0;
+        if (shape==1) return space.sphere(mode,pos,radius,mass);
+        const length=f.number("length",0.5);
+        if (f.error!="" || !(length>=0.001 && length<=100.0)) return 0;
+        return space.capsule(mode,pos,radius,length,mass);
+    }
+
+    var add(space,doc,root) => {
+        if (doc.kind()!="object") return false;
+        var f=fields.Fields(doc);
+        const id=f.text("id","");
+        const bone=f.text("bone","");
+        const shape=choice(f.text("shape","box"),["box","sphere","capsule"]);
+        const mode=choice(f.text("mode","dynamic"),["static","dynamic","kinematic"]);
+        const suffix=shape==0 ? "size|" : (shape==1 ? "radius|" : "radius|length|");
+        if (id.trim()=="" || id.bytes()>128 || this.find(id)>=0 || shape<0 || mode<0 ||
+            !keys(doc,names+suffix) || bone.bytes()>512 || (bone!="" && bone.trim()=="")) return false;
+        if (bone!="") for (i in 0..this.count()) if (bones.get(i)==bone) return false;
+        const pos=f.vec("position",zero);
+        const rot=f.vec("rotation",zero);
+        const velocity=f.vec("velocity",zero);
+        const omega=f.vec("angular",zero);
+        const mass=f.number("mass",1.0);
+        const friction=f.number("friction",0.63);
+        const bounce=f.number("bounce",0.12);
+        if (f.error!="" || !(mass>=0.001 && mass<=1e5) || !valid(pos,1e4) || !valid(rot,36000.0) ||
+            !valid(velocity,1000.0) || !valid(omega,36000.0) ||
+            (mode==0 && (m.dot(velocity,velocity)>0.0 || m.dot(omega,omega)>0.0))) return false;
+        const t=m.compose(root,m.transform(pos,rot,one));
+        const p=center(t);
+        const old=space.friction;
+        const previous=space.bounce;
+        space.friction=friction;
+        space.bounce=bounce;
+        const key=this.create(space,f,shape,mode,p,mass);
+        space.friction=old;
+        space.bounce=previous;
+        if (key==0) return false;
+        const v=direction(root,velocity);
+        const w=direction(root,m.mul(omega,m.radians(1.0)));
+        if (!space.place(key,p,orientation(t)) || (mode!=0 && !space.velocity(key,v,w))) {
+            space.remove(key);
+            return false;
+        }
+        ids.push(id); bones.push(bone); modes.push(mode); handles.push(key);
+        return true;
+    }
+}

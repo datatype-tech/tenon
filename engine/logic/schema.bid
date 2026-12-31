@@ -1,0 +1,117 @@
+private var std=import("std");
+private var math=import("std.math");
+
+var name(key) => key.bytes()<=64 && import("engine.core.world").valid_name(key);
+private var one(value,choices) => value!="" && !value.contains("|") && choices.contains("|"+value+"|");
+var button(key) => one(key,"|jump|fire|dash|guard|pause|start|reset|mute|");
+var pin(kind) => one(kind,"|number|bool|axis|");
+var convert(kind,value) => {
+    if (kind=="bool") return value==0.0 ? 0.0 : 1.0;
+    if (kind=="axis") return value< -1.0 ? -1.0 : (value>1.0 ? 1.0 : value);
+    return value;
+}
+var axis(key) => one(key,"|move|aim|turn|pitch|");
+var condition(test,a,b) => {
+    if (test=="eq") return a==b;
+    if (test=="ne") return a!=b;
+    if (test=="lt") return a<b;
+    if (test=="le") return a<=b;
+    if (test=="gt") return a>b;
+    return a>=b;
+}
+
+var fields(doc,allowed) => {
+    if (doc.kind()!="object") return false;
+    var seen=import("std.collections").set();
+    for (i in 0..doc.length()) {
+        const k=doc.key(i);
+        if (!one(k,allowed) || seen.has(k)) return false;
+        seen.add(k);
+    }
+    return true;
+}
+
+/** Version 1 is a bounded control-flow language. No user code or file paths are evaluated. */
+var Node() => {
+    var id="";
+    var op="";
+    var key="";
+    var field="";
+    var slot="";
+    var test="";
+    var source="";
+    var wire="";
+    var scope="";
+    var argument="number";
+    var result="number";
+    var amount=0.0;
+    var next="";
+    var otherwise="";
+
+    var read(row) => {
+        if (!fields(row,"|id|op|key|field|slot|test|source|value|next|otherwise|x|y|scope|input|output|params|args|wire|operands|"))
+            return "expected a node with unique known fields";
+        var f=import("engine.tml.fields").Fields(row);
+        id=f.text("id","");
+        op=f.text("op","");
+        key=f.text("key","");
+        field=f.text("field","");
+        slot=f.text("slot","");
+        test=f.text("test","");
+        source=f.text("source","");
+        wire=f.text("wire","");
+        scope=f.text("scope","");
+        argument=f.text("input","number");
+        result=f.text("output","number");
+        amount=f.number("value",0.0);
+        next=f.text("next","");
+        otherwise=f.text("otherwise","");
+        const x=f.number("x",0.0);
+        const y=f.number("y",0.0);
+        if (f.error!="") return f.error;
+        if (!name(id)) return "invalid node id";
+        if (!math.finite(x) || !math.finite(y) || math.abs(x)>100000 || math.abs(y)>100000)
+            return "invalid graph coordinates";
+        if (!math.finite(amount) || math.abs(amount)>1000000.0) return "value outside +/-1000000";
+        if (!one(op,"|event|set|add|multiply|read|branch|command|show|place|surface|variant|texture|wait|function|call|return|math|if|"))
+            return "unknown operation";
+        if (f.has("scope") && (!name(scope) || op=="event" || op=="function" || op=="wait"))
+            return "invalid function scope";
+        if ((op!="function" && f.has("params")) || (op!="call" && f.has("args")))
+            return "unexpected named inputs";
+        if (op!="function" && (f.has("input") || f.has("output"))) return "unexpected pin type";
+        if (!pin(argument) || !pin(result)) return "unknown pin type";
+        if (op=="call" && !name(field)) return "a call requires a result variable";
+        if (op=="return" && (scope=="" || next!="")) return "return requires a function and no successor";
+        if ((op=="wait" || op=="return" || op=="if") && f.has("key")) return "unexpected key";
+        if (op!="branch" && f.has("test")) return "unexpected comparison";
+        if (op!="surface" && op!="variant" && op!="texture" && op!="place" && op!="read" && op!="call" && f.has("field")) return "unexpected field";
+        if ((op=="function" || op=="read" || (op=="event" && key!="timer" && key!="ui")) && f.has("value"))
+            return "unexpected value";
+        if (op!="wait" && op!="return" && op!="if" && !name(key)) return "expected a key";
+        if ((op=="math")!=f.has("operands")) return "expected operands only for calculations";
+        if (op=="math" && (f.has("value") || f.has("source") || f.has("next") || f.has("otherwise")))
+            return "calculations have no execution ports";
+        const accepts=op!="event" && op!="wait" && op!="read" && op!="function" && op!="math";
+        if (f.has("wire") && (!accepts || !name(wire) || f.has("source") || f.has("value")))
+            return "expected a single calculation input";
+        if (source!="" && (!name(source) || !accepts))
+            return "invalid variable source";
+        if (op=="event" && !button(key) && !one(key,"|tick|begin|timer|ui|")) return "invalid event";
+        if (op=="event" && key=="ui" && (amount<1 || amount>255 || amount!=math.floor(amount)))
+            return "UI event requires an integer action from 1 to 255";
+        if ((op=="wait" || (op=="event" && key=="timer")) &&
+            (amount<1 || amount>36000 || amount!=math.floor(amount))) return "expected 1..36000 ticks";
+        if (op=="read" && !(axis(field) || button(field) || field=="ui" || field=="tick"))
+            return "invalid input";
+        if (op=="command" && !(axis(key) || button(key))) return "invalid command";
+        if ((op=="variant" || op=="texture") && !name(field)) return "expected a named material";
+        if ((op=="texture")!=f.has("slot")) return "texture nodes alone require a slot";
+        if (op=="texture" && import("engine.render.parameters").map_slot(slot)<0) return "expected a texture slot";
+        if (op=="surface" && import("engine.render.parameters").signal(field)<0) return "expected a surface channel";
+        if (op=="place" && !one(field,"|x|y|z|")) return "expected a local axis";
+        if (op=="branch" && !one(test,"|eq|ne|lt|le|gt|ge|")) return "invalid comparison";
+        if (op!="branch" && op!="if" && otherwise!="") return "only branch nodes have a false output";
+        return "";
+    }
+}

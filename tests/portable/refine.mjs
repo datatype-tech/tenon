@@ -68,6 +68,22 @@ export async function refinement({load, result, script, gpu, call}) {
     assert.deepEqual(tracked,[8,9,10,11,12]);
     assert.deepEqual(frames.slice(-5).map(s=>s.film.coverage),[1,2,3,4,1]);
     console.log(motion.renderer,'TAA camera tracking',tracked);
+    if (gpu && motion.adapter==='fallback') {
+        /** The same software adapter stays available to explicit WebGPU. Auto skips compilation. */
+        const args='?demo=1&width=320&height=180&aa=off&rays=160&stride=1&ticks=7&no-audio=1&renderer=';
+        let reference;
+        for (const choice of ['software','auto']) {
+            await load(932,655,args+choice,1);
+            const state = await result();
+            assert.equal(state.renderer,'wasm-rt');
+            assert.equal(+state.ticks,7);
+            if (choice==='auto') assert.equal(state.adapterSkipped,'software');
+            const pixels=await script('document.querySelector("#world").toDataURL()');
+            assert.ok(pixels.length>2000);
+            reference ??= pixels;
+            assert.equal(pixels===reference,true,'Automatic software fallback changed the rendered frame');
+        }
+    }
 }
 
 async function resize({load,script,gpu,call,report}) {
@@ -82,8 +98,8 @@ async function resize({load,script,gpu,call,report}) {
     const before = await dimensions();
     assert.deepEqual(before.slice(0,3),[1280,720,112]);
     if (gpu) {
-        // Lower the player's live ray budget and check that the history
-        // allocation shrinks after changing the actual traced resolution.
+        /** Lower the player's live ray budget and check that the history
+         * allocation shrinks after changing the actual traced resolution. */
         const choose = async (rays,film) => {
             await script("(()=>{const r=document.querySelector('[name=rays]');r.value='"+rays+
                 "';r.dispatchEvent(new Event('input'));})()");

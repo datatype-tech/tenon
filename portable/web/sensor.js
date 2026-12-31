@@ -1,5 +1,5 @@
-// Resolve a separate sensor size without resizing the game, changing its
-// camera or selecting a different set of visible assets.
+/** Resolve a separate sensor size without resizing the game, changing its
+ * camera or selecting a different set of visible assets. */
 export function sensor(game,image,paths,english) {
     const width=document.getElementById('photo-width');
     width.title=english?'Photo width. Keeps the camera aspect ratio.':'照片宽度，保持相机画幅比例。';

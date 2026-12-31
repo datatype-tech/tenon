@@ -1,0 +1,94 @@
+.logic-editor{width:100%;height:100%;gap:0;background:var(--pane);overflow:hidden}
+.logic-tools,.logic-footer{padding:6px 9px;flex:none;overflow-x:auto}
+.logic-scope{padding:4px 9px;background:var(--pane);border-bottom:1px solid var(--line);flex:none}
+.logic-scope[hidden]{display:none}
+.logic-scope select{max-width:42%;height:26px}
+.logic-scope .small{min-width:0}
+.logic-tools{border-bottom:1px solid var(--line)}
+.logic-tools .mono{width:40px;text-align:center}
+.logic-tools select,.logic-footer select{min-width:78px;height:28px}
+.logic-footer{border-top:1px solid var(--line);font-size:12px}
+.logic-footer input{width:62px;flex:none}
+.logic-hint{color:var(--muted)}
+.logic-review{padding:6px 9px;gap:2px;flex:none;overflow:auto;border-top:1px solid var(--line);
+  background:var(--pane);font-size:12px}
+.logic-review[hidden]{display:none}
+.logic-review>.row{gap:5px;min-width:245px}
+.logic-review input[type=range]{cursor:ew-resize;min-width:35px;width:0;accent-color:var(--accent)}
+.logic-review .tiny,.logic-review .solid{height:26px;flex:none}
+.logic-review .small:not(.mono){color:var(--accent)}
+.logic-footer [aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.logic-record{overflow-wrap:anywhere;font-size:12px;gap:5px}
+.logic-record .solid{justify-content:flex-start}
+.logic-record .row .bright{flex:none;max-width:60%;overflow-wrap:anywhere}
+.logic-node.reviewed{box-shadow:0 0 0 3px var(--accent),0 0 18px #fba46a4f}
+@media(max-height:510px){.logic-review{padding-block:2px;gap:0}.logic-review .tiny{height:22px}}
+.logic-stage{position:relative;isolation:isolate;overflow:hidden;outline:none;touch-action:none;user-select:none;
+  background-color:#17181c;background-image:radial-gradient(circle,#414249 1px,transparent 1px);cursor:grab}
+.logic-stage:active{cursor:grabbing}
+.logic-plane{width:0;height:0;transform-origin:0 0}
+.logic-plane>svg{position:absolute;overflow:visible;pointer-events:none;fill:none;stroke:#88a3cb;stroke-width:2}
+.logic-plane path.negative{stroke:var(--red);stroke-dasharray:5 4}
+.logic-node{--node:var(--blue);position:absolute;width:184px;height:86px;border:1px solid #5b606c;
+  border-radius:9px;background:var(--lift);box-shadow:0 3px 10px #0005;cursor:move}
+.logic-node[data-op=event]{--node:var(--accent)}
+.logic-node[data-op=function],.logic-node[data-op=call]{--node:#bba3fa}
+.logic-node[data-op=return]{--node:#6ccda7}
+.logic-node:is([data-op=show],[data-op=place],[data-op=command]){--node:var(--green)}
+.logic-node:is([data-op=branch],[data-op=if],[data-op=wait]){--node:var(--violet)}
+.logic-node.ran{box-shadow:0 0 0 3px #78ddb077,0 0 26px #78ddb033}
+.logic-node.live{box-shadow:0 0 0 3px var(--green),0 0 22px #72c5957a}
+.logic-node[data-probe=break]::after,.logic-node[data-probe=watch]::after{
+  content:"";position:absolute;right:-5px;top:-5px;width:11px;height:11px;border-radius:50%;
+  background:var(--red);border:2px solid #222;pointer-events:none}
+.logic-node[data-probe=watch]::after{background:var(--blue)}
+.logic-observation{gap:5px;font-size:12px;font-variant-numeric:tabular-nums}
+#stage.split.logic-live #viewer{order:1;flex:1;height:100%}
+@media(max-width:900px){#stage.split.logic-live #viewer{height:auto;min-height:0}}
+@media(min-width:620px) and (max-width:900px) and (max-height:580px){
+  #stage.split.logic-live{flex-direction:row}
+  #stage.split.logic-live #game{height:100%}
+  #stage.split.logic-live #divider{height:100%;width:5px;cursor:col-resize}
+  #stage.logic-live .logic-tools .sep,#stage.logic-live .logic-tools .fill{display:none}
+  #stage.logic-live .logic-tools,#stage.logic-live .logic-footer{padding:4px;gap:3px;scrollbar-width:none}
+}
+.logic-node.selected{border-color:var(--accent);outline:1px solid var(--accent);z-index:1}
+.logic-title{width:100%;height:33px;padding:0 13px;font-size:12px;gap:6px;color:var(--node);
+  background:color-mix(in srgb,var(--node) 10%,var(--surface));border-radius:8px 8px 0 0;cursor:move}
+.logic-title .mono{text-align:right;color:var(--sub);font-size:11px}
+.logic-node code{position:absolute;left:14px;top:49px;right:20px;color:var(--white);font-size:13px}
+.logic-node.logic-with-pins code{top:39px;right:12px;font-size:12px}
+.logic-pin-label{position:absolute;left:14px;right:12px;top:60px;color:var(--sub);font-size:11px}
+.logic-node:is([data-op=branch],[data-op=if]) code{right:26px}
+.logic-node .logic-port{display:block;position:absolute;top:33px;left:-10px;width:18px;height:18px;
+  padding:0;border:3px solid var(--lift);border-radius:50%;background:var(--node);cursor:crosshair}
+.logic-node .out{left:auto;right:-10px}
+.logic-node:is([data-op=branch],[data-op=if]) .out{top:25px}
+.logic-node:is([data-op=branch],[data-op=if]) .out[data-edge=otherwise]{top:56px;background:var(--red)}
+.logic-port span{position:absolute;right:15px;top:-1px;font-size:10px;color:var(--sub)}
+.logic-node .logic-port:enabled:hover,.logic-node .logic-port[aria-pressed=true],.linking .logic-port.in{
+  background:var(--white);outline:2px solid var(--accent)}
+.logic-node[data-op=math]{--node:#70d7c4;background:linear-gradient(135deg,#202e32,var(--lift) 70%)}
+.logic-node .logic-port:is(.data-in,.data-out){background:var(--wire,#a4b4c9);transform:rotate(45deg);border-radius:5px}
+.logic-port[data-type=number],.logic-value-result[data-type=number]{--wire:#73d6c3}
+.logic-port[data-type=axis],.logic-value-result[data-type=axis]{--wire:#8ebcfa}
+.logic-port[data-type=bool],.logic-value-result[data-type=bool]{--wire:#edb67a}
+.logic-node .logic-port.data-in:disabled{opacity:.35;cursor:default}
+.logic-node .logic-port.available{outline:2px solid var(--wire,var(--accent));box-shadow:0 0 12px #60e4ce70}
+.logic-plane path.wire{stroke:#73d6c3;stroke-width:1.75;opacity:.95}
+.logic-plane path.wire.bool{stroke:#edb67a}
+.logic-plane path.wire.axis{stroke:#8ebcfa}
+.logic-value-label,.logic-value-result{position:absolute;left:14px;right:12px;color:var(--sub);font-size:11px;line-height:18px}
+.logic-value-result{bottom:5px;text-align:right;right:15px;color:var(--wire);font-variant-numeric:tabular-nums}
+.logic-node[data-op=call]:has(.data-in) code{top:52px}
+.logic-parameter{gap:6px;padding:8px;border:1px solid var(--line);border-radius:5px;background:var(--pane)}
+.logic-parameter .mono{min-width:0}
+.logic-parameter>.row:first-child{min-height:22px}
+.logic-field{gap:8px}
+.logic-field>span{width:60px;flex:none}
+.logic-field>input,.logic-field>select{width:0}
+@media(max-width:700px){
+  .logic-tools,.logic-footer{padding:5px;gap:4px}
+  .logic-hint,.logic-footer .sep{display:none}
+  .logic-tools .fill{flex:0}
+}

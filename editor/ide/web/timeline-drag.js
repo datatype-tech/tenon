@@ -4,8 +4,8 @@ import {write} from './timeline-sample.js'
 import {curvesOf} from './timeline-plot.js'
 import {insert} from './timeline-keys.js'
 
-// Keep the vertical extent fixed during a drag. Stage one cloned key until
-// release so preview jobs and undo history see a single, validated change.
+/** Keep the vertical extent fixed during a drag. Stage one cloned key until
+ * release so preview jobs and undo history see a single, validated change. */
 export function wire(plot,view,api){
     let drag
     const seconds=(e,s)=>view.quantize((e.clientX-s.rect.left-s.box.left)/s.width*view.data.duration,e.shiftKey)

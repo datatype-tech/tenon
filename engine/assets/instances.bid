@@ -3,10 +3,10 @@ private var gltf=import("engine.assets.gltf");
 private var names=import("engine.core.name_index");
 private var std=import("std");
 
-// Level loading only appends entities. Each decoded document therefore owns
-// one parent-first span, separate from any hand-written children of its root.
+/** Level loading only appends entities. Each decoded document therefore owns
+ * one parent-first span, separate from any hand-written children of its root. */
 var Instances() => {
-    // A director may take over the first actor and drive its rig procedurally.
+    /** A director may take over the first actor and drive its rig procedurally. */
     var lead=import("engine.animation.rig").Rig();
     private var files=names.Index();
     private var materials=names.Index();
@@ -28,8 +28,8 @@ var Instances() => {
             const label=std.result(props.get("label"));
             if (label.ok) tree.set_property(id,"label",label.value);
             if (tree.kind(i)=="model") {
-                // The first instance may itself have an override. Rebuild from
-                // the imported slot, never from that instance's current paint.
+                /** The first instance may itself have an override. Rebuild from
+                 * the imported slot, never from that instance's current paint. */
                 const source=props.get("source_slot");
                 tree.set_geometry(id,"model",base+source.integer());
                 tree.set_property(id,"source_slot",source);
@@ -39,8 +39,8 @@ var Instances() => {
         return "";
     }
 
-    // Only imported children in this particular load are affected. Explicit
-    // children in the TML and meshes belonging to other instances are separate.
+    /** Only imported children in this particular load are affected. Explicit
+     * children in the TML and meshes belonging to other instances are separate. */
     var place_bound(scene,root,folder,src,fields,library) => {
         if (!fields.has("material")) {
             if (fields.has("material_slot")) return "material_slot requires a shared material";

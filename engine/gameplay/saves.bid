@@ -12,8 +12,8 @@ private var key(name) => {
     return true;
 }
 
-// Versioning belongs to the game. A malformed or newer slot can be detected
-// without replacing it. Keys cannot escape the selected directory.
+/** Versioning belongs to the game. A malformed or newer slot can be detected
+ * without replacing it. Keys cannot escape the selected directory. */
 var Slots() => {
     var directory="";
     var init(dir) => { directory=dir; }

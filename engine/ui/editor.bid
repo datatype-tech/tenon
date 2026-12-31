@@ -3,8 +3,8 @@ private var math=import("std.math");
 private var units=import("engine.ui.units");
 private const capacity=32;
 
-// Single-line clipboard text. Preserve spaces, replace line breaks and tabs,
-// and discard control characters before applying the length limit.
+/** Single-line clipboard text. Preserve spaces, replace line breaks and tabs,
+ * and discard control characters before applying the length limit. */
 private var filter(value,a,b) => {
     if (b-a>32) {
         const mid=(a+b)/2;
@@ -25,8 +25,8 @@ private var filter(value,a,b) => {
 }
 var clean(value) => value.bytes()>4096 ? "" : filter(value,0,value.length());
 
-// Offsets exposed to callers are boundaries between display units. Snapshots
-// include selection direction. Undo after a paste restores the whole selection.
+/** Offsets exposed to callers are boundaries between display units. Snapshots
+ * include selection direction. Undo after a paste restores the whole selection. */
 var Line() => {
     private var data=units.Units();
     private var scratch=units.Units();
@@ -121,7 +121,7 @@ var Line() => {
         const left=data.slice(0,a); const right=data.slice(b,data.count());
         var size=math.min(scratch.count(),limit-data.count()+b-a+1);
         while (size>0 && scratch.offset(size)>room) size--;
-        // A combining mark or joiner can merge across a splice boundary.
+        /** A combining mark or joiner can merge across a splice boundary. */
         while (size>=0) {
             if (size==0 && (value!="" || a==b)) return false;
             const prefix=left+scratch.slice(0,size);

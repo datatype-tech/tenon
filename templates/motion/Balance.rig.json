@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "model": "Courier.glb",
+  "loop": true,
+  "body": {
+    "root": "Hips", "travel": 0.14, "pull": 0.15,
+    "iterations": 32, "tolerance": 0.0002,
+    "limits": [
+      {"bone": "Hips", "stiffness": 0.65, "angle": 18},
+      {"bone": "Spine", "stiffness": 0.3, "angle": 24},
+      {"bone": "Chest", "angle": 32},
+      {"bone": "ClavicleL", "angle": 42},
+      {"bone": "ClavicleR", "angle": 42}
+    ]
+  },
+  "controls": [
+    {
+      "type": "pin", "name": "Left grip", "bone": "HandL", "target": [0.22, 1.11, 0.38],
+      "pole": [0.75, 0.86, -0.22],
+      "keys": [
+        {"time": 0, "target": [0.22, 1.11, 0.38], "ease": "smooth"},
+        {"time": 0.9, "target": [0.34, 1.49, 0.56], "ease": "smooth"},
+        {"time": 1.8, "target": [0.22, 1.11, 0.38], "ease": "smooth"}
+      ]
+    },
+    {
+      "type": "pin", "name": "Right grip", "bone": "HandR", "target": [-0.22, 1.11, 0.38],
+      "pole": [-0.75, 0.86, -0.22],
+      "keys": [
+        {"time": 0, "target": [-0.22, 1.11, 0.38], "ease": "smooth"},
+        {"time": 0.9, "target": [-0.10, 1.49, 0.56], "ease": "smooth"},
+        {"time": 1.8, "target": [-0.22, 1.11, 0.38], "ease": "smooth"}
+      ]
+    },
+    {
+      "type": "pin", "name": "Plant L", "bone": "FootL", "target": [0.14, 0.129, -0.016],
+      "pole": [0.2, 0.52, 0.4], "lock": true
+    },
+    {
+      "type": "pin", "name": "Plant R", "bone": "FootR", "target": [-0.14, 0.129, -0.016],
+      "pole": [-0.2, 0.52, 0.4], "lock": true
+    }
+  ]
+}

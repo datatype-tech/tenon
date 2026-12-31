@@ -4,8 +4,8 @@ private var cost=import("engine.render.clusters.cost");
 
 private var corner(i,j) => i-i%3+(i+j)%3;
 
-// Corner adjacency is rebuilt after each pass. Heads and marks are reset only
-// for the current cluster so a small piece never scans an entire character.
+/** Corner adjacency is rebuilt after each pass. Heads and marks are reset only
+ * for the current cluster so a small piece never scans an entire character. */
 var Reducer() => {
     private var head=c.numbers();
     private var next=c.numbers();
@@ -48,8 +48,8 @@ var Reducer() => {
         }
     }
 
-    // The common link must consist of exactly the two opposite vertices.
-    // A third shared neighbor could turn an edge flip into overlapping faces.
+    /** The common link must consist of exactly the two opposite vertices.
+     * A third shared neighbor could turn an edge flip into overlapping faces. */
     private var compatible(to) => {
         if (degree.get(to/cost.stride)>32) return false;
         var count=0;
@@ -129,8 +129,8 @@ var Reducer() => {
         return n;
     }
 
-    // Sizes are expressed in indices. Keep capacity and rewrite the front
-    // of the work list on each pass, then publish only the live prefix.
+    /** Sizes are expressed in indices. Keep capacity and rewrite the front
+     * of the work list on each pass, then publish only the live prefix. */
     var simplify(data) => {
         var length=faces.length();
         const goal=3*math.max(48,num((length/3)*0.48));

@@ -1,8 +1,10 @@
 """Pack an exported Tenon browser editor into a native, offline executable."""
 import argparse
+from io import BytesIO
 import os
 from pathlib import Path
 import re
+import struct
 import subprocess
 import tempfile
 import zipfile
@@ -44,17 +46,52 @@ def resources(site):
     return paths
 
 
+def blocks(file):
+    """Split at compressed member boundaries without rewriting ZIP headers or checksums."""
+    data = file.read_bytes()
+    view = memoryview(data)
+    cursor = 0
+    if file.suffix == ".zip":
+        with zipfile.ZipFile(BytesIO(data)) as package:
+            for info in sorted(package.infolist(), key=lambda item: item.header_offset):
+                if info.compress_size < 4096:
+                    continue
+                header = info.header_offset
+                name, extra = struct.unpack_from("<HH", data, header + 26)
+                start = header + 30 + name + extra
+                end = start + info.compress_size
+                if not cursor <= header < start < end <= len(data):
+                    raise ValueError(f"Invalid ZIP member in {file.name}")
+                yield view[cursor:start]
+                yield view[start:end]
+                cursor = end
+    if cursor < len(data):
+        yield view[cursor:]
+
+
 def archive(folder, paths):
-    # The linker consumes the files verbatim. The HTTP host has no dependency
-    # on the directory next to the executable, or on the working directory.
-    entries = []
+    """Store identical bytes once while serving every resource in its original order."""
+    entries, slices, offsets = [], [], {}
     with (folder / "site.bin").open("wb") as stream:
         for name, file in paths.items():
-            data = file.read_bytes()
-            entries.append(f'    {{"/{name}", "{TYPES[file.suffix]}", {stream.tell()}u, {len(data)}}},')
-            stream.write(data)
+            first, size = len(slices), 0
+            for block in blocks(file):
+                offset = offsets.get(block)
+                if offset is None:
+                    offset = stream.tell()
+                    offsets[block] = offset
+                    stream.write(block)
+                if first < len(slices) and sum(slices[-1]) == offset:
+                    slices[-1][1] += len(block)
+                else:
+                    slices.append([offset, len(block)])
+                size += len(block)
+            entries.append(f'    {{"/{name}", "{TYPES[file.suffix]}", {first}u, {size}}},')
+    parts = "\n".join(f"    {{{start}u, {size}}}," for start, size in slices)
     table = "\n".join(entries)
-    (folder / "files.h").write_text("static const Resource files[] = {\n" + table + "\n};\n")
+    (folder / "files.h").write_text(
+        f"static const Slice slices[] = {{\n{parts}\n}};\n"
+        f"static const Resource files[] = {{\n{table}\n}};\n")
     (folder / "site.S").write_text(
         '#ifdef _WIN32\n.section .rdata,"dr"\n#else\n.section .rodata\n#endif\n'
         '.balign 16\n.global tenon_archive\ntenon_archive:\n.incbin "site.bin"\n'
@@ -78,17 +115,22 @@ def bundle(output, target, binary, paths):
     for path, source in paths.items():
         if path.startswith("game/licenses/"):
             files[path[5:]] = source.read_bytes()
+        elif re.fullmatch(r"template-[a-z]+\.zip", path):
+            with zipfile.ZipFile(source) as template:
+                credit = "assets/CREDITS.txt"
+                if credit in template.namelist():
+                    files[f"licenses/{source.stem}.txt"] = template.read(credit)
     if "licenses/Tenon.txt" not in files or "licenses/BID.txt" not in files:
         raise ValueError("Missing runtime licenses")
     def link(match):
         page = match[1]
-        if page in {"video.md", "ide.md"}:
+        if page in {"video.md", "ide.md", "ide-cinema.md", "ide-workspace.md"}:
             return match[0]
         if page == "offline-editor.md":
             return "](README.md"
         return "](https://github.com/datatype-tech/tenon/blob/main/guides/" + page
 
-    for doc in ("offline-editor", "video", "ide"):
+    for doc in ("offline-editor", "video", "ide", "ide-cinema", "ide-workspace"):
         text = (repo / f"guides/{doc}.md").read_text(encoding="utf8")
         if doc == "offline-editor":
             text = text.split("## 在源码目录生成")[0]

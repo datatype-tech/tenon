@@ -1,0 +1,76 @@
+private var list=import("std.collections");
+private var mesh=import("engine.render.mesh");
+private var math=import("std.math");
+
+/** Create a root-level primitive with the material slot of this region.
+ * The owner domain may be absent in games retaining all scene allocations.
+ */
+private var create(world,name,kind,material,slices,pose,initial) => {
+    const slot=world.finishes.get(material);
+    if (slot<0 || world.find(name)>=0) return -1;
+    const id=world.spawn(name,0);
+    if (id<=0) return -1;
+    if (world.set_geometry(id,kind,slot) && (slices==0 || world.tessellate(id,slices)) &&
+        (!initial || import("engine.assets.carry_motion").place(world,id,pose))) return id;
+    world.destroy(id);
+    return -1;
+}
+
+private var build(domain,world,name,kind,material,slices,pose,initial) => {
+    if (domain.ready() && !domain.enter()) return -1;
+    const id=create(world,name,kind,material,slices,pose,initial);
+    if (domain.ready() && !domain.leave()) return -1;
+    return id;
+}
+
+/** Spawn recipes live outside the temporary region. A positive handle is owned only in
+ * the current cell, -1 means deferred and 0 marks an intentionally retired name.
+ */
+var Roster() => {
+    private var kinds=list.strings();
+    private var finishes=list.strings();
+    private var segments=list.numbers();
+    private var ids=list.numbers();
+    var clear() => { kinds.clear(); finishes.clear(); segments.clear(); ids.clear(); }
+    var owns(i) => i>=0 && i<ids.length() && kinds.get(i)!="";
+    var retired(i) => this.owns(i) && ids.get(i)==0;
+    var matches(i,id) => !this.owns(i) || (id>0 && ids.get(i)==id);
+
+    /** @return A fresh handle, leaving authored entities and the registration table intact on failure. */
+    var spawn(domain,world,i,name,kind,material,pose,slices) => {
+        if (!mesh.supported(kind) || pose.length()!=12 || name.bytes()>194 || material.bytes()>194) return -1;
+        for (v in pose) if (!math.finite(v)) return -1;
+        if (slices!=0 && (!(slices>=8 && slices<=256) || num(slices)!=slices || num(slices)%8!=0 ||
+            (kind!="sphere" && kind!="torus" && kind!="ring" && kind!="cylinder"))) return -1;
+        const id=build(domain,world,name,kind,material,slices,pose,true);
+        if (id<=0) return -1;
+        while (ids.length()<=i) {
+            ids.push(0);
+            kinds.push("");
+            finishes.push("");
+            segments.push(0);
+        }
+        ids.set(i,id);
+        kinds.set(i,kind.slice(0,kind.length()));
+        finishes.set(i,material.slice(0,material.length()));
+        segments.set(i,num(slices));
+        return id;
+    }
+
+    /** Resolve the incoming material by name. Never adopt a colliding authored object. */
+    var restore(domain,world,i,name) => {
+        if (!this.owns(i)) return world.find(name);
+        if (ids.get(i)==0) return -1;
+        const id=build(domain,world,name,kinds.get(i),finishes.get(i),segments.get(i),
+            import("engine.core.math3").identity(),false);
+        ids.set(i,id);
+        return id;
+    }
+    var remove(world,i,retire) => {
+        if (!this.owns(i) || ids.get(i)==0) return false;
+        const id=ids.get(i);
+        if (id>0 && world.valid(id) && !world.destroy(id)) return false;
+        ids.set(i,retire ? 0 : -1);
+        return true;
+    }
+}

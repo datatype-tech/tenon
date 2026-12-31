@@ -1,0 +1,84 @@
+/** Each runtime obstacle owns a list of covered cells. The reference counts
+ * are independent of authored costs and shared by existing navigation queries. */
+private var c=import("std.collections");
+
+var Layer() => {
+    private var depth=c.numbers();
+    private var heads=c.numbers();
+    private var sizes=c.numbers();
+    private var ids=c.numbers();
+    private var links=c.numbers();
+    private var stats=c.numbers();
+    private var selected=c.numbers();
+    private var prior=c.numbers();
+
+    /** Free list, live memberships, number of cells tested by the last edit. */
+    var init() => { stats.push(-1); stats.push(0); stats.push(0); }
+    var covered(cell) => depth.length()>0 && depth.get(cell)>0;
+    var count(id) => id>=0 && id<sizes.length() ? sizes.get(id) : 0;
+    var tested() => stats.get(2);
+    var memberships() => stats.get(1);
+
+    /** Return -1 on an invalid edit, 0 on unchanged traversability, 1 on a changed route graph. */
+    var move(id,body,surface,index,weights) => {
+        if (id<0 || id>=1024 || !body.valid()) return -1;
+        selected.clear();
+        const visits=index.query(surface,body,selected);
+        const total=this.memberships()-this.count(id)+selected.length();
+        if (total>1048576) return -1;
+        stats.set(2,visits);
+        if (selected.length()==0 && this.count(id)==0) return 0;
+        while (heads.length()<=id) { heads.push(-1); sizes.push(0); }
+        while (depth.length()<weights.length()) depth.push(0);
+        return this.apply(id,total,weights);
+    }
+
+    var erase(id,weights) => {
+        if (id<0 || id>=1024) return -1;
+        stats.set(2,0);
+        if (this.count(id)==0) return 0;
+        selected.clear();
+        return this.apply(id,this.memberships()-this.count(id),weights);
+    }
+
+    /** Cells covered both before and after keep their counts. Negative values
+     * mark the previous membership only during this synchronous transaction. */
+    private var apply(id,total,weights) => {
+        prior.clear();
+        var changed=false;
+        var node=heads.get(id);
+        var available=stats.get(0);
+        while (node>=0) {
+            const cell=ids.get(node);
+            prior.push(cell);
+            depth.set(cell,-depth.get(cell));
+            const next=links.get(node);
+            links.set(node,available); available=node;
+            node=next;
+        }
+        var head= -1;
+        for (cell in selected) {
+            const old=depth.get(cell);
+            if (old==0 && weights.get(cell)!=0) changed=true;
+            depth.set(cell,old<0 ? -old : old+1);
+            if (available>=0) {
+                node=available; available=links.get(node);
+                ids.set(node,cell); links.set(node,head);
+            } else {
+                node=ids.length();
+                ids.push(cell); links.push(head);
+            }
+            head=node;
+        }
+        for (cell in prior) {
+            const old=depth.get(cell);
+            if (old<0) {
+                depth.set(cell,-old-1);
+                if (old== -1 && weights.get(cell)!=0) changed=true;
+            }
+        }
+        heads.set(id,head); sizes.set(id,selected.length());
+        stats.set(0,available); stats.set(1,total);
+        return changed ? 1 : 0;
+    }
+}

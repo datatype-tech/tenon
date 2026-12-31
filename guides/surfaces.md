@@ -2,6 +2,8 @@
 
 在 [Tenon Editor](ide.md) 打开一个关卡，选中物体后点检查器的「材质编辑器」。如果当前窗口在写 Bid，可以从左上角工程菜单或命令面板进入。编辑器会回到上一次打开的关卡。
 
+在参数面板打开[材质节点图](material-graphs.md)，可将程序纹理、贴图采样与数学运算接到 PBR 输出，预览整张图或单个节点。
+
 ## 用一个副本试效果
 
 1. 打开子午庭，在层级选中 `Floor`。它使用共享材质 `Pavers`。左侧列表里显示每个材质的引用数量，下方列出当前材质的使用者。
@@ -57,6 +59,132 @@ TML 中的共享材质必须先声明再引用。如果现有声明位于目标�
 level Stage {
     entity Brass { type=material; material_file="../finishes/Gold.material.json"; }
     entity Ornament { type=torus; material=Brass; }
+}
+```
+
+## 在关卡中创建材质实例
+
+想让一只花瓶换釉色，又继续使用同一份金线、图案和法线贴图，可以为它建一个关联实例。
+
+1. 给物体绑定一个材质文件。选中物体，点「调整材质绑定」，在底部选「新建关联实例」，填写关卡内唯一的名称。
+2. 修改「节点常量」中的颜色或数值，也可以调金属度、粗糙度等表面参数。橙色标出当前覆盖项。其余参数会在重新加载时从文件读取。
+3. 点「对比源材质」。在相同的灯光、镜头和采样下，左侧显示源文件，右侧显示实例。拖动分隔线或用下方滑块改变对比范围，双击分隔线回到中间。移动分隔线会复用已有的两张图。
+4. 点「应用到关卡」，按 Ctrl S。下次打开时选择「编辑实例参数」，可用字段旁的还原按钮恢复单项继承。点「全部继承」并应用会移除所有覆盖，保留名称和物体绑定。
+
+例如在上面的关卡中补充以下声明，第二件装饰会使用更粗糙的表面。修改外部文件的金属度，两件装饰都会更新。
+
+```text
+entity MatteBrass {
+    type=material;
+    material_file="../finishes/Gold.material.json";
+    material_params="{\"roughness\":0.68}";
+}
+entity Ring { type=torus; material=MatteBrass; pos=2,0,0; }
+```
+
+`material_params` 是转义后的非空 JSON 对象，解码后最多 16 KiB。支持 `color`、`tint`、`emission`、`roughness`、`metallic`、`transmission`、`ior`、`scale` 和 `amount`。还可用 `nodes` 按名称覆盖 1 到 64 个 `value` 或 `color` 节点。例如 `{"nodes":{"Glaze":[0.6,0.03,0.01],"Rough":0.45}}` 要求源文件包含对应名称和类型的常量。各分量在 −1024 到 1024 之间。
+
+关卡实例还可覆盖[法线、遮蔽、透光和透明参数](material-instances.md#可覆盖的字段)。贴图路径、连线和运算符由材质文件决定。重命名或删除被覆盖的节点前，先在相关关卡恢复该项继承。移动源文件请使用资源管理器。节点常量在加载时求值。运行中可以用下面的接口更新表面参数。
+
+## 在多个关卡复用子材质
+
+打开 `.material.json` 的可视化面板，点「派生实例」。若父材质有未保存的改动，先保存再继续。在新文件的「继承链」里可逐级打开父文件。「对比源材质」用相同镜头对照直接父级。橙色字段可以单项还原，「全部继承」保留父级链接。保存后可继续派生或绑定到其他关卡。
+
+例如将下面的文件和 [Celadon.material.json](../samples/levels/Celadon.material.json) 放在同一目录，起名为 `Copper.material.json`。在关卡中用 `material_file="Copper.material.json"` 引用它。
+
+```json
+{
+  "version": 1,
+  "parent": "Celadon.material.json",
+  "params": {"metallic": 0.29, "nodes": {"Glaze": [0.71, 0.13, 0.03]}}
+}
+```
+
+每个文件限 64 KiB。`parent` 和图片路径相对声明它们的文件。子材质可以[替换父级已有的六种静态贴图](material-instances.md)。`params` 使用与 `material_params` 相同的参数，直接写为对象，无覆盖时省略。根材质之上最多派生八层，同名参数取更靠近子级的值，最后再应用关卡覆盖。每层都要通过校验。节点图只在加载最终材质时烘焙一次。
+
+## 切换整套材质
+
+在「场景」模板中打开关卡，再进入游戏逻辑图。从「开始游戏」连接「切换材质」，把目标物体设为 `Amber`，共享材质选 `Bronze`，数值填 1。「模拟一帧」之后，点「对比材质效果」，拖动分隔线对照玻璃球和青铜球。取消勾选 `Amber` 即可对照原始绑定。
+
+下面的规则在开始时换成青铜，按下重置时还原。已载入的颜色、纹理、法线、透明度、图案和材质图输出随绑定一起切换。其他使用原始玻璃的物体不受影响。
+
+```json
+{
+  "version": 1,
+  "nodes": [
+    {"id":"Start","op":"event","key":"begin","next":"Gild"},
+    {"id":"Gild","op":"variant","key":"Amber","field":"Bronze","value":1},
+    {"id":"Reset","op":"event","key":"reset","next":"Restore"},
+    {"id":"Restore","op":"variant","key":"Amber","field":"Bronze","value":0}
+  ]
+}
+```
+
+`variant` 的非零输入选择 `field` 指定的共享材质。零恢复最初的绑定，包含原本写在物体上的局部材质。一个物体只保留最后执行的选择。物体离开分区后，规则会等待它按同名重新载入。找不到指定材质时先用原绑定。切换优先于按物体名写入材质参数，写入会影响同用新材质的其他物体。只想改变一件物体的参数时，请为它创建独立实例。
+
+在 Bid 中调用 `scene.world.variant(scene.world.find("Amber"),"Bronze")`，第二个参数传空字符串可以恢复。无效句柄、没有表面槽的实体或未知材质名会返回 `false`，保留上次绑定。显式设置几何时会重新确定材质槽。连续选择同一材质会复用现有绑定。规则预览仅处理当前关卡中可定位的几何体和材质声明。
+
+## 切换单个贴图槽
+
+只想换一张贴图时，在层级中选中共享材质。检查器的「贴图来源」列出当前关卡中有对应原图的材质。选「材质自身」移除引用。视口会在提交前检查新绑定，Ctrl Z 撤销，Ctrl S 保存。所有使用该材质的物体一起更新。需要单独修改一个物体时，先给它建立独立的共享声明。
+
+| 通道 | 关卡初始来源 | 逻辑图 `slot` 或 Bid 参数 |
+| --- | --- | --- |
+| 基础色及图像透明度 | `albedo_source` | `albedo_map` |
+| 金属度和粗糙度 | `metal_rough_source` | `metal_rough_map` |
+| 自发光 | `emissive_source` | `emissive_map` |
+| 法线 | `normal_source` | `normal_map` |
+| 环境遮蔽 | `occlusion_source` | `occlusion_map` |
+
+在场景模板中加入示例资源 `samples/levels/Celadon.material.json`，文件和关卡放在同一目录。在关卡内声明 `entity Flutes {type=material; material_file="Celadon.material.json";}`。选中 `Marble`，打开逻辑图，插入「切换贴图」节点。目标材质填 `Marble`，来源材质填 `Flutes`，贴图槽选「基础色」。运行时只会更新原材质的同名贴图，原先的表面参数继续生效。
+
+```json
+{"version":1,"nodes":[
+  {"id":"Start","op":"event","key":"begin","next":"Glaze"},
+  {"id":"Glaze","op":"texture","key":"Marble","field":"Flutes","slot":"albedo_map","value":1},
+  {"id":"Reset","op":"event","key":"reset","next":"Original"},
+  {"id":"Original","op":"texture","key":"Marble","field":"Flutes","slot":"albedo_map","value":0}
+]}
+```
+
+在 Bid 中调用 `import("engine.render.parameters").route(scene,"Marble","albedo_map","Flutes")`。项目代码使用 `tenon.engine.render.parameters`。传空字符串恢复关卡初始来源，传目标材质自身名称使用未经重定向的原图。返回 `false` 表示选择无效，已有绑定保持原状。规则的非零输入采用最后一次选择，零或来源缺失时恢复初始设置，目标不在当前分区时暂缓应用。
+
+每个来源读取原始静态图片、材质图生成的贴图或 TVT 流送贴图。两个材质可以交换贴图，没有递归查找。来源提供采样方式、UV 变换和贴图增益，目标保留透明模式、不透明度和裁切阈值。贴图共用像素和 mip 链。投影方式或投影缩放改变时，桌面渲染器重新生成几何体的贴图坐标。流送贴图的请求、共享和恢复规则见[切换贴图来源](mip-streaming.md#切换贴图来源)。
+
+## 用游戏逻辑改变材质
+
+以「场景」模板为例。打开关卡后进入[游戏逻辑](visual-rules.md)，从「开始游戏」添加「材质参数」，目标填 `Bronze`，参数选择粗糙度，数值填 0.8。模拟一帧，检查器会列出 `Bronze.roughness` 的输出值。点「运行到此」可在游戏实际执行时暂停，对照效果。模拟、暂停和回放都保留材质文件及原关卡。
+
+在「模拟结果」或「执行回看」中点「对比材质效果」。左侧显示当前关卡原貌，右侧显示到这一步为止的材质输出。点击右侧列表的复选框可以暂时排除单个通道。取消全部通道后会复用原图。退出预览不会修改规则、材质或关卡。
+
+对比使用上次打开的关卡视口和已保存的外部材质。若改过关卡源码，请先重新打开视口。可预览当前关卡声明的共享材质和普通几何体。编辑器会标出未加载或无法定位的目标。位移、物理、动画与脚本改动请通过实际试玩查看。
+
+下面的规则根据摇杆输入改变灯的绿色发光分量。可将内容保存为 `assets/tenon.logic.json`，已有规则图请用编辑器追加节点。
+
+```json
+{
+  "version": 1,
+  "nodes": [
+    {"id":"Frame","op":"event","key":"tick","next":"Input"},
+    {"id":"Input","op":"read","key":"pressure","field":"aim","next":"Power"},
+    {"id":"Power","op":"surface","key":"Light","field":"emission.g","source":"pressure"}
+  ]
+}
+```
+
+`field` 支持 `color`、`tint`、`emission` 的 `.r`、`.g`、`.b` 线性分量，以及 `metallic`、`roughness`、`transmission`、`ior`、`scale`、`amount`。每项会限制到有效范围。折射率是 1 到 4，缩放为 0.000001 到 10000，自发光为 0 到 10000，其余为 0 到 1。图案开启时才能看出染色和强度的变化。材质图中的常量也能接收信号。`node.Rough` 修改数值，`node.Glaze.r` 修改颜色的红色分量。请参阅[可运行的釉面示例和批量更新接口](material-inputs.md)。
+
+目标填材质名称会同时影响它的所有使用者。填普通网格名会写入它当前使用的材质，同一材质的其他物体也会更新。如果只想改变一个物体，先为它新建实例。导入模型请使用已绑定的材质声明名。每个目标和字段保留最近一次写入，临时卸载的目标在重新加载后按名绑定。避免用不同别名驱动同一参数。
+
+也可以直接在游戏的 Bid 脚本中调用。下例的 `scene` 是已加载的场景。读不到参数会返回传入的备用值，写入成功返回 `true`。
+
+```bid
+private var surface=import("tenon.engine.render.parameters");
+
+var polish(scene) => {
+    const old=surface.get(scene,"Bronze","roughness",0.5);
+    return surface.set(scene,"Bronze","roughness",old*0.8) &&
+           surface.rgb(scene,"Light","emission",[3.6,1.2,0.25]);
 }
 ```
 

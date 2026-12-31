@@ -1,0 +1,132 @@
+private var list=import("std.collections");
+private var schema=import("engine.logic.schema");
+private var operation=import("engine.logic.operations");
+private var math=import("std.math");
+
+/** Parse pure nodes alongside statements, then link their inputs to local or scratch slots. */
+var Values() => {
+    var plan=import("engine.logic.data_plan").Plan();
+    private var primary=list.strings();
+    private var first=list.numbers();
+    private var names=list.strings();
+    private var wires=list.strings();
+    private var channels=list.strings();
+    private var constants=list.doubles();
+    private var slots=list.numbers();
+
+    private var add(item,kind) => {
+        if (!schema.fields(item,"|source|value|input|wire|") || item.length()!=1)
+            return "expected a single variable, value, command input or wire";
+        var f=import("engine.tml.fields").Fields(item);
+        const source=f.text("source","");
+        const wire=f.text("wire","");
+        const channel=f.text("input","");
+        const number=f.number("value",0.0);
+        if (f.error!="") return f.error;
+        if (f.has("source") && !schema.name(source)) return "invalid calculation variable";
+        if (f.has("wire") && !schema.name(wire)) return "invalid calculation wire";
+        if (f.has("input")) {
+            if (!schema.button(channel) && !schema.axis(channel) && channel!="ui" && channel!="tick")
+                return "unknown command input";
+            if (!operation.accepts(kind,operation.channel(channel))) return channel+": expected "+kind;
+        }
+        if (!math.finite(number) || math.abs(number)>1000000.0) return "operand outside +/-1000000";
+        names.push(source);
+        channels.push(channel);
+        wires.push(wire);
+        constants.push(number);
+        slots.push(-1);
+        return "";
+    }
+
+    var read(n,row) => {
+        const op=n.op=="math" ? operation.code(n.key) : -1;
+        plan.codes.push(op);
+        primary.push(n.wire);
+        first.push(names.length());
+        if (n.op!="math") return "";
+        if (op<0) return "unknown calculation";
+        const data=row.get("operands");
+        if (data.kind()!="array" || data.length()!=operation.arity(op)) return "wrong operand count";
+        for (j in 0..data.length()) {
+            const error=this.add(data.at(j),operation.expected(op,j));
+            if (error!="") return error;
+        }
+        return "";
+    }
+
+    var assign(i,index,labels) => {
+        const op=plan.codes.get(i);
+        if (op<0) return;
+        for (p in 0..operation.arity(op)) {
+            const k=first.get(i)+p;
+            const key=names.get(k);
+            if (key=="") continue;
+            if (!index.has(key)) {
+                index.put(key,labels.length());
+                labels.push(key);
+            }
+            slots.set(k,index.get(key));
+        }
+    }
+
+    private var kind(i,op,key,layout) => {
+        if (op=="call") return layout.arguments.get(layout.callees.get(i));
+        if (op=="return") return layout.results.get(layout.owners.get(i));
+        if (op=="command") return operation.channel(key);
+        if (op=="if" || op=="show") return "bool";
+        return op=="set" ? "any" : "number";
+    }
+
+    /** Each instruction owns one combined program for its positional and named inputs. */
+    var bind(ids,labels,ops,keys,sources,layout) => {
+        plan.base=layout.labels.length();
+        for (i in 0..ops.length()) {
+            plan.open();
+            if (primary.get(i)!="") {
+                const type=this.kind(i,ops.get(i),keys.get(i),layout);
+                const slot=plan.connect(ids,layout.owners,i,primary.get(i),type);
+                if (slot<0) return labels.get(i)+": "+plan.error;
+                sources.set(i,slot);
+            }
+            if (ops.get(i)=="call" && !layout.pins.link(i,ids,layout.owners,plan))
+                return labels.get(i)+": "+plan.error;
+            const op=plan.codes.get(i);
+            if (op<0) continue;
+            for (j in 0..operation.arity(op)) {
+                const k=first.get(i)+j;
+                if (wires.get(k)=="") continue;
+                const slot=plan.connect(ids,layout.owners,i,wires.get(k),operation.expected(op,j));
+                if (slot<0) return labels.get(i)+": "+plan.error;
+                slots.set(k,slot);
+            }
+        }
+        return plan.compile();
+    }
+
+    private var load(k,registers,command,tick) => {
+        const slot=slots.get(k);
+        if (slot>=0) return registers.get(slot);
+        if (channels.get(k)=="") return constants.get(k);
+        return import("engine.logic.input").read(command,channels.get(k),tick);
+    }
+
+    /** Execute after the previous statement has committed and before creating a call frame. */
+    var evaluate(i,registers,command,tick,watch) => {
+        var observed=false;
+        const end=plan.begin.get(i+1);
+        for (p in plan.begin.get(i)..end) {
+            const node=plan.program.get(p);
+            const op=plan.codes.get(node);
+            const n=operation.arity(op);
+            const k=first.get(node);
+            const a=this.load(k,registers,command,tick);
+            const b=n>1 ? this.load(k+1,registers,command,tick) : 0.0;
+            const c=n>2 ? this.load(k+2,registers,command,tick) : 0.0;
+            const result=operation.apply(op,a,b,c);
+            registers.set(plan.base+node,result);
+            if (watch==node) observed=true;
+        }
+        return observed;
+    }
+}

@@ -1,0 +1,8 @@
+Counterform / 对影
+
+Marble Bust 01 by Rico Cilliers, provided by Poly Haven under CC0.
+https://polyhaven.com/a/marble_bust_01
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The source glTF and textures are in marble_bust_01.
+Marble.tvg is the mesh baked with Tenon. Both statues use this file.

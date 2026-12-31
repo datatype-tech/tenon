@@ -1,0 +1,70 @@
+/** The two panes scroll independently at desktop sizes. Compact windows use one reading order. */
+dialog.collection{width:min(1120px,calc(100vw - 42px));max-height:92dvh;padding:0;gap:0;overflow:hidden}
+.collection .modal-header{height:53px;padding:0 16px 0 22px;border-bottom:1px solid var(--line)}
+.project-language{font-size:12px;color:var(--sub);background:none;gap:6px;padding-inline:10px}
+.project-hub{display:grid;grid-template-columns:26% minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;min-height:0}
+.project-hub>p{grid-column:1/-1;padding:13px 22px;border-top:1px solid var(--line);margin:0}
+.project-hub h3{font-size:14px;line-height:1.5;letter-spacing:.02em;font-weight:600;color:var(--white);margin:0}
+.local-projects,.preset-area{min-height:0;min-width:0;display:flex;flex-direction:column;gap:14px;padding:19px 21px}
+.local-projects{background:#1c1d22;border-right:1px solid var(--line);padding-right:17px}
+.local-projects h3{min-height:29px}
+.local-projects input{width:100%;height:32px;font-size:12px}
+.local-projects .scroller{min-height:46px;gap:5px;margin:0 -7px}
+.project-row{padding:3px;gap:0;border-radius:5px;flex:none}
+.project-row:has(:disabled){background:#ffffff0b}
+.project-row .fill{height:auto;text-align:left;padding:7px 4px;gap:9px;justify-content:flex-start}
+.project-row button:disabled{opacity:1}
+.project-row button:disabled .icon{color:var(--accent)}
+.project-row button span.stack{gap:4px;padding:0}
+.project-row button .small{font-size:11px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.project-choices{display:flex;flex-direction:column;gap:3px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
+.project-choices button{justify-content:flex-start;gap:10px;background:none;text-align:left;min-height:34px}
+.project-choices .icon{color:var(--sub)}
+.preset-area{gap:16px;background:#17181c}
+.preset-heading{min-height:30px}
+.preset-filters{gap:2px}
+.preset-filter{padding:0 12px;color:var(--sub);font-size:12px}
+.preset-filter[aria-pressed=true]{background:#383a40;color:var(--white)}
+.preset-grid{display:grid;align-content:start;grid-auto-rows:max-content;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px 11px;
+  padding:3px;margin:-3px;height:min(62dvh,474px);min-height:0}
+.preset-grid button{display:block;border:1px solid #3c3e44;border-radius:6px;overflow:hidden;height:auto;
+  padding:0;background:#232429;text-align:left}
+.preset-grid .preset-card:is(:hover,:focus-visible){border-color:var(--accent);background:#323339}
+.preset-card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#1a1b20}
+.preset-card .row{min-height:36px;justify-content:space-between;gap:5px;padding:9px 10px}
+.preset-card .bright{font-size:13px;font-weight:580}
+.preset-card .small{font-size:11px}
+.project-hub:lang(en) .preset-card .row{display:grid;gap:3px;align-items:center;padding-block:6px}
+.project-hub:lang(en) .preset-grid{height:min(66dvh,524px)}
+.project-hub:lang(en) .preset-card .bright{font-size:12px}
+@media(max-width:1010px){
+  .preset-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .project-hub{grid-template-columns:230px minmax(0,1fr)}
+  .local-projects,.preset-area{padding:15px}
+  .preset-filter{padding:0 9px}
+}
+@media(max-width:800px) and (min-width:701px){
+  .preset-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:700px),(max-height:450px){
+  dialog.collection{width:min(570px,calc(100vw - 16px));max-height:96dvh}
+  .collection .modal-header{height:45px;padding-left:15px}
+  .project-hub{display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain}
+  .project-hub>p{padding:12px 15px}
+  .local-projects,.preset-area{flex:none;gap:11px;padding:12px 14px}
+  .local-projects{display:grid;grid-template-columns:1fr minmax(0,44%);align-items:center;border:0}
+  .local-projects .scroller,.local-projects>span,.project-choices{grid-column:1/-1}
+  .local-projects .scroller{max-height:144px}
+  .project-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-top:6px}
+  .project-choices button{justify-content:center;font-size:12px;padding:0;gap:5px}
+  .preset-grid,.project-hub:lang(en) .preset-grid{grid-template-columns:repeat(2,minmax(0,1fr));height:auto;gap:9px;overflow:visible}
+  .project-hub:lang(en) .preset-heading{flex-wrap:wrap}
+  .project-hub:lang(en) .preset-heading h3{min-width:100px}
+  .project-hub:lang(en) .project-choices .icon{display:none}
+  .preset-card .row{padding:7px}
+  .preset-filters button{padding:0 7px}
+}
+@media(max-width:365px){
+  .preset-filters button{padding:0 5px}
+  .project-choices .icon,.preset-card .muted{display:none}
+}

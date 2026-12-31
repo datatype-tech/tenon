@@ -37,10 +37,12 @@ int32_t tenon_environment_begin(int64_t frame, int32_t active, double time, doub
 #endif
 }
 
-int32_t tenon_environment_cycle(int64_t frame, double stars, double fill, double r, double g, double b) {
+int32_t tenon_environment_cycle(int64_t frame, double stars, double fill, double r, double g,
+                                double b) {
     Frame* f = rt_frame(frame);
     if (!f || f->completed || !f->pixel_count || !f->climate.active ||
-        !(stars >= 0 && stars <= 1 && fill >= 0 && fill <= 1 && r >= 0 && r <= 5 && g >= 0 && g <= 5 && b >= 0 && b <= 5))
+        !(stars >= 0 && stars <= 1 && fill >= 0 && fill <= 1 && r >= 0 && r <= 5 && g >= 0 &&
+          g <= 5 && b >= 0 && b <= 5))
         return 0;
     f->climate.stars = stars;
     f->climate.fill = fill;
@@ -101,9 +103,11 @@ int32_t tenon_environment_wake(int64_t frame, int32_t object, double x, double z
 
 int32_t tenon_environment_apply(int64_t frame, int32_t pass) {
     Frame* f = rt_frame(frame);
-    if (!f || f->completed || !f->pixel_count || f->climate.colors != 63 || (unsigned)pass > 1)
+    if (!f || !f->pixels || f->completed || !f->pixel_count || f->climate.colors != 63 ||
+        (unsigned)pass > 1)
         return 0;
 #ifdef TENON_NATIVE_PREVIEW
+    f->hdr_changed = true;
     return pass ? run_weather(f) : run_water(f);
 #else
     return 0;
@@ -118,6 +122,7 @@ int32_t tenon_environment_grade(int64_t frame, double ev, double contrast, doubl
         !tenon_grade_init(&grade, ev, contrast, saturation, temperature, vignette, bloom))
         return 0;
 #ifdef TENON_NATIVE_PREVIEW
+    f->hdr_changed = true;
     return run_grade(f, &grade);
 #else
     return 2;
@@ -140,6 +145,7 @@ int32_t tenon_environment_night(int64_t id, double top_r, double top_g, double t
             return 0;
 #ifdef TENON_NATIVE_PREVIEW
     extern int run_night(Frame*, const double*);
+    f->hdr_changed = true;
     return run_night(f, params);
 #else
     return 2;

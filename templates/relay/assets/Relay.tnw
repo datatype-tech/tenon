@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "budget_kib": 1024,
+  "blocks": 24,
+  "prepare": 32,
+  "carry": [
+    {"name":"Orb","pose":"world","motion":true,"enabled":false}
+  ],
+  "regions": [
+    {"name":"Inlet","level":"Track.tnm","z":-17,"radius":24,"files":[],
+      "layers": [
+        {"name":"Tie0","level":"Bay.tnm","pos":[0,0,4]},
+        {"name":"Tie1","level":"Bay.tnm","pos":[0,0,-2]},
+        {"name":"Tie2","level":"Bay.tnm","pos":[0,0,-8]},
+        {"name":"Tie3","level":"Bay.tnm","pos":[0,0,-14]},
+        {"name":"Tie4","level":"Bay.tnm","pos":[0,0,-20]},
+        {"name":"Tie5","level":"Bay.tnm","pos":[0,0,-26]},
+        {"name":"Tie6","level":"Bay.tnm","pos":[0,0,-32]},
+        {"name":"Tie7","level":"Bay.tnm","pos":[0,0,-38]},
+        {"name":"Tie8","level":"Bay.tnm","pos":[0,0,-44]},
+        {"name":"Tie9","level":"Bay.tnm","pos":[0,0,-50]},
+        {"name":"Tie10","level":"Bay.tnm","pos":[0,0,-56]},
+        {"name":"Tie11","level":"Bay.tnm","pos":[0,0,-62]},
+        {"name":"Span23","level":"Pylon.tnm","pos":[0,0,-23]},
+        {"name":"Span45","level":"Pylon.tnm","pos":[0,0,-45]},
+        {"name":"Span68","level":"Pylon.tnm","pos":[0,0,-68]},
+        {"name":"Span95","level":"Pylon.tnm","pos":[0,0,-95]}
+      ]
+    },
+    {"name":"Channel","level":"Track.tnm","z":-53,"radius":24,"files":[],
+      "layers": [
+        {"name":"Tie6","level":"Bay.tnm","pos":[0,0,-32]},
+        {"name":"Tie7","level":"Bay.tnm","pos":[0,0,-38]},
+        {"name":"Tie8","level":"Bay.tnm","pos":[0,0,-44]},
+        {"name":"Tie9","level":"Bay.tnm","pos":[0,0,-50]},
+        {"name":"Tie10","level":"Bay.tnm","pos":[0,0,-56]},
+        {"name":"Tie11","level":"Bay.tnm","pos":[0,0,-62]},
+        {"name":"Tie12","level":"Bay.tnm","pos":[0,0,-68]},
+        {"name":"Tie13","level":"Bay.tnm","pos":[0,0,-74]},
+        {"name":"Tie14","level":"Bay.tnm","pos":[0,0,-80]},
+        {"name":"Tie15","level":"Bay.tnm","pos":[0,0,-86]},
+        {"name":"Tie16","level":"Bay.tnm","pos":[0,0,-92]},
+        {"name":"Tie17","level":"Bay.tnm","pos":[0,0,-98]},
+        {"name":"Span45","level":"Pylon.tnm","pos":[0,0,-45]},
+        {"name":"Span68","level":"Pylon.tnm","pos":[0,0,-68]},
+        {"name":"Span95","level":"Pylon.tnm","pos":[0,0,-95]},
+        {"name":"Span112","level":"Pylon.tnm","pos":[0,0,-112]}
+      ]
+    },
+    {"name":"Orbital","level":"Track.tnm","z":-89,"radius":24,"files":[],
+      "layers": [
+        {"name":"Tie12","level":"Bay.tnm","pos":[0,0,-68]},
+        {"name":"Tie13","level":"Bay.tnm","pos":[0,0,-74]},
+        {"name":"Tie14","level":"Bay.tnm","pos":[0,0,-80]},
+        {"name":"Tie15","level":"Bay.tnm","pos":[0,0,-86]},
+        {"name":"Tie16","level":"Bay.tnm","pos":[0,0,-92]},
+        {"name":"Tie17","level":"Bay.tnm","pos":[0,0,-98]},
+        {"name":"Tie18","level":"Bay.tnm","pos":[0,0,-104]},
+        {"name":"Tie19","level":"Bay.tnm","pos":[0,0,-110]},
+        {"name":"Tie20","level":"Bay.tnm","pos":[0,0,-116]},
+        {"name":"Tie21","level":"Bay.tnm","pos":[0,0,-122]},
+        {"name":"Tie22","level":"Bay.tnm","pos":[0,0,-128]},
+        {"name":"Tie23","level":"Bay.tnm","pos":[0,0,-134]},
+        {"name":"Span68","level":"Pylon.tnm","pos":[0,0,-68]},
+        {"name":"Span95","level":"Pylon.tnm","pos":[0,0,-95]},
+        {"name":"Span112","level":"Pylon.tnm","pos":[0,0,-112]}
+      ]
+    }
+  ]
+}

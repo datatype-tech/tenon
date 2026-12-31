@@ -1,0 +1,23 @@
+private var std=import("std");
+
+var valid(name,limit) => {
+    if (name.bytes()<1 || name.bytes()>limit) return false;
+    for (i in 0..name.bytes()) {
+        const v=name.byte_at(i);
+        if ((v<'a' || v>'z') && (v<'A' || v>'Z') && (v<'0' || v>'9') && v!='_' && v!='-') return false;
+    }
+    return true;
+}
+
+var supported(mode) => mode=="free" || mode=="beacons" || mode=="rollback" || mode=="tag";
+
+/** Confirm all join constraints before accepting a server-assigned room. */
+var assignment(body,pool,mode,seats) => {
+    const game=std.result(body.get("room").string());
+    const queue=std.result(body.get("pool").string());
+    const protocol=std.result(body.get("mode").string());
+    const size=std.result(body.get("seats").integer());
+    if (!game.ok || !valid(game.value,32) || !queue.ok || queue.value!=pool ||
+        !protocol.ok || protocol.value!=mode || !size.ok || size.value!=seats) return "";
+    return game.value;
+}

@@ -33,7 +33,8 @@ def selections(sdk, project, symbols):
     if "tenon_gltf_open" in symbols:
         includes.append("library/**/*.glb")
     if "bid_fs_read" in symbols:
-        includes.extend(["levels/*.tnm", "levels/*.tnav", "timelines/*.json", "timelines/*.tnam"])
+        includes.extend(["levels/*.tnm", "levels/*.material.json", "levels/*.tnav", "library/effects/*.tnfx",
+                         "library/landscape/*.terrain.json", "timelines/*.json", "timelines/*.tnam"])
     for pattern in includes:
         for item in sorted(samples.glob(pattern)):
             yield item.relative_to(sdk), item
@@ -46,19 +47,23 @@ def assets(target, sdk, project, symbols):
             yield Path("tenon/panel") / name, sdk / "portable/panel" / name
 
 
-def scene_assets(project, work, level):
+def scene_assets(project, work, level, walk=None):
     marker = work / "editor.scene"
     marker.write_text(level, encoding="utf-8")
     yield Path(marker.name), marker
+    if walk is not None:
+        marker = work / "editor.walk"
+        marker.write_text(walk, encoding="utf-8")
+        yield Path(marker.name), marker
     for item in files_at(project / "assets"):
         yield item.relative_to(project), item
 
 
-def pack(work, target, sdk, project, symbols, level=None):
+def pack(work, target, sdk, project, symbols, level=None, walk=None, slots=None):
     # Compiler receives a fixed relative .incbin directive. User-supplied
     # filenames enter the C table only as UTF-8 byte escapes.
     index = ['#include "resources.h"', 'const PortAsset port_index[] = {']
-    files = scene_assets(project, work, level) if level else assets(target, sdk, project, symbols)
+    files = scene_assets(project, work, level, walk) if level else assets(target, sdk, project, symbols)
     streamed = set() if level else chunks.requested(project)
     fonts = False
     with (work / "assets.bin").open("wb") as data:
@@ -88,6 +93,8 @@ def pack(work, target, sdk, project, symbols, level=None):
             if data.tell() >= 2**31-32:
                 raise ValueError("Resource pack exceeds the portable 2 GiB address range")
             size = data.tell() - start
+            if slots is not None:
+                slots.append((start, size))
             if deferred:
                 size = -size  # A descriptor length must never be mistaken for actual file data.
             data.write(b"\0")
@@ -152,7 +159,6 @@ def notices(sdk, runtime, includes, out, fonts, target, sdl, vk):
 
 def shaders(work, sdk, target):
     import json
-    import hashlib
     directory = sdk / "portable/compute"
     source = "\n".join(p.read_text() for p in sorted(directory.glob("*.wgsl")))
     with (work / "index.c").open("a") as stream:
@@ -160,11 +166,21 @@ def shaders(work, sdk, target):
         if target == "web":
             stream.write('const char port_kernel[] = ' + json.dumps(source) + ';\n')
             return
-        binary = (directory / "player.spv").read_bytes()
-        hashes = (directory / "player.spv.sha256").read_text().split()
-        if [hashlib.sha256(b).hexdigest() for b in (source.encode(), binary)] != hashes:
-            raise ValueError("Compute shader is stale. Run node tools/compile-player.mjs")
-        import struct
-        words = (str(v[0]) + "u" for v in struct.iter_unpack("<I", binary))
-        stream.write("const uint32_t port_kernel[] = {" + ",".join(words) + "};\n")
-        stream.write("const uint32_t port_kernel_bytes = sizeof(port_kernel);\n")
+        binary_shader(stream, directory / "player.spv", source, "port_kernel", "port_kernel_bytes")
+        live = sdk / "portable/reconstruction"
+        parts = [p.read_text() for p in sorted(directory.glob("*.wgsl")) if p.name < "72"]
+        parts.append((live / "live.wgsl").read_text())
+        binary_shader(stream, live / "live.spv", "\n".join(parts), "port_neural_kernel", "port_neural_bytes")
+
+
+def binary_shader(stream, path, source, array, size):
+    """Reject mismatched WGSL or stale binary artifacts before invoking the compiler."""
+    import hashlib
+    import struct
+    binary = path.read_bytes()
+    hashes = path.with_suffix(".spv.sha256").read_text().split()
+    if [hashlib.sha256(b).hexdigest() for b in (source.encode(), binary)] != hashes:
+        raise ValueError("Compute shader is stale. Run node tools/compile-player.mjs")
+    words = (str(v[0]) + "u" for v in struct.iter_unpack("<I", binary))
+    stream.write("const uint32_t " + array + "[] = {" + ",".join(words) + "};\n")
+    stream.write(f"const uint32_t {size} = sizeof({array});\n")

@@ -69,7 +69,8 @@ static bool directory(TvtImage* img, bool srgb) {
     TvtHeader* h = &img->h;
     if (!tvt_read(img, 0, h, sizeof(*h)) || h->srgb != srgb || !h->width || h->width > 8192 ||
         !h->height || h->height > 8192 || !h->levels || h->levels > TVT_LEVELS ||
-        h->root != (h->levels > 7 ? h->levels - 7 : 0) || mip_size(h->width, h->height) > MAX_TEXELS)
+        h->root != (h->levels > 7 ? h->levels - 7 : 0) ||
+        mip_size(h->width, h->height) > MAX_TEXELS)
         return false;
     if (h->magic == TVT_TILED || h->magic == TVT_BOOK)
         return tvt_tile_index(img);

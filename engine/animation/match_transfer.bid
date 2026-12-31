@@ -1,0 +1,73 @@
+/** Validate cross-model links before loading an actor. The source root is defined
+ * by the child database and mapped automatically, even when its name differs.
+ */
+private var std=import("std");
+private var c=import("std.collections");
+private var j=import("std.json");
+private var fields=import("engine.tml.fields");
+private var unique=import("engine.animation.body_plan").unique;
+
+private var mapping(doc) => {
+    if (doc.kind()!="object" || doc.length()>1024) return false;
+    const seen=c.set();
+    for (i in 0..doc.length()) {
+        const target=doc.key(i);
+        const input=std.result(doc.get(target).string());
+        if (target=="" || target.bytes()>256 || seen.has(target) || !input.ok ||
+            input.value.bytes()>256) return false;
+        seen.add(target);
+    }
+    return true;
+}
+
+var valid(doc) => {
+    if (!import("engine.animation.state_graph").keys(doc,"|ratio|bones|face|shapes|")) return false;
+    var f=fields.Fields(doc);
+    const scale=f.number("ratio",1.0);
+    const face=f.flag("face",true);
+    if (f.error!="" || !(scale>=0.0 && scale<=10000.0)) return false;
+    if (f.has("bones") && !mapping(f.raw("bones"))) return false;
+    return !f.has("shapes") || (face && mapping(f.raw("shapes")));
+}
+
+/** Prepare a private destination so neither indexing nor a rejected replacement
+ * can change the actor currently visible in the editor or game.
+ */
+var Session() => {
+    var dest=import("engine.animation.rig").Rig();
+    var transfer=import("engine.animation.transfer_map").Transfer();
+    var error="";
+    private var fail(message) => { error=message; return false; }
+
+    /** @param slot The linked library index, excluding the primary file. */
+    var bind(source,rig,plan,slot,path) => {
+        const links=plan.libraries;
+        const key=links.roots.get(slot);
+        const root=unique(source.skeleton,key);
+        if (root<0) return this.fail("missing or ambiguous transfer root "+key);
+        const spec=j.parse(links.transfers.get(slot));
+        var f=fields.Fields(spec);
+        var bones=f.has("bones") ? f.raw("bones") : j.object();
+        const declared=std.result(bones.get(plan.base));
+        if (declared.ok && declared.value.string()!=key) return this.fail("conflicting transfer root");
+        if (!declared.ok) bones=bones.put(plan.base,j.from_string(key));
+        const clip=plan.sources.get(links.first.get(slot+1));
+        const setup=spec.put("bones",bones).put("root",j.from_string(plan.base))
+            .put("model",j.from_string(path)).put("clip",j.from_string(clip));
+        dest.skeleton=rig.skeleton;
+        for (v in rig.skeleton.rest) dest.pose.push(v);
+        if (!transfer.bind(source,dest,setup)) return this.fail(transfer.error);
+        const used=c.set();
+        for (joint in plan.joints) {
+            const mapped=transfer.mapped(joint);
+            const name=rig.skeleton.names.get(joint);
+            if (mapped<0 || mapped==root || !source.skeleton.inside(mapped,root))
+                return this.fail("missing or unrelated transfer joint "+name);
+            const from=source.skeleton.names.get(mapped);
+            if (used.has(from) || unique(source.skeleton,from)!=mapped)
+                return this.fail("ambiguous or repeated transfer joint "+from);
+            used.add(from);
+        }
+        return true;
+    }
+}

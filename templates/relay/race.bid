@@ -1,0 +1,107 @@
+private var math=import("std.math");
+private var direction(value) => value>0.35 ? 1 : (value< -0.35 ? -1 : 0);
+
+/** Lane changes react to a new direction immediately. Holding across two
+ * lanes repeats once after a short delay, even on a single touch button.
+ */
+var Race() => {
+    var course=import("course").Course();
+    var running=false;
+    var paused=false;
+    var finished=false;
+    var clock=0;
+    var checked=0;
+    var score=0;
+    var lane=0;
+    var cue=0;
+    var sound=0;
+    private var steering=0;
+    private var repeat=0;
+    private var idle=0;
+    var coast=0;
+    private var queued=0;
+    var begin() => {
+        running=false;
+        paused=false;
+        finished=false;
+        clock=0;
+        checked=0;
+        score=0;
+        lane=0;
+        cue=0;
+        sound=0;
+        steering=0;
+        repeat=0;
+        idle=0;
+        queued=0;
+        coast=0;
+        return course.start();
+    }
+    var jump_hint() => checked<course.count() && course.high(checked) &&
+        course.eta(checked)<=0.64 && course.eta(checked)>=0.15 && course.grounded();
+    private var steer(value) => {
+        const axis=direction(value);
+        if (axis!=steering) { repeat=0; steering=axis; }
+        if (axis==0) return;
+        if (repeat==0 && lane+axis>= -1 && lane+axis<=1) {
+            lane+=axis;
+            sound= -1;
+            repeat=16;
+        }
+        if (repeat>0) repeat--;
+    }
+    var step(cmd) => {
+        sound=0;
+        if (cmd.reset || (finished && (cmd.start || cmd.jump))) return this.begin();
+        if (finished) {
+            if (coast<120) {
+                coast++;
+                if (!course.drive(lane,0.0,false)) return false;
+            }
+            return true;
+        }
+        if (cmd.pause) paused=!paused;
+        if (paused) return true;
+        const first=!running;
+        if (first) {
+            idle++;
+            if (!cmd.start && !cmd.jump && direction(cmd.move)==0 && direction(cmd.aim)==0)
+                return course.stream(checked);
+            running=true;
+        }
+        this.steer(cmd.move);
+        if (cue!=0) cue+=cue>0 ? -1 : 1;
+        if (cmd.jump && !first) queued=7;
+        const jump=queued>0 && course.grounded();
+        if (jump) { sound=1; queued=0; }
+        else if (queued>0) queued--;
+        const pace=7.6+cmd.aim*(cmd.aim<0.0 ? 3.2 : 3.0);
+        const before=course.position;
+        if (!course.drive(lane,pace,jump)) return false;
+        clock++;
+        if (checked<course.count() && course.distance(checked)<=0.0) {
+            const match=course.pass(checked,before);
+            if (match) score++;
+            cue=match ? 25 : -33;
+            sound=match ? 2 : -1;
+            checked++;
+        }
+        if (course.position[2]<= -111.0) {
+            finished=true;
+            running=false;
+            sound=score==course.count() ? 3 : -1;
+        }
+        return course.stream(checked);
+    }
+
+    /** Drive through the input interface so a recorded run has no special state. */
+    var pilot() => {
+        var cmd=import("tenon.engine.gameplay.command").Command();
+        if (paused || finished || (!running && idle<27)) return cmd;
+        cmd.aim=0.81;
+        if (checked>=course.count()) return cmd;
+        cmd.move=double(direction(course.lane(checked)-lane));
+        cmd.jump=course.high(checked) && course.eta(checked)<0.397 && course.grounded();
+        return cmd;
+    }
+}

@@ -1,5 +1,4 @@
 private var rt=import("native.render");
-
 private var filter=import("engine.render.filter");
 private var rays=import("native.rays");
 
@@ -15,15 +14,23 @@ var Capture() => {
     var scale=1.0;
     var supersample=1;
     var internal(n) => import("std.math").max(1,num(import("std.math").round(n*scale)))*supersample;
-    var film="";
-    private var record(frame,grade) => {
-        const kernel=denoise ? (atrous ? 2 : 1) : 0;
-        if (import("native.film").write(frame,film,tone,exposure,kernel,grade.exposure,grade.contrast,
-            grade.saturation,grade.temperature,grade.vignette,grade.bloom,shutter,
-            fxaa ? 1 : 0,display_filter,display_strength)==1) return true;
-        import("std.io").write_error("Tenon: cannot save raw film to "+film+"\n");
-        return false;
+    private var inputs=import("std.collections").numbers();
+    private var adaptive=false;
+    var trace_width() => inputs.length()>0 ? inputs.get(0) : this.internal(width);
+    var trace_height() => inputs.length()>0 ? inputs.get(1) : this.internal(height);
+    /** The recommended NGX height may differ by a pixel from a rounded width ratio. */
+    var size_from_device(id) => {
+        const input_width=import("native.dlss").dimension(id,0);
+        const input_height=import("native.dlss").dimension(id,1);
+        if (input_width<=0 || input_height<=0) return false;
+        adaptive=import("native.dlss").dimension(id,2)>0;
+        if (inputs.length()==0) { inputs.push(input_width); inputs.push(input_height); }
+        else { inputs.set(0,input_width); inputs.set(1,input_height); }
+        scale=double(input_width)/double(width);
+        stage.set_scale(scale);
+        return true;
     }
+    var film="";
     var threads=0;
     var spp=4;
     var aa=1;
@@ -67,10 +74,16 @@ var Capture() => {
     var profile=import("engine.render.profile").Profile();
     var environment=import("engine.render.environment").Override();
     var weather=import("engine.weather.sky").Sky();
-
+    /** Disable extra presentations in a menu or when the simulation is paused. */
+    var interpolate=true;
     var render(frame,scene) => {
+        if (stage.ngx && rt.interpolation(frame,interpolate && !monitor.frozen ? 1 : 0)!=1) return false;
+        if (monitor.resumed && rt.reset_history(frame)!=1) return false;
+        if (!import("engine.gameplay.rules").prepare(scene)) return false;
         profile.mark(1);
-        // Resolve attachment and viewer offsets on a copy, avoiding cumulative drift.
+        const begin=adaptive ? import("std.time").monotonic() : 0.0;
+        if (adaptive && !this.size_from_device(frame)) return false;
+        /** Resolve attachment and viewer offsets on a copy, avoiding cumulative drift. */
         if (width<1 || height<1 || width>8192 || height>8192 || width*height>33177600 ||
             !(scale>=0.25 && scale<=1.0)) return false;
         var view=scene.camera;
@@ -80,24 +93,28 @@ var Capture() => {
             view.ortho_height==0.0 && view.aperture>0.0;
         const aperture=preview ? view.aperture : 0.0;
         if (preview) view.aperture=0.0;
-        const w=this.internal(width);
-        const h=this.internal(height);
+        const w=this.trace_width();
+        const h=this.trace_height();
         if (supersample<1 || supersample>4 || (supersample>1 && (scale!=1.0 || stage.temporal)) ||
             w>8192 || h>8192 || w*h>33177600) return false;
+        stage.display_tone=tone;
         stage.target_width=width;
         stage.target_height=height;
         var sky=view.grade.climate(weather,scene.climate,scene.lights.resolved);
         if (sky.style=="" || !sky.atmosphere(scene)) return false;
         scene.daylight(sky);
         if (!environment.apply(scene)) return false;
-        if (!import("engine.render.detail").submit(frame,scene,view,w,h,detail)) return false;
+        if (!import("engine.render.detail").submit(frame,scene,view,
+            stage.ngx ? width : w,stage.ngx ? height : h,detail)) return false;
         if (!import("engine.effects.submit").upload(frame,scene)) return false;
         sky.orient(scene.lights.resolved);
         const retain=stage.ngx ? 0.0 : (stage.temporal ? 1.0 : history);
         const recording=film!="" && monitor.final;
         const spatial=denoise && !atrous;
         if (rt.texture_filter(frame,anisotropy)!=1) return false;
-        const mode=rt.begin(frame,w,h,spp,aa,probes ? 0 : bounces,seed,spatial ? 1 : 0,retain);
+        const direct=stage.ngx && import("engine.render.ngx").device_only(this,scene,view,sky,recording);
+        const mode=direct ? rt.begin_device(frame,w,h,spp,aa,bounces,seed) :
+            rt.begin(frame,w,h,spp,aa,probes ? 0 : bounces,seed,spatial ? 1 : 0,retain);
         if (mode==0 || !stage.prepare(frame)) return false;
         const measure=(recording || (denoise && atrous)) && spp*aa*aa>1;
         if (measure && import("native.film").analyze(frame)!=1) return false;
@@ -122,7 +139,7 @@ var Capture() => {
             ok=mode==2 || import("engine.render.compute.tree").build(frame,boxes,order);
             if (ok) ok=rt.dispatch(frame,spatial ? (recording ? 2 : 1) : 0)==1;
         }
-        if (ok && recording) ok=this.record(frame,view.grade);
+        if (ok && recording) ok=import("engine.render.display").record(this,frame,view.grade);
         if (ok && spatial && mode==1) ok=filter.spatial(frame,w,h,spp*aa*aa);
         if (ok && spatial && mode!=1 && recording) ok=rays.resolve(frame)==1;
         if (ok && denoise && atrous) ok=rays.atrous(frame)==1;
@@ -157,6 +174,8 @@ var Capture() => {
         if (ok && stage.temporal && !stage.ngx) stage.observe(scene);
         if (ok) ok=stage.resolve(frame,w,h,view,exposure);
         if (rays.finish(frame,ok ? 1 : 0)==0) return false;
+        if (adaptive && import("native.dlss").feedback(frame,import("std.time").elapsed(begin))!=1)
+            return false;
         if (import("native.screen").effects(frame,fxaa ? 1 : 0,display_filter,display_strength)!=1) return false;
         scene.geometry.remember();
         scene.world.remember();
@@ -166,10 +185,10 @@ var Capture() => {
         return monitor.observe(frame,scene,view,width,height,w,h);
     }
     var display(frame,channel) =>
-        import("engine.render.display").prepare(frame,channel==0 ? width : this.internal(width),
-            channel==0 ? height : this.internal(height),channel,exposure,tone);
+        import("engine.render.display").prepare(frame,channel==0 ? width : this.trace_width(),
+            channel==0 ? height : this.trace_height(),channel,exposure,tone);
     var save(frame,file,channel) => (file.ends_with(".pfm") || this.display(frame,channel)) &&
         rt.save(frame,file,channel,exposure,tone)==1;
-    var present(frame,channel,verify) => this.display(frame,channel) &&
-        import("native.platform").present(frame,channel,exposure,tone,verify ? 1 : 0)==1;
+    var present(frame,channel,verify) =>
+        import("engine.render.display").present(this,frame,channel,verify);
 }

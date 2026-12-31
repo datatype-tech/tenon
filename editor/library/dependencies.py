@@ -9,7 +9,7 @@ SDK = Path(__file__).resolve().parents[2] / "samples"
 MAX_TEXT = 16 * 1024 * 1024
 TOKEN = re.compile(r'\{\{TENON_ASSET:([^}\r\n]+)}}')
 LITERAL = re.compile(r'//[^\r\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\r\n]|\\.)*"')
-PATH = re.compile(r"[^\n\r]+[.](?:tnm|tnw|gltf|glb|hdr|tgi|tvg|tvt|tnav|tnam|material\.json|png|jpeg|jpg|wav|ogg|flac|mp3|ttf|otf|webp|bin)$", re.I)
+PATH = re.compile(r"[^\n\r]+[.](?:tnm|tnw|gltf|glb|hdr|tgi|tvg|tvt|tnav|tnam|tnfx|terrain\.json|physics\.json|rig\.json|material\.json|png|jpeg|jpg|wav|ogg|flac|mp3|ttf|otf|webp|bin)$", re.I)
 
 
 def read(path):
@@ -18,7 +18,8 @@ def read(path):
     return path.read_bytes().decode("utf-8-sig")
 
 
-def gltf(file):
+def model_document(file):
+    """Read only the glTF JSON, leaving potentially large binary buffer chunks on disk."""
     if file.suffix.lower() == ".glb":
         with file.open("rb") as f:
             header = f.read(20)
@@ -33,6 +34,11 @@ def gltf(file):
         data = json.loads(read(file))
     if not isinstance(data, dict):
         raise ValueError("glTF 文档无效。")
+    return data
+
+
+def gltf(file):
+    data = model_document(file)
     for key in ("buffers", "images"):
         if not isinstance(data.get(key, []), list):
             raise ValueError(f"glTF {key} 无效。")

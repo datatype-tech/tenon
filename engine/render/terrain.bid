@@ -2,8 +2,8 @@ private var api=import("native.terrain");
 private var c=import("std.collections");
 private var uploader=import("engine.render.land.upload");
 
-// Input coordinates and returned height/normal are in the entity's local space.
-// Samples at shared tile boundaries must be deterministic for a given revision.
+/** Input coordinates and returned height/normal are in the entity's local space.
+ * Samples at shared tile boundaries must be deterministic for a given revision. */
 @interface
 var Field() => {
     var sample(x,z);
@@ -13,8 +13,8 @@ var Plane() => {
     var sample(x,z) => [0.0,0.0,1.0,0.0];
 }
 
-// Bid scalar arrays cannot contain interface values. Keep the sixteen
-// sampler handles separate from the packed numeric data used for culling.
+/** Bid scalar arrays cannot contain interface values. Keep the sixteen
+ * sampler handles separate from the packed numeric data used for culling. */
 private var Group() => {
     private var a=Field(Plane());
     private var b=Field(Plane());
@@ -63,7 +63,7 @@ private var Sources() => {
 
 var Terrain() => {
     private var fields=Samplers(Sources());
-    // id, resolution, requested pages, last frame and source token per slot.
+    /** id, resolution, requested pages, last frame and source token per slot. */
     private var slots=c.numbers();
     private var config=c.doubles();
     private var updates=c.numbers();
@@ -153,11 +153,40 @@ var Terrain() => {
         this.changed();
         return true;
     }
+    /** Connect disjoint stretches on the two opposite edges, in normalized local coordinates.
+     * @param axis "x" connects +X to -X. "z" connects +Z to -Z.
+     * @param from_a First endpoint on A, on the root grid at multiples of one eighth.
+     * @param to_a Last endpoint on A, separated by one, two, four or eight root cells.
+     * @param from_b Corresponding first endpoint on B.
+     * @param to_b Corresponding last endpoint on B. Decreasing coordinates reverse a span.
+     */
+    var connect_span(a,b,axis,from_a,to_a,from_b,to_b) => {
+        if (a<=0 || b<=0 || !joins.span(this.index(a),this.index(b),axis,from_a,to_a,from_b,to_b)) return false;
+        this.changed();
+        return true;
+    }
     var disconnect(a,b) => {
         const k=this.index(b);
         if (a<=0 || b<=0 || k<0 || !joins.remove(this.index(a),k)) return false;
         this.changed();
         return true;
+    }
+    var resolution(id) => {
+        const i=this.index(id);
+        return id>0 && i>=0 ? slots.get(5*i+1) : 0;
+    }
+    var span(id) => {
+        const i=this.index(id);
+        return id>0 && i>=0 ? config.get(4*i) : 0.0;
+    }
+    /** Query the full-resolution local surface. A zero normal indicates an invalid ID or bounds. */
+    var sample(id,x,z) => {
+        const slot=this.index(id);
+        if (id<=0 || slot<0) return [0.0,0.0,0.0,0.0];
+        const half=config.get(slot*4)*0.5;
+        if (!(x>=-half && x<=half && z>=-half && z<=half)) return [0.0,0.0,0.0,0.0];
+        const source=fields.get(slot);
+        return source.sample(x,z);
     }
     var upload(frame,world) => uploader.batch(frame,world,slots,config,fields,cut,joins,this.cap());
 

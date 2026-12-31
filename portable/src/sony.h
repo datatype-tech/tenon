@@ -2,8 +2,8 @@
 #define TENON_SONY_PAD_H
 #include "bindings.h"
 
-// Input reports use the standard PlayStation hat order (clockwise from up).
-// Only consume buttons and axes. No feature reports or output/rumble writes.
+/** Input reports use the standard PlayStation hat order (clockwise from up).
+ * Only consume buttons and axes. No feature reports or output/rumble writes. */
 typedef struct {
     int keys, move, aim, forward, turn;
 } SonyPad;
@@ -12,12 +12,12 @@ static inline int sony_family(unsigned vendor, unsigned product) {
     if (vendor != 0x054c)
         return 0;
     switch (product) {
-    case 0x05c4: // DualShock 4
+    case 0x05c4: /** DualShock 4 */
     case 0x09cc:
     case 0x0ba0:
         return 4;
-    case 0x0ce6: // DualSense
-    case 0x0df2: // Edge
+    case 0x0ce6: /** DualSense */
+    case 0x0df2: /** Edge */
         return 5;
     default:
         return 0;
@@ -32,7 +32,7 @@ static inline bool sony_buttons(SonyPad* out, int family, const uint8_t* bytes, 
     unsigned header = 1;
     bool extended = false;
     if (report == 1) {
-        // Basic Bluetooth mode uses the short DS4 layout on both generations.
+        /** Basic Bluetooth mode uses the short DS4 layout on both generations. */
         extended = family == 5 && size != 10 && size != 78;
     } else if (family == 4 && report == 0x11)
         header = 3;

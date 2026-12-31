@@ -1,4 +1,4 @@
-// Bid 0.5.0 and TML. Matching and indentation use the same tokens as the renderer.
+/** Bid 0.5.0 and TML. Matching and indentation use the same tokens as the renderer. */
 import {StreamLanguage, HighlightStyle, tags as t, syntaxHighlighting, foldService, syntaxTree} from './vendor.js'
 export const keywords='var const static true false if else for while do break continue return in switch case default implement define extends'.split(' ')
 export const builtins='import print num double str bool typeof sizeof'.split(' ')
@@ -93,7 +93,7 @@ export const bid=parser(false),tml=parser(true)
 export const fold=foldService.of((state,from,to)=>{
     let open=-1,depth=0
     const tree=syntaxTree(state)
-    // StreamLanguage may coalesce adjacent punctuation. Ignore braces in comments/strings.
+    /** StreamLanguage may coalesce adjacent punctuation. Ignore braces in comments/strings. */
     for(let i=from;i<Math.min(state.doc.length,from+130000);i++){
         if(open===-1&&i>=to)return null
         const c=state.doc.sliceString(i,i+1)

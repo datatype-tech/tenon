@@ -1,0 +1,134 @@
+private var list=import("std.collections");
+private var schema=import("engine.logic.schema");
+private var math=import("std.math");
+
+/** Supplemental parameters occupy ordinary local registers. Calls use a flat list of
+ * prelinked transfers, so the simulation never looks up an argument by name.
+ */
+var Parameters() => {
+    private var keys=list.strings();
+    private var sources=list.strings();
+    private var types=list.strings();
+    private var wires=list.strings();
+    private var amounts=list.doubles();
+    private var slots=list.numbers();
+    private var first=list.numbers();
+    private var limit=list.numbers();
+    private var targets=list.numbers();
+    private var initial=list.doubles();
+
+    var count(i) => limit.get(i)-first.get(i);
+    private var lookup(i,key) => {
+        const start=first.get(i);
+        const end=limit.get(i);
+        for (j in start..end) if (keys.get(j)==key) return j;
+        return -1;
+    }
+
+    /** The original positional input retains its spelling and wire format. */
+    var read(n,row) => {
+        const i=first.length();
+        first.push(keys.length());
+        limit.push(keys.length());
+        const formal=n.op=="function";
+        const data=import("std").result(row.get(formal ? "params" : "args"));
+        if (!data.ok) return "";
+        const rows=data.value;
+        if (rows.kind()!="array" || rows.length()>7) return "expected up to seven named inputs";
+        for (p in 0..rows.length()) {
+            const item=rows.at(p);
+            if (!schema.fields(item,formal ? "|key|input|value|" : "|key|source|value|wire|"))
+                return "invalid named input fields";
+            var f=import("engine.tml.fields").Fields(item);
+            const key=f.text("key","");
+            const kind=f.text("input","number");
+            const source=f.text("source","");
+            const wire=f.text("wire","");
+            const amount=f.number("value",0.0);
+            if (f.error!="") return f.error;
+            if (!schema.name(key) || (formal && key==n.key) || this.lookup(i,key)>=0)
+                return "invalid or repeated named input";
+            if (!schema.pin(kind)) return "unknown named input type";
+            if (!math.finite(amount) || math.abs(amount)>1000000.0) return "named input outside +/-1000000";
+            if (!formal && (item.length()!=2 || (f.has("source") && !schema.name(source)) ||
+                (f.has("wire") && !schema.name(wire)))) return "expected one source, value or wire";
+            wires.push(wire);
+            keys.push(key);
+            types.push(kind);
+            amounts.push(amount);
+            sources.push(formal ? key : source);
+            slots.push(-1);
+            targets.push(-1);
+            limit.set(i,keys.length());
+        }
+        return "";
+    }
+
+    /** Resolve caller reads separately from callee writes, even when the names match. */
+    var assign(i,index,labels) => {
+        const start=first.get(i);
+        const end=limit.get(i);
+        for (j in start..end) {
+            const key=sources.get(j);
+            if (key=="") continue;
+            if (!index.has(key)) {
+                index.put(key,labels.length());
+                labels.push(key);
+            }
+            slots.set(j,index.get(key));
+        }
+    }
+
+    var bind(names,entries,callees,total) => {
+        if (keys.length()==0) return "";
+        for (i in 0..total) initial.push(0.0);
+        for (entry in entries) {
+            const start=first.get(entry);
+            const end=limit.get(entry);
+            for (j in start..end)
+                initial.set(slots.get(j),schema.convert(types.get(j),amounts.get(j)));
+        }
+        for (i in 0..callees.length()) {
+            const entry=callees.get(i);
+            if (entry<0) continue;
+            const start=first.get(i);
+            const end=limit.get(i);
+            for (j in start..end) {
+                const p=this.lookup(entry,keys.get(j));
+                if (p<0) return names.get(i)+": unknown argument "+keys.get(j);
+                targets.set(j,slots.get(p));
+                types.set(j,types.get(p));
+                amounts.set(j,schema.convert(types.get(p),amounts.get(j)));
+            }
+        }
+        return "";
+    }
+
+    /** Bind explicit calculation arguments after learning the callee's pin types. */
+    var link(i,ids,owners,plan) => {
+        const end=limit.get(i);
+        for (j in first.get(i)..end) {
+            if (wires.get(j)=="") continue;
+            const slot=plan.connect(ids,owners,i,wires.get(j),types.get(j));
+            if (slot<0) return false;
+            slots.set(j,slot);
+        }
+        return true;
+    }
+
+    /** Initialize local state before applying the explicit overrides of this call. */
+    var transfer(site,begin,end,registers) => {
+        if (initial.length()==0) {
+            for (i in begin..end) registers.set(i,0.0);
+            return;
+        }
+        for (i in begin..end) registers.set(i,initial.get(i));
+        const start=first.get(site);
+        const stop=limit.get(site);
+        for (j in start..stop) {
+            const slot=slots.get(j);
+            const amount=slot<0 ? amounts.get(j) : schema.convert(types.get(j),registers.get(slot));
+            registers.set(targets.get(j),amount);
+        }
+    }
+}

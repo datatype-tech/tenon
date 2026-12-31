@@ -1,4 +1,4 @@
-import {el,span,btn,guard,clamp} from './core.js'
+import {tr,el,span,btn,guard,clamp} from './core.js'
 import {key,insert} from './timeline-keys.js'
 import {choice,instant} from './timeline-format.js'
 import {canEase,channelsFor,ease,incoming,splitValue} from './timeline-sample.js'
@@ -19,12 +19,12 @@ export function graph(view,roll){
     const {tab}=view
     const host=el('div','cut-graph stack'),bar=el('div','curve-bar row')
     const wrap=el('div','curve-window scroller fill')
-    const tracks=selector('曲线轨道','curve-lane'),fields=selector('曲线通道','curve-channel')
-    const axes=el('div','curve-axes row'),mode=selector('到达此帧时的插值','curve-ease')
+    const tracks=selector(tr('曲线轨道','Curve track'),'curve-lane'),fields=selector(tr('曲线通道','Channel'),'curve-channel')
+    const axes=el('div','curve-axes row'),mode=selector(tr('到达此帧时的插值','Interpolation into this keyframe'),'curve-ease')
     const values=span('','curve-values'),bubble=span('','curve-tip')
     const plot=document.createElementNS('http://www.w3.org/2000/svg','svg')
-    const toggle=btn('Activity','在曲线与轨道间切换',()=>switchTo(!tab.curveOpen),'曲线','solid',14)
-    const add=btn('Plus','按播放头插入采样值',addAtTime,'','tiny',15)
+    const toggle=btn('Activity',tr('在曲线与轨道间切换','Switch between curves and tracks'),()=>switchTo(!tab.curveOpen),tr('曲线','Curves'),'solid',14)
+    const add=btn('Plus',tr('按播放头插入采样值','Insert sampled value at playhead'),addAtTime,'','tiny',15)
     let state,zoom=1
     function switchTo(on){
         tab.curveOpen=on
@@ -78,15 +78,15 @@ export function graph(view,roll){
         options(fields,choices.map(c=>[c.slot,c.name]),channel.slot)
         fields.hidden=choices.length===1
         axes.replaceChildren(...Array.from(channel.axes,(part,i)=>{
-            const b=btn(null,'选择 '+part+' 分量',()=>{tab.curveAxis=i;refresh()},part,'tiny')
+            const b=btn(null,tr('选择 ','Select ')+part+tr(' 分量',' component'),()=>{tab.curveAxis=i;refresh()},part,'tiny')
             b.style.color=ink[i]
             b.setAttribute('aria-pressed',i===axis)
             return b
         }))
         const modes=canEase(lane)?choice:choice.filter(([id])=>id==='step'||id===(lane.kind==='camera'?'cubic':'smooth'))
         mode.disabled=active<=0
-        options(mode,mode.disabled?[['','插值']]:modes,mode.disabled?'':incoming(lane.kind,lane.rows[active]))
-        if(mode.disabled)mode.title='选中第二个或之后的关键帧即可更改插值'
+        options(mode,mode.disabled?[['',tr('插值','Interpolation')]]:modes,mode.disabled?'':incoming(lane.kind,lane.rows[active]))
+        if(mode.disabled)mode.title=tr('选中第二个或之后的关键帧即可更改插值','Select the second keyframe or later to change interpolation.')
         render()
     }
     function show(t){
@@ -122,7 +122,7 @@ export function graph(view,roll){
     host.hidden=bubble.hidden=true
     toggle.id='cut-graph';add.id='curve-add'
     bar.append(tracks,fields,axes,mode,el('i','fill'),values,add)
-    wrap.tabIndex=0;wrap.setAttribute('aria-label','拖动关键帧改值，Alt 锁定时间，Ctrl 锁定数值，Shift 精细调节')
+    wrap.tabIndex=0;wrap.setAttribute('aria-label',tr('拖动关键帧改值，Alt 锁定时间，Ctrl 锁定数值，Shift 精细调节','Drag to adjust. Alt locks time, Ctrl locks value and Shift fine-tunes.'))
     wrap.append(plot);host.append(bar,wrap,bubble)
     const observer=new ResizeObserver(()=>{drag.cancel();render()})
     observer.observe(plot)

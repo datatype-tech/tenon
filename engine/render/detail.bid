@@ -1,7 +1,7 @@
 private var api=import("native.mesh");
 
-// Decide after the camera and the internal render size are final. The same
-// selection is used by the primary image, secondary rays and glTF snapshots.
+/** Decide after the camera and the internal render size are final. The same
+ * selection is used by the primary image, secondary rays and glTF snapshots. */
 var submit(frame,scene,view,width,height,pixels) => {
     if (!view.apply(frame,width,height)) return false;
     const selection=api.view(frame,width,height,pixels);

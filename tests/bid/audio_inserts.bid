@@ -1,0 +1,88 @@
+private var t=import("std.test");
+private var json=import("std.json");
+private var audio=import("engine.audio.mixer");
+private var inserts=import("engine.audio.inserts");
+
+private var valid(text) => {
+    var rack=inserts.Rack();
+    return rack.lanes(json.parse(text));
+}
+
+/** Use the same mono source on two buses so the left/right peak ratio is deterministic. */
+private var stereo(root,layout) => {
+    var mixer=audio.Mixer();
+    var rack=inserts.Rack();
+    t.assert(mixer.open(layout,false),"device");
+    const source=mixer.load(root+"/steam.wav");
+    t.assert(source>0 && mixer.play(source,audio.music,false,0.2,1.0)>0 &&
+        mixer.play(source,audio.music,false,0.2,1.0)>0 &&
+        mixer.play(source,audio.effects,false,0.2,1.0)>0,"three independent voices");
+    t.assert(rack.load(json.parse("[[\"gain\",0,1]]")) &&
+        rack.lanes(json.parse("[[\"music\",[[\"pan\",0,-1]]],[\"effects\",[[\"pan\",0,1]]]]")),
+        "two inserts before master");
+    t.assert(mixer.process(rack,false) && mixer.advance(256),"mix");
+    const right=mixer.level(1);
+    t.assert(right>0.01 && mixer.level(0)==2.0*right,"two voices on left, one on right");
+    mixer.remove_effects("other film");
+    t.assert(mixer.advance(256) && mixer.level(0)==2.0*mixer.level(1),"ignore stale owner");
+    mixer.remove_effects(rack.key);
+    t.assert(mixer.advance(256) && mixer.level(0)==mixer.level(1),"dry path restored");
+    mixer.close();
+}
+
+private var tail(root) => {
+    var mixer=audio.Mixer();
+    var rack=inserts.Rack();
+    t.assert(mixer.open(2,false),"open");
+    const source=mixer.load(root+"/steam.wav");
+    const key=mixer.play(source,audio.dialogue,false,1.0,1.0);
+    t.assert(key>0 && rack.lanes(json.parse("[[\"dialogue\",[[\"delay\",0,16,0.5,1]]]]")) &&
+        mixer.process(rack,false),"delay dialogue by 768 samples");
+    t.assert(mixer.advance(256) && mixer.level(0)==0.0 && mixer.stop(key,0.0),"feed one block");
+    t.assert(mixer.process(rack,true) && mixer.advance(2048) && mixer.level(0)==0.0,"hold tap");
+    t.assert(mixer.process(rack,false) && mixer.advance(512) && mixer.level(0)==0.0,"preserve tap");
+    t.assert(mixer.insert_gain(0.5) && mixer.advance(256),"master envelope after delay");
+    const peak=mixer.level(0);
+    t.assert(peak>0.05 && peak<0.07,"delayed voice after stop");
+    t.assert(mixer.advance(768) && mixer.level(0)==peak*0.5,"feedback");
+    t.assert(mixer.flush_effects() && mixer.advance(768) && mixer.level(1)==0.0,"discard delay history");
+    mixer.close();
+}
+
+/** Use a silent right-only key insert to distinguish detector levels before and after processing. */
+private var duck(root) => {
+    var rack=inserts.Rack();
+    var mixer=audio.Mixer();
+    const target="[\"music\",[[\"pan\",0,-1],[\"duck\",1,\"dialogue\",-46,10,0.2,8]]]";
+    const key="[\"dialogue\",[[\"gain\",0,-60],[\"pan\",1,1]]]";
+    t.assert(rack.lanes(json.parse("["+target+","+key+"]")) && rack.routes[1] && rack.routes[4],"dry key");
+    t.assert(mixer.open(audio.stereo,false) && mixer.process(rack,false),"install sidechain");
+    const source=mixer.load(root+"/steam.wav");
+    const voice=mixer.play(source,audio.dialogue,true,1.0,1.0);
+    t.assert(voice>0 && mixer.play(source,audio.music,true,1.0,1.0)>0 && mixer.advance(2048),"coincident voices");
+    t.assert(mixer.advance(1024) && mixer.level(1)>0.00005 && mixer.level(0)<0.05,"attenuated by dry dialogue");
+    t.assert(mixer.stop(voice,0.0) && mixer.advance(8192) && mixer.advance(2048) && mixer.level(0)>0.06 &&
+        mixer.level(1)==0.0,"recover the music between lines");
+    mixer.close();
+    var only=inserts.Rack();
+    t.assert(only.lanes(json.parse("["+target+"]")) && only.routes[1] && only.routes[4] && !only.routes[2],
+        "include a detector bus without any inserts");
+    t.assert(mixer.open(audio.stereo,false) && mixer.process(only,false) && mixer.advance(256),"silence");
+    mixer.close();
+    var master=inserts.Rack();
+    t.assert(!master.load(json.parse("[[\"duck\",0,\"music\",-24,4,8,100]]")),"master cannot duck");
+    for (name in ["\"music\"","\"master\"","\"voice\"","2","null"])
+        t.assert(!valid("[[\"music\",[[\"duck\",0,"+name+",-24,4,8,100]]]]"),"reject invalid source");
+    t.assert(!valid("[[\"music\",[[\"duck\",0,\"effects\",-24,0,8,100]]]]"),"invalid ratio");
+    t.assert(!valid("[[\"music\",[[\"duck\",1,\"effects\",-24,4,8,100]]]]"),"invalid signal");
+}
+
+var verify(root) => {
+    duck(root);
+    for (layout in [0,2,6,8]) stereo(root,layout);
+    tail(root);
+    for (text in ["null","{}","[0]","[[\"dialogue\",[]]]","[[\"music\",[[\"gain\",1,0]]]]",
+        "[[\"speech\",[[\"gain\",0,0]]]]","[[\"master\",[[\"gain\",0,0]]]]",
+        "[[\"effects\",[[\"pan\",0,1]]],[\"effects\",[[\"pan\",0,-1]]]]"])
+        t.assert(!valid(text),"invalid bus "+text);
+}

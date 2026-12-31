@@ -1,0 +1,56 @@
+/** Night Quay. Game logic lives in route.bid, geometry in quay.bid and the HUD in signs.bid. */
+private var trace=import("tenon.engine.debug.script");
+private var json=import("std.json");
+private var signs=import("signs");
+
+var Game() => {
+    private var quay=import("quay").Harbor();
+    private var route=import("route").Crossing();
+    private var sound=import("tenon.samples.meridian.sound").Sound();
+    private var fonts=import("tenon.engine.ui.fonts").Fonts();
+    private var finish=import("tenon.engine.ui.result").Result();
+    private var ticks=0;
+    private var hud=true;
+    private var zh=false;
+
+    var begin(options) => {
+        zh=options.game.chinese;
+        hud=options.game.hud;
+        const file=import("tenon.engine.assets.library").project()+"/tenon.lantern.json";
+        const source=import("std").result(import("std.fs").read(file));
+        if (!source.ok || !route.configure(source.value)) {
+            import("std.io").write_error("Night Quay: check assets/tenon.lantern.json (seven unique docks and jump flags)\n");
+            return false;
+        }
+        finish.open(options.game.save_dir,route.slot(),true);
+        if (!signs.controls(options.game.pad,zh) || !quay.open()) return false;
+        return (!hud || fonts.open(import("tenon.engine.assets.library").root()+"/game/fonts")) && sound.open(options);
+    }
+
+    /** A breakpoint here exposes the motion and the number of lamps still to reach. */
+    var step(command) => {
+        ticks++;
+        const completed=route.finished();
+        route.step(command);
+        sound.update(route.chime,route.paused,command.mute);
+        if (!completed && route.finished()) finish.submit(route.clock);
+        if (trace.tracking("lantern")) trace.mark("lantern","game.bid",37,json.object()
+            .put("quay",json.from_integer(7)).put("lit",json.from_integer(route.score))
+            .put("height",json.from_number(route.height)).put("x",json.from_number(route.x))
+            .put("speed",json.from_number(route.speed)).put("paused",json.from_bool(route.paused)));
+        return true;
+    }
+    var pilot() => route.pilot();
+    var draw(frame,capture) => {
+        capture.interpolate=!route.paused;
+        if (!quay.draw(frame,capture,route)) return false;
+        if (!hud) return true;
+        if (!capture.display(frame,0)) return false;
+        signs.draw(import("tenon.engine.ui.canvas").Canvas(frame,capture.width,capture.height),fonts,route,zh,finish);
+        return true;
+    }
+    var audio(samples) => sound.advance(samples);
+    var live(seconds) => sound.pump(seconds);
+    var stats() => print("Night Quay | {num} ticks | {num}/7 beacons | time {num}\n",ticks,route.score,route.clock);
+    var end(ok) => { quay.close(); fonts.close(); return sound.close(ok); }
+}

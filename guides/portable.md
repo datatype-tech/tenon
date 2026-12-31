@@ -40,6 +40,8 @@ cmake --build build --parallel 3
 
 打包完整 Linux 游戏时，若 Bid 编译器旁或标准安装的 `lib/` 下存在配套的 `libbidrt.a`，引擎只生成一次目标文件。开发副本 `build/game` 使用当前 SDK，发行版 `bin/game` 直接链接为 `$ORIGIN/../lib`。固定工具链、源码和依赖后，SDK 所在目录的长短不会再改变发行版的链接结果。只有单文件编译器时仍能使用其内置运行库，此时发行版的构建编号和 ELF 布局可能因编译目录而异。
 
+Web 构建会检查最终模块的函数签名，包括从缓存恢复的产物。[V8 的每个函数参数和返回值上限](https://github.com/v8/v8/blob/main/src/wasm/wasm-limits.h)各为 1000。Bid 按值传递嵌套对象时会展开字段。传递大型游戏状态时请使用 `@interface`，启动器已在配置前将实例装入 `engine.gameplay.loop.Game`。
+
 工具搜索路径可以用 `BID`、`CC`、`TENON_WIN_CC`、`TENON_WASM_CC`、`TENON_WASM_LD`、`TENON_WASM_OPT`、`TENON_NM` 和 `TENON_WASI_SYSROOT` 覆盖。meshopt 编解码在 Linux 上用 C++17 编译器，Windows 上优先使用 `x86_64-w64-mingw32-g++`（可设 `TENON_WIN_CXX`），缺少时尝试 Clang 18 的 MinGW 目标，Web 使用 WASI Clang。交叉编译和打包用 Python 3.9+ 与 CMake 3.28+。Windows 启动时使用 Win32、XInput、原始 HID 输入与 waveOut，GPU 模式会加载系统 Vulkan 驱动。Linux 主机上的 `run --target windows` 使用 Wine，可配置 `TENON_WINE`。
 
 ## 从模板到发布包
@@ -80,7 +82,7 @@ game/audio/bell.wav
 
 编译时，工具把 Bid 依赖和目标平台的启动、文件与资源接口放入临时目录。原工程的 `main.bid` 与游戏代码保持原样。Bid 的 `obj --target` 生成目标文件，C 适配层提供平台调用。浏览器宿主用 Asyncify 暂停在事件泵上，每帧通过 `requestAnimationFrame` 恢复。隐藏标签页暂停计时。网页 WebGPU 与桌面 Vulkan 计算管线共用 [WGSL 源码](../portable/compute)。
 
-多次构建会复用项目 `build/.tenon-objects/` 中的对象。目标、编译选项、编译器和导入源码参与校验，未修改游戏代码时仍重新打包资源。Web 的最终优化还校验链接后的整个模块。需要对照测试时，用 `TENON_NO_CACHE=1` 跳过轻量版的缓存读取。
+多次构建会复用项目 `build/.tenon-objects/` 中的对象。目标、编译选项、编译器和导入源码参与校验，未修改游戏代码时仍重新打包资源。Web 的最终优化还校验链接后的整个模块。需要对照测试时，用 `TENON_NO_CACHE=1` 跳过轻量版的缓存读写。多工程或构建机之间可选用[共享缓存与容量管理](build-cache.md)。
 
 本机编辑器的 F5 试玩、带语句断点的调试和单独预览关卡共用相同配置下的 C/C++ 对象。三者分别缓存 Bid 对象和最终 WebAssembly 优化产物。编辑器在链接后使用 Binaryen `-O1`，普通命令行构建和发布包仍使用 `-O2`。打开断点、返回上一种预览或导出时，只有匹配全部输入摘要的产物才复用。
 
@@ -125,6 +127,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory build/Harbor-release/we
   --replay run.tnr --fps 60 --width 480 --height 270 -o full.png
 ```
 
+在桌面游戏中加 `--frames-zip Walk.zip` 可保存实渲帧和插帧，供网页版或桌面版编辑器[离线比较](live-dlss.md#从游戏导出帧序列)。
+
 Windows 的 `game.exe` 与 `game-live` 使用相同选项。按 F1 打开[画面设置](live-rays.md#桌面画面设置)，F11 切换全屏。轻量版 `--headless` 默认使用 CPU 光追，指定 `--renderer gpu` 时使用 Vulkan 计算光追。运行 Vulkan 版本需要对应的驱动和加载器，Linux 使用 `libvulkan.so.1`，Windows 使用 `vulkan-1.dll`。`--capture` 输出最后一帧 PNG。轻量版按 F3 查看帧时间曲线，`--profile` 和 `--trace` 可记录[帧耗时](debugging.md#桌面轻量版的帧时间)。完整 Linux 版还可导出连续帧、PFM 和辅助通道，参数见[渲染](rendering.md)。
 
 ## 从一段输入记录继续游戏
@@ -151,7 +155,7 @@ $G --resume harbor.tnr --resume-tick 300 --record earlier.tnr
 ## 渲染、声音和物理的差异
 
 - 完整 Linux 版有 Embree、Vulkan、Jolt、Steam Audio、HarfBuzz 和离线渲染能力。可选 NGX 接口见 [DLSS](upscaling.md)。普通分发包不含 NVIDIA SDK。
-- [实时光追](live-rays.md)使用 Vulkan 1.1 Compute 或 WebGPU。显式指定 `gpu` 时要求相应计算设备。`auto` 可以切换到 CPU 光追。轻量播放器未链接 NVIDIA NGX。
+- [实时光追](live-rays.md)使用 Vulkan 1.1 Compute 或 WebGPU。显式指定 `gpu` 时要求相应计算设备。`auto` 可以切换到 CPU 光追。Windows 和 Linux Live 可用[可选 NGX 模块](live-dlss.md)请求超分、DLAA、光线重建、窗口帧生成及低延迟。
 - `--fx 0` 保留主射线和方向光遮挡，`1` 增加局部光源的遮挡检测。`2` 对水面追踪反射与折射，按需添加二次光线、景深和调色。所有模式都先完成场景后处理，再叠加 UI。
 - [材质编辑器](surfaces.md)里的方砖、木纹、岩石、层理和苔藓可以和基础色贴图叠加。桌面与 Web 的实时光追、底色调试视图和路径追踪共用这些参数。未投影的基础体木纹按局部坐标计算，物体移动时年轮随物体移动。
 - [glTF 材质](scenes.md)的基础色、金属度与粗糙度、自发光、法线和遮蔽贴图可各用一套独立变换，支持两套 UV 和 `MASK` 镂空。主射线与阴影射线都检查镂空。

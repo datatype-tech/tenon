@@ -1,0 +1,33 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var Options() => {
+    var game=import("engine.app.play").Settings();
+}
+private var at_start(p) => math.abs(p[2])<0.001 && math.abs(p[1]-0.001)<0.001;
+
+/** Walk off the ledge near a second waypoint. Reset must discard the old position. */
+var main() => {
+    var tour=import("engine.gameplay.walkthrough").Walkthrough("tests/bid/landing.tnm","{}");
+    var cmd=import("engine.gameplay.command").Command();
+    test.assert(tour.begin(Options()) && at_start(tour.position()),"spawn");
+    test.assert(tour.step(cmd) && tour.visited()==1,"first checkpoint");
+    cmd.start=true;
+    test.assert(tour.step(cmd),"enable guide");
+    cmd.start=false;
+    var falling=false;
+    var back=false;
+    for (i in 0..90) {
+        if (!tour.step(cmd)) break;
+        const p=tour.position();
+        if (p[1]< -0.01 && p[2]< -1.0) falling=true;
+        if (falling && at_start(p)) { back=true; break; }
+    }
+    test.assert(falling && back,"step over ledge then return");
+    test.assert(tour.visited()==0,"old feet do not count towards the new route");
+    for (i in 0..8) tour.step(cmd);
+    test.assert(tour.visited()==1 && at_start(tour.position()),"respawn cancels guide");
+    cmd.reset=true;
+    test.assert(tour.step(cmd) && at_start(tour.position()) && tour.visited()==0,"manual reset");
+    test.assert(tour.end(true),"release");
+    return test.report();
+}

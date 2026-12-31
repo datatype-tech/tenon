@@ -4,8 +4,8 @@ private var s=import("engine.render.cpu.sampling");
 private var api=import("native.rays");
 private var f=import("engine.weather.clouds");
 
-// Integrated ellipsoidal spray. Truncate every interval at the first opaque
-// depth and advect the density through the volume without moving the emitter.
+/** Integrated ellipsoidal spray. Truncate every interval at the first opaque
+ * depth and advect the density through the volume without moving the emitter. */
 var Plume() => {
     private var volume=import("std.collections").doubles();
     var set(center,extent,tint,strength) => {

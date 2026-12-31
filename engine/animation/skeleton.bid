@@ -3,6 +3,7 @@ private var math=import("std.math");
 private var gltf=import("native.gltf");
 private var api=import("native.motion");
 private var q=import("engine.animation.quaternion");
+private var m=import("engine.core.math3");
 
 var name(id,clip,node,target) => {
     const hex="0123456789abcdef";
@@ -17,7 +18,7 @@ var name(id,clip,node,target) => {
 
 var vec(a,i) => [a.get(i),a.get(i+1),a.get(i+2)];
 var read_matrix(a,start) => {
-    var out=import("engine.core.math3").identity();
+    var out=m.identity();
     for (i in 0..12) out[i]=a.get(start+i);
     return out;
 }
@@ -27,11 +28,64 @@ var write_node(world,entity,pose,j) => {
     return world.set_local(entity,local);
 }
 
+/** Resolve parents before their children even when node indices are unordered.
+ * @param parents Array of parent indices. A root has parent -1.
+ * @param order Receives every node exactly once on success.
+ * @return False for a cycle or a reference outside this skeleton.
+ */
+var traversal(parents,order) => {
+    const count=parents.length();
+    var marks=c.numbers();
+    var stack=c.numbers();
+    order.clear();
+    for (i in 0..count) { marks.push(0); stack.push(0); }
+    for (i in 0..count) {
+        var top=0;
+        var node=i;
+        while (node>=0) {
+            if (node>=count || marks.get(node)==1) return false;
+            if (marks.get(node)==2) break;
+            marks.set(node,1);
+            stack.set(top,node);
+            top++;
+            node=parents.get(node);
+        }
+        if (node< -1) return false;
+        while (top>0) {
+            top--;
+            node=stack.get(top);
+            order.push(node);
+            marks.set(node,2);
+        }
+    }
+    return true;
+}
+
+/** Represent the fixed basis in the bind pose for rotation-only consumers such as retargeting.
+ * Store any reflection in X scale and keep the original affine transform for forward kinematics.
+ */
+private var rest_basis(rest,start,t) => {
+    const x=[t[0],t[4],t[8]];
+    const y=[t[1],t[5],t[9]];
+    const z=[t[2],t[6],t[10]];
+    const sx=math.sqrt(m.dot(x,x))*(m.dot(x,m.cross(y,z))<0.0 ? -1.0 : 1.0);
+    const sy=math.sqrt(m.dot(y,y));
+    const sz=math.sqrt(m.dot(z,z));
+    for (k in 0..3) rest.set(start+k,t[4*k+3]);
+    rest.set(start+7,sx);
+    rest.set(start+8,sy);
+    rest.set(start+9,sz);
+    if (math.abs(sx)>1e-14 && sy>1e-14 && sz>1e-14)
+        q.write(rest,start+3,q.basis(m.mul(x,1.0/sx),m.mul(y,1.0/sy),m.mul(z,1.0/sz)));
+}
+
 var Skeleton() => {
     var parents=c.numbers();
     var entities=c.numbers();
     var names=c.strings();
     var fixed=c.bools();
+    private var matrices=c.doubles();
+    private var slots=c.numbers();
     var rest=c.doubles();
     var targets=c.strings();
     var offsets=c.numbers();
@@ -45,6 +99,24 @@ var Skeleton() => {
         while (i>=0 && i!=root) i=parents.get(i);
         return i==root;
     }
+    /** Resolve a model-local pose before the animated scene is committed. */
+    var local(pose,node) => {
+        if (matrices.length()>0 && fixed.get(node)) return read_matrix(matrices,slots.get(node));
+        const start=node*10;
+        return q.matrix(vec(pose,start),q.read(pose,start+3),vec(pose,start+7));
+    }
+    private var matrix(id,node) => {
+        while (slots.length()<node) slots.push(-1);
+        slots.push(matrices.length());
+        var t=m.identity();
+        for (k in 0..12) {
+            t[k]=gltf.transform(id,node,k);
+            if (!math.finite(t[k])) return false;
+            matrices.push(t[k]);
+        }
+        rest_basis(rest,node*10,t);
+        return true;
+    }
     var read(id,ids) => {
         const n=gltf.nodes(id);
         for (i in 0..n) {
@@ -57,7 +129,9 @@ var Skeleton() => {
                 if (!math.finite(x)) return false;
                 rest.push(x);
             }
-            q.write(rest,i*10+3,q.unit(q.read(rest,i*10+3)));
+            if (fixed.get(i)) {
+                if (!this.matrix(id,i)) return false;
+            } else q.write(rest,i*10+3,q.unit(q.read(rest,i*10+3)));
         }
         offsets.push(0);
         for (i in 0..n) {

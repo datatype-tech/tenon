@@ -1,6 +1,6 @@
-// Three edge-aware wavelet passes. The first writes a compact linear RGB9E5
-// image into the future PNG plane. Pass 2 reads that plane and reuses film.
-// Pass 4 develops to sRGB. Guide planes stay immutable across all passes.
+/** Three edge-aware wavelet passes. The first writes a compact linear RGB9E5
+ * image into the future PNG plane. Pass 2 reads that plane and reuses film.
+ * Pass 4 develops to sRGB. Guide planes stay immutable across all passes. */
 fn encodeRadiance(rgb:vec3f) -> u32 {
     let c=clamp(rgb,vec3f(0),vec3f(65408));
     let e=clamp(floor(log2(max(1e-8,top(c))))+1.,-15.,16.);
@@ -105,8 +105,8 @@ fn wavelet(xy:vec2u,size:vec2u,step:u32) -> vec3f {
             let shape=mix(exp(-penalty),1./sqr(st),soft);
             let k=waveletKernel[abs(dx)]*waveletKernel[abs(dy)];
             var w=k*shape*exp(-sqr(diff));
-            // A rare bright sample should not reappear as a ring when
-            // neighboring pixels read the unconditioned first-pass film.
+            /** A rare bright sample should not reappear as a ring when
+             * neighboring pixels read the unconditioned first-pass film. */
             if (step==1u && light>y) {
                 let hot=max(0.,(light-y*3.5-.055)/(y+.026));
                 w/=1.+sqr(hot)*smoothstep(.55,.92,q.error);
@@ -147,7 +147,7 @@ fn develop(@builtin(global_invocation_id) id:vec3u) {
     let xy=select(id.xy,stripPixel(id.xy),finalPass);
     if (any(xy>=size)) { return; }
     let index=xy.y*size.x+xy.x;
-    // Intermediate previews keep the unmodified sample history.
+    /** Intermediate previews keep the unmodified sample history. */
     var c=film[index].xyz;
     if (finalPass || size.x*size.y<=921600u) {
         c=wavelet(xy,size,select(1u,4u,finalPass));

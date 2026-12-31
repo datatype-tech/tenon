@@ -8,8 +8,8 @@
 #define EXPORT(name)
 #endif
 
-// Each job owns one contiguous run of pixels. The two phases meet at a
-// barrier before filtering touches neighboring pixels.
+/** Each job owns one contiguous run of pixels. The two phases meet at a
+ * barrier before filtering touches neighboring pixels. */
 enum { BATCH = 64 };
 static int batch;
 static Photo still;
@@ -70,7 +70,7 @@ static void render(void* unused, int i) {
         if (!filter)
             still.raw[k] = photo_sample(&still, x, y);
 #ifdef __wasm__
-        // Display the unfiltered scan as samples become available.
+        /** Display the unfiltered scan as samples become available. */
         still.pixels[k] = photo_finish(&still, x, y, filter);
 #else
         if (filter)
@@ -80,8 +80,8 @@ static void render(void* unused, int i) {
 }
 
 #ifdef __wasm__
-// A worker only writes its own whole pixel batches. The browser does not
-// advance written until every worker has returned from this phase.
+/** A worker only writes its own whole pixel batches. The browser does not
+ * advance written until every worker has returned from this phase. */
 EXPORT(tenon_photo_plan) int photo_plan(int max_jobs) {
     int blocks = ((screen.width + 7) / 8) * ((screen.height + 7) / 8);
     if (!still.pixels || preview < blocks || max_jobs < 1)
@@ -99,8 +99,8 @@ EXPORT(tenon_photo_commit) int photo_commit(int n) {
     return written < batches ? 950 * written / batches : 950 + 50 * (written - batches) / batches;
 }
 
-// Cover the frame quickly so the photographer can pick a focus point
-// without waiting for every sample or for a GPU readback.
+/** Cover the frame quickly so the photographer can pick a focus point
+ * without waiting for every sample or for a GPU readback. */
 static void draft(int first, int count) {
     Photo cheap = still;
     cheap.samples = 1;
@@ -117,8 +117,8 @@ static void draft(int first, int count) {
 }
 #endif
 
-// The browser schedules a small amount of work per event loop turn and
-// can cancel a long exposure. No DOM event ever enters a running Bid frame.
+/** The browser schedules a small amount of work per event loop turn and
+ * can cancel a long exposure. No DOM event ever enters a running Bid frame. */
 EXPORT(tenon_photo_work) int port_photo_work(int jobs) {
     if (!still.pixels || jobs < 1)
         return -1;
@@ -140,8 +140,8 @@ EXPORT(tenon_photo_work) int port_photo_work(int jobs) {
     return written < batches ? 950 * written / batches : 950 + 50 * (written - batches) / batches;
 }
 
-// The UI can place the focus plane by picking the frozen geometry. Return
-// camera-space Z, so a click away from the optical axis stays in focus.
+/** The UI can place the focus plane by picking the frozen geometry. Return
+ * camera-space Z, so a click away from the optical axis stays in focus. */
 #ifdef __wasm__
 EXPORT(tenon_photo_focus) float port_photo_focus(int x, int y) {
     if (!screen.pixels || view.ortho || x < 0 || x >= screen.width || y < 0 || y >= screen.height)
@@ -150,8 +150,8 @@ EXPORT(tenon_photo_focus) float port_photo_focus(int x, int y) {
                    scale(view.up, (screen.height * .5f - y - .5f) / view.focal));
     PhotoRay ray = {view.eye, add(view.forward, delta), port_near, 1e8f, .5f};
     PhotoHit hit;
-    // The GPU path already built the current scene BVH. Reuse it for
-    // picking without allocating another CPU film or acceleration structure.
+    /** The GPU path already built the current scene BVH. Reuse it for
+     * picking without allocating another CPU film or acceleration structure. */
     const PhotoMesh* mesh = still.pixels ? &still.mesh : &world;
     return photo_cast(mesh, ray, &hit) ? hit.t : 0;
 }

@@ -3,9 +3,9 @@
 using namespace tenon;
 using namespace tenon::terrain;
 
-// One page has at most 128 interior triangles, 64 extra triangles for
-// boundary fans, 32 internal midpoints and 32 exported samples. Charge
-// each inter-field insertion to the finer page which supplies it.
+/** One page has at most 128 interior triangles, 64 extra triangles for
+ * boundary fans, 32 internal midpoints and 32 exported samples. Charge
+ * each inter-field insertion to the finer page which supplies it. */
 int32_t tenon_terrain_capacity(int64_t frame) {
     const auto* f = rt_frame(frame);
     return f ? std::min(2048u, (MAX_TRIANGLES - f->triangles) / 256) : 0;
@@ -16,7 +16,7 @@ static bool collect(Terrain* field, int side) {
         return false;
     auto* strip = &field->edges.strip[side];
     if (strip->count)
-        return false;
+        return strip->linked != 0;
     const auto& m = field->matrices;
     for (auto tile : field->cut) {
         if (!land_outer(side, tile.x, tile.z, tile.size, field->resolution))
@@ -31,7 +31,7 @@ static bool collect(Terrain* field, int side) {
             V n = unit(m[1].apply(sample.normal));
             V q = m[2].apply(sample.position);
             int at = (start + i * (tile.size / cells)) * (LAND_UNIT / field->resolution);
-            if (!land_push(strip, {{p.x,p.y,p.z}, {n.x,n.y,n.z}, {q.x,q.y,q.z}, at}))
+            if (!land_push(strip, {{p.x, p.y, p.z}, {n.x, n.y, n.z}, {q.x, q.y, q.z}, at}))
                 return false;
         }
     }
@@ -39,6 +39,11 @@ static bool collect(Terrain* field, int side) {
 }
 
 int32_t tenon_terrain_link(int64_t frame, int32_t a, int32_t b, int32_t axis) {
+    return tenon_terrain_span(frame, a, b, axis, 0, 8, 0, 8);
+}
+
+int32_t tenon_terrain_span(int64_t frame, int32_t a, int32_t b, int32_t axis, int32_t a0,
+                           int32_t a1, int32_t b0, int32_t b1) {
     Frame* f = rt_frame(frame);
     if (!f || unsigned(a) >= 16 || unsigned(b) >= 16 || a == b || unsigned(axis) > 1)
         return 0;
@@ -46,7 +51,7 @@ int32_t tenon_terrain_link(int64_t frame, int32_t a, int32_t b, int32_t axis) {
     auto* right = f->fields[b];
     int side = axis ? 1 : 2;
     return collect(left, side) && collect(right, side ^ 2) &&
-           land_weld(&left->edges, a, &right->edges, b, axis);
+           land_span(&left->edges, a, &right->edges, b, axis, a0, a1, b0, b1);
 }
 
 int32_t tenon_terrain_finish(int64_t frame, int32_t slot, int32_t material, int32_t object) {

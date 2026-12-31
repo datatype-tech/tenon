@@ -28,7 +28,7 @@ var Showcase() => {
 
     private var unload() => {
         if (!region.ready()) return true;
-        if (sound.ready) view.film.speech.stop(sound.mix);
+        if (sound.ready) view.film.stop_audio(sound.mix);
         view.close();
         view=empty;
         return region.close();
@@ -120,7 +120,7 @@ var Showcase() => {
         const frozen=paused || browsing;
         sound.update(frozen);
         if (sound.ready && view.film.ready &&
-            !view.film.speech.sync_rate(sound.mix,elapsed/240.0,frozen,catalog.speeds[speed]*0.25))
+            !view.film.sync_audio(sound.mix,elapsed/240.0,frozen,catalog.speeds[speed]*0.25))
             return false;
         if (!frozen) {
             elapsed+=catalog.speeds[speed];
@@ -130,11 +130,12 @@ var Showcase() => {
         return true;
     }
     var draw(frame,capture) => {
+        capture.interpolate=!paused && !window.finder.active;
         const t=elapsed/240.0;
         if (!region.enter()) return false;
         const ready=view.pose(frame,t,zoom,hud);
-        // Capture owns growable, shared renderer caches for the entire game.
-        // Never grow those collections inside the current exhibit's domain.
+        /** Capture owns growable, shared renderer caches for the entire game.
+         * Never grow those collections inside the current exhibit's domain. */
         if (!region.leave() || !ready) return false;
         return view.draw(frame,capture,t,cycle) && window.draw(frame,capture,view.film,page,
             cycle && ((style==0 && view.climate_index<=2) || view.climate_index==8) ? 1 : view.climate_index,

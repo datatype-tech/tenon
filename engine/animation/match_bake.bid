@@ -1,0 +1,114 @@
+/** Bake foreign animations in destination space once at the database sample rate.
+ * Local clips stay on their original glTF samplers. No source mesh is needed at playback.
+ */
+private var c=import("std.collections");
+private var m=import("std.math");
+private var q=import("engine.animation.quaternion");
+
+var samples(length,rate) => num(m.max(2.0,m.ceil(length*rate-1e-5)));
+
+var locate(clips,name) => {
+    const id=clips.find(name);
+    if (id<0) return -1;
+    for (var j=id+1;j<clips.count();j++) if (clips.names.get(j)==name) return -2;
+    return id;
+}
+
+/** Root XYZ, local rotations of mapped nodes and destination morph weights.
+ * The last frame is stored explicitly for non-looping clips and root forecasts.
+ */
+var Bank() => {
+    private var data=c.doubles();
+    private var offsets=c.numbers();
+    private var counts=c.numbers();
+    private var durations=c.doubles();
+    private var begin=c.numbers();
+    private var end=c.numbers();
+    private var rotations=c.numbers();
+    private var work=0.0;
+    var error="";
+    private var fail(text) => { error=text; return false; }
+    var count() => offsets.length();
+    var length(id) => durations.get(id);
+    var values() => data.length();
+
+    private var capture(rig,root,first) => {
+        const pose=rig.pose;
+        const mark=data.length();
+        for (i in 0..3) data.push(pose.get(10*root+i));
+        for (i in first..rotations.length()) {
+            const k=rotations.get(i);
+            for (r in 0..4) data.push(pose.get(k+r));
+        }
+        for (i in (10*rig.skeleton.count())..pose.length()) data.push(pose.get(i));
+        for (k in mark..data.length()) if (!m.finite(data.get(k))) return false;
+        return true;
+    }
+
+    /** @param first Index of the first mapped rotation for this source actor. */
+    private var bake(input,session,plan,track,first) => {
+        const name=plan.sources.get(track);
+        const id=locate(input.clips,name);
+        if (id<0) return this.fail("missing or ambiguous transfer clip "+name);
+        const duration=input.clips.duration.get(id);
+        if (!(duration>=0.001 && duration<=3600.0)) return this.fail("invalid transfer clip length");
+        const steps=samples(duration,plan.rate);
+        const dest=session.dest;
+        const stride=3+4*(rotations.length()-first)+dest.skeleton.targets.length();
+        work+=double(steps+1)*double(dest.skeleton.count()+input.skeleton.count());
+        if (steps>65536 || work>32000000.0 || double(steps+1)*double(stride)>double(6000000-data.length()))
+            return this.fail("motion transfer exceeds the sample budget");
+        begin.push(first); end.push(rotations.length());
+        offsets.push(data.length()); counts.push(steps); durations.push(duration);
+        for (i in 0..(steps+1)) {
+            const t=i==steps ? duration : double(i)*duration/double(steps);
+            if (!session.transfer.sample(id,t) || !this.capture(dest,plan.root,first))
+                return this.fail("invalid retargeted pose in "+name);
+        }
+        return true;
+    }
+
+    private var prepare(source,actor,plan,slot,file,last) => {
+        var session=import("engine.animation.match_transfer").Session();
+        if (!session.bind(source,actor,plan,slot,file)) return this.fail(session.error);
+        const first=rotations.length();
+        for (i in 0..actor.skeleton.count()) if (session.transfer.mapped(i)>=0) rotations.push(10*i+3);
+        const start=plan.libraries.first.get(slot+1);
+        for (k in start..last) if (!this.bake(source,session,plan,k,first)) return false;
+        return true;
+    }
+
+    var add(actor,plan,slot,file,last) => {
+        if (!(file.ends_with(".glb") || file.ends_with(".gltf"))) return this.fail("expected a transfer model");
+        const input=import("engine.assets.gltf").Import(file);
+        if (input.error!="") return this.fail(input.error);
+        const ok=this.prepare(input.scene.rig,actor,plan,slot,file,last);
+        input.scene.release();
+        return ok;
+    }
+
+    private var blend(k,stride,t) => data.get(k)+(data.get(k+stride)-data.get(k))*t;
+
+    /** @param pose Destination pose initialized from the rest pose. */
+    var sample(pose,s,root,id,time,loop) => {
+        if (id<0 || id>=this.count()) return false;
+        const duration=durations.get(id);
+        const n=counts.get(id);
+        const frame=(loop ? time-m.floor(time/duration)*duration : m.min(time,duration))*double(n)/duration;
+        if (!(frame>=0.0)) return false;
+        const a=num(m.min(m.floor(frame),double(n-1)));
+        const f=m.min(1.0,frame-double(a));
+        const first=begin.get(id);
+        const last=end.get(id);
+        const stride=3+4*(last-first)+s.targets.length();
+        var k=offsets.get(id)+a*stride;
+        for (i in 0..3) pose.set(10*root+i,this.blend(k+i,stride,f));
+        k+=3;
+        for (i in first..last) {
+            q.write(pose,rotations.get(i),q.slerp(q.read(data,k),q.read(data,k+stride),f));
+            k+=4;
+        }
+        for (i in 0..s.targets.length()) pose.set(10*s.count()+i,this.blend(k+i,stride,f));
+        return true;
+    }
+}

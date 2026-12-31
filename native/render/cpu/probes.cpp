@@ -16,8 +16,8 @@ struct Probe {
     V incoming;
 };
 
-// One-bounce diffuse gather at a sparse grid of visible surfaces. All
-// secondary queries traverse the full scene, including off-screen objects.
+/** One-bounce diffuse gather at a sparse grid of visible surfaces. All
+ * secondary queries traverse the full scene, including off-screen objects. */
 struct Gather {
     const Frame& frame;
     const Scene& s;
@@ -71,7 +71,7 @@ struct Gather {
         V bitangent = cross(n, tangent);
         V origin = p.p + n * std::max(0.0004, 0.025 * p.footprint);
         V sum{};
-        // A fixed cosine-weighted Fibonacci hemisphere prevents frame-to-frame sparkle.
+        /** A fixed cosine-weighted Fibonacci hemisphere prevents frame-to-frame sparkle. */
         for (unsigned k = 0; k < rays; ++k) {
             double q = (k + 0.5) / rays, r = std::sqrt(q), phi = k * 2.399963229728653;
             V d = tangent * (r * std::cos(phi)) + bitangent * (r * std::sin(phi)) +
@@ -107,8 +107,8 @@ struct Gather {
                 double cos = dot(q.n, p.n);
                 if (!q.footprint || cos < 0.7)
                     continue;
-                // Interpolate only between nearby, co-planar samples. Thin gaps
-                // and opposing faces get their own short gather instead of leaking.
+                /** Interpolate only between nearby, co-planar samples. Thin gaps
+                 * and opposing faces get their own short gather instead of leaking. */
                 double gap = std::abs(dot(p.p - q.p, p.n));
                 if (gap > tolerance)
                     continue;
@@ -139,7 +139,7 @@ struct Gather {
                                        (double(y) - spacing / 2) / spacing);
                 color = color + bounce * base * (0.96 * diffuse);
             }
-            // Trace a visibility ray for the high-frequency specular component.
+            /** Trace a visibility ray for the high-frequency specular component. */
             if (roughness < 0.55) {
                 V d = c.origin.w ? xyz(c.forward) : unit(p.p - xyz(c.origin));
                 double nv = std::clamp(-dot(d, p.n), 0.0, 1.0);
@@ -153,14 +153,16 @@ struct Gather {
         }
     }
 };
-} // namespace
+} /** namespace */
 
 static int32_t render(int64_t id, int32_t spacing, int32_t samples, bool volume, int budget = 0) {
     Frame* f = rt_frame(id);
-    if (!f || f->completed || !f->pixel_count || !f->triangles || f->scene.bounces || spacing < 4 ||
+    if (!f || !f->pixels || f->completed || !f->pixel_count || !f->triangles || f->scene.bounces ||
+        spacing < 4 ||
         spacing > 32 || samples < 4 || samples > 128 || !cpu_prepare_scene(f))
         return 0;
     try {
+        f->hdr_changed = true;
         Gather gather(*f, spacing, samples);
         if (volume) {
             if (!f->radiance)

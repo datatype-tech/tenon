@@ -3,8 +3,8 @@ private var c=import("std.collections");
 private var indexed=import("native.mesh");
 private var models=import("engine.render.model_handoff");
 
-// Region transitions alternate between two sets of large shared arrays.
-// A new scene still owns its upload ticket, edits and document identities.
+/** Region transitions alternate between two sets of large shared arrays.
+ * A new scene still owns its upload ticket, edits and document identities. */
 var Storage() => {
     var data=c.doubles();
     var history=c.doubles();
@@ -15,8 +15,8 @@ var Storage() => {
     var lod=import("engine.render.clusters.hierarchy").Tree();
 }
 
-// A scene owns the decoded geometry. Uploading a new transform does not
-// require the original asset file or a live native decoder.
+/** A scene owns the decoded geometry. Uploading a new transform does not
+ * require the original asset file or a live native decoder. */
 var Geometry() => {
     var pages=import("engine.render.clusters.pages").Pages();
     var transient=import("engine.render.transient").Batch();
@@ -39,8 +39,8 @@ var Geometry() => {
         return copy;
     }
     var borrow(previous) => { pending=previous.sources(); }
-    // Attach only to a fresh candidate before its first entity. The donor
-    // remains readable through cancellation, error and partial decoding.
+    /** Attach only to a fresh candidate before its first entity. The donor
+     * remains readable through cancellation, error and partial decoding. */
     var stage(storage,previous) => {
         data=storage.data; data.clear();
         history=storage.history; history.clear();
@@ -117,7 +117,7 @@ var Geometry() => {
         return ranges.length()-1;
     }
 
-    // Resolve a part-local triangle corner to its shared vertex index.
+    /** Resolve a part-local triangle corner to its shared vertex index. */
     var element(part,corner) => {
         if (part<0 || part>=ranges.length() || corner<0) return -1;
         const start=part==0 ? 0 : ranges.get(part-1);
@@ -132,8 +132,8 @@ var Geometry() => {
             history.get(j),history.get(j+1),history.get(j+2),animated.get(index) ? 1 : 0)==1;
     }
 
-    // A frame can switch scenes. Compare the native token as well as the
-    // handle and topology before reusing its immutable vertex and index data.
+    /** A frame can switch scenes. Compare the native token as well as the
+     * handle and topology before reusing its immutable vertex and index data. */
     var prepare(frame,world) => this.upload(frame) && pages.plan(frame,world);
     var upload(frame) => {
         if (!pages.begin(frame)) return false;

@@ -9,8 +9,8 @@ static unsigned sample, row, rows;
 enum { PHOTO_HEADER = 10 };
 
 void vk_photo_end(void) {
-    // Restore the live descriptors, including the existing accumulation and
-    // temporal history. No submission can still be using the photo buffers.
+    /** Restore the live descriptors, including the existing accumulation and
+     * temporal history. No submission can still be using the photo buffers. */
     storage_bind(6, &vk.io[6]);
     storage_bind(7, &vk.io[7]);
     storage_release(&linear);
@@ -75,7 +75,7 @@ int vk_photo_work(void) {
     }
     if (!compute_submit())
         return -1;
-    // Bound each slice so the event pump can process F8 between submissions.
+    /** Bound each slice so the event pump can process F8 between submissions. */
     double elapsed = port_seconds() - t;
     if (elapsed > .045 && rows > 8)
         rows /= 2;

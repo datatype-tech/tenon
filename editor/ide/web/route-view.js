@@ -1,4 +1,4 @@
-import {base,blank,debounce,el,on,textOf,toast} from './core.js'
+import {tr,base,blank,debounce,el,on,textOf,toast} from './core.js'
 import {replace} from './editor.js'
 import {navigationClient,readNavigation} from './route-client.js'
 
@@ -17,7 +17,7 @@ export function showNavigation(tab,root){
         const revision=++version
         release?.();release=null
         const source=textOf(tab)
-        root.replaceChildren(blank('LoaderCircle','载入导航网格'))
+        root.replaceChildren(blank('LoaderCircle',tr('载入导航网格','Load navmesh')))
         try{
             const mesh=readNavigation(source)
             const {mount}=await import('./nav-panel.js')
@@ -48,7 +48,7 @@ export function showNavigation(tab,root){
                 try {
                     const text=fingerprint===original?source:formatted(next,source)
                     if(new TextEncoder().encode(text).length>4*1024*1024){
-                        toast('超过 4 MiB 编辑上限，这次操作未应用','error')
+                        toast(tr('超过 4 MiB 编辑上限，这次操作未应用','Edit exceeds 4 MiB. Changes were discarded'),'error')
                         later();return
                     }
                     replace(tab,text,'navigation')
@@ -60,14 +60,14 @@ export function showNavigation(tab,root){
             release=()=>{client.close();dispose()}
         }catch(e){
             if(revision===version)release?.()
-            if(revision===version)root.replaceChildren(blank('CircleAlert','无法读取导航数据',e.message+' · 在源码中修改后会自动重载'))
+            if(revision===version)root.replaceChildren(blank('CircleAlert',tr('无法读取导航数据','Cannot read navigation data'),e.message+tr(' · 在源码中修改后会自动重载',' · Source edits reload automatically')))
         }
     }
     view=tab.navigation={changed(){
         if(writing)return
         version++
         release?.();release=null
-        root.replaceChildren(blank('LoaderCircle','正在应用源码修改'))
+        root.replaceChildren(blank('LoaderCircle',tr('正在应用源码修改','Applying source edits')))
         later()
     }}
     refresh()

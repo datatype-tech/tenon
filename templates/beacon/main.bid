@@ -1,0 +1,4 @@
+var main() => {
+    const assets=import("tenon.engine.assets.library").project();
+    return import("game").start(assets+"/Beacon.tnm");
+}

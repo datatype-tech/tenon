@@ -4,8 +4,8 @@
 using namespace tenon;
 using namespace tenon::indirect;
 
-// Return a smooth confidence near the edge of the finer grid. At a wall,
-// use exact segment visibility to reject energy from the adjacent room.
+/** Return a smooth confidence near the edge of the finer grid. At a wall,
+ * use exact segment visibility to reject energy from the adjacent room. */
 double Cascade::sample(const Lighting& lights, V p, V n, V& color) const {
     V local = p * (1 / spacing) - V{start.x + 0.5, start.y + 0.5, start.z + 0.5};
     double edge = std::min({local.x, local.y, local.z, width - 1 - local.x, height - 1 - local.y,
@@ -60,9 +60,9 @@ bool Radiance::refresh(const Frame& f, const Lighting& lights, int directions, i
     Vec4 environment[] = {s.zenith, s.horizon, s.ground};
     V up = xyz(camera.up);
     double footprint = std::sqrt(dot(up, up)) / s.height * (camera.origin.w ? -1 : 1);
-    // Only ordinary geometry motion can use a delayed refresh. A cut,
-    // structural change, changed illumination or a different material table
-    // must be visible on the first frame, even when the allowance is small.
+    /** Only ordinary geometry motion can use a delayed refresh. A cut,
+     * structural change, changed illumination or a different material table
+     * must be visible on the first frame, even when the allowance is small. */
     bool moving = f.dirty || revision != f.revision;
     bool reset = anisotropy != f.anisotropy || revision < 0 || !s.history || (moving && !budget) ||
                  materials != f.material_count || triangles != f.triangles ||
@@ -74,8 +74,8 @@ bool Radiance::refresh(const Frame& f, const Lighting& lights, int directions, i
                  std::memcmp(sky, environment, sizeof(sky)) ||
                  std::memcmp(&dome, &s.dome, sizeof(dome)) ||
                  (f.texel_count && std::abs(footprint - pixel) > std::abs(pixel) * 1e-6);
-    // Quantize scale separately from the world-space origin. Recenter on
-    // whole cells only. A one-cell translation retains all but one slab.
+    /** Quantize scale separately from the world-space origin. Recenter on
+     * whole cells only. A one-cell translation retains all but one slab. */
     double focus = camera.lens.y;
     V target = xyz(camera.origin) + xyz(camera.forward) * focus;
     double pitch = std::exp2(std::clamp(std::round(std::log2(focus / 5)), -3.0, 7.0));
@@ -111,8 +111,8 @@ bool Radiance::refresh(const Frame& f, const Lighting& lights, int directions, i
         pitch *= 4;
     }
     required = updated;
-    // A coprime step interleaves levels and spatial locations. No cell can
-    // starve under continuous motion, and the queue drains after motion stops.
+    /** A coprime step interleaves levels and spatial locations. No cell can
+     * starve under continuous motion, and the queue drains after motion stops. */
     constexpr int total = 2 * Cascade::total;
     const int allowance = budget ? budget : total;
     for (int k = 0; k < total && pending && updated - required < allowance; ++k) {

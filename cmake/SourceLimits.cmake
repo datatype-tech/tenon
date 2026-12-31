@@ -1,14 +1,24 @@
 # Check maintained sources, excluding dependencies and generated build products.
+# A project opened in place may link .tenon/sdk to the engine checkout.
+cmake_policy(SET CMP0009 NEW)
 get_filename_component(root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 file(GLOB_RECURSE sources RELATIVE "${root}"
-    "${root}/editor/*" "${root}/portable/*" "${root}/engine/*" "${root}/native/*" "${root}/samples/*"
+    "${root}/guides/*" "${root}/editor/*" "${root}/portable/*" "${root}/engine/*" "${root}/native/*" "${root}/samples/*"
     "${root}/templates/*" "${root}/shaders/*" "${root}/tests/*" "${root}/tools/*" "${root}/cmake/*")
-list(APPEND sources main.bid CMakeLists.txt)
+file(GLOB top_docs RELATIVE "${root}" "${root}/*.md")
+list(APPEND sources main.bid CMakeLists.txt ${top_docs})
 foreach(source IN LISTS sources)
-    if(NOT source MATCHES "\\.(bid|bind|c|cpp|h|hpp|S|S\\.in|glsl|wgsl|vert|frag|mjs|js|css|html|rgen|rchit|rahit|rmiss|comp|cmake|sh|py|tnm|tml|gltf)$|^CMakeLists.txt$")
+    if(NOT source MATCHES "\\.(md|bid|bind|c|cpp|h|hpp|S|S\\.in|glsl|wgsl|vert|frag|mjs|js|css|html|rgen|rchit|rahit|rmiss|comp|cmake|sh|py|go|conf|tnm|tml|gltf)$|^CMakeLists.txt$")
         continue()
     endif()
     file(READ "${root}/${source}" code)
+    if(source MATCHES "\\.(h|hpp)$" AND code MATCHES "#ifndef[ \t]+(TENON_[A-Z0-9_]+_H(PP)?)[ \t\r]*\n#define[ \t]")
+        set(guard "${CMAKE_MATCH_1}")
+        if(DEFINED checked_${guard})
+            message(SEND_ERROR "${source} and ${checked_${guard}} share the include guard ${guard}")
+        endif()
+        set(checked_${guard} "${source}")
+    endif()
     string(REGEX MATCHALL "\n" newlines "${code}")
     list(LENGTH newlines lines)
     if(NOT code STREQUAL "" AND NOT code MATCHES "\n$")

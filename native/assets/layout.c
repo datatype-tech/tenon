@@ -1,7 +1,7 @@
 #include "document.h"
 #include <string.h>
 
-// Check integer ranges and alignment before cgltf touches the buffer data.
+/** Check integer ranges and alignment before cgltf touches the buffer data. */
 static bool fits(const cgltf_buffer_view* v, size_t offset, size_t stride, size_t count,
                  size_t width, size_t alignment) {
     if (!v || !width || !alignment || stride < width || !count || offset > v->size ||
@@ -27,11 +27,10 @@ static bool accessor_ok(const cgltf_accessor* a) {
 }
 
 static bool supported(const char* extension) {
-    static const char* names[] = {"KHR_lights_punctual", "KHR_materials_ior",
-                                  "KHR_materials_emissive_strength", "KHR_materials_transmission",
-                                  "KHR_materials_volume",
-                                  "KHR_mesh_quantization", "EXT_meshopt_compression",
-                                  "KHR_meshopt_compression"};
+    static const char* names[] = {
+        "KHR_lights_punctual",        "KHR_materials_ior",      "KHR_materials_emissive_strength",
+        "KHR_materials_transmission", "KHR_materials_volume",   "KHR_mesh_quantization",
+        "EXT_meshopt_compression",    "KHR_meshopt_compression"};
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i)
         if (!strcmp(names[i], extension))
             return true;

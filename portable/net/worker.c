@@ -48,8 +48,8 @@ static void release(Worker* w) {
 }
 #endif
 
-// A retiring worker can still be finishing a bounded transfer. Count those
-// too, so opening/closing endpoints rapidly cannot spawn unbounded threads.
+/** A retiring worker can still be finishing a bounded transfer. Count those
+ * too, so opening/closing endpoints rapidly cannot spawn unbounded threads. */
 static atomic_int active;
 #ifdef _WIN32
 static DWORD WINAPI work(void* opaque) {
@@ -66,7 +66,7 @@ static void* work(void* opaque) {
             break;
         w->queued = false;
         unlock(w);
-        // Publish the response only after all bytes are in owned storage.
+        /** Publish the response only after all bytes are in owned storage. */
         c->status = net_transfer(c);
         lock(w);
     }
@@ -129,5 +129,5 @@ void net_stop(Client* c) {
     w->stop = true;
     signal_work(w);
     unlock(w);
-    // The worker now owns c. Close never waits for the peer.
+    /** The worker now owns c. Close never waits for the peer. */
 }

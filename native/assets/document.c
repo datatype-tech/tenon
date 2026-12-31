@@ -8,8 +8,8 @@
 #include "resources.h"
 #endif
 
-// The packed buffers live for the lifetime of the player. cgltf requests
-// either a complete document (zero size) or a minimum external buffer length.
+/** The packed buffers live for the lifetime of the player. cgltf requests
+ * either a complete document (zero size) or a minimum external buffer length. */
 static cgltf_result embedded_read(const cgltf_memory_options* memory, const cgltf_file_options* io,
                                   const char* path, cgltf_size* size, void** data) {
     int bytes = 0;
@@ -19,7 +19,7 @@ static cgltf_result embedded_read(const cgltf_memory_options* memory, const cglt
         bytes = (int)file->size;
         if (*size > (size_t)bytes)
             return cgltf_result_data_too_short;
-        // A document may outlive the region from which it was opened.
+        /** A document may outlive the region from which it was opened. */
         *data = memory->alloc_func ? memory->alloc_func(memory->user_data, bytes) : malloc(bytes);
         if (!*data)
             return cgltf_result_out_of_memory;
@@ -100,7 +100,7 @@ void tenon_gltf_close(int64_t id) {
         return;
     gltf_clear_part(&current);
     if (current.sparse) {
-        for (size_t i=0; i<current.data->accessors_count; ++i)
+        for (size_t i = 0; i < current.data->accessors_count; ++i)
             free(current.sparse[i]);
         free(current.sparse);
     }
@@ -119,7 +119,8 @@ void model_dispose(Document* doc) {
 
 int64_t tenon_gltf_origin(int64_t id) {
     return gltf_document(id) && current.source && !current.source->transient
-               ? current.source->origin : 0;
+               ? current.source->origin
+               : 0;
 }
 
 int64_t tenon_gltf_open(const char* path) {

@@ -22,8 +22,8 @@ FILE* snapshot_file(const char* directory, const char* name) {
     return file;
 }
 
-// Keep object boundaries for editing and independent LOD selection.
-// The source is the actual posed render mesh, in glTF's Y-up metre convention.
+/** Keep object boundaries for editing and independent LOD selection.
+ * The source is the actual posed render mesh, in glTF's Y-up metre convention. */
 static uint32_t vertices(FILE* bin, const Frame* f, Mesh* groups, unsigned width) {
     uint32_t n = 0;
     Mesh* mesh = NULL;

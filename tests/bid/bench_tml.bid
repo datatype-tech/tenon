@@ -1,8 +1,8 @@
 private var std=import("std");
 private var io=import("native.regions");
 
-// Use the fixture in guides/performance.md. Keep I/O, the correctness
-// checks and result formatting outside the timed section.
+/** Use the fixture in guides/performance.md. Keep I/O, the correctness
+ * checks and result formatting outside the timed section. */
 var main() => {
     const input=std.result(std.fs.read(std.process.arg(1)));
     if (!input.ok) return 1;

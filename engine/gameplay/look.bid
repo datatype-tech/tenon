@@ -1,5 +1,5 @@
-// Turn and pitch are rates per simulation tick. A drag is a finite angle,
-// not a held stick. Consume it once, even when several ticks share a frame.
+/** Turn and pitch are rates per simulation tick. A drag is a finite angle,
+ * not a held stick. Consume it once, even when several ticks share a frame. */
 private var math=import("std.math");
 private var limit(v,m) => math.max(-m,math.min(m,v));
 
@@ -14,8 +14,8 @@ var Look() => {
         pending_x=0.0;
         pending_y=0.0;
     }
-    // Distances are fractions of the short side. Bound queued rotation to
-    // half a turn after an interruption or a large pointer jump.
+    /** Distances are fractions of the short side. Bound queued rotation to
+     * half a turn after an interruption or a large pointer jump. */
     var impulse(x,y) => {
         pending_x=limit(pending_x+30.0*x,30.0);
         pending_y=limit(pending_y+30.0*y,30.0);

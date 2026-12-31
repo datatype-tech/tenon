@@ -1,4 +1,4 @@
-// Compare the independent RGB24 film path against the editor's RGBA8 module.
+/** Compare the independent RGB24 film path against the editor's RGBA8 module. */
 #include "render/looks.h"
 #include <stdio.h>
 int main(void) {

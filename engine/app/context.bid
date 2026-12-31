@@ -2,16 +2,36 @@ private var platform=import("native.platform");
 private var rt=import("native.render");
 private var io=import("std.io");
 
-// The upscaler may own resources on the selected device. Release it before the
-// window and device, including failures partway through session startup.
+/** The upscaler may own resources on the selected device. Release it before the
+ * window and device, including failures partway through session startup. */
 var Context() => {
     var options=import("engine.app.options").Options();
     var init(config) => { options=config; }
     var id=0;
     private var window=false;
     private var movie=import("engine.app.movie").Session();
-    // Preference is best-effort only at startup. An explicit --dlss on still
-    // uses the strict path, including exit 77 for an unavailable provider.
+    /** A presentation surface constrains Vulkan queue and device selection. */
+    private var device(o) => {
+        const display=o.reconstruction;
+        if (!display.direct(o)) return import("engine.render.devices").open(o);
+        const title=o.play ? o.game.title : "Tenon";
+        window=platform.vulkan(o.capture.width,o.capture.height,title,display.latency(o))==1;
+        if (window) {
+            const handle=import("engine.render.devices").open(o);
+            if (handle>0) return handle;
+            platform.close();
+            window=false;
+        }
+        if (display.explicit_window()) {
+            io.write_error("Tenon: requested Vulkan presentation or NV low latency unavailable.\n");
+            return 0;
+        }
+        io.write_error("Tenon: using SDL surface presentation.\n");
+        return import("engine.render.devices").open(o);
+    }
+
+    /** Preference is best-effort only at startup. An explicit --dlss on still
+     * uses the strict path, including exit 77 for an unavailable provider. */
     private var preferred_device() => {
         if (!options.graphics.prefer_dlss || options.upscaler=="dlss") return 0;
         if (options.backend!=0 && options.vendor!="amd" && options.capture.width>=32 &&
@@ -21,8 +41,11 @@ var Context() => {
             candidate.graphics.aa="auto";
             candidate.capture.fxaa=false;
             candidate.capture.live=false;
-            candidate.capture.scale=2.0/3.0;
-            const handle=import("engine.render.devices").open(candidate);
+            candidate.capture.supersample=1;
+            candidate.capture.aa=1;
+            if (candidate.graphics.ray_reconstruction) candidate.capture.denoise=false;
+            candidate.capture.scale=import("engine.app.reconstruction").estimate(candidate.graphics.dlss_mode);
+            const handle=this.device(candidate);
             if (handle>0) {
                 options=candidate;
                 return handle;
@@ -37,7 +60,7 @@ var Context() => {
         const ready=options.capture.stage.configure(options);
         if (ready!=0) return ready;
         if (!import("engine.app.output").prepare(options)) return 1;
-        if (id<=0) id=import("engine.render.devices").open(options);
+        if (id<=0) id=this.device(options);
         if (id<=0) {
             if (options.upscaler=="dlss") {
                 io.write_error("Tenon: DLSS provider unavailable. Check the selected NVIDIA GPU, driver and NGX runtime.\n");
@@ -47,6 +70,7 @@ var Context() => {
                                     "Tenon: renderer initialization failed\n");
             return id==0 ? 77 : 1;
         }
+        if (options.upscaler=="dlss" && !options.capture.size_from_device(id)) return 77;
         if (!options.capture.monitor.open(id,options.window)) return 1;
         if (options.capture.monitor.trace!="" || options.capture.monitor.interactive())
             options.capture.profile.trace=id;
@@ -59,7 +83,7 @@ var Context() => {
         if (options.window) {
             const c=options.capture;
             const title=options.play ? options.game.title : "Tenon";
-            if (platform.open(c.width,c.height,title)==0) return 1;
+            if (!window && platform.open(c.width,c.height,title)==0) return 1;
             window=true;
             if (options.play && c.width<960) platform.resize(960,540);
         }
@@ -82,6 +106,25 @@ var plan(options) => {
     var c=options.capture;
     const ready=c.stage.configure(options);
     if (ready!=0) return ready;
+    if (options.reconstruction.probe) {
+        const id=import("engine.render.devices").open(options);
+        const supported=id>0 && c.size_from_device(id);
+        if (supported) {
+            const mode=options.reconstruction.manual ? "manual" : options.graphics.dlss_mode;
+            const rr=options.graphics.ray_reconstruction ? "on" : "off";
+            const count=options.graphics.frame_generation;
+            const fg=count== -1 ? "auto" : import("std.json").from_integer(count).encode();
+            print("Tenon | NGX startup OK | {str} | RR {str} | FG {str} | {num}x{num} -> {num}x{num}\n",
+                mode,rr,fg,c.trace_width(),c.trace_height(),c.width,c.height);
+            if (options.graphics.dlss_target>0)
+                print("Tenon | Dynamic input minimum {num}x{num} | target {num} real frames/s\n",
+                    import("native.dlss").dimension(id,2),import("native.dlss").dimension(id,3),
+                    options.graphics.dlss_target);
+        } else io.write_error("Tenon: DLSS provider unavailable for this device or requested settings.\n");
+        c.stage.close();
+        if (id>0) rt.destroy(id);
+        return supported ? 0 : 77;
+    }
     const status=import("engine.render.resolution").plan(c,options.frames,options.backend);
     c.stage.close();
     return status;

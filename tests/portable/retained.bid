@@ -1,5 +1,5 @@
-// Replaying a script with stride=N builds the final scene from scratch.
-// With stride=1 the same final frame must survive mixed cache hits and misses.
+/** Replaying a script with stride=N builds the final scene from scratch.
+ * With stride=1 the same final frame must survive mixed cache hits and misses. */
 private const zero=[0.0,0.0,0.0];
 private const one=[1.0,1.0,1.0];
 private const normal=[0.0,0.0,1.0];

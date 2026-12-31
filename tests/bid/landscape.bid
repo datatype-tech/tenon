@@ -1,0 +1,126 @@
+private var test=import("std.test");
+private var math=import("std.math");
+private var level=import("engine.render.land.asset");
+private var near(x,y) => math.abs(x-y)<1e-9;
+private var read(fields) => {
+    var a=level.Landscape();
+    return a.read("{\"version\":1,\"cells\":8,\"span\":8,"+fields+"}");
+}
+
+private var invalid() => {
+    for (bad in [
+        "\"cells\":64", "\"typo\":1", "\"base\":\"0\"", "\"pages\":3.2",
+        "\"water\":{\"height\":9}", "\"water\":{\"extent\":7}", "\"water\":{\"metallic\":2}",
+        "\"relief\":0", "\"detail\":0", "\"heights\":[]", "\"density\":false",
+        "\"surface\":{\"start\":30,\"end\":30}", "\"paint\":[]", "\"surface\":{\"path\":[1,2,1]}",
+        "\"trails\":[{\"points\":[[0,0,0],[5,1,0]]}]",
+        "\"trails\":[{\"points\":[[0,0,0],[3,9,0]]}]",
+        "\"trails\":[{\"points\":[[0,0,0],[1,1,0]],\"closed\":true}]",
+        "\"scatter\":[{\"name\":\"Hill\",\"seed\":2147483647}]",
+        "\"scatter\":[{\"name\":\"Oak\"},{\"name\":\"Oak\"}]",
+        "\"scatter\":[{\"name\":\"Foo\",\"count\":321},{\"name\":\"Bar\",\"count\":192}]",
+        "\"scatter\":[{\"name\":\"Oak\",\"src\":\"a.glb\"}]",
+        "\"scatter\":[{\"name\":\"Oak\",\"style\":\"model\",\"src\":\"/a.gltf\"}]",
+        "\"scatter\":[{\"name\":\"Oak\",\"style\":\"model\",\"src\":\"a//b.gltf\"}]",
+        "\"scatter\":[{\"name\":\"Oak\",\"collider\":\"trunk\"}]",
+        "\"scatter\":[{\"name\":\"Oak\",\"collider\":\"ice\"}]",
+        "\"scatter\":[{\"name\":\"Oak\",\"spacing\":10}]"
+    ]) test.assert(!read(bad),"invalid terrain input "+bad);
+    var a=level.Landscape();
+    test.assert(!a.read("{\"version\":1,\"cells\":12}"),"reject non-dyadic cells");
+    test.assert(!a.read("{\"version\":1,\"version\":1}"),"reject duplicate keys");
+    test.assert(!a.read("{\"version\":1,\"cells\":256,\"trails\":[{\"width\":32,"+
+        "\"points\":[[-1,0,0],[1,0,0],[-1,0,0],[1,0,0],[-1,0,0],[1,0,0],"+
+        "[-1,0,0],[1,0,0],[-1,0,0],[1,0,0]]}]}"),"bound wide repeated trail work");
+}
+
+private var slope() => {
+    var a=level.Landscape();
+    const asset="{\"version\":1,\"cells\":8,\"span\":8,\"surface\":{},"+
+        "\"trails\":[{\"width\":2,\"feather\":2,\"points\":[[-4,2,0],[4,4,0]]}],"+
+        "\"scatter\":[{\"name\":\"Wood\",\"style\":\"tree\",\"count\":3},"+
+        "{\"name\":\"Stone\",\"seed\":243,\"count\":4,\"align\":true,\"slope\":75}]}";
+    test.assert(a.read(asset),"grade road and scatter");
+    const g=a.grid;
+    const h=g.sample(0.0,0.0);
+    test.assert(near(h[0],3.0) && near(h[1],-1.0/math.sqrt(17.0)) &&
+        near(h[2],4.0/math.sqrt(17.0)) && h[3]==0.0,"road height and slope");
+    test.assert(g.low==0.0 && g.high==4.0 && g.mask(0.0,0.0)==0 &&
+        g.mask(0.0,2.0)==128 && g.mask(0.0,4.0)==255,"feathered vegetation mask");
+    const rgb=a.surface.color(g,3,3);
+    test.assert(near(rgb[0],0.58) && near(rgb[1],0.37) && near(rgb[2],0.18),"path color");
+    const p=a.plots;
+    test.assert(p.count()==7 && near(p.samples.get(0),-3.99982017651192),"stable sample stream");
+    var b=level.Landscape();
+    test.assert(b.read(asset) && b.plots.count()==p.count(),"reload");
+    for (i in 0..p.count()) {
+        const v=p.transform(i);
+        const other=b.plots.transform(i);
+        var ok=near(v[7],g.sample(v[3],v[11])[0]) && g.mask(v[3],v[11])>0;
+        for (j in 0..12) if (other[j]!=v[j]) ok=false;
+        for (j in 0..i) {
+            const u=p.transform(j);
+            const x=u[3]-v[3];
+            const z=u[11]-v[11];
+            if (x*x+z*z<1.0) ok=false;
+        }
+        test.assert(ok,"spacing, position and transform order");
+    }
+    const surface=import("engine.render.terrain").Terrain();
+    test.assert(surface.attach(1,g,g.span,g.cells,g.low,g.high,2,1.0),"install field");
+    test.assert(near(surface.sample(1,4.0,0.0)[0],4.0) &&
+        near(surface.sample(1,-4.0,0.0)[0],2.0),"inclusive edges");
+    test.assert(surface.sample(1,4.001,0.0)[2]==0.0 && surface.sample(2,0.0,0.0)[2]==0.0,
+        "missing or outside returns a zero normal");
+}
+
+private var diagonal() => {
+    var a=level.Landscape();
+    test.assert(a.read("{\"version\":1,\"cells\":8,\"span\":8}"),"flat grid");
+    const g=a.grid;
+    g.heights.set(1,1.0);
+    g.heights.set(9,2.0);
+    g.heights.set(10,4.0);
+    test.assert(near(g.sample(-3.5,-3.5)[0],2.0) &&
+        near(g.sample(-3.25,-3.75)[0],1.5) && near(g.sample(-3.75,-3.25)[0],2.0),
+        "interpolate the two triangles separately");
+    test.assert(a.read("{\"version\":1,\"cells\":8,\"span\":8,\"trails\":[{\"mode\":\"clear\","+
+        "\"closed\":true,\"points\":[[-2,7,0],[0,7,1],[2,7,0]]}]}") &&
+        a.grid.high==0.0 && a.grid.mask(0.0,1.0)==0,"closed clearing keeps original heights");
+}
+/** Compare ordered blending with a hidden intermediate material and a road on top. */
+private var layered() => {
+    const root="\"surface\":{\"layers\":[";
+    const mask="\"mask\":[\"ffffffffffffffffff\",\"ffffffffffffffffff\",\"ffffffffffffffffff\","+
+        "\"ffffffffffffffffff\",\"ffffffffffffffffff\",\"ffffffffffffffffff\","+
+        "\"ffffffffffffffffff\",\"ffffffffffffffffff\",\"ffffffffffffffffff\"]";
+    const earth="{\"name\":\"Soil\",\"color\":[0.4,0.1,0],\"roughness\":0.9,"+mask+"}";
+    const hidden="{\"name\":\"Clay\",\"color\":[1,0,1],\"visible\":false,"+mask+"}";
+    const blue="{\"name\":\"Glaze\",\"color\":[0,0.5,0.6],\"opacity\":0.25,"+
+        "\"metallic\":0.8,\"roughness\":0.1,"+mask+"}";
+    const doc=root+earth+","+hidden+","+blue+"]}";
+    var a=level.Landscape();
+    test.assert(a.read("{\"version\":1,\"cells\":8,"+doc+"}") && a.surface.layered(),"stacked masks");
+    const top=a.surface.sample(a.grid,7,7);
+    test.assert(near(top[0],0.3) && near(top[1],0.2) && near(top[2],0.15) &&
+        near(top[3],0.7) && near(top[4],0.2),"albedo, roughness and metallic coverage");
+    for (i in [0,1,9,10]) a.grid.paths.set(i,1.0);
+    const road=a.surface.sample(a.grid,0,0);
+    test.assert(near(road[0],0.58) && near(road[3],0.7) && near(road[4],0.0),"road above layers");
+    const api=import("native.texture");
+    const id=api.create();
+    test.assert(a.surface.attach(id,1,a.grid,0.75,0.5) && api.pending(id,0)==0,"layered mip chain");
+    api.release(id);
+    for (layers in [earth+","+earth,earth+","+blue+","+hidden+","+earth,
+        blue.replace("0.25","2.0"),earth.replace("0.9","-0.1"),hidden.replace("false","1"),
+        hidden.replace("ffffff","gggggg"),earth.replace("Soil","")])
+        test.assert(!read(root+layers+"]}"),"reject invalid coating");
+}
+var main() => {
+    import("tests.bid.scatter_rules").verify();
+    layered();
+    invalid();
+    slope();
+    diagonal();
+    return test.report();
+}

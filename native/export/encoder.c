@@ -35,8 +35,8 @@ static bool launch(pid_t* child, char* argv[], posix_spawn_file_actions_t* actio
 }
 
 bool encoder_start(Encoder* enc, char* output, int width, int height, double fps, bool webm) {
-    // Pipe only display-ready frames. No intermediate sequence, shell or
-    // process-wide SIGPIPE handler. A slow encoder applies backpressure.
+    /** Pipe only display-ready frames. No intermediate sequence, shell or
+     * process-wide SIGPIPE handler. A slow encoder applies backpressure. */
     int fd[2];
     if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, fd))
         return false;
@@ -117,8 +117,8 @@ bool encoder_done(Encoder* enc) {
 }
 
 bool encoder_mux(char* output, char* movie, const char* wave, bool webm, long long samples) {
-    // The mixed track is finalized by game.end. Pad a fractional final tick
-    // with silence. Limit the filter itself even on a stream-copy muxer.
+    /** The mixed track is finalized by game.end. Pad a fractional final tick
+     * with silence. Limit the filter itself even on a stream-copy muxer. */
     char filter[96];
     snprintf(filter, sizeof filter, "apad=whole_len=%lld,atrim=end_sample=%lld", samples, samples);
     char* args[] = {binary(),

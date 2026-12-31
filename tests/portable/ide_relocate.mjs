@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import {setTimeout as wait} from 'node:timers/promises'
+import {contextChanged} from './chrome.mjs'
 
-export async function relocate({script,evaluate,click,until}){
+export async function relocate({script,evaluate,click,until,newPage}){
     const old='assets/Courier.tnam',next='assets/Stage.tnam'
     const preview=async (a,b)=>{
         await evaluate('window.done=null;window.moving=api.rename(app.files.get('+JSON.stringify(a)+'),'+JSON.stringify(b)+
@@ -20,11 +22,22 @@ export async function relocate({script,evaluate,click,until}){
     assert.equal(await script('document.querySelector(".move-file.active").dataset.from'),'game.bid')
     assert.equal(await finish(true),'ok')
     assert(await script('app.files.has("assets/Courier.tnam")&&!app.files.has("assets/Stage.tnam")'))
-    // A second, independently loaded workspace writes while the preview is open.
+    /** A second, independently loaded workspace writes while the preview is open. */
     await preview(old,next)
-    await evaluate("const peer=await import('./store.js?peer'),id=app.project.localId;"+
-        "const info=await (await import('./vault.js')).project(id);await peer.setup(info.entries,null,id);"+
-        "await peer.write('create',{path:'assets/Peer.txt',text:'concurrent edit'})")
+    const peer=await newPage(await script('location.href'))
+    try{
+        for(let i=0;i<450;i++){
+            try{
+                if(await peer.script('document.body?.dataset.ready==="true"'))break
+            }catch(e){if(!contextChanged(e))throw e}
+            await wait(75)
+        }
+        assert(await peer.script('document.body?.dataset.ready==="true"'))
+        const id=await peer.script('import("./core.js").then(m=>m.state.project.localId)')
+        assert(id&&id===await script('app.project.localId'))
+        await peer.script('import("./store.js").then(m=>m.write("create",{path:"assets/Peer.txt",text:"concurrent edit"}))')
+        assert(!await script('app.files.has("assets/Peer.txt")'))
+    }finally{await peer.close()}
     assert.match(await finish(),/重新预览/)
     assert(await script('app.files.has("assets/Peer.txt")&&app.files.has("assets/Courier.tnam")&&'+
         '!app.files.has("assets/Stage.tnam")&&!app.sources["game.bid"].includes("/Stage.tnam")'))

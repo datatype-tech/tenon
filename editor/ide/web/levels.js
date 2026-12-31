@@ -1,7 +1,8 @@
-// Cache the parser's names and offsets alongside the exact source they describe.
-// Never resolve references in a comment or against an older draft.
-import {state as S,act,tabFor,api,source,file,on,emit,debounce,guard,demo,textOf} from './core.js'
+/** Cache the parser's names and offsets alongside the exact source they describe.
+ * Never resolve references in a comment or against an older draft. */
+import {tr,state as S,act,tabFor,api,source,file,on,emit,debounce,guard,demo,textOf} from './core.js'
 import {resolve} from './structure.js'
+import {declarations,materialChecks} from './surface-index.js'
 
 const levels=new Map(),waiting=new WeakMap()
 const files=new Set(['src','material_file','albedo_map','metal_rough_map','emissive_map','normal_map',
@@ -52,7 +53,7 @@ function record(path,{text,nodes},notify=true,base=path,raw=text,shift=0){
         }
     }
     if(shift)for(const edge of edges)edge.line=0
-    const next={text:raw,edges,names,identifier:nodes.find(n=>n.name==='Game')?.identifier,
+    const next={text:raw,edges,names,materials:declarations(base,nodes,line),identifier:nodes.find(n=>n.name==='Game')?.identifier,
         outline:nodes.map(n=>({name:n.name,line:line(n.start)}))}
     levels.set(path,next)
     if(notify)emit('levelIndex')
@@ -61,25 +62,27 @@ function record(path,{text,nodes},notify=true,base=path,raw=text,shift=0){
 export function withLevels(original) {
     const active=new Map([...levels].filter(([path,row])=>file(path)&&source(path)===row.text))
     if(!active.size)return original
-    // Keep the host's SDK, template version and import diagnostics on saved
-    // files. Only replace its edges with an outline when a draft differs.
+    /** Keep the host's SDK, template version and import diagnostics on saved
+     * files. Only replace its edges with an outline when a draft differs. */
     if(!demo)for(const [path,row] of active)if(row.text===S.sources[path])active.delete(path)
     const edges=original.edges.filter(e=>!active.has(e.from))
     const issues=original.issues.filter(i=>!active.has(i.file))
+    const check=materialChecks(source)
     for(const [path,row] of active){
+        for(const error of check(path,row.materials))issues.push(error)
         if(row.issue)issues.push(row.issue)
         for(const edge of row.edges){
             edges.push(edge)
             const missing=edge.target?!row.names.has(edge.target)&&path.endsWith('.tnm'):
                 !edge.to.startsWith('sdk/')&&!file(edge.to)
             if(missing)issues.push({file:path,level:'error',line:edge.line,
-                detail:edge.entity+'.'+edge.field+' → '+(edge.target||edge.to)+' 缺失'})
+                detail:edge.entity+'.'+edge.field+' → '+(edge.target||edge.to)+tr(' 缺失',' missing')})
         }
     }
     return {...original,issues,edges}
 }
-// A browser project may contain many levels which have never been opened.
-// Use the engine's outline-only mode without rendering, loading meshes or running Bid.
+/** A browser project may contain many levels which have never been opened.
+ * Use the engine's outline-only mode without rendering, loading meshes or running Bid. */
 export async function scanLevels(progress){
     const scenes=[...S.files.values()].filter(f=>(f.kind==='scene'||f.kind==='prefab')&&(demo||tabFor(f.path)))
     let changed=false
@@ -92,9 +95,9 @@ export async function scanLevels(progress){
             try{
                 if(path.endsWith('.tnpf')){
                     const {origin,entity}=JSON.parse(raw)
-                    if(typeof origin!=='string'||typeof entity!=='string')throw Error('预制体格式错误')
+                    if(typeof origin!=='string'||typeof entity!=='string')throw Error(tr('预制体格式错误','Invalid prefab'))
                     base=resolve('assets/Origin.tnm',origin)
-                    if(!base.startsWith('assets/'))throw Error('预制体源文件超出资源目录')
+                    if(!base.startsWith('assets/'))throw Error(tr('预制体源文件超出资源目录','Prefab source is outside the asset directory'))
                     text='level Prefab {\n'+entity+'\n}'
                     shift=1
                 }
@@ -110,7 +113,7 @@ export async function scanLevels(progress){
 }
 export function relocationIndex(path,text){
     const row=levels.get(path)
-    if(!row||row.text!==text||row.issue)throw Error(row?.issue?.detail||'请先刷新关卡索引')
+    if(!row||row.text!==text||row.issue)throw Error(row?.issue?.detail||tr('请先刷新关卡索引','Refresh the level index first'))
     return row
 }
 export function outlineFor(t){

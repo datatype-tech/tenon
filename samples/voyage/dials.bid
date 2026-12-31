@@ -8,8 +8,8 @@ private const gold=0xffcd75;
 
 private var edge(d) => num(255.0*math.max(0.0,math.min(1.0,0.5-d)));
 
-// Cache the ink mask of one revolution. The clock follows race time exactly
-// when paused, resumed or fast-forwarded by a replay.
+/** Cache the ink mask of one revolution. The clock follows race time exactly
+ * when paused, resumed or fast-forwarded by a replay. */
 var Dials() => {
     private var sheet=sprites.Sheet();
     private var hand=sprites.Strip();
@@ -36,7 +36,7 @@ var Dials() => {
     var open() => {
         if (!sheet.create(416,32)) return false;
         for (i in 0..12) if (!this.face(i)) return false;
-        // A nine-slice bezel in the unused last cell.
+        /** A nine-slice bezel in the unused last cell. */
         for (j in 0..32) for (i in 0..32) {
             const x=math.max(0.0,math.abs(15.5-i)-4.0);
             const y=math.max(0.0,math.abs(15.5-j)-4.0);

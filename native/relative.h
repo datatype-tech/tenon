@@ -2,8 +2,8 @@
 #define TENON_RELATIVE_H
 #include <stdbool.h>
 
-// Accumulate physical movement until the next simulation pump, independent
-// of render cadence. A transition cancels a queued drag from the same tick.
+/** Accumulate physical movement until the next simulation pump, independent
+ * of render cadence. A transition cancels a queued drag from the same tick. */
 typedef struct {
     double dx, dy;
     bool locked, cancel;

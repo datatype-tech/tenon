@@ -2,8 +2,8 @@ private var json=import("std.json");
 private var std=import("std");
 const climates=["auto","clear","sunset","cloudy","rain","storm","snow","fog","off"];
 
-// Keep the menu selection separate from the command-line default. Returning
-// to the first weather option must restore the launch conditions.
+/** Keep the menu selection separate from the command-line default. Returning
+ * to the first weather option must restore the launch conditions. */
 var Preferences() => {
     var level=10;
     var shake=true;
@@ -35,8 +35,8 @@ var Preferences() => {
         writable=slots.enabled() && (!slots.exists("settings") || this.read(slots.get("settings",1)));
         return writable;
     }
-    // A resumed session uses the recording's initial state. Validate the
-    // local file before enabling future saves without loading its values.
+    /** A resumed session uses the recording's initial state. Validate the
+     * local file before enabling future saves without loading its values. */
     var attach(folder) => {
         var current=Preferences();
         writable=current.open(folder);
@@ -51,8 +51,8 @@ var Preferences() => {
         return !pending;
     }
 
-    // Default sessions retain the smaller legacy tape formats. A recording
-    // with nondefault initial conditions is self-contained across devices.
+    /** Default sessions retain the smaller legacy tape formats. A recording
+     * with nondefault initial conditions is self-contained across devices. */
     var header() => {
         if (level==10 && shake && chinese && climate==0 && style=="auto" && wind== -1.0) return "";
         return this.data().put("style",json.from_string(style)).put("wind",json.from_number(wind)).encode();

@@ -1,8 +1,8 @@
 private var api=import("native.terrain");
 private var m=import("engine.core.math3");
 
-// Sides follow the upward winding of the XZ grid. A coarser tile borrows
-// the exact shared vertex from its half-size neighbor along this edge.
+/** Sides follow the upward winding of the XZ grid. A coarser tile borrows
+ * the exact shared vertex from its half-size neighbor along this edge. */
 private var midpoint(cut,k,side,i) => {
     const size=cut.sizes.get(k);
     if (size<=8) return -1;
@@ -21,7 +21,7 @@ var request(f,cut) => {
     var seams=0;
     for (k in cut.leaves) {
         if (api.request(f,cut.x.get(k),cut.z.get(k),cut.sizes.get(k))!=1) return false;
-        // A balanced half-edge is either four split cells or four plain cells.
+        /** A balanced half-edge is either four split cells or four plain cells. */
         for (side in 0..4) for (i in [0,4]) if (midpoint(cut,k,side,i)>=0) seams+=4;
     }
     return api.load(f,seams)==1;

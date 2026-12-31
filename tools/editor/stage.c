@@ -1,5 +1,5 @@
-// Only linked into the static IDE's scene worker and its embedded player.
-// A Wasm instance owns the immutable editor pack for its entire lifetime.
+/** Only linked into the static IDE's scene worker and its embedded player.
+ * A Wasm instance owns the immutable editor pack for its entire lifetime. */
 #include "resources.h"
 #include "inspect.h"
 #include "trace.h"
@@ -24,15 +24,16 @@ unsigned char* stage_begin(uint32_t entries, uint32_t bytes) {
 
 EXPOSE("stage_file")
 int stage_file(uint32_t name, uint32_t offset, uint32_t length) {
-    if (files >= capacity || name >= offset || offset >= available || length >= available - offset ||
-        !memchr(editor_data + name, 0, offset - name) || editor_data[offset + length])
+    if (files >= capacity || name >= offset || offset >= available ||
+        length >= available - offset || !memchr(editor_data + name, 0, offset - name) ||
+        editor_data[offset + length])
         return 0;
     editor_index[files++] = (PortAsset){(const char*)editor_data + name, (int)offset, (int)length};
     return 1;
 }
 
-// Camera-space ID rays use the same BVH as the rendered frame. A smaller
-// pick buffer bounds CPU cost on high-DPI devices independently of film size.
+/** Camera-space ID rays use the same BVH as the rendered frame. A smaller
+ * pick buffer bounds CPU cost on high-DPI devices independently of film size. */
 EXPOSE("stage_ids")
 uint32_t* stage_ids(int width, int height) {
     if (width < 1 || height < 1 || width > 1280 || height > 720 || !world.count)

@@ -24,6 +24,16 @@ with tempfile.TemporaryDirectory(prefix="tenon-player-") as tmp:
     root = Path(tmp)
     report = json.loads(run(app, "doctor", "--json"))
     assert report["ok"] and report["targets"][0]["target"] == target
+    motion = root / "Motion"
+    run(app, "init", motion, "--template", "motion")
+    rig = motion / "assets/Courier.physics.json"
+    good = json.loads(run(app, "preflight", motion, "--json"))
+    assert good["ok"] and "assets/Courier.physics.json" in good["checked"]
+    model = json.loads(rig.read_bytes())
+    model["joints"][0]["b"] = "Missing"
+    rig.write_text(json.dumps(model), encoding="utf-8")
+    bad = json.loads(run(app, "preflight", motion, "--json", fail=True))
+    assert not bad["ok"] and "assets/Courier.physics.json" in str(bad["issues"])
     project = root / "新的 Project"
     dest = root / "Test output"
     run(app, "init", project, "--template", "meridian")

@@ -1,8 +1,8 @@
 #include "body.h"
 
-// Keep a small stackless tree of fixed colliders for visibility rays and
-// character casts. Slots refer to indices, so growing the body array is safe.
-// Moving bodies form a separate live list, never stale copies of transforms.
+/** Keep a small stackless tree of fixed colliders for visibility rays and
+ * character casts. Slots refer to indices, so growing the body array is safe.
+ * Moving bodies form a separate live list, never stale copies of transforms. */
 typedef struct {
     double lo[3], hi[3];
     int first, count, after;
@@ -18,9 +18,9 @@ void port_invalidate_probes(Space* w) {
     w->tree = NULL;
 }
 
-// The body store compacts by swapping in the last slot. Appended moving
-// bodies have no entry in the tree. Replacing an existing moving slot with
-// another keeps that index valid, only the former tail needs to disappear.
+/** The body store compacts by swapping in the last slot. Appended moving
+ * bodies have no entry in the tree. Replacing an existing moving slot with
+ * another keeps that index valid, only the former tail needs to disappear. */
 void port_probe_remove(Space* w, Body* at) {
     ProbeTree* t = w->tree;
     if (!t)
@@ -78,7 +78,7 @@ static void divide(Space* w, int first, int end, int depth) {
                 tree->order[split++] = id;
             }
         }
-        // Avoid chains for coincident centroids and highly skewed scales.
+        /** Avoid chains for coincident centroids and highly skewed scales. */
         int floor = (end - first + 7) / 8;
         if (split - first < floor || end - split < floor)
             split = (first + end) / 2;

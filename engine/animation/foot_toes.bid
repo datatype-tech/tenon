@@ -1,0 +1,124 @@
+/** Resolve independent toe joints once, then apply the solved hinge rotation
+ * in ankle space after the leg has reached its contact target.
+ */
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var q=import("engine.animation.quaternion");
+private var fk=import("engine.animation.motion");
+private var fields=import("engine.tml.fields");
+private var keys=import("engine.animation.state_graph").keys;
+private var unique=import("engine.animation.body_plan").unique;
+private const stride=8;
+
+var Bindings() => {
+    private var feet=c.strings();
+    private var names=c.strings();
+    private var limits=c.doubles();
+    private var ids=c.numbers();
+    private var data=c.doubles();
+
+    var read(doc,ankles) => {
+        if (doc.kind()!="array" || doc.length()<1 || doc.length()>ankles.length()) return false;
+        for (i in 0..doc.length()) {
+            const row=doc.at(i);
+            if (!keys(row,"|foot|joint|limit|")) return false;
+            var f=fields.Fields(row);
+            const foot=f.text("foot","");
+            const joint=f.text("joint","");
+            const degrees=f.number("limit",35.0);
+            if (f.error!="" || joint=="" || joint.bytes()>256 || !(degrees>=0.01 && degrees<=60.0)) return false;
+            var found=false;
+            for (name in ankles) {
+                if (name==joint) return false;
+                if (name==foot) found=true;
+            }
+            if (!found) return false;
+            for (j in 0..i) if (feet.get(j)==foot || names.get(j)==joint) return false;
+            feet.push(foot); names.push(joint); limits.push(m.radians(degrees));
+        }
+        return true;
+    }
+
+    /** A toe is an immediate movable child of its ankle. Cache the hinge
+     * location above the sole and right axis in the ankle's local space.
+     */
+    var add(s,ankle,rest,shape) => {
+        if (feet.length()==0) return true;
+        for (i in 0..feet.length()) if (feet.get(i)==s.names.get(ankle)) {
+            const id=unique(s,names.get(i));
+            if (id<0 || s.parents.get(id)!=ankle || s.fixed.get(id)) return false;
+            const p=fk.chain(s,s.rest,id);
+            const z=p[11]-rest[11];
+            if (!(z>=0.0 && z<0.5 && p[7]>=0.0 && p[7]<=0.5)) return false;
+            var ahead=0;
+            for (j in 0..shape.count) if (shape.z(j)>z) ahead++;
+            if (ahead==0 || ahead==shape.count) return false;
+            const space=m.inverse(rest);
+            const side=m.unit([space[0],space[4],space[8]]);
+            ids.push(id);
+            data.push(z); data.push(p[7]); data.push(limits.get(i));
+            for (v in side) data.push(v);
+            data.push(0.0); data.push(0.0);
+            return true;
+        }
+        ids.push(-1);
+        for (j in 0..stride) data.push(0.0);
+        return true;
+    }
+
+    var joint(i) => i<ids.length() ? ids.get(i) : -1;
+    var angle(i) => this.joint(i)>=0 ? data.get(i*stride+6) : 0.0;
+    var engaged(i) => this.joint(i)>=0 && data.get(i*stride+7)>0.0;
+    var front(i,z) => this.joint(i)>=0 && z>data.get(i*stride);
+
+    /** Copy the current foot into the shared sole fit without leaking the
+     * other foot's angle into the next set of probes.
+     */
+    var hinge(i) => {
+        var result=import("engine.animation.foot_bend").Hinge();
+        if (this.joint(i)<0) return result;
+        const k=i*stride;
+        result.pivot=data.get(k); result.height=data.get(k+1); result.limit=data.get(k+2);
+        return result;
+    }
+    var clear(i) => {
+        if (this.joint(i)<0) return;
+        data.set(i*stride+6,0.0);
+        data.set(i*stride+7,0.0);
+    }
+    var commit(i,shape) => {
+        if (this.joint(i)<0) return;
+        for (k in 0..shape.count) if (shape.hinge.front(shape.z(k)) && shape.height(k)!=-2.0) {
+            data.set(i*stride+6,shape.hinge.angle);
+            data.set(i*stride+7,1.0);
+            return;
+        }
+    }
+
+    /** @return Actual twist about the bind-pose right axis, in radians.
+     * Taking the shortest quaternion arc keeps the readout continuous through
+     * equivalent positive and negative representations of a rotation.
+     */
+    var measured(rig,i) => {
+        const k=i*stride;
+        const offset=this.joint(i)*10+3;
+        const delta=q.unit(q.multiply(q.read(rig.pose,offset),q.inverse(q.read(rig.skeleton.rest,offset))));
+        const sign=delta[3]<0.0 ? -1.0 : 1.0;
+        const dot=delta[0]*data.get(k+3)+delta[1]*data.get(k+4)+delta[2]*data.get(k+5);
+        return 2.0*import("native.trig").atan2(-sign*dot,sign*delta[3]);
+    }
+
+    /** Blend only the local rotation. Animated translations and bone lengths
+     * remain intact, and a missing contact leaves the animation untouched.
+     */
+    var apply(rig,i,amount) => {
+        const id=this.joint(i);
+        if (!this.engaged(i)) return;
+        const k=i*stride;
+        const axis=[data.get(k+3),data.get(k+4),data.get(k+5)];
+        const offset=id*10+3;
+        const turn=q.axis_angle(axis,-this.angle(i));
+        const target=q.unit(q.multiply(turn,q.read(rig.skeleton.rest,offset)));
+        q.write(rig.pose,offset,q.slerp(q.read(rig.pose,offset),target,amount));
+    }
+}

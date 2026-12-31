@@ -15,7 +15,7 @@ int main(void) {
         const double target = gpu ? 27 : 50;
         CHECK(initial == (gpu ? 1280 : 336));
         CHECK(b.floor == (gpu ? 640 : 320));
-        frame_cost(&b, 1, true); // warmup
+        frame_cost(&b, 1, true); /** warmup */
         for (int i = 0; i < 4; i++)
             frame_cost(&b, 1, true);
         frame_cost(&b, 1, false);

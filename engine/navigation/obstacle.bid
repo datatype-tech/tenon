@@ -1,0 +1,125 @@
+/** Runtime obstacles close whole cells. Keep static wall clearance in the mesh
+ * and use the agent's radius and standing height for moving geometry. */
+private var c=import("std.collections");
+private var m=import("std.math");
+private var valid_center(p) => m.abs(p[0])<=1000000.0 && m.abs(p[1])<=1000000.0 && m.abs(p[2])<=1000000.0;
+private var size_ok(n) => n>0.0 && n<=1000000.0;
+
+private var near(x,z,dx,dz,length,p,q,limit) => {
+    const t=(p-x)*dx+(q-z)*dz;
+    if (t<=0.0 || t>=length) return false;
+    const area=(p-x)*dz-(q-z)*dx;
+    return area*area<=limit*length;
+}
+
+var Obstacle() => {
+    private var ready=false;
+    private var cx=0.0; private var cz=0.0;
+    private var sx=0.0; private var sz=0.0;
+    private var lower=0.0; private var upper=0.0;
+    private var hw=0.0; private var hd=0.0;
+    private var radius=0.0;
+    private var cs=1.0; private var sn=0.0;
+    private var polygon=c.doubles();
+
+    private var configure(center,width,height,depth,yaw,margin,standing) => {
+        ready=false;
+        if (!valid_center(center) || !size_ok(height) || !(m.abs(yaw)<=360000.0) ||
+            !(margin>=0.0 && margin<=1000000.0) || !size_ok(standing)) return false;
+        cx=center[0]; cz=center[2]; radius=margin;
+        hw=width*0.5; hd=depth*0.5;
+        /** Touching head or foot planes allow transit. Absorb sub-nanometre
+         * cancellation when the floor and obstacle use different origins. */
+        lower=center[1]-(height*0.5+standing)+1e-9;
+        upper=center[1]+height*0.5-1e-9;
+        if (lower>=upper) return false;
+        cs=m.cos(yaw*m.pi/180.0); sn=m.sin(yaw*m.pi/180.0);
+        sx=m.abs(cs)*hw+m.abs(sn)*hd+margin;
+        sz=m.abs(sn)*hw+m.abs(cs)*hd+margin;
+        ready=true;
+        return true;
+    }
+
+    /** @param size Full X, Y and Z extents in metres.
+     * @param yaw Rotation around world Y in degrees.
+     * @param padding Agent radius in metres.
+     * @param standing Agent height in metres.
+     */
+    var box(center,size,yaw,padding,standing) => {
+        ready=false;
+        return size_ok(size[0]) && size_ok(size[2]) &&
+            this.configure(center,size[0],size[1],size[2],yaw,padding,standing);
+    }
+
+    /** @param r Radius of the physical cylinder before agent expansion. */
+    var cylinder(center,r,height,padding,standing) => {
+        ready=false;
+        return size_ok(r) && padding>=0.0 && this.configure(center,0.0,height,0.0,0.0,r+padding,standing);
+    }
+
+    var valid() => ready;
+    var overlaps(bounds,j) => bounds.get(j)<=cx+sx && bounds.get(j+3)>=cx-sx &&
+        bounds.get(j+1)<upper && bounds.get(j+4)>lower &&
+        bounds.get(j+2)<=cz+sz && bounds.get(j+5)>=cz-sz;
+
+    private var append(x,z) => {
+        polygon.push((x-cx)*cs-(z-cz)*sn);
+        polygon.push((x-cx)*sn+(z-cz)*cs);
+    }
+    private var cut(a,b,ya,yb,level) => {
+        if ((ya<level && yb>level) || (ya>level && yb<level)) {
+            const t=(level-ya)/(yb-ya);
+            this.append(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t);
+        }
+    }
+
+    /** Clip the convex floor to the agent's vertical span before testing its
+     * footprint. This keeps high sections of ramps traversable under a low box. */
+    var touches(surface,cell) => {
+        polygon.clear();
+        var low=upper; var high=lower;
+        const first=surface.first(cell); const end=surface.limit(cell);
+        var a=surface.a(first);
+        var y=surface.height(cell,a);
+        for (var e=first;e<end;e++) {
+            const b=surface.b(e);
+            const next=surface.height(cell,b);
+            low=m.min(low,y); high=m.max(high,y);
+            if (y>=lower && y<=upper) this.append(a[0],a[1]);
+            if (y!=next) {
+                this.cut(a,b,y,next,y<next ? lower : upper);
+                this.cut(a,b,y,next,y<next ? upper : lower);
+            }
+            a=b; y=next;
+        }
+        return low<upper && high>lower && polygon.length()>=6 && this.footprint();
+    }
+
+    /** Edge normals and local X/Z test the unexpanded rectangle. For a round
+     * margin also test both sets of vertices against the opposite segments. */
+    private var footprint() => {
+        const n=polygon.length();
+        var x=polygon.get(n-2); var z=polygon.get(n-1);
+        var left=x; var right=x; var top=z; var bottom=z;
+        var overlap=true;
+        const limit=radius*radius;
+        for (var k=0;k<n;k+=2) {
+            const u=polygon.get(k); const v=polygon.get(k+1);
+            const dx=u-x; const dz=v-z;
+            left=m.min(left,u); right=m.max(right,u);
+            top=m.min(top,v); bottom=m.max(bottom,v);
+            if (x*v-z*u+hw*m.abs(dz)+hd*m.abs(dx)<0.0) overlap=false;
+            if (!overlap && radius==0.0) return false;
+            if (radius>0.0) {
+                const w=m.max(0.0,m.abs(x)-hw); const d=m.max(0.0,m.abs(z)-hd);
+                if (w*w+d*d<=limit) return true;
+                const length=dx*dx+dz*dz;
+                if (near(x,z,dx,dz,length,hw,hd,limit)) return true;
+                if (hw>0.0 && (near(x,z,dx,dz,length,-hw,hd,limit) ||
+                    near(x,z,dx,dz,length,hw,-hd,limit) || near(x,z,dx,dz,length,-hw,-hd,limit))) return true;
+            }
+            x=u; z=v;
+        }
+        return overlap && left<=hw && right>=-hw && top<=hd && bottom>=-hd;
+    }
+}

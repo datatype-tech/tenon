@@ -47,6 +47,15 @@ else()
     endif()
 endif()
 tenon_link_game("${stage}")
+# The combined package stages a single adapter shared by its two Linux players later.
+if(NOT TENON_COMBINED AND NOT "$ENV{TENON_PACKAGE_NGX_LINUX}" STREQUAL "")
+    execute_process(COMMAND python3 -B "${TENON_SDK}/portable/ngx_module.py" desktop
+        "${stage}" "${stage}/bin" "${stage}/licenses" RESULT_VARIABLE rc)
+    if(NOT rc EQUAL 0)
+        file(REMOVE_RECURSE "${stage}")
+        message(FATAL_ERROR "Failed to package the desktop Linux NGX adapter")
+    endif()
+endif()
 # Project-specific assets stay in assets/. An optional shared asset list
 # lets a game omit unused SDK models, sound effects and example scenes.
 if(EXISTS "${TENON_PROJECT}/tenon.assets" OR IS_SYMLINK "${TENON_PROJECT}/tenon.assets")

@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-/* One synchronous reader on the main thread. Bid copies the selected scene
+/** One synchronous reader on the main thread. Bid copies the selected scene
  * and closes the document before rendering. Node indices are parent-first.
  * select_part returns the glTF mode (4, 5, 6), or -1. Components 0..5 are
  * position and optional normal. Fields 6..7 are UV0. Missing normals are all zero. */

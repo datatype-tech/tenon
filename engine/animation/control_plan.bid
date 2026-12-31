@@ -1,0 +1,132 @@
+/** Compile a versioned control stack into flat arrays once at load time. */
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var keys=import("engine.animation.state_graph").keys;
+private var sk=import("engine.animation.skeleton");
+private var fields=import("engine.tml.fields");
+private var chain=import("engine.animation.fabrik");
+private const zero=[0.0,0.0,0.0];
+
+var unique(s,name) => import("engine.animation.body_plan").unique(s,name);
+var valid(v) => {
+    for (x in v) if (!(math.abs(x)<=1e8)) return false;
+    return v.length()==3;
+}
+
+var Plan() => {
+    var body=import("engine.animation.body_plan").Plan();
+    var names=c.strings();
+    var types=c.strings();
+    var bones=c.numbers();
+    var tips=c.numbers();
+    var limits=c.doubles();
+    var poles=c.doubles();
+    var goals=c.doubles();
+    var weights=c.doubles();
+    var curves=import("engine.animation.curves").Curves();
+    var gains=import("engine.animation.curves").Curves();
+    var tracks=c.numbers();
+    var manual=c.bools();
+    var duration=0.0;
+    var loop=false;
+    var error="";
+
+    var find(name) => {
+        for (i in 0..names.length()) if (names.get(i)==name) return i;
+        return -1;
+    }
+    private var clip(doc,shape) => {
+        if (doc.kind()!="array" || doc.length()==0 || doc.length()>1024 ||
+            !curves.track() || !gains.track()) return false;
+        for (i in 0..doc.length()) {
+            const item=doc.at(i);
+            if (!keys(item,shape ? "|time|value|weight|ease|" : "|time|target|weight|ease|")) return false;
+            var f=fields.Fields(item);
+            const t=f.number("time",-1.0);
+            const ease=f.text("ease","linear");
+            const w=f.number("weight",1.0);
+            const v=shape ? [f.number("value",3.0),0.0,0.0] : f.vec("target",zero);
+            if (!f.has(shape ? "value" : "target") || f.error!="" || !(w>=0.0 && w<=1.0) ||
+                (shape && !(math.abs(v[0])<=2.0)) || !curves.key(t,v,ease) ||
+                !gains.key(t,[w,0.0,0.0],ease)) return false;
+            duration=math.max(duration,t);
+        }
+        return true;
+    }
+
+    private var item(s,doc,bind) => {
+        if (doc.kind()!="object") return false;
+        var f=fields.Fields(doc);
+        const name=f.text("name","");
+        const kind=f.text("type","");
+        const shape=kind=="shape";
+        const reach=kind=="ik" || kind=="chain";
+        const common="|name|type|weight|keys|";
+        const extra=shape ? "shape|value|" : "bone|target|"+(reach ? "tip|pole|" : kind=="look" ? "yaw|pitch|" : kind=="pin" ? "lock|pole|" : "");
+        if (name=="" || name.bytes()>128 || this.find(name)>=0 || !keys(doc,common+extra) ||
+            !(shape || reach || kind=="pin" || kind=="look" || kind=="turn")) return false;
+        const label=f.text(shape ? "shape" : "bone","");
+        var bone= -1;
+        if (!bind) bone=0;
+        else if (shape) {
+            for (j in 0..s.targets.length()) if (s.targets.get(j)==label) { bone=j; break; }
+        } else {
+            bone=unique(s,label);
+            if (bone>=0 && s.fixed.get(bone)) return false;
+        }
+        if (label=="" || bone<0) return false;
+        const end=reach ? f.text("tip","") : "";
+        if (reach && (end=="" || end==label)) return false;
+        const tip=bind && reach ? unique(s,end) : -1;
+        if (reach && bind) {
+            const n=chain.count(s,bone,tip);
+            if (n<1 || (kind=="ik" && n!=2)) return false;
+        }
+        const yaw=f.number("yaw",70.0);
+        const pitch=f.number("pitch",45.0);
+        const pole=f.vec("pole",[0.0,1.0,0.0]);
+        const v=shape ? [f.number("value",0.0),0.0,0.0] : f.vec("target",zero);
+        const gain=f.number("weight",1.0);
+        const track=f.has("keys") ? curves.count() : -1;
+        if (f.error!="" || !(gain>=0.0 && gain<=1.0) || !valid(pole) || !valid(v) ||
+            !(yaw>=0.0 && yaw<=180.0 && pitch>=0.0 && pitch<=90.0) ||
+            (shape && math.abs(v[0])>2.0) || (!shape && !f.has("target") && track<0) ||
+            (track>=0 && !this.clip(f.raw("keys"),shape))) return false;
+        names.push(name); types.push(kind); bones.push(bone); tips.push(tip);
+        limits.push(m.radians(yaw)); limits.push(m.radians(pitch));
+        for (x in v) goals.push(x);
+        for (x in pole) poles.push(x);
+        weights.push(gain); tracks.push(track); manual.push(false);
+        return true;
+    }
+    var read(s,doc) => this.compile(s,doc,true);
+    var check(doc) => this.compile(sk.Skeleton(),doc,false);
+    private var compile(s,doc,bind) => {
+        if (!keys(doc,"|version|model|controls|loop|transfer|body|")) {
+            error="invalid rig document"; return false;
+        }
+        var f=fields.Fields(doc);
+        loop=f.flag("loop",false);
+        const path=f.text("model","");
+        if (f.number("version",0.0)!=1.0 || !f.has("controls") || f.error!="" ||
+            (path!="" && !(path.ends_with(".glb") || path.ends_with(".gltf")))) {
+            error="expected version 1 and controls"; return false;
+        }
+        const list=f.raw("controls");
+        if (list.kind()!="array" || list.length()>128) { error="expected at most 128 controls"; return false; }
+        for (i in 0..list.length()) {
+            if (!this.item(s,list.at(i),bind)) {
+                error="invalid control, channel or bone at row "+import("std.json").from_integer(i+1).encode();
+                return false;
+            }
+        }
+        if (!body.read(s,doc,bind)) { error=body.error; return false; }
+        return true;
+    }
+    var time(t) => !loop || duration==0.0 ? t : t-math.floor(t/duration)*duration;
+    var target(i,t) => tracks.get(i)<0 || manual.get(i) ? sk.vec(goals,i*3) :
+        curves.value(tracks.get(i),this.time(t));
+    var weight(i,t) => weights.get(i)*(tracks.get(i)<0 ? 1.0 :
+        math.max(0.0,math.min(1.0,gains.value(tracks.get(i),this.time(t))[0])));
+}

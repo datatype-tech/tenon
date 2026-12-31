@@ -1,0 +1,13 @@
+private var logic=import("engine.logic.runtime");
+private var abilities=import("engine.abilities.runtime");
+private var behavior=import("engine.behavior.runtime");
+
+/** Keep rule order identical in native play, replay reconstruction and portable builds. */
+var open() => logic.open() && abilities.open() && behavior.open();
+var apply(world) => logic.apply(world) && abilities.apply(world) && behavior.apply(world);
+var prepare(scene) => apply(scene.world) && logic.paint(scene);
+var step(raw) => {
+    const cmd=abilities.step(logic.step(raw));
+    behavior.step(cmd);
+    return cmd;
+}

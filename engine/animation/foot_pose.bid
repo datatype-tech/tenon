@@ -1,0 +1,93 @@
+/** Place one ankle after matching, keeping the model's animated foot orientation.
+ * Joint offsets remain unchanged and the knee uses the incoming bend direction.
+ */
+private var m=import("engine.core.math3");
+private var q=import("engine.animation.quaternion");
+private var ik=import("engine.animation.ik");
+private var sk=import("engine.animation.skeleton");
+private var math=import("std.math");
+private var fk=import("engine.animation.motion");
+
+var position(t) => [t[3],t[7],t[11]];
+
+private var rotation(data,id) => q.read(data,id*10+3);
+private var leg(data,a,b) => q.unit(q.multiply(rotation(data,a),rotation(data,b)));
+
+private var length(v) => math.sqrt(m.dot(v,v));
+private var valid(t) => math.abs(m.dot([t[0],t[4],t[8]],m.cross(
+    [t[1],t[5],t[9]],[t[2],t[6],t[10]])))>1e-15;
+
+/** Intersect the leg's reach sphere with a vertical line in model space.
+ * Transform the vertical direction into the parent frame before solving so
+ * a rotated or uniformly scaled model does not increase bone length.
+ */
+var descent(rig,end,goal) => {
+    const s=rig.skeleton;
+    const b=s.parents.get(end);
+    const a=s.parents.get(b);
+    const space=m.inverse(fk.joint(rig,s.parents.get(a)));
+    const up=[space[1],space[5],space[9]];
+    const v=m.sub(m.point(space,goal),sk.vec(rig.pose,10*a));
+    const radius=length(sk.vec(rig.pose,10*b))+length(sk.vec(rig.pose,10*end))-1e-5;
+    const along=m.dot(v,up);
+    const norm=m.dot(up,up);
+    const excess=m.dot(v,v)-radius*radius;
+    if (excess<=0.0 || along>=0.0 || norm<1e-14) return 0.0;
+    return excess/(-along+math.sqrt(math.max(0.0,along*along-norm*excess)));
+}
+
+/** Translate the common ancestor once before solving any independent ankle. */
+var lower(rig,hip,amount) => {
+    if (amount<=0.0) return true;
+    const parent=fk.joint(rig,rig.skeleton.parents.get(hip));
+    if (!valid(parent)) return false;
+    const inv=m.inverse(parent);
+    for (i in 0..3) {
+        const k=hip*10+i;
+        rig.pose.set(k,rig.pose.get(k)-amount*inv[4*i+1]);
+    }
+    return true;
+}
+
+/** @param goal Desired ankle position in model coordinates.
+ * @param normal Upward model-space contact normal, preserving the animated tilt on a flat floor.
+ * @param amount Smooth contact weight. The unmodified pose is used at zero.
+ * @return False for a singular parent or incompatible joint transforms.
+ */
+var align(rig,end,goal,amount,normal) => orient(rig,end,goal,amount,normal,[0.0,1.0,0.0]);
+
+/** Level the animated sole in model space before applying the requested pitch and roll.
+ * @param source Bind-pose up transformed by the current ankle, or +Y for relative tilt.
+ */
+var orient(rig,end,goal,amount,normal,source) => {
+    if (amount<=0.0) return true;
+    const s=rig.skeleton;
+    const b=s.parents.get(end);
+    const a=s.parents.get(b);
+    const parent=fk.joint(rig,s.parents.get(a));
+    if (!valid(parent)) return false;
+    const data=rig.pose;
+    const old=leg(data,a,b);
+    var ankle=q.unit(q.multiply(old,rotation(data,end)));
+    if (normal[0]!=0.0 || normal[2]!=0.0 || source[1]!=1.0 || source[0]!=0.0 || source[2]!=0.0) {
+        const inv=m.inverse(parent);
+        const local=m.sub(m.point(inv,normal),m.point(inv,[0.0,0.0,0.0]));
+        const from=m.sub(m.point(inv,source),m.point(inv,[0.0,0.0,0.0]));
+        const up=[inv[1],inv[5],inv[9]];
+        const pitch=q.unit(q.multiply(q.between(up,local),q.between(from,up)));
+        ankle=q.unit(q.multiply(q.slerp(q.identity,pitch,amount),ankle));
+    }
+    const origin=sk.vec(data,a*10);
+    const knee=ik.rotate(rotation(data,a),sk.vec(data,b*10));
+    const shin=ik.rotate(old,sk.vec(data,end*10));
+    const axis=m.unit(m.add(knee,shin));
+    var pole=m.sub(knee,m.mul(axis,m.dot(knee,axis)));
+    if (m.dot(pole,pole)<1e-10) pole=[0.0,0.0,1.0];
+    const target=m.sub(m.point(m.inverse(parent),goal),origin);
+    if (!ik.solve(rig,a,b,end,target,pole,amount)) return false;
+    q.write(data,end*10+3,q.unit(q.multiply(q.inverse(leg(data,a,b)),ankle)));
+    return true;
+}
+
+/** Place a contact on a level floor without changing its orientation. */
+var place(rig,end,goal,amount) => align(rig,end,goal,amount,[0.0,1.0,0.0]);

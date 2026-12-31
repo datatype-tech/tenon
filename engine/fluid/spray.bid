@@ -3,8 +3,8 @@ private var m=import("engine.core.math3");
 private var s=import("engine.render.cpu.sampling");
 private const zero=[0.0,0.0,0.0];
 
-// Small ligaments use a velocity-aligned ellipsoid. On impact they flatten
-// into a persistent wet mark with a rough, slightly spreading boundary.
+/** Small ligaments use a velocity-aligned ellipsoid. On impact they flatten
+ * into a persistent wet mark with a rough, slightly spreading boundary. */
 private var drop(batch,center,axis,velocity,width,length,seconds,seed,wet) => {
     const tangent=m.unit(m.cross(axis,math.abs(axis[1])<0.85 ? [0.0,1.0,0.0] : [1.0,0.0,0.0]));
     const b=m.cross(axis,tangent);

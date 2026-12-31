@@ -1,0 +1,2 @@
+/** Use the same authoritative room as the other multiplayer clients. */
+var Room() => import("tenon.engine.networking.room").Room();

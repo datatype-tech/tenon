@@ -3,8 +3,8 @@ private var m=import("engine.core.math3");
 private var math=import("std.math");
 private var cost=import("engine.render.clusters.cost");
 
-// Partition using the longest dimension. Fall back to a count split for
-// identical centroids, keeping the maximum recursion depth bounded.
+/** Partition using the longest dimension. Fall back to a count split for
+ * identical centroids, keeping the maximum recursion depth bounded. */
 private var split(order,indices,data,first,last,axis,plane) => {
     var mid=first;
     for (var i=first;i<last;i++) {
@@ -32,7 +32,7 @@ private var append(tree,child) => {
     for (var j=tree.nodes.get(child);j<end;j++) tree.reducer.faces.push(tree.faces.get(j));
 }
 
-// Postorder construction lets siblings share one temporary simplification list.
+/** Postorder construction lets siblings share one temporary simplification list. */
 private var build(tree,data,indices,first,last) => {
     const order=tree.order;
     var lo=cost.read(data,indices.get(order.get(first)));

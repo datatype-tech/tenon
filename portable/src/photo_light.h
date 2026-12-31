@@ -17,8 +17,8 @@ static inline float peak(V3 c) {
     return fmaxf(c.x, fmaxf(c.y, c.z));
 }
 
-// Rotate a pair of low discrepancy sequences per pixel and light. None of
-// the samples depend on the scheduling order of the render threads.
+/** Rotate a pair of low discrepancy sequences per pixel and light. None of
+ * the samples depend on the scheduling order of the render threads. */
 static inline float uniform(Sequence s, uint32_t axis) {
     uint32_t step = axis & 1 ? 0x91e10da5u : 0xc13fa9a9u;
     uint32_t value = photo_hash(s.hash + axis * 0x9e3779b9u) + step * s.index;
@@ -47,8 +47,8 @@ static inline V3 shifted(PhotoSurface h) {
     float distance = fmaxf(fabsf(h.p.x), fmaxf(fabsf(h.p.y), fabsf(h.p.z)));
     return add(h.p, scale(h.geometric, fmaxf(4e-5f, 1.5e-6f * distance)));
 }
-// Reflect at a critical angle, otherwise refract into the adjacent medium.
-// Return the residual dielectric throughput after the visible specular lobe.
+/** Reflect at a critical angle, otherwise refract into the adjacent medium.
+ * Return the residual dielectric throughput after the visible specular lobe. */
 V3 absorb(V3 light, V3 sigma, float distance);
 V3 glass_segment(V3 light, PhotoSurface h, V3 out, float distance);
 V3 glass_step(PhotoSurface h, V3 dir, PhotoRay* next);

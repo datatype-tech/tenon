@@ -1,0 +1,150 @@
+/** Replay recorded control inputs through the same matcher and skinning pass as the game. */
+private var j=import("std.json");
+private var fields=import("engine.tml.fields");
+private var keys=import("engine.animation.state_graph").keys;
+private var fk=import("engine.animation.motion");
+private var m=import("engine.core.math3");
+private var path=import("engine.animation.match_path");
+
+private var vector(value) => {
+    var result=j.array();
+    for (v in value) result=result.append(j.from_number(v));
+    return result;
+}
+
+var Pose() => {
+    var lens=import("engine.debug.pose_lens").Lens();
+    var result="";
+    var error="";
+    private var player=import("engine.animation.matching").Matcher();
+    private var total=0;
+    private var travel=path.origin;
+    private var fail(text) => { error=text; return false; }
+
+    private var tick(rig,doc) => {
+        if (!keys(doc,"|dt|x|z|turn|repeat|library|surface|")) return this.fail("invalid motion step fields");
+        var input=fields.Fields(doc);
+        const dt=input.number("dt",-1.0);
+        const x=input.number("x",0.0);
+        const z=input.number("z",0.0);
+        const turn=input.number("turn",0.0);
+        const n=input.number("repeat",1.0);
+        if (input.has("library") && !player.select(input.text("library","*")))
+            return this.fail("unknown motion library");
+        if (input.error!="" || !(dt>=0.0 && dt<=1.0) || !(n>=1.0 && n<=360.0) ||
+            double(num(n))!=n) return this.fail("invalid motion step");
+        var stage=import("engine.debug.match_support").Stage();
+        if (input.has("surface") && !stage.read(input.raw("surface"),dt))
+            return this.fail("invalid motion support geometry");
+        total+=num(n);
+        if (total>360 || total*player.index.count()*player.plan.columns()>30000000)
+            return this.fail("motion preview exceeds sample budget");
+        for (i in 0..num(n)) {
+            if (!stage.apply(player.plan.support)) return this.fail("invalid support frame");
+            if (!player.advance(rig,dt,x,z,turn)) return this.fail(player.error);
+            travel=path.compose(travel,player.delta);
+        }
+        return true;
+    }
+
+    /** Project the solved shoe, including blend and reach limits, back into
+     * actor coordinates. The fourth component is the actual support height.
+     */
+    private var probes(rig,a,i) => {
+        const end=a.ends.get(i);
+        const rest=fk.chain(rig.skeleton,rig.skeleton.rest,end);
+        const shoe=a.sole.transform(i,fk.joint(rig,end));
+        const toe=a.sole.toes.joint(i);
+        var front=shoe;
+        if (toe>=0) front=m.compose(fk.joint(rig,toe),m.inverse(fk.chain(rig.skeleton,rig.skeleton.rest,toe)));
+        var points=j.array();
+        for (k in 0..a.sole.shape.count) {
+            const z=a.sole.shape.z(k);
+            const transform=a.sole.toes.front(i,z) ? front : shoe;
+            const p=m.point(transform,[rest[3]+a.sole.shape.x(k),0.0,rest[11]+z]);
+            points=points.append(vector([p[0],p[1],p[2],a.sole.height(i,k)]));
+        }
+        return points;
+    }
+
+    /** Distances cover consecutive full-weight contacts only, including both feet. */
+    private var contacts(rig) => {
+        const a=player.plan.support;
+        var feet=j.array();
+        for (i in 0..a.ends.length()) {
+            var foot=j.object().put("node",j.from_integer(a.ends.get(i)))
+                .put("name",j.from_string(a.names.get(i))).put("locked",j.from_bool(a.locked(i)))
+                .put("surface",j.from_integer(a.surfaces.id(i))).put("normal",vector(a.surfaces.normal(i)))
+                .put("weight",j.from_number(a.weight(i)));
+            if (a.sole.active(i)) {
+                foot=foot.put("probes",this.probes(rig,a,i));
+                const joint=a.sole.toes.joint(i);
+                if (joint>=0) foot=foot.put("toe",j.from_integer(joint))
+                    .put("bend",j.from_number(a.sole.toes.measured(rig,i)/m.radians(1.0)));
+                if (a.sole.toes.engaged(i)) foot=foot.put("bendTarget",j.from_number(a.sole.toes.angle(i)/m.radians(1.0)));
+            }
+            feet=feet.append(foot);
+        }
+        return j.object().put("feet",feet).put("samples",j.from_integer(a.samples))
+            .put("before",j.from_number(a.raw)).put("after",j.from_number(a.slip))
+            .put("shift",j.from_number(a.shift));
+    }
+
+    private var report(scene) => {
+        const s=scene.rig.skeleton;
+        var nodes=j.array();
+        for (i in 0..s.count()) {
+            const t=scene.world.transform(s.entities.get(i));
+            nodes=nodes.append(j.object().put("name",j.from_string(s.names.get(i)))
+                .put("parent",j.from_integer(s.parents.get(i)))
+                .put("position",vector([t[3],t[7],t[11]])));
+        }
+        var samples=j.array();
+        var intent=j.array();
+        for (i in 0..player.plan.times.length()) {
+            samples=samples.append(vector(player.forecast(player.plan.times.get(i))));
+            const k=i*4;
+            const a=player.goal;
+            intent=intent.append(vector([a.get(k),a.get(k+1),a.get(k+2),a.get(k+3)]));
+        }
+        const index=player.index;
+        const span=player.plan.spans.get(player.active);
+        result=j.object().put("nodes",nodes).put("goal",intent).put("trajectory",samples)
+            .put("library",j.from_string(player.library()))
+            .put("retargeted",j.from_bool(player.plan.ids.get(player.active)<0))
+            .put("bakedClips",j.from_integer(player.plan.bank.count()))
+            .put("bakedBytes",j.from_integer(player.plan.bank.values()*8))
+            .put("state",j.from_string(player.label)).put("clip",j.from_string(player.clip()))
+            .put("active",j.from_integer(player.active)).put("sample",j.from_integer(player.sample))
+            .put("rows",j.from_integer(index.count())).put("columns",j.from_integer(player.plan.columns()))
+            .put("tested",j.from_integer(index.tests)).put("skipped",j.from_integer(index.skipped))
+            .put("cost",j.from_number(index.cost)).put("queries",j.from_integer(player.queries))
+            .put("changes",j.from_integer(player.changes)).put("weight",j.from_number(player.weight()))
+            .put("elapsed",j.from_number(player.elapsed)).put("duration",j.from_number(span))
+            .put("progress",j.from_number(player.elapsed/span)).put("steps",j.from_integer(total))
+            .put("travel",vector(travel)).put("plant",this.contacts(scene.rig)).encode();
+    }
+
+    var run(scene,doc) => this.inputs(scene,doc,import("std.collections").strings());
+    var inputs(scene,doc,sources) => {
+        result=""; error="";
+        if (!keys(doc,"|match|steps|camera|libraries|")) return this.fail("invalid motion pose fields");
+        var config=fields.Fields(doc);
+        if (!config.has("match") || !config.has("steps")) return this.fail("missing motion inputs");
+        const steps=config.raw("steps");
+        if (steps.kind()!="array" || steps.length()<1 || steps.length()>360)
+            return this.fail("expected 1 to 360 motion steps");
+        if (scene.rig.skeleton.count()>1024) return this.fail("motion preview exceeds joint limit");
+        if (!lens.read(scene.camera,config))
+            return this.fail("invalid motion preview camera");
+        const libraries=config.has("libraries") ? config.raw("libraries") : j.array();
+        if (!player.paired(scene.rig,config.raw("match"),libraries,sources)) return this.fail(player.error);
+        scene.rig.reset();
+        total=0;
+        travel=path.origin;
+        for (i in 0..steps.length()) if (!this.tick(scene.rig,steps.at(i))) return false;
+        if (!scene.rig.commit(scene)) return this.fail("cannot commit matched pose");
+        this.report(scene);
+        return true;
+    }
+}

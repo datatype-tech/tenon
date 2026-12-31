@@ -1,0 +1,88 @@
+private var list=import("std.collections");
+private var f=import("engine.cinematic.format");
+private var number(i) => import("std.json").from_integer(i).encode();
+
+/** A step track chooses one loaded material per mesh. An empty name restores the authored slot.
+ * Seeking always uses absolute time, including when a player skips over several keys.
+ */
+var Variants() => {
+    private var objects=list.numbers();
+    private var starts=list.numbers();
+    private var times=list.doubles();
+    private var names=list.strings();
+    private var sources=list.numbers();
+    private var slots=list.numbers();
+    private var frame=list.numbers();
+    var cut=false;
+    var count() => objects.length();
+
+    private var key(scene,row,first,duration) => {
+        if (times.length()>=65536 || !f.array(row,2) || !f.scalar(row.at(0)) || row.at(1).kind()!="string")
+            return false;
+        const at=row.at(0).number();
+        if (at>duration || (first ? at!=0.0 : at<=times.get(times.length()-1))) return false;
+        const value=import("std").result(row.at(1).string());
+        if (!value.ok || value.value.bytes()>4096) return false;
+        const name=value.value;
+        const slot=name=="" ? -1 : scene.world.finishes.get(name);
+        if (name!="" && (slot<0 || slot>=scene.material_count())) return false;
+        times.push(at);
+        names.push(name);
+        sources.push(name=="" ? -1 : scene.world.find(name));
+        slots.push(slot);
+        return true;
+    }
+
+    /** Resolve all references up front. Animate a named material when its mesh also changes slots. */
+    var load(scene,tracks,duration,properties) => {
+        if (tracks.length()>1024) return "too many material switch tracks";
+        for (i in 0..tracks.length()) {
+            const row=tracks.at(i);
+            const tag="variants["+number(i)+"]";
+            if (!f.array(row,2) || !f.text(row.at(0)) || !f.list(row.at(1)) || row.at(1).length()==0)
+                return tag+" name or keys";
+            const id=scene.world.find(row.at(0).string());
+            if (id<=0 || scene.world.material(id)<0) return tag+" expected a mesh";
+            for (item in objects) if (item==id) return tag+" duplicate mesh";
+            if (properties.drives(id)) return tag+" animate the material by name instead of the mesh";
+            starts.push(times.length());
+            objects.push(id);
+            frame.push(-1);
+            const keys=row.at(1);
+            for (j in 0..keys.length())
+                if (!this.key(scene,keys.at(j),j==0,duration)) return tag+" key "+number(j);
+        }
+        return "";
+    }
+
+    private var sample(i,t) => {
+        var left=starts.get(i);
+        var right=i+1<this.count() ? starts.get(i+1) : times.length();
+        while (left+1<right) {
+            const mid=(left+right)/2;
+            if (times.get(mid)<=t) left=mid;
+            else right=mid;
+        }
+        return left;
+    }
+
+    /** Validate the entire selection before updating any mesh. Only effective switches reset history. */
+    var apply(world,t) => {
+        cut=false;
+        if (!import("std.math").finite(t)) return false;
+        for (i in 0..this.count()) {
+            if (world.material(objects.get(i))<0) return false;
+            const k=this.sample(i,t);
+            if (slots.get(k)>=0 && (world.finishes.get(names.get(k))!=slots.get(k) ||
+                (sources.get(k)>=0 && !world.valid(sources.get(k))))) return false;
+            frame.set(i,k);
+        }
+        for (i in 0..this.count()) {
+            const id=objects.get(i);
+            const before=world.material(id);
+            if (!world.variant(id,names.get(frame.get(i)))) return false;
+            if (world.material(id)!=before) cut=true;
+        }
+        return true;
+    }
+}

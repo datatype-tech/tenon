@@ -105,9 +105,12 @@ int32_t tenon_rt_triangle(int64_t id, int32_t material, int32_t object, double a
     triangles[count++] = (Face){used, used + 1, used + 2};
     const Pattern* pat = view.paint[material].pattern;
     bool wood = pat && pat->kind == 2;
-    port_emit((Corner){vec(ax, ay, az), vec(anx, any, anz), ax, ay, wood ? az : 0, 0}, material, tag);
-    port_emit((Corner){vec(bx, by, bz), vec(bnx, bny, bnz), bx, by, wood ? bz : 0, 0}, material, tag);
-    port_emit((Corner){vec(cx, cy, cz), vec(cnx, cny, cnz), cx, cy, wood ? cz : 0, 0}, material, tag);
+    port_emit((Corner){vec(ax, ay, az), vec(anx, any, anz), ax, ay, wood ? az : 0, 0}, material,
+              tag);
+    port_emit((Corner){vec(bx, by, bz), vec(bnx, bny, bnz), bx, by, wood ? bz : 0, 0}, material,
+              tag);
+    port_emit((Corner){vec(cx, cy, cz), vec(cnx, cny, cnz), cx, cy, wood ? cz : 0, 0}, material,
+              tag);
     return 1;
 }
 int32_t tenon_rt_coordinates2(int64_t id, double ax, double ay, double az, double aw, double bx,
@@ -125,6 +128,13 @@ int32_t tenon_rt_coordinates2(int64_t id, double ax, double ay, double az, doubl
     }
     return 1;
 }
+double tenon_rt_chart(int64_t id, int32_t material) {
+    if (id != 1 || material < 0 || material >= view.materials)
+        return 0;
+    const Paint* m = view.paint + material;
+    return needs_chart(m->texture) ? m->scale : 0;
+}
+
 int32_t tenon_rt_coordinates(int64_t id, double ax, double ay, double az, double bx, double by,
                              double bz, double cx, double cy, double cz) {
     if (id != 1 || used < 3)
@@ -132,8 +142,8 @@ int32_t tenon_rt_coordinates(int64_t id, double ax, double ay, double az, double
     const Paint* paint = &view.paint[points[used - 1].material];
     Vec4 uv[3] = {{ax, ay, az, 0}, {bx, by, bz, 0}, {cx, cy, cz, 0}};
     project_primitive(uv, paint->texture, paint->scale);
-    // Keep local Z only for unprojected wood. Ordinary primitives do not
-    // supply a second UV channel. Imported vertices go through coordinates2.
+    /** Keep local Z only for unprojected wood. Ordinary primitives do not
+     * supply a second UV channel. Imported vertices go through coordinates2. */
     if (!paint->pattern || paint->pattern->kind != 2)
         uv[0].z = uv[1].z = uv[2].z = 0;
     return tenon_rt_coordinates2(id, uv[0].x, uv[0].y, uv[0].z, 0, uv[1].x, uv[1].y, uv[1].z, 0,
@@ -141,7 +151,8 @@ int32_t tenon_rt_coordinates(int64_t id, double ax, double ay, double az, double
 }
 
 int port_draw_geometry(void) {
-    bool retained = reusable && count == old_count && used == old_used && port_reused_faces() == count;
+    bool retained =
+        reusable && count == old_count && used == old_used && port_reused_faces() == count;
     complete = port_resolve(points, used, triangles, count, retained) != 0;
     old_count = count;
     old_used = used;

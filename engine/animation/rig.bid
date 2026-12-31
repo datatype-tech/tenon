@@ -56,7 +56,7 @@ var Rig() => {
     var snapshot() => { copy(pose,saved); }
     var crossfade(alpha) => this.mix(saved,-1,1.0-alpha,false);
 
-    // Overlay an entire subtree. Additive tracks are relative to the bind pose.
+    /** Overlay an entire subtree. Additive tracks are relative to the bind pose. */
     var layer(clip,time,loop,root,weight,additive) => {
         if (clip<0 || root< -1 || root>=skeleton.count()) return false;
         copy(skeleton.rest,second);
@@ -72,8 +72,8 @@ var Rig() => {
         }
         return true;
     }
-    // Overlay only the bones covered by this channel. Morph weights stay
-    // attached to their owning nodes and follow the same mask.
+    /** Overlay only the bones covered by this channel. Morph weights stay
+     * attached to their owning nodes and follow the same mask. */
     var compose(other,weights,start,amount,additive) => {
         if (other.length()!=pose.length() || start<0 || start+skeleton.count()>weights.length() ||
             !(amount>=0.0 && amount<=1.0)) return false;

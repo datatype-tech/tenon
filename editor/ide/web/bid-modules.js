@@ -1,6 +1,7 @@
-// Module values in Bid have static identity. Resolve only provable paths:
-// imports, immutable aliases, grouping and modules exposed by another file.
-// Never guess a receiver type by searching for a matching method name.
+import {tr} from './project-language.js'
+/** Module values in Bid have static identity. Resolve only provable paths:
+ * imports, immutable aliases, grouping and modules exposed by another file.
+ * Never guess a receiver type by searching for a matching method name. */
 import {scopeIndex} from './bid-scope.js'
 
 const identifier=word=>typeof word==='string'&&/^[A-Za-z_]\w*$/.test(word)
@@ -15,7 +16,7 @@ export function modules(lookup) {
         if(!item||!['variable','constant'].includes(item.role))return
         if(aliases.has(item))return aliases.get(item)
         const w=scopeIndex(info).words
-        // A cycle is invalid in Bid. Keep drafts finite even before check.
+        /** A cycle is invalid in Bid. Keep drafts finite even before check. */
         aliases.set(item,null)
         if(w[item.i+1]!=='='||w[item.end-1]!==';')return
         const source=expression(info,item.end-2,depth+1)
@@ -32,7 +33,7 @@ export function modules(lookup) {
                 if(file)return {file,first:left-1}
                 return
             }
-            // f(mod).member is a call, not the parenthesized alias (mod).
+            /** f(mod).member is a call, not the parenthesized alias (mod). */
             if(previous===']'||previous===')'||identifier(previous)&&previous!=='return')return
             const inner=expression(info,i-1,depth+1)
             if(inner?.first===left+1)return {file:inner.file,first:left}
@@ -72,8 +73,8 @@ export function modules(lookup) {
     return {member,receiver}
 }
 
-// One snapshot is shared by preview, validation and application. File-local
-// renames do not require the rest of the project to be loaded or valid.
+/** One snapshot is shared by preview, validation and application. File-local
+ * renames do not require the rest of the project to be loaded or valid. */
 export function references(current,pos,paths,lookup) {
     const env=scopeIndex(current)
     const graph=modules(lookup)
@@ -90,7 +91,7 @@ export function references(current,pos,paths,lookup) {
     const macros=new Set()
     for(const path of paths){
         const info=lookup(path)
-        if(!info)return {...found,reason:'工程脚本未完整索引 · '+path,files}
+        if(!info)return {...found,reason:tr('工程脚本未完整索引 · ','Project scripts partially indexed · ')+path,files}
         watch.set(path,info.text)
         if(info===file||!info.text.includes(item.name))continue
         const scope=scopeIndex(info)
@@ -105,6 +106,6 @@ export function references(current,pos,paths,lookup) {
             }
         }
     }
-    const conflict=next=>found.conflict(next)||(macros.has(next)?'引用文件中已有同名宏 '+next:'')
+    const conflict=next=>found.conflict(next)||(macros.has(next)?tr('引用文件中已有同名宏 ','A macro with this name exists in the referenced file ')+next:'')
     return {...found,files,watch,conflict}
 }

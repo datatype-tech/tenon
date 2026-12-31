@@ -58,8 +58,8 @@ private var Settings() => {
     }
 
     var write(frame,scene) => {
-        // Use full meshes. The irradiance volume is independent of the view,
-        // screen resolution, lens aperture and current camera exposure.
+        /** Use full meshes. The irradiance volume is independent of the view,
+         * screen resolution, lens aperture and current camera exposure. */
         var view=scene.camera;
         if (!view.follow(scene.world) ||
             !import("engine.render.detail").submit(frame,scene,view,16,16,0.0) ||

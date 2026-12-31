@@ -32,7 +32,7 @@ var Sky() => {
     var snow=false;
     var active=false;
 
-    // Shared by the native capture pipeline and the portable player.
+    /** Shared by the native capture pipeline and the portable player. */
     var atmosphere(scene) => {
         if (!(scene.fog_start>=0.0 && scene.fog_start<=1e8)) return false;
         fog_start=scene.fog_start;

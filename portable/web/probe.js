@@ -1,5 +1,5 @@
-// Inspect the latest submitted scene. The same CPU BVH feeds Wasm and
-// WebGPU, so one ray suffices, even with the frame debugger paused.
+/** Inspect the latest submitted scene. The same CPU BVH feeds Wasm and
+ * WebGPU, so one ray suffices, even with the frame debugger paused. */
 export function probe(canvas,engine,english,reveal) {
     const id = key => document.getElementById(key);
     const select = id('tenon-channel'), pick = id('tenon-pick'), out = id('tenon-hit');

@@ -1,0 +1,157 @@
+private var std=import("std");
+private var json=import("std.json");
+private var fs=import("std.fs");
+private var io=import("std.io");
+
+/** Validate optional project files with the same parsers used by the player.
+ * No game code is run and no graphics, input or sound devices are opened.
+ */
+var Report() => {
+    private var abilities=import("engine.abilities.book").Book();
+    private var graph=import("engine.logic.graph").Graph();
+    private var errors=json.array();
+    private var checked=json.array();
+    private var machine=false;
+    private var folder="";
+    private var count=0;
+
+    private var issue(path,reason) => {
+        count++;
+        errors=errors.append(json.object().put("path",json.from_string(path))
+            .put("line",json.from_integer(1)).put("column",json.from_integer(1))
+            .put("severity",json.from_string("error")).put("message",json.from_string(reason)));
+        if (!machine) io.write_error("Tenon: "+path+": "+reason+"\n");
+    }
+    private var missing(path,name) => {
+        if (name=="") return;
+        const target=folder+"/"+name;
+        if (!fs.exists(target) || fs.is_dir(target)) this.issue(path,"missing HUD resource "+name);
+    }
+    private var verify(path,kind,source) => {
+        if (kind=="graphics") {
+            var profile=import("engine.app.display_file").Profile();
+            profile.parse(import("engine.app.graphics").Graphics(),source);
+            if (profile.error!="") this.issue(path,profile.error);
+        } else if (kind=="controls") {
+            var profile=import("engine.gameplay.bindings").Profile();
+            if (!profile.parse(source)) this.issue(path,profile.error);
+        } else if (kind=="hud") {
+            var design=import("engine.ui.hud_data").Design();
+            if (!design.parse(source)) { this.issue(path,design.error); return; }
+            if (design.letters) {
+                this.missing(path,design.latin);
+                this.missing(path,design.han);
+            }
+            var seen=import("std.collections").set();
+            for (file in design.images) {
+                if (file=="" || seen.has(file)) continue;
+                seen.add(file);
+                this.missing(path,file);
+            }
+        } else if (kind=="abilities") {
+            if (!abilities.parse(source)) this.issue(path,abilities.error);
+        } else if (kind=="logic") {
+            if (!graph.parse(source)) this.issue(path,graph.error);
+        } else {
+            var tree=import("engine.behavior.tree").Tree();
+            if (!tree.parse(source)) { this.issue(path,tree.error); return; }
+            for (name in tree.fields) {
+                if (name.starts_with("ability.") && abilities.error=="") {
+                    var signal=import("engine.abilities.signal").Source();
+                    if (!signal.read(name) || !abilities.ready || abilities.slot(signal.kind,signal.key)<0)
+                        this.issue(path,"unknown ability source "+name);
+                }
+                if (graph.error=="" && name.starts_with("logic.") && !graph.variables.has(name.slice(6,name.length())))
+                    this.issue(path,"unknown variable "+name);
+            }
+        }
+    }
+    private var inspect(kind) => {
+        const file="tenon."+kind+".json";
+        const source=folder+"/"+file;
+        if (!fs.exists(source)) return;
+        const relative="assets/"+file;
+        checked=checked.append(json.from_string(relative));
+        if (fs.is_dir(source)) { this.issue(relative,"expected a file"); return; }
+        const content=std.result(fs.read(source));
+        if (!content.ok) this.issue(relative,"cannot read file");
+        else this.verify(relative,kind,content.value);
+    }
+
+    /** Inspect only local regular files. A linked directory may point back to the project. */
+    private var assets() => {
+        const kind=import("native.platform").entry_kind;
+        if (kind(folder)!=2) return;
+        var dirs=import("std.collections").strings();
+        dirs.push("");
+        var index=0;
+        while (index<dirs.length()) {
+            const prefix=dirs.get(index); index++;
+            const list=std.result(fs.list(folder+"/"+prefix));
+            if (!list.ok) { this.issue("assets/"+prefix,"cannot list resources"); continue; }
+            for (name in list.value) {
+                if (name.starts_with(".")) continue;
+                const relative=prefix+name;
+                const file=folder+"/"+relative;
+                const type=kind(file);
+                if (type==2) dirs.push(relative+"/");
+                else if (name.ends_with(".physics.json")) {
+                    checked=checked.append(json.from_string("assets/"+relative));
+                    if (type!=1) { this.issue("assets/"+relative,"expected a regular file"); continue; }
+                    const src=std.result(fs.read(file));
+                    var trial=import("engine.physics.assembly").Trial();
+                    if (!src.ok) this.issue("assets/"+relative,"cannot read physics asset");
+                    else if (!trial.open(src.value,1)) this.issue("assets/"+relative,trial.asset.error);
+                    else {
+                        const name=trial.asset.model;
+                        if (name!="") {
+                            const target=import("engine.animation.control_paths").model(folder,file,name);
+                            if (!import("engine.project.check_rig").available(folder,target))
+                                this.issue("assets/"+relative,"missing or invalid physics model");
+                        }
+                        trial.close();
+                    }
+                } else if (name.ends_with(".terrain.json")) {
+                    checked=checked.append(json.from_string("assets/"+relative));
+                    const reason=type==1 ? import("engine.project.landscape").inspect(folder,file) : "expected a regular file";
+                    if (reason!="") this.issue("assets/"+relative,reason);
+                } else if (name.ends_with(".tnfx")) {
+                    checked=checked.append(json.from_string("assets/"+relative));
+                    if (type!=1) { this.issue("assets/"+relative,"expected a regular file"); continue; }
+                    const src=std.result(fs.read(file));
+                    var program=import("engine.effects.program").Program();
+                    if (!src.ok) this.issue("assets/"+relative,"cannot read effect asset");
+                    else if (!program.append(src.value,-1)) this.issue("assets/"+relative,program.error);
+                } else if (name.ends_with(".rig.json") || name.ends_with(".match.json")) {
+                    checked=checked.append(json.from_string("assets/"+relative));
+                    const reason=type==1 ? import("engine.project.check_rig").inspect(folder,file) : "expected a regular file";
+                    if (reason!="") this.issue("assets/"+relative,reason);
+                }
+            }
+        }
+    }
+
+    /** @return 0 for valid configuration or 2 for actionable project errors. */
+    var run(dir,as_json,explicit) => {
+        machine=as_json;
+        folder=dir+"/assets";
+        if (!fs.exists(dir+"/bid.mod") || !fs.exists(dir+"/main.bid"))
+            this.issue("bid.mod","no Bid project at "+dir+" (use tenon init)");
+        else {
+            if (fs.exists(folder) && !fs.is_dir(folder)) this.issue("assets","expected an asset directory");
+            for (kind in ["graphics","controls","hud","logic","abilities","behavior"]) this.inspect(kind);
+            this.assets();
+        }
+        if (machine) {
+            const report=json.object().put("version",json.from_integer(1)).put("ok",json.from_bool(count==0))
+                .put("checked",checked).put("issues",errors);
+            print("{str}\n",report.encode());
+        } else if (explicit) print("Tenon preflight | {num} files | {num} errors\n",checked.length(),count);
+        return count==0 ? 0 : 2;
+    }
+}
+
+var check(dir,machine,explicit) => {
+    var report=Report();
+    return report.run(dir,machine,explicit);
+}

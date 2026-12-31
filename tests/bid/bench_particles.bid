@@ -1,0 +1,29 @@
+/** Measure integration only, with no asset loading, spawning or GPU work in the timer. */
+private var io=import("native.regions");
+private var pool=import("engine.effects.particles");
+private var emitter=import("engine.effects.emitter");
+
+var main() => {
+    for (curl in [0.0,0.5]) {
+        var e=emitter.Emitter();
+        e.lifetime=80.0;
+        e.gravity= -1.2;
+        e.bounce=0.75;
+        e.turbulence=curl;
+        for (run in 0..6) {
+            var p=pool.Particles();
+            if (!p.clear(124) || !p.wind([0.3,0.1,0.6],-1.0) ||
+                e.burst(p,[1.2,1.8,-2.0],512)!=512) return 1;
+            const start=io.clock();
+            for (i in 0..600) if (!p.tick(1.0/60.0)) return 1;
+            const elapsed=io.clock()-start;
+            var sum=0.0;
+            for (i in 0..p.active()) for (k in 0..6)
+                sum+=(i*6+k+1)*p.sample(i,k);
+            if (p.active()!=512) return 2;
+            print("curl {double} sample {num} ns {double} sum {double}\n",
+                curl,run,elapsed*1e9/(1200.0*512.0),sum);
+        }
+    }
+    return 0;
+}

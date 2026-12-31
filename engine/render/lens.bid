@@ -5,8 +5,8 @@ private var color(frame,i) => import("engine.render.filter").sample3(frame,i,0,0
 private var saturate(x) => math.min(1.0,math.max(0.0,x));
 private var coc(z,power,inverse) => power*((z>0.0 ? 1.0/z : 0.0)-inverse);
 
-// For live frames only. Use the signed blur radius of each neighbor to
-// limit foreground bleeding. Accumulate in HDR before tone mapping or UI.
+/** For live frames only. Use the signed blur radius of each neighbor to
+ * limit foreground bleeding. Accumulate in HDR before tone mapping or UI. */
 private var gather(frame,w,h,power,inverse) => {
     const limit=math.min(14.0,h*0.022);
     var taps=import("std.collections").doubles();

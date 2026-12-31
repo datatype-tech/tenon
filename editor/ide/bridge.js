@@ -1,4 +1,4 @@
-// This file is injected into the isolated play session only. It is never shipped with a game.
+/** This file is injected into the isolated play session only. It is never shipped with a game. */
 (() => {
     const host=document.currentScript.dataset.ide
     const target=host==="self"?location.origin:host
@@ -35,8 +35,11 @@
         const canvas=find('tenon-game')
         const status=find('status')
         setInterval(()=>{
-            const {renderer,frames,completed,workers,submitted,rays,aa,triangles,retainedTriangles}=canvas.dataset
-            send('stats',{renderer,frames,completed,submitted,workers,rays,aa,triangles,retainedTriangles,width:canvas.width,height:canvas.height,
+            const {renderer,frames,ticks,workers,rays,aa,triangles,retainedTriangles}=canvas.dataset
+            /** Wasm publishes its frame counter after synchronous presentation. Only WebGPU queues work. */
+            const {submitted,completed}=renderer==='wasm-rt'?{submitted:frames,completed:frames}:canvas.dataset
+            const {preparing,state}=canvas.dataset
+            send('stats',{preparing,state,renderer,frames,ticks,completed,submitted,workers,rays,aa,triangles,retainedTriangles,width:canvas.width,height:canvas.height,
                 paused:find('freeze')?.getAttribute('aria-pressed')==='true',
                 status:status && !status.hidden ? status.querySelector('span')?.textContent : ''})
         },350)

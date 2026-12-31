@@ -24,8 +24,8 @@ static inline RayBudget ray_budget(int width, bool gpu) {
                        .delay = 1};
 }
 
-// Measure during motion only. A cached frame says nothing about how many
-// camera, shadow and reflection rays the system will sustain next frame.
+/** Measure during motion only. A cached frame says nothing about how many
+ * camera, shadow and reflection rays the system will sustain next frame. */
 static inline void frame_cost(RayBudget* b, double ms, bool moving) {
     if (!moving) {
         b->count = 0;

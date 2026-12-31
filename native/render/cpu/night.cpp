@@ -17,8 +17,8 @@ double field(double x, double y) {
     return a + (b - a) * v;
 }
 
-// Same moon, stars, cloud field and falloff as engine/render/atmosphere.bid.
-// Keep linear floating point radiance until the main display transform.
+/** Same moon, stars, cloud field and falloff as engine/render/atmosphere.bid.
+ * Keep linear floating point radiance until the main display transform. */
 struct Night {
     V top, mist, bottom, moon;
     double cx, cy, start, extinction, radius, wind, offset, strength;
@@ -106,7 +106,7 @@ int bloom(Frame& image, int width, int height, double strength) {
         }
     });
 }
-} // namespace
+} /** namespace */
 
 extern "C" int run_night(Frame* f, const double* p) {
     using tenon::outdoors::vector;

@@ -25,7 +25,7 @@ if(TENON_BID_WORKERS)
         DEPENDS ${cpu_sources} bid.mod "${BID}"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         COMMENT "Compiling the Bid CPU path tracer for parallel film tiles" VERBATIM)
-    target_sources(tenon_native PRIVATE "${cpu_obj}")
+    target_sources(tenon_native PRIVATE "${cpu_obj}" native/render/cpu/pool.c)
     target_compile_definitions(tenon_native PRIVATE TENON_BID_WORKERS=1)
     target_link_libraries(tenon_native PRIVATE "${bid_archive}")
 endif()

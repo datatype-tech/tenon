@@ -1,4 +1,4 @@
-import {api,state as S,act,btn,el,span,icon,guard,clamp,source,file,query,timeout} from './core.js'
+import {tr,api,state as S,act,btn,el,span,icon,guard,clamp,source,file,query,timeout} from './core.js'
 import {move} from './camera.js'
 import {cameraKey} from './timeline-keys.js'
 import {soundtrack} from './timeline-sound.js'
@@ -21,8 +21,8 @@ export function putCamera(g,lens,time,cut){
 export function projector(view,host,play){
     const caption=span('','cut-subtitle'),shade=el('div','cut-shade'),image=el('img')
     const screen=el('div','cut-screen'),message=span('','cut-message'),note=span('','cut-note')
-    const reset=btn('RotateCcw','还原临时机位',()=>view.seek(view.time),'还原机位','solid',13)
-    image.alt='时间轴光追预览';image.draggable=false
+    const reset=btn('RotateCcw',tr('还原临时机位','Reset temporary camera'),()=>view.seek(view.time),tr('还原机位','Reset camera'),'solid',13)
+    image.alt=tr('时间轴光追预览','Timeline RT preview');image.draggable=false
     screen.append(image,shade,caption);host.append(screen,message,note,reset)
     const audio=soundtrack(view)
     let token=0,disposed=false,playing=false,revision=0,drag
@@ -44,7 +44,7 @@ export function projector(view,host,play){
             caption.style.opacity=fade(time,row[0],row[1],Math.min(.18,(row[1]-row[0])*.28))
         }
         const m=frame.model
-        note.textContent=(view.override?'临时机位  ·  ':'')+(m.backend==='cpu'?'CPU':m.backend)+'  ·  '+m.width+' × '+m.height
+        note.textContent=(view.override?tr('临时机位  ·  ','Temporary view  ·  '):'')+(m.backend==='cpu'?'CPU':m.backend)+'  ·  '+m.width+' × '+m.height
         host.dataset.ready=String(time)
         if(fresh&&!view.override&&!S.asset&&!document.activeElement?.closest('#inspector form'))act.drawInspector()
     }
@@ -74,9 +74,9 @@ export function projector(view,host,play){
         const key=[time,width,!!override].join('/')
         if(!override&&cache.has(key)){show(cache.get(key),time);return}
         try {
-            if(!file(path))throw Error('请先选择要预览的关卡')
-            if(!view.meta){screen.hidden=true;message.hidden=false;message.textContent='正在渲染…'}
-            note.textContent='光追采样  ·  '+stamp(time,view.fps)
+            if(!file(path))throw Error(tr('请先选择要预览的关卡','Choose a preview level first'))
+            if(!view.meta){screen.hidden=true;message.hidden=false;message.textContent=tr('正在渲染…','Rendering…')}
+            note.textContent=tr('光追采样  ·  ','RT samples  ·  ')+stamp(time,view.fps)
             const run=async()=>{
                 if(!pending())return
                 const text=source(path)??(await api(query('document',path))).text
@@ -102,7 +102,7 @@ export function projector(view,host,play){
             if(!pending())return
             delete host.dataset.ready
             pause();clear()
-            message.hidden=false;screen.hidden=true;message.textContent=e.message;note.textContent='预览失败'
+            message.hidden=false;screen.hidden=true;message.textContent=e.message;note.textContent=tr('预览失败','Preview failed')
         }
     }
     function pause(){

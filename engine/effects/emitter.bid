@@ -1,6 +1,22 @@
-// Each spawn snapshots these properties. Editing an emitter affects only new particles.
+private var math=import("std.math");
+var valid(v,limit) => v.length()==3 && math.abs(v[0])<=limit && math.abs(v[1])<=limit && math.abs(v[2])<=limit;
+
+/** Shared validation for script and asset emitters. */
+var parameters(e) => {
+    return e.kind>=0 && e.kind<=3 && e.shape>=0 && e.shape<=3 && valid(e.extent,1e4) &&
+        valid(e.velocity,1e4) && valid(e.color,1e4) && valid(e.end_color,1e4) &&
+        (e.spread>=0.0 && e.spread<=1e4 && e.lifetime>=0.001 && e.lifetime<=120.0 &&
+              e.radius>0.0 && e.radius<=1e4 && e.end_radius>=0.0 && e.end_radius<=1e4 &&
+              e.density>=0.0 && e.density<=1000.0 && math.abs(e.gravity)<=1000.0 &&
+              e.drag>=0.0 && e.drag<=100.0 && e.turbulence>=0.0 && e.turbulence<=1000.0 &&
+              e.bounce>=0.0 && e.bounce<=1.0 && e.stretch>=0.0 && e.stretch<=5.0);
+}
+
+/** Each spawn snapshots these properties. Editing an emitter affects only new particles. */
 var Emitter() => {
     var kind=0;
+    var shape=0;
+    var extent=[0.0,0.0,0.0];
     var velocity=[0.0,0.8,0.0];
     var spread=0.22;
     var lifetime=1.7;

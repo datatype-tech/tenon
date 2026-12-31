@@ -1,0 +1,164 @@
+private var test=import("std.test");
+private var c=import("std.collections");
+private var math=import("std.math");
+private var time=import("std.time");
+private var library=import("engine.animation.match_index");
+private var path=import("engine.animation.match_path");
+private var near(a,b) => math.abs(a-b)<1e-8;
+private const rows=2053;
+private const width=42;
+private const samples=257;
+
+private var request(out,i) => {
+    out.clear();
+    for (k in 0..width) {
+        const phase=double(i*23+k*7)*0.018;
+        out.push(double(i%rows)/93.0+0.7*math.sin(phase)+0.11*math.sin(phase*8.0));
+    }
+}
+
+/** Compute exhaustive scores independently of block bounds, early exits and the continuity test. */
+private var brute(data,query,keep,bias) => {
+    var best= -1;
+    var score=1e100;
+    for (i in 0..rows) {
+        var norm=0.0;
+        for (k in 0..width) {
+            const d=query.get(k)-data.get(i*width+k);
+            norm+=d*d;
+        }
+        const cost=norm+(keep<0 || keep==i ? 0.0 : bias);
+        if (cost<score || (cost==score && keep==i)) { score=cost; best=i; }
+    }
+    return best;
+}
+
+private var search() => {
+    var index=library.Index(width);
+    var data=c.doubles();
+    var row=c.doubles();
+    for (i in 0..rows) {
+        request(row,i);
+        if (!index.append(row)) return false;
+        for (v in row) data.push(v);
+    }
+    const start=time.monotonic();
+    var results=c.numbers();
+    var tests=0;
+    for (i in 0..samples) {
+        request(row,i*113+17);
+        const next=index.nearest(row,i%4==0 ? -1 : i*7,double(i%7)*1.54);
+        if (index.skipped+index.tests!=rows) return false;
+        tests+=index.tests;
+        results.push(next);
+    }
+    const indexed=time.elapsed(start);
+    const check=time.monotonic();
+    for (i in 0..samples) {
+        request(row,i*113+17);
+        if (brute(data,row,i%4==0 ? -1 : i*7,double(i%7)*1.54)!=results.get(i)) return false;
+    }
+    print("Match | {num} queries | {num} rows | {num} visited candidates of {num} | indexed {double} s | full {double} s\n",
+        samples,rows,tests,rows*samples,indexed,time.elapsed(check));
+    return tests<rows*samples/2;
+}
+
+private var trajectories() => {
+    const a=path.steer(0.0,2.0,90.0,1.0);
+    const b=path.repeat_pose(a,4);
+    const c=path.steer(1.0,2.0,1e-9,0.5);
+    var t=path.Track();
+    t.begin();
+    if (!t.record([7.0,2.0,0.0,1.0]) || !t.record([7.0,4.0,0.0,1.0])) return false;
+    const wrapped=t.forecast(0,4.5,true);
+    const clamped=t.forecast(0,4.5,false);
+    t.begin();
+    if (!t.record(path.origin) || !t.record(a)) return false;
+    const turn=t.forecast(0,4.0,true);
+    return near(a[0],4.0/math.pi) && near(a[1],4.0/math.pi) && near(b[0],0.0) &&
+        near(b[1],0.0) && near(b[3],1.0) && near(c[0],0.5) && near(c[1],1.0) &&
+        near(wrapped[1],9.0) && near(clamped[1],2.0) && near(turn[0],0.0) && near(turn[3],1.0);
+}
+
+/** Check truncated blocks, continuity and ties on both sides of a masked range. */
+private var filtered() => {
+    var index=library.Index(1);
+    var row=c.doubles();
+    row.push(0.0);
+    for (i in 0..153) {
+        row.set(0,double(i%17));
+        if (!index.append(row)) return false;
+    }
+    row.set(0,1e13);
+    if (index.append(row) || index.count()!=153 || index.nearest(row,-1,0.0)>=0) return false;
+    for (i in 0..220) {
+        const keep=i%4==0 ? -1 : (i*7)%153;
+        const penalty=double(i%11)*0.25;
+        const from=(i*13)%153;
+        const until=from+(i*5)%(154-from);
+        const q=double(i%35)/2.0;
+        var best= -1;
+        var score=1e100;
+        for (k in 0..153) {
+            if (k!=keep && k>=from && k<until) continue;
+            const d=q-double(k%17);
+            const cost=d*d+(keep<0 || keep==k ? 0.0 : penalty);
+            if (cost<score || (cost==score && keep==k)) { score=cost; best=k; }
+        }
+        row.set(0,q);
+        if (index.restricted(row,keep,penalty,from,until)!=best || score!=index.cost ||
+            index.tests+index.skipped!=153) return false;
+    }
+    return index.restricted(row,-1,0.0,0,153)<0 && index.restricted(row,0,0.0,3,2)<0;
+}
+
+/** A second library can begin in the middle of a block. Compare every result to a linear scan. */
+private var windows() => {
+    var index=library.Index(1);
+    var row=c.doubles();
+    row.push(0.0);
+    for (k in 0..311) {
+        row.set(0,double((k*23)%47));
+        if (!index.append(row)) return false;
+    }
+    for (i in 0..900) {
+        const begin=(i*17)%113;
+        const limit=begin+1+(i*79)%(311-begin);
+        const keep=i%3==0 ? -1 : begin+(i*5)%(limit-begin);
+        const from=(i*31)%300;
+        const until=from+i%(312-from);
+        const penalty=double(i%13)*0.25;
+        const q=double(i%105)*0.5;
+        var best= -1;
+        var score=1e100;
+        for (var k=begin;k<limit;k++) {
+            if (k!=keep && k>=from && k<until) continue;
+            const d=q-double((k*23)%47);
+            const cost=d*d+(keep<0 || k==keep ? 0.0 : penalty);
+            if (cost<score || (cost==score && k==keep)) { best=k; score=cost; }
+        }
+        row.set(0,q);
+        if (index.window(row,keep,penalty,from,until,begin,limit)!=best ||
+            index.cost!=score || index.tests+index.skipped!=311) return false;
+    }
+    return index.window(row,9,0.0,0,0,10,100)<0 && index.window(row,-1,0.0,0,0,10,10)<0 &&
+        index.window(row,-1,0.0,0,0,6,312)<0 && index.window(row,-1,0.0,0,0,-1,10)<0;
+}
+
+var main() => {
+    test.assert(windows(),"library windows match 900 exhaustive searches with ties and interrupted blends");
+    test.assert(filtered(),"consistent filtered search in partial blocks and deterministic ties");
+    test.assert(trajectories(),"turning arcs, multi-loop displacement and clamp");
+    test.assert(search(),"indexed results equal exhaustive pose search");
+    var index=library.Index(1);
+    var row=c.doubles();
+    row.push(0.0);
+    for (i in 0..40) index.append(row);
+    test.assert(index.nearest(row,37,0.0)==37 && index.nearest(row,-1,0.0)==0,"deterministic ties");
+    row.set(0,1.0); index.append(row);
+    test.assert(index.nearest(row,37,1.0)==37 && index.nearest(row,37,0.99)==40,"continuity penalty");
+    test.assert(index.restricted(row,37,0.0,32,41)==37,"exclude the transition target");
+    row.clear();
+    test.assert(index.nearest(row,-1,0.0)<0 && !index.append(row),"invalid dimensions");
+    return test.report();
+}

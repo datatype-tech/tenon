@@ -1,0 +1,58 @@
+private const gold=0xffb264;
+private const pearl=0xf2f1e6;
+private const mint=0x94ebcd;
+private const dark=0x101316;
+
+var controls(pad,zh) => {
+    pad.orbit();
+    return pad.hint("A D",zh ? "左转盘" : "Left dial") && pad.hint("W S",zh ? "右转盘" : "Right dial") &&
+        pad.hint("Space",zh ? "确认对齐" : "Confirm") && pad.hint("R",zh ? "重置" : "Reset") &&
+        pad.hint("P",zh ? "暂停" : "Pause") &&
+        pad.button("left","left","‹",zh ? "左盘减一" : "Left dial back") &&
+        pad.button("left","right","›",zh ? "左盘加一" : "Left dial forward") &&
+        pad.button("right","aim-up","＋",zh ? "右盘加一" : "Right dial forward") &&
+        pad.button("right","aim-down","−",zh ? "右盘减一" : "Right dial back") &&
+        pad.button("primary","jump","◎",zh ? "确认" : "Confirm");
+}
+
+/** The diamond shows the statue's detent. The target is an open pair of brackets. */
+private var dial(c,f,x,y,index,goal,key,color) => {
+    c.rounded(x-81.0,y-12.0,162.0,24.0,3.0,dark,224);
+    c.text(f,key,x-62.0,y+3.0,8.0,1,color,255);
+    c.rect(x-45.0,y-5.0,0.7,10.0,pearl,90);
+    for (i in 0..12) {
+        const dx=x-32.0+i*9.4;
+        const tint=index==goal ? mint : color;
+        if (i==goal) {
+            c.rect(dx-3.9,y-7.5,7.8,1.5,tint,255);
+            c.rect(dx-3.9,y+6.0,7.8,1.5,tint,255);
+        }
+        if (i==index) c.diamond(dx,y,4.1,tint,255);
+        else c.rect(dx-0.54,y-2.3,1.08,4.6,pearl,136);
+    }
+}
+
+private var note(p,zh) => {
+    if (p.paused) return zh ? "已暂停" : "Paused";
+    if (p.stage==3) return zh ? "已完成三组姿态    按确认键再玩一次" : "3 / 3     Confirm to play again";
+    if (p.wait>0) return zh ? "姿态已记录" : "Pose captured";
+    if (p.miss>0) return zh ? "还差一点    将菱形移到双线之间" : "Move both diamonds between the marks";
+    if (p.aligned()) return zh ? "已对齐    按确认键" : "Aligned    /    Confirm the pose";
+    if (p.stage==2) return zh ? "双盘联动    右盘让白像转两格" : "Both linked    /    Right turns ivory twice";
+    if (p.stage==1) return zh ? "反向联动    左盘同时转动两座像" : "Left turns both in opposite directions";
+    return zh ? "将两个菱形移到双线之间" : "Move both diamonds between the marks";
+}
+
+var draw(c,fonts,p,zh,finish) => {
+    c.fade(0.0,7.0,198.0,24.0,dark,198,0);
+    c.text(fonts.latin,"C O U N T E R F O R M",15.0,22.0,7.6,0,pearl,252);
+    for (i in 0..3) c.diamond(119.0+i*12.0,19.0,3.4,i<p.score() ? mint : gold,i<=p.stage ? 255 : 76);
+    const y=c.bottom-43.0;
+    if (p.stage<3) {
+        dial(c,fonts.latin,c.center-85.0,y,p.left,p.goal_left(),"A  D",gold);
+        dial(c,fonts.latin,c.center+85.0,y,p.right,p.goal_right(),"S  W",pearl);
+    } else if (!p.paused) finish.draw(c,fonts,zh,c.center,y+8.0,dark,mint);
+    c.rounded(c.center-117.0,y+15.0,234.0,19.0,3.0,dark,216);
+    const color=p.miss>0 ? gold : (p.aligned() ? mint : pearl);
+    c.fit(zh ? fonts.han : fonts.latin,note(p,zh),c.center,y+27.7,9.0,218.0,1,color,255);
+}

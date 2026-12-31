@@ -37,7 +37,7 @@ int32_t tenon_terrain_load(int64_t frame, int32_t seams) {
     t->selecting = false;
     try {
         t->load();
-        // LRU eviction finishes before any page addresses are exposed to Bid.
+        /** LRU eviction finishes before any page addresses are exposed to Bid. */
         for (Tile tile : t->requested)
             t->pinned.push_back(&t->pages.at(tile));
         t->seams = seams;

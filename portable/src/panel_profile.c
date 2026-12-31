@@ -7,16 +7,20 @@ const char* const port_aa[5] = {"off", "fxaa", "taa", "ssaa2", "ssaa4"};
 const char* const port_looks[8] = {"off",    "convex", "vignette", "mono",
                                    "cinema", "warm",   "cool",     "sepia"};
 
-// Desktop preferences share the user's explicit save directory. The extension
-// is reserved for the player and cannot collide with a game-owned JSON slot.
+/** Desktop preferences share the user's explicit save directory. The extension
+ * is reserved for the player and cannot collide with a game-owned JSON slot. */
 static const char path[] = "saves/tenon-graphics.v1";
 static const int indices[CHANNEL] = {RAY_WIDTH, ANTIALIAS, ANISOTROPY,
                                      EFFECTS,   FILTER,    FILTER_GAIN};
-static bool explicit_choice[CHANNEL];
+static bool explicit_choice[CHANNEL], explicit_tuning;
 
 void panel_override(const char* key) {
     static const char* const arguments[CHANNEL] = {"--rays", "--aa",     "--anisotropy",
                                                    "--fx",   "--filter", "--filter-strength"};
+    if (!strncmp(key, "--dlss", 6) || !strcmp(key, "--rr-model") ||
+        !strcmp(key, "--frame-generation") || !strcmp(key, "--frame-target") ||
+        !strcmp(key, "--reflex") || !strcmp(key, "--present"))
+        explicit_tuning = true;
     for (int i = 0; i < CHANNEL; ++i)
         if (!strcmp(key, arguments[i]))
             explicit_choice[i] = true;
@@ -26,9 +30,16 @@ static bool enabled(void) {
     return save_dir && !headless && !limit && !config[REPLAY] && !config[RESUME];
 }
 
+bool panel_load_tuning(void) {
+    return enabled() && !explicit_tuning && !explicit_choice[RESOLUTION] &&
+           !explicit_choice[SAMPLING];
+}
+
 void panel_save(const GraphicsPanel* panel) {
     if (!enabled())
         return;
+    if (panel->edited)
+        panel_save_tuning();
     char bytes[64];
     const int* v = panel->value;
     int size = snprintf(bytes, sizeof bytes, "%d %d %d %d %d %d\n", v[RESOLUTION], v[SAMPLING],
@@ -60,7 +71,7 @@ void panel_restore(void) {
     }
     if (next != bytes + size)
         return;
-    // Apply a validated set in one pass, preserving per-option CLI overrides.
+    /** Apply a validated set in one pass, preserving per-option CLI overrides. */
     for (int i = 0; i < CHANNEL; ++i)
         if (!explicit_choice[i])
             config[indices[i]] = values[i];

@@ -1,5 +1,5 @@
-// Actors receive the generation-checked owner handle on each dispatch. The same
-// behavior can be reused under different world transforms, including offscreen.
+/** Actors receive the generation-checked owner handle on each dispatch. The same
+ * behavior can be reused under different world transforms, including offscreen. */
 @interface
 var Behavior() => {
     var begin(owner,scene);

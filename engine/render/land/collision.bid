@@ -1,0 +1,27 @@
+private var m=import("engine.core.math3");
+private var json=import("std.json");
+
+private var vector(v) => json.array().append(json.from_number(v[0]))
+    .append(json.from_number(v[1])).append(json.from_number(v[2]));
+
+/** A single local proxy drives the generated scene node and the navigation
+ * bake. Foliage is decorative until the layer explicitly enables collision. */
+var Proxy() => {
+    var shape="none";
+    var offset=[0.0,0.0,0.0];
+    var size=[1.0,1.0,1.0];
+    var init(style,mode) => {
+        shape=mode=="trunk" ? "box" : mode;
+        offset[1]=mode=="trunk" ? 0.24 : (style=="rock" ? 0.18 : 0.5);
+        if (mode=="trunk") size=[0.14,0.56,0.14];
+    }
+
+    var frame(t) => import("engine.core.bounds").enclosure(shape,
+        m.compose(t,m.transform(offset,[0.0,0.0,0.0],size)));
+    var bind(world,id) => {
+        if (shape=="none") return true;
+        const props=world.properties(id).put("collider",json.from_string(shape))
+            .put("collider_size",vector(size)).put("collider_offset",vector(offset));
+        return world.set_properties(id,props);
+    }
+}

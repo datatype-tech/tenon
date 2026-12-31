@@ -1,7 +1,7 @@
 private var math=import("std.math");
 
-// Virtual stick anchored at the original press, in fractions of the short
-// side. Mouse, touch and pen produce the same quantized replay commands.
+/** Virtual stick anchored at the original press, in fractions of the short
+ * side. Mouse, touch and pen produce the same quantized replay commands. */
 var Orbit() => {
     private var active=false;
     private var dragged=false;

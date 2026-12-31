@@ -3,8 +3,8 @@
 #include "gpu.h"
 #include "photo_scene.h"
 
-// Changed ranges are in the original, unpaged geometry stream. Never treat
-// a remapped page slot as a face or vertex in that stream.
+/** Changed ranges are in the original, unpaged geometry stream. Never treat
+ * a remapped page slot as a face or vertex in that stream. */
 enum { MAX_WRITES = 96 };
 typedef struct {
     PageSpan spans[MAX_WRITES];

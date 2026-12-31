@@ -19,8 +19,16 @@ private var clear() => {
 var configure(condition,pause) => {
     active=false; tick=0; armed=pause;
     if (!clear()) return false;
+    import("engine.abilities.runtime").watch("");
+    import("engine.logic.runtime").watch("","");
+    import("engine.behavior.runtime").watch("","");
     if (condition=="") return !pause;
     active=rule.read(condition);
+    if (active) {
+        import("engine.abilities.runtime").watch(rule.name);
+        import("engine.logic.runtime").watch(rule.name,rule.key);
+        import("engine.behavior.runtime").watch(rule.name,rule.key);
+    }
     return active;
 }
 var enabled() => active;
@@ -55,16 +63,31 @@ var mark(name,source,line,values) => {
     if (!ok) memory.close();
     return ok;
 }
+/** Build snapshots inside the short-lived record arena, including discarded conditional hits. */
+private var capture(source,line,values) => {
+    const ok=sample(rule.name,source,line,values);
+    if (memory.leave() && !ok) memory.close();
+}
 var input(command) => {
-    if (!tracking("step") || !memory.begin()) return;
+    if (!tracking(rule.name)) return;
+    if (import("engine.logic.runtime").traced()) {
+        if (memory.begin()) capture("assets/tenon.logic.json",1,import("engine.logic.runtime").snapshot());
+        return;
+    }
+    if (import("engine.abilities.runtime").traced()) {
+        if (memory.begin()) capture("assets/tenon.abilities.json",1,import("engine.abilities.runtime").snapshot());
+        return;
+    }
+    if (import("engine.behavior.runtime").traced()) {
+        if (memory.begin()) capture("assets/tenon.behavior.json",1,import("engine.behavior.runtime").snapshot());
+        return;
+    }
+    if (rule.name!="step" || !memory.begin()) return;
     const values=json.object().put("move",json.from_number(command.move)).put("aim",json.from_number(command.aim))
         .put("turn",json.from_number(command.turn)).put("pitch",json.from_number(command.pitch))
         .put("jump",json.from_bool(command.jump)).put("fire",json.from_bool(command.fire))
         .put("ui",json.from_integer(command.ui)).put("bits",json.from_integer(command.encode()));
-    if (!sample("step","Game.step",0,values)) {
-        memory.leave();
-        memory.close();
-    } else memory.leave();
+    capture("Game.step",0,values);
 }
 var message() => record;
 var stop() => hit;

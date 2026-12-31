@@ -1,7 +1,9 @@
-import {lanes,sections,instant,spanOf,times,first,startOf,round,grades,validate,encode} from './timeline-format.js'
+import {tr} from './project-language.js'
+import {seedProperty} from './timeline-properties.js'
+import {beds,lanes,sections,instant,spanOf,times,first,startOf,round,grades,validate,encode} from './timeline-format.js'
 
-// The row arrays are Tenon Film's wire format. Keep the old document intact
-// until the entire transaction, including any changed neighbours, is valid.
+/** The row arrays are Tenon Film's wire format. Keep the old document intact
+ * until the entire transaction, including any changed neighbours, is valid. */
 export const picked=(list,selection)=>list.find(t=>t.id===selection?.id)
 export const key=(lane,index)=>({id:lane.id,index})
 function check(ok,note){if(!ok)throw Error(note)}
@@ -22,11 +24,11 @@ function spliceClip(g,lane,index,row){
         row[1]=g.duration;g.clips=[row]
         return key(lane,0)
     }
-    if(index<0)throw Error('请先选择要拆分的动作')
+    if(index<0)throw Error(tr('请先选择要拆分的动作','Select an animation to split first'))
     const delta=round(row[1]-rows[index][1])
     if(delta){
         const next=rows[index+1]||rows[index-1]
-        check(next&&next[1]>delta,'相邻动作时长不足')
+        check(next&&next[1]>delta,tr('相邻动作时长不足','Adjacent clips are too short'))
         next[1]=round(next[1]-delta)
         next[3]=Math.min(next[1],next[3])
     }
@@ -36,9 +38,9 @@ function spliceClip(g,lane,index,row){
 export function splitClip(lane,time,name){
     const i=lane.rows.findIndex((r,i)=>time<startOf(lane,i)+r[1]-1e-7)
     const current=lane.rows[i]
-    check(current,'请把播放头放在片段内')
+    check(current,tr('请把播放头放在片段内','Place the playhead inside a clip'))
     const start=startOf(lane,i),length=round(time-start)
-    check(length>0&&length<current[1],'请把播放头放在片段内')
+    check(length>0&&length<current[1],tr('请把播放头放在片段内','Place the playhead inside a clip'))
     const next=[name||current[0],round(current[1]-length),current[2],0,current[4]]
     current[1]=length;current[3]=Math.min(current[3],length)
     lane.rows.splice(i+1,0,next)
@@ -52,10 +54,10 @@ export function dropped(row,kind,t){
 export function moveKey(g,lane,i,t){
     const {rows,kind}=lane
     if(kind==='clips'){
-        check(i>0,'第一个动作从 0 秒开始')
+        check(i>0,tr('第一个动作从 0 秒开始','The first animation starts at zero'))
         const boundary=startOf(lane,i)
         const step=round(t-boundary)
-        check(rows[i-1][1]+step>0&&rows[i][1]-step>0,'不能越过相邻动作')
+        check(rows[i-1][1]+step>0&&rows[i][1]-step>0,tr('不能越过相邻动作','Cannot cross an adjacent animation'))
         rows[i-1][1]=round(rows[i-1][1]+step)
         rows[i][1]=round(rows[i][1]-step)
         for(const r of [rows[i],rows[i-1]])r[3]=Math.min(r[3],r[1])
@@ -80,11 +82,12 @@ export function remove(g,lane,index,whole=false){
     return key(lane,Math.min(rows.length-1,index))
 }
 export function scale(g,duration){
-    check(duration>0&&duration<=86400,'请输入 0 至 86400 秒之间的时长')
+    check(duration>0&&duration<=86400,tr('请输入 0 至 86400 秒之间的时长','Enter a duration from 0 to 86,400 seconds'))
     const ratio=duration/g.duration
     for(const {kind,rows} of lanes(g))for(const row of rows){
         const keys=kind==='clips'?[1,3]:[...times(kind)]
         if(kind==='shake')keys.push(5)
+        if(beds.includes(kind))keys.push(5,6)
         if(kind==='tracking')keys.push(3)
         for(const i of keys)row[i]=round(row[i]*ratio)
     }
@@ -107,8 +110,11 @@ export function seed(kind,ctx,t,g,channel=null){
     const enter=round((end-t)/6)
     switch(kind){
         case 'camera':return cameraKey(ctx.lens,t,t===0)
-        case 'captions':return [t,end,'Caption','字幕']
+        case 'captions':return [t,end,'Caption',tr('字幕','Captions')]
         case 'markers':return [t,'event']
+        case 'music':case 'effects':case 'ambience':
+            return [t,ctx.sound||'audio.wav',Math.min(end,g[kind]?.find(r=>r[0]>t)?.[0]??end),0,1,0,0,false]
+        case 'mix':return [t,1,'linear']
         case 'speech':return [t,ctx.sound||'voice.wav',0,1]
         case 'tracking':return [ctx.node,t,end,enter,zero,.75,'both']
         case 'face':return [ctx.shape||'Smile',t,round((t+end)/2),end,.7]
@@ -116,13 +122,8 @@ export function seed(kind,ctx,t,g,channel=null){
         case 'shake':return [t,end,4.2,.012,.18,enter]
         case 'objects':return [t,vector(props.pos,zero),vector(props.rot,zero),vector(props.size,unit),props.visible!==false,false]
         case 'look':return [t,grades[channel][3],'smooth']
-        case 'properties':{
-            let value=props[channel]
-            if(channel==='light')value=vector(props.color,unit).map(c=>c*(props.intensity??1))
-            else if(channel==='emission'||channel==='color')value=vector(value,channel==='color'?unit:zero)
-            else if(!Number.isFinite(value))value=channel==='roughness'?.5:channel==='opacity'?1:0
-            return [t,value,'smooth']
-        }
+        case 'variants':return [t,'']
+        case 'properties':return [t,seedProperty(props,channel),'smooth']
     }
 }
 export function plus(g,lane,t,ctx){
@@ -135,7 +136,7 @@ export function plus(g,lane,t,ctx){
 export function createLane(g,kind,time,ctx,channel){
     const groups=g[kind]??=[]
     if(sections.has(kind)){
-        const base=kind==='objects'?[ctx.node]:kind==='look'?[channel]:[ctx.node,channel]
+        const base=kind==='objects'||kind==='variants'?[ctx.node]:kind==='properties'?[ctx.node,channel]:[channel]
         groups.push([...base,[seed(kind,ctx,0,g,channel)]])
         return {id:kind+'/'+(groups.length-1),index:0}
     }
@@ -147,7 +148,7 @@ export function operation(data,selection,fn){
     const draft=structuredClone(data)
     const chosen=fn(draft,picked(lanes(draft),selection),selection?.index)
     const text=encode(validate(draft))
-    check(new TextEncoder().encode(text).length<=1048576,'时间轴大于 1 MiB，未应用')
+    check(new TextEncoder().encode(text).length<=1048576,tr('时间轴大于 1 MiB，未应用','Timeline exceeds 1 MiB. Changes were not applied.'))
     const lane=picked(lanes(draft),chosen)
     const time=lane?.rows[chosen.index]?fit(startOf(lane,chosen.index),draft.duration):undefined
     return {text,chosen,time}

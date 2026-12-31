@@ -1,0 +1,82 @@
+private var test=import("std.test");
+private var json=import("std.json");
+private var rt=import("native.render");
+private var inputs=import("engine.render.parameters");
+private var capture=import("engine.render.capture");
+
+private var graph(scene,material) => {
+    var g=import("engine.assets.surface_graph").Graph();
+    g.parameters=g.parameters.append(json.parse("{\"Hue\":[1,0,0]}"));
+    const doc=json.parse("{\"size\":32,\"nodes\":["+
+        "{\"id\":\"Light\",\"op\":\"multiply\",\"a\":\"Hue\",\"b\":\"Power\"},"+
+        "{\"id\":\"Hue\",\"op\":\"color\",\"value\":[0,1,0]},"+
+        "{\"id\":\"Power\",\"op\":\"value\",\"value\":1},"+
+        "{\"id\":\"Matte\",\"op\":\"value\",\"value\":0.3}],"+
+        "\"outputs\":{\"emission\":\"Light\",\"roughness\":\"Matte\"}}");
+    const atlas=scene.images();
+    const error=g.read(atlas,doc,true);
+    test.assert(error=="",error);
+    return error=="" && g.bake(atlas,material);
+}
+
+private var check(frame,red,green,blue) => {
+    const rgb=[red,green,blue];
+    for (i in 0..3) {
+        const value=rt.sample(frame,32,20,0,i);
+        test.assert(import("std.math").abs(value-rgb[i])<0.02,"linear emission channel");
+    }
+}
+
+var main() => {
+    const mode=import("std.process").arg(1);
+    const frame=rt.create(mode=="cpu" ? 0 : (mode=="compute" ? 3 : 1),-1);
+    if (frame==0) return 77;
+    if (frame<0) return 1;
+    const zero=[0.0,0.0,0.0];
+    var scene=import("engine.render.scene").Scene();
+    scene.camera.eye=[0.0,0.0,3.0];
+    scene.camera.target=zero;
+    scene.zenith=zero; scene.horizon=zero; scene.ground=zero;
+    const mat=scene.surface(zero,0.0,1.0,0.0,1.5,[1.0,1.0,1.0],0,1.0,zero,0.0);
+    scene.world.finishes.put("Paint",mat);
+    test.assert(scene.add("Panel",0,"box",mat,zero,zero,[3.0,3.0,0.1])>0 && graph(scene,mat),"material");
+    var c=capture.Capture();
+    c.width=65; c.height=41; c.spp=1; c.bounces=0; c.denoise=false;
+    test.assert(c.render(frame,scene),"first frame");
+    check(frame,1.0,0.0,0.0);
+    const version=scene.world.version();
+    const geometry=rt.revision(frame);
+    var patch=inputs.Inputs();
+    test.assert(!patch.apply(scene,"Paint"),"empty edit");
+    patch.rgb("Hue",[0.0,0.0,1.0]);
+    patch.scalar("Power",0.5);
+    test.assert(!patch.apply(scene,"Missing") && patch.apply(scene,"Panel"),"mesh target");
+    if (mode=="compute") test.assert(scene.sync(frame) && import("native.traversal").begin(frame)==0,
+        "graph edits keep traversal nodes");
+    test.assert(c.render(frame,scene),"updated frame");
+    check(frame,0.0,0.0,0.5);
+    if (mode!="cpu") test.assert(rt.device_info(frame,7)==5460 && rt.device_info(frame,5)==0,
+        "one changed mip chain and no vertex upload");
+    test.assert(patch.apply(scene,"Paint") && c.render(frame,scene),"unchanged repeated batch");
+    if (mode!="cpu") test.assert(rt.device_info(frame,7)==0,"unchanged upload");
+    patch.clear();
+    patch.scalar("Power",0.25);
+    patch.scalar("Hue",0.0);
+    test.assert(!patch.apply(scene,"Paint") && c.render(frame,scene),"bad type rolls back batch");
+    check(frame,0.0,0.0,0.5);
+    patch.clear();
+    patch.restore("Power");
+    test.assert(patch.apply(scene,"Paint") && c.render(frame,scene),"reset one parameter");
+    check(frame,0.0,0.0,1.0);
+    patch.clear();
+    patch.rgb("Hue",[1.0,1.0]);
+    test.assert(!patch.apply(scene,"Paint"),"invalid vector");
+    patch.clear();
+    patch.restore("");
+    test.assert(patch.apply(scene,"Paint") && c.render(frame,scene),"restore inherited inputs");
+    check(frame,1.0,0.0,0.0);
+    test.assert(rt.revision(frame)==geometry && scene.world.version()==version,"stable geometry");
+    scene.release();
+    rt.destroy(frame);
+    return test.report();
+}

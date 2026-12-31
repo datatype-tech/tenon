@@ -14,7 +14,7 @@ header { padding:14px clamp(16px,3vw,40px); border-bottom:1px solid var(--line);
 .brand svg { color:var(--teal) }
 .brand strong { font-size:16px; letter-spacing:.18em }
 .brand span { margin-left:4px; border-left:1px solid #394351; padding-left:19px; color:#bec9d8 }
-button,input {
+button,input,select {
   border:1px solid #ffffff22; color:inherit; font:inherit; font-size:13px;
   border-radius:8px; background:#202b3a; padding:8px 13px;
 }
@@ -59,8 +59,18 @@ aside section { border-bottom:1px solid var(--line); padding:21px 24px; display:
 #stats b { display:block; font-size:23px; font-weight:550; color:var(--text); overflow-wrap:anywhere; line-height:1.3; margin-top:3px }
 #stats div:first-child b { color:var(--teal) }
 .tabs,.xyz,.pair { display:grid; align-items:center; gap:7px; grid-template-columns:repeat(3,minmax(0,1fr)) }
-.tabs { padding:4px; gap:3px; background:#0d141d; border-radius:10px }
-.tabs button { padding:7px 4px; background:none; border-color:transparent; color:var(--mute) }
+.triple { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px }
+#obstacle-fields { display:grid; gap:9px; grid-template-columns:minmax(0,1fr) }
+#obstacle-fields .row { gap:7px }
+#obstacle-fields select { min-width:0; width:100%; padding:7px; background:var(--field); cursor:pointer }
+#obstacle-fields input { appearance:textfield }
+#obstacle-fields input::-webkit-inner-spin-button { appearance:none }
+#obstacle-delete:enabled { color:var(--coral) }
+#obstacle-summary { justify-self:start; color:var(--amber); padding:0 }
+#obstacle-help { line-height:1.55 }
+#obstacle[aria-pressed=true] { color:var(--amber); background:#66493466 }
+.tabs { grid-template-columns:repeat(4,minmax(0,1fr)); padding:4px; gap:3px; background:#0d141d; border-radius:10px }
+.tabs button { font-size:clamp(11px,3vw,13px); padding:7px 1px; background:none; border-color:transparent; color:var(--mute) }
 .tabs [aria-pressed=true] { background:#263749; color:var(--text); border-color:#ffffff10 }
 .xyz { grid-template-columns:20px repeat(3,minmax(0,1fr)) }
 .xyz+.xyz { margin-top:7px }

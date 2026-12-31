@@ -6,7 +6,7 @@ private var api=import("native.rays");
 private var noise=import("engine.weather.clouds");
 private const white=[1.0,1.0,1.0];
 
-// Unpolarized Fresnel reflectance for the air and water interface.
+/** Unpolarized Fresnel reflectance for the air and water interface. */
 var reflectance(cosine,ior) => {
     const cosi=s.clamp(cosine,0.0,1.0);
     const cost=math.sqrt(1.0-(1.0-cosi*cosi)/(ior*ior));
@@ -31,7 +31,7 @@ private var ring(p,t) => {
     return [u*amp,0.0,v*amp];
 }
 
-// Capillary waves are evaluated at the hit position, below the mesh spacing.
+/** Capillary waves are evaluated at the hit position, below the mesh spacing. */
 private var ripple(p,surface,w,depth) => {
     const x=p[0];
     const z=p[2]-w.time*surface.flow;

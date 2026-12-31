@@ -9,7 +9,7 @@ const rows = [
     ['windows','Windows 客户端','在原生 Windows 中用同一个游戏进行录制和回放。'],
     ['windows-gpu','Windows 显卡','在原生 Windows 运行器上使用显卡驱动完成计算光追。'],
     ['rtx','NVIDIA 光追','要求物理 NVIDIA 设备通过 Vulkan KHR 光追和 CPU 参考图对照。'],
-    ['dlss','DLSS 超分辨率','用含 NGX 的客户端完成一次重置和两次连续重建，验证输出 PNG。'],
+    ...ngxRows, ...liveRows,
     ['webgpu','WebGPU','在硬件适配器上完成至少 8 帧，确认设备与画面。'],
     ['android','Android 浏览器','在 Android 真机打开网页，确认 WebGPU、横竖屏切换和触控。'],
     ['touch','触屏','在实体触屏上拖动游戏画面，确认游戏收到触摸输入。'],
@@ -26,8 +26,14 @@ const el = (tag,text,cls) => {
     return node;
 };
 const metrics = {sha256:'输出 SHA-256',image:'截图 SHA-256',frames:'绘制帧',recording:'录制 SHA-256',
+    platform:'系统', vendor:'设备厂商', hudPixels:'逐帧界面覆盖像素',
+    liveModuleSha256:'模块 SHA-256', clientSha256:'客户端 SHA-256', traceSha256:'追踪 SHA-256',
     deviceType:'Vulkan 设备类型',computeVerified:'计算光追回放',offlineAudioFrames:'离线音频帧',
-    evaluations:'重建帧',resets:'重置次数',confirmed:'实机确认',automated:'浏览器自动化',
+    mode:'渲染档位',input:'内部尺寸',presentation:'窗口路径',multiplier:'倍率',generated:'生成帧',presented:'交换链呈现帧',
+    minimum:'输入尺寸下限',inputs:'逐帧输入',targetFps:'实际渲染目标（帧/秒）',
+    hudAlpha:'设备 R8 透明度',hudDraws:'逐帧界面指令',hudUploaded:'逐帧界面上传字节',
+    factors:'逐帧倍率',maximum:'设备倍率上限',targetHz:'目标 Hz',
+    latencyFrames:'延迟标记帧',rayReconstruction:'光线重建',evaluations:'重建帧',resets:'重置次数',confirmed:'实机确认',automated:'浏览器自动化',
     adapter:'适配器',renderer:'渲染器',completed:'完成帧',switched:'方向切换',distance:'滑动距离 · CSS 像素'};
 let filter = 'all', selected = '', column = 0;
 const cell = (r,id) => r.tests.find(t => t.id===id);
@@ -52,8 +58,15 @@ function inspect(row,r,t) {
         item('运行环境',r.system);item('采集时间',new Date(r.time).toLocaleString());
         if (/^(linux|windows|emulated)(-gpu)?$/.test(row[0]) && t)
             item('采集档位',r.clientProfile==='full-hd' ? '原生 1920 × 1080 · TAA · 高' : '快速 320 × 180');
-        for (const [k,v] of Object.entries(t?.metrics || {}))
-            item(metrics[k] ?? k, typeof v==='boolean' ? (v?'是':'否') : String(v));
+        for (const [k,v] of Object.entries(t?.metrics || {})) {
+            if (k==='ngxCapabilities' && v) capabilityDetails(item,v);
+            else if (k==='nvTiming') timingDetails(item,v);
+            else if (k==='pacing' && v) pacingDetails(item,v);
+            else if (k==='frameEvidence') archiveDetails(item,row[0],v);
+            else if (k==='inputs' && Array.isArray(v))
+                v.forEach((size,i)=>{if (!i || size!==v[i-1]) item('第 '+(i+1)+' 帧起',size);});
+            else item(metrics[k] ?? k, typeof v==='boolean' ? (v?'是':'否') : String(v));
+        }
     }
     $('hint').textContent = row[2];
 }
@@ -121,6 +134,7 @@ function render() {
     }
 }
 function coherent(t, r) {
+    if ('frameEvidence' in t.metrics && (t.status!=='pass' || ![...ngxRows,...liveRows].some(row=>row[0]===t.id))) return false;
     if (t.status!=='pass') return true;
     const m=t.metrics;
     const passed = id => cell(r,id)?.status==='pass';
@@ -136,7 +150,11 @@ function coherent(t, r) {
     if (['windows-gpu','linux-gpu'].includes(t.id))
         return passed(t.id.slice(0,-4)) && [1,2].includes(m.deviceType) && m.computeVerified===true &&
             m.frames===4 && digest(m.sha256);
-    if (t.id==='dlss') return passed('rtx') && m.evaluations===3 && m.resets===1 && digest(m.sha256);
+    if (t.id.startsWith('live-')) return validLive(t.id,m,r.sha256,passed,digest);
+    if (/^(dlss|dlaa|reflex)/.test(t.id)) {
+        if (!passed('rtx')||!digest(m.sha256))return false;
+        return validNgx(t.id,m);
+    }
     if (!['android','touch','playstation','audio','webgpu'].includes(t.id)) return true;
     if (m.automated!==false || m.confirmed!==true || m.ready!==true) return false;
     if (t.id==='playstation') return [m.paired,m.axis,m.button,m.returned,m.padUsed].every(v=>v===true);

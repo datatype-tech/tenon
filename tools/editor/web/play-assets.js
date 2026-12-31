@@ -1,5 +1,5 @@
-// Only installed in the public Meridian tour. Executable code and SDK resources
-// stay inside game.wasm. Only project assets are provided by the parent.
+/** Only installed in the static editor. Executable code and SDK resources
+ * stay inside game.wasm. Only project assets are provided by the parent. */
 import {load} from './stage-runtime.js'
 async function standalone(){
     const {unzipSync}=await import('../vendor.js')
@@ -22,6 +22,16 @@ function fromEditor(){
             if(level){
                 if(!level.endsWith('.tnm')||!files.some(([path])=>path===level))return reject(Error('未找到试玩关卡'))
                 files.push(['editor.scene',new TextEncoder().encode(level)])
+                if(e.data.walk){
+                    const mode=new TextEncoder().encode(JSON.stringify(e.data.walk))
+                    if(mode.length>1024)return reject(Error('无效的试玩落点'))
+                    files.push(['editor.walk',mode])
+                }
+            }else if(e.data.preset){
+                const key=e.data.preset
+                if(!['starter','crossing','voyage','showcase','beacon','relay','flux','lantern','celadon','counterform','cloister','optics','duet','coop'].includes(key))
+                    return reject(Error('未知的预编译模板'))
+                files.push(['editor.template',new TextEncoder().encode(key)])
             }else if(e.data.motion)files.push(['editor.motion',new Uint8Array([1])])
             resolve(files)
         }

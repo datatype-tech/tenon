@@ -2,6 +2,9 @@
 .cut-view{width:100%;height:100%;container:cut / size;gap:0;--tag:135px;--lineheight:32px;
   background:#17181d;isolation:isolate;outline:0}
 .cut-tools,.cut-transport{flex:none;padding:5px 10px;background:#212329;border-bottom:1px solid var(--line);font-size:12px}
+.cut-audio-error{flex:none;text-align:left;padding:7px 12px;background:#422b20;color:#ffcf9e;
+    font-size:12px;cursor:pointer;border:0;border-bottom:1px solid #714321}
+.cut-audio-error:hover{background:#593829}
 .cut-tools{box-shadow:inset 0 1px #ffffff08}
 #cut-scene{max-width:40%;height:27px;flex:0 1 auto;text-overflow:ellipsis}
 .cut-player{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#0b0c0f;

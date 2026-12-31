@@ -3,8 +3,8 @@
 #include "portable.h"
 #include "workers.h"
 
-// A game selects its default before the window or compute device is created.
-// The host still parses its command line/query string afterwards.
+/** A game selects its default before the window or compute device is created.
+ * The host still parses its command line/query string afterwards. */
 static bool photographic;
 int32_t tenon_port_filmic(void) {
     photographic = true;
@@ -65,12 +65,12 @@ static float srgb(double x) {
     return (float)(255 * value + 0.5);
 }
 
-// Unmap the bounded preview image to a light-like signal. 1.1 keeps a
-// clipped white finite, and the inverse leaves neutral pixels unchanged.
+/** Unmap the bounded preview image to a light-like signal. 1.1 keeps a
+ * clipped white finite, and the inverse leaves neutral pixels unchanged. */
 static double decode(double c) {
     double x = c * c / (255.0 * 255.0);
-    // Filmic projects recover the scene-light estimate used by trace_tone.
-    // One 8-bit code step bounds the inverse at clipped highlights.
+    /** Filmic projects recover the scene-light estimate used by trace_tone.
+     * One 8-bit code step bounds the inverse at clipped highlights. */
     if (view.filmic)
         return 0.81 * x / fmax(1.0 - x, 1.0 / 255.0);
     return x / (1.1 - x);

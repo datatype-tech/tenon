@@ -28,8 +28,8 @@ var unique(tree,requested) => {
     return name;
 }
 
-// A root of zero means a standalone scene. Models placed under a level
-// entity contribute only their meshes and leave the level's optics intact.
+/** A root of zero means a standalone scene. Models placed under a level
+ * entity contribute only their meshes and leave the level's optics intact. */
 var Decoder() => {
     var scene=scene_module.Scene();
     var rig=import("engine.animation.rig").Rig();

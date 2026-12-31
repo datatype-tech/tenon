@@ -16,7 +16,7 @@ export async function adapterTests({acquire}) {
             }
         };
     }};
-    const ready = await acquire(gpu,()=>false,wait);
+    const ready = await acquire(gpu,()=>false,{wait});
     assert.deepEqual(devices,[['timestamp-query'],[],[]]);
     assert.deepEqual(waits,[100,300]);
     assert.equal(ready.retries,2);
@@ -27,10 +27,33 @@ export async function adapterTests({acquire}) {
         stop = true;
         return {destroy(){ destroyed++; }, lost:new Promise(()=>{})};
     }})};
-    assert.equal(await acquire(cancel,()=>stop,wait),undefined);
+    assert.equal(await acquire(cancel,()=>stop,{wait}),undefined);
     assert.equal(destroyed,2);
+    for (const info of [{info:{isFallbackAdapter:true}},{isFallbackAdapter:true}]) {
+        let requests = 0;
+        const soft = {requestAdapter:async()=>({...info,requestDevice:async()=>{
+            requests++;
+            return {lost:new Promise(()=>{})};
+        }})};
+        const skip = await acquire(soft,()=>false,{hardwareOnly:true,wait});
+        assert.deepEqual(skip,{software:true,retries:0});
+        assert.equal(requests,0);
+        const forced = await acquire(soft,()=>false,{wait});
+        assert.ok(forced.device && forced.software);
+        assert.equal(requests,1);
+    }
     await assert.rejects(acquire({requestAdapter:async()=>{
         throw new DOMException('Denied','NotAllowedError');
-    }},()=>false,wait),/Denied/);
+    }},()=>false,{wait}),/Denied/);
     assert.deepEqual(waits,[100,300]);
+}
+
+/** Automatic startup on a fallback adapter must avoid compiling a shader altogether. */
+export async function automaticSoftware(graphics,memory) {
+    const canvas={dataset:{}};
+    const auto=graphics(()=>memory,canvas,'auto');
+    await auto.prepare({tenon_shader:()=>assert.fail('Compiling software WebGPU')},()=>{});
+    assert.deepEqual(canvas.dataset,{renderer:'wasm-rt',adapterSkipped:'software'});
+    assert.equal(auto.api.graphics(),0);
+    await auto.finish();
 }

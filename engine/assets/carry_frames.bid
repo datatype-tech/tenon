@@ -1,0 +1,45 @@
+private var list=import("std.collections");
+
+/** Numeric samples owned by the stream. Mode 0 keeps only visibility, mode 1 stores
+ * local transforms and mode 2 solves world transforms against the incoming parent.
+ */
+var Frames() => {
+    private var modes=list.numbers();
+    private var flags=list.bools();
+    private var enabled=list.bools();
+    private var poses=list.doubles();
+
+    var add(mode,visibility) => {
+        modes.push(mode);
+        flags.push(visibility);
+        enabled.push(false);
+        for (j in 0..12) poses.push(0.0);
+    }
+    var clear() => { modes.clear(); flags.clear(); enabled.clear(); poses.clear(); }
+    var absolute(i) => modes.get(i)==2;
+
+    /** An invalid update preserves the last complete sample. */
+    var take(world,i,id,bodies) => {
+        const mode=modes.get(i);
+        if (mode>0) {
+            const pose=bodies.saved(i) ? bodies.pose(i) : (mode==1 ? world.local(id) : world.transform(id));
+            for (k in 0..12) if (!import("std.math").finite(pose[k])) return false;
+            for (k in 0..12) poses.set(i*12+k,pose[k]);
+        }
+        if (flags.get(i)) enabled.set(i,world.enabled(id));
+        return true;
+    }
+
+    /** Visibility is committed only after the requested transform succeeds. */
+    var write(world,i,id) => {
+        if (modes.get(i)>0) {
+            var pose=import("engine.core.math3").identity();
+            for (k in 0..12) pose[k]=poses.get(i*12+k);
+            if (this.absolute(i)) {
+                if (!import("engine.assets.carry_motion").place(world,id,pose)) return false;
+            } else if (!world.set_local(id,pose)) return false;
+        }
+        if (flags.get(i)) world.show(id,enabled.get(i));
+        return true;
+    }
+}

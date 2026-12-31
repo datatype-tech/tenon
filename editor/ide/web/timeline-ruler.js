@@ -1,15 +1,16 @@
-import {btn,el,span,icon,guard,clamp} from './core.js'
+import {tr,btn,el,span,icon,guard,clamp} from './core.js'
 import {stamp,first,round,spanOf,startOf,instant} from './timeline-format.js'
 import {moveKey} from './timeline-keys.js'
 
-const colors={camera:'#e9ab72',objects:'#6ab5d3',captions:'#95a6f9',clips:'#65c8a5',
-    look:'#cf9ddf',markers:'#e68a77',properties:'#c99bcc',face:'#ecae6b'}
-function label(kind,row,i) {
-    if(kind==='camera')return row[6]?'切镜':'机位 '+(i+1)
+const colors={mix:'#90d3f4',music:'#b3a0f7',ambience:'#7bb8d2',effects:'#ffc481',speech:'#6cccc4',camera:'#e9ab72',objects:'#6ab5d3',captions:'#95a6f9',clips:'#65c8a5',
+    look:'#cf9ddf',markers:'#e68a77',properties:'#c99bcc',variants:'#e3a36a',face:'#ecae6b'}
+function label(kind,row,i,language) {
+    if(kind==='camera')return row[6]?tr('切镜','Cut'):tr('机位 ','Camera ')+(i+1)
     if(kind==='clips'||kind==='tracking'||kind==='face')return row[0]
     if(kind==='shake')return row[2]+' Hz'
-    if(kind==='captions')return row[3]
-    if(kind==='objects')return row[4]?'显示':'隐藏'
+    if(kind==='captions')return row[language==='en'?2:3]
+    if(kind==='variants')return row[1]||tr('原材质','Original material')
+    if(kind==='objects')return row[4]?tr('显示','Show'):tr('隐藏','Hide')
     return Array.isArray(row[1])?'RGB':String(row[1])
 }
 export function ruler(view,host){
@@ -58,12 +59,12 @@ export function ruler(view,host){
         row.style.setProperty('--color',colors[track.kind]||'#76b4de')
         const tag=el('div','cut-tag row'),keys=el('div','cut-strip')
         const pick=btn(track.icon,track.title,()=>view.pick(track,0,true),track.title,'cut-title fill',13)
-        const more=btn('Plus','在'+track.title+'添加关键帧',()=>view.add(track),'','tiny',13)
+        const more=btn('Plus',tr('在'+track.title+'添加关键帧','Add keyframe to '+track.title),()=>view.add(track),'','tiny',13)
         tag.append(pick,more)
         const {kind,rows}=track
         let t=0
         rows.forEach((r,i)=>{
-            const text=label(kind,r,i)
+            const text=label(kind,r,i,view.tab.cutLang)
             if(kind!=='clips')t=r[first(kind)]
             const length=spanOf(kind,r)
             const mark=el('button',length>0?'cut-span':instant.has(kind)?'cut-dot':'cut-flag')
@@ -86,7 +87,7 @@ export function ruler(view,host){
         drag=null
         lanes=view.lanes
         const name=el('div','cut-tag row')
-        name.append(btn('Plus','添加轨道',()=>view.newLane(name.firstChild),'添加轨道','cut-title',14))
+        name.append(btn('Plus',tr('添加轨道','Add track'),()=>view.newLane(name.firstChild),tr('添加轨道','Add track'),'cut-title',14))
         rail.replaceChildren(name,timestrip)
         pane.replaceChildren(head)
         pad.replaceChildren(rail,...lanes.map(laneRow),pane)
@@ -134,7 +135,7 @@ export function ruler(view,host){
         finally{draw();view.indicate(view.time)}
     })
     pad.onpointercancel=()=>{drag=null;if(view.data){draw();view.indicate(view.time)}}
-    host.tabIndex=0;host.setAttribute('aria-label','过场轨道')
+    host.tabIndex=0;host.setAttribute('aria-label',tr('过场轨道','Cinematic tracks'))
     host.append(pad)
     const observer=new ResizeObserver(paint)
     observer.observe(timestrip)

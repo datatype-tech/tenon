@@ -1,0 +1,123 @@
+private var math=import("std.math");
+private const slots=["albedo_map","metal_rough_map","emissive_map","normal_map","occlusion_map"];
+
+/** Resolve a texture channel to its position in the surface descriptor. */
+var map_slot(field) => {
+    for (i in 0..slots.length()) if (slots[i]==field) return i;
+    return -1;
+}
+
+/** Use one original image without changing the other channels of a shared material.
+ * @param target Name of the destination declaration.
+ * @param field Texture channel, e.g. normal_map.
+ * @param source Shared material name, or an empty string to restore the authored slot.
+ * @return False on missing assets or unsupported channels.
+ */
+var route(scene,target,field,source) => {
+    const material=scene.world.finishes.get(target);
+    const index=map_slot(field);
+    const donor=source=="" ? -1 : scene.world.finishes.get(source);
+    if (source!="" && donor<0) return false;
+    return scene.route_map(material,index,donor);
+}
+
+/** A named patch to scalar and linear RGB graph inputs. Reuse it across compatible materials. */
+var Inputs() => import("engine.render.material_inputs").Inputs();
+
+/** Look up the number of components of a connected material constant. */
+var node_size(scene,target,name) => import("native.texture").input(scene.image_id(),scene.world.surface(target),name);
+
+/** Read a committed graph value. Use 0 for a scalar and 1..3 for red, green, blue. */
+var node_value(scene,target,name,component,fallback) =>
+    import("native.texture").value(scene.image_id(),scene.world.surface(target),name,component,fallback);
+
+/** Scale daylight on a private constant buffer, preserving the original emitter strengths. */
+var tinted(materials,tints,fill) => {
+    var local=import("std.collections").doubles();
+    for (i in 0..materials.length()) local.push(materials.get(i));
+    for (i in 0..tints.length()) {
+        const base=tints.get(i)*16+7;
+        if (base+2>=local.length()) continue;
+        for (k in 0..3) local.set(base+k,materials.get(base+k)*fill);
+    }
+    return local;
+}
+
+private const fields=["color.r","color.g","color.b","metallic","roughness","transmission","ior",
+                      "emission.r","emission.g","emission.b","","scale","tint.r","tint.g","tint.b","amount"];
+
+/** Resolve an artist-facing name to the packed PBR constant. Pattern choice requires an asset edit.
+ * @param field Scalar name or linear RGB component.
+ * @return Slot in the 16-component material, or -1 for an unsupported input.
+ */
+var channel(field) => {
+    if (field=="") return -1;
+    for (i in 0..fields.length()) if (fields[i]==field) return i;
+    return -1;
+}
+
+/** Rule graphs also accept node.Name and node.Name.r, .g or .b.
+ * Reserve the first 16 slots for the renderer's constant buffer.
+ */
+var signal(field) => {
+    if (!field.starts_with("node.")) return channel(field);
+    var index=16;
+    if (field.ends_with(".r")) index=17;
+    else if (field.ends_with(".g")) index=18;
+    else if (field.ends_with(".b")) index=19;
+    const name=node_name(field,index);
+    if (name.bytes()>64 || !import("engine.core.name_index").valid_name(name)) return -1;
+    return index;
+}
+
+var node_name(field,index) => {
+    const end=field.length()-(index==16 ? 0 : 2);
+    return end>5 ? field.slice(5,end) : "";
+}
+
+/** Keep extrapolating animation curves and rule inputs inside the renderer's valid ranges. */
+var limit(index,value) => {
+    if (index>=16 && index<=19) return math.max(-1024.0,math.min(1024.0,value));
+    if (index==6) return math.max(1.0,math.min(4.0,value));
+    if (index==11) return math.max(0.000001,math.min(10000.0,value));
+    const maximum=index>=7 && index<=9 ? 10000.0 : 1.0;
+    return math.max(0.0,math.min(maximum,value));
+}
+
+/** Apply a validated channel without changing the scene's geometry revision.
+ * Unchanged values need no write when multiple cameras render a simulation tick.
+ */
+var assign(materials,slot,index,value) => {
+    if (slot<0 || index<0 || index>=16 || index==10 || !math.finite(value)) return false;
+    if (slot>=materials.length()/16) return false;
+    const address=slot*16+index;
+    const result=limit(index,value);
+    return materials.get(address)==result || materials.set(address,result);
+}
+
+/** Update a named declaration or the shared surface of a mesh.
+ * @param scene Loaded scene, including the linked materials of the active level.
+ * @return False for a missing target, unknown field or non-finite input.
+ */
+var set(scene,target,field,value) => {
+    const slot=scene.world.surface(target);
+    return assign(scene.materials,slot,channel(field),value);
+}
+
+/** Query a linear component without exposing material layout to gameplay code. */
+var get(scene,target,field,fallback) => {
+    const slot=scene.world.surface(target);
+    const index=channel(field);
+    if (slot<0 || index<0 || slot>=scene.materials.length()/16) return fallback;
+    return scene.materials.get(slot*16+index);
+}
+
+/** Validate the entire vector before touching a surface, including non-finite components. */
+var rgb(scene,target,field,value) => {
+    const slot=scene.world.surface(target);
+    const index=channel(field+".r");
+    if (slot<0 || slot>=scene.materials.length()/16 || index<0 || value.length()!=3) return false;
+    for (v in value) if (!math.finite(v)) return false;
+    for (i in 0..3) if (!assign(scene.materials,slot,index+i,value[i])) return false;
+    return true;
+}

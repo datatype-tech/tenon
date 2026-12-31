@@ -1,4 +1,4 @@
-// Check packed sampling against independent texel reads, with no SIMD assumptions.
+/** Check packed sampling against independent texel reads, with no SIMD assumptions. */
 #include "render/rgbe.h"
 #include "render/sampler.h"
 #include <stdio.h>
@@ -49,8 +49,8 @@ int main(void) {
             return 1;
     }
 
-    // 95 x 73, with three fine tiles and the upper-right tile sampling
-    // a common 48 x 37 mip. Include repeats, seams and the final half texel.
+    /** 95 x 73, with three fine tiles and the upper-right tile sampling
+     * a common 48 x 37 mip. Include repeats, seams and the final half texel. */
     atlas[0] = 4096;
     atlas[1] = 0x10000004;
     atlas[2] = 8192;

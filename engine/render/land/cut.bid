@@ -1,7 +1,7 @@
 private var c=import("std.collections");
 
-// A node is [x,z,size,first_child,page]. The four children are consecutive.
-// Looking up a neighbor costs at most log2(resolution / 8) steps.
+/** A node is [x,z,size,first_child,page]. The four children are consecutive.
+ * Looking up a neighbor costs at most log2(resolution / 8) steps. */
 var Cut() => {
     var x=c.numbers();
     var z=c.numbers();
@@ -30,12 +30,12 @@ var Cut() => {
         child.push(-1); page.push(-1); marked.push(false);
         if (n<=8) return;
         const score=view.score(u,v,n);
-        // Deterministic tie break by tile size, row and column.
+        /** Deterministic tie break by tile size, row and column. */
         if (score>1.0) queue.push(-(n*1099511627776+v*1048576+u),index,-score);
     }
 
-    // A refinement consumes three more pages for each tile it splits.
-    // Include its coarser neighbors in the same budget decision.
+    /** A refinement consumes three more pages for each tile it splits.
+     * Include its coarser neighbors in the same budget decision. */
     private var balance(node) => {
         split.clear();
         split.push(node);

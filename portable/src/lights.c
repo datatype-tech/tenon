@@ -2,20 +2,20 @@
 #include "render/dome.h"
 #include "render/irradiance.h"
 
-// Rotate the sample pairs across neighboring pixels. The integer lattice
-// gives every backend the same starting point, even with sparse ray tiles.
-// Antithetic pairs keep the centroid fixed at 2, 4 and 8 taps.
+/** Rotate the sample pairs across neighboring pixels. The integer lattice
+ * gives every backend the same starting point, even with sparse ray tiles.
+ * Antithetic pairs keep the centroid fixed at 2, 4 and 8 taps. */
 EmitterSample trace_emitter(uint32_t x, uint32_t y, int tap) {
-    // The two increments reduce low-frequency variation of a partially
-    // blocked emitter after the local resolve, at spacings from 1 to 4.
+    /** The two increments reduce low-frequency variation of a partially
+     * blocked emitter after the local resolve, at spacings from 1 to 4. */
     uint32_t a = (x * 47375u + y * 38237u) & 65535u;
     uint32_t b = (x * 29198u + y * 43899u) & 65535u;
     uint32_t step = (tap & 2 ? 32768u : 0u) + (tap & 4 ? 16384u : 0u);
     float side = tap & 1 ? -1.f : 1.f;
     float angle = (b + step / 2) * (6.28318530718f / 65536.f);
     float r = sqrtf((((a + step) & 65535u) + .5f) / 65536.f);
-    // A quarter-turn for the second pair and the complementary
-    // radial stratum for the other half of the sequence.
+    /** A quarter-turn for the second pair and the complementary
+     * radial stratum for the other half of the sequence. */
     float u = ((a ^ (tap & 4 ? 32768u : 0u)) + .5f) / 32768.f - 1;
     float v = ((b ^ (tap & 4 ? 32768u : 0u)) + .5f) / 32768.f - 1;
     return (EmitterSample){side * r * cosf(angle),
@@ -29,8 +29,8 @@ EmitterSample trace_emitter(uint32_t x, uint32_t y, int tap) {
                            (uint32_t)tap};
 }
 
-// Keep the smooth GGX lobe evaluated at the center. Distribute visibility
-// over the emitter with one shadow ray per existing primary AA sample.
+/** Keep the smooth GGX lobe evaluated at the center. Distribute visibility
+ * over the emitter with one shadow ray per existing primary AA sample. */
 static V3 lamp_visibility(PhotoSurface h, Lamp a, V3 l, float far_t, const EmitterSample* s) {
     if (s && (a.kind == 3 || a.spread > 0)) {
         V3 offset = a.kind == 3
@@ -46,8 +46,8 @@ static V3 lamp_visibility(PhotoSurface h, Lamp a, V3 l, float far_t, const Emitt
     return trace_visibility(h, l, far_t);
 }
 
-// GGX with a finite emitter width. A shadow segment stops at its source,
-// including for point, spot and rectangular lights.
+/** GGX with a finite emitter width. A shadow segment stops at its source,
+ * including for point, spot and rectangular lights. */
 static V3 direct(PhotoSurface h, V3 eye, bool secondary, EmitterSample* sample) {
     Paint p = h.paint;
     V3 n = h.normal, sum = black();
@@ -68,8 +68,8 @@ static V3 direct(PhotoSurface h, V3 eye, bool secondary, EmitterSample* sample) 
             spread /= far_t;
             float c = -dot(a.d, l);
             if (a.kind == 3) {
-                // Intensity is already integrated over the panel, as in
-                // photo_light.c. Area controls penumbra and highlight width.
+                /** Intensity is already integrated over the panel, as in
+                 * photo_light.c. Area controls penumbra and highlight width. */
                 gain = sat(c) / fmaxf(.01f, d2);
                 spread = fmaxf(spread, sqrtf(a.inner * a.outer * .318309886f) / far_t);
             }
@@ -119,9 +119,9 @@ static V3 indirect(PhotoSurface h) {
     return ambient;
 }
 
-// HDR panoramas and low-frequency probe volumes miss small, moving
-// occluders. Trace one cosine-weighted, finite segment per AA tap. Borrow
-// the emitter disk rotated by a quarter turn and filter only missing fill.
+/** HDR panoramas and low-frequency probe volumes miss small, moving
+ * occluders. Trace one cosine-weighted, finite segment per AA tap. Borrow
+ * the emitter disk rotated by a quarter turn and filter only missing fill. */
 static float contact(PhotoSurface h, const EmitterSample* s) {
     bool baked = view.baked.layout.width != 0;
     float radius = baked ? .46f : 1.2f;

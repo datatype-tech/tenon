@@ -110,8 +110,8 @@ await browser(false, async ({call, script, errors}) => {
     assert.equal(await script('document.querySelector("#build").checkValidity()'), true);
     assert.equal(await script('document.querySelector("[name=linux]").value'), "linux");
     await click("#check");
-    // A previous API check already completed with the same target. Wait
-    // for this submission to release the form before starting another job.
+    /** A previous API check already completed with the same target. Wait
+     * for this submission to release the form before starting another job. */
     await until('!document.querySelector("#build-now").disabled');
     await until('document.querySelector("#log").textContent.includes("--target linux")');
     await until('document.querySelector("#process").dataset.state === "done"');

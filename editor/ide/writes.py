@@ -119,7 +119,8 @@ def operation(project, command, data):
     root = project.root
     name = data.get("path")
     if command == "save":
-        return save(root, data.get("files"))
+        from .coedit import save as shared_save
+        return shared_save(project, data.get("files"))
     if command == "restore":
         return history.restore(root, data.get("id"))
     directory = data.get("folder") is True

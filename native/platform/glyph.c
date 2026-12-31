@@ -147,16 +147,30 @@ int32_t tenon_screen_stamp(int64_t id, int64_t font, int32_t x, int32_t y, int32
     if (!f || !f->rendered || (unsigned)alpha > 255 || !paint_clip(&p, id, x0, y0, x1, y1))
         return 0;
     const FT_Bitmap* b = &f->face->glyph->bitmap;
-    if (p.left >= p.right || p.top >= p.bottom || x >= p.right || y >= p.bottom ||
+    if (!alpha || p.left >= p.right || p.top >= p.bottom || x >= p.right || y >= p.bottom ||
         (int64_t)x + b->width <= p.left || (int64_t)y + b->rows <= p.top)
         return 1;
     int first = x < p.left ? p.left : x;
     int last = (int64_t)x + b->width > p.right ? p.right : x + (int)b->width;
-    for (int j = y < p.top ? p.top : y; j < p.bottom && j < (int64_t)y + b->rows; ++j) {
+    p.left = first;
+    p.right = last;
+    p.top = y < p.top ? p.top : y;
+    if ((int64_t)y + b->rows < p.bottom)
+        p.bottom = y + (int)b->rows;
+    uint32_t* payload;
+    if (!paint_record(&p, id, HUD_GLYPH, color & 0xffffff, &payload))
+        return 0;
+    unsigned offset = 0;
+    for (int j = p.top; j < p.bottom; ++j) {
         const uint8_t* src = b->buffer + (ptrdiff_t)(j - y) * b->pitch;
         uint8_t* dst = p.pixels + 3 * (j * p.width + first);
-        for (int i = first; i < last; ++i, dst += 3)
-            paint_rgb(dst, (uint32_t)color, (src[i - x] * alpha + 127) / 255);
+        for (int i = first; i < last; ++i, dst += 3, ++offset) {
+            unsigned a = (src[i - x] * alpha + 127) / 255;
+            if (payload)
+                payload[offset / 4] |= a << (8 * (offset % 4));
+            else
+                paint_rgb(&p, dst, (uint32_t)color, a);
+        }
     }
     return 1;
 }

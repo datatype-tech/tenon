@@ -1,9 +1,9 @@
 #include "atlas.h"
 #include <stdlib.h>
 
-// In a corridor, two regions often request exactly the same static textures
-// in a different order. When the old scene retires, keep its allocation and
-// remap the new scene's descriptors instead of shuffling pixels on the GPU.
+/** In a corridor, two regions often request exactly the same static textures
+ * in a different order. When the old scene retires, keep its allocation and
+ * remap the new scene's descriptors instead of shuffling pixels on the GPU. */
 static bool covered(const Atlas* old, const Atlas* next) {
     if (old->pool || next->pool || old->pending || next->pending || old->written || next->written ||
         !old->count || old->count != next->count || next->baked.layout.width)
@@ -67,8 +67,8 @@ void tenon_texture_retire(int64_t previous, int64_t successor) {
     Atlas* next = get_atlas(successor);
     if (!old || old == next)
         return;
-    // Validate the entire descriptor set before making any visible change.
-    // Partial reuse keeps its original transfer plan and CPU backup.
+    /** Validate the entire descriptor set before making any visible change.
+     * Partial reuse keeps its original transfer plan and CPU backup. */
     if (next && covered(old, next) && layout(next, false)) {
         layout(next, true);
         free(next->pixels);

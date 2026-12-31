@@ -6,8 +6,8 @@ const once=0;
 const loop=1;
 const pingpong=2;
 
-// An owning sheet can be loaded or painted once at initialization. Regions
-// borrow its generation-checked handle. Replacing a sheet invalidates old views.
+/** An owning sheet can be loaded or painted once at initialization. Regions
+ * borrow its generation-checked handle. Replacing a sheet invalidates old views. */
 var Sheet() => {
     private var handle=0;
     var width=0;
@@ -62,8 +62,8 @@ var Region() => {
         const k=math.min(box.w/width,box.h/height);
         return this.draw(canvas,box.anchor(0.5,0.5,k*width,k*height),alpha);
     }
-    // Border sizes are in source pixels. A small panel proportionally
-    // compresses margins so that opposite corners never overlap.
+    /** Border sizes are in source pixels. A small panel proportionally
+     * compresses margins so that opposite corners never overlap. */
     var panel(canvas,box,l,t,r,b,pixel_size,alpha) => {
         if (!this.valid() || l<0 || t<0 || r<0 || b<0 || l>=width-r || t>=height-b ||
             !(pixel_size>0.0 && pixel_size<=1e6 && box.w>=0.0 && box.h>=0.0)) return false;
@@ -86,8 +86,8 @@ var Region() => {
     }
 }
 
-// Integer ticks per frame keep the atlas animation seekable during replay.
-// Durations may vary, including holds on a key pose.
+/** Integer ticks per frame keep the atlas animation seekable during replay.
+ * Durations may vary, including holds on a key pose. */
 var Strip() => {
     private var frames=import("std.collections").numbers();
     private var ends=import("std.collections").numbers();

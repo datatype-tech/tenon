@@ -26,8 +26,8 @@ private var density(u,v) => {
     return shade;
 }
 
-// Intersect an advected cloud deck in world space. A second displaced sample
-// estimates the sun-facing edge without blurring the disc or the horizon.
+/** Intersect an advected cloud deck in world space. A second displaced sample
+ * estimates the sun-facing edge without blurring the disc or the horizon. */
 var layer(w,d,color) => {
     if (w.cover<=0.0 || d[1]<=0.007) return color;
     const f=0.92/(d[1]+0.074);

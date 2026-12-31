@@ -4,8 +4,8 @@ private var math=import("std.math");
 private var graph=import("engine.animation.state_graph");
 private var step=import("engine.animation.transition");
 
-// Resolve clip IDs, parameter slots and bone masks at load time. All overlays
-// share one scratch rig. Only the interrupted outgoing poses need private space.
+/** Resolve clip IDs, parameter slots and bone masks at load time. All overlays
+ * share one scratch rig. Only the interrupted outgoing poses need private space. */
 var Stack() => {
     var names=c.strings();
     var error="";
@@ -141,8 +141,8 @@ var Stack() => {
         elapsed.set(i,t);
         const edge=run ? step.choose(data,params,index,t,first.get(i),first.get(i+1)) : -1;
         edges.set(i,edge<0 ? -1 : edge-first.get(i));
-        // Muted tracks advance and consume events. Skip sampling unless a
-        // crossfade needs the outgoing pose for a possible later unmute.
+        /** Muted tracks advance and consume events. Skip sampling unless a
+         * crossfade needs the outgoing pose for a possible later unmute. */
         const active=amounts.get(i)>0.0;
         if (edge<0) return !active || this.sample(i,index);
         const fade=data.fades.get(edge);

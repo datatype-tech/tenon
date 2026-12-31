@@ -20,9 +20,10 @@ private var linear(c,srgb) => {
     return v<=0.04045 ? v/12.92 : math.pow((v+0.055)/1.055,2.4);
 }
 private var tiled(t) => t[3]/268435456%2!=0 && (t[1]>64 || t[2]>64);
+private var header(t) => t[3]/1073741824%2;
 private var address(frame,t,i,j) => {
     if (!tiled(t)) return t[0]+t[1]*j+i;
-    const page=api.texel(frame,t[0]+i/64+((t[1]+63)/64)*(j/64));
+    const page=api.texel(frame,t[0]+header(t)+i/64+((t[1]+63)/64)*(j/64));
     var scale=1;
     for (k in 0..page/268435456) scale*=2;
     const x=i/scale;
@@ -43,7 +44,8 @@ private var level(frame,input,coord,srgb) => {
     if (tiled(t)) {
         const a=border(num(x*t[1]),t[1],t[3]%4);
         const b=border(num(y*t[2]),t[2],t[3]/4%4);
-        const page=api.texel(frame,t[0]+a/64+((t[1]+63)/64)*(b/64));
+        const index=a/64+((t[1]+63)/64)*(b/64);
+        const page=header(t)==1 ? api.page(frame,t[0],index) : api.texel(frame,t[0]+index);
         for (k in 0..page/268435456) t=coarse(t);
     }
     const u=x*t[1];
@@ -56,7 +58,7 @@ private var level(frame,input,coord,srgb) => {
     return s.mix(a,b,v-0.5-j);
 }
 private var coarse(t) => {
-    const size=tiled(t) ? ((t[1]+63)/64)*((t[2]+63)/64) : t[1]*t[2];
+    const size=tiled(t) ? header(t)+((t[1]+63)/64)*((t[2]+63)/64) : t[1]*t[2];
     return [t[0]+size,(t[1]+1)/2,(t[2]+1)/2,t[3]];
 }
 

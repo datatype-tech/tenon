@@ -1,5 +1,6 @@
 #ifdef TENON_COMPUTE
 #include "context.h"
+#include "neural.h"
 
 static bool pipelines(int first, int end) {
     VkShaderModuleCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
@@ -13,6 +14,7 @@ static bool pipelines(int first, int end) {
     VkComputePipelineCreateInfo programs[PROGRAMS] = {0};
     for (int i = first; i < end; i++) {
         programs[i].sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
+        programs[i].pNext = pipeline_observe(&vk.cache, i);
         programs[i].stage = (VkPipelineShaderStageCreateInfo){
             .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
             .stage = VK_SHADER_STAGE_COMPUTE_BIT,
@@ -20,11 +22,13 @@ static bool pipelines(int first, int end) {
             .pName = entry[i]};
         programs[i].layout = vk.layout[i >= 2 && i < EXPOSE];
     }
-    VkResult result = vk.CreateComputePipelines(vk.device, VK_NULL_HANDLE, end - first,
+    VkResult result = vk.CreateComputePipelines(vk.device, vk.cache.handle, end - first,
                                                 programs + first, NULL, vk.pipeline + first);
     vk.DestroyShaderModule(vk.device, shader, NULL);
-    if (result == VK_SUCCESS)
+    if (result == VK_SUCCESS) {
+        pipeline_record(&vk.cache, first, end - first);
         return true;
+    }
     for (int i = first; i < end; ++i)
         if (vk.pipeline[i]) {
             vk.DestroyPipeline(vk.device, vk.pipeline[i], NULL);
@@ -33,13 +37,18 @@ static bool pipelines(int first, int end) {
     return false;
 }
 
-// Do not stall the first playable frame on the offline camera pipelines.
+/** Do not stall the first playable frame on the offline camera pipelines. */
 bool compute_lenses(void) {
     return vk.pipeline[EXPOSE] || pipelines(EXPOSE, PROGRAMS);
 }
 
-// Trace binds the six inputs, film and output. Post only reads the frame
-// constants and uses the two output views plus an optional lens buffer.
+/** A reconstruction session only needs the ordinary sampler to inspect AOVs. */
+bool compute_debug_views(void) {
+    return vk.pipeline[0] || pipelines(0, 3);
+}
+
+/** Trace binds the six inputs, film and output. Post only reads the frame
+ * constants and uses the two output views plus an optional lens buffer. */
 static bool create_layout(unsigned post) {
     static const unsigned lens[4] = {0, 6, 7, 8};
     unsigned count = post ? 4 : GPU_BUFFERS;
@@ -90,6 +99,7 @@ bool compute_programs(void) {
     if (vk.AllocateCommandBuffers(d, &alloc, &vk.cmd) != VK_SUCCESS)
         return false;
     VkFenceCreateInfo fence = {.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
-    return vk.CreateFence(d, &fence, NULL, &vk.done) == VK_SUCCESS && pipelines(0, EXPOSE);
+    return vk.CreateFence(d, &fence, NULL, &vk.done) == VK_SUCCESS &&
+           (neural.info || pipelines(neural.active ? 3 : 0, EXPOSE));
 }
 #endif

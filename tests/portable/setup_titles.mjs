@@ -1,0 +1,120 @@
+/** Select a subset, add one title and move another to recovery via the unmodified setup controls. */
+import assert from 'node:assert/strict'
+import {mkdir,readFile,writeFile} from 'node:fs/promises'
+import {join} from 'node:path'
+import {setTimeout as wait} from 'node:timers/promises'
+import {browser,navigate} from './chrome.mjs'
+
+const [url,destination,mode,shots,path=destination]=process.argv.slice(2)
+if(shots)await mkdir(shots,{recursive:true})
+await browser(false,async({script,call,errors})=>{
+    async function until(expr){
+        for(let n=0;n<740;n++){
+            assert.deepEqual(errors,[])
+            if(await script(expr))return
+            await wait(90)
+        }
+        throw Error(expr+' '+await script('document.body.innerText.slice(-700)'))
+    }
+    const change=(id,value,event='change')=>script('((i)=>{i.value='+JSON.stringify(value)+
+        ';i.dispatchEvent(new Event("'+event+'"))})(document.getElementById("'+id+'"))')
+    const click=name=>script('document.querySelector('+JSON.stringify(name)+').click()')
+    const ready=()=>until('!document.getElementById("install").disabled')
+    const resize=(width,height)=>call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})
+    async function shot(name){
+        await wait(140)
+        assert.equal(await script('document.documentElement.scrollWidth>innerWidth'),false)
+        const over=await script('Array.from(document.querySelectorAll(".titles-modal[open],.titles-list,.title-choice,.game-selection,.titles-bottom,.titles-shared"))'+
+            '.filter(e=>e.scrollWidth>e.clientWidth+2).map(e=>e.className)')
+        assert.deepEqual(over,[])
+        if(!shots)return
+        const {data}=await call('Page.captureScreenshot',{format:'png'})
+        await writeFile(join(shots,'Setup-'+name+'.png'),Buffer.from(data,'base64'))
+    }
+    const receipt=async ids=>{
+        const data=JSON.parse(await readFile(join(destination,'.tenon-install.json'),'utf8'))
+        const games=new Set(data.files.filter(e=>e.path.startsWith('Games/')).map(e=>e.path.split('/')[1]))
+        assert.deepEqual(games,new Set(ids))
+        assert(data.omitted.length>0)
+        assert(data.omitted.every(({file})=>file.group==='games'&&!games.has(file.path.split('/')[1])))
+    }
+    const action=name=>script('Array.from(document.querySelectorAll("#status button")).find(n=>n.textContent==="'+name+'").click()')
+    for(const event of ['Page','Runtime','Log'])await call(event+'.enable')
+    await resize(1200,820)
+    await navigate(call,()=>call('Page.navigate',{url}))
+    await until('!!document.querySelector("#install-titles")')
+    await change('path',path,'input')
+    await ready()
+    if(mode==='install'){
+        if(await script('document.querySelector("#engine").checked'))await click('#engine')
+        await ready()
+        const required=()=>script('document.querySelector("#required").textContent')
+        const full=await required()
+        await click('#install-titles')
+        assert.equal(await script('document.querySelectorAll(".title-choice input:checked").length'),13)
+        await click('.titles-none')
+        await click('.title-choice [value=meridian]')
+        await click('.title-choice [value=lantern]')
+        const shared=()=>script('document.querySelector(".titles-shared").hidden')
+        assert.equal(await shared(),false)
+        await shot('Titles-zh')
+        await click('.titles-apply')
+        await ready()
+        if(shots)assert.notEqual(full,await required())
+        await shot('Custom-zh')
+        await change('language','en')
+        await ready()
+        await click('#install-titles')
+        await shot('Titles-en')
+        await resize(390,844)
+        await shot('Titles-Mobile')
+        await resize(320,720)
+        await shot('Titles-320')
+        await click('.titles-all')
+        await click('.titles-cancel')
+        await until('!document.querySelector(".titles-modal")')
+        await shot('Custom-320')
+        assert.match(await script('document.querySelector("#install-titles").textContent'),/2 \/ 13/)
+        await resize(1200,820)
+        await change('language','zh')
+        await ready()
+        await click('#install')
+        await until('document.querySelector("#status h1").textContent==="安装完成"')
+        assert.deepEqual(await script('Array.from(document.getElementById("sample").options,o=>o.value)'),['meridian','lantern'])
+        await receipt(['Meridian','Night Quay'])
+        await shot('Installed')
+    }else{
+        await until('document.querySelector("#install-titles").disabled')
+        await click('#install')
+        await until('document.querySelector("#status h1").textContent==="文件校验通过"')
+        await action('添加组件')
+        await click('#add-titles')
+        assert.equal(await script('document.querySelectorAll(".title-choice").length'),11)
+        await click('.title-choice [value=flux]')
+        assert(await script('document.querySelector(".titles-shared").hidden'))
+        await shot('Titles-Add')
+        await click('.titles-apply')
+        await until('!document.querySelector(".titles-modal")')
+        await click('#extra-confirm')
+        await until('document.querySelector("#status h1").textContent==="组件已添加"')
+        await receipt(['Meridian','Night Quay','Flux Core'])
+        await action('移除组件')
+        await click('#remove-titles')
+        assert.equal(await script('document.querySelectorAll(".title-choice").length'),3)
+        await click('.title-choice [value=meridian]')
+        assert(await script('document.querySelector(".titles-shared").hidden'))
+        await click('.titles-all')
+        assert.equal(await script('document.querySelector(".titles-shared").hidden'),false)
+        await click('.titles-none')
+        await click('.title-choice [value=meridian]')
+        await shot('Titles-Remove')
+        await click('.titles-apply')
+        await until('!document.querySelector(".titles-modal")')
+        await click('#extra-confirm')
+        await until('document.querySelector("#status h1").textContent==="组件已移至恢复目录"')
+        await receipt(['Night Quay','Flux Core'])
+    }
+    await click('#close')
+    assert.deepEqual(errors,[])
+    console.log('Title selection, receipt and visible controls OK',mode)
+})

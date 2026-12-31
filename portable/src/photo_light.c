@@ -1,4 +1,5 @@
 #include "photo_light.h"
+#include "photo_medium.h"
 #include "render/dome.h"
 #include "render/irradiance.h"
 
@@ -60,6 +61,8 @@ static V3 direct(const PhotoMesh* mesh, PhotoSurface h, V3 eye, Sequence s) {
         PhotoRay ray = {shifted(h), l, .00002f, far_t - .0002f, uniform(s, dim + 2)};
         V3 visibility = glass_shadow(mesh, ray, true);
         if (peak(visibility) > 0) {
+            if (smoke_count)
+                gain *= photo_medium(ray, NULL);
             V3 light = scale(multiply(a.energy, brdf(h.paint, h.normal, eye, l, spread)), gain);
             result = add(result, multiply(light, visibility));
         }
@@ -67,8 +70,8 @@ static V3 direct(const PhotoMesh* mesh, PhotoSurface h, V3 eye, Sequence s) {
     return result;
 }
 
-// World-space diffuse irradiance can terminate an indirect path. The baked
-// fraction replaces the matching sky estimate, never the specular term.
+/** World-space diffuse irradiance can terminate an indirect path. The baked
+ * fraction replaces the matching sky estimate, never the specular term. */
 static V3 ambient(PhotoSurface h, Vec4 gi) {
     V3 n = h.normal;
     V3 sky;
@@ -90,22 +93,24 @@ static V3 bounce(const PhotoMesh* mesh, PhotoSurface h, V3 l, Sequence s, float 
     PhotoRay ray = {shifted(h), l, .00002f, 1e9f, uniform(s, 7)};
     PhotoHit hit;
     if (!photo_cast(mesh, ray, &hit)) {
-        // A secondary direction represents a finite solid angle. Use the
-        // corresponding HDR mip so a single sun texel cannot dominate it.
+        /** A secondary direction represents a finite solid angle. Use the
+         * corresponding HDR mip so a single sun texel cannot dominate it. */
         if (view.dome.image.width) {
             Vec4 v = dome_radiance(&view.dome, view.texels, (Vec4){l.x, l.y, l.z, 0}, blur);
-            return vec(v.x, v.y, v.z);
+            return photo_volume(ray, vec(v.x, v.y, v.z));
         }
-        return photo_sky(l);
+        return photo_volume(ray, photo_sky(l));
     }
     PhotoSurface q = photo_surface(mesh, ray, hit, cone + hit.t / view.focal);
     s.hash ^= 0xb095f3cdu;
     V3 incoming = direct(mesh, q, scale(l, -1), s);
     V3 f = fresnel(q.paint, -dot(q.normal, l));
-    return add(incoming, scale(multiply(diffuse(q.paint, f), ambient(q, probes(q))), q.ao));
+    V3 indirect = scale(multiply(diffuse(q.paint, f), ambient(q, probes(q))), q.ao);
+    ray.far = hit.t;
+    return photo_volume(ray, add(incoming, indirect));
 }
 
-// Sample GGX visible normals, as in the full Bid path tracer.
+/** Sample GGX visible normals, as in the full Bid path tracer. */
 static V3 gloss(const PhotoMesh* mesh, PhotoSurface h, V3 eye, Sequence s, float cone) {
     V3 n = h.normal;
     float a = h.paint.rough * h.paint.rough, nv = fmaxf(.0001f, dot(n, eye));
@@ -139,7 +144,7 @@ static V3 shade(const Photo* image, PhotoSurface h, V3 eye, float cone, Sequence
                      : bounce(&image->mesh, h, local_frame(h.normal, disk(s, 8)), s, cone, .49f);
         incoming = add(incoming, multiply(kd, indirect));
     }
-    // Bound secondary fireflies from sub-pixel highlights before filtering.
+    /** Bound secondary fireflies from sub-pixel highlights before filtering. */
     result = add(result, scale(incoming, h.ao * fminf(1, 12 / fmaxf(1, peak(incoming)))));
     return result;
 }
@@ -161,7 +166,17 @@ V3 photo_shade(const Photo* image, PhotoRay ray, PhotoHit hit, Sequence s, Photo
             break;
         s.hash = photo_hash(s.hash + (unsigned)i + 7);
         ray.threshold = uniform(s, 7);
-        if (!photo_cast(&image->mesh, ray, &hit)) {
+        bool found = photo_cast(&image->mesh, ray, &hit);
+        if (particle_count) {
+            PhotoRay segment = ray;
+            if (found)
+                segment.far = hit.t;
+            V3 source;
+            float throughput = photo_medium(segment, &source);
+            result = add(result, multiply(weight, source));
+            weight = scale(weight, throughput);
+        }
+        if (!found) {
             result = add(result, multiply(weight, photo_sky(ray.dir)));
             break;
         }
@@ -173,6 +188,7 @@ V3 photo_shade(const Photo* image, PhotoRay ray, PhotoHit hit, Sequence s, Photo
     }
     result = absorb(result, filter, first);
     if (view.fog > 0)
-        result = mix(result, photo_sky(initial), 1 - expf(-view.fog * fmaxf(0, guide->depth - view.fog_start)));
+        result = mix(result, photo_sky(initial),
+                     1 - expf(-view.fog * fmaxf(0, guide->depth - view.fog_start)));
     return result;
 }

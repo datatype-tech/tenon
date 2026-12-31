@@ -5,6 +5,7 @@ import os
 import tempfile
 from pathlib import Path
 
+from .carry import validate as carry_records
 from .dependencies import read
 from .partitions import check, entries, expand, validate
 from .document import local
@@ -30,6 +31,7 @@ def parse(file):
             raise ValueError(f"Invalid {field}")
     if data.get("prepare_ms") and not data.get("prepare"):
         raise ValueError("prepare_ms needs a positive prepare")
+    carry_records(data.get("carry", []))
     return data
 
 
@@ -92,7 +94,10 @@ def index(graph, file):
             graph.problem(file, f'{row["name"]} needs {(total+1023)//1024} KiB · budget {budget//1024} KiB')
         rows.append(dict(name=row["name"], x=x, z=z, radius=radius, level=graph.key(assets[0]),
                          layers=layers, files=files, bytes=total))
-    graph.nodes[graph.node(file)]["world"] = dict(budget=budget, blocks=data.get("blocks", 4), regions=rows)
+    result = dict(budget=budget, blocks=data.get("blocks", 4), regions=rows)
+    if data.get("carry"):
+        result["carry"] = carry_records(data["carry"])
+    graph.nodes[graph.node(file)]["world"] = result
 
 
 def audit(graph):
@@ -157,6 +162,9 @@ def write(root, data, source, output, layouts):
             path = root / key
             if path.suffix in (".tvg", ".tvt"):
                 continue  # streamed independently with embedded coarse data
+            if path.name.endswith((".material.json", ".terrain.json", ".tnfx")):
+                work.extend(refs[key] - visited)  # embedded text can still refer to a streamed map
+                continue
             if path not in levels:
                 if path.suffix not in SUPPORTED or template.parent not in path.parents:
                     raise ValueError(f"Unsupported world file {key}")
@@ -170,6 +178,8 @@ def write(root, data, source, output, layouts):
         if size > world.get("budget_kib", 32768) * 1024:
             raise ValueError(f"{name} needs at least {(size + 1023)//1024} KiB")
     raw = (json.dumps(world, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode()
+    if len(raw) > 2**20:
+        raw = (json.dumps(world, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode()
     if len(raw) > 2**20:
         raise ValueError("World manifest exceeds 1 MiB")
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".tenon-world-") as folder:

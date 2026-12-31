@@ -1,5 +1,5 @@
-// Match glossy_ray in gloss.c. Stretch the eye, sample a spherical cap,
-// then unstretch its half-vector to obtain a visible GGX normal.
+/** Match glossy_ray in gloss.c. Stretch the eye, sample a spherical cap,
+ * then unstretch its half-vector to obtain a visible GGX normal. */
 fn glossyRay(h:Surface,eye:vec3f,q:vec2u,tap:u32) -> vec3f {
     var jitter=(q.x*0xa46d41cdu+q.y*0x93fc5325u)*0x9e3779b9u;
     jitter=(jitter^(jitter>>21u))*0x7feb352du;

@@ -6,15 +6,13 @@ import re
 import secrets
 import signal
 import subprocess
-import sys
 import tempfile
 import threading
 import time
 
-from archives import compress
-from products import video_command, options, filename, history, artifacts, capture, preview_command
+from products import options, filename, history, preview_command
+from release_job import export
 
-TOOLS = Path(__file__).resolve().parents[2] / "portable"
 
 class Busy(ValueError):
     pass
@@ -99,12 +97,15 @@ class Jobs:
         with self.lock:
             self.job["log"] = (self.job["log"] + text)[-12000:]
 
-    def run(self, *args, probe=False):
+    def run(self, *args, probe=False, reply=False, adapters=None):
         with self.lock:
             self.check()
             cmd = [str(arg) for arg in args]
             self.write("$ " + " ".join([Path(cmd[0]).name, *cmd[1:]]) + "\n")
             env = dict(os.environ, TENON_VIDEO_PROGRESS="1", TENON_EDITOR_PREVIEW="1" if self.job["target"] == "preview" else "0")
+            if adapters is not None:
+                from adapter_release import environment
+                env.update(environment(self.job["target"], adapters))
             proc = subprocess.Popen(cmd, cwd=self.root, start_new_session=True, stdin=subprocess.DEVNULL,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
             self.process = proc
@@ -116,7 +117,7 @@ class Jobs:
                     with self.lock:
                         self.job["current"] = int(match[1])
                     continue
-                if probe:
+                if probe or reply:
                     raw = (raw + part)[-65536:]
                 self.write(part.decode("utf8", "replace"))
         with self.lock:
@@ -126,40 +127,8 @@ class Jobs:
                 self.tools.extend(json.loads(raw)["targets"])
             elif proc.returncode:
                 raise ValueError(f"{Path(cmd[0]).name} 退出码 {proc.returncode}")
-
-    def export(self, data, args, temp):
-        task = data["target"]
-        out = temp / "ready"
-        out.mkdir()
-        if task == "debug":
-            self.stage("diagnose")
-            extra, files = capture(out, self.name, data["tape"] < 0)
-            self.run(self.engine, "run", self.root, "--release", *args, *extra)
-            if not all(f.is_file() and f.stat().st_size for f in files):
-                raise ValueError("Game did not write the full frame report")
-        elif task == "video":
-            self.stage("render")
-            movie = out / (self.name + "." + data["format"])
-            self.run(*video_command(self.engine, self.root, movie, data, args))
-        else:
-            self.stage("compile")
-            staged = temp / "package"
-            self.run(self.engine, "package", self.root, "--target", task, "-o", staged)
-            self.stage("pack")
-            for platform in (("web", "windows", "linux") if task == "all" else (task,)):
-                path = staged / platform if task == "all" else staged
-                compress(path, out, self.name, platform, self.check)
-                if platform == "web":
-                    self.run(sys.executable, "-B", TOOLS / "standalone.py", path)
-                    (path / "offline.html").rename(out / (self.name + ".html"))
-        self.stage("hash")
-        row = {"target": task, "id": self.job["id"], "files": artifacts(out, self.check),
-               "created_us": time.time_ns() // 1000, "created": time.strftime("%Y-%m-%d %H:%M:%S"), "settings": data}
-        if data.get("tape", -1) >= 0:
-            row["replay"] = self.tapes[data["tape"]].relative_to(self.root).as_posix()
-        (out / "release.json").write_text(json.dumps(row, ensure_ascii=False, indent=2) + "\n",
-                                           encoding="utf8")
-        return out, row
+            if reply:
+                return json.loads(raw)
 
     def worker(self, data, args):
         phase = "done"
@@ -184,7 +153,7 @@ class Jobs:
                 directory(self.build)
                 directory(self.folder)
                 with tempfile.TemporaryDirectory(dir=self.build, prefix=".tenon-release-") as path:
-                    out, row = self.export(data, args, Path(path))
+                    out, row = export(self, data, args, Path(path))
                     with self.lock:
                         self.check()
                         out.rename(self.folder / row["id"])

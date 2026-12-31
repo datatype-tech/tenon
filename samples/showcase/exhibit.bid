@@ -4,8 +4,8 @@ private var math=import("std.math");
 private var lib=import("engine.assets.library");
 private var wind=import("engine.weather.wind");
 
-// This game has only one resident scene. All camera movements start from
-// the authored lens so repeated draws, scrubbing and playback agree.
+/** This game has only one resident scene. All camera movements start from
+ * the authored lens so repeated draws, scrubbing and playback agree. */
 var Exhibit() => {
     var scene=import("engine.render.scene").Scene();
     var film=import("engine.cinematic.film").Film();
@@ -71,7 +71,7 @@ var Exhibit() => {
         } else {
             if (!control.pose(scene,t)) return false;
             view=control.camera(view);
-            // Leave the lighthouse and pennant clear of the title in the wide view.
+            /** Leave the lighthouse and pennant clear of the title in the wide view. */
             if (current==0 && with_panel) {
                 view.target[0]= -1.93;
                 view.fov=43.5;

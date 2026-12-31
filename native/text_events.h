@@ -4,7 +4,7 @@
 #include "platform.h"
 #include <stdbool.h>
 
-// Shared with engine/ui/field.bid and portable/web/text.js.
+/** Shared with engine/ui/field.bid and portable/web/text.js. */
 enum {
     TEXT_COMMIT = 1,
     TEXT_PREEDIT,

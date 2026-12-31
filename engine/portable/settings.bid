@@ -1,0 +1,39 @@
+private var api=import("native.portable");
+private var frame=import("engine.portable.frame");
+private var io=import("std.io");
+
+var Config() => {
+    var capture=frame.Capture();
+    var game=import("engine.app.play").Settings();
+    var window=true;
+    var lod=2;
+    var read() => {
+        capture.width=api.option(0); capture.height=api.option(1);
+        game.demo=api.option(2)==1;
+        game.language_set=api.option(3)>=0;
+        game.chinese=api.option(3)!=1;
+        game.hud=api.option(4)==0;
+        game.intro=api.option(5)==1;
+        capture.weather.wind=api.option(6)<0 ? -1.0 : api.option(6)/1000000.0;
+        const code=api.option(7);
+        game.weather_set=code>=0;
+        if (code>=0 && code<frame.styles.length()) capture.weather.style=frame.styles[code];
+        lod=api.option(8);
+        game.muted=api.option(9)==1;
+        game.settings=api.option(10)==1;
+        if (api.option(11)==1) game.record="record.tnr";
+        if (api.option(12)==1) game.replay="replay.tnr";
+        if (api.option(13)==1) game.save_dir="saves";
+        window=api.option(15)==0;
+        if (api.option(16)==1) game.audio="record.wav";
+        game.layout=api.option(17);
+        game.live_audio=api.option(18)==0;
+        if (api.option(19)==1) game.resume="replay.tnr";
+        game.resume_tick=api.option(20);
+        capture.detail=api.option(21)/1000000.0;
+        const error=game.check(window);
+        if (error!="") io.write_error("Tenon: "+error+"\n");
+        if (error=="") capture.weather=game.prepare(capture.weather);
+        return error=="";
+    }
+}

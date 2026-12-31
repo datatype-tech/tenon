@@ -29,14 +29,16 @@ struct Request {
     Tile tile;
     Page* page;
 };
-} // namespace tenon::terrain
+} /** namespace tenon::terrain */
 
 struct Terrain {
     using Tile = tenon::terrain::Tile;
     using Page = tenon::terrain::Page;
     Matrix matrices[3];
     LandEdges edges{};
-    ~Terrain() { land_reset(&edges); }
+    ~Terrain() {
+        land_reset(&edges);
+    }
     unsigned transforms = 0;
     int resolution = 0, limit = 0;
     double extent = 0, low = 0, high = 0;

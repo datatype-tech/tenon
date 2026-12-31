@@ -1,7 +1,25 @@
 fn integral(t:f32,c:f32) -> f32 {
     return t*(c*c+t*t*(0.2*t*t-(2./3.)*c));
 }
-fn clouds(q:vec2f,depth:f32,color:vec3f) -> vec3f {
+fn opticalDepth(center: vec4f,axis: vec4f,ray: Ray) -> f32 {
+    let k=axis.xyz*(axis.w-1.);
+    let delta=ray.org-center.xyz;
+    let p=delta+k*dot(delta,axis.xyz);
+    let v=ray.dir+k*dot(ray.dir,axis.xyz);
+    let inv=1./dot(v,v);
+    let t = -dot(p,v)*inv;
+    let close=p+t*v;
+    let a=1.-dot(close,close)/sqr(center.w);
+    if (a<=0.) { return 0.; }
+    let factor=sqrt(inv);
+    let span=sqrt(a);
+    let scale=1./(factor*center.w);
+    let lo=max(-span,(ray.near-t)*scale);
+    let hi=min(span,(ray.far-t)*scale);
+    if (lo>=hi) { return 0.; }
+    return max(0.,integral(hi,a)-integral(lo,a))*0.9375*factor;
+}
+fn clouds(q:vec2f,depth:f32,color:vec3f,hdr:bool,guide:ptr<function,PrimaryGuide>) -> vec3f {
     var c=color;
     let ortho=f[0].w>0.;
     let xy=pixel(q);
@@ -15,23 +33,12 @@ fn clouds(q:vec2f,depth:f32,color:vec3f) -> vec3f {
         let center=f[slot];
         let axis=f[slot+1u];
         let e=f[slot+2u];
-        let k=axis.xyz*(axis.w-1.);
-        let delta=eye-center.xyz;
-        let p=delta+k*dot(delta,axis.xyz);
-        let v=d+k*dot(d,axis.xyz);
-        let inv=1./dot(v,v);
-        let t = -dot(p,v)*inv;
-        let close=p+t*v;
-        let a=1.-dot(close,close)/sqr(center.w);
-        if (a<=0.) { continue; }
-        let factor=sqrt(inv);
-        let span=sqrt(a);
-        let scale=1./(factor*center.w);
-        let lo=max(-span,(0.04/d.z-t)*scale);
-        let hi=min(span,(depth/d.z-t)*scale);
-        if (lo>=hi) { continue; }
-        let optical=max(0.,integral(hi,a)-integral(lo,a))*0.9375*factor;
-        c=mix(c,tone(e.xyz),1.-exp(-abs(e.w)*optical));
+        let optical=opticalDepth(center,axis,Ray(eye,d,0.04/d.z,depth/d.z));
+        let alpha=1.-exp(-abs(e.w)*optical);
+        if (hdr) {
+            if (alpha>0.) { (*guide).particle=1.; }
+            c=mix(c,e.xyz,alpha);
+        } else { c=mix(c,tone(e.xyz),alpha); }
     }
     return c;
 }
@@ -98,9 +105,9 @@ fn beam(ray:Ray,stop:f32,i:u32) -> f32 {
     }
     return 0.070377*sum*stride*f[5].w*cone.z/radius;
 }
-fn atmosphere(ray:Ray,q:vec2f,depth:f32,c:vec3f) -> vec3f {
+fn atmosphere(ray:Ray,q:vec2f,depth:f32,c:vec3f,hdr:bool,guide:ptr<function,PrimaryGuide>) -> vec3f {
     var v=c;
-    if (f[13].x>0.) { v=clouds(q,depth,v); }
+    if (f[13].x>0.) { v=clouds(q,depth,v,hdr,guide); }
     if (fx()==2u && f[14].w>0. && f[5].w>0.) {
         let stop=depth/max(0.001,dot(ray.dir,f[1].xyz));
         var sum=vec3f(0);
@@ -108,7 +115,8 @@ fn atmosphere(ray:Ray,q:vec2f,depth:f32,c:vec3f) -> vec3f {
             let slot=32u+4u*i;
             if (f[slot+3u].z>0.) { sum+=f[slot+2u].xyz*beam(ray,stop,slot); }
         }
-        v=sqrt(v*v+(1.-v*v)*sum/(0.81+sum));
+        if (hdr) { v+=sum; }
+        else { v=sqrt(v*v+(1.-v*v)*sum/(0.81+sum)); }
     }
     return v;
 }

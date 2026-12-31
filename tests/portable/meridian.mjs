@@ -17,8 +17,8 @@ export async function meridian({script,call,load,result,capture,expected,ticks,g
     await script('document.getElementById("options").click()');
     assert.equal(await script('document.querySelector("h1").textContent'), 'Meridian');
     if (output) {
-        // Capture Chrome's composite. An overlay can look healthy even
-        // when a failed atlas upload has blackened the world underneath.
+        /** Capture Chrome's composite. An overlay can look healthy even
+         * when a failed atlas upload has blackened the world underneath. */
         const clip = await script('(() => {const {x,y,width,height}=document.querySelector("canvas").getBoundingClientRect(); return {x,y,width,height,scale:1};})()');
         const shot = await call('Page.captureScreenshot', {format:'png', clip});
         fs.writeFileSync(path.join(output, 'atrium.png'), Buffer.from(shot.data,'base64'));
@@ -26,20 +26,34 @@ export async function meridian({script,call,load,result,capture,expected,ticks,g
     }
     await controller({call,script,load,result});
     await wall({script,call,load,result,gpu});
-    // A real-time high-effects game defaults to TAA. Fixed captures above
-    // still take the same exact samples independent of the presentation rate.
+    /** A real-time high-effects game defaults to TAA. Fixed captures above
+     * still take the same exact samples independent of the presentation rate. */
     await load(720,540,'?width=192&rays=96&renderer=software&no-audio=1&save=0',null);
     assert.equal(await script('document.querySelector("canvas").dataset.aa'),'taa');
-    await load(1024,720,'?width=480&rays=240&demo=1&record=1&stride=120&ticks='+ticks);
+    /** Attract mode must finish without entering the real player's leaderboard. */
+    const findScore='Object.keys(localStorage).find(k=>k.endsWith("meridian.json"))';
+    assert.equal(await script(findScore),undefined);
+    await load(720,540,'?width=192&rays=96&renderer=software&demo=1&no-audio=1&stride=120&ticks='+ticks);
+    assert.equal((await result()).result,expected);
+    assert.equal(await script(findScore),undefined);
+    await load(1024,720,'?width=480&rays=240&demo=1&record=1&save=1&stride=120&ticks='+ticks);
     const finish = await result();
     assert.equal(+finish.ticks,ticks);
     assert.equal(finish.result,expected);
+    const key=await script(findScore);
+    assert.ok(key);
+    const score=await script('JSON.parse(localStorage.getItem('+JSON.stringify(key)+'))');
+    assert.deepEqual(score,{version:1,data:{best:519}});
     const tape = await script('localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith("replay.tnr")))');
     assert.ok(tape?.startsWith('TENON '));
     if (process.env.TENON_TEST_TAPE) assert.equal(tape,fs.readFileSync(process.env.TENON_TEST_TAPE,'utf8'));
     await capture('finish');
+    /** A faster replay must leave a slower human record intact. */
+    const prior=JSON.stringify({version:1,data:{best:650}});
+    await script('localStorage.setItem('+JSON.stringify(key)+','+JSON.stringify(prior)+')');
     await load(390,844,'?width=320&rays=160&replay=1&stride=120&ticks='+ticks,1);
     assert.equal((await result()).result,expected);
+    assert.equal(await script('localStorage.getItem('+JSON.stringify(key)+')'),prior);
     assert.equal(await script('document.querySelector("canvas").dataset.effects'),'1');
     assert.equal(await script('document.documentElement.scrollWidth'),390);
     await capture('phone');
@@ -47,8 +61,8 @@ export async function meridian({script,call,load,result,capture,expected,ticks,g
     await photograph({script,call,load,output,gpu,watchResources});
 }
 
-// This patch is in the out-of-focus shadow of a stone wall. Gathering
-// unfiltered neighbors for the lens brings back high-frequency dark specks.
+/** This patch is in the out-of-focus shadow of a stone wall. Gathering
+ * unfiltered neighbors for the lens brings back high-frequency dark specks. */
 async function wall({script,call,load,result,gpu}) {
     const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument',
         {source:'('+watchResources.toString()+')()'});
@@ -76,8 +90,8 @@ async function wall({script,call,load,result,gpu}) {
     assert.ok(mean>40 && mean<80 && rms>.1 && rms<.82);
 }
 
-// Installed for one navigation only. A completed player still shows its
-// final pixels but should no longer retain the whole game or compute scene.
+/** Installed for one navigation only. A completed player still shows its
+ * final pixels but should no longer retain the whole game or compute scene. */
 export async function checkRelease(call,script) {
     const freed = () => script('window.releasedResources()');
     let report;
@@ -119,8 +133,8 @@ export function watchResources() {
 }
 
 async function landscape({call,script}) {
-    // The game owns the score and health display at the top of the canvas.
-    // Both the button strip and its popovers must fit on a short screen.
+    /** The game owns the score and health display at the top of the canvas.
+     * Both the button strip and its popovers must fit on a short screen. */
     for (const [width,height] of [[844,390],[640,360],[568,320]]) {
         await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
         assert.ok(await script(`(() => {
@@ -154,8 +168,8 @@ async function controller({call,script,load,result}) {
         Object.defineProperty(navigator,'getGamepads',{value:()=>[null,testPad]});
     `});
     try {
-        // Cross misses the unaligned first dial. One held press creates
-        // one effect, and the same input in a recording is silent.
+        /** Cross misses the unaligned first dial. One held press creates
+         * one effect, and the same input in a recording is silent. */
         for (const flags of ['record=1','replay=1','rumble=0']) {
             await load(720,540,'?renderer=software&width=192&rays=96&ticks=3&no-audio=1&stride=1&'+flags,1);
             const end=await result();

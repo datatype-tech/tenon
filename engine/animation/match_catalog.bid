@@ -1,0 +1,69 @@
+/** Resolve a single layer of sibling databases before committing the live matcher.
+ * Browser previews supply documents directly and never cause file reads from scene JSON.
+ */
+private var std=import("std");
+private var path=import("std.path");
+private var paths=import("engine.animation.control_paths");
+private var schema=import("engine.animation.match_plan");
+private var j=import("std.json");
+
+var Catalog() => {
+    var plan=schema.Plan();
+    var error="";
+    var sources=import("std.collections").strings();
+    private var bytes=0;
+    private var fail(message) => { error=message; return false; }
+
+    private var append(i,doc) => {
+        var incoming=schema.Plan();
+        const note=plan.libraries.names.get(i+1)+": ";
+        if (!incoming.read(doc)) return this.fail(note+incoming.error);
+        const relative=plan.libraries.files.get(i);
+        const target=path.normalize(path.join(path.dirname(relative),incoming.model));
+        const foreign=plan.libraries.transfers.get(i)!="";
+        if (foreign==(path.normalize(plan.model)==target))
+            return this.fail(note+"transfer is required only between different motion models");
+        if (foreign) plan.libraries.models.push(target);
+        plan.libraries.roots.push(incoming.base);
+        if (!plan.link(incoming,foreign)) return this.fail(note+plan.error);
+        return true;
+    }
+
+    /** @param documents Ordered by the references in the primary asset, excluding the primary itself. */
+    var load(doc,documents) => {
+        if (!plan.read(doc)) return this.fail(plan.error);
+        if (documents.kind()!="array" || documents.length()!=plan.libraries.files.length())
+            return this.fail("expected one document for every linked motion library");
+        for (i in 0..documents.length()) if (!this.append(i,documents.at(i))) return false;
+        return true;
+    }
+
+    private var read(file,i) => {
+        const text=std.result(import("std.fs").read(file));
+        if (!text.ok || text.value.bytes()>1048576) return this.fail("cannot read motion database "+file);
+        bytes+=text.value.bytes();
+        if (bytes>4194304) return this.fail("combined motion library files exceed 4 MiB");
+        const doc=std.result(j.parse(text.value));
+        if (!doc.ok) return this.fail("invalid motion database JSON");
+        if (i>=0) return this.append(i,doc.value);
+        if (!plan.read(doc.value)) return this.fail(plan.error);
+        return true;
+    }
+
+    var open(file) => {
+        if (!this.read(file,-1)) return false;
+        if (plan.libraries.files.length()==0) return true;
+        const root=paths.asset_root(file);
+        for (i in 0..plan.libraries.files.length()) {
+            const linked=paths.library(root,file,plan.libraries.files.get(i));
+            if (linked=="" || linked==path.normalize(file)) return this.fail("invalid motion library path");
+            if (!this.read(linked,i)) return false;
+        }
+        for (name in plan.libraries.models) {
+            const source=paths.model(root,file,name);
+            if (source=="") return this.fail("invalid motion transfer path");
+            sources.push(source);
+        }
+        return true;
+    }
+}

@@ -34,7 +34,8 @@ const map={
     [scene]:'level Vestibule {\n    # 🌟 "Cloth/象牙.png"\n    entity Art { type=plane; albedo_map="Cloth/象牙.png"; }\n}\n',
     [hud]:'{"version":1,"latin":"Cloth/main.ttf","widgets":[{"type":"image","src":"Cloth/象牙.png"},'+
         '{"type":"text","text":"Cloth/象牙.png"}]}',
-    [film]:'{ "speech":[[3,"Cloth/cue.ogg",0,1]],"captions":[[3,4,"Cloth/cue.ogg",""]] }',
+    [film]:'{ "speech":[[3,"Cloth/cue.ogg",0,1]],"music":[[1,"Cloth/cue.ogg",2,0,1,0,0,true]],'+
+        '"captions":[[3,4,"Cloth/cue.ogg",""]] }',
     'tenon.stream':'assets/Cloth/象牙.png\n','tenon.web.html':'{{TENON_ASSET:Cloth/象牙.png}}',
     'tenon.imports':'{"rules":[{"source":"sources/a.png","output":"assets/Cloth/象牙.png"}]}'
 }
@@ -66,7 +67,7 @@ try{
     assert.equal(patch(scene),map[scene].replace('map="Cloth','map="布料'))
     assert.equal(patch(code),text.replace('icon="/assets/Cloth','icon="/assets/布料'))
     assert.equal(patch(hud),map[hud].replace('latin":"Cloth','latin":"布料').replace('src":"Cloth','src":"布料'))
-    assert.equal(patch(film),map[film].replace('Cloth','布料'))
+    assert.equal(patch(film),map[film].replace('Cloth','布料').replace('Cloth','布料'))
     assert.equal(patch(mesh),model.replace('/Cloth/','/'+encodeURIComponent('布料')+'/'))
     assert.deepEqual(result.patches.get(binary).data,pack(patch(mesh)))
     assert.equal(patch('tenon.stream'),'assets/布料/象牙.png\n')

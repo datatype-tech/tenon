@@ -1,0 +1,157 @@
+private var c=import("std.collections");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private var sheet=import("engine.navigation.sheet");
+private var slope=import("engine.navigation.footprint");
+/** Standalone baking resolves terrain relative to the level. The editor supplies
+ * an immutable draft, so its in-memory solver never looks up an external path.
+ */
+var Source() => {
+    var folder="";
+    var default_slope=false;
+    var text="";
+    var contents(name) => {
+        if (folder=="") return text;
+        const std=import("std");
+        const data=std.result(std.fs.read(folder+"/"+name));
+        return data.ok ? data.value : "";
+    }
+}
+private var json=import("std.json");
+private var number(n) => json.from_number(n).encode();
+private var index(n) => json.from_integer(n).encode();
+
+/** A summed area table erodes the shore and steep cells in linear time. A square
+ * circumscribing the horizontal agent disc is conservative at diagonal corners.
+ */
+private var erode(g) => {
+    if (g.radius<=0.0) return;
+    const w=num(math.ceil(g.radius/g.dx));
+    const h=num(math.ceil(g.radius/g.dz));
+    const stride=g.cols+1;
+    var prefix=c.numbers();
+    for (x in 0..stride) prefix.push(0);
+    for (z in 0..g.rows) {
+        var row=0;
+        prefix.push(0);
+        for (x in 0..g.cols) {
+            if (!g.open(x,z)) row++;
+            prefix.push(prefix.get(z*stride+x+1)+row);
+        }
+    }
+    for (z in 0..g.rows) for (x in 0..g.cols) {
+        if (!g.open(x,z)) continue;
+        const a=x-w;
+        const b=x+w+1;
+        const p=(z-h)*stride;
+        const q=(z+h+1)*stride;
+        if (a<0 || b>g.cols || p<0 || q>g.rows*stride ||
+            prefix.get(q+b)-prefix.get(q+a)-prefix.get(p+b)+prefix.get(p+a)>0)
+            g.walkable.set(z*g.cols+x,false);
+    }
+}
+
+/** Preserve the heightfield diagonal exactly. Subdivide each source cell uniformly so
+ * a navigation triangle never bridges a narrow ridge or dips below a rendered face.
+ */
+var Bake() => {
+    var blocked=0;
+    private var g=sheet.Sheet();
+    private var y=c.doubles();
+    private var points=c.strings();
+    private var faces=c.strings();
+    private var remap=c.numbers();
+
+    private var vertex(i) => {
+        if (remap.get(i)<0) {
+            const stride=g.cols+1;
+            const p=g.point(i%stride,i/stride);
+            remap.set(i,points.length());
+            const start=points.length()==0 ? "[" : ",[";
+            points.push(start+number(p[0])+","+number(y.get(i))+","+number(p[2])+"]");
+        }
+        return index(remap.get(i));
+    }
+    var encode() => {
+        for (i in 0..y.length()) remap.push(-1);
+        for (z in 0..g.rows) for (x in 0..g.cols) {
+            if (!g.open(x,z)) continue;
+            const i=z*(g.cols+1)+x;
+            const a=this.vertex(i);
+            const b=this.vertex(i+1);
+            const c=this.vertex(i+g.cols+2);
+            const d=this.vertex(i+g.cols+1);
+            const start=faces.length()==0 ? "[" : ",[";
+            faces.push(start+a+","+b+","+c+"],["+a+","+c+","+d+"]");
+        }
+        if (faces.length()==0) return "";
+        return "{\"version\":2,\"points\":["+sheet.combine(points)+"],\"faces\":["+
+            sheet.combine(faces)+"]}\n";
+    }
+
+    private var raster(asset,t,angle) => {
+        const grid=asset.grid;
+        for (z in 0..=g.rows) for (x in 0..=g.cols) {
+            const u=(x/double(g.cols)-0.5)*grid.span;
+            const v=(z/double(g.rows)-0.5)*grid.span;
+            const value=grid.sample(u,v)[0]*t[5]+t[7];
+            if (!(math.abs(value)<=1e6)) return false;
+            y.push(value);
+        }
+        const limit=m.tangent(angle)*m.tangent(angle)+1e-12;
+        const sea=asset.water.enabled ? asset.water.height*t[5]+t[7] : -1e7;
+        for (z in 0..g.rows) for (x in 0..g.cols) {
+            const i=z*(g.cols+1)+x;
+            const a=y.get(i);
+            const b=y.get(i+1);
+            const c=y.get(i+g.cols+2);
+            const d=y.get(i+g.cols+1);
+            const low=math.min(math.min(a,b),math.min(c,d));
+            g.lower.push(low);
+            g.upper.push(math.max(math.max(a,b),math.max(c,d)));
+            if (low<=sea || slope.steep(a,b,c,d,g.dx,g.dz,limit)) g.walkable.set(z*g.cols+x,false);
+        }
+        erode(g);
+        return true;
+    }
+
+    var build(world,shapes,reader,cell,radius,height,angle) => {
+        const id=shapes.terrain();
+        var f=import("engine.tml.fields").Fields(world.properties(id));
+        const src=f.text("src","");
+        if (!src.ends_with(".terrain.json") || src.starts_with("/") || src.contains(":") || src.contains("\\"))
+            return "expected a relative terrain asset";
+        var asset=import("engine.render.land.asset").Landscape();
+        const input=reader.contents(src);
+        if (input=="") return "cannot read terrain "+src;
+        if (!asset.read(input)) return asset.error;
+        const grid=asset.grid;
+        const t=world.transform(id);
+        if (!(cell>=0.01 && cell<=1000.0 && radius>=0.0 && radius<=1000.0))
+            return "invalid cell size or radius";
+        if (!(t[5]>0.0 && math.abs(t[1])+math.abs(t[9])<1e-9))
+            return "terrain requires an upright Y axis";
+        const scale=m.transform([0.0,0.0,0.0],[0.0,0.0,0.0],[grid.span,1.0,grid.span]);
+        const why=g.setup(m.compose(t,scale),false,0.0,height,cell);
+        if (why!="") return why;
+        const factor=num(math.ceil(math.max(g.width,g.depth)/(cell*grid.cells)-1e-12));
+        const n=grid.cells*math.max(1,factor);
+        if (n>256) return "increase terrain cell size (256 per side)";
+        g.cols=n; g.rows=n; g.radius=radius;
+        g.dx=g.width/n; g.dz=g.depth/n;
+        g.v=m.unit([t[2],0.0,t[10]]);
+        while (g.walkable.length()<n*n) g.walkable.push(true);
+        if (!this.raster(asset,t,angle)) return "terrain height outside navigation limits";
+        var volume=import("engine.navigation.obstacles").Volume();
+        const plots=asset.plots;
+        for (j in 0..plots.count()) {
+            const proxy=plots.proxy(plots.owners.get(j));
+            if (proxy.shape=="none") continue;
+            const frame=proxy.frame(m.compose(t,plots.transform(j)));
+            if (volume.mark(g,frame,proxy.shape)) blocked++;
+        }
+        for (i in 0..shapes.count())
+            if (volume.mark(g,shapes.matrix(i),shapes.kind(i))) blocked++;
+        return "";
+    }
+}

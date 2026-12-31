@@ -30,8 +30,8 @@ private var downsample(id,x,y,w,h,base,srgb) => {
     return packed;
 }
 
-// Average base and emissive maps in linear light. Keep alpha, normals and
-// packed material channels linear. Odd sizes replicate the last source texel.
+/** Average base and emissive maps in linear light. Keep alpha, normals and
+ * packed material channels linear. Odd sizes replicate the last source texel. */
 var generate(id) => {
     const fast=api.filter(id);
     if (fast!=2) return fast==1;

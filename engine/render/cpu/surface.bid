@@ -29,8 +29,8 @@ private var noise(x,y) => {
     return lerp(a,b,v)/4294967296.0;
 }
 
-// Skew both planes in world space so vertical cliffs and outcrops have
-// continuous mineral bands, including where the dominant normal axis flips.
+/** Skew both planes in world space so vertical cliffs and outcrops have
+ * continuous mineral bands, including where the dominant normal axis flips. */
 var geology(kind,p,scale) => {
     const a=(p[0]+p[2]*0.43)*scale;
     const b=(p[1]+p[0]*0.074-p[2]*0.21)*scale;
@@ -90,8 +90,8 @@ var Contact() => {
         const a=ctx.materials;
         const index=num(api.hit(id,3));
         const k=index*16;
-        // Interpolating vertices keeps planar depth exact even when Embree's
-        // reciprocal estimate puts the ray distance one float ULP off the plane.
+        /** Interpolating vertices keeps planar depth exact even when Embree's
+         * reciprocal estimate puts the ray distance one float ULP off the plane. */
         p=attr(id,0);
         n=m.unit(attr(id,4));
         geometric=m.unit(attr(id,16));

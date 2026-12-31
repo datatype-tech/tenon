@@ -3,19 +3,24 @@ var Game() => {
     private var index=0;
     private var ink= -1;
     private var network=false;
+    private var source= -1;
 
     var begin(cfg) => {
         network=cfg.game.demo;
         const zero=[0.0,0.0,0.0];
         ink=scene.material([0.75,0.8,0.95],0.0,0.39);
+        source=scene.material([0.5,0.5,0.5],0.0,0.25);
         scene.camera.fov=6.0;
         scene.camera.eye=[0.15,-0.2,0.8];
         scene.camera.target=[0.15,-0.2,0.0];
         scene.sun([0.2,-0.5,-1.0],[2.5,2.3,2.1],3.0);
         const file=import("tenon.engine.assets.library").project()+"/Ink.tvt";
         return scene.add("Ink",0,"box",ink,zero,zero,[3.0,3.0,0.1])>0 &&
-            scene.map(ink,0,file) && scene.map(ink,2,file) && scene.textures.configure(64,1);
+            scene.map(source,0,file) && scene.map(source,2,file) && scene.textures.configure(64,1) &&
+            (!network || scene.textures.feedback(source)) && this.link(source);
     }
+    /** Keep demand on the visible receiver even though the source itself has no geometry. */
+    private var link(id) => scene.route_map(ink,0,id) && scene.route_map(ink,2,id);
     var pilot() => import("tenon.engine.gameplay.command").Command();
     var step(c) => true;
     var draw(frame,capture) => {
@@ -23,17 +28,20 @@ var Game() => {
         const images=scene.textures;
         const reset=!network && (index==1 || index==11);
         const right=!network && index>=6 && index<11;
-        // The frustum footprint fits the same three tiles as the left
-        // manual focus. Clear both overrides, including on WebGPU.
+        if (!network && index==11 && (!this.link(-1) || images.level(ink,0)!=-1)) return false;
+        if (!network && index==12 && !this.link(source)) return false;
+        /** The frustum footprint fits the same three tiles as the left
+         * manual focus. Clear both overrides, including on WebGPU. */
         const follow=network || index>=12;
         if (!images.focus(ink,right ? 0.75 : 0.15,0.2,0.05) ||
             (follow && !images.track(ink)) ||
             !images.request(ink,follow ? -1 : (reset ? 0 : 512)) ||
             !capture.render(frame,scene)) return false;
         if (images.metric(0)>65536 || images.metric(6)>1 || images.metric(7)!=1 ||
-            images.metric(12)!=92 || images.metric(8)!=0) return false;
+            images.metric(12)!=(network ? 104 : 92) || images.metric(8)!=0) return false;
         if (network) return true;
-        if (reset && images.level(ink,0)!=3) return false;
+        if (reset && images.level(source,0)!=3) return false;
+        if (index!=11 && images.level(ink,0)!=images.level(source,0)) return false;
         if ((index==4 || index==14) && images.metric(13)!=3) return false;
         return index!=10 || images.metric(13)==4;
     }

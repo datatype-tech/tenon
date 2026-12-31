@@ -1,5 +1,5 @@
 #pragma once
-#include "solver.h"
+#include "joints.hpp"
 #include <Jolt/Jolt.h>
 #include <Jolt/Core/JobSystemSingleThreaded.h>
 #include <Jolt/Physics/PhysicsSystem.h>
@@ -17,8 +17,10 @@ struct World {
     std::unique_ptr<JPH::ObjectVsBroadPhaseLayerFilterTable> filter;
     JPH::TempAllocatorMalloc scratch;
     JPH::JobSystemSingleThreaded jobs{JPH::cMaxPhysicsJobs};
+    JointBook joints;
     JPH::PhysicsSystem system;
     std::unordered_map<int64_t, JPH::BodyID> bodies;
+    std::unordered_map<int64_t, TenonGround*> grounds;
     int64_t last = 0;
     int64_t hit = 0;
 
@@ -36,4 +38,4 @@ World* lookup(int64_t id);
 inline bool valid(double x, double y, double z) {
     return std::abs(x) <= 1e6 && std::abs(y) <= 1e6 && std::abs(z) <= 1e6;
 }
-} // namespace tenon
+} /** namespace tenon */

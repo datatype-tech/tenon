@@ -1,5 +1,5 @@
-// Run against a fresh loopback room. Advance simulation time faster
-// than wall time so a heap regression is visible in a short test.
+/** Run against a fresh loopback room. Advance simulation time faster
+ * than wall time so a heap regression is visible in a short test. */
 private var time=import("std.time");
 
 var main() => {

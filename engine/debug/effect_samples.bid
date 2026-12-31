@@ -1,0 +1,60 @@
+private var math=import("std.math");
+private var program=import("engine.effects.program");
+private var volume=import("engine.effects.volume");
+private var emit(text) => print("{str}",text);
+
+private var snapshot(stage,pool,tick) => {
+    emit("{\"tick\":");
+    print("{num}",tick);
+    emit(",\"dropped\":");
+    print("{num}",stage.dropped());
+    emit(",\"data\":[");
+    for (i in 0..pool.active()) {
+        if (i>0) emit(",");
+        const j=i*24;
+        const v=volume.sample(pool.data,j);
+        print("{num},{num}",pool.contacts.tags.get(i),num(pool.data.get(j+8)));
+        for (k in [0,4,8]) print(",{double},{double},{double},{double}",v[k],v[k+1],v[k+2],v[k+3]);
+    }
+    emit("]}");
+}
+
+/** Engine-derived samples for the browser editor and offline tools.
+ * Every row has emitter index, type and the 12 physical volume parameters.
+ * @param source Effect document text.
+ * @param seconds Duration to sample, or -1 to use the document duration.
+ * @param frames Maximum number of sampled frames.
+ * @param trigger Name of a manual emitter, or an empty string.
+ * @param machine Whether to print structured output.
+ * @return An error message, or an empty string on success.
+ */
+var sample(source,seconds,frames,trigger,machine) => {
+    var stage=import("engine.effects.stage").Stage();
+    if (!stage.plan.append(source,-1)) return stage.plan.error;
+    var pool=import("engine.effects.particles").Particles();
+    var world=import("engine.core.world").World();
+    if (!stage.reset(world,pool)) return "invalid emitter transforms";
+    if (trigger!="" && !stage.fire(world,pool,stage.plan.find(-1,trigger),[0.0,0.0,0.0]))
+        return "expected the name of a manual emitter";
+    const duration=seconds== -1.0 ? stage.plan.duration : seconds;
+    if (!(duration>=0.0 && duration<=60.0) || frames<1 || frames>181) return "invalid effect sampling range";
+    const last=program.ticks(duration);
+    const count=math.min(frames,last+1);
+    if (machine) {
+        emit("{\"version\":1,\"stride\":14,\"duration\":");
+        print("{double}",stage.plan.duration);
+        emit(",\"frames\":[");
+    }
+    for (f in 0..count) {
+        const tick=count==1 ? last : num(math.floor(double(last*f)/double(count-1)+0.5));
+        if (!stage.sample(world,pool,double(tick)/120.0)) return "cannot evaluate effect";
+        if (machine) {
+            if (f>0) emit(",");
+            snapshot(stage,pool,tick);
+        }
+    }
+    if (machine) emit("]}\n");
+    else print("Tenon effects | {num} emitters | {num} ticks | {num} active | {num} dropped\n",
+        stage.count(),last,pool.active(),stage.dropped());
+    return "";
+}

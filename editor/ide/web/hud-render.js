@@ -1,4 +1,4 @@
-import {el,url,toast,file} from './core.js'
+import {tr,el,url,toast,file} from './core.js'
 import {position,widgets} from './hud-data.js'
 
 let seq=0
@@ -22,7 +22,7 @@ export function faces(v,host){
                 document.fonts.add(face)
                 host.style.setProperty('--hud-'+key,name)
                 if(v.data)v.canvas.reflow()
-            }).catch(()=>{if(refs.get(key)?.face===face)toast('浏览器无法预览字体 · '+next,'error')})
+            }).catch(()=>{if(refs.get(key)?.face===face)toast(tr('浏览器无法预览字体 · ','Cannot preview font · ')+next,'error')})
         }
     }
     return {apply,dispose(){
@@ -74,8 +74,8 @@ export function element(w){
         if(file('assets/'+w.src)){
             img.src=url('media','assets/'+w.src)
             if(w.color&&w.color.toLowerCase()!=='#ffffff'){
-                // Multiplicative tint with preserved alpha. Use an inline
-                // matrix so that an image's transparent border stays empty.
+                /** Multiplicative tint with preserved alpha. Use an inline
+                 * matrix so that an image's transparent border stays empty. */
                 const name='hud-tint-'+w.id
                 const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
                 const filter=document.createElementNS(svg.namespaceURI,'filter')

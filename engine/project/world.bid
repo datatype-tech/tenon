@@ -1,0 +1,55 @@
+private var proc=import("std.process");
+private var cli=import("engine.project.sdk");
+
+/** Retain the stream and its active scene together across calls. */
+var Reader() => {
+    var w=import("engine.assets.regions").World();
+    /**
+     * Exercise the same streaming and scene assembly path as the game. A small preparation
+     * budget may need one step for every declaration, in addition to every encoded block.
+     * @param index Manifest order of the destination, already checked by the caller.
+     * @return Empty on success, otherwise a region-specific diagnostic.
+     */
+    var activate(index) => {
+        for (i in 0..196608) {
+            const status=w.advance(index,-1);
+            if (status==1 && w.current==index && w.ready()) return "";
+            if (status<0) return w.name(index)+": "+w.error;
+        }
+        return w.name(index)+": region preparation did not finish";
+    }
+
+    var select(filename,title) => {
+        if (!w.open(filename)) return w.error;
+        if (title=="") return this.activate(0);
+        for (i in 0..w.count()) if (w.name(i)==title) return this.activate(i);
+        return "unknown region "+title;
+    }
+}
+
+var execute() => {
+    if (proc.argc()!=3 || !proc.arg(2).ends_with(".tnw"))
+        return cli.error("expected tenon world FILE.tnw");
+    var reader=Reader();
+    if (!reader.w.open(proc.arg(2))) return cli.error(reader.w.error);
+    var maxEntities=0;
+    var maxMaterials=0;
+    var maxBytes=0;
+    for (i in 0..reader.w.count()) {
+        const error=reader.activate(i);
+        if (error!="") {
+            reader.w.close();
+            return cli.error(error);
+        }
+        const count=reader.w.scene.world.count();
+        const materials=reader.w.scene.material_count();
+        const resident=reader.w.metric(0);
+        if (count>maxEntities) maxEntities=count;
+        if (materials>maxMaterials) maxMaterials=materials;
+        if (resident>maxBytes) maxBytes=resident;
+    }
+    print("Tenon | {num} regions | peak {num} entities | {num} materials | {num} resident bytes\n",
+          reader.w.count(),maxEntities,maxMaterials,maxBytes);
+    reader.w.close();
+    return 0;
+}

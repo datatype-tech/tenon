@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
+import {mask} from '../../editor/ide/web/symbols.js'
 import {state as S} from '../../editor/ide/web/core.js'
 import {statements,atCursor,locate,plan} from '../../editor/ide/web/bid-statements.js'
 
-// The only new instructions belong between complete statements in blocks.
+/** The only new instructions belong between complete statements in blocks. */
 const path='main.bid'
 const text=String.raw`private var v=1;
 var Unit()=>{
@@ -33,7 +34,13 @@ function load(source){
     S.sources={[path]:source}
     return statements(path)
 }
+const doc='/** Debugging } ) 🌊\r\n * "quotes" // { var wrong()=>{\r\n * @param n integer\r\n */\r\n'
+assert.equal(mask(doc+text).slice(0,doc.length),doc.slice(0,-2).replace(/[^\n]/g,' ')+'\r\n')
+assert.deepEqual(load(doc.slice(0,-5)+'var test()=>{ go(); }'),[])
+const documented=load(doc+text)
 const list=load(text)
+assert.deepEqual(documented.map(p=>[p.owner,p.from-doc.length,p.line-4]),
+    list.map(p=>[p.owner,p.from,p.line]))
 assert.deepEqual(list.map(p=>p.line),[7,7,8,11,13,14,14,15,15,15,15,16,20,21,21,22])
 const call=atCursor(path,21,text.indexOf('unit.act'))
 assert.equal(call.snippet,'print(unit.act(3));')

@@ -5,6 +5,7 @@ void tvt_release(TexPool* p) {
         return;
     for (uint32_t i = 0; i < p->n; ++i)
         tvt_close(p->images[i]);
+    page_feedback_bind(&p->feedback, NULL);
     free(p->joined);
     free(p);
 }
@@ -28,7 +29,8 @@ int32_t tenon_texture_stream(int64_t id, int32_t material, int32_t slot, const c
         img = tvt_open(path, srgb);
         if (!img)
             return 0;
-        uint32_t roots = (uint32_t)mip_size(img->mips[img->level].width, img->mips[img->level].height);
+        uint32_t roots =
+            (uint32_t)mip_size(img->mips[img->level].width, img->mips[img->level].height);
         unsigned pages = img->tiles ? img->tiles->count : 0;
         roots += pages;
         if (roots + p->roots > MAX_TEXELS - a->count || pages + p->pages > TVT_PAGES) {
@@ -36,6 +38,8 @@ int32_t tenon_texture_stream(int64_t id, int32_t material, int32_t slot, const c
             return 0;
         }
         if (img->tiles) {
+            img->tiles->base = p->pages;
+            img->tiles->image = p->n;
             img->tiles->material = (unsigned)material;
             img->tiles->slot = (unsigned)slot;
         }
@@ -69,7 +73,7 @@ void tvt_keep(TexPool* p, uint32_t from, uint32_t to, uint32_t count) {
         last[-1].dst + last[-1].bytes == to * 4) {
         last[-1].bytes += count * 4;
     } else if (p->updates.count < sizeof(p->ranges) / sizeof(*p->ranges)) {
-        // Overflow is safe. Unlisted spans are sent from the host.
+        /** Overflow is safe. Unlisted spans are sent from the host. */
         *last = (TexKeep){from * 4, to * 4, count * 4};
         ++p->updates.count;
     }
@@ -101,7 +105,7 @@ bool tvt_join(Atlas* a) {
         }
         TvtMip top = img->mips[img->level];
         uint32_t total = (uint32_t)mip_size(top.width, top.height);
-        // Both incarnations end with the same immutable coarse levels.
+        /** Both incarnations end with the same immutable coarse levels. */
         uint32_t overlap = total < img->published ? total : img->published;
         uint32_t old = img->offset + img->published - overlap;
         uint32_t next = cursor + total - overlap;
@@ -121,14 +125,14 @@ bool tvt_join(Atlas* a) {
         for (unsigned s = 0; s < MAP_COUNT; ++s) {
             TvtImage* img = p->links[m][s];
             if (img) {
-                // For virtual images keep the original dimensions and texel
-                // footprint. The page table resolves missing detail, even
-                // when the highest resident mip has an odd parent width.
+                /** For virtual images keep the original dimensions and texel
+                 * footprint. The page table resolves missing detail, even
+                 * when the highest resident mip has an odd parent width. */
                 TvtMip mip = img->mips[img->tiles ? 0 : img->level];
                 Texture* t = &a->maps[m][s];
                 *t = (Texture){img->offset, mip.width, mip.height, t->flags | MAP_PROJECT};
                 if (img->tiles)
-                    t->flags |= MAP_TILED;
+                    t->flags |= MAP_TILED | (img->tiles->feedback ? MAP_FEEDBACK : 0);
             }
         }
     p->dirty = false;
@@ -138,14 +142,30 @@ bool tvt_join(Atlas* a) {
 
 int64_t tenon_texture_metric(int64_t id, int32_t key) {
     Atlas* a = get_atlas(id);
-    if (!a || (unsigned)key > 15)
+    if (!a || (unsigned)key > 18)
         return -1;
     TexPool* p = a->pool;
     if (!p)
         return 0;
-    const uint64_t data[] = {p->resident * 4, p->budget * 4, p->read, p->promotions,
-                             p->drops, p->pending, p->spent, p->n, p->failures, p->limited,
-                             p->roots * 4, p->cursor, p->pages * 4, p->loaded, p->wanted, p->denied};
+    const uint64_t data[] = {p->resident * 4,
+                             p->budget * 4,
+                             p->read,
+                             p->promotions,
+                             p->drops,
+                             p->pending,
+                             p->spent,
+                             p->n,
+                             p->failures,
+                             p->limited,
+                             p->roots * 4,
+                             p->cursor,
+                             (p->pages + p->headers) * 4,
+                             p->loaded,
+                             p->wanted,
+                             p->denied,
+                             p->sampled,
+                             p->prioritized,
+                             p->feedback ? p->feedback->words * 4 : 0};
     return (int64_t)data[key];
 }
 
@@ -153,6 +173,6 @@ int32_t tenon_texture_level(int64_t id, int32_t material, int32_t slot) {
     Atlas* a = get_atlas(id);
     if (!a || !a->pool || (unsigned)material >= MAX_MATERIALS || (unsigned)slot >= MAP_COUNT)
         return -1;
-    TvtImage* img = a->pool->links[material][slot];
+    TvtImage* img = tvt_bound(a, (unsigned)material, (unsigned)slot);
     return img ? (int32_t)(img->tiles ? img->tiles->finest : img->level) : -1;
 }

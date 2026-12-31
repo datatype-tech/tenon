@@ -74,6 +74,26 @@ tenon render --scene assets/Yard.tnm --backend cpu --quality live --tone filmic 
 
 用 `--scene wind --clip Salute --lod 2 --backend cpu --quality live --width 384 --height 216 --fps 30 --frames 24 --profile` 做了三轮交替测试。两次构建共用同一发布版渲染库，仅切换月亮、星空、雾和辉光的执行路径。Bid 参考版与并行版的 `atmosphere` 耗时中位数分别为 26.60 和 1.55 毫秒，全帧分别为 49.09 和 24.18 毫秒。末帧 PNG 的 SHA-256 相同。此项不包含窗口交换、编码或播放音频。
 
+## 48 kHz 主输出处理
+
+[对照程序](../tools/audio_bench.c)将 1 秒输入送进 16 个节点，包含均衡、压缩、延迟和并行混合。它使用单线程进程 CPU 时间，计入输入填充和节点计算，不包含文件解码、声卡缓冲或游戏逻辑。
+
+```sh
+cc -std=c17 -O3 -Wall -Wextra -Werror -DTENON_PORTABLE -Iportable/src -Inative \
+  tools/audio_bench.c native/audio/process.c native/audio/program.c -lm -o /tmp/tenon-audio-bench
+/tmp/tenon-audio-bench /tmp/tenon-audio.pcm
+```
+
+每次测试指定一个新的输出路径。首轮保存三种布局的交错 float32 样本供 `cmp` 校验。交替执行两版各五轮，每轮预热一次，计入七次，合计各 35 次。下表为这台机器上处理一秒音频的中位数。
+
+| 声道 | 逐样本调用 fmin / fmax | 内联幅度限制 | CPU 时间降幅 |
+| --- | ---: | ---: | ---: |
+| 双声道 | 13.388 ms | 8.056 ms | 39.8% |
+| 5.1 | 35.948 ms | 10.820 ms | 69.9% |
+| 7.1 | 46.055 ms | 11.953 ms | 74.1% |
+
+三种布局合计 3,072,000 字节，输出逐字节一致。自动化用例 `audio.processors` 另行检查声道配对、延迟线边界、坏参数与清空历史。
+
 ## 读取流送开销
 
 完整 Linux 和轻量桌面播放器都能用 `--trace 采样.json` 记录帧事件。用 `tenon frames 采样.json -o 帧分析.html` 打开离线报告，对照镜头过界时的光追耗时、区域读取、几何页驻留、淘汰次数与纹理层级。重放时换用新文件名。原始文件中的时间单位为微秒，字节数按 1024² 换算成 MiB。
@@ -81,6 +101,19 @@ tenon render --scene assets/Yard.tnm --backend cpu --quality live --tone filmic 
 - `trace.args` 里的 `pageReads`、`pageEvictions` 和 `regions.readBytes` 是累计值。两帧相减可得期间开销。纹理统计只取当前场景绑定的图集。
 - `buffers.textureWritten` 和 `textureCopied` 区分本帧主机上传与设备内复用。完整 Vulkan 还给出 `pool.written`（顶点写入）、`binding`（单缓冲限制）和 `fixed`（不可回收缓冲）。这些只涵盖引擎记录的缓冲区。
 - 驱动支持堆预算查询时才显示 `heapBudget` 和 `heapUsage`。它们是驱动估算，包含引擎计数之外的占用。工具会忽略旧报告缺少的指标。
+
+### Vulkan 加速结构对照
+
+`--trace` 在 KHR 光追的 `trace.args.geometry` 中记录本帧实例数、构建与复用的面数、淘汰数、离场缓存字节和顶层复用状态。帧分析器里 `rtBuiltFaces` 包含原位更新，`rtRefit=1` 可以区分这种情况。全部复用时可能没有 GPU 构建时间戳。分组策略和内存限制见[跨区复用光追加速结构](regions.md#跨区复用光追加速结构)。
+
+```sh
+cmake --build build --target tenon_geometry_test
+ctest --test-dir build -R '^vulkan.geometry$' --output-on-failure
+TENON_SINGLE_BLAS=1 build/bin/tenon_geometry_test --benchmark > whole.csv
+build/bin/tenon_geometry_test --benchmark > grouped.csv
+```
+
+基准每次提交 8 块地形，共 65,536 个三角形。每段预热三次，记录十五次。四段依次为顶点不变、反复切换最后一个区块、持续修改最后一个区块和全部区块持续变形。`ms` 含差异检查、顶点上传、结构构建和等待队列完成。`cpu_ms` 是进程所有线程的 CPU 时间，多线程时可以大于经过的时间。测试不含着色、显示和模型解码。用同一驱动和线程数交替运行，比较分段中位数，最终仍应实测完整游戏的帧时间。
 
 ### 区域路线对照
 
@@ -144,147 +177,4 @@ bid build -O2 --root "$PWD" --link "$PWD/build/lib/libtenon_native.so" tests/bid
 /usr/bin/time -f '%M KiB' /tmp/tenon-level hall1600.tnm
 ```
 
-## 轻量客户端的三角形加速树
-
-Windows、Linux 轻量版和 Web 共用三角形 BVH。帧报告里的“BVH 深度”从根节点 0 开始，最高 40 层。“最大叶节点”是单个叶节点包含的最大面数，上限 8。空场景两者均为 0。遇到覆盖整张地图的地板、成排立柱和大量相同重心的面，构建器会继续分裂过大的节点。移动已有网格时，保持拓扑并从叶节点重新计算包围盒。
-
-用同一版本的播放器、相同镜头和一致的采样参数对照构建与追踪耗时。拆分后可能产生更多节点和额外的构建开销。若节点总量和追踪耗时都很高，用分区图检查重复加载的子关卡。主机端软件 Vulkan 的结果只适合做同机回归。
-
-#### 测量相交速度
-
-树构建器沿三个轴分别分桶，按表面积和三角形数挑选划分。CPU 直接遍历最近的子节点，只把待查的兄弟节点入栈。x86-64 的 SSE2 和 ARM64 的 NEON 同时测试两个相邻包围盒，保留标量实现。可用 `ctest --test-dir build -R 'platform.(bvh|rays)'` 验证树结构和 8192 条射线的最近命中与任意命中，包括移动顶点后重算包围盒。参考路径遍历全部三角形，使用相同的三角形求交公式。
-
-在同一 Linux 主机用 3 个追踪线程回放《子午庭》前 12 步，固定 `--width 320 --height 180 --rays native --aa taa --fx 2 --ticks 12 --stride 1 --demo --renderer software`。只统计首帧以外的追踪阶段，轮换五次，取每轮中位数的中位数。增加接触遮挡前为 125.75 毫秒，加入遮挡后为 149.99 毫秒，优化遍历与划分后为 97.87 毫秒。这组 121376 个三角形的首次建树约从 32 增至 55 毫秒。分辨率、光线数量和画质设置保持一致。
-
-在 768 × 432 的同机 SSAA4 首帧对照中，仅更换树划分与遍历方式，8 位 RGB 最大通道差在 CPU 为 2，软件 Vulkan 为 1。划分变化可能改变深度相等时命中的三角形。
-
-### 静态几何复用
-
-Windows、Linux 轻量客户端和网页逐段核对上一帧成功提交的网格。摄像机移动时，局部不变的几何可以原地保留。节点变换、网格修订、材质槽、投影 UV、细分等级或起始偏移变化都会使相应区段失效。只记录前 4096 次常规模型和形体提交。动态地形、临时几何和按页选择的面仍然单独提交。帧报告的 `retainedTriangles` 是本帧省去生成和顶点变换的三角形数。即使达到 100%，灯光、机位等变化也可能要求重新追踪。可运行[逐次编辑对照](../tests/portable/retained.py)检查各帧与独立生成的图像一致。
-
-下表用同一台 Linux 主机上的 CPU 光追回放对照引入这项优化前后的构建。固定 3 个追踪线程、320 × 180 输出、96 条横向样本、`aa=off` 和 `fx=2`，用于观察场景准备的开销。每组交替运行五轮，逐轮排除首帧，取场景准备和单帧各阶段合计的中位数、P95，再对五轮取中位数。单位为毫秒。最后一列包括首帧，按面数加权。每组十次末帧 PNG 完全相同。这些数据不预测设备在全高清分辨率下的帧率。
-
-| 回放与逻辑步间隔 | 场景准备 | 整帧 | 整帧 P95 | 复用面比例 |
-| --- | ---: | ---: | ---: | ---: |
-| 子午庭 120 步，每步 | 9.648 → 0.131 | 30.655 → 19.760 | 32.539 → 21.618 | 99.17% |
-| 序厅 120 步，每步 | 5.045 → 0.052 | 20.347 → 14.753 | 21.795 → 15.951 | 99.17% |
-| 子午庭 840 步，每 10 步 | 9.557 → 0.135 | 31.564 → 20.605 | 45.328 → 33.259 | 98.60% |
-
-用两个版本从同一份工程构建 `linux-live` 发布客户端，指定全新的输出目录。对照脚本也会检查通关输出和末帧校验值。可省略 `--expect` 来测试没有通关条件的工程。
-
-```sh
-python3 tools/compare_players.py before/game after/game -o measurements --ticks 840 --stride 10 --expect solved
-tenon frames measurements/before-0.json measurements/after-0.json -o compare.html
-```
-
-### 动态几何的局部更新
-
-若面数与顶点数都相同，重提交流程会跳过已保留的区段，逐字节核对其余区段。不到四分之一的面发生变化时，按需建立从面到叶节点、从子节点到父节点的映射，只更新受影响的分支。无法建立辅助表时仍可完整更新。每 16 次更新重新估算包围盒面积和叶节点遍历工作量，超过建树时的 1.35 倍才触发重建。
-
-对非分页网格，WebGPU 和 Vulkan 分别按字节区段更新顶点、面和树节点。两帧复用同一棵树时面序表无需重传。只接受设备上已驻留的上一版，新缓冲、漏交、拓扑重建及分页槽位切换会回退到完整写入或原有分页计划。测试覆盖[模拟显存写入与全树逐节点比对](../tests/native/motion.c)、[浏览器的版本错位](../tests/portable/buffers.mjs)和[几何编辑与实时画面对照](../tests/portable/retained.py)。
-
-可在《子午庭》副本的 `game/mechanism.bid` 中给 `update(scene,state)` 加入下列四行，测试一个带有多个子网格的摆动物体。
-
-```bid
-const at=alignment.bead(0);
-const id=scene.world.find("EastPendant");
-const point=m.add(at,[math.sin(state.ticks*0.12)*0.18,0.0,0.0]);
-if (!scene.world.set_local(id,m.transform(point,zero,unit))) return false;
-```
-
-固定 `--headless --no-audio --width 256 --height 144 --rays 96 --stride 1 --aa off --fx 1`，不加 `--demo`。本机 Linux 轻量客户端保留了 121376 个三角形中的 115860 个。一次 100 帧 CPU 回放中，排除首帧的加速树中位耗时从 4.05 降到 0.25 毫秒，最高值从 51.15 降到 0.60 毫秒。软件 Vulkan 连续 24 帧中的后 23 帧，`buffers.written` 合计从 291019552 降到 20813056 字节。分别用第 2 至 25 帧、47 至 51 帧及 64、99、100 帧的 CPU 结果对照完整更新和直接跳到目标帧重新建树，两组检查的最大通道差均为 0。
-
-## 同一项目比较 CPU、Vulkan 和 WebGPU
-
-先固定工程、回放、窗口尺寸、采样宽度、特效和抗锯齿。下面的命令把 120 个逻辑步分成 12 帧，每帧都绘制，包含初始化和末帧写盘。Vulkan 计算设备也可能是软件实现。测量时先记录设备名、驱动和是否有其它程序占用 GPU。
-
-```sh
-T=./build/bin/tenon
-$T init build/Orbit --template meridian
-$T build build/Orbit --target linux-live --release
-for mode in software gpu; do
-  time env TENON_SOFTWARE_THREADS=4 build/Orbit/build/linux-live/game \
-    --renderer "$mode" --no-audio --headless --demo --ticks 120 --stride 10 \
-    --width 800 --height 450 --rays 400 --fx 2 --aa fxaa --capture "build/$mode.png"
-done
-$T run build/Orbit --target web
-```
-
-在命令打印的地址末尾加 `?renderer=gpu&demo=1&ticks=120&stride=10&width=800&rays=400&aa=fxaa&fx=2&debug=1`。浏览器 F3 面板可导出 JSON。`cpu` 是主线程完成本帧计算和命令提交的时间，`ms` 是两次提交之间的时间。硬件支持时间戳查询时，`gpu.trace`、`gpu.estimate` 和 `gpu.resolve` 分别是光追、补齐缺失样本和后处理耗时。无需补齐时 `gpu.estimate` 为 0。异步执行可能重叠，不能把这些值全部相加。另用 `renderer=software` 比较 Wasm 光追。
-
-## 检查物体运动的画质和开销
-
-[Shuttle](../tests/portable/velocity.bid) 让 17 根黄铜细条横移并旋转，背景有一根深色立柱。在 Linux x86-64 上，输出 480 × 270，启用 `--demo --aa taa --fx 1 --stride 1`。将第 2 至 10 帧和各自的 960 × 540 原生 `ssaa4` 参考帧对比。参考帧按 2 × 2 区域对 RGB 平方取平均后开平方，每个目标像素对应 16 次测量。表中误差按全部 9 帧的 8 位 RGB 通道计算均方根。
-
-| 横向采样 | 只跟踪相机的旧版 | 跟踪物件 | 旧版单线程 CPU 毫秒 | 跟踪并复用后的 CPU 毫秒 |
-| --- | ---: | ---: | ---: | ---: |
-| 160 | 5.001 | 4.868 | 11.36 | 8.02 |
-| 240 | 3.856 | 3.606 | 21.37 | 14.10 |
-| 480 | 3.106 | 2.317 | 73.38 | 46.04 |
-
-旧版基于 `8ac8140`。用 `TENON_SOFTWARE_THREADS=1` 运行同一段 10 帧回放，预热一轮后交替测量 6 次，取每次进程用户态 CPU 时间除以 10 的中位数，含启动和场景更新。此指标不含等待时间。镜头移动、多处同时变形或发射额外光线时，实际节省的工作量会不同。用 `ctest --test-dir build -R 'platform.(velocity|hold|edge)|portable.velocity' --output-on-failure` 检查位移、阴影失效、边缘处理和停稳结果。
-
-还可以只切换 Vulkan 计算光追的直接光照复用，保持两版都有物件重投影。在 llvmpipe 单线程软件设备上，320 × 180、特效 1、原生采样第 4 至 10 帧的 `gpuUs.trace` 中位数从 91.98 降至 67.12 毫秒。横向采样 160 时从 26.07 降至 21.93 毫秒。各预热一轮，交替测量 4 轮再取中位数，只统计光追阶段。特效 2 不复用此类光照。软件设备的成绩无法预测独立显卡表现。
-
-## 检查相机运动的画质
-
-[测试场景](../tests/portable/refine.bid)包含反光球体、细斜杆和地面。第 8 至 12 步缓慢移动透视相机，以第 12 步的原生 `ssaa4` 结果为参照，逐像素计算 8 位 RGB 绝对误差的均值。固定 320 × 180 输出和 `rays=160`，本机 CPU 直接跳至第 12 步时误差为 0.593，连续更新 TAA 时为 0.463。软件 Vulkan 的对应结果为 0.557 和 0.432。第 16 步停稳后的结果与同位置直接按原生宽度采样的一帧 TAA 相同。第 17 步跳切后，末帧与单独绘制目标机位相同。
-
-同一场景以 384 × 216 输出、`aa=off`、`rays=96` 比较静止时的逐帧补齐。以相同场景的原生采样为参考，本机 CPU 首帧直接复制每块的样本，误差为 0.926。用实际落点和深度做重建后，首帧为 0.727，第 2 帧为 0.519，第 4 帧为 0.339，第 16 帧为 0。第 2 帧的实测点形成旋转 45 度的方格，这一帧按两条对角线插值。测试还会检查前 6 帧中每个已追踪的像素没有被改写，另用 119、134、182 三档横向射线数覆盖不等宽的小块。
-
-这是单一合成场景的对照，不能推断任意场景下的视觉效果。执行 `ctest --test-dir build -R portable.refine --output-on-failure` 可检查相同的运动、停稳和跳切。构建时开启 `TENON_PORTABLE_TESTS`，加 `TENON_TEST_RENDERER=gpu` 可同时验证计算光追。
-
-## 运动、静止和过载
-
-- **移动相机**时，先检查 `rays` 和 `fx`。几何处理时间过长时，检查 `pages` 记录的页数、字节和待加载量，再调整 `detail-px` 和资源的页预算。
-- **镜头停稳**后，按 `film.coverage`、`film.passes` 和 `film.cached` 分组。首次采样、逐帧补齐、复用场景结果的工作量不同。若画面持续出现低分辨率，检查水面、灯光、粒子或物体变换是否一直在更新。
-- **实际交互**时，去掉 `ticks` 和 `stride`。`deferred` 表示两帧间因 GPU 忙碌而跳过绘制的模拟步数。自动采样会改变工作量，比较算法时应显式指定 `rays`。浏览器的后备软件设备和硬件独显应分别测量。
-
-检查[分帧采样与历史失效](../tests/portable/refine.py)、[输入与绘制时序](../tests/portable/clock.mjs)和[缓冲上传量](../tests/portable/compute.mjs)。也可以直接观察交互展厅的真实引擎测试。
-
-```sh
-$T init build/Exhibits --template showcase
-$T build build/Exhibits --target web --release
-TENON_BROWSER_TIMES=1 TENON_TEST_RENDERER=gpu node tests/portable/browser.mjs build/Exhibits/build/web showcase
-```
-
-逐帧日志依次为帧号、逻辑步、当前等待阶段的累计毫秒数和距上次观察到进度的毫秒数。测试使用 Chrome 软件适配器，含脚本、编译和调度开销。面板字段与调参范围见[实时光追](live-rays.md)。
-
-## 检查贴图需求
-
-将 `samples/meridian/assets/mossy_cobblestone` 中三张 1024 × 1024 图片分别烘为[虚拟贴图](mip-streaming.md#虚拟贴图瓦片)，把反照率、法线和金属度与粗糙度贴到 3 × 3 × 0.02 的墙面上。材质比例 1，`mip_kib=17000`，`mip_blocks=256`。同一张线性数据图也用于环境遮蔽。以 189 × 105、每像素一次采样、零次反弹、关闭降噪、4 倍各向异性输出线性 PFM。
-
-| 镜头 | 当前高清瓦片数 | 含页表的驻留字节 |
-| --- | ---: | ---: |
-| 近景，垂直视场 16°，距中心面 0.37 | 72 | 1,249,260 |
-| 远景，垂直视场 48°，距中心面 1.01 | 60 | 1,052,652 |
-| 每帧环绕 36°，连续 6 帧 | 99、135、228、240、144、99 | 峰值 4,001,772 |
-| 请求完整精度与完整范围 | 1,020 | 16,781,292 |
-
-这组镜头和另外五组视角共 23 帧。在同一后端对比未分块图片和分块版本，CPU、软件 Vulkan 计算光追和软件 Vulkan 光追管线的所有 RGB 浮点数均一致。这里记录的是已解码贴图和虚拟页表，不包含编码缓存、上传中转和驱动分配。测试依赖足够的每帧读取额度。小预算、间接光照或其他视角仍需用实际游戏核对。可运行 `ctest --test-dir build -R 'tex_tiles|tex_motion' --output-on-failure` 复现[这些镜头](../tests/cli/tex_motion.py)并检查奇数分辨率与跨端移动窗口。
-
-## 碰撞与视线查询
-
-[第一人称控制器](first-person.md)用胶囊扫描检查脚下、墙面和头顶。共享物理按需为静态物件建立包围盒树，直接从动态列表读取运动对象。少于 24 个刚体时走线性扫描。索引依赖物理变换，游戏不必手动刷新。
-
-在这台 Linux x86-64 主机上，使用 GCC `-O3 -ffp-contract=off`。网格间隔 3 米，等比例使用随机朝向的盒、球和胶囊，每 43 个中有 1 个运动学对象。下表按 4 轮交替执行的单线程 CPU 时间中位数列出线性扫描与索引的开销。每轮、每组执行 15,000 次查询，时间包括生成查询与校验结果。所有组的命中编号、比例、法线和穿入深度摘要完全相同。
-
-| 物体数 | 静态视线，微秒 | 静态胶囊，微秒 | 两层胶囊，微秒 | 首次建树含第一次视线，毫秒 |
-| ---: | ---: | ---: | ---: | ---: |
-| 16 | 0.307 → 0.308 | 0.203 → 0.202 | 0.201 → 0.201 | 跳过建树 |
-| 64 | 0.919 → 0.256 | 0.398 → 0.252 | 0.405 → 0.251 | 0.017 |
-| 256 | 3.367 → 0.320 | 1.329 → 0.306 | 1.157 → 0.330 | 0.051 |
-| 1,024 | 12.964 → 0.421 | 5.523 → 0.365 | 4.254 → 0.467 | 0.143 |
-| 4,096 | 53.365 → 0.498 | 24.163 → 0.437 | 22.723 → 1.077 | 0.675 |
-
-[基准程序](../tests/native/bench_queries.c)的三个参数是格子边长、每组查询数和重复数。以下命令在仓库根目录运行，要求 CMake 已启用测试。它测量本机共享求解器，不包含 Jolt、Bid 调用、渲染或浏览器开销。频繁修改整片静态地形、动态刚体占比更高或视线穿过大量重叠包围盒时，成本会增加。
-
-```sh
-cmake --build build --target tenon_test_contacts
-cc -std=gnu17 -O3 -ffp-contract=off -Inative tests/native/bench_queries.c \
-    -Lbuild/lib -ltenon_test_contacts -lm -o build/bench_queries
-for side in 4 8 16 32 64
-do
-    LD_LIBRARY_PATH=build/lib build/bench_queries "$side" 15000 4
-done
-```
+跨平台的加速树、画面收敛、流送和碰撞测试见[轻量客户端性能与画质测量](performance-portable.md)。

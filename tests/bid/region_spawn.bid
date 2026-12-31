@@ -1,0 +1,106 @@
+private var test=import("std.test");
+private var core=import("engine.core.world");
+private var memory=import("engine.core.domain");
+private var state=import("engine.assets.carry");
+private var m=import("engine.core.math3");
+private var p=import("engine.physics.world");
+private const zero=[0.0,0.0,0.0];
+
+private var cell(slot) => {
+    var world=core.World();
+    if (slot>=0) {
+        world.spawn("Bronze",0);
+        world.finishes.put("Bronze",slot);
+    }
+    return world;
+}
+
+/** Recreate a primitive only if the new cell can satisfy the full recipe. */
+private var migrate() => {
+    var a=cell(0);
+    var b=cell(5);
+    var gap=cell(-1);
+    var blocked=cell(3);
+    var flat=cell(2);
+    var domain=memory.Domain();
+    var history=state.State();
+    var pose=m.identity();
+    pose[3]=17.5;
+    test.assert(history.track("Door","world",true),"declared actor");
+    const door=a.spawn("Door",0);
+    const other=b.spawn("Door",0);
+    test.assert(history.spawn(domain,a,"Door","box","Bronze",pose,0,false)<0,"reserved name");
+    test.assert(history.spawn(domain,a,"Coin","plane","Bronze",pose,16,false)<0,"segments require a curve");
+    test.assert(history.spawn(domain,a,"Coin","sphere","Paint",pose,16,false)<0,"missing finish");
+    test.assert(history.spawn(domain,a,"Coin","model","Bronze",pose,0,false)<0,"unsupported mesh");
+    test.assert(history.spawn(domain,a,"Coin","sphere","Bronze",pose,9,false)<0,"invalid segment count");
+    test.assert(history.count()==1 && a.find("Coin")== -1,"failed creations are atomic");
+    const id=history.spawn(domain,a,"Coin","sphere","Bronze",pose,16,false);
+    test.assert(id>0 && a.transform(id)[3]==17.5 && history.count()==2,"initial pose");
+    test.assert(history.spawn(domain,a,"Coin","box","Bronze",pose,0,false)<0,"no duplicate");
+    pose[3]=31.0;
+    a.show(id,false);
+    a.set_local(id,pose);
+    a.set_local(door,pose);
+    history.transfer(a,gap);
+    test.assert(gap.find("Coin")== -1 && history.skipped==1 && history.status("Coin")== -1,"deferred");
+    const marker=blocked.spawn("Coin",0);
+    history.transfer(gap,blocked);
+    test.assert(history.skipped==1 && blocked.find("Coin")==marker && blocked.enabled(marker) &&
+        blocked.kind(marker)=="group" && blocked.transform(marker)[3]==0.0,"authored collision untouched");
+    flat.set_local(0,m.transform(zero,zero,[1.0,0.0,1.0]));
+    history.transfer(blocked,flat);
+    test.assert(flat.find("Coin")== -1 && history.skipped==1,"singular root leaves no ghost");
+    history.transfer(flat,b);
+    const restored=b.find("Coin");
+    test.assert(history.restored==2 && history.skipped==0 && b.transform(other)[3]==31.0,"sibling restored");
+    test.assert(restored>0 && !b.enabled(restored) && b.material(restored)==5 && b.segments(restored)==16 &&
+        b.kind(restored)=="sphere" && b.transform(restored)[3]==31.0,"recover across unavailable cells");
+    test.assert(!history.despawn(b,"Door") && !history.despawn(b,"Unknown"),"authored actors survive");
+    test.assert(history.despawn(b,"Coin") && !history.despawn(b,"Coin") && !b.valid(restored),"retire");
+    test.assert(history.spawn(domain,b,"Coin","box","Bronze",pose,0,true)<0,"motion policy fixed");
+    const reused=history.spawn(domain,b,"Coin","box","Bronze",pose,0,false);
+    test.assert(reused>0 && history.count()==2 && b.enabled(reused) && b.kind(reused)=="box","slot reuse");
+    b.destroy(reused);
+    const replacement=b.spawn("Coin",0);
+    var last=cell(4);
+    history.transfer(b,last);
+    test.assert(replacement!=reused && b.valid(replacement) && last.find("Coin")== -1 &&
+        history.status("Coin")==0,"external destroy never adopts a replacement");
+    history.clear();
+    test.assert(history.count()==0 && history.track("Coin","world",true),"reset");
+}
+
+/** Bindings are gameplay-owned even when the world owns the visual entity. */
+private var motion() => {
+    var a=cell(0);
+    var b=cell(1);
+    var c=cell(2);
+    var domain=memory.Domain();
+    var history=state.State();
+    var solver=p.Space();
+    test.assert(solver.open_shared(zero),"solver");
+    const id=history.spawn(domain,a,"Ball","sphere","Bronze",m.identity(),0,true);
+    const key=solver.sphere(p.dynamic,zero,0.5,1.0);
+    test.assert(id>0 && history.bind_body(a,"Ball",solver,key),"bind runtime actor");
+    solver.velocity(key,[2.0,0.0,0.0],zero);
+    const collision=b.spawn("Ball",0);
+    history.transfer(a,b);
+    test.assert(history.has_motion("Ball") && !history.bind_body(b,"Ball",solver,key),"no collision binding");
+    history.transfer(b,c);
+    const next=solver.sphere(p.dynamic,zero,0.5,1.0);
+    test.assert(history.bind_body(c,"Ball",solver,next) && solver.speed(next)[0]==2.0,"resume motion");
+    history.transfer(c,b);
+    test.assert(history.despawn(b,"Ball") && b.valid(collision) && !history.has_motion("Ball") &&
+        solver.motion(next)==p.dynamic,"retire pending actor");
+    var last=cell(5);
+    history.transfer(b,last);
+    test.assert(last.find("Ball")== -1 && history.skipped==0,"no resurrection");
+    solver.close();
+}
+
+var main() => {
+    migrate();
+    motion();
+    return test.report();
+}

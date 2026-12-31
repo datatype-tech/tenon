@@ -1,0 +1,15 @@
+#live-world select,#live-world input{min-width:0;width:100%}
+#live-world .row input[type=checkbox]{width:auto}
+#live-world .live-axes{display:grid;grid-template-columns:38px repeat(3,minmax(0,1fr));gap:4px;align-items:center}
+.live-axes input{padding-inline:4px;font:12px var(--mono);appearance:textfield}
+.live-axes input::-webkit-inner-spin-button{display:none}
+.live-axes input:nth-child(2){border-bottom-color:#ec8077}
+.live-axes input:nth-child(3){border-bottom-color:#83be79}
+.live-axes input:nth-child(4){border-bottom-color:#80abff}
+.live-transform{gap:6px}
+.live-hint{display:block;padding:10px 14px;line-height:1.6}
+.tree-row.live-hidden{opacity:.64}
+.world-point,.live-review{user-select:text;font-variant-numeric:tabular-nums}
+.live-review{max-width:100%;min-width:min(370px,76vw);overflow:auto;padding:16px 20px;gap:14px}
+.live-review span{white-space:pre-wrap;overflow-wrap:anywhere}
+.live-review>div{padding:10px 12px;background:var(--pane);border-radius:5px;gap:5px}

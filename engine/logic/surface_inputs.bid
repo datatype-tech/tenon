@@ -1,0 +1,54 @@
+private var c=import("std.collections");
+private var io=import("native.texture");
+
+/** Bind graph constants to named surface signals without keeping a handle to a streamed scene.
+ * Reapply active signals in declaration order after material switches and before tracing.
+ */
+var Bindings() => {
+    private var outputs=c.numbers();
+    private var names=c.strings();
+    private var widths=c.numbers();
+    private var touched=c.numbers();
+    private var queued=c.bools();
+
+    var add(output,field,component) => {
+        outputs.push(output);
+        names.push(import("engine.render.parameters").node_name(field,component));
+        widths.push(component==16 ? 1 : component-13);
+    }
+
+    /** Stage every compatible signal before baking. Different aliases of the same material
+     * therefore update its textures once. Absent nodes stay dormant until the next level.
+     */
+    var apply(scene,objects,active,values) => {
+        if (outputs.length()==0) return true;
+        const atlas=scene.image_id();
+        if (atlas<=0) return true;
+        for (id in touched) queued.set(id,false);
+        touched.clear();
+        for (i in 0..outputs.length()) {
+            const key=outputs.get(i);
+            if (!active.get(key)) continue;
+            const slot=scene.world.surface(objects.get(key));
+            const name=names.get(i);
+            const width=widths.get(i);
+            if (slot<0 || io.input(atlas,slot,name)!=(width==1 ? 1 : 3)) continue;
+            if (io.stage(atlas,slot,name,width,values.get(key),0.0,0.0)!=1) {
+                for (id in touched) io.apply(atlas,id,0);
+                return false;
+            }
+            while (queued.length()<=slot) queued.push(false);
+            if (!queued.get(slot)) {
+                touched.push(slot);
+                queued.set(slot,true);
+            }
+        }
+        var valid=true;
+        for (slot in touched) {
+            const state=io.apply(atlas,slot,valid ? 1 : 0);
+            if (state==1) scene.textures.painted();
+            if (state==0) valid=false;
+        }
+        return valid;
+    }
+}

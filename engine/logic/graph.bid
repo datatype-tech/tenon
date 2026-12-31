@@ -1,0 +1,116 @@
+private var list=import("std.collections");
+private var index=import("engine.core.name_index");
+private var schema=import("engine.logic.schema");
+private var std=import("std");
+
+/** Resolve string links, expression registers and per-entity outputs once, during project load. */
+var Graph() => {
+    var error="";
+    private var parsed=false;
+    private var ids=index.Index();
+    private var outputs=index.Index();
+    var names=list.strings();
+    var ops=list.strings();
+    var keys=list.strings();
+    var fields=list.strings();
+    var tests=list.strings();
+    var amounts=list.doubles();
+    var next=list.numbers();
+    var otherwise=list.numbers();
+    var events=list.numbers();
+    var variables=index.Index();
+    var labels=list.strings();
+    var sources=list.numbers();
+    var targets=list.numbers();
+    var objects=list.strings();
+    var channels=list.strings();
+    var components=list.numbers();
+    var transforms=list.numbers();
+    var surfaces=list.numbers();
+    var constants=import("engine.logic.surface_inputs").Bindings();
+    var variants=list.numbers();
+    var maps=list.numbers();
+
+    private var fail(reason) => { error=reason; return false; }
+    var layout=import("engine.logic.functions").Layout();
+    private var target(n) => {
+        if (n.op!="show" && n.op!="place" && n.op!="surface" && n.op!="variant" && n.op!="texture") return -1;
+        var channel=n.op=="show" ? "visible" : (n.op=="variant" ? "material" : n.field);
+        if (n.op=="texture") channel=n.slot;
+        const address=n.key+"."+channel;
+        if (!outputs.has(address)) {
+            outputs.put(address,objects.length());
+            var component= -1;
+            if (n.op=="surface") {
+                component=import("engine.render.parameters").signal(channel);
+                if (component<16) surfaces.push(objects.length());
+                else constants.add(objects.length(),channel,component);
+            } else if (n.op=="variant") variants.push(objects.length());
+            else if (n.op=="texture") {
+                maps.push(objects.length());
+                component=import("engine.render.parameters").map_slot(channel);
+            } else transforms.push(objects.length());
+            components.push(component);
+            objects.push(n.key);
+            channels.push(channel);
+        }
+        return outputs.get(address);
+    }
+
+    private var link(name,origin) => {
+        if (name=="") return -1;
+        const i=ids.get(name);
+        if (i<0 || ops.get(i)=="event" || ops.get(i)=="function" || ops.get(i)=="math" ||
+            layout.owners.get(i)!=layout.owners.get(origin)) return -2;
+        return i;
+    }
+    var parse(text) => {
+        if (parsed || text.bytes()>131072) return this.fail("graph already loaded or larger than 128 KiB");
+        parsed=true;
+        const root=std.result(import("std.json").parse(text));
+        if (!root.ok || !schema.fields(root.value,"|version|nodes|")) return this.fail("invalid graph");
+        var header=import("engine.tml.fields").Fields(root.value);
+        if (header.number("version",0.0)!=1.0 || !header.has("nodes")) return this.fail("expected version 1 and nodes");
+        const data=root.value.get("nodes");
+        if (data.kind()!="array" || data.length()>256) return this.fail("expected up to 256 nodes");
+        var links=list.strings();
+        for (i in 0..data.length()) {
+            var n=schema.Node();
+            const problem=n.read(data.at(i));
+            if (problem!="") return this.fail(n.id+": "+problem);
+            if (ids.has(n.id)) return this.fail(n.id+": duplicate node");
+            ids.put(n.id,i);
+            names.push(n.id);
+            ops.push(n.op);
+            keys.push(n.key);
+            fields.push(n.field);
+            tests.push(n.test);
+            amounts.push(n.amount);
+            links.push(n.next);
+            links.push(n.otherwise);
+            targets.push(this.target(n));
+            sources.push(-1);
+            const inputs=layout.pins.read(n,data.at(i));
+            if (inputs!="") return this.fail(n.id+": "+inputs);
+            const operands=layout.values.read(n,data.at(i));
+            if (operands!="") return this.fail(n.id+": "+operands);
+            layout.declare(n);
+            if (n.op=="event") events.push(i);
+        }
+        if (!layout.bind(ids,names,ops,keys,targets,sources)) return this.fail(layout.error);
+        for (i in 0..layout.globals) {
+            const key=layout.labels.get(i);
+            variables.put(key,i);
+            labels.push(key);
+        }
+        for (i in 0..ops.length()) {
+            const yes=this.link(links.get(i*2),i);
+            const no=this.link(links.get(i*2+1),i);
+            if (yes< -1 || no< -1) return this.fail(names.get(i)+": missing link, link to entry or cross-scope edge");
+            next.push(yes);
+            otherwise.push(no);
+        }
+        if (ops.length()>0 && events.length()==0) return this.fail("expected an event");
+        return layout.bounded(names,ops,next,otherwise) || this.fail(layout.error);
+    }
+}

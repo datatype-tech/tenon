@@ -1,5 +1,5 @@
-// Store y = y0 + dx*(x-x0) + dz*(z-z0) instead of an absolute
-// intercept. Subtraction around the anchor retains precision far from 0.
+/** Store y = y0 + dx*(x-x0) + dz*(z-z0) instead of an absolute
+ * intercept. Subtraction around the anchor retains precision far from 0. */
 private var c=import("std.collections");
 private var math=import("std.math");
 

@@ -21,13 +21,15 @@ static double density(double u, double v) {
 }
 
 V Sky::clouds(V d, V color) const {
-    if (w.cover <= 0 || d.y <= 0.007) return color;
+    if (w.cover <= 0 || d.y <= 0.007)
+        return color;
     const double f = 0.92 / (d.y + 0.074);
     double u = d.x * f + w.time * w.speed * 0.006;
     double v = d.z * f * 1.32 + w.time * 0.011;
     double q = density(u, v);
     double mask = smooth(0.71 - 0.44 * w.cover, 0.9 - 0.44 * w.cover, q) * smooth(0.01, 0.135, d.y);
-    if (mask < 0.002) return color;
+    if (mask < 0.002)
+        return color;
     double shadow = density(u + 0.097 * sun.x, v + 0.097 * sun.z);
     double edge = std::clamp((q - shadow) * 4 + 0.26, 0.0, 1.0);
     double silver = std::pow(std::max(0.0, dot(d, sun)), 9.0) * (0.58 + edge);
@@ -37,8 +39,8 @@ V Sky::clouds(V d, V color) const {
     return mix(color, cloud + mist * (w.flash * 0.65), mask * 0.96);
 }
 
-// Single scattering with a shadow ray toward the lamp at each sample.
-// Coordinate transforms and the material light use the same resolved slot.
+/** Single scattering with a shadow ray toward the lamp at each sample.
+ * Coordinate transforms and the material light use the same resolved slot. */
 static V beam(const Lighting& lighting, const Light& l, V eye, V d, double near, double far,
               const Climate& w) {
     const V offset = eye - xyz(l.position);
@@ -55,8 +57,9 @@ static V beam(const Lighting& lighting, const Light& l, V eye, V d, double near,
     for (int i = 0; i < steps; ++i) {
         double at, distance;
         const double intensity = tenon_beam_sample(&s, i, b, q, h, v, range2, l.cone.x, outer,
-                                                    w.density, w.fog_start, &at, &distance);
-        if (intensity <= 0) continue;
+                                                   w.density, w.fog_start, &at, &distance);
+        if (intensity <= 0)
+            continue;
         if (distance > 0.005 && lighting.blocked(eye + d * at, (offset + d * at) * (-1 / distance),
                                                  float(distance - 0.002)))
             continue;
@@ -67,14 +70,17 @@ static V beam(const Lighting& lighting, const Light& l, V eye, V d, double near,
 
 extern "C" int run_weather(Frame* frame) {
     const Scene& scene = frame->scene;
-    if (!frame->climate.active) return 1;
+    if (!frame->climate.active)
+        return 1;
     Sky sky(frame->climate);
     unsigned slots[MAX_LIGHTS], count = 0;
     for (unsigned i = 0; i < scene.light_count; ++i)
-        if (scene.lights[i].cone.z > 0) slots[count++] = i;
+        if (scene.lights[i].cone.z > 0)
+            slots[count++] = i;
     std::optional<Lighting> lighting;
     if (count) {
-        if (!cpu_prepare_scene(frame)) return 0;
+        if (!cpu_prepare_scene(frame))
+            return 0;
         lighting.emplace(*frame);
     }
     const Camera& c = scene.current;
@@ -84,22 +90,28 @@ extern "C" int run_weather(Frame* frame) {
         const V origin = forward + xyz(c.up) * (1 - (2 * y + 1.0) / scene.height);
         for (unsigned x = 0; x < scene.width; ++x) {
             auto& v = row[x].color_depth;
-            V d = c.origin.w ? forward : unit(origin + xyz(c.right) * ((2 * x + 1.0) / scene.width - 1.0));
+            V d = c.origin.w ? forward
+                             : unit(origin + xyz(c.right) * ((2 * x + 1.0) / scene.width - 1.0));
             V rgb;
-            if (v.w <= 0) rgb = sky.clouds(d, sky.sky(d, true));
+            if (v.w <= 0)
+                rgb = sky.clouds(d, sky.sky(d, true));
             else {
                 double distance = v.w / std::max(0.01, dot(d, forward));
-                double fog = 1.0 - std::exp(-sky.w.density * std::max(0.0, distance - sky.w.fog_start));
+                double fog =
+                    1.0 - std::exp(-sky.w.density * std::max(0.0, distance - sky.w.fog_start));
                 rgb = mix(xyz(v) * sky.grade, sky.fog(d), fog);
             }
             if (count) {
                 V eye = xyz(c.origin);
                 if (c.origin.w)
-                    eye = eye + (origin - forward) + xyz(c.right) * ((2 * x + 1.0) / scene.width - 1.0);
-                const double limit = v.w > 0 ?
-                    std::min(double(c.lens.w), v.w / std::max(0.001, dot(d, forward))) : c.lens.w;
+                    eye = eye + (origin - forward) +
+                          xyz(c.right) * ((2 * x + 1.0) / scene.width - 1.0);
+                const double limit =
+                    v.w > 0 ? std::min(double(c.lens.w), v.w / std::max(0.001, dot(d, forward)))
+                            : c.lens.w;
                 for (unsigned i = 0; i < count; ++i)
-                    rgb = rgb + beam(*lighting, scene.lights[slots[i]], eye, d, c.lens.z, limit, sky.w);
+                    rgb = rgb +
+                          beam(*lighting, scene.lights[slots[i]], eye, d, c.lens.z, limit, sky.w);
             }
             v = rgb.vec(v.w);
         }

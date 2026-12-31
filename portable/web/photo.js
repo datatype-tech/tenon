@@ -1,8 +1,8 @@
 import {pixels} from './pixels.js';
 import {sensor} from './sensor.js';
 
-// Borrow the frozen frame only while the Bid event pump is suspended.
-// A slice never retains a view of Wasm memory across an allocation.
+/** Borrow the frozen frame only while the Bid event pump is suspended.
+ * A slice never retains a view of Wasm memory across an allocation. */
 export function photography(game, runtime, english, workers, fail, gpu) {
     const el = id => document.getElementById(id);
     const dialog = el('studio'), image = el('exposure'), marker = el('target');
@@ -18,8 +18,8 @@ export function photography(game, runtime, english, workers, fail, gpu) {
     meter.setAttribute('aria-label', t('渲染进度','Rendering progress'));
     let ptr = 0, handle, focus = 0, started, samples, ready = false;
     let generation = 0, repaint = 0, running = false;
-    // Keep tracing independent of the frame rate of the live preview.
-    // Yield to input between slices and paint only a few times per second.
+    /** Keep tracing independent of the frame rate of the live preview.
+     * Yield to input between slices and paint only a few times per second. */
     const queue = new MessageChannel();
     queue.port1.onmessage = e => { if (e.data === generation) draw(); };
     function release() {

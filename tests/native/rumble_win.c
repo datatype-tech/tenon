@@ -1,4 +1,4 @@
-// Exercise the Windows timer with an in-memory motor sink, even on Wine.
+/** Exercise the Windows timer with an in-memory motor sink, even on Wine. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <xinput.h>

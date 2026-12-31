@@ -1,5 +1,6 @@
 #include "scene_delta.h"
 #include "retained.h"
+#include "neural.h"
 #include "velocity.h"
 
 static Point* vertices;
@@ -29,8 +30,8 @@ MeshDelta motion_packet(void) {
     return plan;
 }
 
-// Inputs arrive in ascending order. Merge almost adjacent writes, bounding
-// API call count even for random edits to a large skinned model.
+/** Inputs arrive in ascending order. Merge almost adjacent writes, bounding
+ * API call count even for random edits to a large skinned model. */
 void motion_record(Writes* list, uint32_t start, uint32_t end, uint32_t gap) {
     if (end <= start)
         return;
@@ -44,8 +45,8 @@ void motion_record(Writes* list, uint32_t start, uint32_t end, uint32_t gap) {
     list->spans[list->count++] = (PageSpan){start, end - start};
 }
 
-// A drawable may have changed even when most of its vertices did not.
-// Advance the shadow by exact comparisons, never by a probabilistic hash.
+/** A drawable may have changed even when most of its vertices did not.
+ * Advance the shadow by exact comparisons, never by a probabilistic hash. */
 static bool compare(Writes* list, const void* now, void* old, uint32_t first, uint32_t end) {
     bool changed = false;
     for (uint32_t i = first; i < end;) {
@@ -69,6 +70,10 @@ bool motion_same(const Point* p, int used, const Face* f, int total) {
     points.count = indices.count = affected.count = nodes.count = 0;
     matching = count == total && length == used && vertices && faces;
     if (!matching) {
+#ifdef TENON_COMPUTE
+        if (neural.active && vertices && p && used && length)
+            velocity_match(vertices, length, p, used);
+#endif
         bool empty = !count && !total;
         free(vertices);
         free(faces);
@@ -84,8 +89,8 @@ bool motion_same(const Point* p, int used, const Face* f, int total) {
         return empty;
     }
 
-    // A retained draw references only its own immutable vertex span.
-    // Compare just the gaps. An untracked gap may contain several meshes.
+    /** A retained draw references only its own immutable vertex span.
+     * Compare just the gaps. An untracked gap may contain several meshes. */
     int cursor = 0, vertex = 0, face = 0;
     for (;;) {
         Kept span;

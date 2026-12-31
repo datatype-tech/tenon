@@ -3,6 +3,8 @@
 #frame{position:relative;overflow:hidden;touch-action:none;cursor:default;flex:none}
 #frame[data-tool=orbit]{cursor:grab}
 #frame[data-tool=orbit]:active{cursor:grabbing}
+#frame[data-spawning=yes]{cursor:crosshair;outline:2px solid var(--accent)}
+#frame[data-spawning=yes] *{cursor:crosshair!important}
 #frame.grid:after{content:"";position:absolute;inset:0;pointer-events:none;background-size:33.33333% 33.33333%;
   background-image:linear-gradient(90deg,#ffffff4d 1px,transparent 1px),linear-gradient(#ffffff4d 1px,transparent 1px)}
 #photo,#outline{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none;-webkit-user-drag:none}
@@ -44,11 +46,23 @@
 .marquee{position:absolute;z-index:3;pointer-events:none;background:#f47d571f;border:1px solid #ff946f;color:#fff;
   line-height:22px;text-indent:6px;font-size:11px;text-shadow:0 1px 4px #161619;overflow:hidden;white-space:nowrap}
 .marquee.crossing{background:#599eff24;border:1px dashed #8fc5ff}
+.nav-options{overflow:auto;overscroll-behavior:contain;padding-right:2px}
+.nav-options>*{flex:none}
 .nav-options label{min-width:0;gap:6px}
 .nav-options select,.nav-options input{width:100%;min-width:0}
 .nav-options .nav-numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .nav-options .warning{color:var(--red)}
 .nav-options>.small{line-height:1.65}
+.nav-layered #route-slope{width:68px}
+.nav-layered>label{min-height:28px}
+.nav-layered>label .fill{text-align:right}
+.route-floors{background:var(--pane);border:1px solid var(--line);border-radius:5px;padding:7px 9px}
+.route-floors summary{cursor:pointer}
+.route-floors>input{margin:8px 0}
+.route-floors .scroller{max-height:min(20vh,155px);gap:1px}
+.route-floors label{padding:4px 2px}
+.route-floors label:hover{background:#ffffff09}
+.route-floors input[type=checkbox]{width:auto}
 #navigation-proxies{pointer-events:none;position:absolute;inset:0;z-index:2;width:100%;height:100%;fill:none;
   stroke-width:1.4;stroke:#72efd0;stroke-linejoin:round;filter:drop-shadow(0 1px 1px #0a19299c)}
 #navigation-proxies:empty{display:none}

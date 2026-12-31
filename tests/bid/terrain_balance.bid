@@ -2,7 +2,7 @@ private var test=import("std.test");
 private var math=import("std.math");
 private var c=import("engine.render.land.cut");
 
-// A narrow point of interest near a page corner forces long balancing chains.
+/** A narrow point of interest near a page corner forces long balancing chains. */
 private var Focus() => {
     var score(x,z,n) => {
         const dx=x+0.5*n-32771.0;

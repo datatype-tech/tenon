@@ -1,6 +1,6 @@
-// One outstanding GPU frame may overlap simulation. Once both presentation
-// slots are in flight, the live game still consumes controls and mixes sound.
-// A fixed-length recording or debugger step keeps its exact cadence.
+/** One outstanding GPU frame may overlap simulation. Once both presentation
+ * slots are in flight, the live game still consumes controls and mixes sound.
+ * A fixed-length recording or debugger step keeps its exact cadence. */
 export function clock(gpu, monitor, studio, keep, limit, stride) {
     let previous, lag = 0;
     document.addEventListener('visibilitychange', () => { previous = undefined; });
@@ -32,8 +32,8 @@ export function clock(gpu, monitor, studio, keep, limit, stride) {
     return advance;
 }
 
-// Count completed work, not CPU submission bursts. A moving window starts
-// over after a pause, a hidden tab or a backend change.
+/** Count completed work, not CPU submission bursts. A moving window starts
+ * over after a pause, a hidden tab or a backend change. */
 export function cadence() {
     const times=[];
     let backend;

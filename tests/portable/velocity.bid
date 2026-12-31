@@ -1,5 +1,5 @@
-// A rotating and translating low-contrast brass grille in front of a
-// high-contrast post. A teleport, a topology change and stops follow.
+/** A rotating and translating low-contrast brass grille in front of a
+ * high-contrast post. A teleport, a topology change and stops follow. */
 private const zero=[0.0,0.0,0.0];
 private const unit=[1.0,1.0,1.0];
 private var m=import("tenon.engine.core.math3");

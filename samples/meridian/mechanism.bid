@@ -66,8 +66,8 @@ var Mechanism() => {
         return true;
     }
 
-    // Evaluate directly at the requested tick so replays, skips and slow
-    // displays reach the same pose. A seated bead stays in its own socket.
+    /** Evaluate directly at the requested tick so replays, skips and slow
+     * displays reach the same pose. A seated bead stays in its own socket. */
     private var fit(world,i,age) => {
         if (age==poses.get(i)) return true;
         const id=pendants.get(i);

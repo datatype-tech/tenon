@@ -1,4 +1,4 @@
-// Keep the canvas, panel and key bindings usable on a touchscreen or a keyboard.
+/** Keep the canvas, panel and key bindings usable on a touchscreen or a keyboard. */
 export function shell(canvas, query, english, inspector) {
     fullscreen(canvas);
     const el = id => document.getElementById(id);
@@ -8,8 +8,8 @@ export function shell(canvas, query, english, inspector) {
         options.setAttribute('aria-expanded', 'false');
     };
     const tools=el('tools'), header=tools.closest('header');
-    // Menus open below a vertically centered title bar. Reserve exactly the
-    // remaining viewport height instead of assuming a fixed header offset.
+    /** Menus open below a vertically centered title bar. Reserve exactly the
+     * remaining viewport height instead of assuming a fixed header offset. */
     const fit = () => {
         const bottom = header.getBoundingClientRect().bottom;
         header.style.setProperty('--panel-room', Math.max(0, innerHeight-bottom-4)+'px');
@@ -110,8 +110,8 @@ export function shell(canvas, query, english, inspector) {
     },true);
 }
 
-// Count real decoded bytes. Keep streaming compilation and avoid a second copy
-// of packed assets. A compressed response's Content-Length is not its decoded size.
+/** Count real decoded bytes. Keep streaming compilation and avoid a second copy
+ * of packed assets. A compressed response's Content-Length is not its decoded size. */
 export async function loadModule(imports,file='./game.wasm') {
     const packed = document.getElementById('tenon-wasm');
     if (packed) {
@@ -148,8 +148,8 @@ export async function loadModule(imports,file='./game.wasm') {
 
 function fullscreen(canvas) {
     const full = document.querySelector('#fullscreen');
-    // Some embedded and mobile browsers deny fullscreen even during a
-    // user gesture. Keep the player usable at the full viewport size.
+    /** Some embedded and mobile browsers deny fullscreen even during a
+     * user gesture. Keep the player usable at the full viewport size. */
     const root = document.documentElement;
     const theater = () => root.classList.contains('tenon-full');
     function fit(enabled) {

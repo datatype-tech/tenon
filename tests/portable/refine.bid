@@ -1,5 +1,5 @@
-// A static scene with fine diagonals. In demo mode change a single
-// independent part of the state on each tick after the initial settle.
+/** A static scene with fine diagonals. In demo mode change a single
+ * independent part of the state on each tick after the initial settle. */
 private const zero=[0.0,0.0,0.0];
 
 var Game() => {

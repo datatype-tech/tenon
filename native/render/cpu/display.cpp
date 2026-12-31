@@ -30,12 +30,15 @@ extern "C" int32_t tenon_screen_color(int64_t id) {
     const unsigned w = image_width(f, f->display_pass), h = image_height(f, f->display_pass);
     if (f->display_count != size_t(w) * h)
         return 0;
+    const Vec4* linear = !albedo && f->resolved_width ? rt_resolved(f) : nullptr;
+    if (!albedo && f->resolved_width && !linear)
+        return 0;
     bool ok = tenon::rows(h, [&](unsigned y) {
         uint8_t* out = f->display + 3 * y * w;
         for (unsigned x = 0; x < w; x++) {
             size_t i = y * w + x;
             Vec4 p = albedo              ? f->pixels[i].albedo_distance
-                     : f->resolved_width ? f->resolved[i]
+                     : linear           ? linear[i]
                                          : f->pixels[i].color_depth;
             double r = p.x * gain, g = p.y * gain, b = p.z * gain;
             if (tone == 3)

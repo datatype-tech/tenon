@@ -18,7 +18,7 @@ var unit(a) => {
 var radians(degrees) => degrees * m.pi / 180.0;
 var tangent(degrees) => m.sin(radians(degrees)) / m.cos(radians(degrees));
 
-// Row-major affine 3x4 matrices, column vectors, +Y up.
+/** Row-major affine 3x4 matrices, column vectors, +Y up. */
 var identity() => [1.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0, 0.0,0.0,1.0,0.0];
 var point(t, v) => [
     t[0]*v[0]+t[1]*v[1]+t[2]*v[2]+t[3],
@@ -37,7 +37,7 @@ var compose(a, b) => {
     return result;
 }
 
-// Local XYZ Euler angles in degrees, then translation.
+/** Local XYZ Euler angles in degrees, then translation. */
 var transform(p, rot, size) => {
     const x = radians(rot[0]);
     const y = radians(rot[1]);

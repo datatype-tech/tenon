@@ -1,0 +1,54 @@
+private var test=import("std.test");
+private var m=import("engine.core.math3");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+private var near(a,b) => math.abs(a-b)<0.005;
+private var View() => {
+    var eye=[1.0,1.68,2.0];
+    var target=[2.0,1.68,2.0];
+}
+var main() => {
+    var s=import("engine.physics.world").Space();
+    var actor=import("engine.gameplay.first_person").Walker();
+    var spawn=import("engine.gameplay.entry").Entry();
+    var world=import("engine.core.world").World();
+    var view=View();
+    test.assert(s.open_shared(zero) && !spawn.find(s,actor,world,view,"{}"),"empty world");
+    const floor=s.box(0,[0.0,-0.25,0.0],[24.0,0.5,24.0],1.0);
+    test.assert(floor>0 && spawn.find(s,actor,world,view,"{}") && near(spawn.yaw,90.0) &&
+        near(spawn.foot[0],1.0) && near(spawn.foot[2],2.0) && near(spawn.foot[1],0.001),
+        "camera fallback");
+    view.eye=[1.0,1.4,2.0];
+    const lintel=s.box(0,[1.0,1.95,2.0],[6.0,0.2,6.0],1.0);
+    test.assert(lintel>0 && spawn.find(s,actor,world,view,"{}") && !spawn.fallback &&
+        near(spawn.foot[1],0.001),"low camera inside a room with standing clearance");
+    test.assert(s.remove(lintel),"clear lintel");
+    const root=world.spawn("Rig",0);
+    const start=world.spawn("PlayerStart",root);
+    test.assert(world.set_local(root,m.transform([5.0,0.0,1.0],[0.0,90.0,0.0],[1.0,1.0,1.0])) &&
+        world.set_local(start,m.transform([1.0,0.0,0.0],[12.0,0.0,0.0],[1.0,1.0,1.0])) &&
+        spawn.find(s,actor,world,view,"{}") && near(spawn.yaw,-90.0) && near(spawn.pitch,12.0) &&
+        near(spawn.foot[0],5.0) && near(spawn.foot[2],0.0),"parented spawn marker");
+    const ray="{\"eye\":[1,8,-3],\"direction\":[0,-1,0]}";
+    test.assert(spawn.find(s,actor,world,view,ray) && near(spawn.foot[0],1.0) &&
+        near(spawn.foot[2],-3.0) && near(spawn.pitch,-25.0) && !spawn.fallback,"viewport priority");
+    for (bad in ["[]","{","{\"eye\":[1,8,-3]}","{\"direction\":[1,0,0]}",
+        "{\"eye\":[0,1,2],\"direction\":[0,2,0]}","{\"eye\":[0,1,2],\"direction\":[0,1,0]}"])
+        test.assert(!spawn.find(s,actor,world,view,bad) && spawn.error!="","invalid or sky ray");
+    const wall=s.box(0,[0.0,1.0,0.0],[2.0,2.0,0.1],1.0);
+    test.assert(wall>0 && spawn.find(s,actor,world,view,
+        "{\"eye\":[0,1,5],\"direction\":[0,0,-1]}") && spawn.fallback &&
+        spawn.foot[2]>0.34 && near(spawn.foot[1],0.001),"back off wall");
+    const roof=s.box(0,[5.0,0.95,0.0],[4.0,0.1,4.0],1.0);
+    test.assert(roof>0 && !spawn.find(s,actor,world,view,"{}"),"no clearance below platform");
+    test.assert(s.remove(roof) && spawn.find(s,actor,world,view,"{}") && !spawn.fallback,
+        "valid after editing");
+    const water=world.spawn("ReturnHeight",root);
+    test.assert(world.set_local(water,m.transform([0.0,0.25,0.0],zero,[1.0,1.0,1.0])) &&
+        !spawn.find(s,actor,world,view,"{}") && !spawn.find(s,actor,world,view,ray) &&
+        spawn.error!="","prevent a spawn and reset loop below the water line");
+    test.assert(world.set_local(water,m.transform([0.0,-0.25,0.0],zero,[1.0,1.0,1.0])) &&
+        spawn.find(s,actor,world,view,ray),"lowered water line");
+    s.close();
+    return test.report();
+}

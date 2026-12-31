@@ -1,0 +1,39 @@
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var project=import("engine.render.clusters.select");
+
+/** Project the half-extents onto a camera axis. A thin wall behind the
+ * camera should not keep its finest texture just because its diagonal is long. */
+private var span(t,axis) => {
+    var n=0.0;
+    for (i in 0..3) n+=math.abs(t[i]*axis[0]+t[i+4]*axis[1]+t[i+8]*axis[2]);
+    return 0.5*n;
+}
+
+/** Demand is the largest projected diameter across the instances sharing a
+ * map. Keep a low-resolution mip tail for offscreen secondary ray hits. */
+var extent(world,id,pages,lens,scale) => {
+    const transform=world.transform(id);
+    var center=[0.0,0.0,0.0];
+    var radius=0.85;
+    if (world.kind(id)=="paged") {
+        const part=world.part(id);
+        if (part<0 || part>=pages.count()) return 0;
+        const b=pages.bounds(part);
+        center=[b[0],b[1],b[2]];
+        radius=b[3];
+    }
+    radius*=project.stretch(transform);
+    const p=m.sub(m.point(transform,center),lens.eye);
+    const z=m.dot(p,lens.forward);
+    const box=world.kind(id)=="box" || world.kind(id)=="cube";
+    const half=box ? span(transform,lens.forward) : radius;
+    var bound=radius;
+    if (lens.aperture>0.0 && lens.focus>0.0)
+        bound+=lens.aperture*(1.0+math.max(z+half,0.0)/lens.focus);
+    if (z+half<(lens.ortho ? lens.near : 0.0) || z-half>lens.far ||
+        project.outside(lens,p,z,bound,lens.right) || project.outside(lens,p,z,bound,lens.up))
+        return 0;
+    const depth=lens.ortho ? 1.0 : math.max(1e-6,math.max(lens.near,z-half));
+    return num(math.max(1.0,math.min(8192.0,2.0*radius*scale/depth+0.5)));
+}

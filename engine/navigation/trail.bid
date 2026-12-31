@@ -1,5 +1,5 @@
-// Lift the XZ funnel through each portal in order. Two coplanar triangles
-// need no waypoint between them. A change in slope must keep its crossing.
+/** Lift the XZ funnel through each portal in order. Two coplanar triangles
+ * need no waypoint between them. A change in slope must keep its crossing. */
 private var geo=import("engine.navigation.surface");
 private var c=import("std.collections");
 private var math=import("std.math");
@@ -66,8 +66,8 @@ var Trail() => {
         }
         this.add(s.lift(face,end),-1);
     }
-    // The A* predecessor chain is stored backwards. Split it at actions so
-    // the funnel cannot smooth through a closed wall, ladder or lift shaft.
+    /** The A* predecessor chain is stored backwards. Split it at actions so
+     * the funnel cannot smooth through a closed wall, ladder or lift shaft. */
     var build(s,links,first,origin,destination,passes) => {
         actions.clear(); points.clear(); distance=0.0;
         var cell=first; var start=origin;

@@ -1,4 +1,4 @@
-// Motion points from this pixel to the corresponding point in the previous frame.
+/** Motion points from this pixel to the corresponding point in the previous frame. */
 vec4 motion(Contact h, vec2 pixel) {
     if (s.history==0) return vec4(0.0,0.0,h.id,0.0);
     Camera c = s.previous;
@@ -9,6 +9,21 @@ vec4 motion(Contact h, vec2 pixel) {
     if (c.origin.w==0.0) xy /= max(z,1e-5);
     vec2 previous = (vec2(xy.x,-xy.y)*0.5+0.5)*vec2(s.width,s.height);
     return vec4(previous-pixel,h.id,z);
+}
+
+/** The environment is at infinity. Project a direction with the old field of view,
+ * discarding translation. Jitter is already present in both the ray and its pixel. */
+vec2 skyMotion(vec3 direction, vec2 pixel) {
+    if (s.history==0 || s.camera.origin.w!=0.0 || s.previous.origin.w!=0.0) return vec2(0);
+    Camera p=s.previous;
+    if (all(equal(p.forward.xyz,s.camera.forward.xyz)) &&
+        all(equal(p.right.xyz,s.camera.right.xyz)) &&
+        all(equal(p.up.xyz,s.camera.up.xyz))) return vec2(0);
+    float z=dot(direction,p.forward.xyz);
+    if (z<=1e-5) return vec2(0);
+    vec2 xy=vec2(dot(direction,p.right.xyz)/dot(p.right.xyz,p.right.xyz),
+                 -dot(direction,p.up.xyz)/dot(p.up.xyz,p.up.xyz))/z;
+    return (xy*0.5+0.5)*vec2(s.width,s.height)-pixel;
 }
 
 float rotated(uint seed,uint i,uint stride) {

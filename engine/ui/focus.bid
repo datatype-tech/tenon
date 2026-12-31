@@ -1,8 +1,8 @@
 private var c=import("std.collections");
 private var math=import("std.math");
 
-// The registry is shared between a game's layout and the platform input loop.
-// A pointer must be pressed and released over the same enabled item.
+/** The registry is shared between a game's layout and the platform input loop.
+ * A pointer must be pressed and released over the same enabled item. */
 var Focus() => {
     var events=import("engine.ui.events").Events();
     private var keys=c.strings();

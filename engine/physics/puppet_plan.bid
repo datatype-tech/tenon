@@ -1,0 +1,125 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var body=import("engine.physics.body_set");
+private var sk=import("engine.animation.skeleton");
+private var q=import("engine.animation.quaternion");
+
+const one=[1.0,1.0,1.0];
+
+var store(buffer,node,t) => {
+    for (i in 0..12) buffer.set(12*node+i,t[i]);
+}
+
+/** Remove a positive uniform bone scale without moving the joint centre. */
+var frame(t) => {
+    const x=[t[0],t[4],t[8]];
+    const k=math.sqrt(m.dot(x,x));
+    var out=m.identity();
+    for (i in 0..12) out[i]=i%4==3 ? t[i] : (k<1e-5 ? 0.0 : t[i]/k);
+    return out;
+}
+
+var Plan() => {
+    var root=m.identity();
+    var order=c.numbers();
+    var slot=c.numbers();
+    var handles=c.numbers();
+    var modes=c.numbers();
+    var toBody=c.doubles();
+    var toBone=c.doubles();
+    var pose=c.doubles();
+    var actual=c.doubles();
+    var global=c.doubles();
+    var scratch=c.doubles();
+    var parents=c.numbers();
+    var owner=0;
+    var error="";
+    private var fail(message) => { error=message; return false; }
+    var parent(node) => {
+        const id=parents.get(node);
+        return id<0 ? root : sk.read_matrix(global,12*id);
+    }
+    var compute(node,p,r) => {
+        const scale=sk.vec(pose,node*10+7);
+        const size=scale[0];
+        if (!(size>1e-6 && size<1e5 && math.abs(size-scale[1])<=1e-6*size &&
+              math.abs(size-scale[2])<=1e-6*size && q.dot(r,r)>1e-12)) return false;
+        const t=m.compose(this.parent(node),q.matrix(p,r,scale));
+        if (!body.rigid(frame(t))) return false;
+        store(global,node,t);
+        return true;
+    }
+    var capture(space) => {
+        if (owner<=0 || owner!=space.handle()) return false;
+        for (i in 0..handles.length()) {
+            const t=space.transform(handles.get(i),one);
+            if (!body.rigid(t)) return false;
+            store(actual,i,t);
+        }
+        return true;
+    }
+    var sample() => {
+        for (node in order) {
+            const start=node*10;
+            if (!this.compute(node,sk.vec(pose,start),q.read(pose,start+3))) return false;
+        }
+        return true;
+    }
+
+    /** Resolve names and cache both rest offsets. Only ancestors of driven nodes
+     * participate, so unrelated mesh transforms never constrain the controller. */
+    var setup(space,asset,rig) => {
+        const skeleton=rig.skeleton;
+        const count=skeleton.count();
+        if (!asset.bound(space) || count==0 || skeleton.fixed.length()!=count ||
+            skeleton.names.length()!=count || rig.pose.length()!=count*10+skeleton.targets.length())
+            return this.fail("expected live assembly and populated rig");
+        var sorted=c.numbers();
+        if (!sk.traversal(skeleton.parents,sorted)) return this.fail("invalid bone hierarchy");
+        parents=skeleton.parents;
+        pose=rig.pose;
+        root=asset.root;
+        owner=space.handle();
+        var used=c.bools();
+        for (i in 0..count) {
+            slot.push(-1);
+            used.push(false);
+            for (k in 0..12) global.push(0.0);
+        }
+        const rows=asset.bodies;
+        for (i in 0..rows.count()) {
+            const name=rows.bones.get(i);
+            if (name=="") continue;
+            const node=skeleton.bone(name);
+            if (node<0) return this.fail("missing bone "+name);
+            for (j in 0..count) if (j!=node && skeleton.names.get(j)==name)
+                return this.fail("ambiguous bone "+name);
+            slot.set(node,handles.length());
+            handles.push(rows.handles.get(i));
+            modes.push(rows.modes.get(i));
+            for (k in 0..12) {
+                actual.push(0.0); toBody.push(0.0); toBone.push(0.0); scratch.push(0.0);
+            }
+            var n=node;
+            while (n>=0 && !used.get(n)) {
+                if (skeleton.fixed.get(n)) return this.fail("expected TRS bone ancestry for "+name);
+                used.set(n,true);
+                n=parents.get(n);
+            }
+        }
+        if (handles.length()==0) return this.fail("no bone bindings");
+        for (node in sorted) if (used.get(node)) order.push(node);
+        if (!this.capture(space)) return this.fail("missing collider");
+        if (!this.sample()) return this.fail("expected positive uniform bone scales");
+        for (node in order) {
+            const i=slot.get(node);
+            if (i<0) continue;
+            const bone=frame(sk.read_matrix(global,node*12));
+            const t=m.compose(m.inverse(bone),sk.read_matrix(actual,i*12));
+            store(toBody,i,t);
+            store(toBone,i,m.inverse(t));
+        }
+        return true;
+    }
+}

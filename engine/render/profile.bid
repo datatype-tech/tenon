@@ -1,8 +1,8 @@
 private var time=import("std.time");
 private var math=import("std.math");
 
-// Wall time, including synchronisation and host transfers, per rendered frame.
-// The counters are shared so passing a Capture by value to game.draw is safe.
+/** Wall time, including synchronisation and host transfers, per rendered frame.
+ * The counters are shared so passing a Capture by value to game.draw is safe. */
 var Profile() => {
     private var bins=import("std.collections").doubles();
     var enabled=false;

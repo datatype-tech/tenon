@@ -1,0 +1,146 @@
+private var math=import("std.math");
+private var m=import("tenon.engine.core.math3");
+private var wing=import("wings");
+private var sim=import("battle");
+private const flat=[0.0,0.0,0.0];
+private var sizes=import("std.collections").doubles();
+private var slots=import("tenon.engine.core.name_index").Index();
+private const drones=["DroneA","DroneB","DroneC"];
+private const flashes=["FlashA","FlashB","FlashC"];
+
+/** Cache original dimensions once so a different render cadence cannot accumulate scale drift. */
+var open(world) => {
+    sizes.clear();
+    for (name in ["Ship","DroneA","DroneB","DroneC","EndA","EndB","Shield","Shot","Trail","Sight","Lock",
+        "Gyro","Orbit","Heart","Coolant"]) {
+        const id=world.find(name);
+        if (id<=0) return false;
+        const mat=world.local(id);
+        slots.put(name,sizes.length());
+        for (i in 0..3) {
+            const axis=[mat[i],mat[i+4],mat[i+8]];
+            sizes.push(math.sqrt(m.dot(axis,axis)));
+        }
+    }
+    return true;
+}
+
+/** Preserve the artist's dimensions while changing a rigid object's position and rotation. */
+private var place(world,name,pos,rot) => {
+    const id=world.find(name);
+    if (id<=0) return false;
+    const i=slots.get(name);
+    if (i<0) return false;
+    const size=[sizes.get(i),sizes.get(i+1),sizes.get(i+2)];
+    return world.set_local(id,m.transform(pos,rot,size));
+}
+private var show(world,name,on) => world.show(world.find(name),on);
+
+/** Rotate and scale a unit box between two world-space points without Euler angle singularities. */
+private var ray(world,name,a,b,size) => {
+    const id=world.find(name);
+    const dir=m.sub(b,a);
+    const side=m.unit([dir[2],0.0,-dir[0]]);
+    const right=m.mul(side,size);
+    const top=m.mul(m.unit(m.cross(dir,side)),size);
+    const mid=m.mul(m.add(a,b),0.5);
+    return world.show(id,true) && world.set_local(id,[
+        right[0],top[0],dir[0],mid[0],right[1],top[1],dir[1],mid[1],right[2],top[2],dir[2],mid[2]]);
+}
+
+private var danger(world,r) => {
+    const warm=r.warning()>0;
+    const fired=r.beam>0;
+    if (!show(world,"Warn",warm) || !show(world,"Beam",fired) ||
+        !show(world,"EndA",warm) || !show(world,"EndB",warm)) return false;
+    if (!fired && !warm) return true;
+    const emitter=wing.x(r.shooter);
+    if (fired) return ray(world,"Beam",[emitter,1.04,-3.08],[r.aim,0.68,3.28],0.031+r.beam*0.025);
+    const width=r.warning()>18 ? 0.037 : 0.08+0.023*math.cos(double(r.clock));
+    return ray(world,"Warn",[emitter,0.125,-3.08],[r.aim,0.125,3.28],width) &&
+        place(world,"EndA",[r.aim-1.18,0.14,3.28],flat) && place(world,"EndB",[r.aim+1.18,0.14,3.28],flat);
+}
+
+private var burst(world,r) => {
+    const remain=r.wave_fx-(r.finished ? r.idle : 0);
+    if (!show(world,"Burst",remain>0) || !show(world,"Spark",remain>0)) return false;
+    if (remain<=0) return true;
+    const time=1.0-double(remain)/27.0;
+    const outer=1.3+10.0*time;
+    const inner=outer*(0.77+0.16*time);
+    return world.set_local(world.find("Burst"),m.transform([r.center,0.37,2.4-4.6*time],flat,[outer,0.13,outer])) &&
+        world.set_local(world.find("Spark"),m.transform([r.center,0.55,2.4-4.6*time],flat,[inner,0.046,inner]));
+}
+
+private var shots(world,r) => {
+    if (!show(world,"Shot",r.bolt>0) || !show(world,"Trail",r.bolt>0)) return false;
+    if (r.bolt==0) return true;
+    const t=double(r.bolt)/double(r.flight);
+    const z= -3.08+t*5.3;
+    const y=1.04-0.28*t;
+    return place(world,"Shot",[r.muzzle,y,z],flat) && place(world,"Trail",[r.muzzle,y,z+0.61],flat);
+}
+
+private const chips=["Chip0","Chip1","Chip2","Chip3","Chip4","Chip5","Chip6","Chip7","Chip8","Chip9","Chip10","Chip11"];
+
+/** Compute fragment paths directly from the event tick, including simultaneous nova kills. */
+private var fragments(world,r) => {
+    for (i in 0..3) {
+        const age=r.clock+(r.finished ? r.idle : 0)-r.broken[i];
+        const active=r.broken[i]>=0 && age<24;
+        for (j in 0..4) {
+            const name=chips[4*i+j];
+            if (!show(world,name,active)) return false;
+            if (!active) continue;
+            const t=double(age)/60.0;
+            const angle=1.571*double(j)+0.56*double(i);
+            const radius=0.34+3.61*t;
+            const h=0.94+(1.36+0.73*j)*t-10.9*t*t;
+            const pos=[wing.x(i)+radius*math.sin(angle),h,-3.08+radius*math.cos(angle)];
+            const size=0.17-0.36*t;
+            const pose=m.transform(pos,[610.0*t,angle*57.3,437.0*t],[size,0.7*size,2.43*size]);
+            if (!world.set_local(world.find(name),pose)) return false;
+        }
+    }
+    return true;
+}
+
+/** After the last hit the molten crown cools and two gimbals lift the stabilised core. */
+private var finale(world,r) => {
+    for (name in ["Blast","Glow","Core"]) if (!show(world,name,!r.won)) return false;
+    for (name in ["Orbit","Gyro","Heart","Coolant"]) if (!show(world,name,r.won)) return false;
+    if (!r.won) return true;
+    const time=double(r.idle)/60.0;
+    const u=math.min(1.0,time*1.77);
+    const h= -0.54+u*u*(3.0-2.0*u)*2.1+0.16*math.sin(time*3.86);
+    const pos=[0.0,h,0.0];
+    return place(world,"Orbit",pos,[61.0,time*109.0,0.0]) &&
+        place(world,"Gyro",pos,[-63.0,time* -87.0,0.0]) &&
+        place(world,"Heart",pos,[35.26,time*97.0,45.0]) &&
+        place(world,"Coolant",[0.0,0.57,-7.82],flat);
+}
+
+/** The pilot banks into a turn. Enemy status lights and warning widths follow the simulation. */
+var pose(world,r) => {
+    const time=double(r.clock+r.idle);
+    var lock= -1;
+    for (i in 0..3) {
+        const alive=wing.health(i)>0;
+        if (!show(world,drones[i],alive) || !show(world,flashes[i],alive && wing.flashing(i))) return false;
+        if (!alive) continue;
+        const h=1.04+0.071*math.sin(0.056*time+double(i));
+        const tilt=wing.flashing(i) ? 12.0 : math.cos(0.043*time+double(i))*3.6;
+        if (!place(world,drones[i],[wing.x(i),h,-3.08],[0.0,-6.0*double(i-1),tilt])) return false;
+        if (math.abs(wing.x(i)-r.x)<=1.04) lock=i;
+    }
+    const shield=sim.shield() && !r.finished;
+    const y=0.68+0.042*math.sin(0.072*time);
+    const rot=r.blink>(r.finished ? r.idle : 0) ? 9.0*math.sin(time*2.0) : 0.0;
+    if (!show(world,"Shield",shield) || !show(world,"Sight",r.running) ||
+        !show(world,"Lock",lock>=0 && !r.finished)) return false;
+    if (shield && !place(world,"Shield",[r.x,y,3.28],[9.0*math.cos(0.2*time),0.0,0.0])) return false;
+    if (lock>=0 && !place(world,"Lock",[wing.x(lock),1.04,-3.08],[47.0,0.0,0.0])) return false;
+    return place(world,"Ship",[r.x,y,3.28],[2.0,r.speed* -78.0,r.speed* -171.0+rot]) &&
+        fragments(world,r) && finale(world,r) &&
+        place(world,"Sight",[r.x,0.12,0.03],flat) && danger(world,r) && burst(world,r) && shots(world,r);
+}

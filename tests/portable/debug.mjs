@@ -2,8 +2,8 @@ import {setTimeout as wait} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 
-// Break inside a 16-tick batch, export both the trigger and the next
-// single step. The host clock must return the 13 ticks it did not run.
+/** Break inside a 16-tick batch, export both the trigger and the next
+ * single step. The host clock must return the 13 ticks it did not run. */
 export async function checkpoint({load,script,capture,result}) {
     await load(1060,680,'?demo=1&debug=1&ticks=40&stride=16&width=384&rays=144&break=lantern:tick%3E%3D19');
     const tick=()=>script('+document.querySelector("canvas").dataset.ticks');
@@ -36,7 +36,7 @@ export async function checkpoint({load,script,capture,result}) {
     assert.match(end.result,/First light \| 40 ticks/);
 }
 
-// Use the real Asyncify pump, including a paused recording and a single step.
+/** Use the real Asyncify pump, including a paused recording and a single step. */
 export async function debug({load, script, call, capture, result}) {
     await checkpoint({load,script,capture,result});
     const key = async code => {
@@ -51,7 +51,7 @@ export async function debug({load, script, call, capture, result}) {
     await frames();
     assert.equal(await ticks(), tick);
     await key('F7');
-    // A queued GPU submission can outlive several browser repaint callbacks.
+    /** A queued GPU submission can outlive several browser repaint callbacks. */
     for (let i=0;i<800 && (await ticks())===tick;i++) await wait(50);
     await frames();
     assert.equal(await ticks(), tick+1);
@@ -117,8 +117,8 @@ export async function debug({load, script, call, capture, result}) {
             panel.bottom<=size.height && size.scrollWidth===size.width &&
             size.scrollHeight===size.height, JSON.stringify(size));
     }
-    // Interactive preferences persist per game. Fixed-tick captures above
-    // must neither read nor modify these values.
+    /** Interactive preferences persist per game. Fixed-tick captures above
+     * must neither read nor modify these values. */
     await load(800,500,'?width=256&no-audio=1');
     await script(`(() => {
         const f=document.querySelector('#display').elements;

@@ -66,8 +66,8 @@ var batch(frame,world,slots,config,fields,cut,joins,cap) => {
         } else slots.set(i*5+4,0);
         bit*=2;
     }
-    // Reserve one root per visible field before sharing the extra pages
-    // in proportion to demand. Cumulative rounding preserves the cap.
+    /** Reserve one root per visible field before sharing the extra pages
+     * in proportion to demand. Cumulative rounding preserves the cap. */
     var available=import("std.math").min(cap,api.batch(frame,mask));
     if (joins.begin(mask)) available=import("std.math").min(available,api.capacity(frame));
     if (available<visible) return false;

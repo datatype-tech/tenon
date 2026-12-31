@@ -3,13 +3,20 @@ private var math=import("std.math");
 
 private var circle(theta,y,radius) => [radius*math.cos(theta),y,radius*math.sin(theta)];
 
-private var strip(mesh,a,b,y0,y1,r0,r1,outward) => {
+private var strip(mesh,a,b,y0,y1,r0,r1,outward,u,v,repeat) => {
     const lo=circle(a,y0,r0);
     const hi=circle(a,y1,r1);
     const end=circle(b,y0,r0);
     const next=circle(b,y1,r1);
     const n0=circle(a,0.0,outward);
     const n1=circle(b,0.0,outward);
+    if (repeat>0.0) {
+        if (outward>0.0)
+            return mesh.patch(lo,hi,end,n0,n0,n1,u,repeat,u,0.0,v,repeat) &&
+                mesh.patch(end,hi,next,n1,n0,n1,v,repeat,u,0.0,v,0.0);
+        return mesh.patch(lo,end,hi,n0,n1,n0,u,repeat,v,repeat,u,0.0) &&
+            mesh.patch(end,next,hi,n1,n1,n0,v,repeat,v,0.0,u,0.0);
+    }
     if (outward>0.0)
         return mesh.triangle(lo,hi,end,n0,n0,n1) && mesh.triangle(end,hi,next,n1,n0,n1);
     return mesh.triangle(lo,end,hi,n0,n1,n0) && mesh.triangle(end,next,hi,n1,n1,n0);
@@ -28,12 +35,15 @@ private var cap(mesh,a,b,y,radius) => {
 
 var cylinder(mesh,hollow) => detailed(mesh,hollow,128);
 var detailed(mesh,hollow,segments) => {
+    const repeat=mesh.chart();
     const inner=hollow ? 0.48 : 0.0;
     for (i in 0..segments) {
         const a=math.pi*2.0*i/segments;
         const b=math.pi*2.0*((i+1)%segments)/segments;
-        if (!strip(mesh,a,b,-0.5,0.5,0.5,0.5,1.0)) return false;
-        if (hollow && !strip(mesh,a,b,-0.5,0.5,inner,inner,-1.0)) return false;
+        const u=repeat*i/segments;
+        const v=repeat*(i+1)/segments;
+        if (!strip(mesh,a,b,-0.5,0.5,0.5,0.5,1.0,u,v,repeat)) return false;
+        if (hollow && !strip(mesh,a,b,-0.5,0.5,inner,inner,-1.0,u,v,repeat)) return false;
         if (!cap(mesh,a,b,0.5,inner) || !cap(mesh,a,b,-0.5,inner)) return false;
     }
     return true;

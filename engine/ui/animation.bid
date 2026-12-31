@@ -7,7 +7,7 @@ var window(t,start,stop,fade) => {
     return smooth((t-start)/fade)*smooth((stop-t)/fade);
 }
 
-// Closed-form critically damped spring. Retargeting preserves velocity.
+/** Closed-form critically damped spring. Retargeting preserves velocity. */
 var Spring() => {
     var value=0.0;
     var speed=0.0;

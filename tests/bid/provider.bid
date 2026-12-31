@@ -37,6 +37,79 @@ var Output() => {
 
 private var draw(c,frame,s) => c.render(frame,s);
 
+/** Exercise camera cuts and changes of sampling period through copies of a live stage. */
+private var Sequence() => {
+    var samples=import("std.collections").doubles();
+    var supported() => true;
+    var evaluate(p) => {
+        if (p.index*3!=samples.length()) return false;
+        samples.push(p.jitter[0]);
+        samples.push(p.jitter[1]);
+        samples.push(p.reset ? 1.0 : 0.0);
+        for (y in 0..p.output_height) for (x in 0..p.output_width)
+            if (!p.put(x,y,[0.5,0.5,0.5])) return false;
+        return true;
+    }
+    var release() => {}
+}
+
+private var sequence(c,frame,s,ngx) => {
+    var recorder=Sequence();
+    c.width=4;
+    c.height=4;
+    if (!c.stage.attach(recorder)) return false;
+    c.stage.temporal=true;
+    c.stage.ngx=ngx;
+    c.stage.set_scale(0.5);
+    for (i in 0..22) {
+        if (i==4 && rt.reset_history(frame)!=1) return false;
+        if (i==16) c.stage.set_scale(1.0);
+        if (!draw(c,frame,s)) return false;
+        const phase=i<4 ? i : (ngx && i>=16 ? i-16 : i-4);
+        const expected=ngx ? import("engine.render.ngx").offset(phase,i>=16 ? 1.0 : 0.5) :
+            import("engine.render.temporal").offset(phase);
+        const samples=recorder.samples;
+        if (samples.get(i*3)!=expected[0] || samples.get(i*3+1)!=expected[1] ||
+            samples.get(i*3+2)!=(i==0 || i==4 ? 1.0 : 0.0)) return false;
+    }
+    c.stage.close();
+    return true;
+}
+
+/** Simulate a configured DLSS session to verify readback decisions without an RTX device. */
+private var storage(c,s) => {
+    const provider=import("engine.render.ngx");
+    var view=s.camera;
+    var sky=c.weather;
+    c.stage.output_only=true;
+    if (!provider.device_only(c,s,view,sky,false) || provider.device_only(c,s,view,sky,true))
+        return false;
+    c.monitor.visible=true;
+    if (provider.device_only(c,s,view,sky,false)) return false;
+    c.monitor.visible=false;
+    c.probes=true;
+    if (provider.device_only(c,s,view,sky,false)) return false;
+    c.probes=false;
+    c.denoise=true;
+    c.atrous=true;
+    if (provider.device_only(c,s,view,sky,false)) return false;
+    c.atrous=false;
+    c.shutter=90.0;
+    if (provider.device_only(c,s,view,sky,false)) return false;
+    c.shutter=0.0;
+    sky.active=true;
+    if (provider.device_only(c,s,view,sky,false)) return false;
+    sky.active=false;
+    s.atmosphere.enabled=true;
+    if (provider.device_only(c,s,view,sky,false)) return false;
+    s.atmosphere.enabled=false;
+    view.grade.exposure=1.0;
+    if (provider.device_only(c,s,view,sky,false)) return false;
+    view.grade.exposure=0.0;
+    c.stage.output_only=false;
+    return !provider.device_only(c,s,view,sky,false);
+}
+
 var main() => {
     test.assert(device.matches("nvidia",0x10de) && !device.matches("amd",0x10de),"NVIDIA vendor");
     test.assert(device.matches("amd",0x1002) && !device.matches("amd",0x8086),"AMD vendor");
@@ -47,6 +120,10 @@ var main() => {
     var p=Probe();
     const ngx=import("native.dlss");
     test.assert(c.stage.attach(upscale.DLSS())==(ngx.compiled()==1) && c.stage.attach(p),"provider support");
+    test.assert(ngx.open(0,-1,1,0,0,1280,720,0,0)==0 && ngx.dimension(0,0)==0,
+                "NGX preflight rejects a CPU or missing frame");
+    test.assert(ngx.open(2,-1,1,0,1,1280,720,0,0)==0 && ngx.open(2,-1,9,0,0,1280,720,0,0)==0,
+                "invalid preset and multiplier");
     test.assert(ngx.create(0,-1)==0 && ngx.evaluate(-1,0.01,1)==0,"DLSS rejects non-Vulkan frames");
     const jitter=import("engine.render.ngx");
     for (i in 0..32) {
@@ -56,7 +133,9 @@ var main() => {
                     sample[1]> -0.5 && sample[1]<0.5,"DLSS subpixel cycle");
     }
     var s=import("samples.studio").build();
+    test.assert(storage(c,s),"CPU processing, debug attachments and raw film retain the host image");
     const frame=rt.create(0,-1);
+    test.assert(rt.begin_device(frame,25,25,1,1,0,42)==0,"CPU cannot omit host pixels");
     test.assert(draw(c,frame,s) && draw(c,frame,s),"resolve callback through value copies");
     test.assert(rt.reset_history(frame)==1 && c.render(frame,s),"camera cut");
     c.stage.close();
@@ -71,6 +150,8 @@ var main() => {
                 "output and AOV dimensions");
     test.assert(c.display(frame,0) && c.display(frame,1) && c.display(frame,0),"resize display buffer");
     c.stage.close();
+    test.assert(sequence(c,frame,s,false),"temporal sampling restarts after cut");
+    test.assert(sequence(c,frame,s,true),"DLSS sampling survives cuts and shorter cycles");
     rt.destroy(frame);
     s.release();
     return test.report();

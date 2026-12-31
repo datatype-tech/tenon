@@ -2,8 +2,8 @@
 #define TENON_PAGE_PRESSURE_H
 #include <stdint.h>
 
-// One sample belongs to one renderer. The portable player owns one scene,
-// whereas SDK tools may keep several independent GPU and CPU frames open.
+/** One sample belongs to one renderer. The portable player owns one scene,
+ * whereas SDK tools may keep several independent GPU and CPU frames open. */
 typedef struct {
     uint64_t binding, fixed, ordinary, reclaimable, budget, usage;
     uint32_t samples, target, cap, next, stable, seen;
@@ -24,9 +24,9 @@ static inline void tv_measure(TvPressure* p, uint64_t binding, uint64_t total, u
     ++p->samples;
 }
 
-// A heap estimate is advisory. Allow a small fraction of the headroom for
-// refinements and leave room for BVHs, new textures, staging and other users.
-// Count our current vertices once so allocating the pool does not halve it.
+/** A heap estimate is advisory. Allow a small fraction of the headroom for
+ * refinements and leave room for BVHs, new textures, staging and other users.
+ * Count our current vertices once so allocating the pool does not halve it. */
 static inline uint32_t tv_admit(TvPressure* p, uint32_t kib) {
     uint64_t bound = (uint64_t)TV_MAX_SLOTS * TV_SLOT_BYTES;
     if (p->binding) {
@@ -48,8 +48,8 @@ static inline uint32_t tv_admit(TvPressure* p, uint32_t kib) {
     uint32_t slots = (uint32_t)(bound / TV_SLOT_BYTES);
     if (!slots)
         slots = 1;
-    // Shrink immediately. Require sustained room before regrowing. Repeated
-    // queries during the same draw cannot advance the recovery counter.
+    /** Shrink immediately. Require sustained room before regrowing. Repeated
+     * queries during the same draw cannot advance the recovery counter. */
     if (!p->cap || p->target != kib || slots <= p->cap) {
         p->cap = slots;
         p->target = kib;

@@ -1,0 +1,143 @@
+private var m=import("tenon.engine.core.math3");
+private var p=import("tenon.engine.physics.world");
+private var math=import("std.math");
+private var length(v) => math.sqrt(m.dot(v,v));
+private var cap(x,n) => math.max(-n,math.min(n,x));
+private const names=["Gate1","Gate2","Gate3","Gate4","Gate5","Gate6","Gate7","Gate8","Gate9"];
+private const radius=0.42;
+
+/** Read hoop centres from the same editable TML that is drawn in each region.
+ * The shared solver is replaced in flight on both approaches to a new span.
+ */
+var Course() => {
+    var map=import("tenon.engine.assets.regions").World();
+    private var sim=p.Space();
+    private var ball=0;
+    private var points=import("std.collections").doubles();
+    var position=[0.0,0.42,0.0];
+    var velocity=[0.0,0.0,0.0];
+    var transfers=0;
+    var airborne=0;
+    var count() => 9;
+    var x(i) => points.get(3*i);
+    var y(i) => points.get(3*i+1);
+    var z(i) => points.get(3*i+2);
+    var lane(i) => this.x(i)< -0.9 ? -1 : (this.x(i)>0.9 ? 1 : 0);
+    var high(i) => this.y(i)>1.2;
+    var grounded() => position[1]<=radius+0.023 && velocity[1]<=0.2;
+    var distance(i) => i<this.count() ? position[2]-this.z(i) : position[2]+111.0;
+    var eta(i) => this.distance(i)/math.max(1.0,-velocity[2]);
+    var close() => {
+        map.close();
+        if (ball>0 || sim.handle()>0) sim.close();
+        ball=0;
+    }
+
+    private var gates(index) => {
+        const world=map.scene.world;
+        points.clear();
+        var behind=0.0;
+        for (i in 0..this.count()) {
+            const id=world.find(names[i]);
+            if (id<=0) return false;
+            const t=world.transform(id);
+            if (math.abs(t[3])>2.2 || t[7]<0.55 || t[7]>2.3 || t[11]>behind-3.0 || t[11]< -109.0) return false;
+            points.push(t[3]); points.push(t[7]); points.push(t[11]);
+            behind=t[11];
+            world.show(id,i>=index && i<index+2);
+        }
+        return true;
+    }
+
+    /** The incoming solver has no knowledge of the previous one. A successful
+     * bind restores all four channels, including a jump partway through its arc.
+     */
+    private var enter(index) => {
+        const first=ball==0;
+        if (!first) sim.close();
+        ball=0;
+        if (!this.gates(index) || !sim.open_shared([0.0,-20.0,0.0])) return false;
+        sim.bounce=0.0;
+        if (sim.box(p.fixed,[0.0,-0.24,-55.0],[5.78,0.48,132.0],0.0)<=0) return false;
+        ball=sim.sphere(p.dynamic,[0.0,radius,0.0],radius,1.0);
+        if (!map.bind_body("Orb",sim,ball)) return false;
+        if (!first) {
+            if (!map.carry.has_motion("Orb") || length(m.sub(position,sim.position(ball)))>0.0001 ||
+                length(m.sub(velocity,sim.speed(ball)))>0.0001) return false;
+            transfers++;
+            if (position[1]>0.6) airborne++;
+        }
+        position=sim.position(ball);
+        velocity=sim.speed(ball);
+        return true;
+    }
+
+    var start() => {
+        this.close();
+        transfers=0;
+        airborne=0;
+        const file=import("tenon.engine.assets.library").project()+"/Relay.tnw";
+        if (!(map.supports_scopes() ? map.open_scoped(file) : map.open(file))) return false;
+        /** All levels use embedded primitives. No web resource waits are needed. */
+        for (i in 0..64) {
+            if (map.advance(0,-1)<0) return false;
+            if (map.changed) return this.enter(0);
+        }
+        return false;
+    }
+    var stream(index) => {
+        const distance= -position[2];
+        const target=distance<32.45 ? 0 : (distance<68.45 ? 1 : 2);
+        const next=target==2 || distance<7.0 || (target==1 && distance<43.0) ? -1 : target+1;
+        if (map.current==target && map.predicted==next && (next<0 || map.prepared())) return true;
+        if (map.advance(target,next)<0) return false;
+        return !map.changed || this.enter(index);
+    }
+
+    /** Use a tangential velocity consistent with a no-slip sphere. The solver
+     * integrates the actual rotation, ballistic flight and deck contact.
+     */
+    var drive(lane,pace,jump) => {
+        const vx=cap((1.8*lane-position[0])*13.5,8.1);
+        const vz=velocity[2]+(-pace-velocity[2])*0.115;
+        const vy=jump && this.grounded() ? 7.8 : velocity[1];
+        if (!sim.velocity(ball,[vx,vy,vz],[vz/radius,0.0,-vx/radius]) ||
+            !sim.advance(1.0/60.0,3)) return false;
+        position=sim.position(ball);
+        velocity=sim.speed(ball);
+        return position[1]>0.2;
+    }
+    /** Intersect the swept segment with the hoop plane at the exact crossing. */
+    var pass(i,before) => {
+        const world=map.scene.world;
+        world.show(world.find(names[i]),false);
+        if (i+2<this.count()) world.show(world.find(names[i+2]),true);
+        const t=(before[2]-this.z(i))/math.max(0.000001,before[2]-position[2]);
+        const dx=before[0]+t*(position[0]-before[0])-this.x(i);
+        const dy=before[1]+t*(position[1]-before[1])-this.y(i);
+        return dx*dx+dy*dy<=0.49;
+    }
+
+    var draw(frame,capture,coast) => {
+        if (!map.sync_body("Orb")) return false;
+        const x=position[0];
+        const z=position[2];
+        const lift=position[1]-radius;
+        var camera=map.scene.camera;
+        camera.entity= -1;
+        camera.eye=[x*0.81+0.48,1.82+lift*0.33,z+4.26];
+        camera.target=[x*0.65,0.82+lift*0.28,z-5.6];
+        if (coast>0) {
+            const f=coast/120.0;
+            const k=f*f*(3.0-2.0*f);
+            const angle=k*2.71;
+            const distance=4.26-1.71*k;
+            camera.eye=[x*0.81+0.48+distance*math.sin(angle),1.82+lift*0.33-0.66*k,z+distance*math.cos(angle)];
+            const drift=(1.0-k)*(1.0-k);
+            camera.target=[x*(0.65+0.35*k),0.82+lift*0.28-0.34*k,z-5.6*drift*drift];
+            camera.focus=distance;
+        }
+        map.scene.camera=camera;
+        return capture.render(frame,map.scene);
+    }
+}

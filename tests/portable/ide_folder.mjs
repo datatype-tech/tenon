@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
-// Exercise both folder-picker representations with a real origin-private
-// directory. The code under test never receives a path on the test machine.
+/** Exercise both folder-picker representations with a real origin-private
+ * directory. The code under test never receives a path on the test machine. */
 export async function folders({evaluate,script,click,until,library,name}){
     await evaluate("window.disk=await navigator.storage.getDirectory();"+
         "window.folders=await import('./project-directory.js');window.docs=(await import('./store.js')).items;"+

@@ -1,8 +1,8 @@
 #include "tiled.h"
 #include <math.h>
 
-// Keep disjoint views separate. An interval whose end is smaller than
-// its start wraps through 1/0. Heavy instancing falls back to full coverage.
+/** Keep disjoint views separate. An interval whose end is smaller than
+ * its start wraps through 1/0. Heavy instancing falls back to full coverage. */
 void tvt_require(TvtWindow* t, TvtArea r) {
     for (unsigned i = 0; i < t->area_count; ++i) {
         TvtArea a = t->areas[i];
@@ -25,8 +25,9 @@ int32_t tenon_texture_focus(int64_t id, int32_t material, int32_t pixels, double
     if (!a || !a->pool || (unsigned)material >= MAX_MATERIALS || (unsigned)pixels > 8192 ||
         !(u >= 0 && u <= 1 && v >= 0 && v <= 1 && radius >= 0 && radius <= 1))
         return 0;
+    tvt_observe(a, (unsigned)material, (unsigned)pixels);
     for (unsigned s = 0; pixels && s < MAP_COUNT; ++s) {
-        TvtImage* img = a->pool->links[material][s];
+        TvtImage* img = tvt_bound(a, (unsigned)material, s);
         if (!img)
             continue;
         if (img->tiles) {
@@ -41,7 +42,7 @@ int32_t tenon_texture_focus(int64_t id, int32_t material, int32_t pixels, double
     return 1;
 }
 
-// Include both bilinear taps and the opposite edge of a repeating map.
+/** Include both bilinear taps and the opposite edge of a repeating map. */
 static bool covers(uint32_t cell, uint32_t width, double from, double to) {
     uint32_t start = cell * TVT_EDGE, end = start + tile_span(width, cell);
     double low = from * width - .5, high = to * width + .5;
@@ -57,13 +58,16 @@ static int compare(const void* a, const void* b) {
     return (int)x->index - (int)y->index;
 }
 
-void tvt_tile_plan(TvtImage* img) {
+void tvt_tile_plan(TexPool* pool, TvtImage* img) {
     TvtTiles* t = img->tiles;
     t->requests = t->kept = t->next = 0;
     t->start = t->resume;
     t->resume = 0;
     for (uint32_t i = 0; i < t->count; ++i) {
         TvtPage* page = t->pages + i;
+        uint32_t id = t->base + i;
+        bool sampled = t->feedback && (pool->feedback->marks[id / 32] & (1u << (id & 31)));
+        pool->sampled += sampled;
         page->selected = page->wanted = false;
         const TvtWindow* view = t->window + page->level;
         if (page->failed || !view->area_count)
@@ -81,6 +85,12 @@ void tvt_tile_plan(TvtImage* img) {
         for (unsigned j = 0; j < view->area_count; ++j) {
             TvtArea a = view->areas[j];
             if (covers(x, m.width, a.u0, a.u1) && covers(y, m.height, a.v0, a.v1)) {
+                /** Respect the new frame's frustum, manual focus and level limits. Within
+                 * that set an actual sample wins over any speculative request. */
+                if (sampled) {
+                    score += 1u << 30;
+                    ++pool->prioritized;
+                }
                 page->wanted = true;
                 t->order[t->requests++] = (TvtRequest){i, score};
                 break;

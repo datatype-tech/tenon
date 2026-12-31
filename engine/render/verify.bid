@@ -24,8 +24,8 @@ private var identify(frame,config) => {
     return device.matches(config.vendor,vendor);
 }
 
-// Keep the probe cheap. Exercise reflection, glass, procedural materials, shadows,
-// moving surfaces and output-size history without writing any files.
+/** Keep the probe cheap. Exercise reflection, glass, procedural materials, shadows,
+ * moving surfaces and output-size history without writing any files. */
 private var draw(frame) => {
     var world=import("samples.studio").build();
     var c=import("engine.render.capture").Capture();

@@ -28,6 +28,12 @@ struct CastCollector final : CollideShapeBodyCollector {
         double half[3];
         int kind;
         switch (shape->GetSubType()) {
+        case EShapeSubType::Mesh: {
+            auto terrain = world.grounds.find(key);
+            if (terrain != world.grounds.end())
+                tenon_ground_cast(cast, key, terrain->second);
+            return;
+        }
         case EShapeSubType::Box: {
             kind = 0;
             const auto size = static_cast<const BoxShape*>(shape)->GetHalfExtent();
@@ -61,14 +67,14 @@ struct CastCollector final : CollideShapeBodyCollector {
         tenon_sweep_candidate(cast, key, kind, moving, position, rotation, half);
     }
 };
-} // namespace
+} /** namespace */
 
 void tenon_sweep_jolt(int64_t id, TenonSweep* cast) {
     auto w = tenon::lookup(id);
     if (!w)
         return;
     CastCollector collector(*w, cast);
-    // Round the query outwards when converting to Jolt's float broad phase.
+    /** Round the query outwards when converting to Jolt's float broad phase. */
     Vec3 low, high;
     for (int i = 0; i < 3; ++i) {
         low.SetComponent(

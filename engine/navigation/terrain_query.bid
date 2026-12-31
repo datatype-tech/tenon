@@ -1,0 +1,88 @@
+/** One terrain-local route query shared by the CLI and the offline editor worker. */
+private var std=import("std");
+private var c=import("std.collections");
+private var json=import("std.json");
+private var combine=import("engine.navigation.sheet").combine;
+private var number(value) => json.from_integer(value).encode();
+private var fail(reason) => {
+    std.io.write_error("Tenon: "+reason+"\n");
+    return 2;
+}
+
+private var cell(map,pair) => {
+    if (pair.kind()!="array" || pair.length()!=2) return -1;
+    const x=std.result(pair.at(0).number());
+    const z=std.result(pair.at(1).number());
+    return x.ok && z.ok ? map.cell(x.value,z.value) : -1;
+}
+
+/** Group digits before concatenation to keep the peak temporary arena bounded. */
+private var mask(grid) => {
+    var rows=c.strings();
+    for (z in 0..grid.height()) {
+        var row="";
+        var part="";
+        for (x in 0..grid.width()) {
+            part+=grid.cost(z*grid.width()+x)>0 ? "1" : "0";
+            if (x%16==15) { row+=part; part=""; }
+        }
+        rows.push(row+part);
+    }
+    return combine(rows);
+}
+
+private var report(map,route,obstacles) => {
+    var ids=c.strings();
+    var length=0.0;
+    const math=import("engine.navigation.surface");
+    for (i in 0..route.length()) {
+        const id=route.node(i);
+        ids.push((i==0 ? "" : ",")+number(id));
+        if (i==0) continue;
+        const last=route.node(i-1);
+        const p=map.crossing(last,id);
+        length+=math.distance3(map.center(last),p)+math.distance3(p,map.center(id));
+    }
+    const walk=ids.length()==0 ? "" : combine(ids);
+    const distance=ids.length()==0 ? "-1" : json.from_number(length).encode();
+    const data="{\"status\":\""+route.status()+"\",\"cells\":"+number(map.size())+
+        ",\"obstacles\":"+number(obstacles)+",\"cost\":"+number(route.cost())+
+        ",\"distance\":"+distance+",\"expanded\":"+number(route.expanded)+
+        ",\"walkable\":\""+mask(map.grid)+"\",\"route\":["+walk+"]}\n";
+    return std.io.write(data) ? 0 : 2;
+}
+
+var query(file,doc) => {
+    if (!import("engine.animation.state_graph").keys(doc,"|heightfield|start|end|slope|radius|height|"))
+        return fail("invalid terrain navigation option");
+    var f=import("engine.tml.fields").Fields(doc);
+    const radius=f.number("radius",0.3);
+    const angle=f.number("slope",45.0);
+    const standing=f.number("height",1.8);
+    if (!f.flag("heightfield",true) || f.error!="" || !(standing>0.0 && standing<=1000.0) ||
+        !(angle>=0.0 && angle<=85.0 && radius>=0.0 && radius<=1000.0))
+        return fail("invalid terrain agent dimensions or slope");
+    if (f.has("start")!=f.has("end")) return fail("expected both terrain endpoints");
+    var land=import("engine.render.land.asset").Landscape();
+    if (!land.open(file)) return fail(land.error);
+    var map=import("engine.navigation.terrain").Terrain();
+    const sea=land.water.enabled ? land.water.height : -1000001.0;
+    if (!map.build(land.grid,radius,angle,sea)) return fail("invalid terrain heightfield");
+    const obstacles=land.plots.count()==0 ? 0 : map.scatter(land.plots,standing);
+    var route=import("engine.navigation.path").Search();
+    if (f.has("start")) {
+        const a=cell(map,f.raw("start"));
+        const b=cell(map,f.raw("end"));
+        if (a<0 || b<0) return fail("expected local [x,z] terrain coordinates inside the field");
+        if (route.begin(map.grid,a,b)) route.advance(map.grid.size());
+    }
+    return report(map,route,obstacles);
+}
+
+var run(file,request) => {
+    const input=std.result(std.fs.read(request));
+    if (!input.ok || input.value.bytes()>1048576) return fail("cannot read terrain route query");
+    const parsed=std.result(json.parse(input.value));
+    if (!parsed.ok) return fail("expected a terrain route query");
+    return query(file,parsed.value);
+}

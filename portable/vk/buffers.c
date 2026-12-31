@@ -42,26 +42,35 @@ static bool atlas_buffer(const PortPacket* p, uint32_t size, bool fresh, BufferM
     return true;
 }
 
-// Keep geometry and textures in local memory. Unified devices can write
-// their storage directly. On discrete GPUs only changed inputs are copied.
+/** Keep geometry and textures in local memory. Unified devices can write
+ * their storage directly. On discrete GPUs only changed inputs are copied. */
 bool compute_buffers(const PortPacket* p) {
     bool reset = !p->data[13][2] && !p->data[9][2] && !p->data[176][3];
-    BufferMetrics bytes = {.active = p->pool.active, .resident = p->pool.resident,
-                           .capacity = p->pool.capacity, .budget = p->pool.budget,
-                           .hits = p->pool.hits, .evictions = p->pool.evictions};
+    BufferMetrics bytes = {.active = p->pool.active,
+                           .resident = p->pool.resident,
+                           .capacity = p->pool.capacity,
+                           .budget = p->pool.budget,
+                           .hits = p->pool.hits,
+                           .evictions = p->pool.evictions};
     for (int i = 0; i < GPU_BUFFERS; i++) {
         uint32_t n = p->bytes[i];
+        /** WGSL requires space for the first runtime-array element on empty scenes. */
+        uint32_t allocation = i == 4 ? TVT_MARK_WORDS * 4 + (n ? n : 4) : n;
         Storage* s = &vk.io[i];
         bool reclaim = (i == 1 && port_pressure.reclaimable) || (i == 5 && p->updates.previous);
-        bool fresh = (reclaim && s->size > n + 4095) || storage_resize(i, n, reset);
-        bytes.used += n;
+        bool fresh = (reclaim && s->size > n + 4095) || storage_resize(i, allocation, reset);
+        bytes.used += allocation;
         if (i == 5) {
             if (!atlas_buffer(p, n, fresh, &bytes))
                 return false;
             continue;
         }
-        if (fresh && !storage_allocate(i, n))
+        if (fresh && !storage_allocate(i, allocation))
             return false;
+        if (i == 4 && p->feedback_bytes && !p->data[13][2]) {
+            storage_upload(4, NULL, 0, p->feedback_bytes);
+            bytes.written += p->feedback_bytes;
+        }
         if (i < 5)
             bytes.scene += s->size;
         else
@@ -72,7 +81,7 @@ bool compute_buffers(const PortPacket* p) {
             continue;
         if (!fresh && i > 0 && p->motion.previous && p->motion.previous == vk.geometry &&
             !p->pool.active) {
-            // Refit preserves the entire face permutation.
+            /** Refit preserves the entire face permutation. */
             if (i == 4)
                 continue;
             MeshWrites edits = p->motion.buffer[i - 1];

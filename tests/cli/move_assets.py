@@ -32,7 +32,8 @@ def main(root):
         dict(type="image", id="leaf", src="models/a b.png", w=12, h=12)])))
     (assets / "click.wav").write_bytes(b"cue")
     film = assets / "Gallery.film.json"
-    film.write_text(json.dumps({"speech": [[0, "click.wav", 0.3, 1.0]]}))
+    cues = {k: [[0, "click.wav", 1, 0, 1, 0, 0, False]] for k in ("music", "effects", "ambience")}
+    film.write_text(json.dumps(dict(cues, speech=[[0, "click.wav", 0.3, 1.0]])))
     scene = assets / "Gallery.tnm"
 
     def prefab(name, body, prior=False):
@@ -83,9 +84,12 @@ def main(root):
     rename = ("assets/models/a b.png", "assets/纹理/雨 后.png")
     source = cli()
     assert any(e["entity"] == "leaf" and e["to"] == rename[0] for e in source["edges"])
-    assert any(e["field"] == "speech" and e["to"] == "assets/click.wav" for e in source["edges"])
+    assert {e["field"] for e in source["edges"] if e["to"] == "assets/click.wav"} >= {*cues, "speech"}
     cli("--move", "assets/click.wav", "assets/sfx/selection.wav")
-    assert json.loads(film.read_text())["speech"] == [[0, "sfx/selection.wav", 0.3, 1.0]]
+    updated = json.loads(film.read_text())
+    assert updated["speech"] == [[0, "sfx/selection.wav", 0.3, 1.0]]
+    for key in cues:
+        assert updated[key][0][1] == "sfx/selection.wav"
     saved = state()
     cli("--move", *rename, fails="--rewrite-literals")
     draft = cli("--move", *rename, "--rewrite-literals", "--dry-run")

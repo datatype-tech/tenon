@@ -1,5 +1,5 @@
-// Device checks are enabled only by an explicit qualify=1 session.
-// Collect categories and counts locally. Do not record raw input or hardware IDs.
+/** Device checks are enabled only by an explicit qualify=1 session.
+ * Collect categories and counts locally. Do not record raw input or hardware IDs. */
 const sony = p => p && p.connected !== false &&
     /dualshock|dualsense|wireless controller.*054c|054c.*(?:05c4|09cc|0ce6|0df2)/i.test(p.id);
 
@@ -54,8 +54,8 @@ export function evidence(canvas, mixer) {
             if (d.input==='playstation') padUsed=true;
         }
     }
-    // Use the actual game output context. Require a completed non-silent
-    // game buffer as well as explicit human confirmation of the two channels.
+    /** Use the actual game output context. Require a completed non-silent
+     * game buffer as well as explicit human confirmation of the two channels. */
     async function listen() {
         if (checking) return;
         checking=true;

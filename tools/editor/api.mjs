@@ -1,4 +1,4 @@
-// Browser API surface. Keep imports explicit to keep the offline editor small.
+/** Browser API surface. Keep imports explicit to keep the offline editor small. */
 export {EditorState, Compartment, StateEffect, StateField, RangeSetBuilder, Prec, EditorSelection, Transaction} from "@codemirror/state"
 export {EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection,
   highlightSpecialChars, rectangularSelection, crosshairCursor, dropCursor, tooltips, highlightWhitespace,

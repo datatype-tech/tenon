@@ -1,15 +1,16 @@
+import {sharedHistory} from './shared-presence.js'
 import {scrolled,reposition} from './source-position.js'
 import * as cm from './vendor.js'
 import {bid,tml,theme,fold} from './bid.js'
 import {completion,hints,definition,completeTab} from './assistance.js'
-import {$,act,log,emit,ext,textOf,state as S,modified,clamp,phone,guard,debounce} from './core.js'
+import {tr as uiText,$,act,log,emit,ext,textOf,state as S,modified,clamp,phone,guard,debounce} from './core.js'
 import {signatureHints} from './signature.js'
 import {gutterFor,refreshProbes} from './checkpoints.js'
 import {phrases} from './phrases.js'
 import {applyHistory,scriptHistory} from './batch-history.js'
 
-// Scene transactions share the code editor's history. Selection effects are
-// reversible even if undo happens in source mode or another tool changed focus.
+/** Scene transactions share the code editor's history. Selection effects are
+ * reversible even if undo happens in source mode or another tool changed focus. */
 const picks=cm.StateEffect.define()
 const historyPicks=cm.invertedEffects.of(tr=>tr.effects.filter(e=>e.is(picks))
     .map(({value})=>picks.of({before:value.after,after:value.before})))
@@ -28,7 +29,7 @@ function settings() {
 function language(t) {
     const suffix=ext(t.path)
     if(suffix==='bid'||suffix==='tnm')return [suffix==='bid'?bid:tml,fold,completion,hints]
-    if(['json','gltf','tnam','tnpf','tnav'].includes(suffix))return [cm.json(),cm.autocompletion()]
+    if(['json','gltf','tnam','tnpf','tnav','tnfx'].includes(suffix))return [cm.json(),cm.autocompletion()]
     if(['js','mjs'].includes(suffix))return [cm.javascript(),cm.autocompletion()]
     if(suffix==='css')return [cm.css(),cm.autocompletion()]
     if(suffix==='html')return [cm.html(),cm.autocompletion()]
@@ -49,12 +50,13 @@ function create(tab) {
     return cm.EditorState.create({doc:tab.text??'',extensions:[
         cm.EditorState.phrases.of(phrases),tab.editable&&tab.kind==='script'?gutterFor(tab):[],
         cm.lineNumbers(),cm.highlightActiveLineGutter(),cm.highlightSpecialChars(),
+        tab.editable?sharedHistory(tab):[],
         tab.kind==='script'&&tab.editable?scriptHistory(tab,change):[],
         cm.history(),tab.kind==='scene'?historyPicks:[],cm.foldGutter(),cm.drawSelection(),cm.dropCursor(),cm.indentOnInput(),cm.bracketMatching(),
         cm.closeBrackets(),cm.rectangularSelection(),cm.crosshairCursor(),cm.highlightActiveLine(),cm.highlightSelectionMatches(),
         cm.EditorState.allowMultipleSelections.of(true),cm.search({top:true}),cm.lintGutter(),
         theme,language(tab),suffixHints(tab),keys(),options.of(settings()),readonly.of(cm.EditorState.readOnly.of(!tab.editable)),
-        cm.EditorView.contentAttributes.of({'aria-label':'源代码 · '+tab.path,autocapitalize:'off',spellcheck:'false'}),
+        cm.EditorView.contentAttributes.of({'aria-label':uiText('源代码 · ','Source · ')+tab.path,autocapitalize:'off',spellcheck:'false'}),
         cm.EditorView.domEventHandlers({scroll(e,pane){
             if(mounted.get(tab)!==pane||e.target!==pane.scrollDOM)return false
             scrolled(tab,pane)
@@ -119,7 +121,7 @@ export function change(tab,spec) {
 }
 function changed(tab,changes) {
     if(changes)emit('mapped',{tab,changes})
-    tab.text=tab.cm.doc.toString()
+    tab.text=textOf(tab)
     tab.generation=(tab.generation||0)+1
     emit('change',tab)
 }
@@ -136,6 +138,7 @@ export function replaceScene(tab,text,ids){
 export function undo(again=false) {
     const t=S.tab
     if(!t?.editable||!t.cm)return
+    if(t.coedit)return guard(act.sharedUndo)(t,again)
     if(t.kind==='script')return applyHistory(t,again,change)
     const undoer=again?cm.redo:cm.undo
     if(view)undoer(view)
@@ -153,7 +156,7 @@ export function cursor() {
     if(!view||$('code').hidden){$('cursor').hidden=true;return}
     const {doc,selection}=view.state,pos=selection.main.head,line=doc.lineAt(pos)
     $('cursor').hidden=false
-    $('cursor').textContent='行 '+line.number+'，列 '+(pos-line.from+1)+(selection.main.empty?'':'  ·  '+(selection.main.to-selection.main.from)+' 已选')
+    $('cursor').textContent=uiText('行 ','Line ')+line.number+uiText('，列 ',', Col ')+(pos-line.from+1)+(selection.main.empty?'':'  ·  '+(selection.main.to-selection.main.from)+uiText(' 已选',' selected'))
     emit('cursor',line.number)
 }
 export function refreshSettings() {
@@ -170,7 +173,7 @@ export function format() {
     const t=S.tab
     if(!view||!t?.editable)return
     try {
-        if(['json','gltf','tnam','tnpf','tnav'].includes(ext(t.path))){
+        if(['json','gltf','tnam','tnpf','tnav','tnfx'].includes(ext(t.path))){
             replace(t,JSON.stringify(JSON.parse(textOf(t)),null,S.settings.tabSize)+'\n')
         }else{
             const sel=view.state.selection

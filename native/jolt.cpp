@@ -6,7 +6,9 @@
 #include <cfloat>
 #include <cmath>
 
-extern "C" int32_t tenon_jolt_abi_ok(void) { return JPH::VerifyJoltVersionID(); }
+extern "C" int32_t tenon_jolt_abi_ok(void) {
+    return JPH::VerifyJoltVersionID();
+}
 
 extern "C" double tenon_jolt_box_mass(double x, double y, double z, double density) {
     for (double value : {x, y, z, density})

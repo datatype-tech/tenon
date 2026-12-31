@@ -63,8 +63,9 @@ static void material(FILE* out, const Material* m, const Mapping* op, int* maps)
             strength, s.x, s.y);
     if (medium.w > 0) {
         double d = medium.w;
-        fprintf(out, ",\"KHR_materials_volume\":{\"thicknessFactor\":1,"
-                     "\"attenuationColor\":[%.9g,%.9g,%.9g],\"attenuationDistance\":%.9g}",
+        fprintf(out,
+                ",\"KHR_materials_volume\":{\"thicknessFactor\":1,"
+                "\"attenuationColor\":[%.9g,%.9g,%.9g],\"attenuationDistance\":%.9g}",
                 exp(-d * medium.x), exp(-d * medium.y), exp(-d * medium.z), d);
     }
     fputs("}}", out);

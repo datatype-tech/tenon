@@ -8,9 +8,13 @@ tenon motion samples/library/characters/Courier_L2.glb \
 tenon motion samples/library/characters/Courier_L2.glb --check samples/timelines/Courier.tnam
 ```
 
+要在基础动作上叠加手部 IK、注视、表情、关键帧或其他模型的动作，请看[骨骼控制与重定向](rigging.md)。
+
+排练场可按 L 在[动作匹配](matching.md)和基础动画图之间切换。两者都能叠加手臂动作、IK 和布娃娃。
+
 ## 复现一次混合姿势
 
-在[项目编辑器](ide.md#动画状态机)的「模拟」下方下载 `.pose.json` 输入记录。例如，在示例中把 `speed` 设为 0.3，步长设为 0.09 秒，推进两次。第一步进入 Walk，第二步走完 0.18 秒渐变的一半。将记录和对应的角色模型传给引擎即可重新得到同一个姿势。
+在[项目编辑器](ide-cinema.md#动画状态机)的「模拟」下方下载 `.pose.json` 输入记录。例如，在示例中把 `speed` 设为 0.3，步长设为 0.09 秒，推进两次。第一步进入 Walk，第二步走完 0.18 秒渐变的一半。将记录和对应的角色模型传给引擎即可重新得到同一个姿势。
 
 ```sh
 tenon render --scene samples/library/characters/Courier_L2.glb \

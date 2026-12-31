@@ -1,7 +1,7 @@
 private var queue=import("native.tiles");
 
-// Preserve the Bid path tracer's full precision. Geometry, textures,
-// cameras and acceleration structures are already native immutable views.
+/** Preserve the Bid path tracer's full precision. Geometry, textures,
+ * cameras and acceleration structures are already native immutable views. */
 private var copy(id,values) => {
     for (i in 0..values.length()) if (queue.push(id,values.get(i))!=1) return false;
     return true;

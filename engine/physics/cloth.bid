@@ -4,8 +4,8 @@ private var m=import("engine.core.math3");
 private var read(a,k) => [a.get(k),a.get(k+1),a.get(k+2)];
 private var store(a,k,x) => { for (j in 0..3) a.set(k+j,x[j]); }
 
-// Verlet particles with pinned vertices, distance constraints and XPBD compliance.
-// Positions and velocities are kept across calls. Reset clears stored impulses.
+/** Verlet particles with pinned vertices, distance constraints and XPBD compliance.
+ * Positions and velocities are kept across calls. Reset clears stored impulses. */
 var Cloth() => {
     private var current=c.doubles();
     private var last=c.doubles();
@@ -55,7 +55,7 @@ var Cloth() => {
         if (!(length>1e-9 && math.finite(length))) return false;
         links.push(a*3);
         links.push(b*3);
-        // Normalized weights avoid an extra mass lookup during each iteration.
+        /** Normalized weights avoid an extra mass lookup during each iteration. */
         for (v in [length,masses.get(a)/inv,masses.get(b)/inv,stiffness,compliance/inv]) params.push(v);
         lambda.push(0.0);
         return true;

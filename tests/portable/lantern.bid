@@ -1,0 +1,88 @@
+/** Verify movement and scoring without coupling the teaching project to the renderer. */
+private var t=import("std.test");
+private var command=import("tenon.engine.gameplay.command");
+private var route=import("route");
+
+private var controls() => {
+    var r=route.Crossing();
+    var c=command.Command();
+    for (i in 0..40) r.step(c);
+    t.assert(!r.running && r.clock==0 && r.x==0.65,"idle time does not start the clock");
+    c.move=1.0;
+    c.jump=true;
+    r.step(c);
+    t.assert(r.speed>0.0 && r.height>0.0 && r.chime<0,"jump begins at the dock");
+    c.pause=true;
+    r.step(c);
+    const y=r.height;
+    const tick=r.clock;
+    c.pause=false;
+    for (i in 0..80) r.step(c);
+    t.assert(r.paused && r.clock==tick && r.height==y && r.chime==0,"freeze the clock, jump and sound");
+    c.pause=true;
+    r.step(c);
+    c.pause=false;
+    for (i in 0..90) r.step(c);
+    t.assert(r.x==3.0 && r.height==0.0 && r.speed==0.0 && r.score==0,"jump cannot retrigger while held");
+    c.reset=true;
+    r.step(c);
+    t.assert(r.clock==0 && !r.paused && !r.running && r.x==0.65,"restart at rest");
+    c=command.Command();
+    r.step(c);
+    c.jump=true;
+    r.step(c);
+    c.jump=false;
+    for (i in 0..45) r.step(c);
+    c.jump=true;
+    r.step(c);
+    c.jump=false;
+    for (i in 0..5) r.step(c);
+    t.assert(r.height>0.0 && r.speed>0.0,"a jump queued just before landing survives");
+}
+
+private var replay() => {
+    var r=route.Crossing();
+    var hits=0;
+    for (i in 0..600) {
+        const slot=r.destination();
+        const previous=r.score;
+        r.step(r.pilot());
+        if (r.score>previous) {
+            hits++;
+            t.assert(r.score==previous+1 && r.last()==slot && r.chime>0,"one matching beacon per signal");
+        }
+    }
+    t.assert(hits==7 && r.finished() && r.clock==312,"seven beacons in 5.20 s");
+    t.assert(r.height==0.0 && r.speed==0.0 && r.flash==0,"finish above the pier and settle");
+    for (i in 0..7) t.assert(r.lit(i),"all moorings lit");
+    var c=command.Command();
+    c.jump=true;
+    r.step(c);
+    t.assert(!r.finished() && r.clock==0 && r.score==0 && !r.lit(0),"jump restarts after a win");
+}
+
+/** A course can be edited without sharing the original time trial's save. */
+private var courses() => {
+    var r=route.Crossing();
+    const standard="{\"version\":1,\"route\":[2,6,3,7,5,1,4],\"jumps\":[false,true,false,true,false,true,true]}";
+    const custom=standard.replace("2,6,3,7,5,1,4","1,2,3,4,5,6,7");
+    t.assert(r.configure(standard) && r.slot()=="night-quay","keep earlier replays and saves");
+    t.assert(r.configure(custom) && r.slot()=="night-quay-1234567-0101011","custom save");
+    for (bad in ["{}","[]","garbage",standard.replace("version","extra"),standard.replace(":1,",":2,"),
+        standard.replace("2,6","6,6"),standard.replace("2,6","0,6"),standard.replace("2,6","8,6"),
+        standard.replace("2,6","2.5,6"),standard.replace("2,6","2"),standard.replace("false","1"),
+        standard.replace("false,true,","")]) {
+        t.assert(!r.configure(bad) && r.destination()==route.position(0),"reject invalid course without partial changes");
+    }
+    for (i in 0..700) r.step(r.pilot());
+    t.assert(r.finished() && r.clock!=312 && !r.configure(standard),"complete the custom challenge");
+    r.reset();
+    t.assert(r.configure(standard) && r.slot()=="night-quay","restore standard route");
+}
+
+var main() => {
+    courses();
+    controls();
+    replay();
+    return t.report();
+}

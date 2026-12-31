@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {writeFile} from 'node:fs/promises'
+import {preset,create,encode,parseHud,position,reanchor,screens,unique} from '../../editor/ide/web/hud-data.js'
+import {stops,step} from '../../editor/ide/web/hud-preview.js'
+import {transform,outside,bringInside} from '../../editor/ide/web/hud-geometry.js'
 
-const file=name=>readFileSync(new URL('../../editor/ide/web/'+name+'.js',import.meta.url),'utf8')
-const data=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64')
-const url=data(file('hud-data').replace('./json-data.js',data(file('json-data'))))
-const {preset,create,encode,parseHud,position,reanchor,screens,unique}=await import(url)
-const {transform,outside,bringInside}=await import(data(file('hud-geometry').replace('./hud-data.js',url)))
 for(const name of ['station','title','empty'])assert.deepEqual(parseHud(encode(preset(name))),preset(name))
 const doc=preset('station')
 const item=doc.widgets[0]
@@ -21,6 +20,18 @@ for(const src of ['','//bad.png','bad.svg','未找到','../x.jpg','a/b/../b.png'
 assert.throws(()=>sample([item,item]))
 assert.throws(()=>sample([item],{latin:'../Latin.ttf'}))
 assert.throws(()=>sample([{...create('button'),id:'Go',action:'move'}]))
+const button={...create('button'),anchor:'tl',x:0,y:0,id:'Start'}
+for(const tab of [-2,65,'1',null,1.5,false])assert.throws(()=>sample([{...button,tab}]))
+assert.throws(()=>sample([{...item,tab:1}]))
+const menu={version:1,widgets:[button,{...button,id:'B',x:70,tab:1},
+    {...button,id:'C',x:70,y:60,tab:1},{...button,id:'D',tab:-1},
+    {...button,id:'E',hidden:true},{...button,id:'F',opacity:0},{...button,id:'G',x:480}]}
+const entries=stops(parseHud(encode(menu)),screens['16:9'])
+assert.deepEqual(entries.map(s=>s.w.id),['B','C','Start'])
+for(const [from,key,to] of [['','Tab','B'],['','Shift Tab','Start'],['B','ArrowDown','C'],
+    ['B','ArrowLeft','Start'],['C','Tab','Start'],['Start','Tab','B'],['B','Shift Tab','Start'],
+    ['B','ArrowRight','B']])assert.equal(step(entries,from,key).w.id,to)
+assert.equal(step([],'','Tab'),undefined)
 assert.throws(()=>sample([{...create('text'),id:'Text',en:'\ud800'}]))
 assert.throws(()=>parseHud('{"widgets":[],"version":1,"version":1}'))
 assert.throws(()=>parseHud(' '.repeat(131072)+'{}'))
@@ -88,6 +99,8 @@ export async function hud({click,script,call,until,evaluate}){
     await until('document.querySelector(".hud-foot .hud-warning").hidden')
     assert.equal(await script('app.tab.hud.item().x'),-340)
     await ratio('16:9')
+    await click('[data-layer=Charge] button')
+    await field('text','42%')
     await click('[data-layer=Power] button')
     await field('value',.42)
     await until('app.tab.hud.item().value===.42')
@@ -100,6 +113,40 @@ export async function hud({click,script,call,until,evaluate}){
     await click('[data-layer=Jump] button')
     await field('action','dash')
     await until('app.tab.hud.item().action==="dash"')
+    await field('tab',2)
+    await field('text','冲刺')
+    await field('en','Dash')
+    await click('.hud-foot button[title^="复制控件"]')
+    await until('app.tab.hud.item().id==="Jump1"')
+    await field('tab',1)
+    await field('text','静音')
+    await field('en','Mute')
+    await field('action','mute')
+    await field('x',-90)
+    await field('y',-45)
+    const saved=await script('core.textOf(app.tab)')
+    await click('button[title="预览成品"]')
+    const focused=id=>until('document.querySelector(".hud-focused")?.dataset.widget==='+JSON.stringify(id))
+    await focused('Jump1')
+    await key('Tab','Tab',8)
+    await focused('Jump')
+    await key('Tab','Tab')
+    await focused('Jump1')
+    await key('ArrowRight','ArrowRight')
+    await focused('Jump')
+    await key('Enter','Enter')
+    await until('document.querySelector("[data-hud-action=dash]")&&document.querySelector(".hud-foot").innerText.includes("冲刺")')
+    if(process.env.TENON_EDITOR_SHOTS){
+        const {data}=await call('Page.captureScreenshot',{format:'png'})
+        await writeFile(join(process.env.TENON_EDITOR_SHOTS,'hud-focus.png'),Buffer.from(data,'base64'))
+    }
+    await key('Delete','Delete')
+    await key('d','KeyD',2)
+    await key('Escape','Escape')
+    await until('!app.tab.hud.canvas.preview&&!document.querySelector(".hud-focused")')
+    assert.equal(await script('core.textOf(app.tab)'),saved)
+    await click('.hud-foot button[title^="删除控件"]')
+    await until('!document.querySelector("[data-widget=Jump1]")')
     await click('#split')
     await until('app.tab.mode==="split"&&!!app.tab.hud')
     await evaluate('await api.save();await api.open("assets/tenon.hud.json","visual")')
@@ -107,6 +154,7 @@ export async function hud({click,script,call,until,evaluate}){
     assert.equal(out.widgets.length,6)
     assert.equal(out.widgets[2].text,'遗迹 07')
     assert.equal(out.widgets[4].value,.42)
+    assert.equal(out.widgets[5].tab,2)
     assert.equal(out.widgets[5].action,'dash')
     assert(!await script('app.issues.some(i=>i.source==="游戏界面")'))
 }

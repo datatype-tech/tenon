@@ -1,0 +1,26 @@
+/** Sweep a repeatable permutation of a 64 by 64 map, moving the same obstacle between cells. */
+private var nav=import("engine.navigation.mesh");
+private var obstacle=import("engine.navigation.obstacle");
+private var clock=import("std.time");
+
+var main() => {
+    var mesh=nav.Mesh();
+    var body=obstacle.Obstacle();
+    if (!mesh.open(import("std.process").arg(1)) || mesh.count()!=4096) return 1;
+    for (k in 0..8) {
+        const start=clock.monotonic();
+        var visits=0;
+        var previous= -1;
+        for (step in 0..4096) {
+            const id=(step*2617)%4096;
+            const p=[double(id%64)+0.5,0.5,double(id/64)+0.5];
+            if (!body.cylinder(p,0.1,1.0,0.1,1.7) || !mesh.move_obstacle(0,body) ||
+                mesh.affected(0)!=1 || mesh.cost(id)!=0 || mesh.obstructed(previous)) return 2;
+            previous=id;
+            visits+=mesh.tested_cells();
+        }
+        if (!mesh.remove_obstacle(0) || mesh.obstructed(previous)) return 3;
+        print("SWEEP {num} {double}\n",visits,(clock.monotonic()-start)*1000.0);
+    }
+    return 0;
+}

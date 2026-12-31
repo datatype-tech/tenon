@@ -3,8 +3,8 @@
 #include <SDL3/SDL.h>
 #include <stdint.h>
 
-// Each executable owns a single gamepad on its event thread. SDL times
-// out a pulse even while the next ray-traced frame is still in flight.
+/** Each executable owns a single gamepad on its event thread. SDL times
+ * out a pulse even while the next ray-traced frame is still in flight. */
 static bool feedback_active, feedback_paused;
 
 static int32_t feedback_send(SDL_Gamepad* target, int32_t low, int32_t high, int32_t ms) {

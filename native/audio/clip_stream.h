@@ -11,7 +11,7 @@ typedef struct {
     ClipStream* stream;
 } Clip;
 
-// Positions used by callers always count stereo sample frames at 48 kHz.
+/** Positions used by callers always count stereo sample frames at 48 kHz. */
 bool audio_stream_open(Clip* clip, const char* path, int kib);
 float audio_stream_value(Clip* clip, int sample, int side);
 int audio_stream_prefetch(Clip* clip, int sample);

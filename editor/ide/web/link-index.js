@@ -1,5 +1,5 @@
-// File identity is the complete project-relative path. Multiple properties
-// pointing at the same image share one edge but retain every source location.
+/** File identity is the complete project-relative path. Multiple properties
+ * pointing at the same image share one edge but retain every source location. */
 function add(map,key,item){
     if(!map.has(key))map.set(key,[])
     map.get(key).push(item)
@@ -79,7 +79,7 @@ export function arrangeLinks(all,id,depth=1,direction='both',capacity=120){
         add(layers,column,key)
         placed.set(key,column)
     }
-    // Keep related siblings together by sorting each layer by its parent.
+    /** Keep related siblings together by sorting each layer by its parent. */
     const positions=new Map(),wires=[]
     for(const [col,rows] of [...layers].sort(([a],[b])=>Math.abs(a)-Math.abs(b))){
         if(col){

@@ -1,0 +1,139 @@
+private var jobs=import("engine.effects.program");
+private var c=import("std.collections");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var vec=import("engine.effects.styles").vector;
+private const zero=[0.0,0.0,0.0];
+
+/** Fixed-clock particle playback. Keep clock and random streams in shared
+ * collections so passing a level or a player by value cannot fork playback. */
+var Stage() => {
+    var plan=jobs.Program();
+    private var state=c.numbers();
+    private var random=c.numbers();
+    private var fraction=c.doubles();
+    var ticks() => state.length()==0 ? 0 : state.get(0);
+    var dropped() => state.length()==0 ? 0 : state.get(1);
+    var count() => plan.count();
+    var open(file,entity) => {
+        const src=import("std").result(import("std.fs").read(file));
+        if (!src.ok) return "cannot read particle system "+file;
+        if (state.length()>0) return "cannot attach after starting simulation";
+        return plan.append(src.value,entity) ? "" : plan.error;
+    }
+    var attach(f,folder,entity) => {
+        const name=f.text("src","");
+        if (f.error!="" || !name.ends_with(".tnfx") || name.contains("\\") ||
+            import("std.path").is_absolute(name)) return "expected relative .tnfx source";
+        return this.open(import("std.path").join(folder,name),entity);
+    }
+    private var active(world,i) => plan.enabled.get(i) &&
+        (plan.owners.get(i)<0 || world.visible(plan.owners.get(i)));
+    private var spawn(world,pool,i,count,t,origin,local) => {
+        if (count<=0 || !this.active(world,i)) return true;
+        if (pool.active()>=512) {
+            state.set(1,state.get(1)+count);
+            return true;
+        }
+        const owner=plan.owners.get(i);
+        var basis=owner<0 ? m.identity() : world.transform(owner);
+        const center=local ? [basis[3],basis[7],basis[11]] : origin;
+        basis[3]=0.0; basis[7]=0.0; basis[11]=0.0;
+        const point=m.add(center,m.point(basis,plan.position(i,t)));
+        var e=plan.styles.get(i);
+        e.velocity=m.point(basis,e.velocity);
+        const previous=pool.sequence(random.get(i));
+        const n=pool.place(e,point,count,i,basis);
+        random.set(i,pool.sequence(previous));
+        if (n<0) return false;
+        state.set(1,state.get(1)+count-n);
+        return true;
+    }
+    private var phase(i,tick) => plan.period.get(i)==0 ? tick : tick%plan.period.get(i);
+    private var scheduled(world,pool,now) => {
+        for (i in 0..plan.count()) {
+            if (plan.triggers.get(i)!=0 || !plan.enabled.get(i)) continue;
+            const first=plan.first.get(i);
+            if (now>0) {
+                const previous=this.phase(i,now-1);
+                if (previous>=first && previous<plan.last.get(i)) {
+                    const t=double(previous-first)/120.0;
+                    const sum=fraction.get(i)+plan.rate(i,t);
+                    const n=num(math.floor((sum+1e-9)/120.0));
+                    fraction.set(i,math.max(0.0,sum-120.0*n));
+                    if (n>0 && !this.spawn(world,pool,i,n,t,zero,true)) return false;
+                }
+            }
+            if (this.phase(i,now)==first &&
+                !this.spawn(world,pool,i,plan.bursts.get(i),0.0,zero,true)) return false;
+        }
+        return true;
+    }
+    private var respond(world,pool) => {
+        const events=pool.contacts;
+        for (k in 0..events.rows.length()) {
+            var i=plan.child.get(events.rows.get(k));
+            const event=events.hit.get(k) ? 1 : 2;
+            while (i>=0) {
+                if (plan.triggers.get(i)==event &&
+                    !this.spawn(world,pool,i,plan.bursts.get(i),0.0,vec(events.points,3*k),false)) return false;
+                i=plan.sibling.get(i);
+            }
+        }
+        events.clear();
+        return true;
+    }
+    var reset(world,pool) => {
+        if (plan.error!="") return false;
+        if (plan.count()==0) return true;
+        state.clear(); random.clear(); fraction.clear();
+        state.push(0); state.push(0);
+        pool.contacts.reset();
+        pool.clear(41);
+        for (i in 0..plan.count()) {
+            random.push(plan.seeds.get(i));
+            fraction.push(0.0);
+            pool.contacts.bind(vec(plan.wind,3*i),plan.floors.get(i),plan.child.get(i)>=0);
+        }
+        fraction.push(0.0);
+        return this.scheduled(world,pool,0);
+    }
+    var fire(world,pool,i,position) => {
+        if (state.length()==0 || i<0 || i>=plan.count() || plan.triggers.get(i)!=3 ||
+            !import("engine.effects.styles").valid(position,-1e6,1e6)) return false;
+        return this.spawn(world,pool,i,plan.bursts.get(i),0.0,position,false);
+    }
+    private var step(world,pool,n) => {
+        for (k in 0..n) {
+            const tick=this.ticks()+1;
+            if (!pool.tick(1.0/120.0) || !this.respond(world,pool) || !this.scheduled(world,pool,tick)) return false;
+            state.set(0,tick);
+        }
+        return true;
+    }
+    var advance(world,pool,seconds) => {
+        if (plan.error!="" || !(seconds>=0.0 && seconds<=5.0)) return false;
+        if (plan.count()==0) return true;
+        if (state.length()==0 && !this.reset(world,pool)) return false;
+        const k=plan.count();
+        const t=fraction.get(k)+seconds*120.0;
+        const n=num(math.floor(t+1e-9));
+        fraction.set(k,math.max(0.0,t-double(n)));
+        return this.step(world,pool,n);
+    }
+    /** Continuous movie frames reuse prior samples. A jump of up to one minute
+     * can be simulated synchronously without tying seeks to the total movie length. */
+    var sample(world,pool,seconds) => {
+        if (plan.error!="" || !(seconds>=0.0 && seconds<=1e8)) return false;
+        if (plan.count()==0) return true;
+        const target=jobs.ticks(seconds);
+        if (state.length()==0 || target<this.ticks()) return this.seek(world,pool,seconds);
+        const n=target-this.ticks();
+        return n<=7200 && this.step(world,pool,n);
+    }
+    /** Rebuild from the seed. Callers replay any external transforms and manual events separately. */
+    var seek(world,pool,seconds) => {
+        if (!(seconds>=0.0 && seconds<=60.0) || !this.reset(world,pool)) return false;
+        return plan.count()==0 || this.step(world,pool,jobs.ticks(seconds));
+    }
+}

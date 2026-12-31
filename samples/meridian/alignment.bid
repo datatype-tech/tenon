@@ -46,8 +46,8 @@ var Alignment() => {
     }
     var solved() => locks==3;
     var eye() => viewpoint(yaw,height);
-    // The lock tests the distance from the suspended bead to the line of
-    // sight through the dial. Screen resolution and frame rate do not enter.
+    /** The lock tests the distance from the suspended bead to the line of
+     * sight through the dial. Screen resolution and frame rate do not enter. */
     var gap() => {
         if (this.solved()) return 0.0;
         const target=dial(locks);
@@ -81,8 +81,8 @@ var Alignment() => {
         signal=locks;
     }
 
-    // A scripted camera operator sends the same quantized commands as the
-    // player. The recording needs no special demo flag to play identically.
+    /** A scripted camera operator sends the same quantized commands as the
+     * player. The recording needs no special demo flag to play identically. */
     var pilot() => {
         var command=import("engine.gameplay.command").Command();
         if (this.solved()) return command;

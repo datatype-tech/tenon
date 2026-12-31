@@ -48,6 +48,9 @@ void tenon_texture_release(int64_t id) {
     if (!a)
         return;
     forget_images(a);
+    for (unsigned i = 0; i < MAX_MATERIALS; ++i)
+        free(a->instances[i]);
+    free(a->height_scratch);
     tvt_release(a->pool);
     free(a->pixels);
     *a = (Atlas){0};
@@ -67,9 +70,9 @@ int32_t tenon_texture_load(int64_t id, int32_t material, int32_t slot, const cha
     return 1;
 }
 
-// Same 10 fractional bits as glTF normalTexture.scale / occlusionTexture.strength.
-// A virtual binding can exist before the first mip is resident. Its slot
-// keeps the flags across changes of the resident image.
+/** Same 10 fractional bits as glTF normalTexture.scale / occlusionTexture.strength.
+ * A virtual binding can exist before the first mip is resident. Its slot
+ * keeps the flags across changes of the resident image. */
 int32_t tenon_texture_gain(int64_t id, int32_t material, int32_t slot, double amount) {
     Atlas* a = get_atlas(id);
     if (!a || (unsigned)material >= MAX_MATERIALS || (slot != 3 && slot != 4) ||
@@ -78,7 +81,8 @@ int32_t tenon_texture_gain(int64_t id, int32_t material, int32_t slot, double am
     Texture* t = &a->maps[material][slot];
     if (!t->width && (!a->pool || !a->pool->links[material][slot]))
         return 0;
-    const unsigned flags = (t->flags & ~(65535u << 8)) | 32u | ((uint32_t)(amount * 1024 + .5) << 8);
+    const unsigned flags =
+        (t->flags & ~(65535u << 8)) | 32u | ((uint32_t)(amount * 1024 + .5) << 8);
     if (t->flags != flags) {
         t->flags = flags;
         atlas_changed(a);
@@ -152,18 +156,23 @@ int32_t tenon_texture_attach(int64_t id, int64_t frame) {
         f->texel_revision = a->revision;
         f->texel_bytes = size;
     }
+    page_feedback_bind(&f->feedback, a->pool ? a->pool->feedback : NULL);
     f->atlas_id = id;
     f->texel_count = count;
     f->scene.dome = a->dome;
     f->scene.baked = a->baked;
     f->masked = f->blended = false;
     for (uint32_t i = 0; i < f->material_count; ++i) {
-        memcpy(f->scene.materials[i].maps, a->maps[i], sizeof(a->maps[i]));
-        memcpy(f->scene.mapping[i], a->mapping[i], sizeof(a->mapping[i]));
+        atlas_views(a, i, f->scene.materials[i].maps, f->scene.mapping[i]);
+        if (!f->used[i])
+            continue;
         f->masked |= (a->maps[i][0].flags & MAP_ALPHA) != 0;
         f->blended |= (a->maps[i][0].flags & MAP_BLEND) != 0;
     }
-    f->dirty = true;
+    /** The acceleration structure refers only to vertex positions. Pixel changes and atlas
+     * migrations require a texel transfer but leave compute traversal nodes valid. */
+    f->texels_dirty = true;
+    ++f->shading;
     return 1;
 }
 #endif

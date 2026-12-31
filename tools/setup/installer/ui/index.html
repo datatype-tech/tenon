@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#191a1c">
+  <title>Tenon Engine · Setup</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="setup.css">
+  <link rel="stylesheet" href="forms.css">
+  <link rel="stylesheet" href="responsive.css">
+  <link rel="stylesheet" href="title-picker.css">
+  <script type="module" src="setup.js"></script>
+</head>
+<body>
+  <div class="frame">
+    <header>
+      <div class="brand"><img alt="" src="mark.svg">TENON</div>
+      <span class="division"></span>
+      <span class="product" data-i18n="product"></span>
+      <label class="locales">
+        <i data-icon="globe"></i>
+        <select id="language" aria-label="Language">
+          <option value="zh">简体中文</option>
+          <option value="en">English</option>
+        </select>
+        <i data-icon="down"></i>
+      </label>
+      <button id="close" data-title="close" class="icon"><i data-icon="close"></i></button>
+    </header>
+    <main>
+      <aside aria-label="Tenon Engine">
+        <div class="plates">
+          <div class="grid"></div>
+          <img class="emblem" src="badge.png" width="1024" height="1024" alt="">
+          <div class="bounds"><i></i><i></i><i></i><i></i></div>
+          <div class="ruler"></div>
+        </div>
+        <div class="edition">
+          <div class="name">Tenon Engine</div>
+          <div class="meta"><span id="version"></span><b></b><span id="system"></span></div>
+        </div>
+      </aside>
+      <section class="panel" aria-live="polite">
+        <section id="prepare" role="status" aria-live="polite" hidden>
+          <div class="status-icon"><i data-icon="chip"></i></div>
+          <h2 data-i18n="detectTitle"></h2>
+          <p data-i18n="detectHint"></p>
+          <div class="scan-line" aria-hidden="true"></div>
+        </section>
+        <form id="plan" hidden>
+          <h1 data-i18n="heading"></h1>
+          <div class="group path">
+            <label for="path" data-i18n="path"></label>
+            <div class="destination">
+              <input type="text" id="path" required autocomplete="off" spellcheck="false" dir="ltr">
+              <button type="button" id="browse" data-title="browse"><i data-icon="folder"></i><span data-i18n="browse"></span></button>
+            </div>
+            <div id="error" role="alert" hidden></div>
+          </div>
+          <div class="group">
+            <div class="legend"><span><span data-i18n="components"></span>
+              <button type="button" id="auto" data-i18n="reset" hidden></button></span>
+              <span class="muted" data-i18n="disk"></span></div>
+            <div id="items"></div>
+          </div>
+          <div class="legend" id="extras">
+            <label class="menu"><input id="shortcut" type="checkbox"><span data-i18n="shortcut"></span></label>
+            <button type="button" id="runtime-details"></button>
+          </div>
+          <div id="readOnly" class="menu muted" data-i18n="readOnly" hidden></div>
+          <footer>
+            <div class="summary">
+              <div><span data-i18n="needed"></span><strong id="required"></strong></div>
+              <div><span data-i18n="available"></span><span id="free"></span></div>
+            </div>
+            <button id="install" class="primary" disabled><span data-i18n="install"></span><i data-icon="next"></i></button>
+          </footer>
+        </form>
+        <section id="status" hidden>
+          <div class="status-icon"></div>
+          <h1></h1>
+          <dl id="upgrade" hidden></dl>
+          <p id="detail"></p>
+          <div id="progress">
+            <div class="progress-text"><span id="part"></span><span id="percent"></span></div>
+            <progress id="meter" max="100" value="0"></progress>
+          </div>
+          <div class="actions"></div>
+          <div id="play" class="actions" hidden></div>
+        </section>
+      </section>
+    </main>
+  </div>
+  <dialog id="uninstall-panel" aria-labelledby="uninstall-title">
+    <h2 id="uninstall-title" data-i18n="uninstallTitle"></h2>
+    <p id="uninstall-path"></p>
+    <p id="uninstall-info"></p>
+    <p class="uninstall-note" data-i18n="uninstallNote"></p>
+    <label class="uninstall-accept">
+      <input type="checkbox" id="uninstall-ack">
+      <span data-i18n="uninstallAck"></span>
+    </label>
+    <p id="uninstall-error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" id="uninstall-cancel" data-i18n="cancel"></button>
+      <button type="button" id="uninstall-confirm" data-i18n="uninstallConfirm" class="primary" disabled></button>
+    </div>
+  </dialog>
+
+  <dialog id="extra-panel" aria-labelledby="extra-title">
+    <h2 id="extra-title" data-i18n="addComponents"></h2>
+    <p id="extra-path" dir="ltr"></p>
+    <div id="extra-items"></div>
+    <p id="extra-hint" hidden></p>
+    <p id="extra-error" role="alert" hidden></p>
+    <div id="extra-controls">
+      <p><span id="extra-amount" data-i18n="extraSpace"></span> <strong id="extra-size"></strong></p>
+      <div class="actions">
+        <button id="extra-cancel" type="button" data-i18n="cancel"></button>
+        <button id="extra-confirm" class="primary" type="button" data-i18n="addInstall"></button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="runtime-panel" aria-labelledby="runtime-title">
+    <div class="picker-title"><h2 id="runtime-title" data-i18n="systemDetails"></h2>
+      <button type="button" id="runtime-close" class="icon" data-title="close"><i data-icon="close"></i></button>
+    </div>
+    <div id="runtime-report"></div>
+    <div class="actions runtime-actions">
+      <span id="runtime-result" role="status"></span>
+      <button type="button" id="runtime-detect"></button>
+    </div>
+  </dialog>
+  <dialog id="picker" aria-labelledby="picker-heading">
+    <div class="picker-title"><h2 id="picker-heading" data-i18n="choose"></h2>
+      <button id="dismiss" class="icon" data-title="close"><i data-icon="close"></i></button>
+    </div>
+    <div class="location">
+      <button id="parent" class="icon" data-title="parent"><i data-icon="up"></i></button>
+      <input id="location" data-title="location" autocomplete="off" spellcheck="false" dir="ltr" autofocus>
+      <button id="visit" class="icon" data-title="visit"><i data-icon="next"></i></button>
+    </div>
+    <div class="folder-options">
+      <input id="filter" data-title="filter" autocomplete="off" spellcheck="false">
+      <label class="menu"><input type="checkbox" id="hidden"><span data-i18n="hidden"></span></label>
+    </div>
+    <div class="folders"><nav data-title="places"></nav><div id="directories"></div></div>
+    <div class="folder-options target">
+      <label for="child" data-i18n="child"></label>
+      <input id="child" autocomplete="off" spellcheck="false" dir="ltr">
+      <label class="menu"><input type="checkbox" id="here"><span data-i18n="here"></span></label>
+    </div>
+    <output id="selection" dir="ltr"></output>
+    <div id="directory-info" role="status"></div>
+    <div class="actions">
+      <button id="dismiss-bottom" data-i18n="cancel"></button>
+      <button id="choose" class="primary" data-i18n="choose"></button>
+    </div>
+  </dialog>
+</body>
+</html>

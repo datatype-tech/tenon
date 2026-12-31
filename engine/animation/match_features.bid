@@ -1,0 +1,102 @@
+/** Encode the same trajectory and joint channels for database frames and live poses. */
+private var c=import("std.collections");
+private var math=import("std.math");
+private var fk=import("engine.animation.motion");
+private var path=import("engine.animation.match_path");
+private var m=import("engine.core.math3");
+
+var capture(s,plan,pose,out) => {
+    const root=fk.chain(s,pose,plan.root);
+    const facing=path.frame(root);
+    for (joint in plan.joints) {
+        var point=[0.0,0.0,0.0];
+        var node=joint;
+        var depth=0;
+        while (node!=plan.root) {
+            if (node<0 || node>=s.count() || depth>=s.count()) return [0.0,0.0,0.0,0.0];
+            depth++;
+            point=m.point(s.local(pose,node),point);
+            node=s.parents.get(node);
+        }
+        const p=m.point(root,point);
+        const x=p[0]-root[3];
+        const z=p[2]-root[11];
+        out.push(facing[3]*x-facing[2]*z);
+        out.push(p[1]-root[7]);
+        out.push(facing[2]*x+facing[3]*z);
+    }
+    return facing;
+}
+
+var predict(times,x,z,turn,target) => {
+    target.clear();
+    for (at in times) for (v in path.steer(x,z,turn,at)) target.push(v);
+}
+
+var encode(plan,future,prev,a,current,b,dt,out) => {
+    out.clear();
+    const weights=plan.factors;
+    for (i in 0..future.length()) out.push(future.get(i)*weights.get(i));
+    for (var i=0;i<plan.joints.length()*3;i+=3) {
+        const off=out.length();
+        for (k in 0..3) out.push(current.get(b+i+k)*weights.get(off+k));
+        for (k in 0..3) {
+            const v=dt>1e-8 ? (current.get(b+i+k)-prev.get(a+i+k))/dt : 0.0;
+            out.push(v*weights.get(off+k+3));
+        }
+    }
+}
+
+/** Sample without writing to the live pose or committing skin matrices. */
+private var sample(rig,plan,id,scratch,index,track) => {
+    const n=plan.starts.get(id+1)-plan.starts.get(id);
+    const dt=plan.periods.get(id);
+    const loop=plan.loops.get(id);
+    var points=c.doubles();
+    track.begin();
+    var future=c.doubles();
+    var row=c.doubles();
+    const unit=3*plan.joints.length();
+    for (i in 0..rig.skeleton.rest.length()) scratch.set(i,rig.skeleton.rest.get(i));
+    for (i in 0..(n+1)) {
+        const at=i==n ? plan.lengths.get(id) : double(i)*dt*plan.speeds.get(id);
+        if (!plan.sample(rig,scratch,id,at,false)) return false;
+        const root=capture(rig.skeleton,plan,scratch,points);
+        if (!track.record(root)) return false;
+    }
+    /** Match the velocity observation window used by the player. A one-row difference
+     * at fast playback measures a different point in the step and can restart a gait.
+     */
+    const horizon=plan.interval>0.0 ? plan.interval : dt;
+    const back=horizon/dt;
+    var history=c.doubles();
+    const start=id*3;
+    if (plan.driven.get(id)) predict(plan.times,plan.travel.get(start),plan.travel.get(start+1),
+        plan.travel.get(start+2),future);
+    for (i in 0..n) {
+        if (!plan.driven.get(id)) {
+            future.clear();
+            for (at in plan.times) for (v in track.forecast(i,at/dt,loop)) future.push(v);
+        }
+        const before=double(i)-back;
+        const u=loop ? before-math.floor(before/double(n))*double(n) : math.max(0.0,before);
+        const first=num(math.min(double(n-1),math.floor(u)));
+        const ratio=u-double(first);
+        history.clear();
+        for (k in 0..unit) {
+            const a=points.get(unit*first+k);
+            const b=points.get(unit*(first+1)+k);
+            history.push(a+(b-a)*ratio);
+        }
+        encode(plan,future,history,0,points,unit*i,horizon,row);
+        if (!index.append(row)) return false;
+    }
+    return true;
+}
+
+var build(rig,plan,index,track) => {
+    var scratch=c.doubles();
+    for (v in rig.skeleton.rest) scratch.push(v);
+    for (id in 0..plan.ids.length()) if (!sample(rig,plan,id,scratch,index,track)) return false;
+    return index.count()==plan.rows();
+}

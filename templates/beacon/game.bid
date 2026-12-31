@@ -1,0 +1,12 @@
+/** Change the pace and lens here. Move PlayerStart and WalkTo markers in
+ * the level editor. Both guided and manual movement use the same capsule. */
+var start(file) => {
+    var tour=import("tenon.engine.gameplay.walkthrough").Walkthrough(file,"{}");
+    tour.fov=68.0;
+    tour.pace=3.5;
+    tour.motion=0.42;
+    var image=import("tenon.engine.app.graphics").Graphics();
+    image.filmic=true;
+    image.anisotropy=4;
+    return import("tenon.engine.app.player").launch_configured(tour,"Beacon",image);
+}

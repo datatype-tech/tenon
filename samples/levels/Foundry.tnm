@@ -1,0 +1,46 @@
+level Foundry {
+    entity Lens {
+        type=camera; pos=1.35,1.47,4.5; target=0,1.08,0; fov=34;
+        exposure=0.08; contrast=1.04; bloom=0.19; vignette=0.28;
+    }
+    entity Dusk {
+        type=sky; zenith=0.048,0.075,0.146; horizon=0.067,0.106,0.22; ground=0.007,0.012,0.021;
+    }
+    entity Rim {
+        type=rect; pos=-2.1,2.55,-1.75; direction=0.65,-0.87,0.67;
+        color=0.36,0.71,1; intensity=10; width=1.48; height=0.5;
+    }
+    entity Furnace {
+        type=point; pos=0,0.75,0; color=1,0.232,0.043; intensity=1.68; range=4; radius=0.19;
+    }
+    entity Reflection {
+        type=rect; pos=1.1,1.3,2.43; direction=-0.68,-0.4,-1;
+        color=0.48,0.62,0.9; intensity=6.6; width=0.55; height=1.87;
+    }
+    entity Softbox {
+        type=rect; pos=-2.15,1.78,1.34; direction=0.87,-0.47,-0.46;
+        color=0.38,0.66,1; intensity=3.12; width=0.78; height=2.31;
+    }
+    entity Iron { type=material; color=0.126,0.149,0.161; roughness=0.26; metallic=0.72; }
+    entity Brass { type=material; color=0.77,0.331,0.13; roughness=0.231; metallic=0.85; }
+    entity Cinder { type=material; color=0.46,0.12,0.03; emission=3.6,0.37,0.04; roughness=0.38; }
+    entity Slate {
+        type=plane; size=30,1,30; color=0.047,0.052,0.07; roughness=0.23; metallic=0.53;
+        pattern=stone; tint=0.015,0.017,0.024; scale=1.34; amount=0.45;
+    }
+    entity Crucible {
+        type=group;
+        entity Foot { type=cylinder; pos=0,0.06,0; size=1.76,0.12,1.76; material=Iron; }
+        entity Inlay { type=ring; pos=0,0.123,0; size=1.61,0.008,1.61; material=Brass; }
+        entity Base { type=cylinder; pos=0,0.151,0; size=1.17,0.076,1.17; material=Brass; }
+        entity Stand { type=cylinder; pos=0,0.255,0; size=1.09,0.17,1.09; material=Iron; }
+        entity Breach { type=cylinder; pos=0,0.342,0; size=1.075,0.019,1.075; material=Cinder; }
+        entity Lip { type=cylinder; pos=0,0.39,0; size=1.22,0.095,1.22; material=Iron; }
+        entity Rimlet { type=ring; pos=0,0.444,0; size=1.17,0.036,1.17; material=Brass; }
+        entity Basin { type=cylinder; pos=0,0.448,0; size=0.66,0.022,0.66; material=Cinder; }
+        entity Vent { type=effect; src="../library/effects/Arc.tnfx"; pos=0,0.47,0; }
+    }
+    entity Screen { type=box; pos=0,1.3,-3.4; size=20,8,0.1; material=Iron; }
+    entity Halo { type=ring; pos=-0.72,1.0,-2.64; rot=90,0,0; size=3.48,0.054,3.48; material=Brass; }
+    entity Backlit { type=ring; pos=-0.72,1.0,-2.65; rot=90,0,0; size=3.63,0.01,3.63; material=Cinder; }
+}

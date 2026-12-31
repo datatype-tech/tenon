@@ -1,5 +1,5 @@
-// Replay only the scheduled copies, then traverse every remapped GPU face.
-// No graphics driver required. Exercise interleaved indexed and paged geometry.
+/** Replay only the scheduled copies, then traverse every remapped GPU face.
+ * No graphics driver required. Exercise interleaved indexed and paged geometry. */
 #include "resident.h"
 #include "slots.h"
 #include "assets/page_pressure.h"
@@ -27,7 +27,7 @@ static int frame(int a, int b, uint32_t slots, int repeated) {
         p[i].material = i < 3 ? -1 : i < 9 ? a : i < 12 ? 0 : i < 15 ? b : 4;
     }
     port_reset_resident();
-    // Same lookup key, different data. Hits require exact equality.
+    /** Same lookup key, different data. Hits require exact equality. */
     CHECK(port_record_pages(2, 2, slots, 12));
     CHECK(port_record_pages(5, 1, slots, 12));
     if (!repeated)
@@ -103,8 +103,8 @@ int main(void) {
     CHECK(frame(9, 2, 4096, 0) == 0 && result.capacity == 2);
     PortPacket packet = {.bytes = {0, 18 * sizeof(Point)}};
     CHECK(!port_schedule_pages(&packet, binding - 1));
-    // Packed page slots have a different vertex order. Do not patch them
-    // on the first unpaged image or if the producer skipped an upload.
+    /** Packed page slots have a different vertex order. Do not patch them
+     * on the first unpaged image or if the producer skipped an upload. */
     port_reset_resident();
     packet.geometry = serial + 1;
     packet.motion.previous = serial;

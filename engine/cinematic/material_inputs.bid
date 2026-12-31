@@ -1,0 +1,66 @@
+private var list=import("std.collections");
+private var io=import("native.texture");
+private var p=import("engine.render.parameters");
+
+/** Material constants use named curves. Resolve aliases once and stage all channels before baking.
+ * Each curve contributes either a full vector, a scalar or one component of a vector.
+ */
+var Tracks() => {
+    private var tracks=list.numbers();
+    private var slots=list.numbers();
+    private var names=list.strings();
+    private var types=list.numbers();
+    private var changed=list.numbers();
+    var cut=false;
+
+    /** Return the required key width, or zero for a missing or overlapping binding. */
+    var claim(scene,index,field,track) => {
+        const rgb=field.ends_with(".rgb");
+        const key=rgb ? field.slice(0,field.length()-4) : field;
+        const code=p.signal(key);
+        if (code<16 || (rgb && code!=16)) return 0;
+        const name=p.node_name(key,code);
+        const kind=rgb ? 3 : code==16 ? 1 : code-13;
+        if (io.input(scene.image_id(),index,name)!=(kind==1 ? 1 : 3)) return 0;
+        var fresh=true;
+        for (i in 0..tracks.length()) {
+            if (slots.get(i)!=index) continue;
+            fresh=false;
+            if (names.get(i)==name && (kind==3 || types.get(i)==3 || types.get(i)==kind)) return 0;
+        }
+        if (fresh) changed.push(index);
+        tracks.push(track);
+        slots.push(index);
+        names.push(name);
+        types.push(kind);
+        return rgb ? 3 : 1;
+    }
+
+    /** Keep cubic handles within the same bounds as graph edits. Repeated samples have no upload. */
+    var sample(scene,curves,t) => {
+        cut=false;
+        if (tracks.length()==0) return true;
+        const atlas=scene.image_id();
+        var valid=atlas>0;
+        var sampled= -1;
+        var v=[0.0,0.0,0.0];
+        for (i in 0..tracks.length()) {
+            if (!valid) break;
+            if (tracks.get(i)!=sampled) {
+                sampled=tracks.get(i);
+                v=curves.value(sampled,t);
+                cut=cut || curves.cut;
+            }
+            valid=io.stage(atlas,slots.get(i),names.get(i),types.get(i),
+                p.limit(16,v[0]),p.limit(16,v[1]),p.limit(16,v[2]))==1;
+        }
+        var updated=false;
+        for (slot in changed) {
+            const result=io.apply(atlas,slot,valid ? 1 : 0);
+            if (result==0) valid=false;
+            if (result==1) updated=true;
+        }
+        if (updated) scene.textures.painted();
+        return valid;
+    }
+}

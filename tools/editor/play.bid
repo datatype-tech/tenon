@@ -1,10 +1,27 @@
-// Only immutable engine templates are compiled into the public tour. An asset
-// named editor.scene cannot override this top-level, editor-owned file.
+/** Only immutable engine templates are compiled into the public tour. An asset
+ * named editor.scene cannot override this top-level, editor-owned file. */
 var main() => {
     const fs=import("std.fs");
-    if (fs.exists("editor.scene")) return import("gallery").start(fs.read("editor.scene"));
+    if (fs.exists("editor.scene")) return import("gallery").preview(fs.read("editor.scene"));
     const folder=import("tenon.engine.assets.library").project();
     if (fs.exists("editor.motion")) return import("rehearsal").start(folder);
+    if (fs.exists("editor.template")) {
+        const preset=fs.read("editor.template");
+        if (preset=="starter") return import("workshop.starter.entry").startTemplate();
+        if (preset=="crossing") return import("workshop.crossing.entry").startTemplate();
+        if (preset=="voyage") return import("workshop.voyage.entry").startTemplate();
+        if (preset=="showcase") return import("workshop.showcase.entry").startTemplate();
+        if (preset=="beacon") return import("workshop.beacon.entry").startTemplate();
+        if (preset=="celadon") return import("workshop.celadon.entry").startTemplate();
+        if (preset=="lantern") return import("workshop.lantern.entry").startTemplate();
+        if (preset=="flux") return import("workshop.flux.entry").startTemplate();
+        if (preset=="relay") return import("workshop.relay.entry").startTemplate();
+        if (preset=="counterform") return import("workshop.counterform.entry").startTemplate();
+        if (preset=="cloister") return import("workshop.cloister.entry").startTemplate();
+        if (preset=="optics") return import("workshop.optics.entry").startTemplate();
+        if (preset=="duet" || preset=="coop") return import("workshop.duet.entry").startTemplate();
+        return 2;
+    }
     const game=import("game.meridian").Meridian(folder);
     var image=import("tenon.engine.app.graphics").Graphics();
     image.filmic=true;

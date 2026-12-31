@@ -35,8 +35,8 @@ int64_t tenon_mesh_metric(int64_t frame, int32_t key) {
     return key == 8 ? port_count() : stats[key];
 }
 
-// Lens vectors carry the half extents used by both cluster traversal and the
-// height-field priority queue. Camera rays use the normalized axes directly.
+/** Lens vectors carry the half extents used by both cluster traversal and the
+ * height-field priority queue. Camera rays use the normalized axes directly. */
 double tenon_rays_camera(int64_t frame, int32_t previous, int32_t field) {
     if (frame != 1 || previous || (unsigned)field >= 20 || !(view.focal > 0))
         return 0;

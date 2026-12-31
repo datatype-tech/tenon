@@ -1,0 +1,109 @@
+private var c=import("std.collections");
+private var math=import("std.math");
+private var api=import("native.audio");
+private var f=import("engine.cinematic.format");
+
+private var code(name) => {
+    if (name=="gain") return 1;
+    if (name=="lowpass") return 2;
+    if (name=="highpass") return 3;
+    if (name=="peak") return 4;
+    if (name=="delay") return 5;
+    if (name=="compressor") return 6;
+    if (name=="width") return 7;
+    if (name=="pan") return 8;
+    if (name=="blend") return 9;
+    if (name=="ceiling") return 10;
+    if (name=="drive") return 11;
+    if (name=="duck") return 12;
+    return 0;
+}
+
+private var range(x,lo,hi) => x>=lo && x<=hi;
+private var link(x,i) => range(x,0.0,double(i)) && math.floor(x)==x;
+private var valid(op,x,y,z,w) => {
+    if (op==1) return range(x,-60.0,18.0);
+    if (op>=2 && op<=4)
+        return range(x,20.0,20000.0) && range(y,0.2,8.0) && range(z,-18.0,18.0);
+    if (op==5) return range(x,1.0,1000.0) && range(y,-0.95,0.95) && range(z,0.0,1.0);
+    if (op==6 || op==12) return range(x,-60.0,0.0) && range(y,1.0,20.0) && range(z,0.1,200.0) &&
+        range(w,5.0,2000.0);
+    if (op==7) return range(x,0.0,2.0);
+    if (op==8) return range(x,-1.0,1.0);
+    if (op==9) return range(x,0.0,1.0);
+    if (op==10) return range(x,-60.0,0.0);
+    return op==11 && range(x,0.0,24.0);
+}
+
+/** A processor graph in evaluation order. Zero references the dry signal. Later rows may reuse
+ * any earlier result. Limiting forward edges also bounds memory and rejects feedback cycles.
+ */
+var Processing() => {
+    private var nodes=c.numbers();
+    private var args=c.doubles();
+    var key="";
+    var routes=[false,false,false,false,false];
+
+    var load(rows) => this.load_bus(rows,0);
+
+    /** A sidechain names a different pre-insert bus. Master processors cannot tap a bus. */
+    private var detector(field,bus) => {
+        if (bus<=0 || bus>4 || !f.text(field)) return 0;
+        const names=["music","effects","ambience","dialogue"];
+        for (k in 0..4) if (k+1!=bus && field.string()==names[k]) return k+1;
+        return 0;
+    }
+
+    var load_bus(rows,bus) => {
+        if (rows.kind()!="array" || rows.length()>16 || nodes.length()!=0) return false;
+        var delay=0;
+        const lengths=[0,3,4,4,5,5,6,3,3,4,3,3,7];
+        for (i in 0..rows.length()) {
+            const row=rows.at(i);
+            if (row.kind()!="array" || row.length()<3 || !f.text(row.at(0))) return false;
+            const op=code(row.at(0).string());
+            if (op==0 || row.length()!=lengths[op]) return false;
+            for (k in 1..row.length()) if (!(op==12 && k==2) && !f.scalar(row.at(k))) return false;
+            const a=row.at(1).number();
+            const b=op==9 ? row.at(2).number() : 0.0;
+            if (!link(a,i) || !link(b,i)) return false;
+            const first=(op==9 || op==12) ? 3 : 2;
+            var side=num(b);
+            if (op==12) {
+                side=this.detector(row.at(2),bus);
+                if (side==0) return false;
+                routes[side]=true;
+            }
+            var p=[0.0,0.0,0.0,0.0];
+            for (k in first..row.length()) p[k-first]=row.at(k).number();
+            if (!valid(op,p[0],p[1],p[2],p[3])) return false;
+            if (op==5) delay+=num(math.floor(p[0]*48.0+0.5));
+            if (delay>96000) return false;
+            for (k in [op,num(a),side]) nodes.push(k);
+            for (x in p) args.push(x);
+        }
+        if (rows.length()>0) { key=rows.encode(); routes[0]=true; }
+        return true;
+    }
+
+    /** Stage all operations before swapping. Allocation failure leaves the previous graph intact. */
+    var stage(id,bus) => {
+        if (key=="") return true;
+        if (api.bus_graph(id,bus,1)!=1) return false;
+        for (var i=0;i<nodes.length();i+=3) {
+            const j=num(i/3)*4;
+            if (api.bus_effect(id,bus,nodes.get(i),nodes.get(i+1),nodes.get(i+2),
+                args.get(j),args.get(j+1),args.get(j+2),args.get(j+3))!=1) {
+                api.bus_graph(id,bus,3);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    var install(id) => {
+        if (!this.stage(id,0) || api.graph(id,key=="" ? 0 : 2)!=1) return false;
+        for (bus in 1..5) if (api.bus_graph(id,bus,0)!=1) return false;
+        return true;
+    }
+}

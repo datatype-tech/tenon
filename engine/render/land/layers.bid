@@ -1,0 +1,88 @@
+/** Ordered, independently paintable material planes. Masks are stored in vertex order.
+ * Surface output stays in linear space until its albedo texture is encoded.
+ */
+private var c=import("std.collections");
+private var keys=import("engine.animation.state_graph").keys;
+private var fields=import("engine.tml.fields");
+private var maps=import("engine.render.land.heightmap");
+
+private var valid(name) => {
+    if (name.bytes()==0 || name.bytes()>64) return false;
+    for (i in 0..name.bytes()) if (name.byte_at(i)<32) return false;
+    return true;
+}
+
+var Layers() => {
+    private var masks=c.numbers();
+    private var values=c.doubles();
+    private var names=c.strings();
+    private var offsets=c.numbers();
+    private var strength=c.doubles();
+    private var count=0;
+    private var width=0;
+
+    var active() => count>0;
+
+    /** @param doc Layer array, from the lowest material to the topmost coat.
+     * @param cells Grid cell count. Shared edge vertices add one sample to each side.
+     */
+    var read(doc,cells) => {
+        if (doc.kind()!="array" || doc.length()>3 || cells<8 || cells>256) return false;
+        var seen=c.set();
+        width=cells+1;
+        for (i in 0..doc.length()) {
+            const item=doc.at(i);
+            if (!keys(item,"|name|color|roughness|metallic|opacity|visible|mask|")) return false;
+            var f=fields.Fields(item);
+            const name=f.text("name","");
+            const color=f.vec("color",[-1.0,-1.0,-1.0]);
+            const rough=f.number("roughness",0.7);
+            const metal=f.number("metallic",0.0);
+            const opacity=f.number("opacity",1.0);
+            const visible=f.flag("visible",true);
+            if (f.error!="" || !valid(name) || seen.has(name)) return false;
+            seen.add(name);
+            for (u in [color[0],color[1],color[2],rough,metal,opacity])
+                if (!(u>=0.0 && u<=1.0)) return false;
+            names.push(name);
+            offsets.push(f.has("mask") ? masks.length() : -1);
+            strength.push(visible ? opacity : 0.0);
+            if (!f.has("mask")) continue;
+            const start=masks.length();
+            if (!maps.decode(f.raw("mask"),width,2,masks)) return false;
+            if (!visible || opacity==0.0) continue;
+            for (v in [color[0],color[1],color[2],rough,metal,opacity/1020.0,double(start)])
+                values.push(v);
+            count++;
+        }
+        return true;
+    }
+
+    /** Resolve once per graph node, including hidden or unpainted layers. */
+    var find(name) => {
+        for (i in 0..names.length()) if (names.get(i)==name) return i;
+        return -1;
+    }
+
+    /** @return Visible weight of this layer independent of overlays painted above it. */
+    var weight(layer,pixel) => {
+        const off=offsets.get(layer);
+        return off<0 ? 0.0 : masks.get(off+pixel)*strength.get(layer)/255.0;
+    }
+
+    /** Blend using the four corner coverages at the same texel centre as the slope palette. */
+    var sample(i,base) => {
+        var result=base;
+        for (layer in 0..count) {
+            const off=layer*7;
+            const k=i+num(values.get(off+6));
+            const j=k+width;
+            const alpha=(masks.get(k)+masks.get(k+1)+masks.get(j)+masks.get(j+1))*values.get(off+5);
+            if (alpha>0.0) {
+                for (axis in 0..5)
+                    result[axis]=result[axis]*(1.0-alpha)+values.get(off+axis)*alpha;
+            }
+        }
+        return result;
+    }
+}

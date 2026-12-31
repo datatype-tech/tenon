@@ -16,8 +16,7 @@ static FT_Face open_face(const char* path, FT_Library* library) {
 }
 
 int32_t tenon_font_glyph_index(const char* path, int32_t codepoint) {
-    if (codepoint < 0 || codepoint > 0x10ffff ||
-        (codepoint >= 0xd800 && codepoint <= 0xdfff))
+    if (codepoint < 0 || codepoint > 0x10ffff || (codepoint >= 0xd800 && codepoint <= 0xdfff))
         return -1;
     FT_Library library;
     FT_Face face = open_face(path, &library);
@@ -45,8 +44,7 @@ double tenon_font_text_width(const char* path, const char* text, int32_t pixels)
         hb_shape(font, buffer, NULL, 0);
         if (hb_buffer_allocation_successful(buffer)) {
             unsigned count;
-            const hb_glyph_position_t* positions =
-                hb_buffer_get_glyph_positions(buffer, &count);
+            const hb_glyph_position_t* positions = hb_buffer_get_glyph_positions(buffer, &count);
             int64_t advance = 0;
             for (unsigned i = 0; i < count; ++i)
                 advance += positions[i].x_advance;

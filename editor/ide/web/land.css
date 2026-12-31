@@ -1,0 +1,76 @@
+.land-editor{width:100%;height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;
+  user-select:none;min-width:0;color:var(--fg);background:var(--pane);container:land/size}
+.land-editor button{flex:none}
+.land-picker{max-width:120px;min-width:92px;font-size:12px}
+.land-coats{border:1px solid var(--edge);padding:3px;display:grid;gap:2px;border-radius:5px}
+.land-coat{width:100%;min-width:0;padding:5px 7px;text-align:left;gap:9px;font-size:12px}
+.land-coat[aria-pressed=true]{background:var(--selected);color:var(--accent)}
+.land-chip{border:1px solid #ffffff38;border-radius:3px;width:16px;height:16px;flex:none}
+.land-editor button[aria-pressed=true]{color:var(--accent);background:var(--selected)}
+.land-head,.land-tools,.land-panel,.land-status{gap:5px;padding:5px 9px;border-bottom:1px solid var(--line);
+  min-width:0;overflow:auto;scrollbar-width:thin}
+.land-head{height:40px}
+.land-tools{gap:3px}
+.land-tool{display:flex;align-items:center;justify-content:center;flex:1 0 auto!important;min-height:30px;
+  gap:6px;padding:4px 7px;color:var(--muted);border:1px solid transparent;white-space:nowrap}
+.land-tool[aria-pressed=true]{border-color:color-mix(in srgb,var(--accent) 36%,transparent)}
+.land-stage{position:relative;isolation:isolate;min-width:0;min-height:0;overflow:hidden;
+  background:radial-gradient(ellipse at 54% 40%,#394653,#212931 69%,#1a2129)}
+.land-scene,.land-input{position:absolute;inset:0;width:100%;height:100%;display:block}
+.land-input{touch-action:none;outline:none!important;cursor:crosshair}
+.land-input.moving{cursor:grabbing!important}
+.land-badge,.land-probe{position:absolute;pointer-events:none;left:12px;font-size:11px;line-height:1.5;
+  font-variant-numeric:tabular-nums;letter-spacing:.02em;border:1px solid #9bbfce26;background:#10151dd9;
+  color:#d2dae4;backdrop-filter:blur(7px);border-radius:6px;max-width:calc(100% - 24px);padding:5px 9px}
+.land-badge{top:12px;gap:10px}
+.land-badge span:first-child{color:#9fdad1}
+.land-probe{bottom:12px;white-space:pre-wrap}
+.land-panel{border-top:1px solid var(--line);min-height:40px;gap:12px;justify-content:center;
+  flex-wrap:wrap;padding:7px 12px}
+.land-slider{flex:1;min-width:148px;gap:6px;font-size:12px;white-space:nowrap}
+.land-slider input[type=range]{flex:1;width:55px;min-width:34px;accent-color:var(--accent);
+  border:0;background:none;padding:0}
+.land-slider span:last-child{min-width:32px;text-align:right;font-variant-numeric:tabular-nums;color:var(--accent)}
+.land-panel input[type=number]{width:76px}
+.land-panel label{font-size:12px;gap:6px}
+.walk-panel{justify-content:start;gap:8px 14px}
+.walk-panel input[type=number]{width:65px;height:26px}
+.walk-summary{margin-left:auto;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-size:12px;font-weight:500;line-height:1.6;font-variant-numeric:tabular-nums;color:#75ddc3}
+.walk-summary:is([data-status=error],[data-status=blocked]){color:#ffad7c}
+.walk-summary[data-status=busy]{color:var(--muted)}
+@container land (max-width:580px){
+  .walk-panel{padding:4px 7px}
+  .walk-panel label{font-size:11px;gap:3px}
+  .walk-panel input[type=number]{width:50px;padding:2px}
+  .walk-summary{font-size:11px}
+}
+.land-status{font-size:11px;border-bottom:none;color:var(--muted);padding:6px 12px;gap:12px}
+.land-status .truncate{text-align:right}
+.land-stat{font-variant-numeric:tabular-nums;white-space:nowrap}
+.land-category{display:block;font-size:11px;font-weight:600;letter-spacing:.025em;padding:15px 12px 6px;
+  color:var(--muted)}
+.land-tag{margin-left:auto;padding:0 6px 0 5px;font-size:11px;font-variant-numeric:tabular-nums;
+  white-space:nowrap;color:var(--muted)}
+.land-actions{padding:10px 12px;gap:8px}
+.rig-field input[type=color]{height:25px;min-width:32px;width:58px;padding:1px 3px;cursor:pointer}
+@container land (max-width:690px){
+  .land-tool{flex-direction:column;padding:5px;gap:3px;font-size:11px}
+  .land-head{gap:1px}
+  .land-panel{gap:6px 14px}
+  .land-status .truncate{display:none}
+}
+@container land (max-width:405px){
+  .land-head{padding:4px}
+  .land-head .square{width:30px}
+  .land-tools{padding:4px 3px;gap:0}
+  .land-tool{padding:5px 2px;font-size:10px}
+  .land-badge{top:6px;left:6px}
+  .land-probe{bottom:6px;left:6px}
+  .land-slider{min-width:130px}
+}
+@container land (max-height:410px){
+  .land-head,.land-tools,.land-panel{padding:3px 5px;min-height:30px;height:auto}
+  .land-status,.land-tool span,.land-badge{display:none}
+  .land-panel{flex-wrap:nowrap;justify-content:start}
+}

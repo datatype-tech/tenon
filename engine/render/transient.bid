@@ -2,8 +2,8 @@ private var c=import("std.collections");
 private var s=import("engine.render.cpu.sampling");
 private var m=import("engine.core.math3");
 
-// Geometry whose topology changes every frame. Each vertex carries the
-// material point's previous position, independent of the transient vertex ID.
+/** Geometry whose topology changes every frame. Each vertex carries the
+ * material point's previous position, independent of the transient vertex ID. */
 var Batch() => {
     private var vertices=c.doubles();
     private var faces=c.numbers();

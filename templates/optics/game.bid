@@ -1,4 +1,4 @@
-// Camera study. The level controls the opening shot, glass and lighting.
+/** Camera study. The level controls the opening shot, glass and lighting. */
 private var math=import("std.math");
 private var m=import("tenon.engine.core.math3");
 private var j=import("std.json");
@@ -71,6 +71,7 @@ var Game() => {
         return cmd;
     }
     var draw(frame,capture) => {
+        capture.interpolate=!paused;
         var lens=origin;
         lens.entity= -1;
         lens.eye=m.add(origin.eye,[0.0,lift,0.0]);

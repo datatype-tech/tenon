@@ -1,5 +1,5 @@
-// The browser normalizes USB and Bluetooth controllers to the standard
-// layout. Sony's unremapped HID layout also appears on some desktop hosts.
+/** The browser normalizes USB and Bluetooth controllers to the standard
+ * layout. Sony's unremapped HID layout also appears on some desktop hosts. */
 const sony = id => /dualshock|dualsense|wireless controller.*054c|054c.*(?:05c4|09cc|0ce6|0df2)/i.test(id);
 const normal = [16,4096|128,32,512,0,64,128,32,16384,256,0,0,4,8,1,2];
 const rawSony = [2,0,1,3,4,5,6,7,8,9];
@@ -8,6 +8,7 @@ export function inputMap() {
     const keys = new Map();
     const pad = normal.slice();
     function bind(key, mask) {
+        if (key === 'Space' || key === 'PadCross') mask |= 1 << 29;
         const index = buttons.indexOf(key);
         if (index >= 0) pad[index] = index===1 ? mask|4096 : mask;
         else if (/^[A-Z]$/.test(key)) keys.set('Key'+key,mask);
@@ -73,14 +74,14 @@ export function gamepads(profile, route) {
     };
 }
 
-// Keep the last active controller through a neutral tick. Never send an
-// effect to the first enumerated pad just because it happens to exist.
+/** Keep the last active controller through a neutral tick. Never send an
+ * effect to the first enumerated pad just because it happens to exist. */
 export function feedback(enabled) {
     let slot = -1, id, motor, playing = false;
     function stop() {
         if (playing) {
             playing = false;
-            try { Promise.resolve(motor.reset?.()).catch(()=>{}); } catch { /* Unplugged. */ }
+            try { Promise.resolve(motor.reset?.()).catch(()=>{}); } catch { /** Unplugged. */ }
         }
     }
     function route(pads, current) {

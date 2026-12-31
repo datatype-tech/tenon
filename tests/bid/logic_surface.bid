@@ -1,0 +1,60 @@
+private var t=import("std.test");
+private var params=import("engine.render.parameters");
+private var logic=import("engine.logic.machine");
+private var json=import("std.json");
+
+/** Material declarations have their own binding, including those not used by visible primitives. */
+private var scene_test(machine) => {
+    const text="level Stage { entity Lens { type=camera; pos=0,1,5; target=0,0,0; }"+
+        "entity Celadon {type=material; material_file=\"Celadon.material.json\";}"+
+        "entity Ochre {type=material; material_file=\"Celadon.material.json\";"+
+        "material_params=\"{\\\"metallic\\\":0.43}\";}"+
+        "entity Pot {type=sphere; material=Ochre;}"+
+        "entity Vase {type=box; material=Ochre; pos=2,0,0;}"+
+        "entity Original {type=box; material=Celadon; pos=-2,0,0;} }";
+    const origin=import("std.process").arg(2);
+    var loaded=import("engine.assets.level").LevelScene(text,origin);
+    t.assert(loaded.error=="","load "+loaded.error);
+    if (loaded.error!="") return;
+    var s=loaded.scene;
+    const a=s.world.surface("Ochre");
+    const b=s.world.surface("Celadon");
+    const mark=s.world.version();
+    t.assert(a>=0 && b>=0 && a!=b && a==s.world.surface("Pot"),"independent slots");
+    t.assert(s.world.material(s.world.find("Ochre"))== -1,"no phantom mesh");
+    t.assert(params.get(s,"Missing","color.b",-1.0)== -1.0,"fallback");
+    t.assert(params.rgb(s,"Vase","color",[1.2,0.35,-0.01]),"RGB");
+    t.assert(!params.rgb(s,"Vase","metallic",[0.0,0.5,1.0]),"invalid RGB target");
+    t.assert(params.get(s,"Pot","color.g",0.0)==0.35 && params.get(s,"Ochre","color.b",-1.0)==0.0,"shared update");
+    t.assert(params.get(s,"Pot","metallic",0.0)==0.43,"authored factor");
+    t.assert(!params.set(s,"Missing","ior",1.0) && !params.set(s,"Pot","pattern",1.0),"reject invalid writes");
+    t.assert(params.set(s,"Original","roughness",0.37),"set parent");
+    t.assert(params.set(s,"Pot","scale",0.0) && params.get(s,"Ochre","scale",0.0)==0.000001,"scale floor");
+    t.assert(machine.paint(s.world,s.materials) && params.get(s,"Pot","metallic",0.0)==0.43,"inactive outputs");
+    var cmd=import("engine.gameplay.command").Command();
+    cmd.aim=0.75;
+    machine.probe.arm(machine.graph,"logic.Heat","");
+    machine.step(cmd);
+    t.assert(machine.probe.snapshot(machine.graph).get("value").number()==10000.0,"inspector sees limit");
+    t.assert(machine.apply(s.world) && machine.paint(s.world,s.materials),"rule application");
+    t.assert(params.get(s,"Vase","metallic",0.0)==0.75 && params.get(s,"Pot","roughness",0.0)==0.0,"signal and clamp");
+    t.assert(params.get(s,"Ochre","emission.r",0.0)==10000.0,"emitter");
+    t.assert(params.get(s,"Original","roughness",0.0)==0.37,"parent unaffected");
+    t.assert(machine.paint(s.world,s.materials) && s.world.version()==mark,"geometry revision stable");
+    const old=s.world.find("Ochre");
+    t.assert(s.world.destroy(old) && s.world.surface("Ochre")== -1,"declaration unbound");
+    t.assert(machine.paint(s.world,s.materials),"stream out");
+    const next=s.world.spawn("Ochre",0);
+    t.assert(old!=next && s.world.set_geometry(next,"box",b),"recycled slot");
+    t.assert(machine.paint(s.world,s.materials) && params.get(s,"Original","metallic",0.0)==0.75,"rebind by name");
+    s.release();
+}
+
+var main() => {
+    const source=import("std.fs").read(import("std.process").arg(1));
+    const data=json.parse(source).get("accept");
+    var machine=logic.Machine();
+    t.assert(machine.parse(data.at(data.length()-1).encode()),"graph "+machine.graph.error);
+    if (machine.graph.error=="") scene_test(machine);
+    return t.report();
+}

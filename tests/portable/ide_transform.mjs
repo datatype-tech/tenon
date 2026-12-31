@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Use physical screen hits to cover the projected handles, including cancel and undo.
+/** Use physical screen hits to cover the projected handles, including cancel and undo. */
 export async function transform({call,script,click,until}){
     await until('app.selected==="Statue"&&app.scene?.model.triangles>50000')
     await script("app.settings.preview=640;window.original=app.scene.input")

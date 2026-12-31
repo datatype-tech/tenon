@@ -1,0 +1,96 @@
+private var std=import("std");
+private var fs=import("std.fs");
+private var actors=import("engine.abilities.actor");
+private var player=actors.Actor();
+private var enabled=false;
+private var point="";
+private var suspended=false;
+private var pause_input=false;
+
+/** Load the optional local player's fixed-step rules before the game begins. */
+var open() => {
+    enabled=false;
+    suspended=false;
+    pause_input=false;
+    if (player.ready()) player=actors.Actor();
+    const path=import("engine.assets.locations").project()+"/tenon.abilities.json";
+    if (!fs.exists(path)) return true;
+    const file=std.result(fs.read(path));
+    if (file.ok && player.parse(file.value)) { enabled=true; return true; }
+    const reason=file.ok ? player.book.error : "cannot read abilities";
+    import("std.io").write_error("Tenon: "+path+": "+reason+"\n");
+    return false;
+}
+
+var active() => enabled;
+var watch(name) => {
+    point=name.starts_with("ability.") ? name.slice(8,name.length()) : "";
+}
+var traced() => enabled && point!="" && player.book.actions.names.get(point)>=0;
+
+/** The complete 32-attribute bank and eight stack counts fit inside the 4096-byte debug record.
+ * Return committed state, never advance the actor or re-emit its cues while inspecting it.
+ */
+var snapshot() => {
+    const json=import("std.json");
+    if (!traced()) return json.object();
+    const actions=player.book.actions;
+    const i=actions.names.get(point);
+    const fired=player.fired(point);
+    var state=json.object().put("node",json.from_string(point))
+        .put("fired",json.from_integer(fired ? 1 : 0))
+        .put("casting",json.from_integer(player.read("casting",point)))
+        .put("cooldown",json.from_integer(player.read("cooldown",point)))
+        .put("reason",json.from_string(player.rejected(point)))
+        .put("cue",json.from_string(fired ? actions.cues.get(i) : ""));
+    const resource=actions.resources.get(i);
+    if (resource>=0) {
+        const key=player.book.stats.names.keys.get(resource);
+        state=state.put("base",json.from_integer(player.base(key))).put("cost",json.from_integer(actions.costs.get(i)));
+    }
+    for (name in player.book.stats.names.keys)
+        state=state.put("var."+name,json.from_integer(player.value(name)));
+    for (p in actions.effects.first.get(i)..actions.effects.last.get(i)) {
+        const name=player.book.effects.names.keys.get(actions.effects.slots.get(p));
+        state=state.put("stacks."+name,json.from_integer(player.read("stacks",name)));
+    }
+    return state;
+}
+var has(kind,key) => enabled && player.book.slot(kind,key)>=0;
+var read(kind,key) => enabled ? player.read(kind,key) : 0;
+var add(key,amount) => enabled && player.add(key,amount);
+var flag(key,on) => enabled && player.flag(key,on);
+/** Create an independent game actor from the active project's immutable definitions. */
+var actor() => {
+    var other=actors.Actor();
+    if (enabled) other.start(player.book);
+    return other;
+}
+var launch(shot,key,owner) => enabled && shot.arm(player,key,owner);
+var receive(shot,id) => enabled && shot.send(id,player);
+var request(key) => enabled && player.request(key);
+var interrupt(key) => enabled && player.interrupt(key);
+var reason(key) => enabled ? player.reason(key) : "unknown";
+var rejected(key) => enabled ? player.rejected(key) : "unknown";
+var count() => enabled ? player.events.length() : 0;
+var phase(i) => i>=0 && i<count() ? player.events.phases.get(i) : "";
+var key(i) => i>=0 && i<count() ? player.events.keys.get(i) : "";
+var cue(i) => i>=0 && i<count() ? player.events.cues.get(i) : "";
+var amount(i) => i>=0 && i<count() ? player.events.amounts.get(i) : 0;
+
+var reset() => {
+    suspended=false;
+    return enabled && player.reset();
+}
+var suspend(value) => {
+    suspended=value;
+    if (value && enabled) player.suspend();
+}
+/** Games that toggle pause after processing input can reserve both pause edges for UI. */
+var reserve_pause(value) => { pause_input=value; }
+var step(cmd) => {
+    if (!enabled || suspended) return cmd;
+    if (pause_input && cmd.pause) { player.suspend(); return cmd; }
+    return player.step(cmd);
+}
+var apply(world) => !enabled || player.apply(world);

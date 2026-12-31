@@ -4,10 +4,8 @@ private var m=import("engine.core.math3");
 private var render=import("engine.render.scene");
 private var surfaces=import("engine.assets.surface_maps");
 private var mesh=import("engine.render.mesh");
-
 private const zero=[0.0,0.0,0.0];
 private const one=[1.0,1.0,1.0];
-
 var LevelScene(text,filename) => Loader(text,filename,true);
 var Loader(text,filename,baked) => {
     var work=Preparation();
@@ -24,14 +22,14 @@ var Preparation() => {
     private var has_sky=false;
     private var visible=0;
     private var folder="";
-    private var materials=import("engine.core.name_index").Index();
     private var models=import("engine.assets.instances").Instances();
+    private var connections=import("engine.assets.map_links").Connections();
     private var geometry(f,id,kind) => {
-        if (kind!="material" && kind!="paged" && !mesh.supported(kind)) return "unknown mesh "+kind;
+        if (kind!="material" && kind!="paged" && kind!="terrain" && !mesh.supported(kind)) return "unknown mesh "+kind;
         if (f.has("material")) {
             const name=f.text("material","");
             if (f.error!="") return f.error;
-            const index=materials.get(name);
+            const index=scene.world.finishes.get(name);
             if (index<0) return "unknown material "+name+" (declare it before use)";
             if (kind=="material") return "material definitions cannot inherit";
             const error=surfaces.check_shared(f,name);
@@ -44,7 +42,7 @@ var Preparation() => {
         const error=surfaces.create(scene,folder,f);
         if (error!="") return error;
         if (kind=="material") {
-            materials.put(scene.world.name(id),mat);
+            if (!scene.world.finishes.put(scene.world.name(id),mat)) return "invalid material name";
             return "";
         }
         if (!scene.world.set_geometry(id,kind,mat)) return "invalid geometry";
@@ -63,9 +61,14 @@ var Preparation() => {
         if (f.error!="") return f.error;
         if (size[0]==0.0 || size[1]==0.0 || size[2]==0.0) return "zero scale";
         if (!scene.world.set_local(id,m.transform(pos,rot,size))) return "invalid transform";
-        if (f.has("material_file") && kind!="material") return "material_file requires type=material";
-        if (f.has("material_slot") && kind!="model" && shape!="model") return "material_slot requires a model";
+        const invalid=connections.read(id,f,kind,shape);
+        if (invalid!="") return invalid;
+        if (kind=="effect") return scene.fx.attach(f,folder,id);
         if (kind=="material") return this.geometry(f,id,kind);
+        if (kind=="terrain" || shape=="terrain") {
+            const error=this.geometry(f,id,"terrain");
+            return error!="" ? error : import("engine.render.land.asset").attach(scene,models,folder,id,f);
+        }
         if (kind=="paged" || shape=="paged") {
             const error=this.geometry(f,id,"paged");
             return error!="" ? error : scene.geometry.pages.place(scene.world,id,folder,f);
@@ -73,7 +76,7 @@ var Preparation() => {
         if (kind=="model" || shape=="model") {
             const src=f.text("src","");
             if (f.error!="") return f.error;
-            const reason=models.place_bound(scene,id,folder,src,f,materials);
+            const reason=models.place_bound(scene,id,folder,src,f,scene.world.finishes);
             if (reason=="") visible++;
             return reason;
         }
@@ -119,13 +122,7 @@ var Preparation() => {
             scene.camera.aperture=f.number("aperture",0.0);
             scene.camera.near_clip=f.number("near",scene.camera.near_clip);
             scene.camera.far_clip=f.number("far",scene.camera.far_clip);
-            for (key in ["exposure","contrast","saturation","temperature","vignette","bloom","hour","fog"]) {
-                if (!f.has(key)) continue;
-                const value=f.number(key,0.0);
-                if (f.error!="") return f.error;
-                const channel=import("engine.render.grade").channel(key);
-                if (!scene.camera.grade.set(channel,value)) return "invalid camera "+key;
-            }
+            return scene.camera.grade.read(f);
         } else if (kind=="light" || kind=="point" || kind=="sun" || kind=="spot" || kind=="rect") {
             return import("engine.assets.level_light").apply(scene,f,kind,id);
         } else if (shape!="") {
@@ -133,6 +130,14 @@ var Preparation() => {
             return message!="" ? message : mesh.tessellate(scene.world,id,f);
         }
         return f.error;
+    }
+
+    /** Release decoded maps even when a deferred check fails at the end of a level. */
+    private var reject(reason) => {
+        error=source+": "+reason;
+        scene.release();
+        scene=render.Scene();
+        return -1;
     }
 
     var layers=import("engine.assets.layers").Assembly();
@@ -145,17 +150,19 @@ var Preparation() => {
         var document=level.Level(text,filename);
         error=document.error;
         if (error!="") return;
-        scene.world=document.world;
+        scene.world=import("engine.core.elevation").attach(document.world,scene.terrain);
+        scene.world.level_path=filename;
+        scene.world.authored=scene.world.capacity();
         folder=import("std.path").dirname(filename);
-        // Capture before glTF decoding adds children to the world.
+        /** Capture before glTF decoding adds children to the world. */
         scene.declarations=scene.world.capacity();
         total=scene.declarations-1;
     }
-    // A single model or map import is indivisible. Zero disables a limit.
+    /** A single model or map import is indivisible. Zero disables a limit. */
     var step(limit,until) => {
         if (error!="") return -1;
-        // Each sublevel parse consumes a work slot. Keep declarations together
-        // and route relative paths to the level which owns the entity.
+        /** Each sublevel parse consumes a work slot. Keep declarations together
+         * and route relative paths to the level which owns the entity. */
         var remaining=limit;
         while (layers.pending()) {
             error=layers.append(scene.world);
@@ -177,17 +184,15 @@ var Preparation() => {
                 folder=import("std.path").dirname(file);
             }
             const message=this.entity(processed);
-            if (message!="") {
-                error=source+": "+scene.world.name(processed)+": "+message;
-                scene.release();
-                scene=render.Scene();
-                return -1;
-            }
+            if (message!="") return this.reject(scene.world.name(processed)+": "+message);
             if (processed<total && ((remaining>0 && processed-from>=remaining) ||
                 (until>0.0 && import("native.regions").clock()>=until))) return 0;
         }
         if (scene.timeline.count()>0) scene.rig=models.lead;
-        if (visible==0) { error=source+": no renderable geometry"; return -1; }
+        if (visible==0) return this.reject("no renderable geometry");
+        if (!scene.fx.reset(scene.world,scene.effects)) return this.reject("invalid particle transforms");
+        const problem=connections.connect(scene);
+        if (problem!="") return this.reject(problem);
         return 1;
     }
 }

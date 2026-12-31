@@ -1,0 +1,8 @@
+level landing {
+    entity View { type=camera; pos=3,5,2; target=0,0,0; }
+    entity Floor { type=box; pos=0,-0.2,0; size=8,0.4,2; }
+    entity PlayerStart { pos=0,0,0; }
+    entity ReturnHeight { pos=0,-0.09,0; }
+    entity WalkTo1 { pos=0,0,0; }
+    entity WalkTo2 { pos=0,0,-2.15; }
+}

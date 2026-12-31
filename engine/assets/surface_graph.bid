@@ -1,0 +1,138 @@
+private var std=import("std");
+private var list=import("std.collections");
+private var schema=import("engine.logic.schema");
+private var texture=import("native.texture");
+private var math=import("std.math");
+private var fields=import("engine.tml.fields");
+private const sockets=["a","b","c"];
+private const paths=["color","metallic","roughness","emission","height","occlusion","opacity"];
+
+private var one(op,names) => op!="" && !op.contains("|") && names.contains("|"+op+"|");
+private var arity(op) => {
+    if (one(op,"|uv|value|color|")) return 0;
+    if (one(op,"|add|multiply|subtract|min|max|")) return 2;
+    if (one(op,"|mix|compose|")) return 3;
+    if (one(op,"|tile|offset|rotate|checker|noise|cells|wave|radial|red|green|blue|invert|clamp|")) return 1;
+    return one(op,"|fract|smooth|power|albedo|packed|emissive|mask|") ? 1 : -1;
+}
+
+/** Compile the acyclic graph in dependency order. File order and node positions are immaterial. */
+var Graph() => {
+    private var ids=import("engine.core.name_index").Index();
+    private var labels=list.strings();
+    private var edges=list.strings();
+    private var ops=list.strings();
+    private var values=list.doubles();
+    private var order=list.numbers();
+    private var outputs=list.numbers();
+    var parameters=import("std.json").array();
+    private var resolution=0;
+    private var lookup(name) => name=="" ? 0 : ids.get(name);
+
+    private var record(row,i) => {
+        if (!schema.fields(row,"|id|op|a|b|c|value|x|y|")) return "unknown or duplicate node field";
+        var f=fields.Fields(row);
+        const name=f.text("id","");
+        const op=f.text("op","");
+        if (!schema.name(name) || ids.has(name)) return "invalid or duplicate node id "+name;
+        if (math.abs(f.number("x",0.0))>100000.0 || math.abs(f.number("y",0.0))>100000.0)
+            return "invalid node position";
+        const n=arity(op);
+        if (n<0) return "unknown operation "+op;
+        for (j in 0..3) {
+            const key=sockets[j];
+            const src=f.text(key,"");
+            if (j<n ? !schema.name(src) : f.has(key)) return name+" invalid socket "+key;
+            edges.push(src);
+        }
+        var arg=[0.0,0.0,0.0];
+        const vector=op=="color" || op=="offset";
+        const scalar=one(op,"|value|tile|rotate|checker|noise|cells|wave|radial|power|");
+        if (f.has("value")!=(vector || scalar)) return name+" unexpected or missing value";
+        if (vector) arg=f.vec("value",arg);
+        if (scalar) arg[0]=f.number("value",0.0);
+        if (f.error!="") return name+" "+f.error;
+        for (v in arg) {
+            if (!(v>= -1024.0 && v<=1024.0)) return name+" invalid value";
+            values.push(v);
+        }
+        ids.put(name,i+1);
+        labels.push(name);
+        ops.push(op);
+        order.push(0);
+        return "";
+    }
+
+    private var link(i,j) => {
+        const source=this.lookup(edges.get(3*i+j));
+        return source<=0 ? source : order.get(source-1);
+    }
+    private var emit(atlas) => {
+        var count=0;
+        for (pass in 0..ops.length()) {
+            const begin=count;
+            for (i in 0..ops.length()) {
+                if (order.get(i)!=0) continue;
+                const a=this.link(i,0);
+                const b=this.link(i,1);
+                const c=this.link(i,2);
+                if (a<0 || b<0 || c<0) return "node references missing input";
+                if ((a==0 && edges.get(3*i)!="") || (b==0 && edges.get(3*i+1)!="") ||
+                    (c==0 && edges.get(3*i+2)!="")) continue;
+                count++;
+                if (texture.node(atlas,count,ops.get(i),a,b,c,values.get(3*i),
+                    values.get(3*i+1),values.get(3*i+2))!=1) return "invalid parameters for "+ops.get(i);
+                if ((ops.get(i)=="value" || ops.get(i)=="color") &&
+                    texture.label(atlas,count,labels.get(i))!=1) return "invalid node name "+labels.get(i);
+                order.set(i,count);
+            }
+            if (count==ops.length()) return "";
+            if (begin==count) break;
+        }
+        return "cycle in material graph";
+    }
+
+    private var compile(atlas,doc) => {
+        if (!schema.fields(doc,"|size|nodes|outputs|") || doc.length()!=3) return "expected size, nodes, outputs";
+        var f=fields.Fields(doc);
+        const side=f.number("size",0.0);
+        if (!(side==32.0 || side==64.0 || side==128.0 || side==256.0 || side==512.0))
+            return "expected a power of two from 32 to 512";
+        resolution=num(side);
+        const rows=doc.get("nodes");
+        if (rows.kind()!="array" || rows.length()<1 || rows.length()>64) return "expected 1..64 nodes";
+        for (i in 0..rows.length()) {
+            const error=this.record(rows.at(i),i);
+            if (error!="") return error;
+        }
+        for (layer in 0..parameters.length()) {
+            const invalid=import("engine.assets.surface_params").apply(parameters.at(layer),ids,ops,values);
+            if (invalid!="") return invalid;
+        }
+        const error=this.emit(atlas);
+        if (error!="") return error;
+        const ends=doc.get("outputs");
+        if (!schema.fields(ends,"|color|metallic|roughness|emission|height|occlusion|opacity|") ||
+            ends.length()<1) return "expected at least one named output";
+        var plugs=fields.Fields(ends);
+        for (path in paths) {
+            const i=this.lookup(plugs.text(path,""));
+            if (i<=0 && plugs.has(path)) return "missing node for "+path;
+            outputs.push(i>0 ? order.get(i-1) : 0);
+        }
+        return plugs.error;
+    }
+
+    var read(atlas,doc,asset) => {
+        if (asset) return this.compile(atlas,doc);
+        const raw=std.result(doc.string());
+        if (!raw.ok || raw.value.bytes()>65536) return "expected JSON text up to 64 KiB";
+        const parsed=std.result(import("std.json").parse(raw.value));
+        if (!parsed.ok) return "invalid JSON";
+        return this.compile(atlas,parsed.value);
+    }
+    var wired(i) => resolution>0 && outputs.get(i)>0;
+    var bake(atlas,material) => texture.bake(atlas,material,resolution,outputs.get(0),outputs.get(1),
+        outputs.get(2),outputs.get(3),outputs.get(4),outputs.get(5),outputs.get(6))==1 &&
+        import("engine.assets.mipmaps").generate(atlas);
+}

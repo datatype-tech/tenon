@@ -1,7 +1,7 @@
 #include "contact.h"
 
-// Parallel capsules may meet along an interval. Resolving only one end
-// introduces spin even for a centered, head-on collision.
+/** Parallel capsules may meet along an interval. Resolving only one end
+ * introduces spin even for a centered, head-on collision. */
 void port_capsule_pair(Contact* c) {
     const Body *a = c->a, *b = c->b;
     if (a->shape != 2 || b->shape != 2)
@@ -20,8 +20,8 @@ void port_capsule_pair(Contact* c) {
     c->points[1].p = plus(base, times(axis, high));
 }
 
-// Clip the projected capsule segment against the face, even if both capsule
-// tips extend past the box. Coordinates here are in the box's local frame.
+/** Clip the projected capsule segment against the face, even if both capsule
+ * tips extend past the box. Coordinates here are in the box's local frame. */
 bool port_capsule_face(Contact* c, PVec center, PVec d, PVec x, PVec n) {
     Body* box = c->b;
     double radius = c->a->half[0], slope = dot3(d, n);

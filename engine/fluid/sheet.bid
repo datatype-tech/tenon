@@ -1,8 +1,8 @@
 private var json=import("std.json");
 private const zero=[0.0,0.0,0.0];
 
-// One continuous indexed surface. Positions and normals may change without
-// replacing the index buffer, so motion vectors track individual vertices.
+/** One continuous indexed surface. Positions and normals may change without
+ * replacing the index buffer, so motion vectors track individual vertices. */
 var Sheet() => {
     var width=0;
     var height=0;

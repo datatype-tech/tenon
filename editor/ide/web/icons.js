@@ -1,3 +1,4 @@
+import {tr} from './project-language.js'
 import * as library from './vendor.js'
 const svg='http://www.w3.org/2000/svg'
 const shapes=new Map()
@@ -8,7 +9,7 @@ export function icon(name,size=16) {
         shape.setAttribute('viewBox','0 0 24 24')
         shape.setAttribute('class','icon'+(name==='LoaderCircle'?' spin':''))
         const paths=library[name]
-        if(!Array.isArray(paths)) throw new Error('未知图标 '+name)
+        if(!Array.isArray(paths)) throw new Error(tr('未知图标 ','Unknown icon ')+name)
         for(const [tag,attrs] of paths) {
             const node=document.createElementNS(svg,tag)
             for(const [k,v] of Object.entries(attrs)) if(k!=='key') node.setAttribute(k,v)

@@ -4,9 +4,9 @@
 #include "desktop.h"
 #include "platform.h"
 
-// XInput has no duration parameter. Use a one-shot timer rather than the
-// next frame so a slow render or a suspended Bid statement cannot prolong
-// a pulse. The callback only owns its controller index.
+/** XInput has no duration parameter. Use a one-shot timer rather than the
+ * next frame so a slow render or a suspended Bid statement cannot prolong
+ * a pulse. The callback only owns its controller index. */
 static DWORD selected = XUSER_MAX_COUNT;
 static HWND owner;
 static HANDLE deadline;
@@ -19,7 +19,7 @@ static VOID CALLBACK quiet(PVOID data, BOOLEAN expired) {
 
 static void cancel(void) {
     if (deadline) {
-        // Join any running callback before replacing a pulse on this pad.
+        /** Join any running callback before replacing a pulse on this pad. */
         DeleteTimerQueueTimer(NULL, deadline, INVALID_HANDLE_VALUE);
         deadline = NULL;
         quiet((PVOID)(UINT_PTR)selected, FALSE);
@@ -39,7 +39,8 @@ int32_t tenon_platform_rumble(int32_t low, int32_t high, int32_t ms) {
     cancel();
     if (!ms || (!low && !high))
         return 1;
-    if (!owner || selected >= XUSER_MAX_COUNT || input.device != 4 || GetForegroundWindow() != owner)
+    if (!owner || selected >= XUSER_MAX_COUNT || input.device != 4 ||
+        GetForegroundWindow() != owner)
         return 0;
     WCHAR option[2];
     if (GetEnvironmentVariableW(L"TENON_RUMBLE", option, 2) == 1 && option[0] == L'0')

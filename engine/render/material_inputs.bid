@@ -1,0 +1,67 @@
+private var list=import("std.collections");
+private var texture=import("native.texture");
+
+/** Collect absolute input values, then recompute all affected outputs in a single pass.
+ * Values are stored independently of the scene and can be applied to another instance.
+ */
+var Inputs() => {
+    private var names=list.strings();
+    private var widths=list.numbers();
+    private var values=list.doubles();
+
+    private var add(name,width,x,y,z) => {
+        names.push(name);
+        widths.push(width);
+        values.push(x);
+        values.push(y);
+        values.push(z);
+    }
+
+    /** Replace one value node. A scalar is broadcast to all three channels. */
+    var scalar(name,value) => this.add(name,1,value,0.0,0.0);
+
+    /** Replace a color node with a linear RGB triplet. Reject a malformed batch as a whole. */
+    var rgb(name,value) => {
+        if (value.length()!=3) {
+            this.add(name,-1,0.0,0.0,0.0);
+            return;
+        }
+        names.push(name);
+        widths.push(3);
+        for (item in value) values.push(item);
+    }
+
+    /** Queue one component of a color node. Components 1, 2 and 3 are red, green and blue. */
+    var channel(name,index,value) => {
+        const code=index>=1 && index<=3 ? 3+index : -1;
+        this.add(name,code,value,0.0,0.0);
+    }
+
+    /** Restore the values resolved from the material and all parent instance layers.
+     * @param name Node identifier, or an empty string to restore all editable inputs.
+     */
+    var restore(name) => this.add(name,0,0.0,0.0,0.0);
+
+    /** Discard this patch without modifying materials that already received it. */
+    var clear() => {
+        names.clear();
+        widths.clear();
+        values.clear();
+    }
+
+    /** Update only the named declaration or the shared surface used by the target mesh.
+     * @return False if the patch is empty, the target is missing or any override is invalid.
+     */
+    var apply(scene,target) => {
+        const material=scene.world.surface(target);
+        const atlas=scene.image_id();
+        if (material<0 || atlas<=0 || names.length()==0) return false;
+        for (i in 0..names.length()) {
+            if (texture.stage(atlas,material,names.get(i),widths.get(i),values.get(i*3),
+                values.get(i*3+1),values.get(i*3+2))!=1) return false;
+        }
+        const result=texture.apply(atlas,material,1);
+        if (result==1) scene.textures.painted();
+        return result>0;
+    }
+}

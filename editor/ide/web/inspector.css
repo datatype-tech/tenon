@@ -7,6 +7,10 @@
 .property-group{border-bottom:1px solid #131417}
 .property-group summary{height:34px;padding:0 14px 0 10px;font-size:12.5px;background:#24262b;gap:8px;font-weight:550;color:#dadbe2}
 .property-group summary::-webkit-details-marker{display:none}
+html:lang(en) .property-group summary{height:auto;min-height:34px;padding-block:6px}
+html:lang(en) .property-group summary span{white-space:normal;line-height:1.24;overflow-wrap:anywhere}
+html:lang(en) .property-group summary>.muted{text-align:right;max-width:44%}
+html:lang(en) .group-content .field>span{width:clamp(65px,29%,88px);line-height:1.2;overflow-wrap:anywhere}
 .property-group summary:hover{background:#2a2c32}
 .property-group summary svg{color:#a6abb7}
 .property-group[open] summary svg:first-child{transform:rotate(90deg)}

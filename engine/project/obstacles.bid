@@ -10,10 +10,12 @@ private var number(s) => {
 
 var run(src) => {
     var floor="";
+    var input_file="";
     var dest="";
     var space="xyz";
     var cell=0.25;
     var radius=0.3;
+    var slope=0.0;
     var height=1.8;
     var seen=std.collections.set();
     for (var i=3;i<proc.argc();i+=2) {
@@ -22,6 +24,8 @@ var run(src) => {
         seen.add(key);
         const v=proc.arg(i+1);
         if (key=="--floor") floor=v;
+        else if (key=="--terrain-source" && v!="") input_file=v;
+        else if (key=="--slope") slope=number(v);
         else if (key=="--cell") cell=number(v);
         else if (key=="--height") height=number(v);
         else if (key=="--radius") radius=number(v);
@@ -35,7 +39,16 @@ var run(src) => {
     const input=std.result(fs.read(src));
     if (!input.ok) return cli.error("cannot read "+src);
     var bake=import("engine.navigation.bake").Builder();
-    if (!bake.build(input.value,src,floor,cell,radius,height,space=="xyz")) return cli.error(bake.error);
+    bake.terrain.default_slope=!seen.has("--slope");
+    if (input_file!="") {
+        const data=std.result(fs.read(input_file));
+        if (!data.ok) return cli.error("cannot read terrain source");
+        bake.terrain.text=data.value;
+    } else {
+        const parent=import("std.path").dirname(src);
+        bake.terrain.folder=parent=="" ? "." : parent;
+    }
+    if (!bake.generate(input.value,src,floor,cell,radius,height,space=="xyz",slope)) return cli.error(bake.error);
     const temp=dest+".new";
     if (!fs.write(temp,bake.text) || !fs.rename(temp,dest)) {
         fs.remove(temp);

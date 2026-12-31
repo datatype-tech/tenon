@@ -1,6 +1,6 @@
-const colliders={none:'不阻挡',box:'盒子',sphere:'球体',cylinder:'圆柱体',capsule:'胶囊体'};
+const colliders={none:'不阻挡',terrain:'地形高度场',box:'盒子',sphere:'球体',cylinder:'圆柱体',capsule:'胶囊体'};
 const climates={off:'关闭',clear:'晴朗',sunset:'日落',cloudy:'多云',rain:'雨',storm:'雷雨',snow:'雪',fog:'雾',auto:'自动'};
-const labels={
+const localLabels={
     climate:'天气',fog_start:'起雾距离',fog_color:'雾色',
     collider:'形状',collider_size:'尺寸',collider_offset:'偏移',
     normal_scale:'法线强度',occlusion_strength:'遮蔽强度',
@@ -12,6 +12,26 @@ const labels={
     range:'范围',radius:'半径',scattering:'体积散射',angle:'角度 °',inner:'内锥角 °',outer:'外锥角 °',width:'宽度',height:'高度',
     yaw:'旋转 °',near:'近裁剪',far:'远裁剪',temperature:'冷暖',fog:'雾密度',hour:'时间',ground:'地面',zenith:'天顶',horizon:'地平线'
 };
+/** Shared by the standalone scene editor and the project inspector.
+ * Labels are presentation-only. The serialized TML fields and option values never change.
+ */
+const english={
+    climate:'Weather',fog_start:'Fog start',fog_color:'Fog color',
+    collider:'Shape',collider_size:'Size',collider_offset:'Offset',
+    normal_scale:'Normal gain',occlusion_strength:'Occlusion',
+    segments:'Segments',attenuation_color:'Attenuation',attenuation_distance:'Thickness',
+    indirect:'Indirect',pos:'Position',rot:'Rotation °',size:'Scale',target:'Target',up:'Up',
+    direction:'Direction',color:'Color',emission:'Emission',tint:'Tint',metallic:'Metallic',
+    roughness:'Roughness',transmission:'Transmission',ior:'IOR',opacity:'Opacity',cutoff:'Cutoff',
+    scale:'UV scale',amount:'Amount',fov:'FOV °',aperture:'Aperture',focus:'Focus',ortho:'Ortho height',
+    exposure:'EV',contrast:'Contrast',saturation:'Saturation',vignette:'Vignette',bloom:'Bloom',
+    intensity:'Intensity',range:'Range',radius:'Radius',scattering:'Scattering',angle:'Angle °',
+    inner:'Inner °',outer:'Outer °',width:'Width',height:'Height',yaw:'Yaw °',near:'Near plane',
+    far:'Far plane',temperature:'Warmth',fog:'Fog density',hour:'Time',ground:'Ground',zenith:'Zenith',
+    horizon:'Horizon'
+};
+const colliderNames={none:'None',terrain:'Heightfield',box:'Box',sphere:'Sphere',cylinder:'Cylinder',capsule:'Capsule'};
+const weather={off:'Off',clear:'Clear',sunset:'Sunset',cloudy:'Cloudy',rain:'Rain',storm:'Storm',snow:'Snow',fog:'Fog',auto:'Auto'};
 const palette=['color','emission','tint','attenuation_color','zenith','ground','horizon','fog_color'];
 const shapes=['cube','box','bevel','plane','sphere','ring','torus','triangle','cylinder'];
 const lamps=['sun','light','spot','rect','point'];
@@ -53,20 +73,22 @@ export function defaults(e,camera,navigation=false) {
     if(v.normal_map) fields.normal_scale=1;
     if(v.occlusion_map) fields.occlusion_strength=1;
     if(navigation && fields.size) {
-        const auto=['box','cube','bevel'].includes(shape)?'box':['sphere','cylinder'].includes(shape)?shape:'none';
+        const auto=['box','cube','bevel'].includes(shape)?'box':['terrain','sphere','cylinder'].includes(shape)?shape:'none';
         fields.collider=v.collider??auto;
         fields.collider_size=[1,1,1];
         fields.collider_offset=[0,0,0];
     }
     for(const [k,x] of Object.entries(v)) {
         if(k.startsWith('collider') && (!Object.hasOwn(fields,k)||k==='collider'))continue;
-        if(Object.hasOwn(labels,k) && (typeof x==='number' ||
+        if(Object.hasOwn(localLabels,k) && (typeof x==='number' ||
             (Array.isArray(x) && x.length===3 && x.every(Number.isFinite)))) fields[k]=x;
     }
     return fields;
 }
 
 export function controls(doc,container,e,model,patch,change,focus,navigation=false) {
+    const en=doc.documentElement?.lang==='en',labels=en?english:localLabels;
+    const shared=en?'Shared material':'共享材质';
     function el(tag,text='') {
         const node=doc.createElement(tag);
         node.textContent=text;return node;
@@ -84,8 +106,9 @@ export function controls(doc,container,e,model,patch,change,focus,navigation=fal
         const value=Object.hasOwn(patch,key)?patch[key]:base;
         if(key==='collider'||key==='climate'){
             const select=el('select');
-            select.name=key;select.setAttribute('aria-label',key==='climate'?'场景天气':'导航碰撞体形状');
-            for(const [shape,label] of Object.entries(key==='climate'?climates:colliders)) {
+            select.name=key;select.setAttribute('aria-label',key==='climate'?(en?'Weather':'场景天气'):(en?'Collider shape':'导航碰撞体形状'));
+            for(const [shape,label] of Object.entries(key==='climate'?(en?weather:climates):(en?colliderNames:colliders))) {
+                if(shape==='terrain'&&(v.mesh||v.type||e.kind)!=='terrain')continue;
                 const opt=el('option',label);opt.value=shape;select.append(opt);
             }
             select.value=value;
@@ -107,7 +130,7 @@ export function controls(doc,container,e,model,patch,change,focus,navigation=fal
         }
         if(tinted) {
             color=el('input');color.type='color';color.value=hex(values);
-            color.setAttribute('aria-label',labels[key]+'色板');
+            color.setAttribute('aria-label',labels[key]+(en?' palette':'色板'));
             color.oninput=()=>{
                 for(let i=0;i<3;i++) {
                     const byte=parseInt(color.value.slice(1+i*2,3+i*2),16);
@@ -139,7 +162,7 @@ export function controls(doc,container,e,model,patch,change,focus,navigation=fal
     }
     if(v.material) {
         const line=el('div');line.className='field';
-        const select=el('select');select.name='material';select.setAttribute('aria-label','共享材质');
+        const select=el('select');select.name='material';select.setAttribute('aria-label',shared);
         const assigned=patch.material??v.material;
         for(const item of model.entities) {
             if(item.properties?.type!=='material' || item.handle>e.handle) continue;
@@ -147,9 +170,9 @@ export function controls(doc,container,e,model,patch,change,focus,navigation=fal
             opt.selected=item.name===assigned;select.append(opt);
         }
         select.onchange=()=>change(e.name,'material',v.material,select.value);
-        const edit=el('button','定位');edit.title='打开共享材质';
+        const edit=el('button',en?'Find':'定位');edit.title=en?'Open shared material':'打开共享材质';
         edit.onclick=()=>focus(select.value);
-        line.append(el('span','共享材质'),select,edit);container.append(line);
+        line.append(el('span',shared),select,edit);container.append(line);
     }
     for(const source of [v.src,v.environment,v.irradiance]) if(source) {
         const path=el('p',source);

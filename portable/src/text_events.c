@@ -52,7 +52,7 @@ void text_reset(bool enabled) {
 void text_post(int code, const char* utf8, int mark) {
     if (!active || !code)
         return;
-    // Coalesce successive in-progress updates, never committed edits.
+    /** Coalesce successive in-progress updates, never committed edits. */
     unsigned slot = (begin + size) % CAPACITY;
     unsigned prev = (slot + CAPACITY - 1) % CAPACITY;
     if (code == TEXT_PREEDIT && size && queue[prev].code == TEXT_PREEDIT)
@@ -91,8 +91,8 @@ int32_t tenon_platform_mark(void) {
     return current.mark;
 }
 
-// Never pass invalid scalars to BID. Drop a partial last character at the
-// clipboard byte limit. A malformed sequence cannot consume a later lead byte.
+/** Never pass invalid scalars to BID. Drop a partial last character at the
+ * clipboard byte limit. A malformed sequence cannot consume a later lead byte. */
 int32_t tenon_platform_scalar(void) {
     const unsigned char* s = (const unsigned char*)current.bytes;
     while (offset < TEXT_CAP && s[offset]) {

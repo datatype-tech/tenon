@@ -79,7 +79,8 @@ static int32_t solver_place(int64_t id, int64_t key, double x, double y, double 
                             double qy, double qz, double qw) {
     auto w = tenon::lookup(id);
     Quat rotation(qx, qy, qz, qw);
-    if (!w || !w->valid(key) || !tenon::valid(x, y, z) || !rotation.IsNormalized())
+    if (!w || !w->valid(key) || !tenon::valid(x, y, z) || !rotation.IsNormalized() ||
+        w->grounds.count(key))
         return 0;
     auto body = w->bodies.at(key);
     w->api().SetPositionAndRotation(body, RVec3(x, y, z), rotation,
@@ -91,9 +92,13 @@ static int32_t solver_place(int64_t id, int64_t key, double x, double y, double 
 
 static double solver_read(int64_t id, int64_t key, int32_t field) {
     auto w = tenon::lookup(id);
-    if (!w || !w->valid(key) || field < 0 || field > 12)
+    if (!w || !w->valid(key) || field < 0 || field > 13)
         return NAN;
     auto body = w->bodies.at(key);
+    if (field == 13) {
+        const auto motion = w->api().GetMotionType(body);
+        return motion == EMotionType::Static ? 0 : motion == EMotionType::Dynamic ? 1 : 2;
+    }
     if (field < 3)
         return w->api().GetPosition(body)[field];
     if (field < 7)

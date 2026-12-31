@@ -1,8 +1,8 @@
 private var c=import("std.collections");
 private var sk=import("engine.animation.skeleton");
 
-// Each actor has an independent clock and pose. Only immutable materials are shared
-// between animated instances, never vertices or the previous frame's deformation.
+/** Each actor has an independent clock and pose. Only immutable materials are shared
+ * between animated instances, never vertices or the previous frame's deformation. */
 var Timeline() => {
     var clips=import("engine.animation.clips").Clips();
     var labels=c.strings();

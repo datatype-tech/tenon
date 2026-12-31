@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#18191b">
+  <title>Tenon</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="setup.css">
+  <link rel="stylesheet" href="forms.css">
+  <link rel="stylesheet" href="arcade.css">
+  <link rel="stylesheet" href="device.css">
+  <link rel="stylesheet" href="bench.css">
+  <link rel="stylesheet" href="capture.css">
+  <link rel="stylesheet" href="adapter.css">
+  <script type="module" src="arcade.js"></script>
+</head>
+<body>
+  <div class="frame">
+    <header>
+      <div class="brand"><img alt="" src="mark.svg">TENON</div>
+      <span class="division"></span>
+      <span id="label" class="product"></span>
+      <label class="locales">
+        <i data-icon="globe"></i>
+        <select id="language" aria-label="Language">
+          <option value="zh">简体中文</option>
+          <option value="en">English</option>
+        </select>
+        <i data-icon="down"></i>
+      </label>
+      <button id="adapter" class="icon" aria-haspopup="dialog" aria-controls="adapterDialog" hidden>
+        <i data-icon="chip"></i>
+      </button>
+      <button id="close" class="icon"><i data-icon="close"></i></button>
+    </header>
+    <main>
+      <section id="focus" aria-labelledby="title">
+        <div class="poster">
+          <img id="cover" alt="">
+          <span class="registration" aria-hidden="true"></span>
+        </div>
+        <div class="info" aria-live="polite">
+          <div class="caption">
+            <span id="number"></span><span id="genre"></span><span id="record" hidden></span>
+            <button id="device" aria-haspopup="dialog" aria-controls="deviceDialog" hidden>
+              <i data-icon="sliders"></i><span>DLSS</span>
+            </button>
+          </div>
+          <h1 id="title"></h1>
+          <p id="keys"></p>
+        </div>
+        <div id="actions">
+          <button id="run" class="primary" disabled><i data-icon="start"></i><span></span></button>
+          <button id="edit" disabled><i data-icon="edit"></i><span></span></button>
+          <button id="benchmark" aria-haspopup="dialog" aria-controls="benchDialog" disabled><i data-icon="pulse"></i></button>
+          <button id="capture" aria-haspopup="dialog" aria-controls="takeDialog" disabled><i data-icon="capture"></i></button>
+          <button id="saves" disabled><i data-icon="folder"></i></button>
+        </div>
+        <div id="notice" role="status"></div>
+      </section>
+      <section class="catalog" aria-labelledby="installed">
+        <div class="heading"><h2 id="installed"></h2><span id="total"></span></div>
+        <div id="list" role="group" aria-labelledby="installed"></div>
+      </section>
+    </main>
+  </div>
+  <template id="libraryDialogs"></template>
+</body>
+</html>

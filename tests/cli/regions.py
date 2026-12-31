@@ -55,6 +55,24 @@ def main():
             other = file.parent / f"Invalid{i}.tnw"
             other.write_text(json.dumps(dict(data, **params)))
             invalid.append(other)
+        carry = [None, {}, [1], [{"name": "Game"}], [{"name": "3"}], [{"name": "Door", "pose": "x"}],
+                 [{"name": "Door", "extra": 1}], [{"name": "Door", "enabled": 1}],
+                 [{"name": "Door", "pose": "none", "enabled": False}], [{"name": "Door"}]*2,
+                 [{"name": "Door", "motion": 1}], [{"name": "Door", "motion": True}],
+                 [{"name": "Door", "motion": True, "pose": "none"}],
+                 [{"name": "A"*195}], [{"name": f"Node{i}"} for i in range(513)]]
+        sys.path.insert(0, str(ROOT / "editor"))
+        from library.worlds import parse
+        for i, rows in enumerate(carry):
+            other = file.parent / f"Carry{i}.tnw"
+            other.write_text(json.dumps(dict(data, carry=rows)))
+            try:
+                parse(other)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"Editor accepted malformed carry list {i}")
+            invalid.append(other)
         subprocess.run([sys.argv[1], "run", "-O2", "--root", ROOT, "--link", sys.argv[2],
                         ROOT / "tests/bid/regions.bid", "--", file, *invalid], check=True, timeout=120)
 

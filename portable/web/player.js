@@ -1,4 +1,4 @@
-import {mount, complete} from './theme.js';
+import {mount, complete, showFailure} from './theme.js';
 import {shell} from './shell.js';
 import {team} from './workers.js';
 import {pixels} from './pixels.js';
@@ -116,7 +116,7 @@ const host = {
         canvas.dataset.frames = ++frames;
         canvas.dataset.ticks = ticks;
         canvas.dataset.triangles = engine.tenon_triangles();
-        // The runtime releases scene data when the final present returns.
+        /** The runtime releases scene data when the final present returns. */
         monitor.sample(frames, ticks, frameStart, deferred);
         deferred = 0;
     },
@@ -134,36 +134,33 @@ async function finish(code) {
     canvas.dataset.state = 'draining';
     blocks.finish();
     await gpu.finish();
-    // The final canvas and recordings no longer depend on Wasm views.
+    /** The final canvas and recordings no longer depend on Wasm views. */
     workers.close(); engine = null;
     if (canvas.dataset.state === 'error') return;
     menu.end(!limit);
     complete(canvas, log[1].trim());
 }
 function fail(err) {
+    if (canvas.dataset.state === "error") return;
     workers.close();
     studio.ready(false);
-    console.error(err);
-    canvas.dataset.state = 'error';
-    panel.hidden = false;
-    panel.querySelector('progress').hidden = true;
-    document.querySelector('#retry').hidden = false;
-    status.textContent = location.protocol === 'file:' && !document.querySelector('script[src^="data:"]') ?
-        (english ? 'Open this game through an HTTP server.' : '请通过本地 HTTP 服务打开游戏。') :
-        (english ? 'Could not start game. ' : '游戏运行失败。') + err.message;
+    blocks.finish();
+    gpu.finish().catch(console.error).finally(() => { engine = null; });
+    showFailure(canvas,panel,status,english,err);
 }
-// Suspend the Bid main loop at its event pump.
+/** Suspend the Bid main loop at its event pump. */
 function run() {
     const before=frames, code=engine.__main_void(0,0);
-    if (frames>before && canvas.dataset.state==='running') gpu.cpu(performance.now()-frameStart);
     if (engine.asyncify_get_state() !== 1) return finish(code).catch(fail);
     engine.asyncify_stop_unwind();
+    /** Changing the automatic ray budget re-enters Wasm via tenon_video. Finish unwinding first. */
+    if (frames>before && canvas.dataset.state==='running') gpu.cpu(performance.now()-frameStart);
     if (workers.resume(run,fail)) return;
     workers.flush(); requestAnimationFrame(frame);
 }
 function frame(now) {
     if (canvas.dataset.state !== 'running') return;
-    // Fixed-step captures can wait for submitted I/O. Live input never waits.
+    /** Fixed-step captures can wait for submitted I/O. Live input never waits. */
     if (limit && blocks.busy()) return requestAnimationFrame(frame);
     const resize = !restoring && size.pending(now);
     const action = advance(now,ticks,restoring,resize);

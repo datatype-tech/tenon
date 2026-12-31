@@ -29,7 +29,7 @@ private var words(face) => {
         face.cue("Frown",4.24,4.42,4.66,0.77) && face.cue("Smile",7.83,9.03,9.92,0.96);
 }
 
-// Shared by offline rendering and the game's skippable intro.
+/** Shared by offline rendering and the game's skippable intro. */
 var Prologue() => {
     var timeline=import("engine.cinematic.sequence").Sequence();
     private var performance=import("samples.rehearsal.performance").Performance();

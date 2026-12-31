@@ -1,4 +1,4 @@
-import {el} from './core.js'
+import {tr,el} from './core.js'
 import {hz,clamp,gain,fade,envelope} from './audio-data.js'
 
 export function waveform(channels,cut,select,seek){
@@ -8,7 +8,7 @@ export function waveform(channels,cut,select,seek){
     const box=el('div','a-roll'),canvas=el('canvas'),needle=el('i','a-cursor')
     box.append(canvas,needle)
     canvas.tabIndex=0
-    canvas.setAttribute('aria-label','波形。拖动选段或边缘，单击定位，滚轮缩放，方向键精调。')
+    canvas.setAttribute('aria-label',tr('波形。拖动选段或边缘，单击定位，滚轮缩放，方向键精调。','Waveform. Drag a range or edge, click to seek, scroll to zoom and use arrow keys to fine-tune.'))
     const g=canvas.getContext('2d')
     let l=0,r=total,width=1,height=1,time=0,handle=null,task
     const pos=i=>(i-l)/(r-l)*width

@@ -3,13 +3,13 @@ private var s=import("engine.render.cpu.sampling");
 private var math=import("std.math");
 private const zero=[0.0,0.0,0.0];
 
-// Place one vertex at the mean isosurface crossing of each active cell.
-// Adjacent cells share vertex indices, even as two droplets merge or separate.
+/** Place one vertex at the mean isosurface crossing of each active cell.
+ * Adjacent cells share vertex indices, even as two droplets merge or separate. */
 private var extract(a,index,iso,batch,seconds,faces) => {
     var p=zero; var grad=zero; var speed=zero; var fallback=zero;
     const mask= -1-a.vertices.get(index);
     if (mask==255) return true;
-    // The low corner owns faces perpendicular to the three positive axes.
+    /** The low corner owns faces perpendicular to the three positive axes. */
     const side=mask%2;
     if (mask/2%2!=side || mask/4%2!=side || mask/16%2!=side) faces.push(index*256+mask);
     const first=a.first.get(mask);

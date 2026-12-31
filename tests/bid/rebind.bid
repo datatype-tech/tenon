@@ -1,0 +1,101 @@
+private var t=import("std.test");
+private var rt=import("native.render");
+private var rays=import("native.rays");
+private var zero=[0.0,0.0,0.0];
+private var size=[3.0,3.0,0.1];
+
+/** Check linear color at the center of the front object, away from silhouette pixels. */
+private var look(image,frame,scene,r,b) => {
+    t.assert(image.render(frame,scene),"render");
+    const math=import("std.math");
+    t.assert(math.abs(rt.sample(frame,32,20,0,0)-r)<0.02 &&
+        math.abs(rt.sample(frame,32,20,0,2)-b)<0.02,"visible material");
+}
+
+private var cast(frame) => rays.cast(frame,0.0,0.0,3.0,0.0,0.0,-1.0,0.01,10.0,1);
+
+/** Match the object and material returned by CPU picking against the rendered center pixel. */
+private var pick(frame,id,slot) => {
+    t.assert(rays.prepare(frame)==1 && cast(frame)>0.0,"ray intersection");
+    t.assert(rays.hit(frame,7)==double(import("engine.render.mesh").object_id(id)) &&
+        rays.hit(frame,3)==double(slot),"picked material");
+}
+
+private var emission(s,name,color,scale) => {
+    const mat=s.surface(zero,0.0,1.0,0.0,1.5,color,0,scale,zero,0.0);
+    t.assert(mat>=0 && s.world.finishes.put(name,mat),"name "+name);
+    return mat;
+}
+
+/** The projection of this mapped primitive differs from that of its untextured parent. */
+private var mapped(s) => {
+    const mat=emission(s,"Mapped",[1.0,0.0,1.0],2.0);
+    const graph="{\"size\":32,\"nodes\":[{\"id\":\"Ink\",\"op\":\"color\",\"value\":[1,0,1]}],"+
+        "\"outputs\":{\"emission\":\"Ink\"}}";
+    var g=import("engine.assets.surface_graph").Graph();
+    const atlas=s.images();
+    const error=g.read(atlas,import("std.json").parse(graph),true);
+    t.assert(error=="" && g.bake(atlas,mat),"bake graph");
+}
+
+var main() => {
+    const mode=import("std.process").arg(1);
+    const f=rt.create(mode=="cpu" ? 0 : (mode=="compute" ? 3 : 1),-1);
+    if (f==0) return 77;
+    if (f<0) return 1;
+    var s=import("engine.render.scene").Scene();
+    s.camera.eye=[0.0,0.0,3.0];
+    s.camera.target=zero;
+    s.zenith=zero; s.horizon=zero; s.ground=zero;
+    const red=emission(s,"Red",[1.0,0.0,0.0],1.0);
+    const blue=emission(s,"Blue",[0.0,0.0,1.0],2.0);
+    const hole=emission(s,"Cutout",[0.0,0.0,0.0],1.0);
+    t.assert(s.alpha(hole,"mask",0.0,0.5),"mask");
+    mapped(s);
+    const front=s.add("Front",0,"box",red,zero,zero,size);
+    const back=s.add("Back",0,"box",red,[0.0,0.0,-1.0],zero,size);
+    const extra=s.add("Hidden",0,"sphere",red,[4.0,0.0,0.0],zero,size);
+    t.assert(front>0 && back>0 && extra>0 && s.world.show(extra,false),"setup");
+    var image=import("engine.render.capture").Capture();
+    image.width=65; image.height=41; image.spp=1; image.bounces=0; image.denoise=false;
+    look(image,f,s,1.0,0.0);
+    const start=rt.revision(f);
+    var w=s.world;
+    t.assert(w.variant(front,"Blue") && w.variant(extra,"Cutout") && s.sync(f),"bind");
+    if (mode=="compute") t.assert(import("native.traversal").begin(f)==0,"reuse tree");
+    look(image,f,s,0.0,1.0);
+    t.assert(rays.material_used(f,red)==1 && rays.material_used(f,blue)==1 &&
+        rays.material_used(f,hole)==0,"hidden and shared materials");
+    if (mode!="cpu") t.assert(rt.device_info(f,5)==12*3*64 && rt.device_info(f,7)==0,"only the front box vertices");
+    if (mode=="cpu") pick(f,front,blue);
+    t.assert(w.variant(front,"Cutout") && s.sync(f),"mask over red");
+    if (mode=="cpu") {
+        t.assert(cast(f)<0.0,"reject an unfiltered ray query until the mask is active");
+        pick(f,back,red);
+    }
+    look(image,f,s,1.0,0.0);
+    t.assert(w.variant(back,"Blue"),"mask over blue");
+    look(image,f,s,0.0,1.0);
+    if (mode=="cpu") pick(f,back,blue);
+    t.assert(rays.material_used(f,red)==0 && rays.material_used(f,hole)==1,"retire last user");
+    t.assert(w.variant(front,"") && w.variant(back,"") && w.variant(front,"Blue") &&
+        w.variant(front,""),"coalesce");
+    look(image,f,s,1.0,0.0);
+    if (mode=="cpu") pick(f,front,red);
+    t.assert(rt.revision(f)==start && rays.material_used(f,red)==1 && rays.material_used(f,blue)==0 &&
+        rays.material_used(f,hole)==0,"stable geometry");
+    t.assert(w.variant(front,"Mapped"),"projection change");
+    look(image,f,s,1.0,1.0);
+    const next=rt.revision(f);
+    t.assert(next>start && w.variant(front,"") && w.show(front,false) && w.variant(back,"Blue"),
+        "mixed edits");
+    look(image,f,s,0.0,1.0);
+    const fresh=rt.revision(f);
+    t.assert(fresh>next,"visibility changes resubmit geometry");
+    for (i in 0..65) t.assert(w.variant(back,i%2==0 ? "" : "Blue"),"wrap");
+    look(image,f,s,1.0,0.0);
+    t.assert(rt.revision(f)>fresh && !w.variant(back,"Missing"),"expired log");
+    s.release();
+    rt.destroy(f);
+    return t.report();
+}

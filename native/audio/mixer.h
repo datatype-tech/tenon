@@ -9,7 +9,7 @@
 
 enum { RATE = 48000, BLOCK = 256, CHANNELS = 8, CLIPS = 128, VOICES = 48 };
 #include "audio/clip_stream.h"
-
+#include "audio/dsp.h"
 
 typedef struct {
     IPLBinauralEffect hrtf;
@@ -34,6 +34,9 @@ typedef struct {
     Spatial spatial[VOICES];
     float signal[CHANNELS][BLOCK], dry[BLOCK], out[BLOCK * CHANNELS];
     Recording wav;
+    AudioEffects effects, buses[DSP_BUSES];
+    DspInputs inputs[BLOCK];
+    double sum[CHANNELS];
 } Mixer;
 
 Mixer* audio_device(int64_t id);

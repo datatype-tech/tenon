@@ -1,7 +1,7 @@
-// Photography borrows the six immutable scene inputs of a completed frame.
-// Binding 6 is a private linear RGB mean and the luminance M2. Binding 7 has
-// ten words of settings followed by N RGBA8, depth, normal and base values.
-// The photo lattice is the output size, independent of the adaptive live grid.
+/** Photography borrows the six immutable scene inputs of a completed frame.
+ * Binding 6 is a private linear RGB mean and the luminance M2. Binding 7 has
+ * ten words of settings followed by N RGBA8, depth, normal and base values.
+ * The photo lattice is the output size, independent of the adaptive live grid. */
 const PHOTO_BASE=10u;
 fn photoSize() -> vec2u { return vec2u(outputPixels[8],outputPixels[9]); }
 fn photoFocal() -> f32 { return f[1].w*(f32(outputPixels[9])/f[3].w); }
@@ -15,9 +15,9 @@ struct Sequence {
     index:u32,
 }
 
-// A separate permutation for every lens, lamp and BSDF dimension.
-// Power-of-two counts cover all 1D strata and each rectangle in a 2D
-// projection once. Arbitrary desktop sample counts use independent jitter.
+/** A separate permutation for every lens, lamp and BSDF dimension.
+ * Power-of-two counts cover all 1D strata and each rectangle in a 2D
+ * projection once. Arbitrary desktop sample counts use independent jitter. */
 fn permutation(i:u32,mask:u32,salt:u32) -> u32 {
     var k=(i*(salt|1u)+(salt>>16u))&mask;
     k^=k>>3u;
@@ -87,7 +87,7 @@ fn apertureRay(pixelId:vec2u,s:Sequence) -> Ray {
     return Ray(f[0].xyz+lens,dir,.04/max(1e-6,dot(dir,forward)),1e9);
 }
 
-// Sample visible GGX microfacet normals in the stretched view frame.
+/** Sample visible GGX microfacet normals in the stretched view frame. */
 fn glossyNormal(h:Surface,eye:vec3f,disk:vec2f) -> vec3f {
     let n=h.normal;
     let a=sqr(h.rough);
@@ -106,8 +106,8 @@ fn photoSky(dir:vec3f,rough:f32) -> vec3f {
     return c*c;
 }
 
-// Sample the source before evaluating the BSDF so a penumbra follows
-// both the size and orientation of the emitter, including off-screen lamps.
+/** Sample the source before evaluating the BSDF so a penumbra follows
+ * both the size and orientation of the emitter, including off-screen lamps. */
 fn photoLight(h:Surface,eye:vec3f,s:Sequence) -> vec3f {
     var sum=h.emission;
     let nv=max(.0001,dot(h.normal,eye));
@@ -145,8 +145,10 @@ fn photoLight(h:Surface,eye:vec3f,s:Sequence) -> vec3f {
         }
         let nl=dot(h.normal,dir);
         if (gain<=0. || nl<=0. || dot(h.geometric,dir)<=0.) { continue; }
-        let vis=transmittance(Ray(offset(h),dir,.00002,far-.0002));
+        let shadow=Ray(offset(h),dir,.00002,far-.0002);
+        var vis=transmittance(shadow);
         if (top(vis)<=0.) { continue; }
+        if (f[185].w>0.) { vis*=photoMedium(shadow,true).w; }
         let halfDir=safe(dir+eye);
         let nh=saturate(dot(h.normal,halfDir));
         let a2=sqr(max(sqr(h.rough),clamp(.35*spread,.003,1.)));

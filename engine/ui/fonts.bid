@@ -12,12 +12,12 @@ var Fonts() => {
     var latin=0;
     var han=0;
     var open(folder) => this.open_files(folder+"/DejaVuSans-Bold.ttf",folder+"/DroidSansFallbackFull.ttf");
-    // Paths are relative to the game's assets directory on every platform.
-    // Leave either side empty to retain that script's built-in face.
+    /** Paths are relative to the game's assets directory on every platform.
+     * Leave either side empty to retain that script's built-in face. */
     var open_project(latin_name,han_name) =>
         this.open_files(resolve(latin_name,"DejaVuSans-Bold.ttf"),resolve(han_name,"DroidSansFallbackFull.ttf"));
 
-    // Replace a pair atomically. A failed reload must leave the HUD usable.
+    /** Replace a pair atomically. A failed reload must leave the HUD usable. */
     var open_files(latin_file,han_file) => {
         if (latin_file=="" || han_file=="") return false;
         const a=api.font(latin_file);

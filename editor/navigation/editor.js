@@ -1,6 +1,7 @@
-if (!studio) document.title=title+" · Tenon 导航检查器";
+localizeNav(studio?.root || document.body);
+if (!studio) document.title=title+navText(" · Tenon 导航检查器", " · Tenon Navigation Inspector");
 owner.querySelector("h1").textContent=title;
-$("info").textContent=faces.length.toLocaleString()+" 个面  ·  "+(mesh.version===2 ? "三维" : "平面")+"导航";
+$("info").textContent=faces.length.toLocaleString()+navText(" 个面  ·  ", " faces  ·  ")+(mesh.version===2 ? navText("三维", "3D") : navText("平面", "Flat"))+navText("导航", " navigation");
 $("undo").onclick=restore;
 $("save-mesh").onclick=()=>download("-edited.tnav",mesh);
 $("save-query").onclick=()=>download("-query.json",query);
@@ -14,7 +15,7 @@ $("new-link").onsubmit=event=>{
     if ($("add-link").disabled) return;
     const name=$("name").value.trim();
     if (!name || new TextEncoder().encode(name).length>96) {
-        $("name").setCustomValidity("请填写非空动作名，最多 96 个 UTF-8 字节。");
+        $("name").setCustomValidity(navText("请填写非空动作名，最多 96 个 UTF-8 字节。", "Enter an action name up to 96 UTF-8 bytes."));
         $("name").reportValidity();
         return;
     }
@@ -29,5 +30,6 @@ $("new-link").onsubmit=event=>{
 };
 $("name").oninput=()=>$("name").setCustomValidity("");
 setupFields();
+setupObstacles();
 resize();
 solve();

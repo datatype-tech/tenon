@@ -1,14 +1,25 @@
 private var lists=import("std.collections");
 
-// Numeric lookup for entity names and source ranges. Empty and deleted
-// buckets have distinct values so probing can cross a deleted entry.
+/** Validate a level identifier without allocating a temporary string. */
+var valid_name(name) => {
+    if (name.bytes()==0) return false;
+    for (i in 0..name.bytes()) {
+        const ch = name.byte_at(i);
+        if (ch=='_' || (ch>='a' && ch<='z') || (ch>='A' && ch<='Z')) continue;
+        if (i==0 || ch<'0' || ch>'9') return false;
+    }
+    return true;
+}
+
+/** Numeric lookup for entity names and source ranges. Empty and deleted
+ * buckets have distinct values so probing can cross a deleted entry. */
 var Index() => {
     private var keys=lists.strings();
     private var values=lists.numbers();
     private var counts=lists.numbers();
 
-    // A scene has several optional indices. Never allocate buckets for
-    // a name category that the level does not use.
+    /** A scene has several optional indices. Never allocate buckets for
+     * a name category that the level does not use. */
     private var allocate(capacity) => {
         keys.clear();
         values.clear();
@@ -50,7 +61,7 @@ var Index() => {
         keys.set(i,key);
     }
     private var rebuild() => {
-        // Local scratch arrays die on return, unlike escaping snapshots.
+        /** Local scratch arrays die on return, unlike escaping snapshots. */
         const active=lists.strings();
         const ids=lists.numbers();
         const n=values.length();

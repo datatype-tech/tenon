@@ -6,8 +6,8 @@ private var json=import("std.json");
 private const zero=[0.0,0.0,0.0];
 private const one=[1.0,1.0,1.0];
 
-// Fluid accelerates from the lip under gravity. The parameter along the
-// curtain is time in flight, so stretch and detail follow the same velocity.
+/** Fluid accelerates from the lip under gravity. The parameter along the
+ * curtain is time in flight, so stretch and detail follow the same velocity. */
 var Curtain() => {
     private var sheet=import("engine.fluid.sheet").Sheet();
     private var lip=zero;
@@ -56,8 +56,8 @@ var Curtain() => {
     }
 }
 
-// A single batch of aerodynamic drops. The trajectory and scattering phase
-// are evaluated absolutely so a still and a resumed sequence agree.
+/** A single batch of aerodynamic drops. The trajectory and scattering phase
+ * are evaluated absolutely so a still and a resumed sequence agree. */
 var Spray() => {
     private var start=0;
     private var count=0;

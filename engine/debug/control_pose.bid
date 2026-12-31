@@ -1,0 +1,78 @@
+/** Evaluate the game solver on a fresh glTF rig. Source files are supplied
+ * separately by the host, never opened from the preview document. */
+private var std=import("std");
+private var j=import("std.json");
+private var keys=import("engine.animation.state_graph").keys;
+private var fields=import("engine.tml.fields");
+
+private var vector(v) => {
+    var a=j.array();
+    for (n in v) a=a.append(j.from_number(n));
+    return a;
+}
+
+var Pose() => {
+    var lens=import("engine.debug.pose_lens").Lens();
+    var result="";
+    var error="";
+    private var controls=import("engine.animation.controls").Controls();
+    private var fail(reason) => { error=reason; return false; }
+    private var setup(rig,doc,path) => {
+        if (path=="") return controls.load(rig,doc) || this.fail(controls.error);
+        if (!(path.ends_with(".glb") || path.ends_with(".gltf"))) return this.fail("expected a source model");
+        const model=import("engine.assets.gltf").Import(path);
+        if (model.error!="") return this.fail(model.error);
+        const ok=controls.pair(rig,doc,model.scene.rig);
+        model.scene.release();
+        return ok || this.fail(controls.error);
+    }
+    var run(scene,doc,source) => {
+        if (!keys(doc,"|rig|time|clip|loop|camera|")) return this.fail("invalid control pose fields");
+        var f=fields.Fields(doc);
+        const label=f.text("clip","");
+        const time=f.number("time",0.0);
+        const loop=f.flag("loop",true);
+        if (f.error!="" || !f.has("rig") || !(time>=0.0 && time<=86400.0))
+            return this.fail("invalid control pose");
+        const rig=scene.rig;
+        const s=rig.skeleton;
+        if (s.count()>1024 || s.targets.length()>2048) return this.fail("control preview exceeds joint limit");
+        if (!lens.read(scene.camera,f)) return this.fail("invalid control pose camera");
+        if (!this.setup(rig,f.raw("rig"),source)) return false;
+        rig.reset();
+        if (label!="" && !rig.sample(rig.clips.find(label),time,loop))
+            return this.fail("cannot sample clip "+label);
+        if (!controls.apply(time)) return this.fail(controls.error);
+        if (!rig.commit(scene)) return this.fail("cannot commit control pose");
+        var nodes=j.array();
+        for (i in 0..s.count()) {
+            const t=scene.world.transform(s.entities.get(i));
+            nodes=nodes.append(j.object().put("name",j.from_string(s.names.get(i)))
+                .put("fixed",j.from_bool(s.fixed.get(i))).put("parent",j.from_integer(s.parents.get(i)))
+                .put("mapped",j.from_integer(controls.link.mapped(i))).put("position",vector([t[3],t[7],t[11]])));
+        }
+        var hints=j.array();
+        for (i in 0..controls.count()) {
+            const plan=controls.plan;
+            hints=hints.append(j.object().put("bone",j.from_integer(plan.bones.get(i)))
+                .put("tip",j.from_integer(plan.tips.get(i))).put("target",vector(plan.target(i,time)))
+                .put("weight",j.from_number(plan.weight(i,time))));
+        }
+        var shapes=j.array();
+        for (i in 0..s.targets.length()) {
+            shapes=shapes.append(j.object().put("name",j.from_string(s.targets.get(i)))
+                .put("value",j.from_number(rig.pose.get(10*s.count()+i))));
+        }
+        var state=j.object().put("nodes",nodes).put("hints",hints).put("shapes",shapes)
+            .put("duration",j.from_number(controls.plan.duration))
+            .put("transfer",j.from_number(controls.link.duration));
+        if (controls.plan.body.pins.length()>0) {
+            const fit=controls.balance;
+            state=state.put("body",j.object().put("iterations",j.from_integer(fit.passes))
+                .put("shift",j.from_number(fit.shift)).put("peak",j.from_number(fit.peak))
+                .put("joints",j.from_integer(controls.plan.body.joints.length())));
+        }
+        result=state.encode();
+        return true;
+    }
+}

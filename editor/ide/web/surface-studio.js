@@ -1,7 +1,8 @@
+import {tr} from './project-language.js'
 import {literals,validate} from './surface-data.js'
 
-export const shapes={sphere:['Circle','材质球'],bevel:['Box','倒角盒'],torus:['Orbit','圆环体'],scene:['Layers','当前关卡']}
-export const lights={soft:'柔光棚',sun:'午后',night:'冷暖轮廓'}
+export const shapes={sphere:['Circle',tr('材质球','Material ball')],bevel:['Box',tr('倒角盒','Beveled box')],torus:['Orbit',tr('圆环体','Torus')],scene:['Layers',tr('当前关卡','Current level')]}
+export const lights={soft:tr('柔光棚','Softbox'),sun:tr('午后','Afternoon'),night:tr('冷暖轮廓','Rim lighting')}
 const setups={
     soft:[[.28,.34,.45],[.83,.88,.99],[1,.87,.72],[.6,.77,1],3.4,1.85,.032],
     sun:[[.21,.37,.72],[1,.8,.51],[1,.625,.346],[.565,.757,1],5.1,1.22,.048],
@@ -10,7 +11,7 @@ const setups={
 export function studio(path,props,shape='sphere',light='soft',rotation=0,tilt=0){
     validate(props)
     const level=path.split('/').at(-1).replace(/\.tnm$/,'')
-    if(!/^[A-Za-z_]\w*$/.test(level)||!Object.hasOwn(lights,light))throw Error('无法生成预览场景')
+    if(!/^[A-Za-z_]\w*$/.test(level)||!Object.hasOwn(lights,light))throw Error(tr('无法生成预览场景','Cannot build a preview scene'))
     const [top,sky,key,rim,power,back,floor]=setups[light]
     const azimuth=rotation*Math.PI/180,elevation=(11+tilt)*Math.PI/180
     const r=3.65*Math.cos(elevation)
@@ -18,7 +19,7 @@ export function studio(path,props,shape='sphere',light='soft',rotation=0,tilt=0)
     const model={bevel:'type=bevel; pos=0,0.657,0; rot=0,33,0; size=1,1,1;',
         torus:'type=torus; pos=0,0.737,0; rot=58,28,0; size=1.25,1.25,1.25; segments=96;',
         sphere:'type=sphere; pos=0,0.766,0; size=1.22,1.22,1.22; segments=96;'}[shape]
-    if(!model)throw Error('不支持的预览几何体')
+    if(!model)throw Error(tr('不支持的预览几何体','Unsupported preview mesh'))
     return `level ${level} {
     entity Lens { type=camera; pos=${pos}; target=0,0.64,0; fov=29.6; aperture=0.014; focus=3.65;
         exposure=0.18; contrast=1.035; saturation=0.97; vignette=0.27; bloom=0.08; }

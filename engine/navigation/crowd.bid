@@ -1,5 +1,5 @@
-// Predict desired velocities from a common snapshot. Positions are committed
-// only after all swept cylinders are known to be safe for this fixed step.
+/** Predict desired velocities from a common snapshot. Positions are committed
+ * only after all swept cylinders are known to be safe for this fixed step. */
 private var c=import("std.collections");
 private var math=import("std.math");
 private var geo=import("engine.navigation.surface");
@@ -30,8 +30,8 @@ var Crowd() => {
     private var valid(id) => id>=0 && id<this.count();
     var goal(id,p) => this.valid(id) && geo.point_ok(p) && gx.set(id,p[0]) && gz.set(id,p[1]);
 
-    // A 3D waypoint must lie at the end of a walkable segment on this floor.
-    // Use a separate cross() after the game's jump/lift animation finishes.
+    /** A 3D waypoint must lie at the end of a walkable segment on this floor.
+     * Use a separate cross() after the game's jump/lift animation finishes. */
     var goal3(mesh,id,p,snap) => {
         if (!this.valid(id) || !floors.active() || !mesh.surface.layered || !(snap>=0.0 && snap<=2000000.0) ||
             !(math.abs(p[1])<=1000000.0)) return false;
@@ -99,8 +99,8 @@ var Crowd() => {
         if (floors.active()) floors.stop(id,cells.get(id));
     }
     private var constrain(dt) => {
-        // Each changed pass stops at least one moving agent. Recheck neighbors
-        // whose path was clear before the other agent stopped.
+        /** Each changed pass stops at least one moving agent. Recheck neighbors
+         * whose path was clear before the other agent stopped. */
         const layered=floors.active();
         for (step in 0..this.count()) {
             var changed=false;

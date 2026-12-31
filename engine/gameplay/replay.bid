@@ -4,10 +4,10 @@ private var code=import("engine.gameplay.command");
 private var n(x) => import("std.json").from_integer(x).encode();
 private const header="TENON 1 60";
 
-// A plain text run of identical 60 Hz commands is stored as length * limit + command.
+/** A plain text run of identical 60 Hz commands is stored as length * limit + command. */
 var Tape() => {
     private var runs=import("std.collections").numbers();
-    // Config objects are copied by Bid. Keep the playhead with the shared run storage.
+    /** Config objects are copied by Bid. Keep the playhead with the shared run storage. */
     private var cursor=import("std.collections").numbers();
     private var events=import("std.collections").numbers();
     private var extended=false;
@@ -15,8 +15,8 @@ var Tape() => {
     var ticks=0;
     var intro=false;
     var profile="";
-    // A branch starts with exactly the original prefix. Include UI bytes,
-    // the initial conditions and intro so the new recording stands alone.
+    /** A branch starts with exactly the original prefix. Include UI bytes,
+     * the initial conditions and intro so the new recording stands alone. */
     var start(game,cfg,track,progress) => {
         intro=cfg.intro;
         if (track) profile=cfg.preferences.header();
@@ -29,7 +29,8 @@ var Tape() => {
             cmd.ui=cfg.tape.action();
             cfg.menu.events.consume();
             if (track && !this.capture(raw,cmd.ui,cfg.tape.look())) return false;
-            if (!import("engine.gameplay.seek").step(game,cmd)) return false;
+            const processed=import("engine.gameplay.rules").step(cmd);
+            if (!import("engine.gameplay.seek").step(game,processed)) return false;
         }
         return progress(cfg.resume_tick,cfg.resume_tick)==1;
     }
@@ -60,8 +61,8 @@ var Tape() => {
         else cursor.set(1,offset);
         return v%code.limit;
     }
-    // v5 rows hold "legacy-run-with-ui look". Keeping the fields separate
-    // avoids overflowing a signed integer for long identical input runs.
+    /** v5 rows hold "legacy-run-with-ui look". Keeping the fields separate
+     * avoids overflowing a signed integer for long identical input runs. */
     private var decimal(text,start,end,limit) => {
         if (end<=start || end-start>limit) return -1;
         var value=0;

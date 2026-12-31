@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {reload} from './chrome.mjs'
 
 export async function panes({evaluate,script,click,call,until,size,ready}){
     const key=async(key,code,modifiers)=>{
@@ -26,7 +27,7 @@ export async function panes({evaluate,script,click,call,until,size,ready}){
     await focus(0)
     await key('z','KeyZ',2)
     await until('app.pair.every(t=>t.cm.doc.toString()===t.saved)')
-    // Dispatching an edit to the *other* file must update its mounted view too.
+    /** Dispatching an edit to the *other* file must update its mounted view too. */
     await evaluate('edit.change(app.pair[1],{changes:{from:0,insert:"// 外部编辑\\n"}})')
     await until('document.querySelector("#code .cm-line").textContent==="// 外部编辑"')
     await focus(1);await key('z','KeyZ',2)
@@ -35,8 +36,7 @@ export async function panes({evaluate,script,click,call,until,size,ready}){
     await until('app.focusSide===0&&app.pair[0].topLine?.pos>0')
     await size(390,844,true)
     await until('document.querySelector("#other-code").getBoundingClientRect().bottom<=document.querySelector("#code").getBoundingClientRect().top')
-    await call('Page.reload')
-    await until('typeof window.app==="undefined"||document.body?.dataset.ready==="true"&&!window.edit')
+    await reload(call)
     await ready()
     await until('app.pair?.length===2&&app.tab===app.pair[0]')
     assert.deepEqual(await script('app.pair.map(t=>t.path)'),JSON.parse(pair))

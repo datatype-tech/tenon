@@ -21,8 +21,8 @@ bool audio_read_bytes(AudioSource* s, int offset, void* dst, int count) {
 #endif
 }
 
-// The memory archive is immutable for the lifetime of the portable player.
-// Native decoders own a seekable file. No second copy of encoded bytes.
+/** The memory archive is immutable for the lifetime of the portable player.
+ * Native decoders own a seekable file. No second copy of encoded bytes. */
 bool audio_source_open(AudioSource* s, const char* path) {
 #ifdef TENON_PORTABLE
     s->memory = port_asset(path, &s->length);

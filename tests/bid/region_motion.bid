@@ -1,0 +1,137 @@
+private var test=import("std.test");
+private var p=import("engine.physics.world");
+private var core=import("engine.core.world");
+private var m=import("engine.core.math3");
+private var state=import("engine.assets.carry");
+private var math=import("std.math");
+private const zero=[0.0,0.0,0.0];
+private const one=[1.0,1.0,1.0];
+
+private var equal(a,b) => {
+    for (k in 0..12) if (!(math.abs(a[k]-b[k])<1e-5)) return false;
+    return true;
+}
+
+private var close(a,b) => {
+    const delta=m.sub(a,b);
+    return m.dot(delta,delta)<1e-9;
+}
+
+/** Carry a moving, spinning mesh through a scene that does not contain it. The
+ * second scene uses a different parent and the solver has unrelated live bodies.
+ */
+private var journey(outgoing,incoming,mode) => {
+    var a=core.World();
+    var b=core.World();
+    var gap=core.World();
+    const actor=a.spawn("Cargo",0);
+    const other=a.spawn("Other",0);
+    const parent=b.spawn("Dock",0);
+    const peer=b.spawn("Cargo",parent);
+    const offset=m.transform([0.75,0.0,-1.0],[3.0,19.0,0.0],[0.5,2.0,1.0]);
+    b.set_local(parent,m.transform([5.0,6.0,-2.0],[0.0,35.0,10.0],[1.0,2.0,-3.0]));
+    a.set_local(actor,offset);
+    a.show(actor,false);
+    var memory=state.State();
+    test.assert(memory.track_body("Cargo",true) && memory.track_body("Other",false),"body registration");
+    test.assert(memory.moving("Cargo") && !memory.bound("Cargo") && !memory.has_motion("Cargo"),"initial state");
+    var left=p.Space();
+    var right=p.Space();
+    if (!left.open_with(zero,outgoing) || !right.open_with(zero,incoming)) {
+        test.assert(false,"open solvers");
+        return;
+    }
+    const key=left.sphere(mode,zero,0.25,1.0);
+    const fixed=right.box(p.fixed,[10.0,0.0,10.0],one,1.0);
+    const body=right.sphere(mode,[-4.0,1.0,2.0],0.25,1.0);
+    test.assert(left.motion(key)==mode && right.motion(fixed)==p.fixed && right.motion(-1)== -1,"body types");
+    test.assert(memory.bind_body(a,"Cargo",left,key) && !memory.bind_body(a,"Cargo",left,key),"bind once");
+    test.assert(!memory.bind_body(a,"Other",left,key),"one actor per body");
+    test.assert(left.velocity(key,[1.5,2.0,0.5],[0.1,0.5,1.0]),"velocity");
+    test.assert(left.advance(0.05,3) && memory.sync_body(a,"Cargo"),"live update");
+    test.assert(equal(a.transform(actor),m.compose(left.transform(key,one),offset)),"visual offset");
+    test.assert(left.advance(0.05,3),"step without visual sync");
+    const frame=left.transform(key,one);
+    const velocity=left.speed(key);
+    const angular=left.angular(key);
+    memory.transfer(a,gap);
+    left.close();
+    test.assert(memory.has_motion("Cargo") && !memory.bound("Cargo"),"detached before solver release");
+    test.assert(!memory.bind_body(gap,"Cargo",right,body),"no actor in intermediate region");
+    memory.transfer(gap,b);
+    test.assert(memory.status("Cargo")==1 && equal(b.transform(peer),m.compose(frame,offset)),"latest simulation pose");
+    test.assert(!b.enabled(peer) && !memory.bind_body(b,"Cargo",right,fixed),"reject stationary body");
+    test.assert(memory.bind_body(b,"Cargo",right,body),"rebind");
+    test.assert(equal(frame,right.transform(body,one)) && close(velocity,right.speed(body)) &&
+        close(angular,right.angular(body)),"position, orientation and both velocities");
+    test.assert(right.advance(0.05,3) && memory.sync_body(b,"Cargo"),"resume after transfer");
+    test.assert(equal(b.transform(peer),m.compose(right.transform(body,one),offset)),"move under new parent");
+    test.assert(right.remove(body) && right.motion(body)== -1 && !memory.sync_body(b,"Cargo"),"retired body");
+    const visual=b.transform(peer);
+    memory.transfer(b,a);
+    test.assert(!memory.has_motion("Cargo") && equal(a.transform(actor),visual),"stale body falls back to visual");
+    memory.clear();
+    right.close();
+}
+
+/** Destroy and re-use both handles in one level, before and after a successful
+ * transition. Neither a stale solver nor an old entity may move its replacement.
+ */
+private var respawn(backend) => {
+    var source=core.World();
+    var target=core.World();
+    var singular=core.World();
+    var memory=state.State();
+    var solver=p.Space();
+    const old=source.spawn("Freight",0);
+    const parent=singular.spawn("Dock",0);
+    const blocked=singular.spawn("Freight",parent);
+    const peer=target.spawn("Freight",0);
+    const position=[2.0,1.0,-4.0];
+    const pose=m.transform(position,zero,one);
+    singular.set_local(parent,m.transform(zero,zero,[1.0,0.0,1.0]));
+    test.assert(solver.open_with(zero,backend) && memory.track_body("Freight",true),"setup respawn");
+    const body=solver.sphere(p.dynamic,zero,0.5,1.0);
+    test.assert(memory.bind_body(source,"Freight",solver,body) && solver.velocity(body,one,zero),"bind cargo");
+    test.assert(solver.place(body,position,[0.0,0.0,0.0,1.0]),"set departing position");
+    memory.transfer(source,singular);
+    test.assert(memory.status("Freight")== -1 && memory.skipped==1 && memory.has_motion("Freight") &&
+        !memory.bind_body(singular,"Freight",solver,body),"singular frame keeps last complete sample");
+    test.assert(equal(singular.local(blocked),m.identity()),"singular child unchanged");
+    memory.transfer(singular,target);
+    test.assert(memory.status("Freight")==1 && equal(target.transform(peer),pose),"recover complete frame");
+    const next=solver.sphere(p.dynamic,zero,0.5,1.0);
+    test.assert(memory.bind_body(target,"Freight",solver,next) && close(solver.speed(next),one),"recovered velocity");
+    test.assert(target.destroy(peer),"retire previous actor");
+    const replacement=target.spawn("Freight",0);
+    test.assert(replacement!=peer && !memory.sync_body(target,"Freight") &&
+        equal(target.transform(replacement),m.identity()),"generation guarded sync");
+    memory.transfer(target,source);
+    test.assert(!memory.has_motion("Freight") && equal(source.transform(old),m.identity()),"drop orphan motion");
+    test.assert(memory.bind_body(source,"Freight",solver,body) && solver.remove(body),"remove bound body");
+    const fresh=solver.sphere(p.dynamic,zero,0.5,1.0);
+    test.assert(memory.bind_body(source,"Freight",solver,fresh) && solver.velocity(fresh,one,zero),"replace stale body");
+    memory.transfer(source,target);
+    test.assert(target.destroy(replacement) && target.spawn("Freight",0)>0,"respawn before rebind");
+    test.assert(solver.velocity(next,zero,zero) && memory.bind_body(target,"Freight",solver,next) &&
+        close(solver.speed(next),zero),"new instance ignores earlier motion");
+    test.assert(target.destroy(target.find("Freight")) && target.spawn("Freight",0)>0 &&
+        memory.bind_body(target,"Freight",solver,fresh),"rebind after same-level respawn");
+    test.assert(memory.unbind_body("Freight") && !memory.unbind_body("Unknown") && !memory.bound("Freight") &&
+        !memory.sync_body(target,"Freight") && solver.motion(fresh)==p.dynamic,"detach without destroying body");
+    solver.close();
+}
+
+var main() => {
+    respawn(p.shared);
+    if (import("std.process").arg(1)=="full") respawn(p.jolt);
+    for (mode in [p.dynamic,p.kinematic]) {
+        journey(p.shared,p.shared,mode);
+        if (import("std.process").arg(1)=="full") {
+            journey(p.jolt,p.shared,mode);
+            journey(p.shared,p.jolt,mode);
+            journey(p.jolt,p.jolt,mode);
+        }
+    }
+    return test.report();
+}

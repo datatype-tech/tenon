@@ -1,0 +1,70 @@
+private var api=import("native.audio");
+private var p=import("engine.audio.processing");
+private var f=import("engine.cinematic.format");
+
+/** One pre-master graph per bus. A dry bus adds neither allocations nor latency. */
+var Rack() => {
+    private var master=p.Processing();
+    private var music=p.Processing();
+    private var effects=p.Processing();
+    private var ambience=p.Processing();
+    private var dialogue=p.Processing();
+    private var enabled=[false,false,false,false,false];
+    var routes=[false,false,false,false,false];
+    var key="";
+    var sidechains=0;
+
+    var load(rows) => {
+        if (!master.load(rows)) return false;
+        routes[0]=master.key!="";
+        enabled[0]=routes[0];
+        key=master.key;
+        return true;
+    }
+
+    private var set(bus,rows) => {
+        if (bus==1) return music.load_bus(rows,bus);
+        if (bus==2) return effects.load_bus(rows,bus);
+        if (bus==3) return ambience.load_bus(rows,bus);
+        return dialogue.load_bus(rows,bus);
+    }
+
+    var lanes(rows) => {
+        if (!f.list(rows) || rows.length()>4) return false;
+        const names=["music","effects","ambience","dialogue"];
+        for (i in 0..rows.length()) {
+            const row=rows.at(i);
+            if (!f.array(row,2) || !f.text(row.at(0))) return false;
+            const nodes=row.at(1);
+            if (!f.list(nodes) || nodes.length()==0) return false;
+            var bus=0;
+            for (j in 0..4) if (names[j]==row.at(0).string()) bus=j+1;
+            if (bus==0 || enabled[bus] || !this.set(bus,nodes)) return false;
+            enabled[bus]=true;
+        }
+        var keyed=false;
+        var mask=0;
+        var bit=1;
+        for (bus in 1..5) {
+            const detector=music.routes[bus] || effects.routes[bus] || ambience.routes[bus] || dialogue.routes[bus];
+            routes[bus]=enabled[bus] || detector;
+            if (detector) keyed=true;
+            if (routes[bus]) mask+=bit;
+            bit*=2;
+        }
+        sidechains=keyed ? mask : 0;
+        if (rows.length()>0) key=master.key+"|"+rows.encode();
+        return true;
+    }
+
+    /** Prepare all memory before changing a live graph. Commit is allocation-free. */
+    var install(id) => {
+        if (!master.stage(id,0) || !music.stage(id,1) || !effects.stage(id,2) ||
+            !ambience.stage(id,3) || !dialogue.stage(id,4)) {
+            for (bus in 0..5) api.bus_graph(id,bus,3);
+            return false;
+        }
+        for (bus in 0..5) if (api.bus_graph(id,bus,enabled[bus] ? 2 : 0)!=1) return false;
+        return true;
+    }
+}

@@ -1,23 +1,39 @@
 """Manage direct children of an explicitly selected workspace. No general path picker."""
-from http.server import ThreadingHTTPServer
+from pathlib import Path
 import json
 import mimetypes
 import signal
 import subprocess
 import threading
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from library.move_tree import portable
 from project import Project
 from serve import Handler
-from . import files, preview, routes
+from . import desktop, files, folders, preview, routes
+from .incoming import incoming
+from .presets import TEMPLATES, PREVIEWS
 
-TEMPLATES = ("scene", "motion", "starter", "meridian", "optics", "cloister", "coop", "crossing", "showcase", "voyage")
+STATIC = {"hub.html", "hub.css", "hub.js", "hub-text.js", "mark.svg", "base.css",
+          "icons.js", "project-language.js", "vendor.js", "archive.js", "archive-worker.js", "zip-layout.js",
+          "project-import.js", "hub-import.js", "hub-import.css"}
 
 
 def game(folder):
     return (folder.is_dir() and not folder.is_symlink() and files.valid(folder.name) and
             all((folder / n).is_file() and not (folder / n).is_symlink() for n in ("main.bid", "bid.mod")))
+
+
+def inventory(root):
+    """Report only direct, readable Tenon projects. Ignore a concurrently removed folder."""
+    for child in sorted(root.iterdir()):
+        try:
+            if game(child):
+                paths = (child / part for part in ("main.bid", "bid.mod", "game.bid", "assets"))
+                stamp = max(p.lstat().st_mtime_ns for p in paths if p.exists())
+                yield {"name": child.name, "time": stamp // 10**6}
+        except (OSError, ValueError):
+            continue
 
 
 class Hub(Handler):
@@ -27,18 +43,44 @@ class Hub(Handler):
         path = urlsplit(self.path).path
         if path == "/projects":
             root = self.server.root
-            return self.reply({"root": root.name, "templates": TEMPLATES, "items": [
-                {"name": f.name, "time": (f / "main.bid").stat().st_mtime_ns // 10**6}
-                for f in sorted(root.iterdir()) if game(f)]})
-        if path in {"/", "/hub.html", "/hub.css", "/hub.js", "/mark.svg", "/base.css", "/icons.js", "/vendor.js"}:
+            return self.reply({"root": root.name, "path": str(root), "templates": TEMPLATES,
+                               "items": list(inventory(root)), "language": self.server.language,
+                               "display": "~/Tenon Projects" if root == Path.home() / "Tenon Projects" else str(root),
+                               "version": self.server.version, "desktop": bool(self.server.session)})
+        if path == "/heartbeat" and self.server.session:
+            return self.reply({"ok": True})
+        if path.startswith("/preview/"):
+            image = PREVIEWS.get(path.removeprefix("/preview/"))
+            if image and not image.is_symlink() and image.is_file():
+                return self.reply(image.read_bytes(), "image/png")
+        if path == "/" or path[1:] in STATIC:
             file = routes.STATIC["hub.html" if path == "/" else path[1:]]
             return self.reply(file.read_bytes(), mimetypes.guess_type(file.name)[0])
         return self.reply({}, status=404)
 
+    def receive_project(self, query):
+        """Accept a checked project stream from the local workspace, without launching it."""
+        if self.headers.get_content_type() != "application/octet-stream":
+            return self.reply({}, status=415)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 4 < length <= folders.PROJECT_LIMIT:
+                return self.reply({}, status=413)
+            with incoming(self, length, folders.PROJECT_LIMIT) as source:
+                args = parse_qs(query, max_num_fields=1, strict_parsing=True, errors="strict")
+                name = args.get("name", [""])[0]
+                result = folders.upload(self.server.root, name, source, length, project=True, lock=self.server.lock)
+            return self.reply(result)
+        except (OSError, ValueError, RecursionError) as error:
+            return self.reply({"error": str(error)}, status=400)
+
     def do_POST(self):
         host = self.server.host
-        if (self.headers.get("Host") != host or self.headers.get("Origin") != "http://" + host or
-                self.headers.get_content_type() != "application/json" or self.path not in ("/create", "/open")):
+        if self.headers.get("Host") != host or self.headers.get("Origin") != "http://" + host:
+            return self.reply({}, status=403)
+        if self.path.startswith("/import?"):
+            return self.receive_project(self.path.partition("?")[2])
+        if self.headers.get_content_type() != "application/json" or self.path not in ("/create", "/open"):
             return self.reply({}, status=403)
         try:
             size = int(self.headers.get("Content-Length", 0))
@@ -48,12 +90,15 @@ class Hub(Handler):
             if not isinstance(data, dict):
                 raise ValueError("需要项目名")
             with self.server.lock:
-                url = self.open_project(data.get("name"), data.get("template"))
+                lang = data.get("language", self.server.language)
+                if lang not in ("en", "zh"):
+                    raise ValueError("Expected en or zh")
+                url = self.open_project(data.get("name"), data.get("template"), lang)
             self.reply({"url": url})
         except (OSError, ValueError, RecursionError, subprocess.SubprocessError) as error:
             self.reply({"error": str(error)}, status=400)
 
-    def open_project(self, name, template):
+    def open_project(self, name, template, lang):
         if not isinstance(name, str) or "/" in name or not files.valid(name):
             raise ValueError("请填写有效的项目文件夹名")
         s = self.server
@@ -70,27 +115,28 @@ class Hub(Handler):
             raise ValueError("没有找到项目入口 main.bid 和 bid.mod")
         if path not in s.projects:
             project = Project(s.engine, path)
-            child = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            child = desktop.LocalServer(0, desktop.ProjectHandler, s.session)
             child.project = project
-            child.host = "127.0.0.1:" + str(child.server_port)
-            child.hub = "http://" + s.host + "/"
             threading.Thread(target=child.serve_forever, daemon=True).start()
             s.projects[path] = child
-        return "http://" + s.projects[path].host + "/editor/"
+        s.projects[path].hub = "http://" + s.host + "/?lang=" + lang
+        suffix = "?lang=en" if lang == "en" else ""
+        return "http://" + s.projects[path].host + "/editor/" + suffix
 
 
 def launch(args):
-    root = args.projects.resolve(strict=True)
+    root = desktop.workspace(args)
     if not root.is_dir():
         raise ValueError("请选择工作区目录")
-    with ThreadingHTTPServer(("127.0.0.1", args.port), Hub) as server:
-        server.host = "127.0.0.1:" + str(server.server_port)
+    session = desktop.Session() if args.desktop else None
+    with desktop.LocalServer(args.port, Hub, session) as server:
+        server.version = subprocess.check_output([args.engine, "--version"], text=True, timeout=10).strip()
+        server.language = args.lang
         server.engine, server.root = args.engine.resolve(), root
         server.projects, server.lock = {}, threading.Lock()
         signal.signal(signal.SIGTERM, signal.default_int_handler)
         try:
-            print("Tenon projects   http://" + server.host + "/", flush=True)
-            server.serve_forever()
+            desktop.run(server, args)
         finally:
             with server.lock:
                 for child in server.projects.values():

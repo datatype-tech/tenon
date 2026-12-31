@@ -11,7 +11,8 @@ var start(options,entry) => {
     var runner=runtime.Loop();
     const monitor=ctx.options.capture.monitor;
     var ok=scripts.configure(monitor.script,monitor.halt) && ctx.options.game.overlay.open(ctx.options.game.hud) &&
-        game.begin(ctx.options) && runner.run(ctx.id,game,ctx.options);
+        import("engine.gameplay.rules").open() && game.begin(ctx.options) &&
+        runner.run(ctx.id,game,ctx.options);
     ok=scripts.finish() && ok;
     ok=game.end(ok) && ok;
     ctx.options.game.overlay.close();

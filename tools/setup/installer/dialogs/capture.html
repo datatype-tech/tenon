@@ -1,0 +1,22 @@
+  <dialog id="takeDialog" aria-labelledby="takeTitle" aria-describedby="takeBrief">
+    <div class="take-row"><span id="takeGame"></span><button id="takeClose" class="icon" autofocus><i data-icon="close"></i></button></div>
+    <h2 id="takeTitle"></h2><p id="takeBrief"></p>
+    <div class="take-row take-plan">
+      <select id="takeMode"></select><select id="takeSize"></select><button id="takeRun" class="primary"></button>
+    </div>
+    <label id="takePair" hidden><input id="takeDense" type="checkbox"><span></span></label>
+    <p id="takeState" role="status"></p>
+    <section id="takeView" hidden>
+      <div class="take-row"><select id="takeLayer"></select><span id="takeLabel"></span></div>
+      <canvas id="takeCanvas" width="480" height="270"></canvas>
+      <div class="take-row">
+        <button id="takeLeft">‹</button><input id="takeIndex" type="range" min="0" value="0"><button id="takeRight">›</button>
+      </div>
+      <div class="take-row" id="takeCurtain" hidden><label for="takeSplit"></label><input id="takeSplit" type="range" value="50"></div>
+      <p id="takeNote"></p>
+      <div class="take-row"><button id="takeNative"></button><button id="takeDevice" hidden></button>
+        <button id="takeBase" hidden></button>
+        <a id="takeReview" target="_blank" rel="noopener" hidden></a>
+      </div>
+    </section>
+  </dialog>

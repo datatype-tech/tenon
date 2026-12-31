@@ -7,9 +7,9 @@ private var ease=import("engine.ui.animation");
 private var mode(name) => name=="aim" ? 1 : (name=="focus" ? 2 : (name=="both" ? 3 :
     (name=="follow" ? 4 : 0)));
 
-// The local anchor is transformed *after* the actor's animation. Only the
-// resulting world-space point survives until camera sampling. No frame-to-frame
-// integration is involved, even during an interrupted focus pull.
+/** The local anchor is transformed *after* the actor's animation. Only the
+ * resulting world-space point survives until camera sampling. No frame-to-frame
+ * integration is involved, even during an interrupted focus pull. */
 var Tracking() => {
     private var targets=c.numbers();
     private var modes=c.numbers();
@@ -81,7 +81,7 @@ var Tracking() => {
         }
         if (action!=1) {
             const forward=m.unit(m.sub(view.target,view.eye));
-            // Focus is the signed depth of the focal plane, not a slant distance.
+            /** Focus is the signed depth of the focal plane, not a slant distance. */
             const depth=m.dot(m.sub(point,view.eye),forward);
             const old=view.focus>0.0 ? view.focus : math.sqrt(m.dot(prior,prior));
             if (depth>view.near_clip) view.focus=old+weight*(depth-old);

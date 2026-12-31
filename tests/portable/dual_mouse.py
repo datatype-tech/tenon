@@ -42,6 +42,20 @@ def exercise(display, proc):
             assert k.xt.XTestFakeButtonEvent(display, 1, pressed, 0)
             wait(.03)
 
+    # Reverse traversal from Dash must skip Guard. Arrow keys then move in screen order.
+    for code in (0xff09, 0x20):
+        k.tap(code)
+        wait(.18)
+    shift = k.x.XKeysymToKeycode(display, 0xffe1)
+    assert shift and k.xt.XTestFakeKeyEvent(display, shift, 1, 0)
+    wait(.12)
+    k.tap(0xff09)
+    wait(.18)
+    assert k.xt.XTestFakeKeyEvent(display, shift, 0, 0)
+    wait(.12)
+    for code in (0xff0d, 0xff53, 0xff0d, 0xff51, 0xff0d, 0xff08):
+        k.tap(code)
+        wait(.18)
     key("w", 1)
     key("q", 1)
     wait(.22)
@@ -88,12 +102,16 @@ def run():
         header, _, *lines = (Path(temp)/"motion.tnr").read_text().splitlines()
         assert header == "TENON 5 60"
         states = set()
+        actions = []
         for line in lines:
             event, word = map(int, line.split())
             axes = (word + 32512) % 65025
             code = event // 256 % 16646400
+            if code // 65025:
+                actions.extend([code // 65025] * (event // 256 // 16646400))
             states.add((code // 255 % 255 - 127, axes % 255 - 127, axes // 255 - 127, code // 65025))
         print("Pointer capture", sys.argv[1], sorted(states))
+        assert [action for action in actions if action != 2] == [4, 1, 4, 1], actions
         assert (127, -127, 0, 0) in states
         assert any(turn > 0 and pitch > 0 and not fire for _, turn, pitch, fire in states)
 

@@ -1,7 +1,7 @@
 #include "pages.h"
 
-// On a balanced cut a split half-edge always borders a tile exactly half
-// as large. Reuse its odd-numbered samples directly, including their normals.
+/** On a balanced cut a split half-edge always borders a tile exactly half
+ * as large. Reuse its odd-numbered samples directly, including their normals. */
 static int neighbor(Tile tile, int side, int half) {
     int step = tile.size / 2;
     int x = tile.x + (side == 0 ? -step : side == 2 ? tile.size : step * half);
@@ -18,7 +18,7 @@ static int midpoint(int edges[4][2], int side, int k) {
     return base + (2 * (k % 4) + 1) * (side % 2 ? 1 : 9);
 }
 static Corner shared(const LandKnot* p, float u, float v) {
-    return (Corner){vec(p->p[0],p->p[1],p->p[2]), vec(p->n[0],p->n[1],p->n[2]), u,v,0,0};
+    return (Corner){vec(p->p[0], p->p[1], p->p[2]), vec(p->n[0], p->n[1], p->n[2]), u, v, 0, 0};
 }
 
 static int cell(Page* p, int edges[4][2], int material, uint32_t tag, int x, int z) {
@@ -55,7 +55,7 @@ static int cell(Page* p, int edges[4][2], int material, uint32_t tag, int x, int
         int left = start + corners[i], right = start + corners[i + 1];
         for (int j = 0; j < runs[i].count; ++j) {
             const LandKnot* knot = runs[i].start + runs[i].stride * j;
-            float at = (float)knot->at / LAND_UNIT;
+            float at = (float)((double)knot->at / LAND_UNIT);
             Corner v = shared(knot, i % 2 ? at : (i == 2), i % 2 ? (i == 1) : at);
             int next = port_emit(v, material, tag);
             port_face(c, left, next);
@@ -73,7 +73,8 @@ static int cell(Page* p, int edges[4][2], int material, uint32_t tag, int x, int
 }
 int32_t tenon_terrain_draw(int64_t frame, int32_t material, int32_t object) {
     if (frame != 1 || !land.pending || land.cursor != land.misses || object < 1 ||
-        (unsigned)material >= view.materials || !port_reserve(land.requested * 224 + land.edges.added))
+        (unsigned)material >= view.materials ||
+        !port_reserve(land.requested * 224 + land.edges.added))
         return 0;
     land.pending = false;
     int before = port_count();
@@ -85,7 +86,7 @@ int32_t tenon_terrain_draw(int64_t frame, int32_t material, int32_t object) {
             if (land.edges.links) {
                 int quantum = LAND_UNIT / land.cells, step = p->tile.size / 8 * quantum;
                 const LandKnot* q = land_lookup(&land.edges, p->tile.x * quantum + j % 9 * step,
-                                               p->tile.z * quantum + j / 9 * step);
+                                                p->tile.z * quantum + j / 9 * step);
                 if (q)
                     v = shared(q, v.u, v.v);
             }

@@ -35,6 +35,8 @@ def play(name, *cmd):
     samples = [e["args"]["regions"] for e in events if e["name"] == "trace"]
     assert len(samples) == 56 and samples[-1]["files"] == 4
     assert all(s["spent"] <= 1 and s["entities"] <= 1 and s["bytes"] <= s["budget"] == 196608 for s in samples)
+    assert all(s["sources"] == s["requested"] == 3 and s["prefetchErrors"] == 0 for s in samples[:53])
+    assert samples[31]["resident"] == samples[52]["resident"] == 2
     assert samples[31]["done"] == samples[31]["total"] == 6
     assert samples[31]["prepared"] == 1 and samples[52]["prepared"] == 1
     assert samples[-1]["modelHits"] == samples[-1]["modelMisses"] == 1
@@ -50,12 +52,13 @@ with tempfile.TemporaryDirectory(prefix="tenon-world-") as work:
     game = root / "River"
     run(cli, "init", game)
     file, data = project(game)
-    data.update(prepare=1, budget_kib=192)
+    data.update(prepare=1, budget_kib=192, carry=[dict(name="Lane__Wall", pose="world")])
     (file.parent / "Corner.tnm").write_text("""level Corner {
         entity Wall { type=box; pos=1,0,0; size=0.4,0.9,1.0; color=0.4,0.28,0.2; }
     }""")
-    for region in data["regions"][:2]:
-        region["layers"] = [dict(name="Lane", level="Corner.tnm", pos=[-2.5, 0, 0])]
+    for i, region in enumerate(data["regions"][:2]):
+        region["layers"] = [dict(name="Lane", level="Corner.tnm", pos=[-2.5+i, 0, 0])]
+    data["regions"].append(dict(name="Cargo", level="Corner.tnm", x=40, radius=4, files=["crate.glb"]))
     file.write_text(json.dumps(data))
     template = file.parent / "zones.json"
     template.write_text(json.dumps({**data, "regions": [
@@ -65,6 +68,7 @@ with tempfile.TemporaryDirectory(prefix="tenon-world-") as work:
     for a, b in zip(json.loads(planned.read_bytes())["regions"], data["regions"]):
         assert a["name"] == b["name"] and a["files"] == sorted(b["files"])
     assert json.loads(planned.read_bytes())["prepare"] == 1
+    assert json.loads(planned.read_bytes())["carry"] == data["carry"]
     template.unlink()
     planned.unlink()
     shutil.copyfile(Path(__file__).with_suffix(".bid"), game / "game.bid")

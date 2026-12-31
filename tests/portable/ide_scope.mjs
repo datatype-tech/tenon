@@ -1,5 +1,5 @@
-// A rename binds identifiers in the current draft. UTF-16 offsets, including
-// astral characters in comments and literals, are shared with CodeMirror.
+/** A rename binds identifiers in the current draft. UTF-16 offsets, including
+ * astral characters in comments and literals, are shared with CodeMirror. */
 import assert from 'node:assert/strict'
 import {parse,target} from '../../editor/ide/web/symbols.js'
 import {scopeIndex} from '../../editor/ide/web/bid-scope.js'

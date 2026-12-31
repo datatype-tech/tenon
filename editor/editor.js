@@ -93,7 +93,7 @@ async function perform(action,extra,name) {
         message=action==='publish'?'已写入预制体库':action==='photo'?'路径追踪预览 · 每像素 4 次采样':'';
     } catch(error) {failed(error);}
     finally {
-        // An apply may have succeeded before a save hit an external edit.
+        /** An apply may have succeeded before a save hit an external edit. */
         if(refresh) try {await mount();} catch(error) {failed(error);}
         busy=false;sync();
     }
@@ -119,7 +119,7 @@ function add(parent='Game') {
     if(kind.selectedOptions[0]?.disabled) kind.value='box';
     const update=()=>{
         const group=tools.declarations.find(e=>e.name===list.value);
-        // Insertions append inside this group. Only declarations preceding its closing brace can be referenced.
+        /** Insertions append inside this group. Only declarations preceding its closing brace can be referenced. */
         const descendants=new Set([group.handle]);
         for(const e of tools.declarations) if(descendants.has(e.parent)) descendants.add(e.handle);
         material.replaceChildren(new Option('独立材质',''));

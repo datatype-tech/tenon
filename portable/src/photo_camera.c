@@ -1,4 +1,5 @@
 #include "photo_light.h"
+#include "photo_medium.h"
 #include "filmic.h"
 
 static PhotoRay primary(const Photo* image, int x, int y, Sequence s) {
@@ -31,10 +32,11 @@ PhotoPixel photo_sample(const Photo* image, int x, int y) {
         PhotoRay ray = primary(image, x, y, s);
         PhotoPixel guide = {0};
         PhotoHit hit;
-        if (photo_cast(&image->mesh, ray, &hit))
-            sum = add(sum, photo_shade(image, ray, hit, s, &guide));
-        else
-            sum = add(sum, photo_sky(ray.dir));
+        bool found = photo_cast(&image->mesh, ray, &hit);
+        V3 color = found ? photo_shade(image, ray, hit, s, &guide) : photo_sky(ray.dir);
+        if (found)
+            ray.far = hit.t;
+        sum = add(sum, photo_volume(ray, color));
         if (!s.index)
             first = guide;
     }
@@ -47,14 +49,14 @@ static float srgb(double c) {
     return (float)(255 * value + .5);
 }
 
-// Keep depth discontinuities, material transitions and reflected detail.
-// Only read unfiltered HDR samples, so thread count cannot change the image.
+/** Keep depth discontinuities, material transitions and reflected detail.
+ * Only read unfiltered HDR samples, so thread count cannot change the image. */
 static V3 denoise(const Photo* image, int x, int y, PhotoPixel center) {
     V3 sum = black();
     float weights = 0;
     float diameter = 2.5f * (view.ortho ? 1 : center.depth) / view.focal + 1e-6f;
-    // Isolated impulses are common when a glossy ray hits a tiny lamp.
-    // Require a matching surface before limiting the center sample.
+    /** Isolated impulses are common when a glossy ray hits a tiny lamp.
+     * Require a matching surface before limiting the center sample. */
     float top = 0, second = 0;
     int count = 0;
     for (int j = high(0, y - 1); j <= low(screen.height - 1, y + 1); j++)

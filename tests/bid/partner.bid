@@ -1,0 +1,21 @@
+private var test=import("std.test");
+private const dt=1.0/60.0;
+var main() => {
+    var p=import("engine.networking.partner").Partner();
+    test.assert(p.count()==0 && !p.update(dt,1.0,0.0,1),"inactive before joining");
+    test.assert(p.connect_tag("","yard") && p.count()==2 && p.local()!=p.id(1),"local peers");
+    test.assert(p.tag(1.0,0.0) && p.score(8)==1 && !p.tag(1.0,0.0),"tag and cooldown");
+    for (i in 0..120) p.update(dt,0.0,i<39 ? 1.0 : 0.0,0);
+    test.assert(p.beacons()==2 && p.linked_at()<0,"partner waits for signal");
+    p.update(dt,0.0,0.0,1);
+    const time=p.linked_at();
+    test.assert(time>=0 && p.beacons()==3,"power both rings");
+    for (i in 0..210) p.update(dt,i<100 ? 1.0 : 0.0,0.0,1);
+    test.assert(p.target(9)[0]< -3.9 && p.beacons()==3 && p.linked_at()==time,"switch sides");
+    for (i in 0..6) p.update(dt,0.0,0.0,0);
+    test.assert(p.beacons()==1 && p.linked_at()==time,"latch first synchronization");
+    p.close();
+    test.assert(p.count()==0 && p.connect_tag("","yard") && p.linked_at()<0 &&
+        p.score(8)==0 && p.beacons()==0,"restart");
+    return test.report();
+}

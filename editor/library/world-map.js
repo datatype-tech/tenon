@@ -1,4 +1,4 @@
-// A static comparison of encoded-file working sets, independent of frame traces.
+/** A static comparison of encoded-file working sets, independent of frame traces. */
 function inspectWorld(node) {
     const panel=$('regionMap');
     panel.hidden=!node.world;

@@ -7,7 +7,8 @@ static double staged[2][12];
 void port_use_transform(const double saved[2][12]) {
     for (int i = 0; i < 2; ++i) {
         const double* m = saved[i];
-        tenon_mesh_matrix(1, i, m[0],m[1],m[2],m[3],m[4],m[5],m[6],m[7],m[8],m[9],m[10],m[11]);
+        tenon_mesh_matrix(1, i, m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10],
+                          m[11]);
     }
 }
 
@@ -37,8 +38,8 @@ int64_t tenon_terrain_plan(int64_t frame, int64_t token, int32_t cells, int32_t 
     int limit = low(pages, (MAX_TRIANGLES - port_count()) / 224);
     if (limit < 1)
         return 0;
-    if (!token || token != land.token || !land.pages || cells != land.cells || extent != land.extent ||
-        bottom != land.low || top != land.high || limit != land.limit) {
+    if (!token || token != land.token || !land.pages || cells != land.cells ||
+        extent != land.extent || bottom != land.low || top != land.high || limit != land.limit) {
         if (serial == INT64_MAX)
             return 0;
         port_reset_field();

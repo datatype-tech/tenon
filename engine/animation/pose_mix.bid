@@ -2,8 +2,8 @@ private var c=import("std.collections");
 private var math=import("std.math");
 private var q=import("engine.animation.quaternion");
 
-// Sum channels in local bone space. Align quaternion signs before adding,
-// then normalize once. Sampling never overwrites a rig's crossfade snapshot.
+/** Sum channels in local bone space. Align quaternion signs before adding,
+ * then normalize once. Sampling never overwrites a rig's crossfade snapshot. */
 var Mixer() => {
     private var sum=c.doubles();
     private var pose=c.doubles();

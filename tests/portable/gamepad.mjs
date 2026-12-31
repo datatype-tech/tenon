@@ -36,7 +36,7 @@ sony.axes=[-.67,-.75,.5,0,0,.6,0,0];
 sony.buttons=[];
 const view=controller(sony,2);
 assert.deepEqual([view.move,view.forward,view.turn,view.aim],[-.67,.75,.5,-.6].map(v=>Math.round(v*32767)));
-assert.equal(view.mask & 524288,0); // Preserve analog forward precision above the menu threshold.
+assert.equal(view.mask & 524288,0); /** Preserve analog forward precision above the menu threshold. */
 sony.axes=[0,0,-.5,0];
 sony.mapping='standard';
 assert.equal(controller(sony,2).active,true);

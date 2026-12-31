@@ -1,5 +1,5 @@
-// Validate interpolation on a deforming triangle and fetch from the exact
-// sparse layout consumed by both ray-tracing compute backends.
+/** Validate interpolation on a deforming triangle and fetch from the exact
+ * sparse layout consumed by both ray-tracing compute backends. */
 #include "velocity.h"
 #include <stdio.h>
 #define CHECK(x)                                                                                   \
@@ -61,7 +61,7 @@ int main(void) {
             CHECK(close3(fetch(mapped ? (int)order[i] : i), scale(now[i].data.position, -1)));
     }
 
-    // Changed identities, material, attributes and teleports must all cut history.
+    /** Changed identities, material, attributes and teleports must all cut history. */
     for (int j = 0; j < 6; ++j) {
         Point p = now[35];
         switch (j) {
@@ -100,8 +100,8 @@ int main(void) {
     for (int i = 0; i < N; ++i)
         CHECK(close3(fetch(order[i]), scale(now[i].data.position, -1)));
 
-    // A vertex absent from the residency map must also disable fixed-camera
-    // reconstruction, without appending a partial table to the GPU packet.
+    /** A vertex absent from the residency map must also disable fixed-camera
+     * reconstruction, without appending a partial table to the GPU packet. */
     order[35] = N;
     packet.data[185][1] = 1;
     packet.input[0] = packet.data;
@@ -120,6 +120,32 @@ int main(void) {
         V3 d = sub(p, velocity_unpack(velocity_pack(p)));
         CHECK(dot(d, d) < .000003f);
     }
+    /** A new terrain patch moves an unrelated actor's span. */
+    Point old[8] = {0}, next[10] = {0};
+    for (int i = 0; i < 8; ++i) {
+        old[i].tag = i < 5 ? 7 : 9;
+        old[i].data.u = (float)i;
+        next[i + 2] = old[i];
+        next[i + 2].data.position.x = .125f;
+    }
+    next[0].tag = next[1].tag = 7;
+    velocity_begin(10, true);
+    velocity_match(old, 8, next, 10);
+    V3 actor;
+    CHECK(velocity_ready() && velocity_vertex(9, &actor));
+    CHECK(close3(actor, vec(-.125f, 0, 0)) && !velocity_vertex(0, &actor));
+    next[9].data.u = -1;
+    velocity_begin(10, true);
+    velocity_match(old, 8, next, 10);
+    CHECK(!velocity_ready());
+    next[9].data.u = 7;
+    next[0].tag = 9;
+    next[1].tag = 0;
+    velocity_begin(10, true);
+    velocity_match(old, 8, next, 10);
+    CHECK(velocity_ready() && velocity_vertex(2, &actor) && !velocity_vertex(9, &actor));
+    CHECK(!velocity_vertex(-1, &actor) && !velocity_vertex(10, &actor));
     velocity_drop();
+    CHECK(!velocity_vertex(0, &actor));
     return 0;
 }

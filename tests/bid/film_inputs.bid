@@ -1,0 +1,68 @@
+private var test=import("std.test");
+private var json=import("std.json");
+private var p=import("engine.render.parameters");
+private var clip(tracks) => "{\"version\":1,\"duration\":3,\"properties\":["+tracks+"]}";
+
+private var graph(scene,slot) => {
+    var g=import("engine.assets.surface_graph").Graph();
+    const doc=json.parse("{\"size\":32,\"nodes\":["+
+        "{\"id\":\"Hue\",\"op\":\"color\",\"value\":[1,0.25,0]},"+
+        "{\"id\":\"Rough\",\"op\":\"value\",\"value\":0.5},"+
+        "{\"id\":\"Unused\",\"op\":\"value\",\"value\":1}],"+
+        "\"outputs\":{\"color\":\"Hue\",\"roughness\":\"Rough\"}}");
+    const atlas=scene.images();
+    return g.read(atlas,doc,true)=="" && g.bake(atlas,slot);
+}
+
+private var color(scene,name,r,g,b) => {
+    const value=[r,g,b];
+    for (i in 0..3)
+        if (p.node_value(scene,name,"Hue",i+1,-32.0)!=value[i]) return false;
+    return true;
+}
+
+var main() => {
+    var s=import("engine.render.scene").Scene();
+    const zero=[0.0,0.0,0.0];
+    const one=[1.0,1.0,1.0];
+    const a=s.material(one,0.0,0.4);
+    const b=s.material(one,0.0,0.4);
+    const owner=s.world.spawn("Paint",0);
+    const left=s.add("Left",0,"box",a,zero,zero,one);
+    const right=s.add("Right",0,"box",b,one,zero,one);
+    test.assert(owner>0 && left>0 && right>0 && s.world.finishes.put("Paint",a),"targets");
+    test.assert(graph(s,a) && graph(s,b),"instance inputs");
+    const red="[\"Paint\",\"node.Hue.r\",[[0,1,\"linear\"],[1,0,\"linear\"]]]";
+    const blue=red.replace("Paint","Left").replace("Hue.r","Hue.b").replace("[1,0","[1,0.5");
+    const rgb="[\"Right\",\"node.Hue.rgb\",[[0,[1,0,0],\"linear\"],[1,[0,1,0],\"smooth\"]]]";
+    const gain="[\"Paint\",\"node.Rough\",[[0,0.25,\"linear\"],[1,0.75,\"step\"]]]";
+    const part="[\"Right\",\"metallic\",[[0,0,\"linear\"],[1,1,\"linear\"]]]";
+    var film=import("engine.cinematic.film").Film();
+    for (bad in [red+","+red.replace("Paint","Left"),rgb+","+red.replace("Paint","Right"),
+            red+","+rgb.replace("Right","Left"),red.replace("Hue.r","Hue"),
+            gain.replace("Rough","Rough.r"),gain.replace("Rough","Unused"),
+            gain.replace("Rough","Missing"),gain.replace("0.25","-1025"),red.replace("Hue.r","Hue.x"),
+            rgb.replace("Hue.rgb","Hue.g.rgb"),rgb.replace("Hue.rgb","Rough.rgb"),
+            rgb.replace("Hue.rgb","Hue.g"),red.replace("Hue.r","Hue.rgb")])
+        test.assert(!film.read(s,clip(bad),true),"reject "+bad);
+    const all=red+","+part+","+gain+","+blue+","+rgb;
+    const ok=film.read(s,clip(all),true);
+    test.assert(ok,"load tracks "+film.error);
+    if (ok) {
+        const epoch=s.world.version();
+        test.assert(film.properties.count()==5 && film.properties.apply(s,0.5),"sample");
+        test.assert(color(s,"Left",0.5,0.25,0.75) && color(s,"Right",0.5,0.5,0.0),"interpolation");
+        test.assert(p.get(s,"Right","metallic",-1.0)==0.5,"material factors");
+        test.assert(p.node_value(s,"Left","Rough",0,-1.0)==0.25,"before cut");
+        test.assert(film.properties.apply(s,0.5) && !film.properties.cut,"held sample");
+        test.assert(film.properties.apply(s,1.0) && film.properties.cut,"step");
+        test.assert(p.node_value(s,"Paint","Rough",0,-1.0)==0.75,"after cut");
+        test.assert(color(s,"Left",0.0,0.25,0.5) && color(s,"Right",0.0,1.0,0.0),"end");
+        test.assert(film.properties.apply(s,0.0) && film.properties.cut,"backwards");
+        test.assert(color(s,"Paint",1.0,0.25,1.0) && color(s,"Right",1.0,0.0,0.0),"rewind");
+        test.assert(s.world.version()==epoch,"geometry unchanged");
+        test.assert(s.world.destroy(owner) && !film.properties.apply(s,0.7),"stale binding");
+    }
+    s.release();
+    return test.report();
+}

@@ -2,8 +2,8 @@ private var c=import("std.collections");
 private var math=import("std.math");
 private var units=import("engine.ui.units");
 
-// Cache line breaks and font runs for the complete string. Revealing more of a
-// run changes neither a line's alignment nor any other line's starting point.
+/** Cache line breaks and font runs for the complete string. Revealing more of a
+ * run changes neither a line's alignment nor any other line's starting point. */
 var Paragraph() => {
     var content=units.Units();
     private var first=c.numbers();
@@ -43,8 +43,8 @@ var Paragraph() => {
     }
 
     private var fit(canvas,fonts,a,b,limit) => {
-        // Exponential search keeps long single-paragraph documents cheap,
-        // even if the available width is only a handful of characters.
+        /** Exponential search keeps long single-paragraph documents cheap,
+         * even if the available width is only a handful of characters. */
         var lo=a;
         var hi=a+1;
         while (hi<b && this.pixels(canvas,fonts,a,hi)<=limit) {
@@ -102,8 +102,8 @@ var Paragraph() => {
         return true;
     }
 
-    // A text field preserves trailing whitespace. Use byte ranges in the
-    // shaped font runs for both the selection extents and pointer placement.
+    /** A text field preserves trailing whitespace. Use byte ranges in the
+     * shaped font runs for both the selection extents and pointer placement. */
     var single(canvas,fonts,value,height) => {
         first.clear(); last.clear(); widths.clear(); offsets.clear();
         runs.clear(); positions.clear();

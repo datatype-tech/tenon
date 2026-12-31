@@ -48,8 +48,8 @@ var Volume() => {
         return true;
     }
 
-    // Apply paired pressure displacements and a bounded viscosity impulse.
-    // Equal and opposite corrections preserve the centre of mass in free space.
+    /** Apply paired pressure displacements and a bounded viscosity impulse.
+     * Equal and opposite corrections preserve the centre of mass in free space. */
     private var relax(dt) => {
         if (!pairs.gather(positions,pressure,near)) return false;
         for (i in 0..this.count()) {

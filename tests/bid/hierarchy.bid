@@ -9,8 +9,8 @@ private var translate(x) => {
     return t;
 }
 
-// Recompute inheritance using the public parent links as an independent
-// reference. Translations are integral, so exact equality is expected.
+/** Recompute inheritance using the public parent links as an independent
+ * reference. Translations are integral, so exact equality is expected. */
 private var check(w,local,enabled,last,record) => {
     for (i in 0..local.length()) {
         var visible=true;
@@ -45,7 +45,7 @@ var main() => {
         const amount=tick-100;
         w.set_local(id,translate(amount));
         local.set(id,amount);
-        // Reuse, dirty descendants again before commit, skip whole frames.
+        /** Reuse, dirty descendants again before commit, skip whole frames. */
         alias.transform(128);
         alias.visible(118);
         alias.set_local(group,translate(tick));

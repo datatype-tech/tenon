@@ -1,16 +1,16 @@
 import {checkedJSON} from './json-data.js'
-import {act,state as S,api,setting,file,on,within,stem,dir,join,textOf,toast} from './core.js'
+import {tr,act,state as S,createAsset,setting,file,on,within,stem,dir,join,textOf,toast} from './core.js'
 import {ask,confirm} from './dialogs.js'
 import {normalizeGraph} from './motion-rules.js'
 import {replace} from './editor.js'
 import {readMesh} from './clips.js'
 
 export const title=edge=>{
-    const test=edge.test==='always'?'自动':edge.test==='event'?edge.input:edge.input+' '+edge.test+' '+edge.value
+    const test=edge.test==='always'?tr('自动','Auto'):edge.test==='event'?edge.input:edge.input+' '+edge.test+' '+edge.value
     return edge.exit>0?test+' · '+ +(edge.exit*100).toFixed(1)+'%':test
 }
 export const encode=graph=>JSON.stringify(graph,null,2)+'\n'
-export const readMotion=text=>normalizeGraph(checkedJSON(text,'动画图'))
+export const readMotion=text=>normalizeGraph(checkedJSON(text,tr('动画图','Animation graph')))
 export const stateIndex=(g,label)=>g.states.findIndex(s=>s.name===label)
 export const models=()=>[...S.files.values()].filter(f=>act.model(f)).sort((a,b)=>a.path.localeCompare(b.path))
 export const preference=path=>'animator:'+path
@@ -42,30 +42,30 @@ export function bindingProblems(t,graph,text){
         if(model.clips.has(s.clip))return []
         const m=tokens[i],pos=m?m.index+m[0].indexOf(m[1]):0
         const line=text.slice(0,pos)
-        return [{source:'动画图',severity:'warning',path:t.path,line:line.split('\n').length,
-            column:line.length-line.lastIndexOf('\n'),message:s.name+' · '+model.path+' 缺少片段 '+s.clip}]
+        return [{source:tr('动画图','Animation graph'),severity:'warning',path:t.path,line:line.split('\n').length,
+            column:line.length-line.lastIndexOf('\n'),message:s.name+' · '+model.path+tr(' 缺少片段 ',' missing clip ')+s.clip}]
     })
     const roots=[...text.matchAll(/"root"\s*:\s*"(?:\\.|[^"\\])*"/g)]
     if(model.bones?.length)layers.forEach((l,i)=>{
         if(model.bones.filter(b=>b===l.root).length===1)return
         const before=text.slice(0,roots[i]?.index||0)
-        problems.push({source:'动画图',severity:'warning',path:t.path,line:before.split('\n').length,
-            column:before.length-before.lastIndexOf('\n'),message:l.name+' · 找不到唯一的骨骼 '+l.root})
+        problems.push({source:tr('动画图','Animation graph'),severity:'warning',path:t.path,line:before.split('\n').length,
+            column:before.length-before.lastIndexOf('\n'),message:l.name+tr(' · 找不到唯一的骨骼 ',' · Missing or ambiguous bone ')+l.root})
     })
     return problems
 }
 export async function createMotion(t,folder='assets'){
     const entry=file(t?.path)
     const clips=entry?(t.mesh||await readMesh(entry)).clips:[]
-    if(entry&&!clips.length)throw Error('所选模型没有动画片段')
+    if(entry&&!clips.length)throw Error(tr('所选模型没有动画片段','No animation clips in this model'))
     const clip=t?.shot?.clip||clips[0]?.name||'Idle'
     const idea=entry?join(dir(t.path),stem(t.path)):join(folder,'Movement')
-    const path=await ask('创建动画图',idea+'.tnam','相对工程路径，目录需已存在','创建',
+    const path=await ask(tr('创建动画图','Create animation graph'),idea+'.tnam',tr('相对工程路径，目录需已存在','Use a project-relative path in an existing folder'),tr('创建','Create'),
         [idea.lastIndexOf('/')+1,idea.length])
     if(!path)return
-    if(!path.endsWith('.tnam'))throw Error('文件名需要以 .tnam 结尾')
+    if(!path.endsWith('.tnam'))throw Error(tr('文件名需要以 .tnam 结尾','Use the .tnam extension'))
     const graph={version:1,entry:'Start',states:[{name:'Start',clip,x:44,y:110}],transitions:[]}
-    await api('create',{path,text:encode(graph),folder:false})
+    await createAsset({path,text:encode(graph),folder:false})
     if(entry)setting(preference(path),entry.path)
     await act.refresh()
     await act.open(path,'visual')
@@ -81,9 +81,9 @@ export function mutateStack(view,graph,index){
 }
 function commit(view,graph,selection,index){
     const {tab,source}=view
-    if(tab!==S.tab||source!==textOf(tab))throw Error('源码已更新，请稍后重试')
+    if(tab!==S.tab||source!==textOf(tab))throw Error(tr('源码已更新，请稍后重试','Source changed. Try again.'))
     const text=encode(normalizeGraph(graph))
-    if(new TextEncoder().encode(text).length>1048576)throw Error('动画图超过 1 MiB，未应用')
+    if(new TextEncoder().encode(text).length>1048576)throw Error(tr('动画图超过 1 MiB，未应用','Animation graph exceeds 1 MiB. No changes applied.'))
     if(index!==undefined){tab.motionLayer=index;delete tab.motionPick}
     if(selection)tab.motionPick=selection
     if(text!==encode(view.graph))replace(tab,text,'animation')
@@ -100,7 +100,7 @@ export function addState(view,copy=false){
         const startX=Math.min(...g.states.map(s=>s.x)),startY=Math.min(...g.states.map(s=>s.y))
         const reserve=g.transitions.some(t=>t.from==='*')
         const seed=old?{...old,name}:{name,clip}
-        // Fill a grid cell beside existing states before adding a new row.
+        /** Fill a grid cell beside existing states before adding a new row. */
         for(let i=reserve?1:0;i<512;i++){
             seed.x=startX+(i%3)*272;seed.y=startY+Math.floor(i/3)*182
             if(!g.states.some(s=>Math.abs(s.x-seed.x)<214&&Math.abs(s.y-seed.y)<166))break
@@ -112,7 +112,7 @@ export function addState(view,copy=false){
 }
 export function connect(view,to){
     const from=view.link
-    if(from===to)return toast('请选择不同的目标状态')
+    if(from===to)return toast(tr('请选择不同的目标状态','Choose a different target state'))
     view.link=null
     mutate(view,g=>{
         g.transitions.push({from,to,exit:1,fade:.15})
@@ -125,10 +125,10 @@ export async function remove(view){
     const {kind,index}=view.tab.motionPick
     if(kind==='state'){
         const s=data.states[index]
-        if(data.states.length<2)throw Error('至少保留一个状态')
+        if(data.states.length<2)throw Error(tr('至少保留一个状态','Keep at least one state'))
         const keep=data.transitions.filter(e=>e.from!==s.name&&e.to!==s.name)
         const n=data.transitions.length-keep.length
-        if(!await confirm('删除状态',s.name+' 和 '+n+' 条关联过渡将从动画图中移除。','删除'))return
+        if(!await confirm(tr('删除状态','Delete state'),s.name+tr(' 和 ',' and ')+n+tr(' 条关联过渡将从动画图中移除。',' linked transitions will be removed from the graph.'),tr('删除','Delete')))return
         mutate(view,g=>{
             g.states.splice(index,1);g.transitions=keep
             if(g.entry===s.name)g.entry=g.states[0].name

@@ -1,0 +1,45 @@
+private var asset=import("engine.render.land.asset");
+private var test=import("std.test");
+private var math=import("std.math");
+private var field=import("engine.render.land.field_noise");
+private var layer="{\"name\":\"Pine\",\"seed\":113,\"count\":10,\"spacing\":0";
+private var root="{\"version\":1,\"cells\":8,\"span\":32,\"scatter\":[";
+private var start=",\"filter\":{\"output\":\"w\",\"nodes\":[";
+private var one="{\"id\":\"w\",\"op\":\"constant\",\"value\":1}";
+private var read(doc) => {
+    var a=asset.Landscape();
+    return a.read(root+layer+start+doc+"]}}]}");
+}
+
+/** Every attempt must use the same five random draws even with a filter. */
+var verify() => {
+    var a=asset.Landscape();
+    var b=asset.Landscape();
+    test.assert(a.read(root+layer+"}]}") && b.read(root+layer+start+one+"]}}]}"),"unit rule");
+    test.assert(a.plots.count()==10 && b.plots.count()==10,"unit count");
+    var same=true;
+    for (i in 0..80) if (a.plots.samples.get(i)!=b.plots.samples.get(i)) same=false;
+    test.assert(same,"unit rule keeps coordinates and orientation");
+    test.assert(b.read(root+layer+start+one.replace(":1",":0")+"]}}]}") && b.plots.count()==0,
+        "constant zero rejects all attempts");
+    test.assert(read("{\"id\":\"w\",\"op\":\"inverse\",\"a\":\"x\"},"+
+        one.replace("\"w\"","\"x\"")),"forward reference");
+    for (bad in ["",one+","+one,one.replace("\"w\"","\"other\""),
+        one.replace("constant","unknown"),one.replace("value","weight"),
+        "{\"id\":\"w\",\"op\":\"constant\",\"value\":2}",
+        "{\"id\":\"w\",\"op\":\"constant\",\"op\":\"trail\"}",
+        "{\"id\":\"w\",\"op\":\"material\",\"name\":\"missing\"}",
+        "{\"id\":\"w\",\"op\":\"noise\",\"scale\":0,\"seed\":1}",
+        "{\"id\":\"w\",\"op\":\"noise\",\"scale\":1,\"seed\":1.5}",
+        "{\"id\":\"w\",\"op\":\"slope\",\"low\":0,\"high\":92}",
+        "{\"id\":\"w\",\"op\":\"height\",\"low\":1,\"high\":0}",
+        "{\"id\":\"w\",\"op\":\"inverse\",\"a\":\"w\"}",
+        "{\"id\":\"w\",\"op\":\"max\",\"a\":\"x\",\"b\":\"w\"}",
+        one+",{\"id\":\"x\",\"op\":\"inverse\",\"a\":\"y\"},"+
+        "{\"id\":\"y\",\"op\":\"inverse\",\"a\":\"x\"}"])
+        test.assert(!read(bad),"reject rule "+bad);
+    test.assert(field.band(2.5,1.0,2.0,1.0)==0.5 &&
+        field.band(2.0,1.0,2.0,0.0)==1.0 && field.band(0.9,1.0,2.0,0.0)==0.0,"smooth range");
+    test.assert(math.abs(field.noise(1.0,1.0,13)-field.noise(1.0000001,1.0,13))<1e-10,
+        "smooth field at lattice boundary");
+}

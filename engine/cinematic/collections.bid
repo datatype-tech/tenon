@@ -1,0 +1,54 @@
+private var list=import("std.collections");
+private var fmt=import("engine.cinematic.format");
+private var index=import("engine.core.name_index");
+
+/** Material tracks address a mesh or a named declaration in the current world. */
+var target(world,id) => {
+    const slot=world.material(id);
+    if (slot>=0) return slot;
+    return world.finishes.get(world.name(id));
+}
+
+/** Each @name in a film resolves to a nonempty set of distinct materials.
+ * Keep full entity handles so recycling a mesh never retargets an existing curve.
+ */
+var Collections() => {
+    private var names=index.Index();
+    private var starts=list.numbers();
+    private var members=list.numbers();
+
+    private var read(scene,row) => {
+        if (!fmt.array(row,2) || !fmt.text(row.at(0)) || !fmt.list(row.at(1))) return false;
+        const name=row.at(0).string();
+        const items=row.at(1);
+        if (name.bytes()>64 || !index.valid_name(name) || items.length()<1 || items.length()>256 ||
+            items.length()+members.length()>4096 || names.get(name)>=0) return false;
+        if (!names.put(name,starts.length())) return false;
+        starts.push(members.length());
+        var seen=list.bools();
+        for (i in 0..items.length()) {
+            if (!fmt.text(items.at(i))) return false;
+            const id=scene.world.find(items.at(i).string());
+            if (id<=0) return false;
+            const slot=target(scene.world,id);
+            if (slot<0 || slot>=scene.material_count()) return false;
+            while (seen.length()<=slot) seen.push(false);
+            if (seen.get(slot)) return false;
+            seen.set(slot,true);
+            members.push(id);
+        }
+        return true;
+    }
+    var load(scene,rows) => {
+        if (rows.length()>128) return "too many material collections";
+        for (i in 0..rows.length()) {
+            if (!this.read(scene,rows.at(i)))
+                return "collections["+import("std.json").from_integer(i).encode()+"]";
+        }
+        starts.push(members.length());
+        return "";
+    }
+    var find(name) => names.get(name.slice(1,name.length()));
+    var count(group) => starts.get(group+1)-starts.get(group);
+    var entity(group,i) => members.get(starts.get(group)+i);
+}

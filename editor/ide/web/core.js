@@ -1,5 +1,6 @@
 import {icon,hydrate} from './icons.js'
-export {icon,hydrate}
+import {tr} from './project-language.js'
+export {icon,hydrate,tr}
 export const $=id=>document.getElementById(id)
 export function el(tag,cls='',text) {
     const node=document.createElement(tag)
@@ -34,11 +35,11 @@ export function bytes(n) {
     let i=0;while(n>=1024&&i<3){i++;n/=1024}
     return n.toFixed(i&&n<10?1:0)+' '+['B','KiB','MiB','GiB'][i]
 }
-export const time=ms=>new Date(ms).toLocaleString('zh-CN',{hour12:false})
+export const time=ms=>new Date(ms).toLocaleString(tr('zh-CN','en-GB'),{hour12:false})
 export const phone=()=>matchMedia('(max-width:900px)').matches
 export const demo=!!globalThis.document?.querySelector('meta[name=tenon-sample]')
 export const state={files:new Map(),tabs:[],tab:null,project:null,sources:{},sdk:{},scene:null,
-    settings:{font:14,tabSize:4,wrap:false,signatures:true,autosave:false,check:true,preview:demo?(phone()?640:960):1280,viewport:'auto',output:'webgpu',rays:'project',playAA:'project',snap:0.1},
+    settings:{font:14,tabSize:4,wrap:false,signatures:true,autosave:false,check:true,preview:demo?(phone()?640:960):1280,viewport:'auto',output:'auto',rays:'project',playAA:'project',snap:0.1},
     layout:{side:'files',dock:'assets',folder:'assets',tool:'pointer',view:'grid'},
     logs:[],issues:[],graph:null,job:null,playing:false,asset:null,selected:null,inspecting:'auto'}
 export const act={}
@@ -62,7 +63,7 @@ export function toast(text,type='') {
 }
 export function log(text,level='info',source='Tenon') {
     if(!text)return
-    state.logs.push({time:new Date().toLocaleTimeString('zh-CN',{hour12:false}),text:String(text).slice(-32768),level,source})
+    state.logs.push({time:new Date().toLocaleTimeString(tr('zh-CN','en-GB'),{hour12:false}),text:String(text).slice(-32768),level,source})
     if(state.logs.length>800)state.logs.shift()
     emit('log')
 }
@@ -81,11 +82,22 @@ export async function request(path,data,signal) {
     }
     const result=await fetch(path,options)
     let reply
-    try {reply=await result.json()}catch {throw Error('编辑器服务响应异常 · '+result.status)}
-    if(!result.ok)throw Object.assign(Error(reply.error||'请求失败 · '+result.status),{status:result.status})
+    try {reply=await result.json()}catch {throw Error(tr('编辑器服务响应异常 · ','Unexpected editor response · ')+result.status)}
+    if(!result.ok)throw Object.assign(Error(reply.error||tr('请求失败 · ','Request failed · ')+result.status),{status:result.status})
     return reply
 }
 export const api=(route,data,signal)=>request('api/'+route,data,signal)
+/** Empty starter projects have no asset directory until the first authored file. */
+export async function createAsset(data){
+    if(data.path.startsWith('assets/')&&!file('assets')){
+        try{await api('create',{path:'assets',folder:true})}
+        catch(error){
+            await act.refresh()
+            if(file('assets')?.kind!=='dir')throw error
+        }
+    }
+    return api('create',data)
+}
 export const query=(route,path,extra={})=>route+'?'+new URLSearchParams({path,...extra})
 export function url(route,path,extra={}) {
     if(demo)return act.sampleURL?.(route,path,extra)||''
@@ -107,7 +119,16 @@ export function setting(type,value) {
     } catch {}
 }
 export const tabFor=path=>state.tabs.find(t=>t.path===path)
-export const textOf=t=>t?.cm?t.cm.doc.toString():t?.text
+/** Cache one immutable CodeMirror document per tab, without retaining prior undo snapshots. */
+const texts=new WeakMap()
+export function textOf(t){
+    if(!t?.cm)return t?.text
+    const doc=t.cm.doc,cached=texts.get(t)
+    if(doc===cached?.doc)return cached.value
+    const value=doc.toString()
+    texts.set(t,{doc,value})
+    return value
+}
 export const dirty=t=>t?.editable&&(!!t.fields?.size||textOf(t)!==t.saved)
 export const modified=()=>state.tabs.filter(dirty)
 export const file=path=>state.files.get(path)||(path?.startsWith('$sdk/')?{path,kind:ext(path)==='bid'?'script':'text',editable:false}:undefined)
@@ -120,12 +141,29 @@ export function blank(name,title,detail='') {
     return node
 }
 export const glyph={script:'Braces',scene:'Box',dir:'Folder',prefab:'Boxes',audio:'AudioLines',image:'Image',texture:'Image',
-    video:'Film',font:'Type',text:'FileText',data:'Database',code:'CodeXml',motion:'Activity',timeline:'Film',controls:'Gamepad2',hud:'LayoutTemplate',material:'SwatchBook',graphics:'Aperture',nav:'Route',config:'FileCog',
-    json:'FileJson',model:'Cuboid',player:'Gamepad2'}
-export const names={script:'Bid',scene:'TML',dir:'文件夹',prefab:'预制体',audio:'音频',image:'图像',texture:'纹理',
-    video:'视频',font:'字体',text:'文本',data:'数据',code:'源码',motion:'动画图',timeline:'时间轴',controls:'操作设置',hud:'游戏界面',material:'材质',graphics:'画质设置',nav:'导航',config:'配置',json:'JSON',
-    model:'3D 模型',player:'试玩'}
-export const typeOf=f=>f?.kind!=='dir'&&f?.path?.startsWith('assets/')&&f.path.endsWith('.material.json')?'material':
+    video:'Film',font:'Type',text:'FileText',data:'Database',code:'CodeXml',effect:'Sparkles',terrain:'Map',physics:'Boxes',match:'Activity',rig:'Route',motion:'Activity',timeline:'Film',
+    controls:'Gamepad2',hud:'LayoutTemplate',material:'SwatchBook',abilities:'Zap',behavior:'ListTree',logic:'GitFork',
+    lantern:'Route',graphics:'Aperture',nav:'Route',config:'FileCog',
+    world:'Layers',json:'FileJson',model:'Cuboid',player:'Gamepad2'}
+export const names={script:'Bid',scene:'TML',dir:tr('文件夹','Folder'),prefab:tr('预制体','Prefab'),audio:tr('音频','Audio'),image:tr('图像','Image'),texture:tr('纹理','Texture'),
+    video:tr('视频','Video'),font:tr('字体','Font'),text:tr('文本','Text'),data:tr('数据','Data'),code:tr('源码','Code'),effect:tr('粒子系统',
+        'Particle system'),terrain:tr('地形','Terrain'),physics:tr('物理资产','Physics asset'),match:tr('动作匹配','Motion matching'),rig:tr('骨骼控制',
+        'Rig'),motion:tr('动画图','Animation graph'),timeline:tr('时间轴','Timeline'),controls:tr('操作设置','Controls'),hud:tr('游戏界面','Game UI'),
+        lantern:tr('港灯路线','Beacon route'),material:tr('材质','Material'),abilities:tr('技能系统','Abilities'),behavior:tr('行为树','Behavior tree'),logic:tr('游戏逻辑','Game logic'),
+        graphics:tr('画质设置','Graphics'),nav:tr('导航','Navigation'),config:tr('配置','Settings'),json:'JSON',
+    world:tr('世界分区','World partition'),model:tr('3D 模型','3D model'),player:tr('试玩','Play')}
+export const structuredKinds=['lantern','controls','hud','logic','behavior','abilities','graphics','material','match','rig','effect','physics','terrain','world']
+export const typeOf=f=>f?.kind!=='dir'&&f?.path?.startsWith('assets/')&&f.path.endsWith('.tnfx')?'effect':
+    f?.kind!=='dir'&&f?.path?.endsWith('.tnw')?'world':
+    f?.kind!=='dir'&&f?.path?.startsWith('assets/')&&f.path.endsWith('.terrain.json')?'terrain':
+    f?.kind!=='dir'&&f?.path?.startsWith('assets/')&&f.path.endsWith('.physics.json')?'physics':
+    f?.kind!=='dir'&&f?.path?.startsWith('assets/')&&f.path.endsWith('.match.json')?'match':
+    f?.kind!=='dir'&&f?.path?.startsWith('assets/')&&f.path.endsWith('.rig.json')?'rig':
+    f?.kind!=='dir'&&f?.path?.startsWith('assets/')&&f.path.endsWith('.material.json')?'material':
+    f?.kind!=='dir'&&f?.path==='assets/tenon.lantern.json'?'lantern':
+    f?.kind!=='dir'&&f?.path==='assets/tenon.abilities.json'?'abilities':
+    f?.kind!=='dir'&&f?.path==='assets/tenon.behavior.json'?'behavior':
+    f?.kind!=='dir'&&f?.path==='assets/tenon.logic.json'?'logic':
     f?.kind!=='dir'&&f?.path==='assets/tenon.graphics.json'?'graphics':
     f?.kind!=='dir'&&f?.path==='assets/tenon.hud.json'?'hud':
     f?.kind!=='dir'&&f?.path==='assets/tenon.controls.json'?'controls':

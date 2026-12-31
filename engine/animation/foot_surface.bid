@@ -1,0 +1,84 @@
+/** Per-tick support planes in actor space. Each foot can ride a different solid.
+ * A zero key is the default flat floor. A negative key is an explicit missed ray.
+ */
+private var c=import("std.collections");
+private var math=import("std.math");
+private var m=import("engine.core.math3");
+private var path=import("engine.animation.match_path");
+private const stride=8;
+const up=[0.0,1.0,0.0];
+
+/** @param old_frame Platform pose before the tick, in the previous actor's frame.
+ * @param new_frame Platform pose after the tick, expressed in the same frame.
+ * @return Transform moving a locked point with the platform, including rotation about its pivot.
+ */
+var transport(old_frame,new_frame) => path.compose(new_frame,path.relative(old_frame,path.origin));
+
+var Planes() => {
+    private var previous=c.numbers();
+    private var current=c.numbers();
+    private var pending=c.numbers();
+    private var values=c.doubles();
+
+    var add() => {
+        previous.push(0); current.push(0); pending.push(0);
+        for (k in 0..stride) values.push(0.0);
+    }
+    var reset() => {
+        for (i in 0..previous.length()) {
+            previous.set(i,0); current.set(i,0); pending.set(i,0);
+        }
+    }
+    var id(i) => current.get(i);
+    var steady(i) => this.id(i)>=0 && this.id(i)==previous.get(i);
+    var miss(i) => {
+        if (i<0 || i>=pending.length()) return false;
+        pending.set(i,-1);
+        return true;
+    }
+
+    /** Supply one support plane before advancing the matcher. Unspecified feet use flat ground.
+     * @param i Index in the ordered contact list.
+     * @param key Stable positive identity of the supporting collider.
+     * @param p Point on its surface relative to the actor's floor, in metres.
+     * @param n Upward normal of the current plane in model coordinates.
+     * @param shift Planar support transform in the previous actor frame, e.g. transport().
+     */
+    var hit(i,key,p,n,shift) => {
+        if (i<0 || i>=pending.length() || key<=0 || p.length()!=3 || n.length()!=3 || shift.length()!=4)
+            return false;
+        for (value in p) if (!(math.abs(value)<=10000.0)) return false;
+        const length=m.dot(n,n);
+        if (!(length>1e-12 && length<1e12 && math.abs(shift[0])<=10000.0 && math.abs(shift[1])<=10000.0 &&
+            math.abs(shift[2]*shift[2]+shift[3]*shift[3]-1.0)<1e-6)) return false;
+        const normal=m.unit(n);
+        if (normal[1]<0.5) return false;
+        pending.set(i,key);
+        const k=i*stride;
+        values.set(k,m.dot(normal,p));
+        for (axis in 0..3) values.set(k+1+axis,normal[axis]);
+        for (axis in 0..4) values.set(k+4+axis,shift[axis]);
+        return true;
+    }
+
+    /** Consume exactly one tick so a missed update cannot keep a stale elevator moving. */
+    var begin(i,actor) => {
+        previous.set(i,current.get(i));
+        current.set(i,pending.get(i));
+        pending.set(i,0);
+        if (this.id(i)<=0) return actor;
+        const k=i*stride+4;
+        const motion=[values.get(k),values.get(k+1),values.get(k+2),values.get(k+3)];
+        return path.relative(motion,actor);
+    }
+    var normal(i) => {
+        if (this.id(i)<=0) return up;
+        const k=i*stride;
+        return [values.get(k+1),values.get(k+2),values.get(k+3)];
+    }
+    var height(i,x,z) => {
+        if (this.id(i)<=0) return 0.0;
+        const n=this.normal(i);
+        return (values.get(i*stride)-n[0]*x-n[2]*z)/n[1];
+    }
+}

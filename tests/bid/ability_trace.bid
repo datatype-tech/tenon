@@ -1,0 +1,31 @@
+/** Deterministic input sequence used by the editor/player differential test. */
+
+var main() => {
+    var a=import("engine.abilities.actor").Actor();
+    const text=import("std.fs").read(import("std.process").arg(1));
+    if (!a.parse(text)) return 2;
+    for (i in 0..1200) {
+        var cmd=import("engine.gameplay.command").Command();
+        cmd.dash=i%7<=2;
+        cmd.fire=i%9<7;
+        cmd.guard=i%17==3;
+        cmd.jump=i%12==2;
+        a.flag("Stunned",i%41==22);
+        if (i%61==4) a.interrupt("Heal");
+        if (i%23==1) a.request("Run");
+        if (i%53==3) a.request("Zap");
+        if (i%73==7) a.request("Shield");
+        const out=a.step(cmd);
+        print("{num}",out.encode());
+        for (key in a.book.stats.names.keys) print(" {num}/{num}",a.value(key),a.base(key));
+        for (key in a.book.tags.keys) print(" {num}",a.read("tag",key));
+        for (key in a.book.effects.names.keys)
+            print(" {num}/{num}",a.read("stacks",key),a.read("remaining",key));
+        for (key in a.book.actions.names.keys)
+            print(" {num}/{num}/{num}/{str}",a.read("cooldown",key),a.read("casting",key),a.read("fired",key),a.rejected(key));
+        for (k in 0..a.events.length())
+            print(" {str}/{str}/{str}/{num}",a.events.phases.get(k),a.events.keys.get(k),a.events.cues.get(k),a.events.amounts.get(k));
+        print("\n");
+    }
+    return 0;
+}

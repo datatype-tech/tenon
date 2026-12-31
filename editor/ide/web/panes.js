@@ -1,4 +1,4 @@
-import {$,state as S,act,el,span,btn,base,dir,dirty,file,fileIcon,phone,tabFor,toast} from './core.js'
+import {tr,$,state as S,act,el,span,btn,base,dir,dirty,file,fileIcon,phone,tabFor,toast} from './core.js'
 import {chooser} from './dialogs.js'
 
 const source=t=>!!t?.cm&&t.mode==='source'
@@ -8,8 +8,8 @@ export function restorePair(paths){
     const tabs=paths.map(tabFor)
     if(tabs.every(source))S.pair=tabs
 }
-// Normal navigation replaces just the focused document. A visual tool or
-// Play temporarily borrows the whole stage and leaves both tabs intact.
+/** Normal navigation replaces just the focused document. A visual tool or
+ * Play temporarily borrows the whole stage and leaves both tabs intact. */
 export function arrange(old,tab){
     if(S.pair&&!S.pair.every(t=>source(t)&&S.tabs.includes(t)))S.pair=null
     if(S.pair&&source(tab)&&!S.playing){
@@ -32,7 +32,7 @@ export function exitPane(closed){
 async function beside(other,path,slot=1,where){
     if(other.path===path){
         if(where)return act.goto(path,where.line,where.column||1)
-        return toast('请选择另一个文档')
+        return toast(tr('请选择另一个文档','Select another document'))
     }
     const tab=await act.open(path,'source',false)
     if(!tab?.cm||!S.tabs.includes(other)||S.playing)return
@@ -51,17 +51,17 @@ function choose(other,slot){
     for(const f of S.files.values())if(f.editable)candidates.add(f.path)
     for(const path of Object.keys(S.sdk))candidates.add(path)
     candidates.delete(other.path)
-    chooser('选择并排显示的文档',query=>{
+    chooser(tr('选择并排显示的文档','Choose a split view document'),query=>{
         const terms=query.toLowerCase().split(/\s+/)
         return [...candidates].filter(path=>terms.every(q=>path.toLowerCase().includes(q))).slice(0,120)
-            .map(path=>({label:base(path),detail:(tabFor(path)?'已打开  ·  ':'')+dir(path),node:fileIcon(file(path)),
+            .map(path=>({label:base(path),detail:(tabFor(path)?tr('已打开  ·  ','Open  ·  '):'')+dir(path),node:fileIcon(file(path)),
                 run:()=>beside(other,path,slot)}))
-    },'按名称或路径查找…')
+    },tr('按名称或路径查找…','Find by name or path…'))
 }
 function pairWith(t){
-    if(S.playing)return toast('请先停止试玩')
+    if(S.playing)return toast(tr('请先停止试玩','Stop play first'))
     if(!t?.cm||t===S.tab){
-        if(!S.tab?.cm)return toast('请先打开一个源文件')
+        if(!S.tab?.cm)return toast(tr('请先打开一个源文件','Open a source file first'))
         return choose(S.tab,1)
     }
     if(!S.tab?.cm)return choose(t,1)
@@ -97,8 +97,8 @@ export function headers(pair){
         name.prepend(fileIcon(t,14))
         name.append(span(dir(t.path),'truncate small muted'),el('i'))
         const partner=()=>S.pair[1-i]
-        row.append(name,btn('ChevronDown','更换文档',()=>choose(partner(),i),'','tiny',14),
-            btn('X','收起此栏，保留标签',()=>leave(partner()),'','tiny',14))
+        row.append(name,btn('ChevronDown',tr('更换文档','Change document'),()=>choose(partner(),i),'','tiny',14),
+            btn('X',tr('收起此栏，保留标签','Hide pane and keep tabs'),()=>leave(partner()),'','tiny',14))
         head?.remove()
         host.prepend(row)
     }

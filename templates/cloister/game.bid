@@ -1,5 +1,5 @@
-// Player state lives outside the swappable scene. World coordinates and the
-// same named layers in both regions keep the overlap aligned.
+/** Player state lives outside the swappable scene. World coordinates and the
+ * same named layers in both regions keep the overlap aligned. */
 private var assets=import("tenon.engine.assets.library");
 private var m=import("tenon.engine.core.math3");
 private var math=import("std.math");
@@ -19,6 +19,8 @@ var Game() => {
     private var ticks=0;
     private var held=0;
     private var visits=0;
+    /** Service the loader during long simulation batches, even when no image is requested. */
+    private var lastStream=0;
     private var waiting=false;
     private var ring= -1;
     private var angle=0.0;
@@ -62,11 +64,12 @@ var Game() => {
         turn=clamp(turn+cmd.move*1.33,-112.0,112.0);
         const pace=automatic ? 1.0 : cmd.aim;
         speed+=(-2.93*pace-speed)*0.12;
-        // While loading, allow walking back towards the last complete scene.
+        /** While loading, allow walking back towards the last complete scene. */
         if (waiting && (!world.ready() || (world.requested-world.current)*speed<=0.0)) held++;
         else position=clamp(position+speed/60.0,-32.0,1.0);
         if (position<= -32.0) automatic=false;
-        if (debug.tracking("walk")) debug.mark("walk","game.bid",69,json.object()
+        if (ticks-lastStream>=8 && !this.stream()) return false;
+        if (debug.tracking("walk")) debug.mark("walk","game.bid",72,json.object()
             .put("z",json.from_number(position)).put("angle",json.from_number(turn))
             .put("zone",json.from_string(world.name(world.current))).put("ready",json.from_bool(world.prepared()))
             .put("held",json.from_integer(held)).put("layers",json.from_integer(world.layer_count(world.current))));
@@ -81,8 +84,9 @@ var Game() => {
         return cmd;
     }
     private var stream() => {
-        // Finish a local first frame when data is immediately available.
-        // Return to the browser as soon as a network read needs another tick.
+        lastStream=ticks;
+        /** Finish a local first frame when data is immediately available.
+         * Return to the browser as soon as a network read needs another tick. */
         for (i in 0..40) {
             const bytes=world.metric(2);
             const entities=world.metric(9);
@@ -98,7 +102,8 @@ var Game() => {
         return true;
     }
     var draw(frame,capture) => {
-        if (!this.stream()) return false;
+        if ((ticks!=lastStream || !world.ready()) && !this.stream()) return false;
+        capture.interpolate=!paused && world.ready();
         if (!world.ready()) {
             angle+=3.0;
             loading.world.set_local(ring,m.transform(zero,[90.0,angle,0.0],[1.0,0.3,1.0]));

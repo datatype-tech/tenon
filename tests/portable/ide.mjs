@@ -1,18 +1,15 @@
-// Exercise CodeMirror, in-memory drafts, engine picks and the isolated debug player together.
+/** Exercise CodeMirror, in-memory drafts, engine picks and the isolated debug player together. */
 import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
-import {readFile,writeFile} from 'node:fs/promises'
-import {join} from 'node:path'
 import {refactor} from './ide_refactor.mjs'
 import {panes} from './ide_panes.mjs'
 import {navigation} from './ide_navigation.mjs'
 import {actor} from './ide_model.mjs'
-import {graphics} from './ide_graphics.mjs'
+import {player} from './ide_player.mjs'
 import {links} from './ide_links.mjs'
 import {browser,reload} from './chrome.mjs'
 import {transform} from './ide_transform.mjs'
 import {authoring} from './ide_scene.mjs'
-
 const [url,mode,assetFolder,project]=process.argv.slice(2)
 await browser(mode==='player',async({call,script,errors})=>{
     for(const name of ['Page','Runtime','Log'])await call(name+'.enable')
@@ -25,7 +22,9 @@ await browser(mode==='player',async({call,script,errors})=>{
             if(await script(test))return
             await wait(100)
         }
-        throw Error('Timed out waiting for '+test+'\n'+(await script('document.body.innerText')).slice(-1600))
+        const context=await script('window.app && [app.tab?.path,app.selected,app.issues.slice(-3),app.logs.slice(-4)]')
+        throw Error('Timed out waiting for '+test+'\n'+JSON.stringify(context)?.slice(-1600)+'\n'+
+            (await script('document.body.innerText')).slice(-900))
     }
     async function ready(){
         await until('document.body?.dataset.ready==="true"')
@@ -36,65 +35,7 @@ await browser(mode==='player',async({call,script,errors})=>{
     await call('Page.navigate',{url})
     await ready()
     await until('app.selected==="Statue" && app.scene?.model.triangles>50000')
-    if(mode==='player') {
-        await graphics({click,evaluate,until,script,call},true)
-        await click('[data-side="debug"]')
-        await evaluate("await api.goto('game/meridian.bid',29,10)")
-        await until('!!document.querySelector(".probe-marker[data-point=alignment]")')
-        await click('.probe-marker[data-point=alignment]')
-        await until('app.debug.mode==="break"&&app.debug.rule==="alignment"')
-        const rule=value=>evaluate('const input=document.querySelector("#debug-pane input[type=text]");input.value='+
-            JSON.stringify(value)+';input.oninput()')
-        await rule('alignment:tick==')
-        assert.equal(await script('api.validRule()'),false)
-        await rule('alignment:tick==3')
-        assert.equal(await script('api.validRule()'),true)
-        await evaluate("await api.open('assets/Atrium.tnm','visual')")
-        await click('#run')
-        await until('app.stats?.renderer==="webgpu"&&app.stats.paused&&+app.stats.completed>0',1200)
-        assert.deepEqual(await script('[app.stats.width,app.stats.height,app.stats.rays,app.stats.aa]'),[480,270,'216','fxaa'])
-        assert.notEqual(await script('new URL(document.querySelector("#game iframe").src).origin'),new URL(url).origin)
-        assert.equal(await script('app.samples.at(-1).tick'),3)
-        assert.equal(await script('app.samples.at(-1).point'),'alignment')
-        assert.equal(await script('app.samples.at(-1).values.locks'),0)
-        await until('!!document.querySelector("#live-sample .sample-jump")')
-        await click('#live-sample .sample-jump')
-        await until('app.tab.path==="game/meridian.bid"&&!!document.querySelector(".probe-line")')
-        assert(await script('document.querySelector(".probe-line").innerText.includes("trace.mark")'))
-        assert(await script('!document.getElementById("game").hidden&&!!document.querySelector("#stage.split")'))
-        const gameURL=await script('document.querySelector("#game iframe").src')
-        const frame=Number(await script('app.stats.frames'))
-        await click('#step')
-        await until('Number(app.stats.frames)==='+String(frame+1))
-        assert(await script('app.stats.paused&&app.tab.kind==="script"'))
-        await click('#split')
-        assert(await script('document.getElementById("game").hidden'))
-        await click('#pause')
-        await until('app.tab.kind==="player"')
-        await until('!app.stats.paused')
-        await click('#stop')
-        await until('!document.querySelector("#game iframe")&&app.tab.kind==="scene"')
-        await (await import('./ide_suspend.mjs')).suspend({call,click,evaluate,script,until,project})
-        await rule("step:tick==3")
-        // This temporary project has already built its game. The scene viewer
-        // must continue to work with a broken script, without touching that build.
-        const path=join(project,'main.bid'),previous=await readFile(path)
-        const game=join(project,'build','web','game.wasm'),binary=await readFile(game)
-        try{
-            await writeFile(path,'var main( => THIS DOES NOT COMPILE')
-            await writeFile(join(project,'tenon.web.html'),'invalid template')
-            for(const type of ['keyDown','keyUp'])await call('Input.dispatchKeyEvent',{type,key:'F5',code:'F5',modifiers:2})
-            await until('app.playing&&app.stats?.renderer==="webgpu"&&app.stats.paused&&+app.stats.completed>0',1800)
-            assert.equal(await script('app.job.level'),'assets/Atrium.tnm')
-            assert.equal(await script('+app.stats.triangles'),await script('app.scene.model.triangles'))
-            assert.equal(await script('app.samples.at(-1).tick'),3)
-            assert.notEqual(await script('document.querySelector("#game iframe").src'),gameURL)
-            assert.deepEqual(await readFile(game),binary)
-            await click('#stop')
-            await until('app.tab.kind==="scene"')
-        }finally{await writeFile(path,previous)}
-        return
-    }
+    if(mode==='player')return player({call,script,click,until,evaluate,project,url})
     await links({click,script,evaluate,until},true)
     await transform({call,script,click,until})
     const point=await script('(()=>{const b=document.querySelector("#asset-list").getBoundingClientRect();return {x:b.x+30,y:b.y+30}})()')
@@ -130,7 +71,7 @@ await browser(mode==='player',async({call,script,errors})=>{
     await field(42)
     await open('main.bid')
     await until("(async()=>{const d=await import('./drafts.js');return (await d.recover(level.path))?.fields?.get('Statue')?.rot[1]===42})()")
-    // A dirty session deliberately shows the native leave-page confirmation.
+    /** A dirty session deliberately shows the native leave-page confirmation. */
     const timer=setInterval(()=>call('Page.handleJavaScriptDialog',{accept:true}).catch(()=>{}),120)
     try {
         await reload(call)

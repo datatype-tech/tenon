@@ -5,8 +5,8 @@
 
 enum { PHOTO_SAMPLE_LIMIT = 256 };
 
-// The game must stay at the event pump for the lifetime of a capture.
-// Output is separate from both the 3D frame and the composited HUD.
+/** The game must stay at the event pump for the lifetime of a capture.
+ * Output is separate from both the 3D frame and the composited HUD. */
 uint32_t* port_photo_begin(int samples, float exposure, float focus, float aperture);
 int port_photo_work(int jobs);
 void port_photo_end(void);
